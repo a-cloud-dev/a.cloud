@@ -54,6 +54,6 @@ test('a long place is cut at the front, whole in the hint, and its line does not
   expect(await front.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   await last.hover()
   await expect(page.getByRole('tooltip')).toHaveText('Harbour office / Contracts of the crane drivers / Winter')
-  const heights = await page.getByRole('list', { name: 'Recent' }).getByRole('listitem').evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().height))
-  expect(new Set(heights).size).toBe(1)
+  const heights = await page.getByRole('list', { name: 'Recent' }).getByRole('listitem').evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ top, height }) => [top, height]))
+  expect(new Set(heights.map(String)).size).toBe(new Set(heights.map(([top]) => top)).size)
 })

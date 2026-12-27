@@ -37,6 +37,7 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
     <li data-slot="tile-item" title={title} className="relative grid min-w-0">
       <Tile
         flush
+        titleLines={2}
         title={title}
         selected={selected}
         href={source ?? linkOf(session, node.props.to) ?? undefined}

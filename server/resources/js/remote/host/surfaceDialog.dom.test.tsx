@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { checkbox, colour, date, number, section, select, text, time, when, type SurfaceFields } from '@a-cloud/ui/surface'
+import { checkbox, colour, date, fact, number, password, section, select, text, time, when, type SurfaceFields } from '@a-cloud/ui/surface'
 import { setLocale } from '@/i18n'
 import { later } from '@/ui/timers'
 import { control, draw, field, press, startPage, type } from '@/test-page'
@@ -230,6 +230,53 @@ describe('the dialog of a surface', () => {
     expect(fieldsAstray(asked)).toEqual([])
     expect(shownKeys(asked, looked).size).toBe(60)
     expect(looked.mock.calls.length).toBeLessThanOrEqual(120)
+  })
+
+  test('a password is answered, not named as changed, and not filled in by the browser', async () => {
+    const answer = await askFields({ name: text('Name'), key: password('Password', { required: true, example: 'As you got it' }) })
+
+    expect([field('Password').type, field('Password').autocomplete, field('Password').placeholder]).toEqual(['password', 'new-password', 'As you got it'])
+    await press('Apply')
+    expect(answer).not.toHaveBeenCalled()
+    await type('Name', 'Pier')
+    await type('Password', 'rope and tide')
+    await press('Apply')
+    expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { name: 'Pier', key: 'rope and tide' }, changed: ['name'] })
+  })
+
+  test('lines to read stand between the fields and are not answered', async () => {
+    const answer = await askFields({ pages: fact('Pages', '12'), size: fact('Size', '3 MB'), secret: when({ field: 'more', is: true }, fact('Made by', 'Harbour')), title: text('Title', { value: 'Tea' }), more: checkbox('More') })
+
+    expect([...document.querySelectorAll('dl')].map((list) => list.textContent)).toEqual(['Pages12Size3 MB'])
+    expect(document.activeElement).toBe(field('Title'))
+    await act(async () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click())
+    expect(document.querySelector('dl')?.textContent).toBe('Pages12Size3 MBMade byHarbour')
+    await press('Apply')
+    expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { title: 'Tea', more: true }, changed: ['more'] })
+  })
+
+  test('says what is wrong with all of it above the fields', async () => {
+    await askFields({ title: text('Title') }, { error: 'The file could not be opened' })
+    expect(alerts()).toEqual(['The file could not be opened'])
+  })
+
+  test('takes a number between two steps when it may, and the arrows still go by steps', async () => {
+    const answer = await askFields({ scale: number('Scale', { between: true, least: 1, most: 9, example: '1.5' }) })
+
+    expect(field('Scale').placeholder).toBe('1.5')
+    await type('Scale', '1.5')
+    await key('Scale', 'ArrowUp')
+    expect(field('Scale').value).toBe('2.5')
+    await type('Scale', '1.25')
+    await press('Apply')
+    expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { scale: 1.25 }, changed: ['scale'] })
+  })
+
+  test('nothing depends on a line to read, and its key is taken', () => {
+    const pages = { kind: 'fact' as const, label: 'Pages', value: '12' }
+    const asked = (fields: NonNullable<DialogAsked['fields']>): DialogAsked => ({ t: 'dialog', id: 1, title: '', confirm: '', fields })
+    expect(fieldsAstray(asked({ pages, title: { kind: 'text', label: 'Title', when: { field: 'pages', is: '12' } } }))).toEqual(['title'])
+    expect(fieldsTwice(asked({ pages, more: { kind: 'section', title: 'More', fields: { pages: { kind: 'number', label: 'Pages' } } } }))).toEqual(['pages'])
   })
 
   test('the same key twice is found, also across tabs and sections', () => {

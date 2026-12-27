@@ -94,7 +94,8 @@ describe('a surface host', () => {
   const dialogOf = (fields: object) => ({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', fields })
 
   test.each([
-    ['a password field', dialogOf({ secret: { kind: 'password', label: 'Password' } })],
+    ['a password that is already there', dialogOf({ secret: { kind: 'password', label: 'Password', value: 'rope' } })],
+    ['a password the browser remembers', dialogOf({ secret: { kind: 'password', label: 'Password', remember: true } })],
     ['more fields than a dialog holds', dialogOf(Object.fromEntries(Array.from({ length: 25 }, (_, at) => [`f${at}`, { kind: 'text', label: 'x' }])))],
     ['fields and tabs at once', { ...dialogOf({}), tabs: [{ title: 'x', fields: {} }] }],
     ['a section within a section', dialogOf({ a: { kind: 'section', title: 'x', fields: { b: { kind: 'section', title: 'x', fields: {} } } } })],

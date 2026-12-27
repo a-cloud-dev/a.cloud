@@ -70,6 +70,19 @@ export default function asking(surface) {
       },
     }),
   )
+  button('Locked', () =>
+    surface.dialog({
+      title: 'Open Contract.pdf',
+      confirm: 'Open',
+      error: 'This password does not open the file',
+      fields: {
+        pages: { kind: 'fact', label: 'Pages', value: '12' },
+        size: { kind: 'fact', label: 'Size', value: '3.4 MB' },
+        secret: { kind: 'password', label: 'Password of the file', required: true, example: 'As you got it from the sender' },
+        zoom: { kind: 'number', label: 'Scale', least: 1, most: 9, between: true, example: '1.5' },
+      },
+    }),
+  )
   button('Astray', () => surface.dialog({ title: 'x', confirm: 'x', fields: { pages: { kind: 'number', label: 'Pages', when: { field: 'gone', is: 1 } } } }))
   button('Long', () => surface.dialog({ title: `Open ${LONG.slice(0, 190)}`, description: LONG, confirm: 'Open', fields: { keep: { kind: 'checkbox', label: LONG.slice(0, 200) } } }))
   button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))

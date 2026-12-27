@@ -1786,6 +1786,7 @@ status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog shows what belongs to the choice, and keeps its width",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog asks for a password under lines to read, and says what went wrong",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::keeps what was typed while a field is hidden, and hides what depends on a hidden one",
 ]
 [feature.ui]

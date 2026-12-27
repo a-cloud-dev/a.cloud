@@ -34,7 +34,7 @@ function readNumber(field: FieldAsked, text: string, locale: Locale): Read {
   if (value === null) return { fault: { reason: 'number' } }
   if (least !== undefined && value < least) return { fault: { reason: 'min', limit: say(least) } }
   if (most !== undefined && value > most) return { fault: { reason: 'max', limit: say(most) } }
-  if (!isLength(unit) && !isStep(value, step, least ?? 0)) return { fault: { reason: 'step', limit: say(step) } }
+  if (!field.between && !isLength(unit) && !isStep(value, step, least ?? 0)) return { fault: { reason: 'step', limit: say(step) } }
   return { value }
 }
 

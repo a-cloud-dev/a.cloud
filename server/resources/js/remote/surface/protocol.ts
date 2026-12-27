@@ -25,29 +25,35 @@ const anchor = v.strictObject({ x: coordinate, y: coordinate, width: coordinate,
 const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag, keys: v.optional(toldKeys) })
 const choice = v.union([word, v.number(), v.boolean()])
 const when = v.optional(v.strictObject({ field: key, is: v.union([choice, v.pipe(v.array(choice), v.minLength(1), v.maxLength(200))]) }))
-const field = v.strictObject({
-  when,
-  kind: v.picklist(['text', 'textarea', 'number', 'select', 'checkbox', 'date', 'time', 'colour']),
-  label: word,
-  value: v.optional(v.nullable(v.union([long, v.number(), v.boolean()]))),
-  required: flag,
-  maxLength: v.optional(length),
-  options: v.optional(v.pipe(v.array(v.strictObject({ value: word, label: word })), v.minLength(1), v.maxLength(200))),
-  suggestions: v.optional(v.pipe(v.array(word), v.maxLength(200))),
-  unit: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(12))),
-  least: v.optional(coordinate),
-  most: v.optional(coordinate),
-  step: v.optional(v.pipe(coordinate, v.gtValue(0))),
-  none: v.optional(word),
-  answer: v.optional(v.undefined()),
-})
-const section = v.strictObject({ kind: v.literal('section'), title: word, fields: v.record(key, field), when })
-const countOf = (all: Record<string, v.InferOutput<typeof field> | v.InferOutput<typeof section>>) => Object.values(all).reduce((count, part) => count + (part.kind === 'section' ? Object.keys(part.fields).length : 1), 0)
-const fields = v.pipe(v.record(key, v.variant('kind', [field, section])), v.check((all) => countOf(all) <= MOST_FIELDS, 'too many fields'))
+const field = v.pipe(
+  v.strictObject({
+    when,
+    kind: v.picklist(['text', 'textarea', 'password', 'number', 'select', 'checkbox', 'date', 'time', 'colour']),
+    label: word,
+    value: v.optional(v.nullable(v.union([long, v.number(), v.boolean()]))),
+    required: flag,
+    maxLength: v.optional(length),
+    options: v.optional(v.pipe(v.array(v.strictObject({ value: word, label: word })), v.minLength(1), v.maxLength(200))),
+    suggestions: v.optional(v.pipe(v.array(word), v.maxLength(200))),
+    unit: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(12))),
+    least: v.optional(coordinate),
+    most: v.optional(coordinate),
+    step: v.optional(v.pipe(coordinate, v.gtValue(0))),
+    between: flag,
+    example: v.optional(word),
+    none: v.optional(word),
+    answer: v.optional(v.undefined()),
+  }),
+  v.check(({ kind, value }) => kind !== 'password' || value === undefined, 'a password with a value'),
+)
+const fact = v.strictObject({ kind: v.literal('fact'), label: word, value: long, when })
+const section = v.strictObject({ kind: v.literal('section'), title: word, fields: v.record(key, v.variant('kind', [field, fact])), when })
+const countOf = (all: Record<string, v.InferOutput<typeof field> | v.InferOutput<typeof fact> | v.InferOutput<typeof section>>) => Object.values(all).reduce((count, part) => count + (part.kind === 'section' ? Object.keys(part.fields).length : 1), 0)
+const fields = v.pipe(v.record(key, v.variant('kind', [field, fact, section])), v.check((all) => countOf(all) <= MOST_FIELDS, 'too many fields'))
 const tabs = v.pipe(v.array(v.strictObject({ title: word, fields })), v.minLength(1), v.maxLength(MOST_TABS))
 const menu = v.strictObject({ t: v.literal('menu'), id, anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
 const emoji = v.strictObject({ t: v.literal('emoji'), id, anchor, keyboard: v.boolean() })
-const dialogHead = { t: v.literal('dialog'), id, title: word, description: v.optional(long), confirm: word, danger: flag, columns: v.optional(v.literal(2)), errors: v.optional(v.record(key, word)) }
+const dialogHead = { t: v.literal('dialog'), id, title: word, description: v.optional(long), confirm: word, danger: flag, columns: v.optional(v.literal(2)), error: v.optional(long), errors: v.optional(v.record(key, word)) }
 const dialog = v.union([v.strictObject({ ...dialogHead, fields, tabs: v.optional(v.undefined()) }), v.strictObject({ ...dialogHead, tabs, fields: v.optional(v.undefined()) })])
 
 const MOST_PLACES = 20
@@ -58,6 +64,7 @@ export type MenuAsked = v.InferOutput<typeof menu>
 export type EmojiAsked = v.InferOutput<typeof emoji>
 export type DialogAsked = v.InferOutput<typeof dialog>
 export type FieldAsked = v.InferOutput<typeof field>
+export type FactAsked = v.InferOutput<typeof fact>
 export type FieldsAsked = v.InferOutput<typeof fields>
 
 const message = v.variant('t', [

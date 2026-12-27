@@ -29,6 +29,21 @@ test('ways to begin and templates stand in one line without a frame, and tell wh
   await told(page, 'files')
 })
 
+test('a long title takes two lines, and the tiles of a line stay equally high', async ({ page }) => {
+  await line(page).getByRole('listitem').first().waitFor()
+  const seen = await line(page).evaluate((list) =>
+    [...list.children].map((item) => {
+      const [tile, title] = [item.querySelector('[data-slot="tile"]'), item.querySelector('[data-slot="tile-title"]')]
+      return { height: tile?.getBoundingClientRect().height ?? 0, title: title?.getBoundingClientRect().height ?? 0, top: title?.getBoundingClientRect().top ?? 0, name: title?.textContent ?? '' }
+    }),
+  )
+  expect(new Set(seen.map(({ height }) => Math.round(height))).size).toBe(1)
+  expect(new Set(seen.map(({ top }) => Math.round(top))).size).toBe(1)
+  const [short, long] = [seen.find(({ name }) => name === 'Letter'), seen.find(({ name }) => name.startsWith('Combine'))]
+  expect(long?.title ?? 0).toBeGreaterThan((short?.title ?? 0) * 1.8)
+  expect(long?.title ?? 0).toBeLessThan((short?.title ?? 0) * 2.2)
+})
+
 test('the line goes on with the arrows, and all of it stands below each other when the app wants', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Previous page' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Next page' }).click()
