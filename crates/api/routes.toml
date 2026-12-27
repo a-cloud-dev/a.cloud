@@ -120,8 +120,8 @@ instance = "InstanceInfo"
 "DELETE /admin/settings/logo" = { access = "admin", trail = { action = "instance.logo.remove", by = "core" } }
 "PUT /admin/ai" = { input = "{enabled, provider, endpoint, model, apiKey, clearApiKey, confirmation, disabledApps, allowExternalMcp}; apiKey null keeps the stored one", access = "admin", trail = { action = "admin.ai.update", object = "settings" } }
 "POST /admin/ai/test" = { returns = "redirect back with flash.aiTest: AiTestResult", access = "admin", trail = { none = "changes nothing" } }
-"PUT /admin/sending" = { input = "SaveOutgoingServerRequest; password null keeps the stored one, an empty username means the server asks for no login", access = "admin", trail = { action = "admin.sending.set", object = "settings" } }
-"DELETE /admin/sending" = { returns = "redirect back; nothing is sent any more", access = "admin", trail = { action = "admin.sending.remove", object = "settings" } }
+"PUT /admin/sending" = { input = "SaveOutgoingServerRequest; password null keeps the stored one, an empty username means the server asks for no login", access = "admin", trail = { action = "admin.sending.set", object = "settings", by = "core" } }
+"DELETE /admin/sending" = { returns = "redirect back; nothing is sent any more", access = "admin", trail = { action = "admin.sending.remove", object = "settings", by = "core" } }
 "POST /admin/sending/test" = { input = "TestOutgoingServerRequest", returns = "redirect back with flash.sendingTest: OutgoingTestView", access = "admin", trail = { none = "changes nothing" } }
 "POST /admin/iam/rules" = { input = "IamRuleRequest", access = "admin", trail = { action = "iam.rule.create", by = "core" } }
 "PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest; built-in rules only change enabled", access = "admin", trail = { action = "iam.rule.update", by = "core" } }

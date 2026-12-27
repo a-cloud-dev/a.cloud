@@ -69,6 +69,17 @@ pub async fn hold_plugin_table(
     Ok(held)
 }
 
+pub async fn is_an_install_waiting(db: &PgPool) -> Result<bool> {
+    let waiting = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'
+         AND query LIKE 'INSERT INTO plugins%')",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(waiting)
+}
+
 pub async fn waiting_plugin_statements(db: &PgPool) -> Result<i64> {
     let waiting = sqlx::query_scalar(
         "SELECT count(*) FROM pg_stat_activity

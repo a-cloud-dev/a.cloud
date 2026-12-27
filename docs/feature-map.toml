@@ -3592,6 +3592,7 @@ tests = [
   "server/tests/sending.rs::only_administrators_reach_the_mail_server",
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
+  "server/tests/sending.rs::every_change_of_the_mail_server_says_who_and_where_to_but_not_the_password",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",

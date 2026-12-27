@@ -25,11 +25,12 @@ pub struct Operator {
 }
 
 impl Operator {
+    pub const fn new(person: i64, client: Client) -> Self {
+        Self { person, client }
+    }
+
     pub fn arrived(account: &Account, request: &Request) -> Self {
-        Self {
-            person: account.user.id,
-            client: client(request),
-        }
+        Self::new(account.user.id, client(request))
     }
 
     pub const fn id(&self) -> i64 {
