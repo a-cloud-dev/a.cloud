@@ -165,20 +165,19 @@ pub async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> R
         .await?)
 }
 
+pub(crate) const ZONES: &str = "SELECT id, label, rank, cidrs, proxy_header_value \
+     FROM network_zones ORDER BY rank ASC, id ASC";
+pub(crate) const POLICIES: &str = "SELECT target_kind, target_id, min_zone_id, outside_ui, \
+            mask_metadata, allow_cross_zone_write_only \
+     FROM exposure_policies ORDER BY target_kind ASC, target_id ASC";
+
 pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnapshot> {
-    let zone_rows = sqlx::query_as::<_, ZoneRow>(
-        "SELECT id, label, rank, cidrs, proxy_header_value \
-         FROM network_zones ORDER BY rank ASC, id ASC",
-    )
-    .fetch_all(&mut *connection)
-    .await?;
-    let policy_rows = sqlx::query_as::<_, PolicyRow>(
-        "SELECT target_kind, target_id, min_zone_id, outside_ui, \
-                mask_metadata, allow_cross_zone_write_only \
-         FROM exposure_policies ORDER BY target_kind ASC, target_id ASC",
-    )
-    .fetch_all(&mut *connection)
-    .await?;
+    let zone_rows = sqlx::query_as::<_, ZoneRow>(ZONES)
+        .fetch_all(&mut *connection)
+        .await?;
+    let policy_rows = sqlx::query_as::<_, PolicyRow>(POLICIES)
+        .fetch_all(&mut *connection)
+        .await?;
     let zones = zone_rows
         .into_iter()
         .map(|row| NetworkZone {

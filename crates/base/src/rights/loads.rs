@@ -37,20 +37,20 @@ impl<S> Load<S> {
 }
 
 impl<S> Loads<S> {
-    pub async fn begun_after_now<F>(&self, load: impl FnOnce() -> F) -> Result<Arc<S>>
+    pub async fn begun_after_now<F>(&self, load: impl FnOnce(Option<Arc<S>>) -> F) -> Result<Arc<S>>
     where
-        F: Future<Output = Result<S>>,
+        F: Future<Output = Result<Arc<S>>>,
     {
         let asked = Instant::now();
         let mut last = self.0.lock().await;
         if let Some(answer) = last.as_ref().and_then(|load| load.answers(asked)) {
             return answer;
         }
+        let known = last.as_ref().and_then(|load| load.snapshot.clone());
         let begun = Instant::now();
-        let loaded = tokio::time::timeout(WITHDRAWN_WITHIN, load())
+        let loaded = tokio::time::timeout(WITHDRAWN_WITHIN, load(known))
             .await
-            .unwrap_or(Err(Error::Busy))
-            .map(Arc::new);
+            .unwrap_or(Err(Error::Busy));
         *last = Some(Load {
             begun,
             ended: Instant::now(),
@@ -86,25 +86,25 @@ mod tests {
             }
         }
 
-        async fn read(&self) -> Result<u64> {
+        async fn read(&self) -> Result<Arc<u64>> {
             self.reads.fetch_add(1, Ordering::SeqCst);
             let state = self.state.load(Ordering::SeqCst);
             tokio::time::sleep(READING).await;
             if self.is_gone {
                 return Err(Error::WorkerStopped);
             }
-            Ok(state)
+            Ok(Arc::new(state))
         }
     }
 
     #[tokio::test]
     async fn whoever_asks_while_a_load_is_reading_gets_the_next_one() {
         let (loads, source) = (Loads::default(), Source::new(false));
-        let first = loads.begun_after_now(|| source.read());
+        let first = loads.begun_after_now(|_| source.read());
         let later = async {
             tokio::time::sleep(READING / 2).await;
             source.state.store(1, Ordering::SeqCst);
-            loads.begun_after_now(|| source.read()).await
+            loads.begun_after_now(|_| source.read()).await
         };
 
         let (first, later) = tokio::join!(first, later);
@@ -119,7 +119,7 @@ mod tests {
     async fn everyone_who_waits_shares_one_load() {
         let (loads, source) = (Loads::default(), Source::new(false));
 
-        let answers = join_all((0..32).map(|_| loads.begun_after_now(|| source.read()))).await;
+        let answers = join_all((0..32).map(|_| loads.begun_after_now(|_| source.read()))).await;
 
         assert!(answers.iter().all(Result::is_ok));
         assert_eq!(source.reads.load(Ordering::SeqCst), 2);
@@ -129,17 +129,22 @@ mod tests {
     async fn a_load_that_failed_refuses_everyone_who_waited_and_nobody_after() {
         let (loads, source) = (Loads::default(), Source::new(true));
 
-        let answers = join_all((0..32).map(|_| loads.begun_after_now(|| source.read()))).await;
+        let answers = join_all((0..32).map(|_| loads.begun_after_now(|_| source.read()))).await;
 
         assert!(answers.iter().all(Result::is_err));
         assert_eq!(source.reads.load(Ordering::SeqCst), 1);
-        assert!(loads.begun_after_now(|| async { Ok(7) }).await.is_ok());
+        assert!(
+            loads
+                .begun_after_now(|_| async { Ok(Arc::new(7)) })
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
     async fn a_load_that_hangs_refuses_in_time_and_holds_nobody_up_after() {
         let loads = Loads::<u64>::default();
-        let hangs = || loads.begun_after_now(std::future::pending);
+        let hangs = || loads.begun_after_now(|_| std::future::pending());
 
         let refused =
             tokio::time::timeout(WITHDRAWN_WITHIN + READING, join_all([hangs(), hangs()]));
@@ -147,6 +152,11 @@ mod tests {
         let refused = refused.await.unwrap_or_default();
         assert_eq!(refused.len(), 2, "still waiting");
         assert!(refused.iter().all(Result::is_err));
-        assert!(loads.begun_after_now(|| async { Ok(7) }).await.is_ok());
+        assert!(
+            loads
+                .begun_after_now(|_| async { Ok(Arc::new(7)) })
+                .await
+                .is_ok()
+        );
     }
 }
