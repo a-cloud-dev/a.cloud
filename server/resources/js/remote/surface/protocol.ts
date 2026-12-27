@@ -1,4 +1,4 @@
-import { DATA_CHARS } from '@a-cloud/ui/contract'
+import { DATA_CHARS, toldKeys } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
@@ -22,7 +22,7 @@ const flag = v.optional(v.boolean())
 const length = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(10_000))
 const coordinate = v.pipe(v.number(), v.finite())
 const anchor = v.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate })
-const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag })
+const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag, keys: v.optional(toldKeys) })
 const field = v.strictObject({
   kind: v.picklist(['text', 'textarea', 'number', 'select', 'checkbox', 'date', 'time', 'colour']),
   label: word,
