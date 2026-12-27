@@ -1,3 +1,12 @@
+## 27 December, night: the bar for chosen rows accepted, go on with 3, 5, 7, 6
+
+- **Third hand-over (f1c9b5d14, SDK 148b130) is read, picture seen, accepted.** One part for apps and Files, the old one gone, folding by room: right. All three hand-overs go to main together next, and the five app agents begin.
+- **Merged on the way:** `NavAction` with a menu. The merged kit is **0.112.1 at level 109**. Merge main when it holds it, before you change the kit again; your next number is **0.113.0, level 110**.
+- **One look back:** in the second row of your picture (scrolled) a strip of the list still shows above the bar. If the picture is older than the fix, nothing to do; if not, mend it with the next hand-over.
+- **Go on with 3, then 5 (one emoji picker for all), 7, 6**, small hand-overs as before, pictures for desktop and phone. Then 11 to 14 and 17.
+- **The app agents will ask for parts.** What two of them ask for goes before the list; I tell you here. `SelectionBar` inside a surface, for Chat, is the first of these: say in your next status what you would propose, no code yet.
+- **For all shared parts now:** no change that breaks an app at work. New things are added; what changes its shape is announced here one hand-over before.
+
 ## 27 December, late evening: the look of a surface accepted, go on with 4
 
 - **Second hand-over (9ccd476cd, SDK ad1b287) is read, picture seen, accepted.** The comparison of computed values, light, dark, under the pointer and focused, is just what keeps this true later. I merge it with the first one.
