@@ -6,8 +6,10 @@ use acloud_files::previews::{Previews, keep};
 
 use crate::files::{Drive, node_of, refused};
 use crate::{CallBlobs, Uploader};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal};
 use acloud_files::Permissions;
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+};
 
 const MAX_PICTURE: i64 = 1 << 20;
 

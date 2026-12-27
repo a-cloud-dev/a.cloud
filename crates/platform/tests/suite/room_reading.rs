@@ -1,5 +1,6 @@
+use acloud_core::capabilities::RoomRights;
 use acloud_core::capabilities::authorization::room_rights;
-use acloud_core::capabilities::{RoomRights, Watcher};
+use acloud_rights::resources::Watcher;
 
 use crate::guest::guest;
 use crate::harness::{Env, NOTES};

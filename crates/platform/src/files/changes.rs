@@ -2,7 +2,7 @@ use sqlx::postgres::{PgArguments, PgQueryResult};
 use sqlx::query::Query;
 use sqlx::{PgConnection, Postgres};
 
-use acloud_core::capabilities::CapabilityResult;
+use acloud_rights::Result as CapabilityResult;
 
 const DIFF: &str = include_str!("../../sql/file_watch_diff.sql");
 const REMOVED: &str = include_str!("../../sql/file_watch_removed.sql");

@@ -1,4 +1,4 @@
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};

@@ -13,8 +13,8 @@ use serde_json::json;
 use sqlx::PgPool;
 
 use crate::work::Effect;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
 use acloud_files::blobs::{Blobs, StoredBlob};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";

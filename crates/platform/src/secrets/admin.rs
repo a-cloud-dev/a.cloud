@@ -7,8 +7,8 @@ use sqlx::PgConnection;
 use super::signing::long_enough;
 use super::{Secrets, checked_value};
 use crate::config::require_operator;
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::audit::record;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2";

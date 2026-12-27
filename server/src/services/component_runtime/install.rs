@@ -3,11 +3,12 @@ use std::sync::Arc;
 use acloud_apps::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
     ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
-    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Schema,
-    prepare,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Returned,
+    Schema, prepare,
 };
+use acloud_base::Tx;
 use acloud_core::iam::By;
-use acloud_core::outgoing::fail_overdue;
+use acloud_mail::fail_overdue;
 use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
@@ -140,7 +141,7 @@ impl Engine {
     ) -> Result<Generation, RuntimeFailure> {
         let mut tx = self.cloud.base.begin();
         let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
-        fail_overdue(tx.conn().await?, returned).await?;
+        settle(&mut tx, &returned).await?;
         tx.commit().await?;
         Ok(generation)
     }
@@ -196,7 +197,7 @@ impl Engine {
         let mut tx = self.cloud.base.begin();
         match acloud_apps::stage(&mut tx, staging, &by).await {
             Ok(returned) => {
-                fail_overdue(tx.conn().await?, returned).await?;
+                settle(&mut tx, &returned).await?;
                 Ok(tx.commit().await?)
             }
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
@@ -216,6 +217,13 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), RuntimeFailure> {
+    if let Some(app) = returned.app() {
+        fail_overdue(tx.conn().await?, app).await?;
+    }
+    Ok(())
 }
 
 async fn compressed(mut app: AppInstall) -> Result<AppInstall, RuntimeFailure> {

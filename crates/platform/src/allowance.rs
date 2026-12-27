@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const SIGNATURES_A_MINUTE: u32 = 600;
 const KEYS_A_MINUTE: u32 = 10;

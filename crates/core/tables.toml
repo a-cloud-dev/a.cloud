@@ -1,4 +1,3 @@
 backup = ["backup_runs"]
 home = ["user_preferences"]
 instance = ["instance_logo"]
-outgoing = ["outgoing_messages"]

@@ -7,9 +7,9 @@ use crate::files::watch::CHOOSE;
 use crate::files::{FileAccess, refused};
 use acloud_base::only;
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, audit};
 use acloud_core::iam::Iam;
 use acloud_files::{Clash, Entry, Permissions, Which, create_folders, find};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, audit};
 
 const DROP_UNUSED: &str = "DELETE FROM plugin_file_grants WHERE by_opening AND given_at < $1";
 const UNUSED_AFTER_SECONDS: i64 = 90 * 24 * 3600;

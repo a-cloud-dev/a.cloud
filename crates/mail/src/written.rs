@@ -1,14 +1,12 @@
 use mailcraft_html::escape;
 use serde_json::Value;
 
-use super::{CapabilityError, CapabilityResult};
+use crate::{Error, Result};
 
 const MAX_DOCUMENT: usize = 512 * 1024;
 const MAX_DEPTH: usize = 32;
 
-fn invalid() -> CapabilityError {
-    CapabilityError::Invalid("this is not a text".into())
-}
+const NOT_A_TEXT: Error = Error::Invalid("this is not a text");
 
 fn text_of<'a>(node: &'a Value, name: &str) -> &'a str {
     node.get(name).and_then(Value::as_str).unwrap_or_default()
@@ -123,7 +121,7 @@ fn list_of(node: &Value) -> Option<(usize, &'static str)> {
     Some((usize::try_from(level).unwrap_or(0), tag))
 }
 
-fn blocks(out: &mut String, nodes: &[Value], depth: usize) -> CapabilityResult<()> {
+fn blocks(out: &mut String, nodes: &[Value], depth: usize) -> Result<()> {
     let mut open: Vec<&'static str> = Vec::new();
     for node in nodes {
         let list = list_of(node);
@@ -174,9 +172,9 @@ fn inline(out: &mut String, node: &Value) {
     }
 }
 
-fn one(out: &mut String, node: &Value, depth: usize) -> CapabilityResult<()> {
+fn one(out: &mut String, node: &Value, depth: usize) -> Result<()> {
     if depth > MAX_DEPTH {
-        return Err(invalid());
+        return Err(NOT_A_TEXT);
     }
     let mut inside = Ok(());
     let inline_all = |out: &mut String| children(node).iter().for_each(|child| inline(out, child));
@@ -217,13 +215,13 @@ fn one(out: &mut String, node: &Value, depth: usize) -> CapabilityResult<()> {
     inside
 }
 
-pub(super) fn html_of_document(document: &str) -> CapabilityResult<String> {
+pub(crate) fn html_of_document(document: &str) -> Result<String> {
     if document.len() > MAX_DOCUMENT {
-        return Err(CapabilityError::Limit("the message is too long".into()));
+        return Err(Error::Limit("the message is too long"));
     }
-    let root: Value = serde_json::from_str(document).map_err(|_| invalid())?;
+    let root: Value = serde_json::from_str(document).map_err(|_| NOT_A_TEXT)?;
     if text_of(&root, "type") != "doc" {
-        return Err(invalid());
+        return Err(NOT_A_TEXT);
     }
     let mut out = String::new();
     blocks(&mut out, children(&root), 0)?;

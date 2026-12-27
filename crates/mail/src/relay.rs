@@ -1,20 +1,16 @@
-mod session;
-mod transport;
-
-use acloud_base::Result;
-use acloud_core::Cloud;
-use acloud_core::outgoing::{Attempt, OutgoingServer, Reply};
+use acloud_base::{Db, Result};
 use rustls::pki_types::CertificateDer;
 
-use crate::identity::vault;
-use session::{Envelope, Session};
+use crate::session::{Envelope, Session};
+use crate::{Attempt, Reply, Server, claim, server, settle};
 
 const MAX_PER_TICK: usize = 50;
 
 #[derive(Clone)]
 pub struct Relay {
-    cloud: Cloud,
+    db: Db,
     greeting_name: String,
+    open_password: fn(&str) -> Option<String>,
     extra_roots: Vec<CertificateDer<'static>>,
 }
 
@@ -26,41 +22,40 @@ fn greeting_name(public_url: &str) -> String {
 }
 
 impl Relay {
-    pub fn new(cloud: Cloud, public_url: &str) -> Self {
+    pub fn new(db: Db, public_url: &str, open_password: fn(&str) -> Option<String>) -> Self {
         Self {
-            cloud,
+            db,
             greeting_name: greeting_name(public_url),
+            open_password,
             extra_roots: Vec::new(),
         }
     }
 
     #[must_use]
-    pub fn trusting(mut self, root: CertificateDer<'static>) -> Self {
-        self.extra_roots.push(root);
-        self
+    pub fn trusting(self, root: CertificateDer<'static>) -> Self {
+        let extra_roots = [self.extra_roots, vec![root]].concat();
+        Self {
+            extra_roots,
+            ..self
+        }
     }
 
-    fn login(server: &OutgoingServer) -> std::result::Result<Option<(String, String)>, Reply> {
+    fn login(&self, server: &Server) -> std::result::Result<Option<(String, String)>, Reply> {
         let Some(sealed) = &server.password_sealed else {
             return Ok(None);
         };
-        vault::open(sealed)
-            .map(|password| Some((server.username.clone(), password)))
-            .map_err(|_| Reply::Later("the stored password cannot be opened".to_owned()))
+        let password = (self.open_password)(sealed)
+            .ok_or_else(|| Reply::Later("the stored password cannot be opened".to_owned()))?;
+        Ok(Some((server.username.clone(), password)))
     }
 
-    async fn hand_over(
-        &self,
-        server: &OutgoingServer,
-        recipients: &[String],
-        message: &[u8],
-    ) -> Attempt {
+    async fn hand_over(&self, server: &Server, recipients: &[String], message: &[u8]) -> Attempt {
         let sent = async {
             let session = Session {
                 host: &server.host,
                 port: server.port,
                 greeting_name: &self.greeting_name,
-                login: Self::login(server)?,
+                login: self.login(server)?,
                 extra_roots: &self.extra_roots,
             };
             let envelope = Envelope {
@@ -74,16 +69,27 @@ impl Relay {
             .unwrap_or_else(|reply| vec![reply; recipients.len()])
     }
 
+    async fn server(&self) -> Result<Option<Server>> {
+        server(&mut *self.db.connection().await?).await
+    }
+
+    pub async fn send_now(&self, recipients: &[String], message: &[u8]) -> Result<Option<Attempt>> {
+        let Some(server) = self.server().await? else {
+            return Ok(None);
+        };
+        Ok(Some(self.hand_over(&server, recipients, message).await))
+    }
+
     pub async fn send_due(&self) -> Result<usize> {
-        let Some(server) = self.cloud.outgoing.server().await? else {
+        let Some(server) = self.server().await? else {
             return Ok(0);
         };
         for sent in 0..MAX_PER_TICK {
-            let Some(due) = self.cloud.outgoing.claim().await? else {
+            let Some(due) = claim(&mut *self.db.connection().await?).await? else {
                 return Ok(sent);
             };
             let attempt = self.hand_over(&server, &due.waiting(), &due.content).await;
-            self.cloud.outgoing.settle(due, attempt).await?;
+            settle(&mut *self.db.connection().await?, &due, attempt).await?;
         }
         Ok(MAX_PER_TICK)
     }

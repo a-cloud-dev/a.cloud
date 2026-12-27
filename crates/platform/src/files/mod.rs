@@ -15,7 +15,7 @@ use acloud_files::{Entry, Of, View, list};
 use crate::{AppBlobs, CallBlobs, PluginBlob, Uploads};
 use acloud_base::Error;
 use acloud_base::secret::{random_token, unix_now};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 pub use access::FileAccess;
 pub use consent::{FileGifts, FileGrant, GivenFile, Giving};

@@ -5,6 +5,7 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
+use acloud_mail::Relay;
 use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_render::Thumbnails;
@@ -16,12 +17,14 @@ use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 use laravel::db::DatabaseManager;
 
+use super::Accounts;
 use super::client_previews::ClientPreviews;
 use super::extract::Documents;
-use super::{Accounts, Relay};
+use super::relay::ThroughRelay;
 
 use crate::config::{CloudConfig, ClusterConfig};
 use crate::identity::ssrf::NetworkPolicy;
+use crate::identity::vault;
 
 pub const OWNER_CONNECTION: &str = "owner";
 const SESSION_CONNECTIONS: u32 = 4;
@@ -59,8 +62,9 @@ pub fn register(app: &mut Registrar) {
     });
     app.singleton(async |app| ready_apps(&app));
     app.singleton(async |app| relay(&app).await);
-    app.mail()
-        .extend(RELAY, async |app, _mailer| relay(&app).await);
+    app.mail().extend(RELAY, async |app, _mailer| {
+        Ok(ThroughRelay(relay(&app).await?))
+    });
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |_| {
         registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
@@ -69,7 +73,12 @@ pub fn register(app: &mut Registrar) {
 
 async fn relay(app: &laravel::container::Container) -> laravel::Result<Relay> {
     let cloud = app.resolve::<Cloud>().await?;
-    Ok(Relay::new((*cloud).clone(), &app.config().app.url))
+    Ok(relay_of(&cloud, &app.config().app.url))
+}
+
+pub fn relay_of(cloud: &Cloud, public_url: &str) -> Relay {
+    let open = |sealed: &str| vault::open(sealed).ok();
+    Relay::new(cloud.base.clone(), public_url, open)
 }
 
 pub fn send_through_relay(mail: &mut Mail) {

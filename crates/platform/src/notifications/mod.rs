@@ -8,9 +8,10 @@ use sqlx::PgPool;
 use crate::FileAccess;
 use crate::allowance::{Allowance, Spent};
 use crate::work::{Effect, check_id, check_name};
-use acloud_core::capabilities::authorization::{Audience, Declarations};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation, Resources};
 use acloud_core::iam::PluginRules;
+use acloud_rights::resources::Resources;
+use acloud_rights::resources::{Audience, Declarations};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
     FROM plugin_component_live_members m

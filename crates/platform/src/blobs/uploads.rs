@@ -5,7 +5,7 @@ use super::reservations::{
 };
 use super::staged::BlobUpload;
 use super::{AppBlobs, PluginBlob};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3

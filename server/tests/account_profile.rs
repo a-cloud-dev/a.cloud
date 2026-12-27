@@ -6,8 +6,8 @@ use std::io::Cursor;
 
 use acloud_base::notices::Notice;
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Invocation, Principal, identity};
 use acloud_core::testing::notices::tell;
+use acloud_rights::{Call as Invocation, Principal, identity};
 use laravel::testing::prelude::*;
 
 fn rejected(response: &laravel::testing::TestResponse, field: &str) {

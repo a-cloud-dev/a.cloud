@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 
 use super::signature::{self, Signature};
 use super::{Webhooks, key_hash};
-use acloud_core::capabilities::CapabilityResult;
+use acloud_rights::Result as CapabilityResult;
 
 const FIND: &str = "SELECT h.tenant, h.name, h.about, h.sealed, h.key_hash,
         m.manifest_json -> 'webhooks' -> h.name AS section

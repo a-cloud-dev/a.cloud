@@ -1,6 +1,6 @@
 use acloud_api::{OutgoingServerView, OutgoingTestView};
 use acloud_core::Cloud;
-use acloud_core::outgoing::{OutgoingServer, parse_address};
+use acloud_mail::{Server, clear_server, parse_address, set_server};
 use laravel::inertia::{self, Page};
 use laravel::mail::{self, Message};
 use laravel::prelude::*;
@@ -36,7 +36,7 @@ pub struct ServerTest {
     to: String,
 }
 
-fn view(stored: &OutgoingServer) -> OutgoingServerView {
+fn view(stored: &Server) -> OutgoingServerView {
     OutgoingServerView {
         host: stored.host.clone(),
         port: stored.port,
@@ -61,9 +61,7 @@ fn checked_host(host: &str) -> Result<String> {
 }
 
 fn checked_address(address: &str, field: &'static str) -> Result<String> {
-    parse_address(address.trim())
-        .map(|parsed| parsed.canonical())
-        .map_err(|_| Failure::invalid(field, "invalid"))
+    parse_address(address.trim()).map_err(|_| Failure::invalid(field, "invalid"))
 }
 
 fn sealed_password(
@@ -83,6 +81,10 @@ fn sealed_password(
         .ok_or_else(|| Failure::invalid("password", "required"))
 }
 
+async fn stored_server(cloud: &Cloud) -> Result<Option<Server>> {
+    Ok(acloud_mail::server(&mut *cloud.connection().await?).await?)
+}
+
 pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
     Ok(inertia::render(
         "admin/Sending",
@@ -91,7 +93,7 @@ pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
 }
 
 async fn sending_data(cloud: Cloud) -> Result<Value> {
-    let server = cloud.outgoing.server().await?.as_ref().map(view);
+    let server = stored_server(&cloud).await?.as_ref().map(view);
 
     Ok(json!({ "server": server }))
 }
@@ -99,35 +101,35 @@ async fn sending_data(cloud: Cloud) -> Result<Value> {
 pub async fn update(cloud: Inject<Cloud>, Valid(form): Valid<ServerForm>) -> Result<Redirect> {
     let host = checked_host(&form.host)?;
     let username = form.username.as_deref().unwrap_or_default().trim();
-    let kept = cloud
-        .outgoing
-        .server()
+    let kept = stored_server(&cloud)
         .await?
         .filter(|stored| stored.username == username && stored.host == host)
         .and_then(|stored| stored.password_sealed);
-    let stored = OutgoingServer {
+    let stored = Server {
         host,
         port: form.port,
         username: username.to_owned(),
         password_sealed: sealed_password(form.password.as_deref(), username, kept)?,
         sender: checked_address(&form.sender, "sender")?,
     };
-    cloud.outgoing.set_server(&stored).await?;
+    let mut tx = cloud.base.begin();
+    set_server(&mut tx, &stored).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }
 
 pub async fn destroy(cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.outgoing.clear_server().await?;
+    let mut tx = cloud.base.begin();
+    clear_server(&mut tx).await?;
+    tx.commit().await?;
 
     Ok(Redirect::back())
 }
 
 pub async fn test(cloud: Inject<Cloud>, Valid(form): Valid<ServerTest>) -> Result<Redirect> {
     let to = checked_address(&form.to, "to")?;
-    let server = cloud
-        .outgoing
-        .server()
+    let server = stored_server(&cloud)
         .await?
         .ok_or_else(|| Failure::invalid("server", "required"))?;
     let name = laravel::config().app.name.clone();

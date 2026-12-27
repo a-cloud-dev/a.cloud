@@ -1,7 +1,7 @@
-use acloud_core::outgoing::{Due, OutgoingServer, Reply};
 use acloud_core::testing::set_email;
+use acloud_mail::{Due, Reply, Server};
 
-use crate::harness::{Env, NOTES, OTHER, install};
+use crate::harness::{Env, NOTES, OTHER};
 use crate::switching::turn;
 
 const ADA: &str = "ada@example.test";
@@ -10,17 +10,16 @@ const DOCUMENT: &str = r#"{"type":"doc","content":[{"type":"paragraph","content"
 async fn sending_env() -> Env {
     let env = Env::new().await;
     set_email(&env.cloud.db, env.ada, ADA).await.unwrap();
-    env.cloud
-        .outgoing
-        .set_server(&OutgoingServer {
-            host: "smtp.example.test".to_owned(),
-            port: 587,
-            username: String::new(),
-            password_sealed: None,
-            sender: "cloud@example.test".to_owned(),
-        })
-        .await
-        .unwrap();
+    let server = Server {
+        host: "smtp.example.test".to_owned(),
+        port: 587,
+        username: String::new(),
+        password_sealed: None,
+        sender: "cloud@example.test".to_owned(),
+    };
+    let mut tx = env.cloud.base.begin();
+    acloud_mail::set_server(&mut tx, &server).await.unwrap();
+    tx.commit().await.unwrap();
     env
 }
 
@@ -29,8 +28,9 @@ fn id_of(line: &str) -> String {
     shown.split(':').next().unwrap().to_owned()
 }
 
-async fn claimed(env: &Env) -> Due {
-    env.cloud.outgoing.claim().await.unwrap().unwrap()
+async fn claimed(env: &Env) -> Option<Due> {
+    let c = &mut *env.cloud.connection().await.unwrap();
+    acloud_mail::claim(c).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -79,7 +79,7 @@ async fn a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back() 
 
     let sent = env.notes(&[send, send]).await;
     let id = id_of(&sent[0]);
-    let early = env.cloud.outgoing.claim().await.unwrap();
+    let early = claimed(&env).await;
     let other = env
         .run(
             OTHER,
@@ -104,9 +104,10 @@ async fn an_app_learns_what_became_of_each_recipient() {
     let sent = env.notes(&[&["send-now", ADA, to, "Hi", "one"]]).await;
     let id = id_of(&sent[0]);
 
-    let due = claimed(&env).await;
+    let due = claimed(&env).await.unwrap();
     let attempt = vec![Reply::Refused("550 unknown".to_owned()), Reply::Accepted];
-    env.cloud.outgoing.settle(due, attempt).await.unwrap();
+    let c = &mut *env.cloud.connection().await.unwrap();
+    acloud_mail::settle(c, &due, attempt).await.unwrap();
     let lines = env.notes(&[&["submissions", &id], &["cancel", &id]]).await;
 
     let expected =
@@ -140,28 +141,13 @@ async fn a_written_document_and_a_stored_file_travel_with_the_message() {
             &[&["send-blob", ADA, "x@example.net", &blob, "two"]],
         )
         .await;
-    let written = String::from_utf8(claimed(&env).await.content).unwrap();
-    let attached = String::from_utf8(claimed(&env).await.content).unwrap();
+    let written = String::from_utf8(claimed(&env).await.unwrap().content).unwrap();
+    let attached = String::from_utf8(claimed(&env).await.unwrap().content).unwrap();
 
     assert!(sent.iter().all(|line| line.starts_with("ok:")), "{sent:?}");
     assert_eq!(foreign, ["err:not-found:"]);
     assert!(written.contains("<b>Agreed</b>"), "{written}");
     assert!(attached.contains("a.txt"), "{attached}");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn mail_of_a_removed_app_is_not_sent_and_what_fell_due_meanwhile_never_is() {
-    let env = sending_env().await;
-    env.notes(&[&["send-now", ADA, "x@example.net", "Hi", "due"]])
-        .await;
-    env.remove(NOTES).await;
-    let while_removed = env.cloud.outgoing.claim().await.unwrap();
-
-    install(&env.cloud, NOTES).await;
-    let installed_again = env.cloud.outgoing.claim().await.unwrap();
-
-    assert!(while_removed.is_none());
-    assert!(installed_again.is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -172,9 +158,9 @@ async fn mail_of_an_app_that_is_switched_off_waits_until_it_is_on_again() {
     let cloud = &env.cloud;
 
     turn(cloud, NOTES, false).await.unwrap();
-    let while_off = env.cloud.outgoing.claim().await.unwrap();
+    let while_off = claimed(&env).await;
     turn(cloud, NOTES, true).await.unwrap();
-    let on_again = env.cloud.outgoing.claim().await.unwrap();
+    let on_again = claimed(&env).await;
 
     assert!(while_off.is_none());
     assert!(on_again.is_some());

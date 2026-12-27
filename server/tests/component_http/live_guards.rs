@@ -2,11 +2,10 @@ use acloud_core::capabilities::authorization::room_rights;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{
-    CapabilityError, Grantee, Invocation, Principal, Resources, RoomGuard, RoomRight, RoomRights,
-    Watcher,
-};
+use acloud_core::capabilities::RoomRights;
 use acloud_core::iam::{Condition, Effect, RuleFields};
+use acloud_rights::resources::{Grantee, Resources, RoomGuard, RoomRight, Watcher};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use serde_json::json;
 
 use crate::component_http::live::{Editing, editing};

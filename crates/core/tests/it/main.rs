@@ -41,7 +41,6 @@ mod nodes;
 mod notifications;
 mod one_connection;
 mod other_history;
-mod outgoing;
 mod paging;
 mod pipeline_fairness;
 mod places;

@@ -36,7 +36,7 @@ pub async fn stage(
     .await
     .unwrap();
     committed(cloud, async |tx| {
-        acloud_core::testing::releases::staged(
+        acloud_apps::stage(
             tx,
             &ComponentStaging {
                 artifact: ComponentArtifact {
@@ -55,6 +55,7 @@ pub async fn stage(
             &By::System("test"),
         )
         .await
+        .map(drop)
     })
     .await?;
     Ok(ArtifactRef::new(plugin, digest))

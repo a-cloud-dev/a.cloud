@@ -12,6 +12,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acloud"
 version = "0.7.0"
 dependencies = [
+ "acloud",
  "acloud-api",
  "acloud-apps",
  "acloud-base",
@@ -19,6 +20,7 @@ dependencies = [
  "acloud-embed",
  "acloud-extract",
  "acloud-files",
+ "acloud-mail",
  "acloud-mcp",
  "acloud-nextcloud",
  "acloud-people",
@@ -51,7 +53,6 @@ dependencies = [
  "jsonwebtoken",
  "laravel-rust",
  "laravel-rust-http",
- "mail-send",
  "mimalloc",
  "p256",
  "percent-encoding",
@@ -62,12 +63,10 @@ dependencies = [
  "rlimit",
  "rmcp",
  "rustls",
- "rustls-native-certs",
  "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "smtp-proto",
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
@@ -223,6 +222,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-mail"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "mail-builder",
+ "mail-send",
+ "mailcraft-html",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "smtp-proto",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-mcp"
 version = "0.7.0"
 dependencies = [
@@ -300,6 +320,7 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-mail",
  "acloud-people",
  "acloud-platform",
  "acloud-rights",
@@ -317,8 +338,6 @@ dependencies = [
  "hmac 0.12.1",
  "ipnet",
  "mail-auth",
- "mail-builder",
- "mailcraft-html",
  "nix",
  "rcgen",
  "reqwest",

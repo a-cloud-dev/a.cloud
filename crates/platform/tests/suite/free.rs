@@ -1,8 +1,8 @@
 use acloud_apps::ComponentGrant;
-use acloud_core::capabilities::{CapabilityError, grant};
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_sql as stmt;
+use acloud_rights::{Error as CapabilityError, require};
 
 use crate::harness::{Env, INTERFACES, NOTES, OTHER, SCOPE};
 use crate::lists::acting;
@@ -57,8 +57,10 @@ async fn a_free_interface_still_needs_a_running_plugin() {
     for interface in ["log", "transactions", "types", "peers"] {
         let capability = format!("acloud:platform/{interface}@1.0.0");
         let mut c = env.capabilities.connection().await.unwrap();
-        grant::require(&mut c, &running, &capability).await.unwrap();
-        let refused = grant::require(&mut c, &stale, &capability).await;
+        require::require(&mut c, &running, &capability)
+            .await
+            .unwrap();
+        let refused = require::require(&mut c, &stale, &capability).await;
         assert!(
             matches!(refused, Err(CapabilityError::Denied)),
             "{interface}"

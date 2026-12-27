@@ -12,8 +12,8 @@ use crate::search::indexing::{entry_effect, removal_effect};
 use crate::transactions::pending::Pending;
 use crate::work::{self, Effect, NewJob, require_queue_room};
 use crate::{Notice, SearchEntry};
-use acloud_core::capabilities::RoomGuard;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::resources::RoomGuard;
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;

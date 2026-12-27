@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::{CallBlobs, Host};
-use acloud_core::capabilities::{CapabilityError, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
