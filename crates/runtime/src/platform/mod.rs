@@ -1,3 +1,4 @@
+mod block;
 mod dispatch;
 mod handles;
 mod spec;
@@ -12,6 +13,7 @@ use crate::{
     types::{Caller, Digest, GenerationId, PluginId},
 };
 
+pub(crate) use block::link as link_block;
 pub(crate) use dispatch::dispatch;
 pub(crate) use handles::resource_type;
 pub use spec::{PlatformInterface, WitError};
@@ -102,6 +104,7 @@ pub struct PlatformRequest<'a> {
     pub interface: &'a str,
     pub function: &'a str,
     pub args: &'a [Val],
+    pub block: Option<&'a [u8]>,
     pub remaining: Duration,
     pub max_bytes: usize,
 }
@@ -118,6 +121,10 @@ pub type Naming = fn(&[Val]) -> Option<&str>;
 #[async_trait]
 pub trait PlatformSession: Send {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault>;
+
+    fn take_block(&mut self) -> Option<Vec<u8>> {
+        None
+    }
 
     fn holds_transaction(&self) -> bool {
         false

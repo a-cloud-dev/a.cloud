@@ -4,6 +4,7 @@ use acloud_base::rights::{Kept, Proof};
 use sqlx::PgPool;
 
 use super::claims::ServedPath;
+use super::pages::{self, LivePage};
 
 const PATHS: &str = include_str!("../sql/served_paths.sql");
 const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
@@ -12,6 +13,7 @@ const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
 pub struct ServedTable {
     pub paths: Vec<ServedPath>,
     pub compliance: Vec<String>,
+    pub pages: Vec<LivePage>,
 }
 
 #[derive(Debug)]
@@ -62,15 +64,14 @@ impl Served {
 
     pub async fn fresh(&self, scope: &str) -> acloud_base::Result<Arc<ServedTable>> {
         let asked = self.served.moment();
+        let mut c = self.db.acquire().await?;
         let table = Arc::new(ServedTable {
-            paths: sqlx::query_as(PATHS)
-                .bind(scope)
-                .fetch_all(&self.db)
-                .await?,
+            paths: sqlx::query_as(PATHS).bind(scope).fetch_all(&mut *c).await?,
             compliance: sqlx::query_scalar(COMPLIANCE)
                 .bind(scope)
-                .fetch_all(&self.db)
+                .fetch_all(&mut *c)
                 .await?,
+            pages: pages::list(&mut c, scope).await?,
         });
         let loaded = Loaded {
             scope: scope.to_owned(),

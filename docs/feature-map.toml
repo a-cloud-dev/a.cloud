@@ -1564,10 +1564,13 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-elements"
 area = "plugins"
-title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, large document titles, page trees and a readable width"
+title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, one click that saves one file of an app, large document titles, page trees and a readable width"
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/js/remote/host/gifts.dom.test.tsx::without a click no file is saved, the app is told to show the link",
+  "server/resources/js/remote/host/gifts.dom.test.tsx::one click gives one file, the second waits for its own click",
+  "server/resources/e2e/elements.spec.ts::a button that found no room beside its text keeps its distance to both edges of the line below",
   "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
   "server/resources/e2e/elements.spec.ts::an action with a text stands in its row at ${width} px, ${theme}",
   "server/resources/js/remote/host/actions.dom.test.tsx::an action with a text always stands in the row, the others are in its menu",
@@ -2796,6 +2799,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/calendarMore.dom.test.tsx::a year shows how full its days are, opens days and months and turns by keys",
   "server/resources/e2e/elements-calendar.spec.ts::a whole year fits the width of ${width} px",
+  "server/resources/e2e/elements-calendar.spec.ts::the day of a list stands beside its first entry and stays while its entries go by at ${width} px",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3927,7 +3931,7 @@ area = "shell"
 title = "What a browser already has is not sent again, and a change to it shows on the next visit without a reload by hand"
 status = "done"
 endpoints = ["GET /home"]
-tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
+tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::a_change_is_answered_when_every_server_lists_the_apps_as_it_left_them", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
 [feature.ui]
 route = "/home"
 control = "App switcher"

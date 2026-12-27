@@ -9,6 +9,8 @@ mod border;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod crossing;
+#[cfg(test)]
 mod delegation;
 #[cfg(test)]
 mod directory;

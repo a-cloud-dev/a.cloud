@@ -1,8 +1,10 @@
 use app::support::Account;
+use laravel::Application;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::component_http::badges::installed;
+use crate::component_http::badges::{gallery, installed};
+use crate::component_http::clock::mute;
 use crate::component_http::world::World;
 
 struct Client {
@@ -116,4 +118,45 @@ async fn a_right_taken_away_shows_on_the_next_visit() {
     let again = next_visit(&world, &world.member, &client).await;
 
     assert_eq!(again.get("installedApps"), Some(&json!([])));
+}
+
+async fn assert_listed(servers: [&Application; 2], account: &Account, wanted: &[&str]) {
+    for server in servers {
+        let response = server
+            .get("/home")
+            .acting_as(account)
+            .header("x-acloud-zone", "public")
+            .await;
+        let page = response.assert_inertia();
+        let listed = page.prop("installedApps").and_then(Value::as_array);
+        let names: Vec<_> = listed
+            .into_iter()
+            .flatten()
+            .filter_map(|app| app["name"].as_str())
+            .collect();
+        assert_eq!(names, wanted);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_change_is_answered_when_every_server_lists_the_apps_as_it_left_them() {
+    let (world, shelf) = installed().await;
+    mute(&world.app).await;
+    let other = world.database.process().await;
+    let servers = [&world.app, &other];
+    assert_listed(servers, &world.member, &["Gallery"]).await;
+
+    shelf.publish(&[gallery("2.0.0", "Pictures")]);
+    world.sync().await;
+    world.take_offer("gallery").await;
+    assert_listed(servers, &world.member, &["Pictures"]).await;
+
+    for (is_on, wanted) in [(false, vec![]), (true, vec!["Pictures"])] {
+        let enabled = json!({ "enabled": is_on });
+        let (status, body) = world
+            .admin_send("PUT", "/admin/apps/gallery/enabled", enabled)
+            .await;
+        assert_eq!(status, 302, "{body}");
+        assert_listed(servers, &world.member, &wanted).await;
+    }
 }

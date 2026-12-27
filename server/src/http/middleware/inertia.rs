@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, ServedTable};
 use acloud_core::Cloud;
 use acloud_runtime::Caller;
 use laravel::http::Method;
@@ -207,16 +207,19 @@ fn badges_prop(request: &Request, person: &Person) -> Option<inertia::Prop> {
     Some(counted.once().deep_merge())
 }
 
+async fn served_apps(cloud: &Cloud) -> laravel::Result<Arc<ServedTable>> {
+    let table = cloud.served.table(DEFAULT_COMPONENT_SCOPE).await;
+    table.map_err(|error| laravel::Error::new(500, error))
+}
+
 async fn app_badges(
     cloud: &Cloud,
     caller: Caller,
     only: Option<String>,
 ) -> laravel::Result<BTreeMap<String, u32>> {
     let none = BTreeMap::new();
-    let pages = acloud_apps::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
-        .await
-        .map_err(|error| laravel::Error::new(500, error))?;
-    if pages.is_empty() {
+    let served = served_apps(cloud).await?;
+    if served.pages.is_empty() {
         return Ok(none);
     }
     let runtime = laravel::resolve::<ComponentRuntime>().await?;
@@ -283,10 +286,8 @@ pub(crate) async fn installed_apps(
     let Some(caller) = caller else {
         return Ok(Vec::new());
     };
-    let pages = acloud_apps::pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE)
-        .await
-        .map_err(|error| laravel::Error::new(500, error))?;
-    if pages.is_empty() {
+    let served = served_apps(cloud).await?;
+    if served.pages.is_empty() {
         return Ok(Vec::new());
     }
     let runtime = laravel::resolve::<ComponentRuntime>().await?;
@@ -298,8 +299,8 @@ pub(crate) async fn installed_apps(
         }
     };
     let mut apps = Vec::new();
-    for page in pages {
-        if flight.may_open(&caller, &page).await {
+    for page in &served.pages {
+        if flight.may_open(&caller, page).await {
             apps.extend(plugin_page::app(page, language));
         }
     }

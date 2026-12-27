@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { navigate } from './navigate.ts'
 
-type Visit = { onError: (errors: Record<string, string>) => void; onNetworkError: () => void; onHttpException: (response: { status: number }) => void; onFinish: () => void }
+type Visit = { only: string[]; onSuccess: (page: { props: object }) => void; onError: (errors: Record<string, string>) => void; onNetworkError: () => void; onHttpException: (response: { status: number }) => void; onFinish: () => void }
 
 const server = vi.hoisted(() => ({ answer: (_: Visit): void => undefined }))
 
@@ -34,6 +34,31 @@ test('a change that never reached the server is told to the app as failed', asyn
   answeredBy(({ onNetworkError }) => onNetworkError())
 
   expect(await navigate('/apps/notes/notes', change)).toEqual({ visit: 'failed 0' })
+})
+
+test('a file is asked for once, when the visit begins, and given what the page that answers has', async () => {
+  const given: (string | undefined)[] = []
+  const asked = vi.fn(() => (address: string | undefined) => {
+    given.push(address)
+    return {}
+  })
+  answeredBy(({ onSuccess }) => onSuccess({ props: { files: { export: '/apps/notes/drive/3' } } }))
+
+  expect(await navigate('/apps/notes/export', { ...change, download: 'export' }, asked)).toEqual({})
+  expect([given, asked.mock.calls.length]).toEqual([['/apps/notes/drive/3'], 1])
+
+  answeredBy(({ onHttpException }) => onHttpException({ status: 500 }))
+  expect(await navigate('/apps/notes/export', { ...change, download: 'export' }, asked)).toEqual({ visit: 'failed 500' })
+})
+
+test('an answer that brings only a part brings the file that was asked for', async () => {
+  const told: string[][] = []
+  answeredBy(({ only }) => void told.push(only))
+
+  await navigate('/apps/notes/export', { ...change, only: ['notes'], download: 'export' })
+  await navigate('/apps/notes/notes', { ...change, only: ['notes'] })
+
+  expect(told).toEqual([['data.notes', 'errors', 'files'], ['data.notes', 'errors']])
 })
 
 test.each([403, 500, 503])('an answer of %i is told to the app as failed', async (status) => {

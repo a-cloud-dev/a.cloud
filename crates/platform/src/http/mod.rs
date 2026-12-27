@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 use crate::{CallBlobs, Host};
 use acloud_rights::{Call as Invocation, Error as CapabilityError};
-use acloud_runtime::{Fault, Val};
+use acloud_runtime::Fault;
 use async_trait::async_trait;
 
 pub use outbound::Outbound;
 
-use crate::capability::{About, Answer, Call, Capability, Turn};
+use crate::capability::{About, Answer, Call, Capability, Rest, Turn};
 use crate::convert::malformed;
 
 const MAX_CALLS_PER_INVOCATION: u32 = 32;
@@ -75,8 +75,8 @@ pub(crate) struct Exchange<'a> {
 pub(crate) struct Send(request::Request);
 
 impl Call for Send {
-    fn read(function: &str, args: &[Val]) -> Result<Self, Fault> {
-        let ("send", [wanted]) = (function, args) else {
+    fn read(function: &str, rest: Rest<'_>) -> Result<Self, Fault> {
+        let ("send", Some(wanted)) = (function, rest.only()) else {
             return Err(malformed());
         };
         request::Request::parse(wanted).map(Self)

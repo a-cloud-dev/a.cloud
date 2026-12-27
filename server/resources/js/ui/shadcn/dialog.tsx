@@ -34,7 +34,7 @@ export function DialogContent({ className, children, cross, ...props }: Componen
 }
 
 export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="dialog-header" className={cn('flex flex-col gap-1 pr-8', className)} {...props} />
+  return <div data-slot="dialog-header" className={cn('flex flex-col gap-1', className)} {...props} />
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod admission;
 #[cfg(test)]
+mod answers;
+#[cfg(test)]
 mod audit;
 #[cfg(test)]
 mod authority;
@@ -11,9 +13,13 @@ mod blocks;
 #[cfg(test)]
 mod budgets;
 #[cfg(test)]
+mod byte_lists;
+#[cfg(test)]
 mod chains;
 #[cfg(test)]
 mod concurrency;
+#[cfg(test)]
+mod crossing_ways;
 #[cfg(test)]
 mod describe;
 #[cfg(test)]

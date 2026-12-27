@@ -12,6 +12,8 @@ type Deps = {
   later: (run: () => void, ms: number) => () => void
 }
 
+const passed = ({ download }: Visit): Errors => (download === undefined ? {} : { download: 'passed' })
+
 export function createVisits({ start, answer, visiting, fail, now, later }: Deps) {
   let changes: Visit[] = []
   let beside: Visit[] = []
@@ -32,7 +34,7 @@ export function createVisits({ start, answer, visiting, fail, now, later }: Deps
   }
 
   const lead = (visit: Visit) => {
-    if (current) answer(current.visit, {})
+    if (current) answer(current.visit, passed(current.visit))
     const running = { visit }
     current = running
     visiting(true)
@@ -90,7 +92,7 @@ export function createVisits({ start, answer, visiting, fail, now, later }: Deps
       if (unasked > VISITS_UNASKED) return
       if (visit.background) beside = [...beside, visit]
       else if (visit.method === 'get') {
-        if (read) answer(read, {})
+        if (read) answer(read, passed(read))
         read = visit
       } else changes = [...changes, visit]
       pump()
