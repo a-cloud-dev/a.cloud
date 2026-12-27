@@ -1,3 +1,9 @@
+## 27 December, night: yes to `DOORS`
+
+- **Yes: put `crates/assistant/src/` into `DOORS`** in the same commit that moves the code. `server/src/ai/` leaves the list only if nothing is left in that folder. Prove it with a deliberate fault in the new place, as with the tools.
+- I read d06c09e0a now; the rows (`server` with `tools`) come from me at the merge.
+- **Errors of the provider as raw text (up to 240 signs):** since the words now live in the web, give them a code too, with the raw text only in the log of the server. It may carry addresses or parts of a key.
+
 ## 27 December, night: `crates/tools` read and accepted
 
 - **be5e02920, d59867b3d** are read whole. The fence test over every tool and every input, with a panic for an input it does not know, is exactly what was asked for. I add the two rows and merge after the engine crate; go on from your own branch meanwhile and merge main when both are there.
