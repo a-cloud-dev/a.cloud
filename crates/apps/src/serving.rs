@@ -1,7 +1,7 @@
 use sqlx::{Connection, PgConnection};
 
 use super::generations::{Generation, load_graph};
-use super::resolve::ArtifactRef;
+use super::resolve::{ArtifactRef, Graph};
 
 const STANDING: &str = include_str!("../sql/component_standing.sql");
 const KEPT: &str = include_str!("../sql/kept_component_generations.sql");
@@ -60,6 +60,18 @@ pub async fn standing(c: &mut PgConnection, scope: &str) -> acloud_base::Result<
         .fetch_optional(c)
         .await?;
     Ok(found.unwrap_or_default())
+}
+
+pub async fn current(
+    snapshot: &mut PgConnection,
+    scope: &str,
+) -> acloud_base::Result<(i64, Option<Graph>)> {
+    let Standing { revision, active } = standing(snapshot, scope).await?;
+    let Some(number) = active else {
+        return Ok((revision, None));
+    };
+    let loaded = load_graph(snapshot, scope, number).await?;
+    Ok((revision, loaded.map(|(_, graph)| graph)))
 }
 
 pub async fn kept(c: &mut PgConnection, scope: &str) -> acloud_base::Result<Vec<KeptGeneration>> {

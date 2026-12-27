@@ -270,7 +270,7 @@ impl World {
         };
         let cloud = self.app.resolve::<Cloud>().await;
         committed(&cloud, async |tx| {
-            acloud_apps::registries::upsert(tx, &registry, &By::System("test")).await
+            acloud_apps::registries::add(tx, &registry, &By::System("test")).await
         })
         .await
         .expect("seed registry");

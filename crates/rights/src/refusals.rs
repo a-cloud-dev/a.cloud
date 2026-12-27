@@ -59,7 +59,7 @@ impl Refusal {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Refusals(BTreeSet<Refusal>);
 
 impl Refusals {

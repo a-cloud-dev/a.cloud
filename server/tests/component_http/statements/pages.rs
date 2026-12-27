@@ -69,7 +69,7 @@ async fn a_call_from_app_to_app_stays_within_its_statements() {
     let counted = Counted {
         world,
         proxy,
-        _shelf: None,
+        shelf: None,
     };
     let path = format!("/plugins/{FRONT}/api/lamp");
 
