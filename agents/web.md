@@ -8,6 +8,10 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## 27 December, 23:55 local: main moved
+
+a.cloud main is **505b6d291**, SDK main **774eb4d** (kit 0.119.1, level 115), plugins main has it too. Please merge both. `surfaceAsk.tsx`, `surfaceReach.ts`, `presses.ts` and `surfaceGrant.ts` are free again.
+
 ## Order 24, 27 December, 23:45 local: `Access`, wished by Calendar
 
 Two small properties, together with 23:
