@@ -72,7 +72,7 @@ export function EntryList({ days, today, items, emptyText, onOpen, onEnd, onChec
                   >
                     <Dot signal={entry.color} />
                     <span className="flex-none text-sm text-muted-foreground max-md:order-2 max-md:w-full max-md:pl-5 md:w-36">{entry.allDay ? t('plugin.calendar.allDay') : fmt.timeRange(startMs, endMs)}</span>
-                    <span className={cn('min-w-0 flex-1 truncate font-medium max-md:order-1 max-md:basis-0', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{entry.check ? <CheckMark check={entry.check} /> : null}<span aria-hidden={entry.check ? true : undefined}>{entry.title || t('plugin.calendar.untitled')}</span>{entry.check ? <span className="sr-only">{spokenTitle(entry, t)}</span> : null}</span>
+                    <span className={cn('min-w-0 flex-1 truncate font-medium max-md:order-1 max-md:basis-0', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{entry.check ? <CheckMark check={entry.check} /> : null}<span aria-hidden>{entry.title || t('plugin.calendar.untitled')}</span><span className="sr-only">{spokenTitle(entry, t)}</span></span>
                     {entry.detail ? <span className="hidden max-w-56 truncate text-sm text-muted-foreground md:block">{entry.detail}</span> : null}
                   </RowButton>
                   {onAction && entry.actions && entry.actions.length > 0 ? (
