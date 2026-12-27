@@ -24,6 +24,7 @@ acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
+acloud-mail.workspace = true
 acloud-search.workspace = true
 acloud-embed.workspace = true
 acloud-extract.workspace = true
@@ -45,8 +46,6 @@ flate2 = "1"
 futures-util.workspace = true
 rlimit = "0.11"
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
-rustls-native-certs = "0.8"
-smtp-proto = "0.2"
 tokio-io-timeout = "1"
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 hyper = "1"
@@ -55,7 +54,6 @@ base64.workspace = true
 http-body-util.workspace = true
 ipnet = "2"
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
-mail-send = { version = "0.7", default-features = false, features = ["aws-lc-rs", "tls12"] }
 laravel-rust = { version = "0.3", features = ["database-postgres"] }
 mimalloc = "0.1"
 percent-encoding.workspace = true
