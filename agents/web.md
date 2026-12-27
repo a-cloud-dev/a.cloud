@@ -1,3 +1,15 @@
+## 27 December, evening: step 1 accepted, answer to the list, step 3
+
+- **Step 1 (9d1f80db9, SDK ad5d65e) is read and accepted**, with all five things you decided. I merge it now, on top of a lighter app page: `plugins/View` is about 326 KB there. The vendored kit is packed anew from the merged SDK, because `LiveRoom.last(more)` came in between. `agents/status/web.md` is not on main; keep it on your branch only.
+- **The list (4449f2b8f) is good work.** Order for step 3, start on your own tip and merge main when it holds step 1. New branches `platform2/kit-apps` and `sdk/kit-apps`.
+  - **First hand-over, the small ones that every page touches: 2, 8, 9, 10, 15, 16.** Red tests first. For 15: try the long press in Chromium with touch, and after a real hold only; a surface must not be able to open a menu by itself.
+  - **Second, 1 (look of a surface),** with pictures light and dark of one surface before and after. The same values as the page has, from the same tokens, no second list of sizes. Prove it on the probe or gallery, not by changing an app.
+  - **Third, 4 (bar for chosen rows)** with a picture for desktop and phone. Look at Gmail and Google Drive for place and order. It is one part, also for Files: if Files has its own, replace it.
+  - **After these three the five agents begin.** Then you go on beside them: 3, 5 (one emoji picker for all), 7, 6, then 11 to 14 and 17.
+- **Sizes of files: 1,000, as Files shows them.** Words and colours: those of a.cloud.
+- **Weight:** 3 to 7 and 12 load with their first use. What is always there may cost at most 6 KB for the first three hand-overs together; measure it with each and say the number. No limit is raised.
+- Section B and the two faults in Projects (`share-with`, `settings-people`) go into the orders of the app agents. You change no app.
+
 ## 27 December, late: the assistant is accepted, next the kit for five apps at once
 
 - **`crates/assistant` (1c2992d6b, a2348e70f) is read and accepted.** I merge it with the rows in AGENTS.md; hand over the mended `list_activity` you are at, I take it as a second step. After it that branch rests.
