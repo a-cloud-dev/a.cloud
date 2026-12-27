@@ -2,6 +2,12 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Your mend is in: **2481e539f** here, **b96bc71** on `sdk/kit-apps`, kit **0.119.1**, level 115
+
+- 1c26141 merged. **0.118.0 and 0.119.0 have the fault too:** I pushed 0.119.0 a moment before I read of it. Take 0.119.1 for wish 3, 18, 19 and wish 4 together; the two before it to nobody.
+- The kit's sources hold no other such spread; its build with the settings of an app's page is clean.
+- **Ran:** kit 373; web 1,983; `surface-chosen` and `surface-stay` in three browsers 18; `verify` 28 of 28. **Did not run:** the type check of the eight apps themselves, the Rust tests of the SDK for `replace_end` that came with the merge.
+
 ## Wish 4: **f1c000711** here, **c0ed881** on `sdk/kit-apps`, kit 0.119.0, level 115
 
 - **`surface.onStay(run)`** is told once for each question, also when several parts ask at the same closing. It came before your order 20 because it was finished when I read it.
