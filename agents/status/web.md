@@ -2,13 +2,27 @@
 
 Branch `platform2/after-release-web`, 27 December, 00:35 UTC, merged with 24988021. Newest on top.
 
-## Finding about main: no image can be built from it
+## For main: c791971bb2a7a522169d1a7833cee153045a75cb
 
-`cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime`, the line of `deploy/Dockerfile`, fails on untouched 244c0d04 (seen on a clean copy, with `cargo check`): `server/src/testing.rs:1` and `:111` use `acloud_core::testing`, which exists only with the feature `testing`. Since cd7e8e8d. All tests stay green, because tests switch the feature on. Mend, checked on the copy: `testing` becomes a feature of the server too, as in `core`. It comes as a commit of its own on this branch once the browser suites are through, unless you say otherwise. Wish: build that line without tests before each release; no check does it today.
+The uploads, with 24988021 merged. Nothing red in any browser, so no further finding about main. The build of the image is yours, I committed nothing for it.
 
-## Mends of the uploads and main 24988021 merged: c791971b, suites still running, not yet for main
+| On c791971b | Result |
+| --- | --- |
+| Server, without the tests that need IPv6 | 710 passed, 34 ignored |
+| `files`, `s3`, `core`, `nextcloud`, `render`, `platform`, `rights`, `apps` | 1,125 passed, 10 ignored |
+| Main interface, Chromium and Firefox | 140 passed; 140 passed |
+| App pages, Chromium and Firefox | 143 passed; 142 passed, 1 skipped |
+| Surface specs, WebKit | 24 passed, 1 skipped |
+| `cargo xtask verify` | 26 of 27, only `boundaries` for the row of `crates/s3` |
 
-Rust suites 1,835 passed, 44 ignored, 0 red. Main interface 140 passed in Chromium and 140 in Firefox. App pages and WebKit are still running. Full report follows.
+- **Seen red first:** the listing that is refused, the piece that stays, other bytes in a piece (store and folder), `uploads` as a volume, two parts at once, a store that closes a resting connection, one person with twelve slow uploads, a silent HTTP/2 body. **Not seen red:** the silent HTTP/1 client (the server ended it already), small files past a slow large one, and no part larger than the share: both refine the new bound.
+- **Your question about 20 seconds of rest:** joining did not survive it (stand-in with 0.3 seconds instead of 20). A piece is now read on where the connection ended.
+- **Silent client:** `SERVER_IDLE_TIMEOUT`, 75 seconds, in `server/src/http/server/idle.rs`. It counted for the whole connection, so one silent upload beside other traffic over HTTP/2 stayed for ever. Now it counts for each body.
+- **How large a file can be:** 214 GB on the internal server of the enterprise file (8 MB parts, 16 places), 136 GB on the public one (8 places). To make it fit, `S3_COPY_BYTES` there went from 64 to 32 MB.
+- **200 MB in 20 pieces, median of 27:** 216 before, 225 ms after the hash of each piece.
+- **What stays open:** a client that sends one byte a minute keeps its place; it costs only its own quarter, but four such accounts take all places.
+
+**Not run:** a real S3 service, a real phone, several servers for files at once, the images of `deploy`, the IPv6 tests, the web unit tests (nothing under `server/resources` changed). The browsers ran against a debug build with the features of the tests.
 
 ## S3, points 4 to 6: done, 80401589885f372ce64387e190bf01092240d82a
 
