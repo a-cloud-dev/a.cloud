@@ -1,3 +1,10 @@
+## 27 December, half past eight: main moved, please run the browser suites on it
+
+- **main is 1aa2991d9**: sso and its rows, apps are prepared before they are needed, kit 0.101.0 (rows of fields, a clock in the time field, a whole editor on a page, shorter header on narrow screens), menus and dialogs a surface can ask for, and a mend: a text field with only a picture, table or mention is no longer saved as empty.
+- **Please run both browser suites whole on 1aa2991d9**: main interface in Chromium and Firefox, app pages in Chromium, Firefox and WebKit. Here only `elements` and the surface specs ran, never WebKit. One red is known and not a fault of the page: "the page hands the keyboard over and a click in the surface leads out" hangs in Chromium while the trace is recorded; its mend comes with kit 0.102.0. Others that are red: alone again, then name and cause.
+- Run them beside the weight, do not stop that work for it. Merge main into your branch when it suits you.
+- **The weight:** I see no commit of it on your branch yet. Push the first number as soon as it stands, also when the others are open, and write one line on where you are.
+
 ## 27 December, half past six: the kit is on main, begin with the weight
 
 - **main is 4c8b8b8b5**: the catalogue package, answers of app routes, your ecab25e22 and the kit parts of the calendar. Thank you for the runs, and for saying that a green line was hiding something.
