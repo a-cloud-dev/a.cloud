@@ -13,11 +13,11 @@ const ONLY_LOOKS: &str = "planned";
 const WRITING: [&str; 4] = ["Tx", "Db", "PgPool", "PgExecutor"];
 const HOLD: [&str; 2] = ["blobs", "hold"];
 
-struct Function {
-    name: String,
-    start: usize,
-    is_offered: bool,
-    takes: BTreeSet<String>,
+pub(super) struct Function {
+    pub(super) name: String,
+    pub(super) start: usize,
+    pub(super) is_offered: bool,
+    pub(super) takes: BTreeSet<String>,
     calls: BTreeSet<String>,
     writes: bool,
 }
@@ -41,7 +41,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
                 "import acloud_files::blobs::hold and nothing else; apps knows no files of people.",
             );
         }
-        let functions = functions(repo, &tokens)?;
+        let functions = functions(repo, "crates/apps", &tokens)?;
         read.push((file, functions));
     }
     let writers = writers(read.iter().flat_map(|(_, functions)| functions));
@@ -53,6 +53,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             }
         }
     }
+    super::rights_doors::judge(repo, &mut findings)?;
     Ok(findings)
 }
 
@@ -85,7 +86,9 @@ fn judge(
     ))
 }
 
-fn writers<'a>(functions: impl Iterator<Item = &'a Function> + Clone) -> BTreeSet<String> {
+pub(super) fn writers<'a>(
+    functions: impl Iterator<Item = &'a Function> + Clone,
+) -> BTreeSet<String> {
     let mut found: BTreeSet<String> = functions
         .clone()
         .filter(|function| function.writes)
@@ -105,8 +108,8 @@ fn writers<'a>(functions: impl Iterator<Item = &'a Function> + Clone) -> BTreeSe
     }
 }
 
-fn functions(repo: &Repo, tokens: &[Token]) -> Result<Vec<Function>> {
-    let statements = writing_constants(repo, tokens)?;
+pub(super) fn functions(repo: &Repo, root: &str, tokens: &[Token]) -> Result<Vec<Function>> {
+    let statements = writing_constants(repo, root, tokens)?;
     let mut found = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
         if !token.is_ident("fn") {
@@ -163,7 +166,7 @@ fn is_offered(tokens: &[Token], index: usize) -> bool {
     index >= 2 && tokens[index - 1].is_ident("async") && tokens[index - 2].is_ident("pub")
 }
 
-fn writing_constants(repo: &Repo, tokens: &[Token]) -> Result<BTreeSet<String>> {
+fn writing_constants(repo: &Repo, root: &str, tokens: &[Token]) -> Result<BTreeSet<String>> {
     let mut found = BTreeSet::new();
     for (index, token) in tokens.iter().enumerate() {
         if !token.is_ident("const") {
@@ -178,9 +181,7 @@ fn writing_constants(repo: &Repo, tokens: &[Token]) -> Result<BTreeSet<String>> 
         for text in value.filter_map(Token::string_value) {
             let included = text.strip_prefix("../");
             let statement = match included {
-                Some(rel) => repo
-                    .read(&format!("crates/apps/{rel}"))?
-                    .unwrap_or_default(),
+                Some(rel) => repo.read(&format!("{root}/{rel}"))?.unwrap_or_default(),
                 None => text,
             };
             if !writes("statement.sql", &statement).is_empty() {

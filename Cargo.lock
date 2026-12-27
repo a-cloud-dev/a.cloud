@@ -12,6 +12,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acloud"
 version = "0.7.0"
 dependencies = [
+ "acloud",
  "acloud-api",
  "acloud-apps",
  "acloud-base",
@@ -19,14 +20,17 @@ dependencies = [
  "acloud-embed",
  "acloud-extract",
  "acloud-files",
+ "acloud-mail",
  "acloud-mcp",
  "acloud-nextcloud",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
  "acloud-rights",
  "acloud-runtime",
+ "acloud-s3",
  "acloud-search",
  "acloud-store",
  "anyhow",
@@ -50,7 +54,6 @@ dependencies = [
  "jsonwebtoken",
  "laravel-rust",
  "laravel-rust-http",
- "mail-send",
  "mimalloc",
  "p256",
  "percent-encoding",
@@ -61,12 +64,10 @@ dependencies = [
  "rlimit",
  "rmcp",
  "rustls",
- "rustls-native-certs",
  "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "smtp-proto",
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
@@ -153,7 +154,6 @@ dependencies = [
  "futures-util",
  "hex",
  "rand 0.9.5",
- "rustix",
  "serde",
  "serde_json",
  "sqlx",
@@ -204,6 +204,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "mime_guess",
+ "rustix",
  "sqlx",
  "tempfile",
  "tokio",
@@ -219,6 +220,29 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "acloud-mail"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-outbound",
+ "async-trait",
+ "mail-builder",
+ "mail-send",
+ "mailcraft-html",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "smtp-proto",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -275,6 +299,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-outbound"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "async-trait",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "acloud-people"
 version = "0.7.0"
 dependencies = [
@@ -299,6 +336,8 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-mail",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-rights",
@@ -316,8 +355,6 @@ dependencies = [
  "hmac 0.12.1",
  "ipnet",
  "mail-auth",
- "mail-builder",
- "mailcraft-html",
  "nix",
  "rcgen",
  "reqwest",
@@ -344,6 +381,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
+ "acloud-outbound",
  "acloud-rights",
  "bytes",
  "ed25519-dalek",
@@ -428,6 +466,31 @@ dependencies = [
  "wat",
  "wit-component",
  "wit-parser",
+]
+
+[[package]]
+name = "acloud-s3"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "acloud-s3",
+ "anyhow",
+ "axum",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "hex",
+ "hmac 0.12.1",
+ "jiff 1.1.1",
+ "percent-encoding",
+ "reqwest",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
 ]
 
 [[package]]

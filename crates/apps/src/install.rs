@@ -16,7 +16,7 @@ use super::resolve::{
 };
 use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
-use acloud_rights::{Refusals, forget_connections, forget_of_app, is_known_capability, refusals};
+use acloud_rights::{Refusals, clear_connections, clear_grants, is_known_capability, refusals};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -298,7 +298,7 @@ async fn replace_grants(
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
-    forget_of_app(tx, install.scope, artifact.plugin_id, by).await?;
+    clear_grants(tx, install.scope, artifact.plugin_id, by).await?;
     let allowed = install.capabilities.iter().filter(|wanted| {
         !refused.permission(artifact.plugin_id, wanted.capability, wanted.resource)
     });
@@ -321,7 +321,7 @@ async fn replace_approvals(
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     let own = (artifact.plugin_id, artifact.digest);
-    forget_connections(tx, install.scope, own, by).await?;
+    clear_connections(tx, install.scope, own, by).await?;
     let allowed = install
         .connections
         .iter()

@@ -1,8 +1,10 @@
 use crate::files::{Drive, PluginEntry, node_of, refused};
 use crate::{CallBlobs, Uploader};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal};
 use acloud_files::blobs::StoredBlob;
 use acloud_files::{Clash, Condition, Draft, Permissions, Put, To, Written, put};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+};
 
 const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
 

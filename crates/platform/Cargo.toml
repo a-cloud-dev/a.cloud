@@ -14,7 +14,9 @@ acloud-apps.workspace = true
 acloud-base.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
+acloud-mail.workspace = true
 acloud-people.workspace = true
+acloud-outbound.workspace = true
 acloud-rights.workspace = true
 acloud-search.workspace = true
 acloud-runtime = { path = "../runtime" }
@@ -41,8 +43,6 @@ hex = "0.4"
 sqlx.workspace = true
 tempfile.workspace = true
 hmac = "0.12"
-mail-builder = "2.0"
-mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761" }
 aws-lc-rs = "1.20"
 
 [dev-dependencies]

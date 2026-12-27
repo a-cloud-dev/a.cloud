@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use acloud_core::capabilities::{CapabilityError, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError};
 
 type App = (String, String);
 

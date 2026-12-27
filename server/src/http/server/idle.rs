@@ -58,7 +58,7 @@ impl Gate {
         })
     }
 
-    fn request_body<B>(&self, body: B) -> Body
+    fn request_body<B>(&self, body: B, limit: Duration) -> Body
     where
         B: HttpBody<Data = Bytes> + Send + Unpin + 'static,
         B::Error: Into<axum::BoxError>,
@@ -67,12 +67,15 @@ impl Gate {
             body,
             gate: self.clone(),
             is_awaited: false,
+            limit,
+            silent_since: None,
         })
     }
 }
 
 pub(super) fn watched<S>(
     gate: Gate,
+    limit: Duration,
     service: S,
 ) -> impl Service<Request<Incoming>, Response = Response, Error = Infallible, Future: Send>
 + Clone
@@ -85,7 +88,7 @@ where
     tower::service_fn(move |request: Request<Incoming>| {
         let working = gate.work();
         let gate = gate.clone();
-        let request = request.map(|body| gate.request_body(body));
+        let request = request.map(|body| gate.request_body(body, limit));
         let answer = service.clone().call(request);
         async move {
             let response = answer.await?;
@@ -107,6 +110,8 @@ struct Awaited<B> {
     body: B,
     gate: Gate,
     is_awaited: bool,
+    limit: Duration,
+    silent_since: Option<Pin<Box<Sleep>>>,
 }
 
 impl<B> Awaited<B> {
@@ -131,17 +136,32 @@ impl<B> Drop for Awaited<B> {
     }
 }
 
-impl<B: HttpBody<Data = Bytes> + Unpin> HttpBody for Awaited<B> {
+impl<B> HttpBody for Awaited<B>
+where
+    B: HttpBody<Data = Bytes> + Unpin,
+    B::Error: Into<axum::BoxError>,
+{
     type Data = Bytes;
-    type Error = B::Error;
+    type Error = axum::BoxError;
 
     fn poll_frame(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
-    ) -> Poll<Option<std::result::Result<Frame<Bytes>, B::Error>>> {
+    ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::BoxError>>> {
         let polled = Pin::new(&mut self.body).poll_frame(context);
         self.mark(polled.is_pending());
-        polled
+        if let Poll::Ready(frame) = polled {
+            self.silent_since = None;
+            return Poll::Ready(frame.map(|frame| frame.map_err(Into::into)));
+        }
+        let limit = self.limit;
+        let timer = self
+            .silent_since
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(limit)));
+        timer
+            .as_mut()
+            .poll(context)
+            .map(|()| Some(Err(Error::from(ErrorKind::TimedOut).into())))
     }
 
     fn is_end_stream(&self) -> bool {

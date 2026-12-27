@@ -1,11 +1,11 @@
 use crate::{ApprovedServer, Secret};
-use acloud_core::capabilities::{CapabilityError, grant};
+use acloud_outbound::{Client, Refused};
+use acloud_rights::{Error as CapabilityError, require};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
-use reqwest::{Client, Method, Response, StatusCode, Url};
+use reqwest::{Method, Response, StatusCode, Url};
 use url::Host;
 
-use super::outbound::Refused;
 use super::request::{Body, HeaderText, MAX_BODY, Request};
 use super::servers::{Allowed, Reached, Right, while_allowed};
 use super::{Exchange, Gateway};
@@ -70,7 +70,7 @@ impl Gateway {
             return Err(CapabilityError::Denied);
         }
         let mut c = exchange.capabilities.connection().await?;
-        grant::require_host(&mut c, exchange.invocation, &target.host).await?;
+        require::require_host(&mut c, exchange.invocation, &target.host).await?;
         drop(c);
         Ok(Route {
             client: self.servers.public((&self.outbound, proof), seen)?,
@@ -166,7 +166,8 @@ impl Gateway {
         let headers = self.headers(exchange, to, &request.headers).await?;
         let mut outgoing = route
             .client
-            .request(request.method.clone(), target.url.clone())
+            .request(request.method.clone(), target.url.as_str())
+            .map_err(|_| CapabilityError::Denied)?
             .headers(headers);
         if !body.is_empty() {
             outgoing = outgoing.body(body.to_vec());
@@ -252,7 +253,7 @@ fn rewrites_to_get(status: StatusCode, method: &Method) -> bool {
 pub(super) fn failed(host: &str, error: &reqwest::Error) -> CapabilityError {
     let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     while let Some(found) = cause {
-        if found.is::<Refused>() {
+        if found.downcast_ref::<Refused>() == Some(&Refused::Inside) {
             return CapabilityError::Denied;
         }
         cause = found.source();

@@ -1,4 +1,4 @@
-use acloud_core::capabilities::CapabilityResult;
+use acloud_rights::Result as CapabilityResult;
 use serde_json::json;
 
 use crate::notifications::{check_subjects, subjects};

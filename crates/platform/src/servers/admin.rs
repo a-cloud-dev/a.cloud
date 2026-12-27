@@ -4,8 +4,8 @@ use sqlx::{PgConnection, Postgres};
 use super::{ApprovedServer, Servers};
 use crate::config::require_operator;
 use acloud_base::rights::commit_rights;
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::audit::record;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
         JOIN plugin_component_live_members m

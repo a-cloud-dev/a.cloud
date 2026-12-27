@@ -6,7 +6,7 @@ use sqlx::postgres::PgListener;
 
 use super::WorkQueue;
 use crate::FileGifts;
-use acloud_core::capabilities::CapabilityError;
+use acloud_rights::Error as CapabilityError;
 
 const CHANNELS: [&str; 2] = ["acloud_plugin_work", "acloud_plugin_rights"];
 const LONGEST_REST: Duration = Duration::from_secs(30);

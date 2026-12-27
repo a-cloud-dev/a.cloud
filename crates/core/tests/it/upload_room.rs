@@ -39,12 +39,12 @@ fn whole(bytes: usize) -> impl Stream<Item = io::Result<Bytes>> + Send {
 
 async fn server(pool: &PgPool, folder: &Path) -> Uploads {
     let db = Db::new(one_connection(pool).await);
-    let blobs = Blobs::open(db, folder, None).unwrap();
-    Uploads::open(&folder.join("uploads"), blobs).unwrap()
+    let blobs = Blobs::open(db.clone(), folder, None).unwrap();
+    Uploads::new(db, blobs)
 }
 
-async fn stored(uploads: &Uploads) -> i64 {
-    let chunks = uploads.chunks(UPLOAD).await.unwrap();
+async fn stored(uploads: &Uploads, upload: Upload<'_>) -> i64 {
+    let chunks = uploads.chunks(upload).await.unwrap();
     chunks.iter().map(|chunk| chunk.size).sum()
 }
 
@@ -70,47 +70,80 @@ fn files_in(folder: &Path) -> usize {
     std::fs::read_dir(folder).unwrap().count()
 }
 
-async fn all_at_once(pool: &PgPool, declared: Option<i64>) -> (usize, i64) {
+async fn taken_away(uploads: &Uploads, open: &[Upload<'_>]) -> i64 {
+    let mut bytes = 0;
+    for upload in open {
+        bytes += stored(uploads, *upload).await;
+        uploads.abort(*upload).await.unwrap();
+    }
+    bytes
+}
+
+fn accepted_of(answers: Vec<acloud_base::Result<()>>) -> usize {
+    let (accepted, refused): (Vec<_>, Vec<_>) = answers.into_iter().partition(Result::is_ok);
+    for error in refused.into_iter().filter_map(Result::err) {
+        assert!(matches!(error, Error::QuotaExceeded), "{error:?}");
+    }
+    accepted.len()
+}
+
+async fn all_at_once(pool: &PgPool, names: &[&'static str], declared: Option<i64>) -> (usize, i64) {
     let dir = tempfile::tempdir().unwrap();
     let servers = [
         server(pool, dir.path()).await,
         server(pool, dir.path()).await,
     ];
-    servers[0].begin(UPLOAD).await.unwrap();
+    let open: Vec<_> = names
+        .iter()
+        .map(|name| Upload {
+            person: PERSON,
+            name,
+        })
+        .collect();
+    for upload in &open {
+        servers[0].begin(*upload).await.unwrap();
+    }
     let mut pieces = JoinSet::new();
     for number in 0..PIECES {
         let uploads = servers[number % servers.len()].clone();
+        let upload = open[number / servers.len() % open.len()];
         let space = Space {
             limit: Some(LIMIT),
             declared,
         };
         pieces.spawn(async move {
             uploads
-                .put_chunk(UPLOAD, &number.to_string(), slow(), space)
+                .put_chunk(upload, &number.to_string(), slow(), space)
                 .await
         });
     }
-    let mut accepted = 0;
-    for piece in pieces.join_all().await {
-        match piece {
-            Ok(()) => accepted += 1,
-            Err(error) => assert!(matches!(error, Error::QuotaExceeded), "{error:?}"),
-        }
-    }
-    assert_eq!(files_in(&dir.path().join("uploads/7/u")), accepted);
+    let accepted = accepted_of(pieces.join_all().await);
+    assert_eq!(files_in(&dir.path().join("pieces")), accepted);
     assert_eq!(reserved(pool).await, 0);
-    (accepted, stored(&servers[1]).await)
+    let bytes = taken_away(&servers[1], &open).await;
+    assert_eq!(files_in(&dir.path().join("pieces")), 0);
+    (accepted, bytes)
 }
 
 #[sqlx::test]
 async fn pieces_sent_at_once_over_two_servers_stay_within_the_room(pool: PgPool) {
-    let (accepted, bytes) = all_at_once(&pool, Some(WHOLE)).await;
+    let (accepted, bytes) = all_at_once(&pool, &["u"], Some(WHOLE)).await;
     assert_eq!((accepted, bytes), (3, 3 * WHOLE));
 
-    let (accepted, bytes) = all_at_once(&pool, Some(LIMIT / 2)).await;
+    let (accepted, bytes) = all_at_once(&pool, &["u"], Some(LIMIT / 2)).await;
     assert_eq!((accepted, bytes), (2, 2 * WHOLE));
 
-    let (_, bytes) = all_at_once(&pool, None).await;
+    let (_, bytes) = all_at_once(&pool, &["u"], None).await;
+    assert!(bytes <= LIMIT, "{bytes}");
+}
+
+#[sqlx::test]
+async fn two_uploads_at_once_share_the_room_of_one_person(pool: PgPool) {
+    let both = ["u", "v"];
+    let (accepted, bytes) = all_at_once(&pool, &both, Some(WHOLE)).await;
+    assert_eq!((accepted, bytes), (3, 3 * WHOLE));
+
+    let (_, bytes) = all_at_once(&pool, &both, None).await;
     assert!(bytes <= LIMIT, "{bytes}");
 }
 
@@ -142,7 +175,7 @@ async fn a_broken_piece_gives_its_room_back(pool: PgPool) {
         .put_chunk(UPLOAD, "3", whole(80), UNDECLARED)
         .await
         .unwrap();
-    assert_eq!(files_in(&dir.path().join("uploads/7/u")), 1);
+    assert_eq!(files_in(&dir.path().join("pieces")), 1);
 }
 
 #[sqlx::test]
@@ -150,22 +183,20 @@ async fn the_sweep_gives_back_what_a_stopped_server_left(pool: PgPool) {
     let dir = tempfile::tempdir().unwrap();
     let uploads = server(&pool, dir.path()).await;
     uploads.begin(UPLOAD).await.unwrap();
-    let id: i64 = sqlx::query_scalar(
+    sqlx::query(
         "INSERT INTO upload_reservations (user_id, upload, bytes, renewed_at)
-         VALUES ($1, 'u', 90, 0) RETURNING id",
+         VALUES ($1, 'u', 90, 0)",
     )
     .bind(PERSON)
-    .fetch_one(&pool)
+    .execute(&pool)
     .await
     .unwrap();
-    let left = dir.path().join(format!("uploads/7/u/.part-{id}"));
-    std::fs::write(&left, [b'x'; 90]).unwrap();
 
     let full = uploads.put_chunk(UPLOAD, "1", whole(30), UNDECLARED).await;
     assert!(matches!(full, Err(Error::QuotaExceeded)));
     assert_eq!(uploads.sweep().await.unwrap(), 0);
 
-    assert!(!left.exists());
+    assert_eq!(reserved(&pool).await, 0);
     uploads
         .put_chunk(UPLOAD, "1", whole(30), UNDECLARED)
         .await

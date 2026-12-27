@@ -1,5 +1,5 @@
 use acloud_core::capabilities::authorization::room_rights;
-use acloud_core::capabilities::{Grantee, PeopleAsked, Watcher};
+use acloud_rights::resources::{Grantee, PeopleAsked, Watcher};
 
 use crate::guest::guest;
 use crate::harness::{Env, NOTES};

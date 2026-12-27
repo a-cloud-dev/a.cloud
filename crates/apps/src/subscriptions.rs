@@ -11,7 +11,7 @@ use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
-use acloud_rights::{Refusal, decide};
+use acloud_rights::{EventChoice, decide_event};
 
 const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
     (
@@ -94,15 +94,18 @@ pub async fn hear(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    let administrator = by.administering(c).await?;
+    by.administering(c).await?;
     lock_scope(c, scope).await?;
-    let refusal = Refusal::event(
-        &subscription.consumer,
-        &subscription.source,
-        &subscription.name,
-    );
-    decide(c, scope, &refusal, subscription.approved, by).await?;
-    if change_on(c, scope, subscription, administrator).await? {
+    let has_changed = write(c, scope, subscription).await?;
+    let choice = EventChoice {
+        consumer: &subscription.consumer,
+        consumer_digest: &subscription.consumer_digest,
+        source: &subscription.source,
+        name: &subscription.name,
+        is_allowed: subscription.approved,
+    };
+    decide_event(c, scope, &choice, has_changed, by).await?;
+    if has_changed {
         bump_revision(c, scope).await?;
     }
     Ok(())

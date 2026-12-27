@@ -32,10 +32,9 @@ mod work;
 
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    CapabilityError, FREE_INTERFACES, Invocation as CoreInvocation, Principal, grant,
-};
 use acloud_rights::is_known_capability;
+use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::{Call as CoreInvocation, Error as CapabilityError, Principal, require};
 use acloud_runtime::{
     Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
     WitError,
@@ -43,7 +42,7 @@ use acloud_runtime::{
 use acloud_store::Stores;
 use async_trait::async_trait;
 
-pub use http::{Lookup, Outbound};
+pub use http::Outbound;
 pub use outward::{Border, Outward, Surroundings};
 pub use rustls::ClientConfig;
 pub use search::entry_page;
@@ -65,9 +64,7 @@ pub use live::{
     RoomEvent, RoomNotice, now_millis,
 };
 pub use log::{Level, LogLine};
-pub use mail_submission::{
-    MailAddressee, MailAttachment, MailDraft, MailIdentity, OutgoingMail, SendRequest, Submitted,
-};
+pub use mail_submission::OutgoingMail;
 pub use notifications::{Notice, Notices};
 pub use purge::purge_app;
 pub use search::finding::FoundEntry;
@@ -277,7 +274,9 @@ impl PlatformProvider for Platform {
         }
         let by = core_invocation(invocation)?;
         let mut c = self.capabilities.connection().await.map_err(fault)?;
-        grant::require(&mut c, &by, interface).await.map_err(fault)
+        require::require(&mut c, &by, interface)
+            .await
+            .map_err(fault)
     }
 
     fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {

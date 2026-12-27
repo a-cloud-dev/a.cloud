@@ -8,8 +8,8 @@ use acloud_rights::resources::{
     people_claiming, unavailable,
 };
 
-use crate::capabilities::CapabilityResult;
 use crate::capabilities::covering::{Asked, Cover, covers, files_open_from};
+use acloud_rights::Result as CapabilityResult;
 
 pub(super) const FILE: &str = "file";
 

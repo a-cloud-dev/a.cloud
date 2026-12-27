@@ -5,8 +5,19 @@ use acloud_people::{Administrator, By};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::ports::taken_back_with;
-use crate::refusals::{Refusal, decide};
+use crate::ports::{PortHolder, is_port_capability, reserve_port, taken_back_with};
+use crate::refusals::{Refusal, remember};
+use crate::sentences::is_known_capability;
+
+const DECLARES: &str = include_str!("../sql/declares_capability.sql");
+
+#[derive(Debug)]
+pub enum Given {
+    Done,
+    Unsupported,
+    Undeclared,
+    PortTaken(PortHolder),
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Grant<'a> {
@@ -34,8 +45,34 @@ impl Grant<'_> {
     }
 }
 
-pub async fn give(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) -> Result<()> {
+pub async fn give(
+    tx: &mut PgConnection,
+    grant: &Grant<'_>,
+    digest: &str,
+    by: &By<'_>,
+) -> Result<Given> {
     let administrator = by.administering(tx).await?;
+    if !is_known_capability(grant.capability) {
+        return Ok(Given::Unsupported);
+    }
+    lock_scope(tx, grant.scope).await?;
+    let is_declared: bool = sqlx::query_scalar(DECLARES)
+        .bind(grant.app)
+        .bind(digest)
+        .bind(grant.capability)
+        .bind(grant.resource)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !is_declared {
+        return Ok(Given::Undeclared);
+    }
+    if is_port_capability(grant.capability)
+        && !grant.resource.is_empty()
+        && let Some(holder) = reserve_port(tx, grant.resource, grant.app).await?
+    {
+        return Ok(Given::PortTaken(holder));
+    }
+    let is_no_longer_refused = remember(tx, grant.scope, &grant.refusal(), true).await?;
     let added = sqlx::query(
         "INSERT INTO plugin_component_grants
          (scope, plugin_id, capability, resource, granted_by, granted_at)
@@ -52,7 +89,7 @@ pub async fn give(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) -> Resu
     .await?
     .rows_affected()
         != 0;
-    if added {
+    if added || is_no_longer_refused {
         record(
             tx,
             administrator,
@@ -62,12 +99,13 @@ pub async fn give(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) -> Resu
         )
         .await?;
     }
-    Ok(())
+    Ok(Given::Done)
 }
 
 pub async fn take_back(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) -> Result<()> {
     let administrator = by.administering(tx).await?;
-    decide(tx, grant.scope, &grant.refusal(), false, by).await?;
+    lock_scope(tx, grant.scope).await?;
+    let is_newly_refused = remember(tx, grant.scope, &grant.refusal(), false).await?;
     let removed: Vec<String> = sqlx::query_scalar(
         "DELETE FROM plugin_component_grants
          WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)
@@ -79,7 +117,7 @@ pub async fn take_back(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) ->
     .bind(grant.resource)
     .fetch_all(&mut *tx)
     .await?;
-    if removed.is_empty() {
+    if removed.is_empty() && !is_newly_refused {
         return Ok(());
     }
     let others: Vec<String> = removed
@@ -100,16 +138,32 @@ pub async fn take_back(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) ->
     .await
 }
 
-pub async fn forget_of_app(
+pub async fn clear_grants(
     tx: &mut PgConnection,
     scope: &str,
     app: &str,
     by: &By<'_>,
 ) -> Result<()> {
-    by.administering(tx).await?;
-    sqlx::query("DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2")
+    let administrator = by.administering(tx).await?;
+    lock_scope(tx, scope).await?;
+    let removed: Vec<String> = sqlx::query_scalar(
+        "DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2
+         RETURNING capability",
+    )
+    .bind(scope)
+    .bind(app)
+    .fetch_all(&mut *tx)
+    .await?;
+    if removed.is_empty() {
+        return Ok(());
+    }
+    let details = json!({"scope": scope, "capabilities": removed.join(", ")});
+    record(tx, administrator, "component.replace_grants", app, details).await
+}
+
+pub(crate) async fn lock_scope(tx: &mut PgConnection, scope: &str) -> Result<()> {
+    sqlx::query("SELECT scope FROM plugin_component_scopes WHERE scope = $1 FOR UPDATE")
         .bind(scope)
-        .bind(app)
         .execute(tx)
         .await?;
     Ok(())

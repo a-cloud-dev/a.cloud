@@ -1,27 +1,12 @@
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use acloud_base::net::{is_public, is_reachable_inside};
+use acloud_outbound::{Client, Lookup, Policy, Settings, SystemLookup};
 use async_trait::async_trait;
-use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::{Certificate, Client};
+use reqwest::Certificate;
 
 use crate::Border;
-
-#[async_trait]
-pub trait Lookup: Send + Sync + 'static {
-    async fn lookup(&self, host: &str) -> std::io::Result<Vec<IpAddr>>;
-}
-
-struct SystemLookup;
-
-#[async_trait]
-impl Lookup for SystemLookup {
-    async fn lookup(&self, host: &str) -> std::io::Result<Vec<IpAddr>> {
-        let found = tokio::net::lookup_host((host, 0)).await?;
-        Ok(found.map(|address| address.ip()).collect())
-    }
-}
 
 #[derive(Clone)]
 pub struct Outbound {
@@ -54,52 +39,33 @@ impl Default for Outbound {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("the host resolves to an address that is not allowed")]
-pub(super) struct Refused;
-
-struct Guard {
-    outbound: Outbound,
-    is_inside: bool,
-}
-
-impl Resolve for Guard {
-    fn resolve(&self, name: Name) -> Resolving {
-        let (outbound, is_inside) = (self.outbound.clone(), self.is_inside);
-        Box::pin(async move {
-            let found = outbound.lookup.lookup(name.as_str()).await?;
-            if !outbound.allows(is_inside, &found).await? {
-                return Err(Box::new(Refused) as Box<dyn std::error::Error + Send + Sync>);
-            }
-            let addresses = found.into_iter().map(|ip| SocketAddr::new(ip, 0));
-            Ok(Box::new(addresses) as Addrs)
-        })
+#[async_trait]
+impl acloud_outbound::Border for Border {
+    async fn refuses(&self, found: &[IpAddr]) -> Result<bool, String> {
+        Self::refuses(self, found).await
     }
 }
 
 impl Outbound {
-    pub(super) async fn allows(&self, is_inside: bool, found: &[IpAddr]) -> Result<bool, String> {
-        let permits = if is_inside {
-            self.permits_inside
+    fn policy(&self, is_inside: bool) -> Policy {
+        let policy = if is_inside {
+            Policy::own_network_too().permitting(self.permits_inside)
         } else {
-            self.permits
+            Policy::public().permitting(self.permits)
         };
-        if found.is_empty() || !found.iter().all(|address| permits(*address)) {
-            return Ok(false);
-        }
-        match self.border.as_ref().filter(|_| !is_inside) {
-            Some(border) => border.refuses(found).await.map(|is_refused| !is_refused),
-            None => Ok(true),
+        let policy = policy.looked_up_by(self.lookup.clone());
+        match &self.border {
+            Some(border) if !is_inside => policy.bordered(Arc::new(border.clone())),
+            _ => policy,
         }
     }
 
+    pub(super) async fn allows(&self, is_inside: bool, found: &[IpAddr]) -> Result<bool, String> {
+        self.policy(is_inside).allows(found).await
+    }
+
     pub(crate) fn client(&self) -> Result<Client, reqwest::Error> {
-        let roots = self
-            .trusted_roots
-            .iter()
-            .map(|der| Certificate::from_der(der))
-            .collect::<Result<Vec<_>, _>>()?;
-        self.built(roots, false)
+        self.built(self.trusted()?, false)
     }
 
     pub(super) fn client_of_server(
@@ -107,32 +73,25 @@ impl Outbound {
         inside: bool,
         ca: Option<&str>,
     ) -> Result<Client, reqwest::Error> {
-        let Some(ca) = ca else {
-            let roots = self
-                .trusted_roots
-                .iter()
-                .map(|der| Certificate::from_der(der))
-                .collect::<Result<Vec<_>, _>>()?;
-            return self.built(roots, inside);
+        let roots = match ca {
+            Some(ca) => Certificate::from_pem_bundle(ca.as_bytes())?,
+            None => self.trusted()?,
         };
-        let own = Certificate::from_pem_bundle(ca.as_bytes())?;
-        self.built(own, inside)
+        self.built(roots, inside)
+    }
+
+    fn trusted(&self) -> Result<Vec<Certificate>, reqwest::Error> {
+        self.trusted_roots
+            .iter()
+            .map(|der| Certificate::from_der(der))
+            .collect()
     }
 
     fn built(&self, roots: Vec<Certificate>, is_inside: bool) -> Result<Client, reqwest::Error> {
-        let builder = Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .no_proxy()
-            .https_only(true)
-            .user_agent("a.cloud-plugin")
-            .dns_resolver(Arc::new(Guard {
-                outbound: self.clone(),
-                is_inside,
-            }));
-        if roots.is_empty() {
-            builder.build()
-        } else {
-            builder.tls_certs_only(roots).build()
-        }
+        self.policy(is_inside).client(Settings {
+            agent: "a.cloud-plugin",
+            only_roots: roots,
+            ..Settings::default()
+        })
     }
 }

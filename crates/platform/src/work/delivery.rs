@@ -9,7 +9,7 @@ use sqlx::PgConnection;
 use super::WorkQueue;
 use super::rest::NextWork;
 use super::schedule::next_run;
-use acloud_core::capabilities::{CapabilityResult, audit};
+use acloud_rights::{Result as CapabilityResult, audit};
 
 const FAN_OUT: &str = include_str!("../../sql/work_fan_out.sql");
 const CHANGED_SCHEDULES: &str = include_str!("../../sql/work_schedules.sql");

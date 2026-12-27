@@ -64,23 +64,32 @@ fn the_demo_never_mounts_the_docker_socket_into_traefik() {
 }
 
 #[test]
-fn the_copies_of_remote_files_take_half_of_the_smallest_data_folder_at_most() {
+fn copies_and_parts_of_uploads_leave_room_in_every_data_folder_in_memory() {
     let compose = deploy_file("docker-compose.enterprise.yml");
     let number = |text: &str| text.parse::<u64>().expect("a number");
-    let smallest = compose
-        .lines()
-        .filter_map(|line| line.trim().strip_prefix("- /data:size="))
-        .filter_map(|rest| rest.split_once("m,"))
-        .map(|(size, _)| number(size) * 1024 * 1024)
-        .min()
-        .expect("a data folder in memory");
-    let copies = compose
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("S3_COPY_BYTES: ${S3_COPY_BYTES:-"))
-        .map(|rest| number(rest.trim_end_matches('}')))
-        .expect("a limit for the copies");
+    let shared = |start: &str| {
+        let mut lines = compose.lines().map(str::trim);
+        let value = lines.find_map(|line| line.strip_prefix(start));
+        number(value.expect("a setting").trim_end_matches('}'))
+    };
+    let copies = shared("S3_COPY_BYTES: ${S3_COPY_BYTES:-");
+    let part = shared("S3_PART_BYTES: ");
+    let bound = |line: &str| line.strip_prefix("S3_PARTS_AT_ONCE: ").map(number);
+    let places = shared("S3_PARTS_AT_ONCE: ");
+    assert!(places >= 8);
+    let mut own = None;
+    let mut checked = 0;
+    for line in compose.lines().map(str::trim) {
+        own = bound(line).or(own);
+        let folder = line.strip_prefix("- /data:size=");
+        if let Some((size, _)) = folder.and_then(|rest| rest.split_once("m,")) {
+            let used = copies + own.take().unwrap_or(places) * part;
+            assert!(used <= number(size) * 1024 * 1024 / 4 * 3, "{size} MB");
+            checked += 1;
+        }
+    }
 
-    assert_eq!(copies, smallest / 2);
+    assert_eq!(checked, 3);
 }
 
 #[test]

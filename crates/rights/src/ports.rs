@@ -44,7 +44,7 @@ pub async fn port_holder(
         .await?)
 }
 
-pub async fn reserve_port(
+pub(crate) async fn reserve_port(
     tx: &mut PgConnection,
     port: &str,
     asking: &str,

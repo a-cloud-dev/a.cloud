@@ -1,7 +1,7 @@
 pub(crate) mod wire;
 use sqlx::PgConnection;
 
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const INSTALLED: &str = include_str!("../../sql/peer_installed.sql");
 

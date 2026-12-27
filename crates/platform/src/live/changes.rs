@@ -6,8 +6,8 @@ use tokio::sync::{OnceCell, broadcast};
 
 use super::recent::Recent;
 use acloud_base::Result;
-use acloud_core::capabilities::LiveSubject;
 use acloud_core::events::{EventBus, EventEnvelope};
+use acloud_rights::resources::LiveSubject;
 
 const CHANNEL: &str = "acloud_plugin_live";
 const WAITING: usize = 1024;

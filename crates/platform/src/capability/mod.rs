@@ -3,7 +3,7 @@ mod wire;
 use std::sync::Arc;
 
 use crate::PlatformTransaction;
-use acloud_core::capabilities::{CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Result as CapabilityResult};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 

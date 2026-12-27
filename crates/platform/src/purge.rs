@@ -1,9 +1,9 @@
 use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
-use acloud_core::capabilities::audit::record;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, authorization};
+use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::{Cloud, outgoing};
+use acloud_rights::audit::record;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_store::Stores;
 use serde_json::json;
 use sqlx::PgConnection;
@@ -29,7 +29,7 @@ pub(crate) const FORGET: [&str; 14] = [
     "DELETE FROM plugin_open_defaults WHERE plugin_id = $1",
 ];
 
-async fn forget_capabilities(tx: &mut Tx, app: &str) -> CapabilityResult<()> {
+async fn forget_capabilities(tx: &mut Tx, app: &str, by: &By<'_>) -> CapabilityResult<()> {
     let entries: Vec<i64> = sqlx::query_scalar(ENTRIES)
         .bind(app)
         .fetch_all(tx.conn().await?)
@@ -39,9 +39,9 @@ async fn forget_capabilities(tx: &mut Tx, app: &str) -> CapabilityResult<()> {
     for statement in FORGET {
         sqlx::query(statement).bind(app).execute(&mut *c).await?;
     }
-    authorization::forget(c, app).await?;
-    outgoing::forget(c, app).await?;
+    acloud_mail::forget_app(c, app).await?;
     forget_app(c, app).await?;
+    acloud_rights::forget_app(c, app, by).await?;
     Ok(())
 }
 
@@ -69,7 +69,7 @@ pub async fn purge_app(
     let operator = by.administering(c).await?;
     acloud_store::lock_app(c, app).await?;
     require_left(c, app).await?;
-    forget_capabilities(&mut tx, app).await?;
+    forget_capabilities(&mut tx, app, by).await?;
     acloud_apps::forget(&mut tx, app, by).await?;
     acloud_store::forget(&mut tx, app).await?;
     let c = tx.conn().await?;

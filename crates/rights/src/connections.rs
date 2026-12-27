@@ -3,8 +3,8 @@ use acloud_people::By;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::grants::record;
-use crate::refusals::{Refusal, decide};
+use crate::grants::{lock_scope, record};
+use crate::refusals::{Refusal, remember};
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
@@ -26,8 +26,9 @@ const PROVIDED: &str = "SELECT provided
     WHERE (a.plugin_id, a.digest) = ($1, $2)
       AND provided ->> 'interface' = split_part($3, '@', 1)";
 
-const FORGET: &str = "DELETE FROM plugin_component_approvals WHERE scope = $1
-    AND ((consumer, consumer_digest) = ($2, $3) OR (provider, provider_digest) = ($2, $3))";
+const CLEAR: &str = "DELETE FROM plugin_component_approvals WHERE scope = $1
+    AND ((consumer, consumer_digest) = ($2, $3) OR (provider, provider_digest) = ($2, $3))
+    RETURNING interface_id";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Connection<'a> {
@@ -62,6 +63,16 @@ impl Connection<'_> {
             .execute(c)
             .await?;
         Ok(done.rows_affected())
+    }
+
+    async fn lock(&self, c: &mut PgConnection) -> Result<()> {
+        lock_scope(c, self.scope).await?;
+        sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
+            .bind(self.consumer)
+            .bind(self.provider)
+            .execute(c)
+            .await?;
+        Ok(())
     }
 
     async fn exists(&self, c: &mut PgConnection) -> Result<bool> {
@@ -105,12 +116,19 @@ pub async fn connect(
     by: &By<'_>,
 ) -> Result<Connected> {
     let administrator = by.administering(tx).await?;
-    if wanted.run(tx, INSERT).await? == 0 {
-        return Ok(if wanted.exists(tx).await? {
-            Connected::Already
-        } else {
-            Connected::Undeclared
-        });
+    wanted.lock(tx).await?;
+    let is_new = wanted.run(tx, INSERT).await? != 0;
+    if !is_new && !wanted.exists(tx).await? {
+        return Ok(Connected::Undeclared);
+    }
+    let is_no_longer_refused = remember(tx, wanted.scope, &wanted.refusal(), true).await?;
+    let outcome = if is_new {
+        Connected::New
+    } else {
+        Connected::Already
+    };
+    if !is_new && !is_no_longer_refused {
+        return Ok(outcome);
     }
     let replaced: Vec<String> = sqlx::query_scalar(REPLACED)
         .bind(wanted.scope)
@@ -126,7 +144,7 @@ pub async fn connect(
     }
     let action = "component.approve";
     record(tx, administrator, action, wanted.consumer, details).await?;
-    Ok(Connected::New)
+    Ok(outcome)
 }
 
 pub async fn disconnect(
@@ -135,30 +153,44 @@ pub async fn disconnect(
     by: &By<'_>,
 ) -> Result<bool> {
     let administrator = by.administering(tx).await?;
-    decide(tx, unwanted.scope, &unwanted.refusal(), false, by).await?;
-    if unwanted.run(tx, DELETE).await? == 0 {
+    unwanted.lock(tx).await?;
+    let is_newly_refused = remember(tx, unwanted.scope, &unwanted.refusal(), false).await?;
+    let is_removed = unwanted.run(tx, DELETE).await? != 0;
+    if !is_removed && !is_newly_refused {
         return Ok(false);
     }
     let details = unwanted.details(tx).await?;
     let action = "component.revoke_approval";
     record(tx, administrator, action, unwanted.consumer, details).await?;
-    Ok(true)
+    Ok(is_removed)
 }
 
-pub async fn forget_connections(
+pub async fn clear_connections(
     tx: &mut PgConnection,
     scope: &str,
     (app, digest): (&str, &str),
     by: &By<'_>,
 ) -> Result<()> {
-    by.administering(tx).await?;
-    sqlx::query(FORGET)
+    let administrator = by.administering(tx).await?;
+    lock_scope(tx, scope).await?;
+    let removed: Vec<String> = sqlx::query_scalar(CLEAR)
         .bind(scope)
         .bind(app)
         .bind(digest)
-        .execute(tx)
+        .fetch_all(&mut *tx)
         .await?;
-    Ok(())
+    if removed.is_empty() {
+        return Ok(());
+    }
+    let details = json!({"scope": scope, "interfaces": removed.join(", ")});
+    record(
+        tx,
+        administrator,
+        "component.replace_approvals",
+        app,
+        details,
+    )
+    .await
 }
 
 fn named(functions: &Value) -> Value {

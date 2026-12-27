@@ -1,8 +1,7 @@
-use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use acloud_files::blobs::Blobs;
 use async_trait::async_trait;
-use tokio::io::AsyncReadExt;
 
 use crate::Result;
 
@@ -18,7 +17,8 @@ const BINARY_PROBE: usize = 4096;
 pub trait Reader: Send + Sync {
     fn reads(&self, name: &str, mime: &str) -> bool;
 
-    async fn words(&self, path: &Path, name: &str, mime: &str) -> Result<Option<String>>;
+    async fn words(&self, blobs: &Blobs, hash: &str, named: (&str, &str))
+    -> Result<Option<String>>;
 }
 
 #[derive(Clone, Default)]
@@ -48,8 +48,8 @@ impl Reader for PlainText {
             || PLAIN_EXTENSIONS.contains(&extension(name).as_str())
     }
 
-    async fn words(&self, path: &Path, _: &str, _: &str) -> Result<Option<String>> {
-        read_plain(path).await
+    async fn words(&self, blobs: &Blobs, hash: &str, _: (&str, &str)) -> Result<Option<String>> {
+        Ok(plain_text(&blobs.start(hash, MAX_TEXT_BYTES).await?))
     }
 }
 
@@ -59,12 +59,7 @@ fn extension(name: &str) -> String {
         .unwrap_or_default()
 }
 
-async fn read_plain(path: &Path) -> Result<Option<String>> {
-    let file = tokio::fs::File::open(path).await?;
-    let mut bytes = Vec::new();
-    file.take(MAX_TEXT_BYTES).read_to_end(&mut bytes).await?;
-    if bytes.iter().take(BINARY_PROBE).any(|byte| *byte == 0) {
-        return Ok(None);
-    }
-    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+fn plain_text(bytes: &[u8]) -> Option<String> {
+    let is_binary = bytes.iter().take(BINARY_PROBE).any(|byte| *byte == 0);
+    (!is_binary).then(|| String::from_utf8_lossy(bytes).into_owned())
 }

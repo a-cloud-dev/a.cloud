@@ -54,11 +54,12 @@ mod registries;
 mod remote_blobs;
 #[path = "binary_http/running.rs"]
 mod running;
-mod s3_bucket;
 mod s3_copies;
 mod s3_fetches;
 mod s3_memory;
-mod s3_store;
+mod s3_parts;
+mod s3_places;
+mod s3_whole;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;

@@ -319,8 +319,3 @@ pub fn unavailable(error: acloud_base::Error) -> Error {
 }
 
 pub const FORGET: &str = "DELETE FROM plugin_resources WHERE plugin_id = $1";
-
-pub async fn forget(c: &mut PgConnection, app: &str) -> acloud_base::Result<()> {
-    sqlx::query(FORGET).bind(app).execute(c).await?;
-    Ok(())
-}

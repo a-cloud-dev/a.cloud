@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use serde::Serialize;
 
 use crate::work::Effect;

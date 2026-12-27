@@ -27,6 +27,10 @@ title = "An action or a form sent after the sign-in has ended says so and leads 
 status = "done"
 endpoints = []
 tests = [
+  "server/tests/sign_in_return.rs::what_a_page_loads_by_itself_with_an_ended_sign_in_is_refused_without_a_cookie",
+  "server/tests/sign_in_return.rs::a_form_sent_with_an_ended_sign_in_is_refused_every_time_and_changes_nothing",
+  "server/tests/sign_in_return.rs::two_tabs_with_an_ended_sign_in_each_lead_to_a_page_that_was_asked_for",
+  "server/tests/sign_in_return.rs::the_page_after_the_sign_in_is_always_a_path_of_ours",
   "server/tests/sign_in_return.rs::a_guest_who_sends_a_form_of_a_page_is_refused_instead_of_led_away",
   "server/resources/js/http/signedOut.dom.test.tsx::an action sent after the sign-in ended tells the page, any other refusal does not",
   "server/resources/e2e/account.spec.ts::a page whose sign-in was ended on another device leads to the sign-in and back, and keeps what was typed",
@@ -108,7 +112,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
+tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::two_uploads_at_once_share_the_room_of_one_person", "crates/core/tests/it/uploads.rs::an_upload_of_the_same_name_belongs_to_one_person_only", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -178,11 +182,26 @@ tests = [
   "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
   "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
-  "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
-  "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
-  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts_and_read_back",
-  "server/tests/s3_store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
-  "server/tests/s3_store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
+  "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
+  "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
+  "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
+  "server/tests/s3_parts.rs::a_file_of_exactly_one_part_is_not_sent_in_parts",
+  "server/tests/s3_parts.rs::parts_grow_before_there_are_too_many",
+  "server/tests/s3_parts.rs::no_part_is_larger_than_the_room_for_all_parts",
+  "server/tests/s3_parts.rs::a_broken_upload_is_not_stored_and_its_parts_are_removed",
+  "server/tests/s3_parts.rs::an_upload_the_person_left_leaves_nothing_behind",
+  "server/tests/s3_parts.rs::the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload",
+  "server/tests/s3_parts.rs::a_piece_that_is_gone_from_the_store_is_no_shorter_file",
+  "server/tests/s3_parts.rs::a_key_that_may_not_list_unfinished_uploads_still_removes_lost_pieces",
+  "server/tests/s3_parts.rs::a_piece_the_store_does_not_let_go_does_not_stop_the_sweep",
+  "server/tests/s3_parts.rs::other_bytes_under_the_name_of_a_piece_are_no_file",
+  "server/tests/s3_places.rs::parts_on_the_disk_wait_for_each_other_and_nobody_is_refused",
+  "server/tests/s3_places.rs::a_small_file_does_not_wait_for_a_slow_large_one",
+  "server/tests/s3_places.rs::a_person_with_many_slow_uploads_does_not_stop_another",
+  "server/tests/s3_places.rs::a_client_that_falls_silent_gives_its_place_back",
+  "server/tests/idle.rs::an_http2_body_that_stops_is_ended_while_the_connection_lives",
+  "server/tests/s3_parts.rs::a_store_that_closes_a_resting_connection_is_read_on",
   "server/tests/s3_copies.rs::the_copy_used_longest_ago_makes_room_first",
   "server/tests/s3_copies.rs::a_copy_in_use_stays_and_makes_room_once_it_is_released",
   "server/tests/s3_copies.rs::a_file_larger_than_the_limit_goes_right_after_use_and_pushes_nothing_out",
@@ -195,8 +214,11 @@ tests = [
   "server/tests/s3_fetches.rs::whoever_waits_for_a_file_fails_with_the_first_failure",
   "server/tests/s3_fetches.rs::a_file_the_store_did_not_take_is_not_in_the_folder",
   "server/tests/s3_fetches.rs::one_visitor_does_not_keep_the_others_waiting",
-  "server/tests/s3_store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
+  "crates/s3/tests/store.rs::an_answer_that_is_not_from_the_store_counts_as_a_failure",
   "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
+  "server/tests/s3_whole.rs::search_previews_and_zip_read_files_that_lie_only_in_s3",
+  "server/tests/s3_whole.rs::a_backup_of_files_in_s3_is_whole_and_leaves_no_copy_behind",
+  "server/tests/s3_whole.rs::the_index_reads_only_the_beginning_of_a_long_text",
   "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
 ]
 [feature.ui]
@@ -1941,7 +1963,7 @@ tests = [
   "crates/platform/tests/suite/outward.rs::a_domain_that_takes_no_mail_says_so",
   "crates/platform/tests/suite/outward.rs::nothing_there_is_not_the_same_as_no_answer",
   "crates/platform/tests/suite/outward.rs::texts_keys_and_names_of_addresses_are_read",
-  "crates/platform/tests/suite/outward.rs::addresses_of_the_inside_are_never_shown_or_reached",
+  "crates/platform/tests/suite/outward.rs::a_name_with_an_address_of_the_inside_is_shown_without_it_and_never_reached",
   "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
   "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
   "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",
@@ -3662,6 +3684,7 @@ tests = [
   "server/tests/sending.rs::only_administrators_reach_the_mail_server",
   "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
   "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
+  "server/tests/sending.rs::every_change_of_the_mail_server_says_who_and_where_to_but_not_the_password",
   "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::saving without a new password keeps the stored one",
   "server/resources/js/features/admin/sending/SendingView.dom.test.tsx::the test sends the address and shows what the server answered",
@@ -3682,10 +3705,10 @@ tests = [
   "crates/platform/tests/suite/outgoing.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
   "crates/platform/tests/suite/outgoing.rs::an_app_learns_what_became_of_each_recipient",
   "crates/platform/tests/suite/outgoing.rs::a_written_document_and_a_stored_file_travel_with_the_message",
-  "crates/core/tests/it/outgoing.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
-  "crates/core/tests/it/outgoing.rs::only_recipients_without_an_answer_are_tried_again",
-  "crates/core/tests/it/outgoing.rs::a_message_no_server_takes_fails_with_the_last_answer",
-  "crates/core/tests/it/outgoing.rs::a_disabled_person_sends_nothing",
+  "crates/mail/tests/queue.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
+  "crates/mail/tests/queue.rs::only_recipients_without_an_answer_are_tried_again",
+  "crates/mail/tests/queue.rs::a_message_no_server_takes_fails_with_the_last_answer",
+  "crates/mail/tests/queue.rs::a_disabled_person_sends_nothing",
   "server/tests/sending.rs::a_due_message_goes_out_encrypted_and_each_recipient_gets_its_own_answer",
   "server/tests/sending.rs::a_server_without_encryption_gets_neither_the_login_nor_the_message",
   "server/tests/sending.rs::a_server_with_an_unknown_certificate_gets_nothing",

@@ -4,10 +4,10 @@ use acloud_api::{
     StoreAppState, StoreCardView, StorePageView, StorePermission, StorePermissionView,
     StorePictureView, StoreReleaseView, StoreSection,
 };
-use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_plugins::listing::{Highlightable, highlight, localized};
 use acloud_plugins::served::SERVE_CAPABILITY;
 use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
+use acloud_rights::require::FREE_INTERFACES;
 use acloud_rights::{capability_sentence, port_capability};
 
 use super::catalog::{App, Catalog};

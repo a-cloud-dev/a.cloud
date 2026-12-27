@@ -1,8 +1,8 @@
-use acloud_core::capabilities::CapabilityError;
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
 use acloud_platform::{FileOpeners, purge_app};
+use acloud_rights::Error as CapabilityError;
 use std::sync::Arc;
 use std::time::Duration;
 

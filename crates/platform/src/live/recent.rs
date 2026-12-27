@@ -45,7 +45,7 @@ impl Recent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acloud_core::capabilities::LiveSubject;
+    use acloud_rights::resources::LiveSubject;
 
     fn change(id: &str) -> Arc<LiveChange> {
         Arc::new(LiveChange {

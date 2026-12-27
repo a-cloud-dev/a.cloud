@@ -37,8 +37,8 @@ const METADATA_V6: [(Ipv6Addr, u32); 3] = [
     (Ipv6Addr::new(0xfd20, 0x00ce, 0, 0, 0, 0, 0, 0), 32),
 ];
 
-fn is_metadata(ip: IpAddr) -> bool {
-    match ip.to_canonical() {
+pub fn is_metadata(ip: IpAddr) -> bool {
+    match innermost(ip) {
         IpAddr::V4(ip) => METADATA_V4
             .iter()
             .any(|(start, bits)| ip.to_bits() >> (32 - bits) == start.to_bits() >> (32 - bits)),
@@ -207,6 +207,8 @@ mod tests {
             "fd00:ec2::23",
             "fd20:ce::254",
             "fd00:c1::a9fe:a9fe",
+            "64:ff9b::a9fe:a9fe",
+            "2002:a9fe:a9fe::",
         ] {
             let address = address.parse().unwrap();
             assert!(!is_reachable_inside(address), "{address}");
