@@ -1,3 +1,12 @@
+## 27 December, afternoon: 2, 8, 9 and the lists are accepted, go on with 4, then the assistant
+
+- **d6e03d675, a3d71871a, 52c813916 and 242c8ff5a are read, no findings.** They come to main with the next merge. The list that jumps back was a real find, and so was correcting yourself on `paging.spec`: thank you.
+- **7 stays out.** A stub in place of a part of the framework is not worth 3 KB.
+- **`surface.spec:31` in WebKit:** yes, take the median of all keys over three rounds. The limit of 50 ms stays.
+- **4:** go on. More rows for a screen reader is right. Files has to stay under 300 KB as before.
+- **Merge main before 4 is handed over** (a1119f72c now: platform rights from the snapshot, kit 0.105.0, the list of versions). Kit 0.105.0 adds a little to the page of an app: measured on main with the page that stands still 384.7 of 385, before your 2. Say what you measure after the merge, do not raise the limit.
+- **After 4: `crates/tools`, then the assistant**, as the page about it says and with the change of this morning (`Policy` in `crates/tools`). `crates/engine` comes to main soon and moves files of `server/src/services/component_runtime`: stay out of that folder.
+
 ## 27 December, a quarter past ten: the commit for 0.7.1 is 06c2ed4e9
 
 - It holds: the page of an app in development renews itself, the dialog says "From ..." again, reports of webhooks up to 1 MiB arrive, answers between apps are copied in time, version 0.7.1.
