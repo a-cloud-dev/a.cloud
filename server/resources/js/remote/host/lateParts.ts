@@ -4,7 +4,7 @@ import { readyView } from '@/ui/readyView'
 
 type Rare = typeof import('./rareParts.ts')
 
-const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Banner', 'Board', 'CommandPicker', 'Crumbs', 'FileActions', 'FileBar', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'Surface', 'Table', 'TitleField', 'Tree'])
+const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Board', 'CommandPicker', 'FileActions', 'FileBar', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'Surface'])
 
 const prepares: (() => Promise<void>)[] = []
 let isReady = false
@@ -24,17 +24,12 @@ function part<P extends object>(pick: (parts: Rare) => ComponentType<P>): Compon
 
 export const BoardPart = part((parts) => parts.BoardPart)
 export const FileBarPart = part((parts) => parts.FileBarPart)
-export const RemoteBanner = part((parts) => parts.RemoteBanner)
 export const RemoteCommandPicker = part((parts) => parts.RemoteCommandPicker)
-export const RemoteCrumbs = part((parts) => parts.RemoteCrumbs)
 export const RemoteFileActions = part((parts) => parts.RemoteFileActions)
 export const RemoteFilePicker = part((parts) => parts.RemoteFilePicker)
 export const RemoteNameField = part((parts) => parts.RemoteNameField)
 export const RemotePeopleField = part((parts) => parts.RemotePeopleField)
 export const RemoteSurface = part((parts) => parts.RemoteSurface)
-export const RemoteTable = part((parts) => parts.RemoteTable)
-export const RemoteTitleField = part((parts) => parts.RemoteTitleField)
-export const RemoteTree = part((parts) => parts.RemoteTree)
 export const RibbonPart = part((parts) => parts.RibbonPart)
 
 export async function prepareLateParts(): Promise<void> {
