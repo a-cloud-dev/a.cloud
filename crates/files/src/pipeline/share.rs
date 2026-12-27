@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::hash::Hash;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -14,6 +15,41 @@ pub struct ReadShare(Arc<Semaphore>);
 pub(super) struct Permits {
     _all: OwnedSemaphorePermit,
     _own: Option<OwnedSemaphorePermit>,
+    _part: Option<Part>,
+}
+
+impl Permits {
+    pub(super) fn counted_in(self, held: &Held, size: usize) -> Self {
+        let units = units(size);
+        held.0.fetch_add(units, Ordering::Relaxed);
+        Self {
+            _part: Some(Part {
+                held: held.clone(),
+                units,
+            }),
+            ..self
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Held(Arc<AtomicU32>);
+
+impl Held {
+    pub(super) fn leaves_room(&self, size: usize) -> bool {
+        self.0.load(Ordering::Relaxed) + units(size) <= SHARE_UNITS
+    }
+}
+
+struct Part {
+    held: Held,
+    units: u32,
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        self.held.0.fetch_sub(self.units, Ordering::Relaxed);
+    }
 }
 
 impl Default for ReadShare {
@@ -41,6 +77,7 @@ pub(super) async fn permits(share: Option<&ReadShare>, size: usize) -> Option<Pe
     Some(Permits {
         _all: all.ok()?,
         _own: own,
+        _part: None,
     })
 }
 
