@@ -12,6 +12,32 @@ const FIELDS = {
   colour: { kind: 'select', label: 'Colour', options: [{ value: 'green', label: 'Green' }, { value: 'red', label: 'Red' }] },
 }
 
+const TABS = [
+  {
+    title: 'Paper',
+    fields: {
+      size: {
+        kind: 'section',
+        title: 'Size',
+        fields: {
+          width: { kind: 'number', label: 'Width', unit: 'mm', least: 10, most: 500, value: 210, required: true },
+          height: { kind: 'number', label: 'Height', unit: 'mm', least: 10, most: 500, value: null },
+        },
+      },
+      look: {
+        kind: 'section',
+        title: 'Look',
+        fields: {
+          fill: { kind: 'colour', label: 'Fill', value: '#1a73e8', none: 'No fill' },
+          font: { kind: 'text', label: 'Font', value: null, suggestions: ['Caladea', 'Carlito', 'Inter'] },
+        },
+      },
+      even: { kind: 'checkbox', label: 'Even pages differ', value: null },
+    },
+  },
+  { title: 'Margins', fields: { top: { kind: 'number', label: 'Top', unit: 'mm', required: true }, left: { kind: 'number', label: 'Left', unit: 'mm', value: 20 } } },
+]
+
 export default function asking(surface) {
   const output = document.createElement('output')
   const say = (value) => (output.textContent = JSON.stringify(value))
@@ -28,6 +54,8 @@ export default function asking(surface) {
   button('Far away', () => menu({ x: -500, y: 9000 }))
   button('Twice', async (event) => Promise.all([menu(event), menu(event)]))
   button('Dialog', () => dialog())
+  button('Page', () => surface.dialog({ title: 'Page', confirm: 'Apply', columns: 2, tabs: TABS }))
+  button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))
   button('Then', async (event) => ((await menu(event)) === 'edit' ? dialog() : null))
   button('Rename', async (event) => {
     const picked = await menu(event)

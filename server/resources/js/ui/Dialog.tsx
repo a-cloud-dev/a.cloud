@@ -20,7 +20,7 @@ export type DialogProps = {
   actions?: ReactNode
   width?: number
   fullOnPhone?: boolean
-  focusFirstField?: boolean
+  focusFirstField?: boolean | (() => void)
 }
 
 export function Dialog({ open = true, onClose, title, description, note, cross, children, confirm, actions, width, fullOnPhone, focusFirstField = true }: DialogProps) {
@@ -36,7 +36,9 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
         {...focus}
         onOpenAutoFocus={(event) => {
           focus.onOpenAutoFocus(event)
-          if (!focusFirstField) event.preventDefault()
+          if (focusFirstField === true) return
+          event.preventDefault()
+          if (focusFirstField) focusFirstField()
         }}
         {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader className={cross && 'pr-8'}>

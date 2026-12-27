@@ -1,88 +1,104 @@
-import { useState, type FormEvent } from 'react'
-import { useT } from '@/i18n'
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
+import { useLocale, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { Dialog, DialogActions } from '@/ui/Dialog'
-import { Checkbox, SelectField, TextareaField, TextField } from '@/ui/Fields'
-import { DateField } from '@/ui/kit/DateField'
-import { formatTimeText, parseTimeText } from '@/ui/kit/dateText'
-import { TimeField } from '@/ui/kit/TimeField'
-import { LINES_TOUCH } from '@/ui/lineField'
 import { cn } from '@/ui/cn'
-import type { DialogAsked, FieldAsked } from '../surface/protocol.ts'
+import { Dialog, DialogActions } from '@/ui/Dialog'
+import { Section } from '@/ui/Section'
+import { Tabs } from '@/ui/Tabs'
+import type { DialogAsked, FieldAsked, FieldsAsked } from '../surface/protocol.ts'
+import { draftOf, readField, type Draft } from './askedFields.ts'
+import { firstKeyOf, tabsOf, tabWith } from './askedTabs.ts'
+import { AskedField } from './surfaceFields.tsx'
 
-type Value = string | boolean
+type SurfaceAnswered = { values: Record<string, unknown>; changed: string[] }
 
-const startOf = (field: FieldAsked): Value => {
-  if (field.kind === 'checkbox') return field.value === true
-  if (field.kind === 'select') return String(field.value ?? field.options?.[0]?.value ?? '')
-  return field.value === undefined ? '' : String(field.value)
+type Props = { asked: DialogAsked; app: string; answer: (answered: SurfaceAnswered | null) => void }
+
+function focusOn(form: HTMLFormElement | null, key: string | undefined) {
+  const field = form?.querySelector<HTMLElement>(`[data-asked="${key}"] :is(input, textarea, button)`)
+  field?.focus()
+  if (field instanceof HTMLInputElement) field.select()
 }
 
-const answerOf = (field: FieldAsked, value: Value) => (field.kind === 'number' ? (value === '' ? null : Number(value)) : value)
-
-type FieldProps = { field: FieldAsked; value: Value; error: string | undefined; change: (value: Value) => void }
-
-function AskedField({ field, value, error, change }: FieldProps) {
-  const { label, required, maxLength } = field
-  const text = String(value)
-  switch (field.kind) {
-    case 'checkbox':
-      return <Checkbox label={label} checked={value === true} onChange={(event) => change(event.target.checked)} />
-    case 'textarea':
-      return <TextareaField label={label} value={text} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
-    case 'select':
-      return (
-        <SelectField label={label} value={text} error={error} onChange={(event) => change(event.target.value)}>
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </SelectField>
-      )
-    case 'date':
-      return <DateField label={label} value={text === '' ? null : text} error={error} onChange={(day) => change(day ?? '')} />
-    case 'time':
-      return <TimeField label={label} value={text === '' ? null : parseTimeText(text)} error={error} onChange={(minutes) => change(formatTimeText(minutes))} onClear={() => change('')} />
-    case 'text':
-    case 'number':
-      return <TextField label={label} type={field.kind} value={text} required={required} maxLength={maxLength} error={error} onChange={(event) => change(event.target.value)} />
-  }
+function Fields({ fields, columns, draw }: { fields: FieldsAsked; columns: 2 | undefined; draw: (key: string, field: FieldAsked) => ReactNode }) {
+  return (
+    <div className={cn('grid content-start items-start gap-3', columns && 'sm:grid-cols-2')}>
+      {Object.entries(fields).map(([key, part]) => {
+        if (part.kind !== 'section') return draw(key, part)
+        return (
+          <Section key={key} title={part.title} className={cn(columns && 'sm:col-span-2')}>
+            <Fields fields={part.fields} columns={columns} draw={draw} />
+          </Section>
+        )
+      })}
+    </div>
+  )
 }
 
-type Props = { asked: DialogAsked; app: string; answer: (values: Record<string, unknown> | null) => void }
-
-export function SurfaceDialog({ asked, app, answer }: Props) {
+function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObject<HTMLFormElement | null> }) {
   const t = useT()
-  const fields = Object.entries(asked.fields)
-  const [values, setValues] = useState(() => Object.fromEntries(fields.map(([key, field]) => [key, startOf(field)])))
-  const [found, setFound] = useState<Record<string, string | undefined>>({})
-  const errorOf = (key: string) => (Object.hasOwn(found, key) ? found[key] : asked.errors?.[key])
+  const locale = useLocale()
+  const tabs = tabsOf(asked)
+  const fields = tabs.flatMap(({ named }) => named)
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const [found, setFound] = useState<Record<string, string | null>>({})
+  const told = new Map(Object.entries({ ...asked.errors, ...found }))
+  const [opened, setOpened] = useState<number | null>(null)
+  const shown = opened ?? tabWith(asked, firstKeyOf(asked))
 
-  const change = (key: string, value: Value) => {
-    setValues((all) => ({ ...all, [key]: value }))
-    setFound((all) => ({ ...all, [key]: undefined }))
+  const isTouched = (key: string) => Object.hasOwn(drafts, key)
+  const draftFor = (key: string, field: FieldAsked): Draft => (isTouched(key) ? (drafts[key] ?? null) : draftOf(field, locale))
+  const change = (key: string, draft: Draft) => {
+    setDrafts((all) => ({ ...all, [key]: draft }))
+    setFound((all) => ({ ...all, [key]: null }))
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const empty = fields.filter(([key, field]) => field.required && values[key] === '')
-    if (empty.length > 0) return setFound(Object.fromEntries(empty.map(([key]) => [key, t('plugin.required')])))
-    answer(Object.fromEntries(fields.map(([key, field]) => [key, answerOf(field, values[key] ?? '')])))
+    const read = fields.map(([key, field]) => ({ key, ...readField(field, draftFor(key, field), isTouched(key), locale) }))
+    const wrong = new Map(read.flatMap((one): [string, string][] => ('fault' in one ? [[one.key, t(`field.invalid.${one.fault.reason}`, { limit: one.fault.limit ?? '' })]] : [])))
+    if (wrong.size > 0) {
+      const key = [...(tabs[shown]?.named ?? []), ...fields].find(([name]) => wrong.has(name))?.[0]
+      flushSync(() => {
+        setFound(Object.fromEntries(fields.map(([name]) => [name, wrong.get(name) ?? null])))
+        setOpened(tabWith(asked, key))
+      })
+      return focusOn(form.current, key)
+    }
+    answer({ values: Object.fromEntries(read.flatMap((one) => ('value' in one ? [[one.key, one.value]] : []))), changed: fields.map(([key]) => key).filter(isTouched) })
   }
+  const draw = (key: string, field: FieldAsked) => (
+    <div key={key} data-asked={key} className={cn('min-w-0', asked.columns && field.kind === 'textarea' && 'sm:col-span-2')}>
+      <AskedField field={field} draft={draftFor(key, field)} error={told.get(key) ?? undefined} change={(draft) => change(key, draft)} />
+    </div>
+  )
 
   return (
-    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} onClose={() => answer(null)}>
-      <form onSubmit={submit} className={cn('grid gap-3', LINES_TOUCH)}>
-        {fields.map(([key, field]) => (
-          <AskedField key={key} field={field} value={values[key] ?? ''} error={errorOf(key)} change={(value) => change(key, value)} />
+    <form ref={form} noValidate onSubmit={submit} className="grid gap-3">
+      {asked.tabs ? <Tabs label={asked.title} value={String(shown)} tabs={tabs.map(({ title }, at) => ({ id: String(at), label: title }))} onChange={(id) => setOpened(Number(id))} /> : null}
+      <div className="grid">
+        {tabs.map((tab, at) => (
+          <div key={at} role={asked.tabs ? 'tabpanel' : undefined} aria-label={asked.tabs ? tab.title : undefined} className={cn('col-start-1 row-start-1 min-w-0', at !== shown && 'invisible')}>
+            <Fields fields={tab.fields} columns={asked.columns} draw={draw} />
+          </div>
         ))}
-        <DialogActions>
-          <Button onClick={() => answer(null)}>{t('common.cancel')}</Button>
-          <Button type="submit" variant={asked.danger ? 'danger' : 'filled'}>
-            {asked.confirm}
-          </Button>
-        </DialogActions>
-      </form>
+      </div>
+      <DialogActions>
+        <Button onClick={() => answer(null)}>{t('common.cancel')}</Button>
+        <Button type="submit" variant={asked.danger ? 'danger' : 'filled'}>
+          {asked.confirm}
+        </Button>
+      </DialogActions>
+    </form>
+  )
+}
+
+export function SurfaceDialog({ asked, app, answer }: Props) {
+  const t = useT()
+  const form = useRef<HTMLFormElement>(null)
+  return (
+    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} focusFirstField={() => focusOn(form.current, firstKeyOf(asked))} onClose={() => answer(null)}>
+      <AskedForm asked={asked} answer={answer} form={form} />
     </Dialog>
   )
 }

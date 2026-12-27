@@ -34,6 +34,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
   const pretty = current ? formatPretty(locale, current) : ''
   const text = state.text ?? (current ? (plain ? pretty : formatDateText(current, locale)) : '')
   const commit = (raw: string) => {
+    if (state.text === null) return
     const parsed = parseDateText(raw, locale)
     patch({ text: null })
     if (parsed) onChange(isoOf(parsed))
@@ -63,6 +64,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
         <TextField
           data-date
           label={label}
+          placeholder={placeholder}
           value={text}
           error={error}
           disabled={disabled}

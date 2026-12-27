@@ -8,7 +8,7 @@ import { lineClass, lineLabelClass } from './lineField'
 import { Textarea as PlainTextarea, inputClass } from './shadcn/input'
 import { Switch as SwitchBase } from './shadcn/switch'
 import { cn } from './shadcn/utils'
-import { CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, MinusIcon } from 'lucide-react'
 
 type AnyChange = ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>
 
@@ -84,6 +84,7 @@ type SelectFieldProps = {
   name?: string
   disabled?: boolean
   hideLabel?: boolean
+  mixed?: string
   error?: string | null
   helper?: string
   onChange?: SelectChange
@@ -99,7 +100,7 @@ function choicesOf(children: ReactNode): Choice[] {
   })
 }
 
-export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, error, helper, onChange }: SelectFieldProps) {
+export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, mixed, error, helper, onChange }: SelectFieldProps) {
   const choices = choicesOf(children)
   const [picked, setOwn] = useState<string | null>(null)
   const own = picked ?? (defaultValue === undefined ? (choices[0]?.value ?? '') : String(defaultValue))
@@ -119,7 +120,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
         label={label}
         trigger={
           <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} aria-describedby={note ? noteId : undefined} data-invalid={error ? true : undefined} className={cn(inputClass, error && 'border-destructive', 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
-            <span id={valueId} className="min-w-0 truncate">{shown?.label ?? ' '}</span>
+            <span id={valueId} className={cn('min-w-0 truncate', mixed && 'text-subtle')}>{mixed ?? shown?.label ?? ' '}</span>
             <Icon icon={ChevronDownIcon} size={14} className="text-subtle" />
           </button>
         }
@@ -127,7 +128,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
           id: choice.value,
           label: choice.label,
           disabled: choice.disabled,
-          selected: choice.value === current,
+          selected: mixed === undefined && choice.value === current,
           onSelect: () => {
             setOwn(choice.value)
             onChange?.({ target: { value: choice.value } })
@@ -150,22 +151,24 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
   return <SwitchBase checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={label} />
 }
 
-type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string }
+type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; mixed?: boolean }
 
-export function Checkbox({ label, className, checked, defaultChecked, onChange, disabled, name }: CheckboxProps) {
+export function Checkbox({ label, className, checked, defaultChecked, onChange, disabled, name, mixed = false }: CheckboxProps) {
   return (
     <label data-slot="checkbox-field" className={cn('inline-flex min-h-control cursor-pointer items-center gap-2 text-base has-disabled:cursor-default has-disabled:opacity-50', className)}>
       <span className="relative inline-flex size-4 shrink-0">
         <input
           type="checkbox"
+          ref={(box) => void (box && (box.indeterminate = mixed))}
           name={name}
           checked={checked}
           defaultChecked={defaultChecked}
           onChange={onChange}
           disabled={disabled}
-          className="peer m-0 size-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-subtle enabled:hover:border-primary bg-background outline-none checked:border-primary checked:bg-primary focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-default"
+          className="peer m-0 size-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-subtle enabled:hover:border-primary bg-background outline-none checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-default"
         />
         <CheckIcon className="pointer-events-none absolute inset-0.5 size-3 text-primary-foreground opacity-0 peer-checked:opacity-100" strokeWidth={3} />
+        {mixed ? <MinusIcon className="pointer-events-none absolute inset-0.5 size-3 text-primary-foreground" strokeWidth={3} /> : null}
       </span>
       {label}
     </label>
