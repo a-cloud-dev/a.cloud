@@ -1,4 +1,3 @@
-#![expect(clippy::expect_used)]
 
 use crate::files::upload;
 use crate::support;

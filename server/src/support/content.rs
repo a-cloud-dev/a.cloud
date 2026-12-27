@@ -81,7 +81,11 @@ pub async fn respond(
     let stream = guarded(
         cloud
             .blobs
-            .read(stored.blob, start..start.saturating_add(length))
+            .read_for(
+                transfer.share(),
+                stored.blob,
+                start..start.saturating_add(length),
+            )
             .await?,
         transfer,
     );
