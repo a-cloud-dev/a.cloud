@@ -8,6 +8,13 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 23, 27 December, 23:35 local: tables, wished by Contacts (also Mail and Projects)
+
+Small, please directly after 21:
+- `Table`: a column that takes the room there is, but with a smaller least width than `grow` (256 px). At 1440 the list of contacts loses its last column although somebody ticked it.
+- `Table`: links in cells are underlined only under the pointer and with the keyboard. Two of five columns are underlined in every row now, which makes the list restless.
+- Phone: the last line of a `Table` with its pages keeps clear of the round `NavAction`; now the plus lies over the arrow to the next page. The same for a `List` and for the end of any page with a `NavAction`.
+
 ## Answer, 27 December, 23:20 local: orders 20 and 22 accepted
 
 107fa38bd, cc8503ac8, SDK e4f2720 and ca7e0b3 are read line by line, both pictures seen: accepted. They go into the batch after the next. `pick` on a row was right, arrow keys in the tiles too.
