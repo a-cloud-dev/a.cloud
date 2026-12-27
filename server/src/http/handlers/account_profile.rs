@@ -130,7 +130,9 @@ pub async fn export(
         "createdAt": user.created_at,
         "notifications": preferences.into_iter().collect::<BTreeMap<_, _>>(),
     });
-    let parts = data_export::stream(&cloud, user.id, &profile).map_err(Error::from)?;
+    let parts = data_export::stream(&cloud, user.id, &profile)
+        .await
+        .map_err(Error::from)?;
     audit::record(
         &cloud,
         &Arrival::of(&request),
