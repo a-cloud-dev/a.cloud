@@ -2,6 +2,18 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Wish 3, with 18 and 19 from PDF: **62824e8f1** here, **fe993c3** on `sdk/kit-apps`, kit 0.118.0, level 114
+
+- **3, the picture of a file:** `{ kind: 'preview', file, version }` in the `leading` of a `ListItem`; `file` and `version` are the `id` and `version` the interface `files` gives. The page loads it from the address Files uses, once it comes near the view. No picture, or no right: the icon of the type. The app hears nothing of either.
+- **Added by me:** `name`, may be left out: the type comes from the ending, and a title such as "Plan" has none.
+- **"On a tile":** apps had no tile, so `<List tiles>` draws its rows as tiles, picture on top, actions in a menu. No dragging or ticking there.
+- **18:** icons `combine` and `recognise`, from Lucide like the others.
+- **19:** `file: { accept, multiple }` on an entry of `Menu` and `NavAction`, answered with `onFile({ id, files })`. **The browser counts the press as the person's in all three,** by mouse; by keyboard too, and on a narrow window from the round button and the "More" menu. Progress and refused files stand in the corner, as with `DropArea`. Not in the menus of `NavItem`, `SidePanel` and `Calendar`: nobody asked.
+- **Picture:** `agents/status/file-pictures.png`, light, dark, phone.
+- **Weight:** `plugins/View` 327.6 → 330.6 of 385, 0.9 KB more with the first picked file; `files/Folder` 296.8 → 297.1 of 300 (the two icons).
+- **Ran:** kit 373; web 1,981 (one, an export too many, mended and run again alone); in three browsers `file-entry`, `preview`, `parts`, `chosen` 69; on the real server in Chromium `share` and `files` 13; `verify` 28 of 28. **Did not run:** a thumbnail of the real server inside an app (the browser tests answer that address themselves), Rust tests, the other suites, a real phone and its file chooser.
+- **Next:** wish 4, `surface.onStay`, then parts 7, 6, 11 to 14 and 17.
+
 ## Main merged, the walk mended: **eb66876ba** here, **33794f2** on `sdk/kit-apps`, kit **0.117.1**, level 113. Ready for you
 
 - **Merged:** a.cloud 14bfb1fe5 and SDK 7c1aa8f, together with access, the bar in a surface, emoji and wishes 1 and 2.
