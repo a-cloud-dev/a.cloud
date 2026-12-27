@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type FocusEvent, type MouseEvent } from 'react'
 import * as v from 'valibot'
 import { useT } from '@/i18n'
 import { contract } from '@a-cloud/ui/contract'
@@ -9,7 +9,7 @@ import { later } from '@/ui/timers'
 import { ScheduleGrid, type ScheduleSpan } from '@/ui/ScheduleGrid'
 import { HOUR_HEIGHT } from '@/ui/schedule/hourHeight'
 import { CalendarCard } from './calendarCard.tsx'
-import { CalendarMenu, entryAt, type MenuAsked } from './calendarMenu.tsx'
+import { CalendarMenu, entryAt, keyIn, type MenuAsked } from './calendarMenu.tsx'
 import { useCalendarHeight } from './calendarPlace.tsx'
 import { drawnFrom, entryOf, spanOf, type Entry } from './calendarProps.ts'
 import { useAsked } from './useAsked.ts'
@@ -69,6 +69,10 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
     select(entry.key)
     askMenu(entry)
   }
+  const reach = ({ target }: FocusEvent<HTMLElement>) => {
+    const key = keyIn(target)
+    if (key && key !== selected) select(key)
+  }
   const edit = (event: MouseEvent<HTMLElement>) => {
     const entry = entryAt(event)
     if (!entry) return
@@ -77,7 +81,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   }
 
   return (
-    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', height)} onContextMenu={listens('choose') ? askFor : undefined} onDoubleClick={listens('edit') ? edit : undefined}>
+    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', height)} onFocus={listens('select') ? reach : undefined} onContextMenu={listens('choose') ? askFor : undefined} onDoubleClick={listens('edit') ? edit : undefined}>
       <ScheduleGrid
         {...drawnFrom(props)}
         date={date}

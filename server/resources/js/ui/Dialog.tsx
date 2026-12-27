@@ -35,7 +35,7 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
         style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }} onInteractOutside={keepOpenOnToast}
         {...focus}
         onOpenAutoFocus={(event) => {
-          focus.onOpenAutoFocus()
+          focus.onOpenAutoFocus(event)
           if (!focusFirstField) event.preventDefault()
         }}
         {...(description ? {} : { 'aria-describedby': undefined })}>
