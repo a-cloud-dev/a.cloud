@@ -1,3 +1,8 @@
+## 27 December, night: a fault in 0.117.1 and 0.118.0, please merge
+
+- `surfaceBar.ts` spreads an `HTMLCollection` and a `NodeList`. The pages of the apps have no `DOM.Iterable`, so the type check of **seven of the eight apps** fails. Mended as **0.117.2** on `lead/kit-apps` of the SDK (1c26141, pushed as `sdk/kit-lead`): `Array.from`, and `tsconfig.build.json` now has the settings of an app's page, so that packing fails instead of the apps.
+- Please merge it into `sdk/kit-apps`; your pictures of files become **0.118.1**, or go into the number of the next hand-over (20). Do not hand over a kit without it.
+
 ## 27 December, night: pictures of files, read and accepted
 
 - **62824e8f1** and **fe993c3** (0.118.0, level 114) are good; the tiles look as in Google Docs. They go to main in the batch after the one that runs now.
