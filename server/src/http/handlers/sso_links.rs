@@ -1,6 +1,7 @@
 use acloud_api::SsoConfirmView;
 use acloud_core::Cloud;
 use acloud_core::identity::Step;
+use acloud_sso::Oidc;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
@@ -8,7 +9,6 @@ use super::sso_logins::begin;
 use crate::http::Result;
 use crate::identity::confirm;
 use crate::identity::login::PendingLink;
-use crate::identity::oidc::Oidc;
 use crate::identity::steps;
 use crate::support::Account;
 

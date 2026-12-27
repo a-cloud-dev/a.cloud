@@ -1,10 +1,10 @@
-use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferView, StoreSection};
-use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
+use acloud_api::{AdminRemovedAppView, StoreAppState, StoreOfferView, StoreSection};
+use acloud_apps::{PluginArtwork, release_day};
 use acloud_base::secret::unix_now;
+use acloud_catalog::{App, Filter, fetch, offer, unavailable};
 use acloud_core::Cloud;
 use acloud_files::delivery::Span;
 use acloud_plugins::RegistryClient;
-use acloud_plugins::listing::localized;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
@@ -14,14 +14,13 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::installing;
+use crate::services::catalog::{at, load_for};
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 use crate::support::props::lazy_page;
 
 use crate::http::{Failure, Result};
-use crate::services::store::catalog::{self, App};
-use crate::services::store::{offer, package, views};
 use crate::support::content::choose_span;
 
 const ARTWORK_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
@@ -72,13 +71,13 @@ async fn store_data(
         Some("updates") => StoreSection::Updates,
         _ => StoreSection::Discover,
     };
-    let filter = views::Filter {
+    let filter = Filter {
         section,
         category: query.category.filter(|category| !category.is_empty()),
         query: query.q.unwrap_or_default(),
     };
-    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
-    let mut view = views::page(&found, filter, &release_day(unix_now()));
+    let found = load_for(&cloud, &runtime, &headers).await?;
+    let mut view = found.page(filter, &release_day(unix_now()));
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
     }
@@ -108,7 +107,7 @@ pub(crate) async fn show(
     client: Inject<RegistryClient>,
     arrived: Request,
 ) -> Result<Page> {
-    let operator = Operator::arrived(&person, &arrived);
+    let operator = by::operator(&person, &arrived);
     Ok(inertia::render(
         "store/App",
         lazy_page(
@@ -131,47 +130,20 @@ async fn app_data(
     (operator, id, query): (Operator, String, AppQuery),
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
-    let cards: Vec<_> = found
-        .apps
-        .iter()
-        .map(|app| views::card(app, &found.language))
-        .collect();
-    let side = views::side(&cards);
+    let found = load_for(&cloud, &runtime, &headers).await?;
     let app = found
-        .apps
-        .iter()
-        .find(|app| app.id == id)
+        .app(&id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
-    let card = views::card(app, language);
     let installations = installing::shown(&runtime, operator.id(), &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
-    let wants_offer = is_wanted && card.state != StoreAppState::Installed;
+    let wants_offer = is_wanted && app.card(language).state != StoreAppState::Installed;
     let offer = if wants_offer {
         offer_for(&cloud, &client, app, language, &operator).await?
     } else {
         None
     };
-    let app = StoreAppView {
-        description: localized(&app.listing.descriptions, language, &app.description).to_owned(),
-        publisher: app.publisher.clone(),
-        screenshots: views::screenshots(app, language),
-        video_url: app
-            .listing
-            .video
-            .as_deref()
-            .and_then(|path| app.pictures.get(path))
-            .cloned(),
-        releases: views::releases(app, language),
-        permissions: views::described(views::app_permissions(app), language),
-        languages: views::languages(app),
-        licences_url: app.pictures.get(package::LICENCES).cloned(),
-        categories: side.categories,
-        updates: side.updates,
-        offer,
-        card,
-    };
+    let app = found.view(app, offer);
     Ok(json!({ "app": app, "installations": installations }))
 }
 
@@ -185,24 +157,11 @@ async fn offer_for(
     let Some(offered) = &app.offered else {
         return Ok(None);
     };
-    match package::fetch(client, &offered.registry, &offered.entry).await {
-        Ok(found) => Ok(Some(
-            offer::offer(&operator.by(cloud), &cloud.base, offered, &found, language).await?,
-        )),
-        Err(error) => Ok(Some(StoreOfferView {
-            registry_id: offered.registry.id.clone(),
-            sha256: offered.entry.sha256.clone(),
-            revision: revision(cloud).await?,
-            permissions: Vec::new(),
-            connections: Vec::new(),
-            subscriptions: Vec::new(),
-            choices: Vec::new(),
-            is_asking_for_more: false,
-            is_sending_personal_data: false,
-            turns_on: false,
-            blocked: Some(error.to_string()),
-        })),
-    }
+    let at = at(cloud, client);
+    Ok(Some(match fetch(&at, offered).await {
+        Ok(found) => offer(&at, &operator.by(cloud), offered, &found, language).await?,
+        Err(error) => unavailable(&at, offered, error.to_string()).await?,
+    }))
 }
 
 pub async fn artwork(
@@ -257,11 +216,4 @@ pub(crate) async fn serve_artwork(
         .header(header::CONTENT_LENGTH, length)
         .body(body)
         .map_err(|error| Failure::from(laravel::Error::new(500, error)))
-}
-
-async fn revision(cloud: &Cloud) -> Result<i64> {
-    let mut c = cloud.connection().await?;
-    Ok(acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE)
-        .await?
-        .revision)
 }

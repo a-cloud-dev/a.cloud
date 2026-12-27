@@ -1,4 +1,4 @@
-use crate::support::by::Operator;
+use crate::support::by;
 use acloud_api::{AdminSecurityOverview, SessionUsageView, TokenUsageView};
 use acloud_core::{Cloud, security_overview};
 use laravel::prelude::*;
@@ -57,7 +57,7 @@ pub async fn end_sessions(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     security_overview::end_everyone_except(&cloud.db, &operator.by(&cloud), account.user.id)
         .await?;
 
@@ -70,7 +70,7 @@ pub async fn revoke_tokens(
     cloud: Inject<Cloud>,
     request: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &request);
+    let operator = by::operator(&account, &request);
     security_overview::revoke_tokens_of(&cloud.db, &operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())

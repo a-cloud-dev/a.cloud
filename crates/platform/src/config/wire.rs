@@ -1,4 +1,6 @@
-use crate::{SettingValue, Settings};
+use acloud_apps::settings::SettingValue;
+
+use crate::Settings;
 use acloud_runtime::Val;
 use async_trait::async_trait;
 

@@ -13,7 +13,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by::{self, Operator};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -35,7 +35,7 @@ pub(crate) async fn allow(
     input: ValidRequest<AllowInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let refusal = refusal(input)?;
     let active = acloud_apps::generation(
         &mut *cloud.connection().await?,

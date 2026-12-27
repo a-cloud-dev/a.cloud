@@ -8,6 +8,7 @@ use acloud_apps::{
     ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
     InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
 };
+use acloud_catalog::{outgoing_permissions, signing_capability};
 use acloud_core::Cloud;
 use acloud_plugins::LookupsSection;
 use acloud_rights::require::FREE_INTERFACES;
@@ -17,8 +18,6 @@ use serde_json::Value;
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
-use crate::services::store::outgoing::permissions;
-use crate::services::store::views::signing_capability;
 use crate::support::by::Operator;
 
 const KEY_HEX_LENGTH: usize = 64;
@@ -302,7 +301,7 @@ fn outgoing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
     let lookups = manifest.get("lookups").cloned();
     let lookups: Option<LookupsSection> =
         lookups.and_then(|found| serde_json::from_value(found).ok());
-    permissions(&connects.unwrap_or_default(), lookups.as_ref())
+    outgoing_permissions(&connects.unwrap_or_default(), lookups.as_ref())
         .into_iter()
         .map(|asked| ComponentRequestView {
             supported: is_known_capability(&asked.capability),

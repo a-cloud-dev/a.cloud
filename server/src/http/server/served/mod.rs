@@ -5,6 +5,7 @@ mod reply;
 mod rules;
 mod upload;
 
+use acloud_platform::Host;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ use laravel::Application;
 
 use self::places::Places;
 use crate::config::ClusterConfig;
+use crate::http::app_answer;
 use crate::services::component_runtime::{
     ComponentRuntime, Content, Flight, ServedReply, ServedRequest,
 };
@@ -150,10 +152,12 @@ impl Served {
             .take(person)
             .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
         let asked = asked(parts, path, destination);
-        let answered = relay(&flight, &claim.plugin, caller.clone(), asked, body).await?;
+        let host = self.app.resolve::<Host>().await;
+        let apps = (&flight, &*host);
+        let answered = relay(apps, &claim.plugin, caller.clone(), asked, body).await?;
         let location = self.own_location(&claim.plugin, &answered.headers).await?;
-        let by = (&flight, &caller);
-        let body = reply::body(&self.cloud, by, &claim.plugin, answered.body).await?;
+        let by = (&*host, &caller);
+        let body = app_answer::body(&self.cloud, by, &claim.plugin, answered.body).await?;
         Ok(reply::built(
             answered.status,
             answered.headers,
@@ -271,7 +275,7 @@ fn asked(parts: &Parts, path: String, destination: Option<(String, String)>) -> 
 }
 
 async fn relay(
-    flight: &Flight,
+    (flight, host): (&Flight, &Host),
     plugin: &str,
     caller: Caller,
     asked: ServedRequest,
@@ -282,7 +286,7 @@ async fn relay(
         .iter()
         .find(|(name, _)| name == "content-type")
         .map_or("application/octet-stream", |(_, value)| value.as_str());
-    let taking = body::take(body, media_type, plugin, (flight, &caller));
+    let taking = body::take(body, media_type, plugin, (host, &caller));
     let (content, upload) = tokio::time::timeout(BODY_DEADLINE, taking)
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)??;

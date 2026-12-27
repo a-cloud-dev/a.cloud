@@ -200,9 +200,10 @@ type MenuProps = {
   onOpenChange?: (open: boolean) => void
   restoreFocus?: boolean
   label?: string
+  keepBelow?: number
 }
 
-export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true, label }: MenuProps) {
+export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true, label, keepBelow = 0 }: MenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const [opening, setOpening] = useState(0)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -234,6 +235,7 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
           align={align}
           side={side}
           sideOffset={4}
+          collisionPadding={{ top: keepBelow }}
           onFocusOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
             if (event.defaultPrevented) return

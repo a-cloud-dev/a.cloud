@@ -2,6 +2,7 @@ mod address;
 pub mod file_zone;
 mod idle;
 mod listener;
+mod pace;
 mod served;
 mod wrong_keys;
 

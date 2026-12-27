@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::http::{Failure, Result};
 use crate::identity::vault;
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 use crate::support::props::lazy_page;
 
 const MAX_HOST: usize = 253;
@@ -127,7 +127,7 @@ pub async fn update(
     form: ValidRequest<ServerForm>,
 ) -> Result<Redirect> {
     let (form, arrived) = form.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let host = checked_host(&form.host)?;
     let username = form.username.as_deref().unwrap_or_default().trim();
     let kept = stored_server(&cloud)
@@ -160,7 +160,7 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     arrived: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     let stored = acloud_mail::server(tx.conn().await?).await?;
     note(

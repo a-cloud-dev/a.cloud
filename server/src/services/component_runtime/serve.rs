@@ -1,12 +1,11 @@
 use acloud_platform::PluginBlob;
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
-use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
+use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
-use super::wire::{field, header, header_value, record};
+use super::wire::{Answer, answer, field, header, header_value, named, record};
 
 pub(crate) const SERVE_VALUE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -22,11 +21,6 @@ pub(crate) struct ServedRequest {
     pub(crate) query: String,
     pub(crate) headers: Vec<(String, String)>,
     pub(crate) body: Content,
-}
-
-pub(crate) enum Answer {
-    Bytes(Vec<u8>),
-    Blob(String),
 }
 
 pub(crate) struct ServedReply {
@@ -64,25 +58,6 @@ fn request_value(request: ServedRequest) -> Val {
         ("headers", Val::List(headers)),
         ("body", content(request.body)),
     ])
-}
-
-fn answer(body: Val) -> Option<Answer> {
-    let Val::Variant(case, Some(payload)) = body else {
-        return None;
-    };
-    match (case.as_str(), *payload) {
-        ("text", Val::String(text)) => Some(Answer::Bytes(text.into_bytes())),
-        ("blob", Val::String(id)) => Some(Answer::Blob(id)),
-        ("bytes", Val::List(bytes)) => bytes
-            .into_iter()
-            .map(|byte| match byte {
-                Val::U8(byte) => Some(byte),
-                _ => None,
-            })
-            .collect::<Option<_>>()
-            .map(Answer::Bytes),
-        _ => None,
-    }
 }
 
 fn reply(results: Vec<Val>) -> Option<ServedReply> {
@@ -126,11 +101,14 @@ impl Flight {
         };
         let args = vec![request_value(request)];
         let cancel = CancellationToken::new();
-        let results = self
+        let sent = (args, files, Some(named as Naming));
+        let called = self
             .engine()
-            .call(&lease, plugin, endpoint, caller, (args, files), cancel)
+            .call(&lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        reply(results).ok_or(RuntimeFailure::Malformed)
+        let mut answered = reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        answered.body = answered.body.lent(called.lent);
+        Ok(answered)
     }
 
     pub(crate) async fn may_serve(&self, plugin: &str, caller: &Caller) -> bool {
@@ -153,20 +131,5 @@ impl Flight {
             .authorize_entry(&entry)
             .await
             .is_ok()
-    }
-
-    pub(crate) async fn discard_upload(
-        &self,
-        plugin: &str,
-        caller: &Caller,
-        id: &str,
-    ) -> CapabilityResult<()> {
-        let by = super::page_files::uploader(plugin, caller).ok_or(CapabilityError::Denied)?;
-        self.engine()
-            .services
-            .capabilities
-            .uploads
-            .discard(by, id)
-            .await
     }
 }

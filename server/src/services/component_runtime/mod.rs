@@ -2,12 +2,13 @@ use std::{future::Future, sync::Arc};
 
 use acloud_core::Cloud;
 use acloud_core::health::Check;
-use acloud_platform::{Border, LiveFeeds, Outward};
+use acloud_platform::{Border, Host, LiveFeeds, Outward};
 use acloud_runtime::ReadyApps;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
 mod agenda;
+mod answer;
 mod audit;
 mod authority;
 mod badges;
@@ -33,6 +34,10 @@ mod work;
 pub(crate) use held_rooms::{Decided, Place, StreamPlace};
 
 pub(crate) use agenda::AgendaItem;
+pub(crate) use answer::{
+    Asked as PageAsked, PageAnswer, Presentation, ShownFile, ShownPage, Source, Watched,
+    logo_address,
+};
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use flight::Flight;
@@ -43,9 +48,9 @@ pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verd
 pub(crate) use page::{Unheld, Visitor};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
-pub(crate) use serve::{Answer, Content, ServedReply, ServedRequest};
+pub(crate) use serve::{Content, ServedReply, ServedRequest};
 pub(crate) use tools::ToolFailure;
-pub(crate) use wire::{HttpReply, HttpRequest};
+pub(crate) use wire::{Answer, HttpReply, HttpRequest};
 
 type StopResult = Result<(), Arc<str>>;
 
@@ -75,12 +80,14 @@ impl ComponentRuntime {
         let service = self.clone();
         builder.with_services(move |services| {
             services.instance(service);
+            services.singleton(async |app| Ok(platform::host(&*app.resolve::<Cloud>().await?)));
         })
     }
 
     pub(crate) async fn start(
         &self,
         cloud: Cloud,
+        host: Host,
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
@@ -94,7 +101,7 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud, live, border, ready).await?;
+            let engine = Engine::start(cloud, host, live, border, ready).await?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
@@ -190,10 +197,10 @@ impl ComponentRuntime {
     }
 
     async fn following_work<T>(&self, serving: impl Future<Output = T>) -> T {
-        let followed = self
-            .flight()
-            .await
-            .map(|flight| (flight.engine().rest.clone(), flight.capabilities().clone()));
+        let followed = self.flight().await.map(|flight| {
+            let engine = flight.engine();
+            (engine.rest.clone(), engine.services.capabilities.clone())
+        });
         let Ok((rest, capabilities)) = followed else {
             return serving.await;
         };
@@ -207,11 +214,13 @@ impl ComponentRuntime {
     async fn boot_and_start(&self, app: &Application) -> laravel::Result<()> {
         app.boot().await?;
         let cloud = app.resolve::<Cloud>().await;
+        let host = app.resolve::<Host>().await;
         let live = app.resolve::<LiveFeeds>().await;
         let border = app.resolve::<Border>().await;
         let ready = app.resolve::<ReadyApps>().await;
         self.start(
             (*cloud).clone(),
+            (*host).clone(),
             (*live).clone(),
             (*border).clone(),
             (*ready).clone(),

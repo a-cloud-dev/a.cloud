@@ -2,8 +2,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::support::by::Operator;
+use acloud_apps::settings::SettingChange;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
-use acloud_platform::{ApprovedServer, Host, NewSecret, SettingChange, purge_app};
+use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
@@ -197,10 +198,6 @@ impl Flight {
             .servers
             .remove((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
-    }
-
-    pub(crate) fn capabilities(&self) -> &Host {
-        &self.engine.services.capabilities
     }
 
     pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {

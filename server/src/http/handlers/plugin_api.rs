@@ -1,12 +1,15 @@
 use axum::Extension;
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
 
+use acloud_core::Cloud;
+use acloud_platform::Host;
 use acloud_rights::zones::TrustContext;
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 
+use crate::http::app_answer;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -26,26 +29,26 @@ pub(crate) async fn root(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params(plugin): Params<String>,
-    runtime: Inject<ComponentRuntime>,
+    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
     let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
-    forward(&runtime, &plugin, "", caller, incoming).await
+    forward(served, &plugin, "", caller, incoming).await
 }
 
 pub(crate) async fn path(
     Authenticated(account): Authenticated<Account>,
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, rest)): Params<(String, String)>,
-    runtime: Inject<ComponentRuntime>,
+    served: (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
     let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
-    forward(&runtime, &plugin, &rest, caller, incoming).await
+    forward(served, &plugin, &rest, caller, incoming).await
 }
 
 pub(crate) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
@@ -64,7 +67,7 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
 }
 
 async fn forward(
-    runtime: &ComponentRuntime,
+    (cloud, host, runtime): (Inject<Cloud>, Inject<Host>, Inject<ComponentRuntime>),
     plugin: &str,
     rest: &str,
     caller: Caller,
@@ -74,10 +77,24 @@ async fn forward(
     let request = plugin_request(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let reply = flight
-        .handle_http(plugin, caller, request)
+        .handle_http(plugin, caller.clone(), request)
         .await
         .map_err(runtime_failure)?;
-    plugin_response(plugin, reply)
+    let HttpReply {
+        status,
+        mut headers,
+        body,
+    } = reply;
+    let (body, media_type) = app_answer::body(&cloud, (&host, &caller), plugin, body)
+        .await
+        .map_err(|status| Failure::from(laravel::abort(status.as_u16())))?;
+    let is_typed = headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
+    if let Some(media_type) = media_type.filter(|_| !is_typed) {
+        headers.push(("content-type".to_owned(), media_type));
+    }
+    plugin_response(plugin, (status, headers), body)
 }
 
 pub(super) fn refuse_other_sites(headers: &HeaderMap) -> Result<()> {
@@ -115,14 +132,18 @@ fn plugin_request(rest: &str, incoming: Incoming) -> Result<HttpRequest> {
     })
 }
 
-fn plugin_response(plugin: &str, reply: HttpReply) -> Result<Response> {
+fn plugin_response(
+    plugin: &str,
+    (status, headers): (u16, Vec<(String, String)>),
+    body: Body,
+) -> Result<Response> {
     let refused = |_: RefusedResponse| {
         tracing::warn!(plugin, "a plugin response was refused");
         Failure::from(laravel::abort(502))
     };
-    let headers = response_headers(plugin, reply.status, reply.headers).map_err(refused)?;
-    let status = StatusCode::from_u16(reply.status).map_err(|_| refused(RefusedResponse))?;
-    let mut response = (status, reply.body).into_response();
+    let headers = response_headers(plugin, status, headers).map_err(refused)?;
+    let status = StatusCode::from_u16(status).map_err(|_| refused(RefusedResponse))?;
+    let mut response = (status, body).into_response();
     let target = response.headers_mut();
     target.remove("content-type");
     for name in headers.keys() {

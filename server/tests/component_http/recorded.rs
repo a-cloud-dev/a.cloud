@@ -75,6 +75,8 @@ fn calls_of_apps() -> Vec<Call> {
 fn calls_of_settings() -> Vec<Call> {
     let search = json!({ "enabled": true, "remote": true, "endpoint": "https://api.example.org/v1",
         "model": "text-embedding-3-small", "confirmRemote": true });
+    let mail = json!({ "host": "smtp.example.org", "port": 587, "username": "", "password": null,
+        "sender": "cloud@example.org" });
     let picture = Call {
         body: logo(),
         ..call("POST /admin/settings/logo", &Value::Null)
@@ -89,6 +91,8 @@ fn calls_of_settings() -> Vec<Call> {
         ),
         picture,
         call("DELETE /admin/settings/logo", &Value::Null),
+        call("PUT /admin/sending", &mail),
+        call("DELETE /admin/sending", &Value::Null),
     ]
 }
 

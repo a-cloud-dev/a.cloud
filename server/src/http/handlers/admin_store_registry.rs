@@ -1,17 +1,14 @@
-use acloud_api::{PluginRegistryView, PluginStoreView};
-use acloud_apps::PluginRegistry;
+use acloud_api::PluginStoreView;
+use acloud_catalog::{NewSource, SourceError, add_source, sources, sync_source};
 use acloud_core::Cloud;
-use acloud_plugins::{
-    PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry, require_public_key,
-};
+use acloud_plugins::{PluginError, RegistryClient};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
-use serde_json::json;
 
 use crate::http::{Failure, Result};
-use crate::services::store::sync::{self, SyncError};
+use crate::services::catalog::at;
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -36,10 +33,6 @@ fn map_error(error: PluginError) -> Failure {
     }
 }
 
-fn require_registry_key(key: &str) -> Result<()> {
-    require_public_key(key).map_err(|_| Failure::invalid("publicKeyEd25519", "invalid"))
-}
-
 pub async fn add_registry(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
@@ -47,31 +40,15 @@ pub async fn add_registry(
     input: ValidRequest<RegistryInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
-    let by = operator.by(&cloud);
-    let id = slugify(&input.name);
-    let pub_key = input
-        .public_key_ed25519
-        .as_deref()
-        .unwrap_or_default()
-        .trim()
-        .to_owned();
-    require_registry_key(&pub_key)?;
-    let wanted = PluginRegistry {
-        id,
-        name: input.name.trim().to_owned(),
-        url: input.url.trim().to_owned(),
-        public_key_ed25519: pub_key,
-        enabled: true,
-        etag: String::new(),
-        cached_index_json: json!({}),
-        synced_at: None,
-        sync_error: String::new(),
+    let operator = by::operator(&account, &arrived);
+    let new = NewSource {
+        name: &input.name,
+        url: &input.url,
+        key: input.public_key_ed25519.as_deref().unwrap_or_default(),
     };
-    let mut tx = cloud.base.begin();
-    let created = acloud_apps::registries::add(&mut tx, &wanted, &by).await?;
-    tx.commit().await?;
-    let _ = sync::sync(&cloud, &client, &created, &by).await;
+    add_source(&at(&cloud, &client), &operator.by(&cloud), new)
+        .await
+        .map_err(refused)?;
     Ok(Redirect::back())
 }
 
@@ -82,65 +59,24 @@ pub async fn sync_registry(
     client: Inject<RegistryClient>,
     arrived: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &arrived);
-    let reg = acloud_apps::registries::list(&mut *cloud.connection().await?)
-        .await?
-        .into_iter()
-        .find(|row| row.id == id)
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    require_registry_key(&reg.public_key_ed25519)?;
-    sync::sync(&cloud, &client, &reg, &operator.by(&cloud))
+    let operator = by::operator(&account, &arrived);
+    sync_source(&at(&cloud, &client), &operator.by(&cloud), &id)
         .await
-        .map_err(|error| match error {
-            SyncError::Index(error) => map_error(error),
-            SyncError::Core(error) => error.into(),
-            other => Failure::invalid("registry", other.to_string()),
-        })?;
+        .map_err(refused)?;
     Ok(Redirect::back())
 }
 
+fn refused(error: SourceError) -> Failure {
+    match error {
+        SourceError::Key => Failure::invalid("publicKeyEd25519", "invalid"),
+        SourceError::Index(error) => map_error(error),
+        SourceError::Core(error) => error.into(),
+        other => Failure::invalid("registry", other.to_string()),
+    }
+}
+
 pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {
-    let registries = acloud_apps::registries::list(&mut *cloud.connection().await?).await?;
     Ok(PluginStoreView {
-        registries: registries.iter().map(registry_view).collect(),
+        registries: sources(&mut *cloud.connection().await?).await?,
     })
-}
-
-fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
-    let plugin_count = u32::try_from(cached_packages(row).len()).unwrap_or(0);
-    PluginRegistryView {
-        id: row.id.clone(),
-        name: row.name.clone(),
-        url: row.url.clone(),
-        public_key_ed25519: row.public_key_ed25519.clone(),
-        enabled: row.enabled,
-        synced_at: row.synced_at,
-        plugin_count,
-        sync_error: Some(row.sync_error.clone()).filter(|error| !error.is_empty()),
-        needs_key: row.needs_key(),
-    }
-}
-
-fn cached_packages(row: &PluginRegistry) -> Vec<RegistryPackageEntry> {
-    if row.needs_key() {
-        return Vec::new();
-    }
-    serde_json::from_value::<RegistryIndex>(row.cached_index_json.clone())
-        .map(|index| index.packages)
-        .unwrap_or_default()
-}
-
-fn slugify(raw: &str) -> String {
-    let slug: String = raw
-        .trim()
-        .to_ascii_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let trimmed = slug.trim_matches('-');
-    if trimmed.is_empty() {
-        "registry".to_owned()
-    } else {
-        trimmed.chars().take(48).collect()
-    }
 }

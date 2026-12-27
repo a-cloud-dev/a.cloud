@@ -36,6 +36,7 @@ export const enCore = {
   'plugin.column.back': 'Back to {name}',
   'plugin.from': 'From {name}',
   'plugin.panel.more': 'More',
+  'plugin.required': 'Fill in this field',
   'plugin.date.open': 'Open calendar',
   'plugin.upload.choose': 'Choose file',
   'plugin.upload.chooseMany': 'Choose files',

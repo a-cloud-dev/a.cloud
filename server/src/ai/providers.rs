@@ -3,33 +3,36 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use acloud_api::{AiProviderKind, AiTestResult};
-use acloud_outbound::Client;
+use acloud_outbound::{Client, Policy, Settings};
 use laravel::http::client::reqwest;
 use serde_json::{Value, json};
 
 use crate::ai::providers_probe;
 use crate::ai::providers_vendor::{call_anthropic, call_gemini};
-use crate::ai::settings::{StoredAiSettings, network_policy, validate_endpoint, validate_model};
-use crate::identity::ssrf::NetworkPolicy;
+use crate::ai::settings::{StoredAiSettings, may_stand_inside, validate_endpoint, validate_model};
 
 const TIMEOUT: Duration = Duration::from_secs(90);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub(crate) const MAX_COMPLETION_BYTES: usize = 2 * 1024 * 1024;
 pub(crate) const MAX_PROBE_BYTES: usize = 512 * 1024;
 const MAX_ERROR_CHARS: usize = 240;
 
-static PUBLIC_CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-    NetworkPolicy {
-        allow_private: false,
-    }
-    .client("a.cloud-ai", TIMEOUT)
-});
+static PUBLIC_CLIENT: LazyLock<Result<Client, String>> =
+    LazyLock::new(|| client(&Policy::public()));
 
-static LOCAL_CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-    NetworkPolicy {
-        allow_private: true,
-    }
-    .client("a.cloud-ai", TIMEOUT)
-});
+static LOCAL_CLIENT: LazyLock<Result<Client, String>> =
+    LazyLock::new(|| client(&Policy::chosen_by_an_administrator()));
+
+fn client(policy: &Policy) -> Result<Client, String> {
+    policy
+        .client(Settings {
+            agent: "a.cloud-ai",
+            timeout: Some(TIMEOUT),
+            connect_timeout: Some(CONNECT_TIMEOUT),
+            ..Settings::default()
+        })
+        .map_err(|error| error.to_string())
+}
 
 #[derive(Clone, Debug)]
 pub struct ToolSpec {
@@ -74,7 +77,7 @@ pub(crate) struct CallCtx<'a> {
 }
 
 pub(crate) fn client_for(provider: AiProviderKind) -> Result<&'static Client, String> {
-    let slot = if network_policy(provider).allow_private {
+    let slot = if may_stand_inside(provider) {
         &*LOCAL_CLIENT
     } else {
         &*PUBLIC_CLIENT

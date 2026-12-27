@@ -103,7 +103,7 @@ async fn visit(
         return Ok(outdated(plugin));
     }
     if request.method != "get" {
-        request.files = attached(&flight, plugin, &caller, &headers).await?;
+        request.files = attached(plugin, &caller, &headers).await?;
     }
     if is_new {
         request.only.clear();

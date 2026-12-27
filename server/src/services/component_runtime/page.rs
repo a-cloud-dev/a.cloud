@@ -11,13 +11,13 @@ use acloud_runtime::{
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
+use super::answer::{PageAnswer, logo_address};
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
 use super::held_rooms::{Decided, Place, StreamPlace};
 use super::page_wire::PageVisit;
-use crate::support::plugin_page::{PageAnswer, logo_address};
 
 impl Engine {
     pub(super) async fn digest_of(
@@ -245,9 +245,12 @@ impl Flight {
     ) -> Result<PageAnswer, RuntimeFailure> {
         let lease = self.lease().await?;
         let cancel = CancellationToken::new();
-        self.engine()
-            .handle_page(&lease, plugin, caller, visit, cancel)
-            .await
+        let answer = self
+            .engine()
+            .handle_page(&lease, plugin, caller.clone(), visit, cancel)
+            .await?;
+        self.warn_of_unkept(plugin, &caller, &answer).await;
+        Ok(answer)
     }
 }
 

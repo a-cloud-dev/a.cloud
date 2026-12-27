@@ -10,7 +10,7 @@ use crate::{
     limits::Limits,
     memory::{self, MemoryRefusal},
     payload::{Entry, Payload},
-    platform,
+    platform::{self, Lent, Naming},
     pool::Loaded,
     state::Core,
     warm::Guest,
@@ -32,8 +32,18 @@ impl Core {
         target: Target<'_>,
         args: &[Val],
         fuel: u64,
-    ) -> (Result<Vec<Val>>, u64) {
-        self.run_guest(frame, target, args, fuel).await
+        naming: Option<Naming>,
+    ) -> (Result<Vec<Val>>, Option<Lent>, u64) {
+        let session = frame.session.clone();
+        let (outcome, remaining) = self.run_guest(frame, target, args, fuel).await;
+        let results = outcome.as_ref().ok();
+        let name = results.and_then(|results| naming.and_then(|naming| naming(results)));
+        let lent = match name {
+            Some(name) => platform::lend(&session, name).await,
+            None => None,
+        };
+        platform::close(&session).await;
+        (outcome, lent, remaining)
     }
 
     pub(crate) async fn run_guest<P: Payload>(
@@ -63,10 +73,8 @@ impl Core {
         };
         let parking = is_provider.then(|| (frame.path.clone(), frame.digest.clone()));
         let store_id = guest.store.data().active_ctx.store_id.clone();
-        let session = frame.session.clone();
         let registered = self.register(store_id, frame);
         let outcome = self.call(&mut guest, &target, payload).await;
-        platform::close(&session).await;
         let remaining = guest.store.get_fuel().unwrap_or(0);
         drop(registered);
         let outcome = outcome.unwrap_or_else(|error| {

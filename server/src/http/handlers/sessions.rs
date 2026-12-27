@@ -1,6 +1,7 @@
 use acloud_api::{LoginOptions, SsoButton};
 use acloud_core::Cloud;
 use acloud_core::identity::Step;
+use acloud_sso::Oidc;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, props};
@@ -11,7 +12,6 @@ use laravel::validation::ValidRequest;
 use crate::http::{Failure, Result};
 use crate::identity::challenge::{self, PendingLogin};
 use crate::identity::login::{self, Arrival, DEVICE_KEY, ERROR_KEY, SignIn};
-use crate::identity::oidc::Oidc;
 use crate::identity::{steps, vault};
 use crate::support::Account;
 

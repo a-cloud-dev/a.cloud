@@ -528,7 +528,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "crates/sso/src/tests/tokens.rs::every_claim_attack_is_refused", "crates/sso/src/tests/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
@@ -786,7 +786,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
@@ -1472,6 +1472,7 @@ tests = [
   "server/tests/component_http/work_start.rs::jobs_due_before_the_first_visit_after_a_start_run_on_time",
   "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
   "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/catalog/src/earlier.rs::a_version_whose_manifest_cannot_be_read_is_blocked_and_never_agreed_to",
   "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
   "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
   "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
@@ -1684,6 +1685,10 @@ endpoints = [
 ]
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a surface gets the menu of the cloud, at the pointer",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::the menu works from the keyboard and gives the focus back",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
@@ -2262,7 +2267,7 @@ tests = [
   "server/tests/component_http/store_settings.rs::a_wrong_value_is_named_at_its_setting_and_nothing_is_saved",
   "server/tests/component_http/store_settings.rs::only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value",
   "server/tests/component_http/store_settings.rs::an_app_names_what_it_still_needs_until_it_is_entered",
-  "server/src/services/store/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
+  "crates/catalog/src/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::every kind has its field with name, hint and example, and no name of the code",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed, then nothing is left to save",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
@@ -3682,11 +3687,13 @@ control = "Page of an installed app and the notification bell"
 [[feature]]
 id = "files.upload.broken-body"
 area = "files"
-title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
+title = "An upload that stalls or only trickles is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/idle.rs::a_body_that_only_trickles_is_ended",
+  "server/tests/idle.rs::a_body_on_a_slow_line_arrives_whole",
   "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
 ]
 [feature.ui]

@@ -2,8 +2,10 @@ use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_platform::{Border, LiveFeeds, WorkRest};
-use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, ReadyApps, Runtime, Val};
+use acloud_platform::{Border, Host, LiveFeeds, WorkRest};
+use acloud_runtime::{
+    Budget, Call, Caller, Limits, Naming, PluginId, ReadyApps, Reply, Runtime, Val,
+};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -64,11 +66,12 @@ pub(super) fn limits() -> Limits {
 impl Engine {
     pub(super) async fn start(
         cloud: Cloud,
+        host: Host,
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
     ) -> laravel::Result<Self> {
-        let services = Services::start(&cloud, border)
+        let services = Services::start(&cloud, host, border)
             .await
             .map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
@@ -132,10 +135,13 @@ impl Engine {
             timeout: CALL_TIMEOUT,
         };
         let args = vec![wire::request_value(request)];
-        let results = self
-            .call(lease, plugin, endpoint, caller, (args, Vec::new()), cancel)
+        let sent = (args, Vec::new(), Some(wire::named as Naming));
+        let called = self
+            .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        wire::reply(results).ok_or(RuntimeFailure::Malformed)
+        let mut answered = wire::reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        answered.body = answered.body.lent(called.lent);
+        Ok(answered)
     }
 
     pub(super) async fn handle_page(
@@ -156,10 +162,11 @@ impl Engine {
         };
         let files = visit.files.iter().map(|file| file.id.clone()).collect();
         let args = vec![page_wire::visit_value(visit)];
-        let results = self
-            .call(lease, plugin, endpoint, caller, (args, files), cancel)
+        let sent = (args, files, None);
+        let called = self
+            .call(lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        page_wire::answer(results).ok_or(RuntimeFailure::Malformed)
+        page_wire::answer(called.results).ok_or(RuntimeFailure::Malformed)
     }
 
     pub(super) async fn call(
@@ -168,9 +175,9 @@ impl Engine {
         plugin: &str,
         endpoint: Endpoint,
         caller: Caller,
-        (args, files): (Vec<Val>, Vec<String>),
+        (args, files, naming): (Vec<Val>, Vec<String>, Option<Naming>),
         cancel: CancellationToken,
-    ) -> Result<Vec<Val>, RuntimeFailure> {
+    ) -> Result<Reply, RuntimeFailure> {
         if lease.serving.left_out.contains(plugin) {
             let outdated = acloud_runtime::Error::Unavailable("needs an update".to_owned());
             return Err(RuntimeFailure::Call(outdated));
@@ -195,12 +202,10 @@ impl Engine {
             fuel: limits().max_fuel,
             value_bytes: endpoint.value_bytes,
         };
-        let reply = self
-            .runtime
-            .invoke(call, budget, cancel)
+        self.runtime
+            .invoke_naming(call, budget, cancel, naming)
             .await
-            .map_err(RuntimeFailure::Call)?;
-        Ok(reply.results)
+            .map_err(RuntimeFailure::Call)
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {

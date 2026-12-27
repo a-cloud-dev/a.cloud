@@ -38,6 +38,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.column.back': 'Zurück zu {name}',
   'plugin.from': 'Von {name}',
   'plugin.panel.more': 'Mehr',
+  'plugin.required': 'Bitte dieses Feld ausfüllen',
   'plugin.date.open': 'Kalender öffnen',
   'plugin.upload.choose': 'Datei wählen',
   'plugin.upload.chooseMany': 'Dateien wählen',

@@ -13,6 +13,8 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::time::Sleep;
 use tower::Service;
 
+use super::pace::Pace;
+
 #[derive(Default)]
 struct Traffic {
     working: usize,
@@ -69,6 +71,7 @@ impl Gate {
             is_awaited: false,
             limit,
             silent_since: None,
+            pace: Pace::new(limit),
         })
     }
 }
@@ -112,6 +115,7 @@ struct Awaited<B> {
     is_awaited: bool,
     limit: Duration,
     silent_since: Option<Pin<Box<Sleep>>>,
+    pace: Pace,
 }
 
 impl<B> Awaited<B> {
@@ -152,8 +156,16 @@ where
         self.mark(polled.is_pending());
         if let Poll::Ready(frame) = polled {
             self.silent_since = None;
+            let bytes = frame
+                .as_ref()
+                .and_then(|frame| frame.as_ref().ok()?.data_ref())
+                .map(Bytes::len);
+            if bytes.is_some_and(|bytes| self.pace.is_too_slow_with(bytes)) {
+                return Poll::Ready(Some(Err(Error::from(ErrorKind::TimedOut).into())));
+            }
             return Poll::Ready(frame.map(|frame| frame.map_err(Into::into)));
         }
+        self.pace.waits();
         let limit = self.limit;
         let timer = self
             .silent_since

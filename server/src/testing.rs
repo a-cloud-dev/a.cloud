@@ -2,14 +2,15 @@ use acloud_core::testing::committed;
 use std::future::Future;
 
 use acloud_apps::{ComponentArtifact, ComponentStaging, DEFAULT_COMPONENT_SCOPE, PluginRegistry};
+use acloud_catalog::{Package, admit};
 use acloud_core::Cloud;
 use acloud_core::iam::{By, Client};
 use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
+use crate::services::catalog::HOST;
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
-use crate::services::store::package::{Package, admit};
 use crate::support::by::Operator;
 
 pub fn create() -> Application {
@@ -35,6 +36,7 @@ pub fn configure() -> ApplicationBuilder {
 pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
+        let host = container.resolve::<acloud_platform::Host>().await?;
         let border = container.resolve::<acloud_platform::Border>().await?;
         let live = container.resolve::<acloud_platform::LiveFeeds>().await?;
         let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
@@ -43,6 +45,7 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
             .await?
             .start(
                 (*cloud).clone(),
+                (*host).clone(),
                 (*live).clone(),
                 (*border).clone(),
                 (*ready).clone(),
@@ -79,7 +82,7 @@ async fn admitted(
     bytes: Vec<u8>,
 ) -> Result<Package, String> {
     let authority = registry.public_key_ed25519.to_ascii_lowercase();
-    admit(bytes, entry, authority)
+    admit(&HOST, bytes, entry, authority)
         .await
         .map_err(|error| error.to_string())
 }
