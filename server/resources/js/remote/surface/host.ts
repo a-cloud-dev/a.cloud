@@ -5,13 +5,13 @@ import type { SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import type { RoomMessage } from '@/http/liveRooms'
 import type { FontEntry, FontWanted } from './fontFaces.ts'
 import type { FontPart } from './sharedFonts.ts'
-import { frameMessage, type DialogAsked, type FrameMessage, type MenuAsked, type Stood, type SurfaceStart } from './protocol.ts'
+import { frameMessage, type DialogAsked, type EmojiAsked, type FrameMessage, type MenuAsked, type Stood, type SurfaceStart } from './protocol.ts'
 
 export type LiveOp = Extract<FrameMessage, { t: 'live' }>['op']
 
 export type SurfaceHandlers = {
   send: (type: string, data: Json) => void
-  ask: (asked: MenuAsked | DialogAsked) => Promise<unknown>
+  ask: (asked: MenuAsked | EmojiAsked | DialogAsked) => Promise<unknown>
   shortcut: (key: string) => void
   read: (name: string) => Promise<ArrayBuffer>
   upload: (name: string, blob: Blob) => Promise<string>
@@ -81,6 +81,7 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
       case 'send':
         return handlers.send(message.type, message.data)
       case 'menu':
+      case 'emoji':
       case 'dialog':
         return answer(message.id, () => handlers.ask(message))
       case 'shortcut':

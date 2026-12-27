@@ -51,6 +51,7 @@ export default function asking(surface) {
     document.body.append(made)
   }
   button('Menu', (event) => menu(event))
+  button('Emoji', (event) => surface.emoji({ at: event }))
   button('Far away', () => menu({ x: -500, y: 9000 }))
   button('Twice', async (event) => Promise.all([menu(event), menu(event)]))
   button('Dialog', () => dialog())

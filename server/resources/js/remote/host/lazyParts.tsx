@@ -9,6 +9,7 @@ export const RemoteChart = lazyView(() => import('./chart.tsx').then((module) =>
 export const RemoteTimeline = lazyView(() => import('./timeline.tsx').then((module) => module.default), room('h-60'))
 export const RemoteGraph = lazyView(() => import('./graph.tsx').then((module) => module.default), room('h-80'))
 export const RemoteAccess = lazyView(() => import('./access.tsx').then((module) => module.default), room('h-32'))
+export const RemoteReactions = lazyView(() => import('./reactions.tsx').then((module) => module.default), room('h-control'))
 export const RemoteDiff = lazyView(() => import('./diff.tsx').then((module) => module.RemoteDiff), room('h-6'))
 export const RemoteMonthPicker = lazyView(() => import('./monthPicker.tsx').then((module) => module.default), room('h-60'))
 export const RemoteCalendar = lazyView(() => Promise.all([import('./calendar.tsx'), ensureTemporal()]).then(([module]) => module.default), <CalendarPlace />)

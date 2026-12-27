@@ -238,6 +238,7 @@
       onMessage: listen('message'),
       onFocus: listen('focus'),
       menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
+      emoji: ({ at }) => choose({ t: 'emoji', anchor: anchorOf(at), keyboard: byKey(at) }),
       onHold,
       dialog: ({ title, description, confirm, danger, columns, fields, tabs, errors }) => choose({ t: 'dialog', title, description, confirm, danger, columns, fields, tabs, errors }),
       open: (address) => reach({ t: 'open', address }),
