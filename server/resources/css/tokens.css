@@ -1,4 +1,5 @@
-:root {
+:root,
+[data-slot='print'] {
   --background: #ffffff;
   --foreground: #1f2023;
   --sidebar: #fbfbfa;
@@ -219,5 +220,21 @@
 
   :where([data-tw]) * {
     border: 0 solid;
+  }
+}
+
+@media print {
+  html:has([data-slot='print']),
+  body:has(> [data-slot='print']) {
+    height: auto;
+    overflow: visible;
+  }
+
+  body:has(> [data-slot='print']) > :not([data-slot='print']) {
+    display: none !important;
+  }
+
+  [data-slot='print'] {
+    print-color-adjust: exact;
   }
 }

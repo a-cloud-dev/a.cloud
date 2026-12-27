@@ -19,6 +19,7 @@ use crate::services::catalog::{at, load_for};
 use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome, RuntimeFailure};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
+use crate::support::plugin_page;
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -204,6 +205,7 @@ impl Wanted {
         let Some(agreed) = agreed(&current, self.answer) else {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
+        let person = self.operator.id();
         let order = order(&self.offered, package, agreed).map_err(failure)?;
         let changes = self.runtime.changes(self.operator).await;
         changes
@@ -211,7 +213,17 @@ impl Wanted {
             .install(order, self.turn_on)
             .await
             .map_err(refused)?;
+        let Offered { registry, entry } = &self.offered;
+        if plugin_page::is_in_development(&entry.version, &registry.url) {
+            tell_open_pages(&self.cloud, person, &entry.id).await;
+        }
         Ok(Outcome::Installed)
+    }
+}
+
+async fn tell_open_pages(cloud: &Cloud, person: i64, app: &str) {
+    if let Err(error) = cloud.news.tell_edition(person, app).await {
+        tracing::warn!(%error, "open pages were not told of a new edition");
     }
 }
 

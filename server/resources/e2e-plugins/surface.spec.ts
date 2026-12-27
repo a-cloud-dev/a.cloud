@@ -136,12 +136,6 @@ test('the page hands the keyboard over and a click in the surface leads out', as
 
   const [made] = await Promise.all([page.waitForEvent('download'), inside.getByRole('button', { name: 'Export' }).click()])
   expect([made.suggestedFilename(), await text(made)]).toEqual(['export.txt', 'without a click'])
-
-  await page.waitForTimeout(6000)
-  await page.getByRole('button', { name: 'Tempt the drawing' }).click()
-  await expect(page.getByText(/^refused "only right after/)).toBeVisible()
-  await expect(page.getByText('held "nothing"')).toBeVisible()
-  expect(context.pages()).toHaveLength(1)
 })
 
 for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {

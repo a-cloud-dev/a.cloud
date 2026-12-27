@@ -41,6 +41,10 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
 
+## Helper programs
+
+Some tests of the server suite start `acloud-compile` and `acloud-render`. `cargo test --workspace`, as in the step `test`, builds both before the first test. `cargo test -p acloud` does not: a test that misses its helper fails at once and names the command that builds it. On macOS `acloud-render` refuses to work unless the tests run with `ACLOUD_ALLOW_UNCONFINED=1`; the test says so too.
+
 ## Browser suite
 
 The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
@@ -162,7 +166,7 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 ## A release by hand
 
-While the other workflows are off, a version is published in this order, here with v0.7.0. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
+While the other workflows are off, a version is published in this order, here with v0.7.1. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
 
 Before the tag, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
 
@@ -179,7 +183,7 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 2. Push the tag and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
 
    ```sh
-   git push origin v0.7.0
+   git push origin v0.7.1
    gh run list --workflow db-image.yml --limit 1
    gh run watch <run> --exit-status
    ```
@@ -188,7 +192,7 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 
    ```sh
    gh workflow enable image.yml
-   gh workflow run image.yml --ref v0.7.0 -f tag=v0.7.0
+   gh workflow run image.yml --ref v0.7.1 -f tag=v0.7.1
    ```
 
 4. Make both packages public, once: on GitHub under the packages of the organisation, `a.cloud` and `a.cloud-db`, Package settings, Change visibility. New packages are private.
@@ -196,8 +200,8 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
 
    ```sh
    export DOCKER_CONFIG="$(mktemp -d)"
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.0
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.0
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.1
+   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.1
    docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:latest
    unset DOCKER_CONFIG
    ```

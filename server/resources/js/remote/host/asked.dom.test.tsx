@@ -84,6 +84,14 @@ describe('what a page asked for', () => {
     expect(sent).toEqual([])
   })
 
+  test('a dialog says which app asks, also on the page of that app', async () => {
+    history.replaceState(null, '', '/apps/notes/7')
+    await draw([[2, 'Dialog', { open: true, title: 'Your password' }, ['close'], []]])
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('From Notes')
+    history.replaceState(null, '', '/')
+  })
+
   test('a tinted chip has a ground of its colour and no dot', async () => {
     const { container } = await draw([[2, 'StatusChip', { label: 'Done', signal: 'green', tinted: true }, [], []]])
     const chip = container.querySelector('[data-slot="status-chip"]')

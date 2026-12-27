@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Shelf, confirming, release};
 use crate::component_http::world::{TAIL, World};
+use crate::helpers;
 
 const HEAVY: &str = "heavy";
 
@@ -25,7 +26,7 @@ fn hanging_while(busy: &Path, folder: &Path) -> ReadyApps {
 }
 
 fn compiling(folder: &Path, busy: &Path, then: &str) -> ReadyApps {
-    let real = acloud_runtime::compiler_program().expect("the compiler");
+    let real = helpers::compiler();
     let program = folder.join("compiler");
     let script = format!(
         "#!/bin/sh\nif [ -e {} ]; then {then}; fi\nexec {}\n",
@@ -89,6 +90,20 @@ async fn a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself()
     assert_eq!(state_of_tail(&world).await, Value::Null);
 }
 
+async fn card_that_cannot_start(world: &World, page: &str) -> Value {
+    tokio::time::timeout(SOON, async {
+        loop {
+            let card = world.page(page, "admin/App", "app").await["card"].clone();
+            if card["cannotStart"] == true {
+                return card;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("the app is tried")
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store() {
     let world = World::new().await;
@@ -99,12 +114,12 @@ async fn an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_
     let folder = tempfile::tempdir().expect("a folder");
     let too_heavy = folder.path().join("too-heavy");
     fs::write(&too_heavy, "").expect("a file");
-    let ready = compiling(folder.path(), &too_heavy, "kill -ABRT $$");
+    let ready = compiling(folder.path(), &too_heavy, "sleep 1; kill -ABRT $$");
     let world = started_again(world, ready).await;
+    app::testing::keep_plugin_parts(&world.app).await;
     let page = format!("/admin/apps/{HEAVY}");
 
-    let card = world.page(&page, "admin/App", "app").await["card"].clone();
-    assert_eq!(card["cannotStart"], true, "{card}");
+    let card = card_that_cannot_start(&world, &page).await;
     assert_eq!(card["needsUpdate"], false, "{card}");
     let offer = world.offer(HEAVY).await;
     let (status, body) = world.take(HEAVY, confirming(&offer)).await;

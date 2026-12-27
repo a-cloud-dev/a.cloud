@@ -63,7 +63,7 @@ export function spokenTitle({ title, check }: ScheduleEntry, t: ReturnType<typeo
 export function sameEntry(a: ScheduleEntry, b: ScheduleEntry): boolean {
   return (
     a === b ||
-    (a.key === b.key && a.title === b.title && a.start === b.start && a.end === b.end && a.allDay === b.allDay && a.color === b.color && a.state === b.state && a.editable === b.editable && a.declined === b.declined && a.check === b.check && String(a.also) === String(b.also) && a.detail === b.detail && a.bufferMinutes === b.bufferMinutes)
+    (a.key === b.key && a.title === b.title && a.start === b.start && a.end === b.end && a.allDay === b.allDay && a.color === b.color && a.state === b.state && a.editable === b.editable && a.declined === b.declined && a.check === b.check && String(a.also) === String(b.also) && String(a.lanes) === String(b.lanes) && a.detail === b.detail && a.bufferMinutes === b.bufferMinutes)
   )
 }
 

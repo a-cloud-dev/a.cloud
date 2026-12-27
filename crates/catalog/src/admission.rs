@@ -5,6 +5,8 @@ use acloud_rights::require::FREE_INTERFACES;
 use acloud_runtime::{Description, HostInterfaces, InterfaceKind};
 use acloud_store::{Migration, Plan};
 
+use super::HostSide;
+use super::examined::Signed;
 use super::provides::require_described;
 
 #[derive(Debug, thiserror::Error)]
@@ -24,16 +26,18 @@ impl From<acloud_base::Error> for PackageError {
 }
 
 pub(crate) async fn interfaces(
-    host: &HostInterfaces,
-    component: &[u8],
-    manifest: &PluginManifest,
+    host: &HostSide,
+    package: Signed,
+    (component, manifest): (&[u8], &PluginManifest),
 ) -> Result<(Vec<ComponentImport>, Vec<String>), PackageError> {
     let helper = acloud_runtime::compiler_program()
         .map_err(|error| PackageError::Refused(error.to_string()))?;
-    let shape = acloud_runtime::describe(&helper, component)
+    let shape = host
+        .examined
+        .once(package, acloud_runtime::describe(&helper, component))
         .await
         .map_err(|error| PackageError::Refused(error.to_string()))?;
-    require_listed_platform_imports(host, &shape, manifest)?;
+    require_listed_platform_imports(&host.interfaces, &shape, manifest)?;
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
     require_part(&shape, manifest)?;

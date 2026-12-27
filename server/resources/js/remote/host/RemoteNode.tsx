@@ -39,7 +39,7 @@ import { SidePanelPart } from './sidePanel.tsx'
 import { sends } from './part.ts'
 import type { Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
-import { RichTextPart } from './lazyParts.tsx'
+import { RemotePrint, RichTextPart } from './lazyParts.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
@@ -265,6 +265,12 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         <RemoteDrawing session={session} node={node}>
           {children}
         </RemoteDrawing>
+      )
+    case 'Print':
+      return (
+        <RemotePrint session={session} node={node}>
+          {children}
+        </RemotePrint>
       )
     case 'PeopleField':
       return <RemotePeopleField session={session} node={node} />

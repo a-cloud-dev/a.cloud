@@ -72,7 +72,7 @@ impl Listener {
             if heard.changed().await.is_err() {
                 return;
             }
-            if heard.borrow().checks == last.checks {
+            if is_unhurried(&heard.borrow(), &last) {
                 sleep(GATHERING).await;
             }
             let now = heard.borrow_and_update().clone();
@@ -80,8 +80,8 @@ impl Listener {
                 let _ = sender.send(Event::new("gone", "1")).await;
                 return;
             }
-            for app in self.counted(&last.badges, &now.badges).await {
-                if sender.send(Event::new("badge", app)).await.is_err() {
+            for (what, app) in self.told(&last, &now).await {
+                if sender.send(Event::new(what, app)).await.is_err() {
                     return;
                 }
             }
@@ -101,20 +101,41 @@ impl Listener {
         counting.await.unwrap_or_default()
     }
 
+    async fn told(&self, before: &Heard, now: &Heard) -> Vec<(&'static str, String)> {
+        let editions = newly(&before.editions, &now.editions).cloned();
+        let badges = self.counted(&before.badges, &now.badges).await;
+        editions
+            .map(|app| ("edition", app))
+            .chain(badges.into_iter().map(|app| ("badge", app)))
+            .collect()
+    }
+
     async fn counted(
         &self,
         before: &BTreeMap<String, u64>,
         now: &BTreeMap<String, u64>,
     ) -> Vec<String> {
-        let changed = |(app, told): &(&String, &u64)| before.get(*app) != Some(*told);
-        let mut named = now.iter().filter(changed).peekable();
+        let mut named = newly(before, now).peekable();
         if named.peek().is_none() {
             return Vec::new();
         }
         let counting = self.counting().await;
         named
-            .map(|(app, _)| app.clone())
             .filter(|app| counting.contains(app))
+            .cloned()
             .collect()
     }
+}
+
+fn is_unhurried(now: &Heard, last: &Heard) -> bool {
+    now.checks == last.checks && now.editions == last.editions
+}
+
+fn newly<'a>(
+    before: &'a BTreeMap<String, u64>,
+    now: &'a BTreeMap<String, u64>,
+) -> impl Iterator<Item = &'a String> {
+    now.iter()
+        .filter(|(app, told)| before.get(*app) != Some(*told))
+        .map(|(app, _)| app)
 }

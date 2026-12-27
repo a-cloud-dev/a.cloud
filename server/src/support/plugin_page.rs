@@ -3,7 +3,7 @@ use acloud_apps::{ComponentPageRef, LivePage};
 use acloud_base::is_own_path;
 use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::http::{Failure, Result};
 pub(crate) use crate::services::component_runtime::{
@@ -12,9 +12,11 @@ pub(crate) use crate::services::component_runtime::{
 };
 use crate::support::language;
 
+const THIS_COMPUTER_FROM_A_CONTAINER: &str = "host.docker.internal";
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PluginRef {
     pub id: String,
     #[serde(flatten)]
@@ -23,15 +25,18 @@ pub struct PluginRef {
     bundle: String,
     logo: Option<String>,
     assets: Option<String>,
+    development: Option<String>,
 }
 
 impl PluginRef {
     pub fn new(
         id: &str,
         page: ComponentPageRef,
+        person: Option<i64>,
         logo: Option<String>,
         language: &str,
     ) -> Result<Self> {
+        let development = in_development_for(&page, person).map(str::to_owned);
         let manifest = serde_json::from_value::<PageManifest>(page.manifest)
             .map_err(|error| Failure::from(laravel::Error::new(500, error)))?
             .in_language(language);
@@ -42,13 +47,41 @@ impl PluginRef {
             digest: page.bundle_digest,
             logo,
             assets: page.assets_digest,
+            development,
         })
     }
 }
 
-pub fn edition(page: &ComponentPageRef) -> String {
+pub fn is_in_development(version: &str, source: &str) -> bool {
+    let is_unpublished = version.starts_with("dev.") || version.contains("-dev.");
+    is_unpublished && is_on_this_computer(source)
+}
+
+fn is_on_this_computer(source: &str) -> bool {
+    let Ok(source) = url::Url::parse(source) else {
+        return false;
+    };
+    match source.host() {
+        Some(url::Host::Ipv4(address)) => address.is_loopback(),
+        Some(url::Host::Ipv6(address)) => address.is_loopback(),
+        Some(url::Host::Domain(name)) => name == THIS_COMPUTER_FROM_A_CONTAINER,
+        None => false,
+    }
+}
+
+fn in_development_for(page: &ComponentPageRef, person: Option<i64>) -> Option<&str> {
+    let is_own = person.is_some() && page.installed_by == person;
+    let source = page.source.as_deref()?;
+    (is_own && is_in_development(&page.release, source)).then_some(&page.release)
+}
+
+pub fn edition(page: &ComponentPageRef, person: Option<i64>) -> String {
     let assets = page.assets_digest.as_deref().unwrap_or_default();
-    format!("{}.{assets}", page.bundle_digest)
+    let of_the_files = format!("{}.{assets}", page.bundle_digest);
+    match in_development_for(page, person) {
+        Some(release) => format!("{of_the_files}.{release}"),
+        None => of_the_files,
+    }
 }
 
 pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
@@ -61,24 +94,25 @@ pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
     }
 }
 
-pub fn app(page: LivePage, language: &str) -> Option<InstalledApp> {
-    let manifest = serde_json::from_value::<PageManifest>(page.manifest)
+pub fn app(page: &LivePage, language: &str) -> Option<InstalledApp> {
+    let manifest = PageManifest::deserialize(&page.manifest)
         .ok()?
         .in_language(language);
     let logo = page
         .logo_digest
-        .map(|digest| logo_address(&page.plugin, &digest));
-    let apps = entries(&page.plugin, page.apps, language);
+        .as_ref()
+        .map(|digest| logo_address(&page.plugin, digest));
+    let apps = entries(&page.plugin, &page.apps, language);
     Some(InstalledApp {
-        id: page.plugin,
+        id: page.plugin.clone(),
         name: manifest.name.into(),
         logo,
         apps,
     })
 }
 
-fn entries(plugin: &str, sections: serde_json::Value, language: &str) -> Vec<AppEntry> {
-    let sections = match serde_json::from_value::<Vec<AppSection>>(sections) {
+fn entries(plugin: &str, sections: &serde_json::Value, language: &str) -> Vec<AppEntry> {
+    let sections = match Vec::<AppSection>::deserialize(sections) {
         Ok(sections) => sections,
         Err(error) => {
             tracing::error!(%error, plugin, "the apps of a plugin cannot be read");
@@ -145,6 +179,54 @@ mod tests {
     }
 
     #[test]
+    fn only_what_the_development_command_serves_from_this_computer_is_in_development() {
+        const HERE: &str = "http://127.0.0.1:4000/index.json";
+        for version in ["1.0.0-dev.1766786400000", "dev.1766786400000"] {
+            assert!(is_in_development(version, HERE), "{version}");
+        }
+        for version in ["1.0.0", "1.0.0-beta.2", "1.0.0-develop"] {
+            assert!(!is_in_development(version, HERE), "{version}");
+        }
+        for (source, expected) in [
+            ("http://host.docker.internal:4000/index.json", true),
+            ("http://[::1]:4000/index.json", true),
+            ("https://apps.example/index.json", false),
+            ("https://host.docker.internal.example/index.json", false),
+            ("http://10.0.0.7/index.json", false),
+            ("127.0.0.1", false),
+        ] {
+            assert_eq!(
+                is_in_development("1.0.0-dev.7", source),
+                expected,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_for_whoever_develops_it_a_version_alone_makes_an_edition() {
+        let page = |release: &str| ComponentPageRef {
+            manifest: serde_json::Value::Null,
+            bundle_digest: "a".to_owned(),
+            assets_digest: Some("b".to_owned()),
+            release: release.to_owned(),
+            installed_by: Some(1),
+            source: Some("http://127.0.0.1:4000/index.json".to_owned()),
+        };
+
+        assert_eq!(edition(&page("1.0.0"), Some(1)), "a.b");
+        assert_eq!(edition(&page("1.0.0-dev.7"), Some(1)), "a.b.1.0.0-dev.7");
+        for another in [Some(2), None] {
+            assert_eq!(edition(&page("1.0.0-dev.7"), another), "a.b");
+        }
+        let nobody = ComponentPageRef {
+            installed_by: None,
+            ..page("1.0.0-dev.7")
+        };
+        assert_eq!(edition(&nobody, None), "a.b");
+    }
+
+    #[test]
     fn a_redirect_stays_inside_the_plugin() {
         assert_eq!(address("notes", "/").as_deref(), Some("/apps/notes"));
         assert_eq!(
@@ -160,7 +242,7 @@ mod tests {
             {"id": "all", "names": {"en": "Office"}, "icon": "app", "path": "/"},
             {"id": "docs", "names": {"en": "Documents", "de": "Dokumente"}, "icon": "note", "path": "/docs"},
         ]);
-        let apps = entries("office", sections, "de");
+        let apps = entries("office", &sections, "de");
 
         let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
         assert_eq!(names, ["Office", "Dokumente"]);

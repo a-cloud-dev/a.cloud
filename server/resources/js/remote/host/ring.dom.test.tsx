@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { ENTRY_STROKE } from '@/ui/theme/entryFill'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
@@ -43,7 +44,7 @@ describe('a ring of parts', () => {
   test('draws each part in its colour, with its number and share, and the whole in the middle', async () => {
     await chart({})
 
-    expect([part(0)?.getAttribute('stroke'), part(1), part(2)?.getAttribute('stroke')]).toEqual(['var(--signal-blue)', null, 'var(--signal-green)'])
+    expect([part(0)?.getAttribute('class'), part(1), part(2)?.getAttribute('class')]).toEqual([ENTRY_STROKE.blue, null, ENTRY_STROKE.green])
     expect(rows()).toEqual(['Open675%', 'In progress00%', 'Done225%'])
     expect(document.querySelector('[data-slot="chart-ring"]')?.textContent).toBe('8Issues')
   })

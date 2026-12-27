@@ -1,7 +1,7 @@
 use acloud_apps::ComponentPageRef;
 use acloud_core::Cloud;
 use acloud_platform::now_millis;
-use acloud_runtime::Absence;
+use acloud_runtime::{Absence, Identity};
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -96,7 +96,8 @@ async fn visit(
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
-    let is_new = is_new_to_the_page(&headers, &page);
+    let person = person(&caller);
+    let is_new = is_new_to_the_page(&headers, &page, person);
     if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
@@ -129,6 +130,7 @@ async fn visit(
         plugin: PluginRef::new(
             plugin,
             page,
+            person,
             logo,
             plugin_page::language(
                 header(&headers, "cookie"),
@@ -195,8 +197,16 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
 }
 
-fn is_new_to_the_page(headers: &HeaderMap, page: &ComponentPageRef) -> bool {
-    header(headers, "x-plugin-edition").is_some_and(|shown| shown != plugin_page::edition(page))
+fn person(caller: &acloud_runtime::Caller) -> Option<i64> {
+    match &caller.identity {
+        Identity::User(user) => user.parse().ok(),
+        Identity::Service(_) => None,
+    }
+}
+
+fn is_new_to_the_page(headers: &HeaderMap, page: &ComponentPageRef, person: Option<i64>) -> bool {
+    header(headers, "x-plugin-edition")
+        .is_some_and(|shown| shown != plugin_page::edition(page, person))
 }
 
 fn is_for_the_shell(headers: &HeaderMap) -> bool {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { ENTRY_FILL, ENTRY_PAST, TICK_LINE } from './entryFill'
+import { ENTRY_FILL, ENTRY_GROUND, ENTRY_PAST, ENTRY_STROKE, TICK_LINE } from './entryFill'
 import { AVATAR_BG, AVATAR_SHADE, AVATAR_SIGNALS, SIGNAL_DARK, SIGNAL_LIGHT, type Signal } from './signal'
 
 const TEXT = 4.5
@@ -62,6 +62,10 @@ describe('initials on an avatar', () => {
 const SIGNALS: readonly Signal[] = ['gray', 'amber', 'indigo', 'green', 'blue', 'red', 'violet', 'orange', 'teal', 'pink']
 const shareOf = (classes: string, name: string) => Number(new RegExp(`${name}_(\\d+)%`).exec(classes)?.[1] ?? 0) / 100
 const mixed = (colour: readonly number[], into: readonly number[], share: number) => colour.map((part, at) => part * (1 - share) + (into[at] ?? 0) * share)
+
+test.each(SIGNALS)('a part of a ring has the %s of an entry of a calendar', (signal) => {
+  expect(ENTRY_STROKE[signal]).toBe(ENTRY_GROUND[signal].replaceAll('bg-', 'stroke-'))
+})
 
 describe('text on an entry of a calendar', () => {
   test.each(SIGNALS)('%s is readable in both themes, also when it is over', (signal) => {

@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CAUGHT_UP, followNews } from './news'
+import { CAUGHT_UP, followNews, NEW_EDITION } from './news'
 
 class Stream {
   static opened: Stream[] = []
   onerror = () => {}
-  private readonly heard = new Map<string, () => void>()
+  private readonly heard = new Map<string, (event: { data: string }) => void>()
   constructor() {
     Stream.opened.push(this)
   }
-  addEventListener(name: string, run: () => void) {
+  addEventListener(name: string, run: (event: { data: string }) => void) {
     this.heard.set(name, run)
   }
-  say(name: string) {
-    this.heard.get(name)?.()
+  say(name: string, data = '1') {
+    this.heard.get(name)?.({ data })
   }
   close() {}
 }
@@ -72,4 +72,12 @@ test('a window that only listens learns from the one that leads whether the stre
 
   await vi.waitFor(() => expect(listening.heard).toHaveBeenCalledWith(null))
   expect(leading.heard).toHaveBeenCalledOnce()
+})
+
+test('a new edition names its app', () => {
+  const { heard } = follow()
+  Stream.opened[0]?.say('hello')
+  Stream.opened[0]?.say('edition', 'notes')
+
+  expect(heard.mock.calls).toEqual([[`${NEW_EDITION}notes`]])
 })

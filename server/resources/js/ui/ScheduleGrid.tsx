@@ -24,12 +24,16 @@ export type { ScheduleEntry, ScheduleGridProps, ScheduleSpan, ScheduleView, Sche
 const MonthGrid = lazyView(() => import('./schedule/MonthGrid').then((module) => module.MonthGrid), null)
 const EntryList = lazyView(() => import('./schedule/EntryList').then((module) => module.EntryList), null)
 
+const YearGrid = lazyView(() => import('./schedule/YearGrid').then((module) => module.YearGrid), null)
+
 const LIST_DAYS = 14
 const SLOT_MINUTES = 30
 const SLOT_LENGTH = 60
 const DAY_MINUTES = 1440
 const NO_LANES: readonly ScheduleLane[] = []
 const NO_WEEKDAYS: readonly number[] = []
+const NO_COUNTS: Readonly<Record<string, number>> = {}
+const MONTHS_OF_YEAR = 12
 const OFFICE = [[540, 1080]] as const
 const WORK_HOURS: ScheduleWorkHours = { 1: OFFICE, 2: OFFICE, 3: OFFICE, 4: OFFICE, 5: OFFICE }
 
@@ -74,7 +78,7 @@ function Schedule(props: ScheduleGridProps) {
   const show = (day: number) => props.onDate?.(formatLocalDate(day))
   const paged = phone && view === 'week' && (props.phoneDays ?? 3) < 7 ? phoneDays(anchor, weekStart, hiddenWeekdays, props.phoneDays) : null
   const turn = (step: 1 | -1) => {
-    if (view === 'month') show(addMonthsToDay(anchor, step))
+    if (view === 'month' || view === 'year') show(addMonthsToDay(anchor, step * (view === 'year' ? MONTHS_OF_YEAR : 1)))
     else if (paged) show(step === 1 ? paged.later : paged.earlier)
     else show(anchor + step * (view === 'week' ? 7 : (props.dayCount ?? 1)))
   }
@@ -91,6 +95,25 @@ function Schedule(props: ScheduleGridProps) {
       <ScheduleTextContext value={text}>
         <Gestures {...gestures}>
           <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
+        </Gestures>
+      </ScheduleTextContext>
+    )
+  }
+  if (view === 'year') {
+    const { onOpenMonth } = props
+    return (
+      <ScheduleTextContext value={text}>
+        <Gestures {...gestures}>
+          <YearGrid
+            anchor={anchor}
+            today={today}
+            weekStart={weekStart}
+            hiddenWeekdays={hiddenWeekdays}
+            counts={props.counts ?? NO_COUNTS}
+            onMove={show}
+            onOpenDay={openDay}
+            onOpenMonth={onOpenMonth ? (first) => onOpenMonth(formatLocalDate(first)) : undefined}
+          />
         </Gestures>
       </ScheduleTextContext>
     )
@@ -135,6 +158,7 @@ function Schedule(props: ScheduleGridProps) {
           suggestion={props.suggestion ?? null}
           newColor={newColor}
           lanes={props.lanes ?? NO_LANES}
+          sideBySide={props.sideBySide ?? false}
           secondZone={props.secondTimeZone ?? null}
           workHours={props.workHours ?? WORK_HOURS}
           scrollKey={`${view}:${days.length}`}

@@ -7,11 +7,14 @@ import { useT } from '@/i18n'
 import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
 import { List } from '@/ui/List'
+import { Skeleton } from '@/ui/Skeleton'
 import { movedRows, type ListMove } from '@/ui/listMove'
 import { useDraft } from './draft.ts'
 import { useMoves } from './useMoves.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
+
+const WAITING_ROWS = 3
 
 type Props = PartProps<'List'> & { draw: (row: number | string) => ReactNode }
 
@@ -57,6 +60,7 @@ export function RemoteList({ session, node, draw }: Props) {
       {content}
     </div>
   )
+  if (props.loading && held.length === 0) return <Skeleton rows={WAITING_ROWS} label={props.label ?? t('common.loading')} />
   if (!listens('move') && !listens('add') && !props.selectable) {
     if (held.length === 0) return props.empty ? <Empty layout="note" title={props.empty} /> : null
     return holding(<List label={props.label}>{held}</List>)

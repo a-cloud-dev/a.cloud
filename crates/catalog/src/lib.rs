@@ -9,6 +9,7 @@ mod catalog;
 mod connections;
 mod earlier;
 mod events;
+mod examined;
 mod meaning;
 mod offer;
 mod order;
@@ -28,6 +29,7 @@ pub use agreed::{Answer, agreed};
 pub use catalog::{App, Catalog, Offered, Seen, manifest_of};
 pub use earlier::{earlier, versions};
 pub use events::{name_of, subscriptions};
+pub use examined::Examined;
 pub use offer::{offer, unavailable};
 pub use order::order;
 pub use outgoing::outgoing_permissions;
@@ -45,6 +47,7 @@ pub use views::{Filter, installed_permissions, signing_capability};
 pub struct HostSide {
     pub interfaces: HostInterfaces,
     pub page_head: &'static str,
+    pub examined: Examined,
 }
 
 pub struct At<'a> {

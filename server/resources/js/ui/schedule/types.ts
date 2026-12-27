@@ -2,7 +2,7 @@ import type { Signal } from '../theme/signal'
 
 type ScheduleClock = 'auto' | '12' | '24'
 
-export type ScheduleView = 'day' | 'week' | 'month' | 'list'
+export type ScheduleView = 'day' | 'week' | 'month' | 'list' | 'year'
 
 export type ScheduleSpan = { start: string; end: string; allDay: boolean }
 
@@ -19,6 +19,7 @@ export type ScheduleEntry = ScheduleSpan & {
   check?: 'open' | 'done'
   detail?: string
   bufferMinutes?: number
+  lanes?: readonly string[]
   actions?: readonly ScheduleAction[]
 }
 
@@ -27,6 +28,7 @@ export type ScheduleDraft = ScheduleSpan & { title: string; color: Signal }
 export type ScheduleLane = {
   key: string
   name: string
+  note?: string
   color: Signal
   open: ReadonlyArray<{ start: string; end: string }>
   busy: ReadonlyArray<{ start: string; end: string; tentative: boolean }>
@@ -50,6 +52,8 @@ export type ScheduleGridProps = {
   suggestion?: ScheduleSpan | null
   newColor?: Signal
   lanes?: readonly ScheduleLane[]
+  sideBySide?: boolean
+  counts?: Readonly<Record<string, number>>
   workHours?: ScheduleWorkHours
   weekNumbers?: boolean
   hourHeight?: number
@@ -65,5 +69,6 @@ export type ScheduleGridProps = {
   onDate?: (date: string) => void
   onHourHeight?: (height: number) => void
   onOpenDay?: (date: string) => void
+  onOpenMonth?: (date: string) => void
   onAction?: (key: string, action: string) => void
 }

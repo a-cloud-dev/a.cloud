@@ -1,8 +1,8 @@
 import { memo } from 'react'
 import { useT } from '@/i18n'
 import { useScheduleText } from './context'
-import { isoWeekday, zoneTable } from './time'
-import { dayShape, wallMinute } from './day'
+import { isoWeekday } from './time'
+import { dayShape } from './day'
 import type { DayLayout } from './dayLayout'
 import type { ScheduleLane, ScheduleWorkHours } from './types'
 import type { MachineStore } from './machineStore'
@@ -10,7 +10,8 @@ import { SIGNAL_BG } from '../theme/signal'
 import { cn } from '../cn'
 import { EntryBlock } from './EntryBlock'
 import { RestButton } from './RestButton'
-import { LANE_PX, MINUTES_PER_DAY } from './geometry'
+import { LANE_PX, MIN_BLOCK_PX } from './geometry'
+import { laneSegments, untold } from './lanes'
 import type { MoreAsked } from './MorePopover'
 
 type Props = {
@@ -22,28 +23,9 @@ type Props = {
   tabbableId: string | null
   store: MachineStore
   lanes: readonly ScheduleLane[]
+  sideBySide: boolean
   workHours: ScheduleWorkHours
   onMore: (asked: MoreAsked) => void
-}
-
-type LaneSegments = { open: Array<[number, number]>; busy: Array<{ from: number; to: number; tentative: boolean }> }
-
-function laneSegments(lane: ScheduleLane, zone: string, day: number): LaneSegments {
-  const shape = dayShape(zone, day)
-  const table = zoneTable(zone)
-  const clip = (span: { start: string; end: string }): [number, number] | null => {
-    const start = Date.parse(span.start)
-    const end = Date.parse(span.end)
-    if (!(start < shape.endMs && end > shape.startMs)) return null
-    return [wallMinute(table, day, Math.max(start, shape.startMs)), end >= shape.endMs ? MINUTES_PER_DAY : wallMinute(table, day, end)]
-  }
-  return {
-    open: lane.open.map(clip).filter((range) => range !== null),
-    busy: lane.busy.flatMap((span) => {
-      const range = clip(span)
-      return range ? [{ from: range[0], to: range[1], tentative: span.tentative }] : []
-    }),
-  }
 }
 
 export const DayColumns = memo(function DayColumns(props: Props) {
@@ -51,18 +33,21 @@ export const DayColumns = memo(function DayColumns(props: Props) {
   const t = useT()
   const { days, layouts, hourHeight, workHours } = props
   const count = days.length
-  const lanePad = props.lanes.length > 0 ? props.lanes.length * LANE_PX + 2 : 0
+  const strips = props.sideBySide ? [] : props.lanes
+  const lanePad = strips.length > 0 ? strips.length * LANE_PX + 2 : 0
   const px = (minutes: number) => (minutes / 60) * hourHeight
   return (
     <>
       {layouts.map((layout, index) => {
         const day = layout.day
-        const open = workHours[isoWeekday(day)] ?? []
+        const person = props.sideBySide ? props.lanes[index] : undefined
+        const own = person && laneSegments(person, zone, day)
+        const open = own?.open ?? workHours[isoWeekday(day)] ?? []
         const shape = dayShape(zone, day)
         const cellStyle = { left: `${(index / count) * 100}%`, width: `${100 / count}%` }
         return (
           <div
-            key={day}
+            key={person?.key ?? day}
             role="gridcell"
             className="absolute inset-y-0 border-l border-border bg-sidebar outline-none"
             style={cellStyle}
@@ -76,9 +61,14 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                 title={shape.irregular.kind === 'gap' ? t('plugin.calendar.clocksForward') : t('plugin.calendar.clocksBack')}
               />
             ) : null}
-            {props.lanes.length > 0 ? (
+            {own ? untold(own.busy, layout).map((busy) => (
+              <div key={busy.from} data-slot="busy" className={cn('pointer-events-none absolute inset-x-0.5 truncate rounded-sm border border-border bg-muted px-1.5 text-xs text-muted-foreground', busy.tentative && 'border-dashed')} style={{ top: px(busy.from), height: Math.max(MIN_BLOCK_PX, px(busy.to - busy.from) - 1) }}>
+                {t(busy.tentative ? 'plugin.calendar.maybeBusy' : 'plugin.calendar.busy')}
+              </div>
+            )) : null}
+            {strips.length > 0 ? (
               <div className="pointer-events-none absolute inset-y-0 left-0" style={{ width: lanePad }}>
-                {props.lanes.map((lane, laneIndex) => {
+                {strips.map((lane, laneIndex) => {
                   const segments = laneSegments(lane, zone, day)
                   return (
                     <div key={lane.key} className="absolute inset-y-0 w-1 overflow-hidden rounded-sm bg-accent" style={{ left: laneIndex * LANE_PX + 1 }} title={lane.name}>
@@ -93,7 +83,7 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                 })}
               </div>
             ) : null}
-            <div role="group" aria-label={t.plural('plugin.calendar.cell', layout.blocks.length, { day: fmt.dayLong(day) })} className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
+            <div role="group" aria-label={t.plural('plugin.calendar.cell', layout.blocks.length, { day: person?.name ?? fmt.dayLong(day) })} className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
               {[...layout.blocks, ...layout.rests]
                 .sort((one, other) => one.startMinute - other.startMinute)
                 .map((shown) =>
