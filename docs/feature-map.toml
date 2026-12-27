@@ -2968,6 +2968,20 @@ route = "/apps/{plugin}"
 control = "RichText"
 
 [[feature]]
+id = "plugins.pages.nav.choice"
+area = "plugins"
+title = "The main action of an app opens a choice: one button in the bar, at the side and round on a phone, with the same entries"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/shell/CreateMenu.dom.test.tsx::an app that makes several kinds of things opens them from one button: %s",
+  "server/resources/js/remote/host/elements.dom.test.tsx::NavAction offers its kinds and tells which one was chosen",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
 id = "shell.bar.narrowing"
 area = "shell"
 title = "A page's bar gets shorter before it loses a word: search becomes its icon, signs go into the menu, then the app's name and the word of New, and the words of the page stay"
@@ -3427,7 +3441,8 @@ tests = [
   "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
-  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone undo and the main button stay, the others stand in one menu",
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::on a phone the first sign at the start of a file stays within reach",
   "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px the main button stays beside a long name",
 ]
 [feature.ui]

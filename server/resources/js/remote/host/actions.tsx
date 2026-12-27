@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
+import type { TreeNode } from '@a-cloud/ui/check'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -41,10 +42,14 @@ export function chooseItem(session: Session, id: number, events: readonly string
   }
 }
 
-export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
-  const { id, props, events } = node
+export function useChoices(session: Session, { id, events }: Pick<TreeNode, 'id' | 'events'>, items: MenuItem[] = []): MenuEntry[] {
   const copy = useCopy(session)
-  const entries = menuEntries(props, chooseItem(session, id, events, copy))
+  return menuEntries({ items }, chooseItem(session, id, events, copy))
+}
+
+export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
+  const { props } = node
+  const entries = useChoices(session, node, props.items)
   const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <MenuButton>{props.label}</MenuButton>
   return <Menu trigger={trigger} entries={entries} />
 }
