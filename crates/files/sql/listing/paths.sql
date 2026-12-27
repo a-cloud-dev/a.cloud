@@ -1,9 +1,11 @@
 WITH RECURSIVE up AS (
-    SELECT n.id AS node_id, n.id, n.parent_id, n.owner_id, n.name, n.is_dir, 0 AS depth
+    SELECT n.id AS node_id, n.id, n.parent_id, n.owner_id, n.name, n.is_dir, 0 AS depth,
+        n.trashed_at IS NOT NULL AS is_trashed
     FROM nodes n
-    WHERE n.id = ANY($3) AND {{held}} > 0
+    WHERE n.id = ANY($3) AND ($4 OR {{held}} > 0)
     UNION ALL
-    SELECT up.node_id, p.id, p.parent_id, p.owner_id, p.name, p.is_dir, up.depth + 1
+    SELECT up.node_id, p.id, p.parent_id, p.owner_id, p.name, p.is_dir, up.depth + 1,
+        p.trashed_at IS NOT NULL
     FROM up
     JOIN nodes p ON p.id = up.parent_id
 )
@@ -12,6 +14,7 @@ SELECT
     up.id,
     up.name,
     up.is_dir,
+    up.is_trashed,
     up.owner_id <> $1 AND EXISTS (
         SELECT 1 FROM shares s WHERE s.node_id = up.id AND {{applicable}}
     ) AS is_top,

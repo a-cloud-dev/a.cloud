@@ -6,11 +6,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     about, account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
     app_tokens, file_actions, file_activity, file_archive, file_comments, file_content,
-    file_relocations, file_selections, file_shares, file_suggestions, file_thumbnails,
-    file_versions, files, files_home, folder_children, folders, global_search, home, login_flows,
-    news_stream, notifications, profile, public_files, public_shares, recent_files, search_full,
-    search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
-    trashed_files, version_content, version_restores,
+    file_locations, file_relocations, file_selections, file_shares, file_suggestions,
+    file_thumbnails, file_versions, files, files_home, folder_children, folders, global_search,
+    home, login_flows, news_stream, notifications, profile, public_files, public_shares,
+    recent_files, search_full, search_results, security, sessions, setup, share_targets,
+    shared_files, shares, starred_files, trashed_files, version_content, version_restores,
 };
 use crate::http::middleware::limit_searches;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
@@ -111,6 +111,7 @@ fn browsing(route: &mut Router) {
     route.get("/files/trash", trashed_files::index);
     route.get("/files/search", search_results::index);
     route.get("/files/suggest", file_suggestions::index);
+    route.get("/files/locations", file_locations::index);
     route.get("/files/{id}", files::show);
     route.get("/files/{id}/versions", file_versions::index);
     route.get("/files/{id}/comments", file_comments::index);
