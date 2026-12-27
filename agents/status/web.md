@@ -2,6 +2,15 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Order 21 and the titles of tiles: **039526424** here, **1112041** on `sdk/kit-apps`, kit 0.122.0, level 118
+
+- **21** (`agents/status/dialog-fields.png`): `password(label)`, `fact(label, value)` for lines to read, `example` in empty fields, `error` for the whole dialog, `between: true` for a `number` whose arrows go by `step` while 1.5 may be typed. A password never stands in `changed`, and one that comes with a `value` is refused. `surfaceAsk.tsx`, `surfaceReach.ts`, `surfaceGrant.ts` and `presses.ts` are untouched.
+- **Not built as ordered:** "no remembering **unless asked**". The dialog stands on the address of a.cloud, so what a browser knows there is the person's password of a.cloud, and it would offer that to the app. So there is no way to ask for it. My answer if nobody replies: it stays so.
+- **Tiles:** a title takes two lines, the tiles of one line stay equally high. Titles of tiles in Files and on the start page are as before.
+- **Weight:** `plugins/View` 355.2 → 355.3 of 360, `files/Folder` 297.3 of 300; the fields come with the first dialog.
+- **Ran:** kit 377; web 1,993; `surface-asking`, `begin`, `place`, `preview` in three browsers: 60 passed, 2 skipped (long press, only Chromium can), 1 failed in Chromium: my own test in `place` compared the heights of two lines of tiles, 0.016 pixels apart. It compares line by line now and passed again in Chromium only; `verify` 28 of 28. Red before the mend: the two lines of a title, and the error of the dialog, which the script in the surface did not pass on. The other tests of 21 were written together with the code and not seen red. **Did not run:** real server, Rust tests, the other suites, a screen reader, a real phone.
+- **Next:** 23 with 24, then 7, 6, 11 to 14, 17.
+
 ## Orders 20 and 22, main merged: **107fa38bd**, **5c6b3eafc** (merge), **cc8503ac8**, SDK **ca7e0b3**, kit 0.121.0, level 117
 
 - **20, tiles without a frame** (level 116, `agents/status/begin-tiles.png`): `leading` takes `{ kind: 'picture', asset, whole }` (a file below `surface/assets/`) and `{ kind: 'sign', icon, signal }`; `tiles="row"` is one line with arrows, `tiles` alone the grid. Arrow keys, Home and End walk in both, Tab leaves them: this also changes the tiles of 0.118.0. **More than asked:** `pick` with `onPick` on a `ListItem` opens the file chooser, or PDF's "from this device" would need a dialog.
