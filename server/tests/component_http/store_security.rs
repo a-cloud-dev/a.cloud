@@ -1,5 +1,4 @@
 use acloud_core::Cloud;
-use acloud_core::iam::By;
 use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -8,6 +7,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Release, Shelf, confirming, release};
 use crate::component_http::world::World;
+use crate::support;
 
 const TAIL: &str = "chain-tail";
 const MIDDLE: &str = "chain-middle";
@@ -43,11 +43,7 @@ async fn restrict_administration(world: &World) {
         mask_metadata: true,
         allow_cross_zone_write_only: false,
     });
-    cloud
-        .access
-        .save_policies(&By::System("test"), &policies)
-        .await
-        .expect("policies");
+    support::save_policies(&cloud, &policies).await;
 }
 
 #[tokio::test]

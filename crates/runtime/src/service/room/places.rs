@@ -92,6 +92,7 @@ impl State {
                 counted: None,
                 of_share: None,
                 is_worker: false,
+                is_unwelcome: false,
                 is_secure: false,
                 is_signing_in: false,
                 has_arrived: false,
