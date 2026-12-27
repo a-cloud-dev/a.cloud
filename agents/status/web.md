@@ -2,6 +2,21 @@
 
 Branch `platform2/after-release-web`, 27 December, merged with bc0d820d. Newest on top. What is on main already is left out here, git has it.
 
+## 0. The kit parts of the calendar, first results (the whole run on 47e947db is going on)
+
+Run on 7df22203 with main 79251762a, both suites whole, server built from the same state.
+
+| Suite | Result |
+| --- | --- |
+| Main interface, Chromium and Firefox | 132 and 138 passed; red: see below |
+| App pages, Chromium, Firefox, WebKit | 143 passed; 142 and 1 skipped; 142 and 1 skipped |
+
+1. **Yours, a fault of the branch:** `elements.spec` "calendar has no findings", light and dark, both browsers (`label-content-name-mismatch`). A short entry shows "9:00 AM", its name now says "9:00 – 9:30 AM", so the shown words are no longer in the name; who speaks to the computer does not reach it. Cause: `timeRange` leaves out the first AM or PM, and `EntryBlock` shows `fmt.time(start)` when it is compact. Only the 12 hour clock. The two lines are the same on 47e947db.
+2. **Red on main, not of the branch, mended here in ecab25e2:** `earlier-edition` and `surface-sign-in`. `server/tests/component_http/surface.rs` read `Acloud_E2E_REGISTRY` instead of `ACLOUD_E2E_REGISTRY` since bd193058 (a replace over names). With it both are green in Firefox.
+3. **I must correct myself:** my "140 passed" on c791971b hid number 2. The suite builds these packages with `cargo test` from the checkout it is started in, and that was an older one with the right names. From now on it runs from the state it judges.
+4. **A jump:** what stands below a calendar moves down by 292 px when the calendar is loaded late (900 px high window). The place kept free is `h-96`, the calendar is higher. A calendar alone on its page moves nothing. If main does the same I say after the run; the kept height was the same there.
+5. **Chat itself is not in this repository, so it did not run.** A stand-in of mine (week, card, moving, drawing, month and day) behaves in all three browsers on 9a20eef4: the card stands beside the entry, Escape closes it and gives the focus back.
+
 ## 1. For main: 92ec44ac (b67fa395 with bc0d820d merged), an upload that only trickles
 
 It was simple. A body that sends less than 1 KB a second over twice `SERVER_IDLE_TIMEOUT` (150 seconds) is ended with 408 and gives its place back. Only the time in which the server waits for bytes counts, so a slow disk or S3 of ours ends nobody. It raises the price of holding places, it does not make it impossible: who sends 1 KB a second still keeps one.
