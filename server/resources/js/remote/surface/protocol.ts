@@ -45,9 +45,9 @@ const section = v.strictObject({ kind: v.literal('section'), title: word, fields
 const countOf = (all: Record<string, v.InferOutput<typeof field> | v.InferOutput<typeof section>>) => Object.values(all).reduce((count, part) => count + (part.kind === 'section' ? Object.keys(part.fields).length : 1), 0)
 const fields = v.pipe(v.record(key, v.variant('kind', [field, section])), v.check((all) => countOf(all) <= MOST_FIELDS, 'too many fields'))
 const tabs = v.pipe(v.array(v.strictObject({ title: word, fields })), v.minLength(1), v.maxLength(MOST_TABS))
-const menu = v.strictObject({ t: v.literal('menu'), id, anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
-const emoji = v.strictObject({ t: v.literal('emoji'), id, anchor, keyboard: v.boolean() })
-const dialogHead = { t: v.literal('dialog'), id, title: word, description: v.optional(long), confirm: word, danger: flag, columns: v.optional(v.literal(2)), errors: v.optional(v.record(key, word)) }
+const menu = v.strictObject({ t: v.literal('menu'), id, clicked: v.boolean(), anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
+const emoji = v.strictObject({ t: v.literal('emoji'), id, clicked: v.boolean(), anchor, keyboard: v.boolean() })
+const dialogHead = { t: v.literal('dialog'), id, clicked: v.boolean(), title: word, description: v.optional(long), confirm: word, danger: flag, columns: v.optional(v.literal(2)), errors: v.optional(v.record(key, word)) }
 const dialog = v.union([v.strictObject({ ...dialogHead, fields, tabs: v.optional(v.undefined()) }), v.strictObject({ ...dialogHead, tabs, fields: v.optional(v.undefined()) })])
 
 const MOST_PLACES = 20

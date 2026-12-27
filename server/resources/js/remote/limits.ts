@@ -10,3 +10,4 @@ export const CALLS_PER_WINDOW = 60
 export const REMEMBERED_KEYS = 50
 export const SURFACE_CALLS_AT_ONCE = 8
 export const SURFACE_HELD_MESSAGES = 100
+export const ASK_AGAIN_MS = 5000

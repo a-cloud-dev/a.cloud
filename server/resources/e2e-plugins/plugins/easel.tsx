@@ -8,6 +8,7 @@ type Props = { surface: string; sink: string; core: string }
 
 function Easel({ surface, sink, core }: Props) {
   const handle = useSurface()
+  const other = useSurface()
   const [heard, setHeard] = useState<string[]>([])
   return (
     <Page title="Easel">
@@ -21,14 +22,20 @@ function Easel({ surface, sink, core }: Props) {
       >
         Tempt the drawing
       </Button>
+      <Button onPress={() => handle.send('ask', {})}>Ask in the drawing</Button>
       <Surface
         name={surface}
         label="Drawing"
         surface={handle}
         data={{ title: 'A letter', sink, core }}
         files={{ sample: 'sample' }}
-        onMessage={({ type, data }) => setHeard((all) => [...all, `${type} ${JSON.stringify(data)}`])}
+        onMessage={({ type, data }) => {
+          if (type === 'other') return other.send('ask', {})
+          if (type === 'echo') return handle.send('ask', {})
+          setHeard((all) => [...all, `${type} ${JSON.stringify(data)}`])
+        }}
       />
+      {surface === 'asking' ? <Surface name={surface} label="Other drawing" surface={other} data={{ title: 'Another letter', sink, core }} /> : null}
       {heard.map((line, index) => (
         <Text key={index}>{line}</Text>
       ))}
@@ -103,7 +110,7 @@ function Letter({ quiet }: { quiet: boolean }) {
           { id: 'share', label: 'Share', icon: 'share', main: true },
           { id: 'more', label: 'More for this letter', icon: 'more', items: [{ id: 'ruler', label: 'Ruler', checked: ruler }, { id: 'clear', label: 'Clear the letter', icon: 'trash', danger: true, separator: true }] },
         ]}
-        search={{ placeholder: 'Search in this letter and everywhere', commands: [{ id: 'date', label: 'Insert the date', icon: 'calendar' }] }}
+        search={{ placeholder: 'Search in this letter and everywhere', commands: [{ id: 'date', label: 'Insert the date', icon: 'calendar' }, { id: 'name', label: 'Insert a name', icon: 'edit' }] }}
         onAction={act}
         onSearch={(text) => editor.send('find', text)}
         onRename={setName}
