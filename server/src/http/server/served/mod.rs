@@ -26,6 +26,7 @@ use laravel::Application;
 
 use self::places::Places;
 use crate::config::ClusterConfig;
+use crate::http::app_answer;
 use crate::services::component_runtime::{
     ComponentRuntime, Content, Flight, ServedReply, ServedRequest,
 };
@@ -153,7 +154,7 @@ impl Served {
         let answered = relay(&flight, &claim.plugin, caller.clone(), asked, body).await?;
         let location = self.own_location(&claim.plugin, &answered.headers).await?;
         let by = (&flight, &caller);
-        let body = reply::body(&self.cloud, by, &claim.plugin, answered.body).await?;
+        let body = app_answer::body(&self.cloud, by, &claim.plugin, answered.body).await?;
         Ok(reply::built(
             answered.status,
             answered.headers,

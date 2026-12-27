@@ -30,6 +30,10 @@ const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND cre
 const KEPT: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
 
+const NOT_KEPT: &str = "SELECT named FROM unnest($3::text[]) AS named
+    WHERE NOT EXISTS (SELECT 1 FROM plugin_blobs
+        WHERE id = named AND tenant = $1 AND plugin_id = $2 AND is_kept)";
+
 const MAX_KEPT: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_UNKEPT_PER_CALL: u64 = 512 * 1024 * 1024;
 const MAX_READ: u32 = 1024 * 1024;
@@ -296,6 +300,20 @@ impl AppBlobs {
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+
+    pub async fn not_kept(
+        &self,
+        tenant: &str,
+        plugin: &str,
+        ids: &[&str],
+    ) -> CapabilityResult<Vec<String>> {
+        Ok(sqlx::query_scalar(NOT_KEPT)
+            .bind(tenant)
+            .bind(plugin)
+            .bind(ids)
+            .fetch_all(&self.db)
+            .await?)
     }
 
     pub async fn kept(
