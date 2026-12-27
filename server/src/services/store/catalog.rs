@@ -1,22 +1,18 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use acloud_apps::{
     DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
-    artwork, pages,
+    artwork, pages, settings,
 };
-use acloud_core::Cloud;
-use acloud_platform::config as settings;
+use acloud_base::Db;
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};
 use acloud_rights::is_known_capability;
-use axum::http::HeaderMap;
 use serde_json::Value;
 
-use super::language;
 use super::sync::owner;
 use super::views::permissions_of;
-use crate::services::component_runtime::ComponentRuntime;
 
 pub(crate) struct Offered {
     pub(crate) registry: PluginRegistry,
@@ -56,31 +52,19 @@ pub(crate) fn manifest_of(record: &InstalledPlugin) -> Option<PluginManifest> {
     serde_json::from_value(record.manifest_json.clone()).ok()
 }
 
-pub(crate) async fn load_for(
-    cloud: &Cloud,
-    runtime: &ComponentRuntime,
-    headers: &HeaderMap,
-) -> Result<Catalog, acloud_base::Error> {
-    let mut found = load(cloud).await?;
-    found.language = language::preferred(headers, &found.language);
-    if let Ok(flight) = runtime.flight().await {
-        let left_out = flight.left_out().await;
-        for app in &mut found.apps {
-            app.needs_update = left_out.contains(&app.id);
-        }
-    }
-    Ok(found)
+pub(crate) struct Seen {
+    pub(crate) language: String,
+    pub(crate) left_out: HashSet<String>,
 }
 
-pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
-    let language = cloud.instance.read().await?.language;
-    let mut connection = cloud.connection().await?;
+pub(crate) async fn load(db: &Db, seen: Seen) -> Result<Catalog, acloud_base::Error> {
+    let mut connection = db.connection().await?;
     let c = &mut *connection;
     let records = acloud_apps::installed(c).await?;
     let mut registries = acloud_apps::registries::list(c).await?;
     let mut pictures = artwork::by_owner(c).await?;
     let pages = pages::list(c, DEFAULT_COMPONENT_SCOPE).await?;
-    let mut entered = settings::all(c, DEFAULT_COMPONENT_SCOPE).await?;
+    let mut entered = settings::entered(c, DEFAULT_COMPONENT_SCOPE).await?;
     drop(connection);
     let kept = pictures.remove(INSTALLED_ARTWORK).unwrap_or_default();
     registries.sort_by(|a, b| a.id.cmp(&b.id));
@@ -112,12 +96,13 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
     }
     for app in apps.values_mut() {
         app.settings = entered.remove(&app.id).unwrap_or_default();
+        app.needs_update = seen.left_out.contains(&app.id);
     }
     Ok(Catalog {
         apps: apps.into_values().collect(),
         highlighted,
         unreachable,
-        language,
+        language: seen.language,
     })
 }
 

@@ -2,7 +2,7 @@ use acloud_apps::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_rights::require::FREE_INTERFACES;
-use acloud_runtime::{Description, InterfaceKind};
+use acloud_runtime::{Description, HostInterfaces, InterfaceKind};
 use acloud_store::{Migration, Plan};
 
 use super::component_provides::require_described;
@@ -24,6 +24,7 @@ impl From<acloud_base::Error> for StagingError {
 }
 
 pub(crate) async fn interfaces(
+    host: &HostInterfaces,
     component: &[u8],
     manifest: &PluginManifest,
 ) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
@@ -32,7 +33,7 @@ pub(crate) async fn interfaces(
     let shape = acloud_runtime::describe(&helper, component)
         .await
         .map_err(|error| StagingError::Refused(error.to_string()))?;
-    require_listed_platform_imports(&shape, manifest)?;
+    require_listed_platform_imports(host, &shape, manifest)?;
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
     require_part(&shape, manifest)?;
@@ -41,13 +42,8 @@ pub(crate) async fn interfaces(
     Ok(declared(&shape, manifest))
 }
 
-fn is_offered(interface: &str) -> bool {
-    acloud_platform::WIT
-        .iter()
-        .any(|(name, _)| interface == format!("acloud:platform/{name}@1.0.0"))
-}
-
 fn require_listed_platform_imports(
+    host: &HostInterfaces,
     shape: &Description,
     manifest: &PluginManifest,
 ) -> Result<(), StagingError> {
@@ -56,7 +52,7 @@ fn require_listed_platform_imports(
     });
     for import in platform {
         let listed = import.name.split('@').next().unwrap_or_default();
-        if !is_offered(&import.name) {
+        if !host.has(&import.name) {
             return Err(refused(
                 &import.name,
                 "this platform interface does not exist",

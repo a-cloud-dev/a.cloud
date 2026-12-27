@@ -7,7 +7,7 @@ use axum::response::Response;
 use super::rules;
 use crate::http::failure::BUSY_SECONDS;
 use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
-use crate::services::store::language;
+use crate::support::language;
 
 const CHALLENGE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
 const RETRY_AFTER_SECONDS: &str = "60";

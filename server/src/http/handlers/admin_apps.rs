@@ -1,10 +1,6 @@
-use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission, StorePermissionView};
-use acloud_apps::{
-    ArtifactRef, ComponentEdge, ComponentError, InstalledComponent, InstalledPlugin, turn,
-    uninstall,
-};
+use acloud_api::{AdminAppView, StorePermission, StorePermissionView};
+use acloud_apps::{ComponentError, InstalledPlugin, turn, uninstall};
 use acloud_core::Cloud;
-use acloud_plugins::PluginManifest;
 use acloud_rights::Refusals;
 use axum::http::HeaderMap;
 use laravel::http::Response;
@@ -20,17 +16,16 @@ use crate::http::handlers::admin_app_opens as opens;
 use crate::http::handlers::admin_app_servers as servers;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
-use crate::http::handlers::store_install::{
-    EdgeInput, PermissionInput, permission_set, same_edges,
-};
+use crate::http::handlers::store_install::{EdgeInput, PermissionInput, edge_set, permission_set};
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
+use crate::services::catalog::{installation, load_for};
+use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::connections::{Connected, Wiring, connect};
+use crate::services::store::earlier::{earlier, versions};
 use crate::services::store::standing::Standing;
 use crate::services::store::{events, settings, turned_off, views};
 use crate::support::Account;
-use crate::support::by::{self, Operator};
+use crate::support::by;
 use crate::support::props::lazy_page;
 
 #[laravel::input]
@@ -82,7 +77,7 @@ async fn app_data(
     id: String,
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = catalog::load_for(&cloud, &runtime, &headers).await?;
+    let found = load_for(&cloud, &runtime, &headers).await?;
     let entry = found
         .apps
         .iter()
@@ -160,45 +155,6 @@ fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission>
     }
 }
 
-async fn installed(cloud: &Cloud, id: &str) -> Result<InstalledPlugin> {
-    acloud_apps::installed_app(&mut *cloud.connection().await?, id)
-        .await?
-        .ok_or_else(|| Failure::from(laravel::abort(404)))
-}
-
-fn versions(standing: &Standing, id: &str, language: &str) -> Vec<AdminAppVersionView> {
-    let rows = standing.releases.iter().filter(|row| row.plugin == id);
-    let mut versions: Vec<AdminAppVersionView> = rows
-        .map(|row| AdminAppVersionView {
-            is_current: standing.is_active(row),
-            permissions: views::described(declared_by(row), language),
-            connections: connected(standing, row, language).connections,
-            digest: row.digest.clone(),
-            version: row.version.clone(),
-        })
-        .collect();
-    versions.sort_by(|a, b| b.version.cmp(&a.version));
-    versions
-}
-
-fn connected(standing: &Standing, row: &InstalledComponent, language: &str) -> Connected {
-    let wiring = Wiring {
-        plugin: &row.plugin,
-        digest: &row.digest,
-        imports: &row.imports,
-        exports: &row.exports,
-        manifest: &row.manifest,
-        language,
-    };
-    connect(standing, &wiring)
-}
-
-fn declared_by(row: &InstalledComponent) -> Vec<StorePermission> {
-    serde_json::from_value::<PluginManifest>(row.manifest.clone())
-        .map(|manifest| views::declared(&manifest).into_iter().collect())
-        .unwrap_or_default()
-}
-
 pub async fn set_enabled(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
@@ -256,42 +212,31 @@ pub(crate) async fn set_version(
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
     let operator = by::operator(&account, &arrived);
-    let record = installed(&cloud, &id).await?;
+    let gone = || Failure::from(laravel::abort(404));
     let standing = Standing::read(&mut cloud.base.snapshot().await?).await?;
-    let row = standing
-        .release(&id, &input.digest)
-        .cloned()
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let connected = connected(&standing, &row, "en");
-    let is_confirmed = permission_set(&input.permissions)
-        == declared_by(&row).into_iter().collect()
-        && same_edges(&input.connections, &connected.connections);
-    if !is_confirmed {
-        return Err(Failure::from(laravel::abort_with(
-            409,
-            "confirm what this version may do and use",
-        )));
-    }
-    let actor = operator.id();
-    let mut request = earlier(
-        &cloud,
-        &record,
-        row,
-        connected,
-        operator,
-        input.expected_revision,
-    )
-    .await?;
-    request.turn_on = input.turn_on;
+    let name = catalog::name_of(standing.app(&id).ok_or_else(gone)?);
+    let earlier = earlier(&standing, &id, &input.digest, "en").ok_or_else(gone)?;
     let asked = Asked {
         app: id,
-        name: catalog::name_of(&record),
-        actor,
+        name,
+        actor: operator.id(),
         key: format!(
             "version {} {} {}",
             input.digest, input.expected_revision, input.turn_on
         ),
     };
+    let permissions = permission_set(input.permissions);
+    if !earlier.is_agreed(&permissions, &edge_set(input.connections)) {
+        return Err(Failure::from(laravel::abort_with(
+            409,
+            "confirm what this version may do and use",
+        )));
+    }
+    if let Some(reason) = earlier.blocked() {
+        return Err(Failure::invalid("plugin", reason));
+    }
+    let order = earlier.order(&cloud.base, input.expected_revision).await?;
+    let request = installation(order, operator, input.turn_on);
     let flight = runtime
         .flight()
         .await
@@ -304,59 +249,4 @@ pub(crate) async fn set_version(
             .map_err(|error| component_views::runtime_failure(error).into())
     })
     .await
-}
-
-async fn earlier(
-    cloud: &Cloud,
-    record: &InstalledPlugin,
-    row: InstalledComponent,
-    connected: Connected,
-    operator: Operator,
-    expected_revision: i64,
-) -> Result<AppInstall> {
-    if let Some(missing) = connected.unresolved() {
-        return Err(Failure::invalid("plugin", missing));
-    }
-    let blob = acloud_apps::blobs(
-        &mut *cloud.connection().await?,
-        &[ArtifactRef::new(row.plugin.clone(), row.digest.clone())],
-    )
-    .await?
-    .into_iter()
-    .next()
-    .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    Ok(AppInstall {
-        capabilities: declared_by(&row)
-            .into_iter()
-            .map(|wanted| (wanted.capability, wanted.resource))
-            .collect(),
-        connections: connected
-            .connections
-            .into_iter()
-            .map(|view| ComponentEdge {
-                consumer: view.edge.consumer,
-                consumer_digest: view.edge.consumer_digest,
-                interface: view.edge.interface,
-                provider: view.edge.provider,
-                provider_digest: view.edge.provider_digest,
-            })
-            .collect(),
-        plugin: row.plugin,
-        version: row.version,
-        digest: row.digest,
-        authority: row.authority,
-        manifest: row.manifest,
-        imports: row.imports,
-        exports: row.exports,
-        registry_id: record.source_registry_id.clone(),
-        operator,
-        artwork: None,
-        page: None,
-        page_files: Vec::new(),
-        subscriptions: None,
-        expected_revision,
-        turn_on: false,
-        migrations: Vec::new(),
-        code: Code::Stored(blob.blob_hash),
-    })
 }

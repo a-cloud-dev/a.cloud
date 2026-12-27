@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
+use acloud_apps::settings::SettingChange;
 use acloud_core::Cloud;
-use acloud_platform::{NewSecret, SettingChange};
+use acloud_platform::NewSecret;
 use acloud_plugins::PluginManifest;
 use acloud_rights::Error as CapabilityError;
 use laravel::prelude::*;

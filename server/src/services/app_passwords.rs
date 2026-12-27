@@ -12,7 +12,7 @@ use crate::support::views;
 async fn target(cloud: &Cloud, id: &str, language: &str) -> Result<AppPasswordTarget, Error> {
     Ok(AppPasswordTarget {
         id: id.to_owned(),
-        name: name_of(cloud, id, language).await?,
+        name: name_of(&cloud.base, id, language).await?,
     })
 }
 

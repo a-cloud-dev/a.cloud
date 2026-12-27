@@ -44,8 +44,8 @@ pub fn configure() -> ApplicationBuilder {
             let proxies = &config.section::<CloudConfig>().trusted_proxies;
             let _ = middleware.try_trust_proxies(proxies.iter());
             middleware.replace(EncryptCookies::except([
-                services::store::language::COOKIE,
-                services::store::language::SECURED_COOKIE,
+                crate::support::language::COOKIE,
+                crate::support::language::SECURED_COOKIE,
             ]));
             middleware
                 .append(csp_headers)

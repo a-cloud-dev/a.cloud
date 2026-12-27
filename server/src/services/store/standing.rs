@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentSubscription, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    InstalledPlugin,
+    InstalledPlugin, shown_name_in,
 };
 use acloud_base::{Result, Tx};
 use acloud_plugins::PluginManifest;
@@ -76,10 +76,12 @@ impl Standing {
         offering: Option<&PluginManifest>,
         language: &str,
     ) -> String {
-        let known = offering
-            .filter(|manifest| manifest.id == plugin)
-            .cloned()
-            .or_else(|| self.app(plugin).and_then(manifest_of));
-        events::shown_name(plugin, known, language)
+        let offered = offering.filter(|manifest| manifest.id == plugin);
+        let offered = offered.map(|found| {
+            let names = &found.listing.names;
+            names.get(language).unwrap_or(&found.name).as_str()
+        });
+        let installed = || shown_name_in(&self.app(plugin)?.manifest_json, language);
+        events::named(plugin, offered.or_else(installed), language)
     }
 }

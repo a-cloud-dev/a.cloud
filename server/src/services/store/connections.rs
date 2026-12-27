@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{ComponentEdgeView, StoreChoiceView, StoreConnectionView};
-use acloud_apps::{BoundEdge, ComponentImport, InstalledComponent, component_interface_offers};
+use acloud_apps::{
+    BoundEdge, ComponentImport, InstalledComponent, component_interface_offers, shown_name_in,
+};
 use serde_json::Value;
 
 use super::meaning::{Meaning, Partner, asks_for_more, meaning, provided};
@@ -272,11 +274,7 @@ fn offering<'a>(exports: &'a [String], interface: &str) -> Option<&'a String> {
 }
 
 fn name_of(manifest: &Value, fallback: &str, language: &str) -> String {
-    manifest
-        .get("names")
-        .and_then(|names| names.get(language))
-        .or_else(|| manifest.get("name"))
-        .and_then(Value::as_str)
+    shown_name_in(manifest, language)
         .unwrap_or(fallback)
         .to_owned()
 }

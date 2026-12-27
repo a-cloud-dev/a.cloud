@@ -20,8 +20,8 @@ use crate::http::handlers::plugin_api::{caller, caller_of};
 use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::{ResolvedZone, resolve_request_trust};
 use crate::http::{Failure, Result};
+use crate::services::catalog::SEAL;
 use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
-use crate::services::store::SEAL;
 use crate::support::{Account, surface_pass};
 
 const PUBLIC: &str = "public, max-age=31536000, immutable";

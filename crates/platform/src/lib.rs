@@ -36,8 +36,8 @@ use acloud_rights::is_known_capability;
 use acloud_rights::require::FREE_INTERFACES;
 use acloud_rights::{Call as CoreInvocation, Error as CapabilityError, Principal, require};
 use acloud_runtime::{
-    Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
-    WitError,
+    Fault, FaultKind, HostInterfaces, Identity, Invocation, PlatformInterface, PlatformProvider,
+    PlatformSession, WitError,
 };
 use acloud_store::Stores;
 use async_trait::async_trait;
@@ -50,7 +50,7 @@ pub use search::entry_page;
 pub use blobs::{
     AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
 };
-pub use config::{MAX_SETTING_TEXT, SettingChange, SettingValue, Settings, declared_settings};
+pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
@@ -143,6 +143,13 @@ pub const WIT: [(&str, &str); 21] = [
         <http::Gateway as capability::Capability>::ABOUT.wit,
     ),
 ];
+
+pub fn host_interfaces() -> HostInterfaces {
+    let names = WIT.iter();
+    names
+        .map(|(name, _)| format!("acloud:platform/{name}@1.0.0"))
+        .collect()
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {

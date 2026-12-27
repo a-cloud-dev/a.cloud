@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{AdminSettingChoiceView, AdminSettingKind, AdminSettingView};
-use acloud_platform::{MAX_SETTING_TEXT, SettingValue};
+use acloud_apps::settings::{MAX_SETTING_TEXT, SettingValue};
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::localized;
 use acloud_plugins::manifest::ConfigFieldSpec;

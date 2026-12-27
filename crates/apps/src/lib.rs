@@ -23,6 +23,7 @@ mod resolve;
 mod schema;
 mod served_table;
 mod serving;
+pub mod settings;
 mod staging_checks;
 mod subscriptions;
 mod switch;
