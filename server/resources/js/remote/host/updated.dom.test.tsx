@@ -18,10 +18,12 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+let label = 'Words'
+
 function Note() {
   const [text, setText] = useState('')
   const [kept, setKept] = useState('')
-  return createElement(Page, { title: 'Note' }, createElement(TextField, { label: 'Words', multiline: true, value: text, onChange: setText, onCommit: setKept }), createElement(Text, { children: `Kept: ${kept}` }))
+  return createElement(Page, { title: 'Note' }, createElement(TextField, { label, multiline: true, value: text, onChange: setText, onCommit: setKept }), createElement(Text, { children: `Kept: ${kept}` }))
 }
 
 function Sheet() {
@@ -58,6 +60,7 @@ const load: Load = async () => (listener) => {
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
   sessionFor(newer).destroy()
+  label = 'Words'
   document.body.replaceChildren()
 })
 
@@ -203,4 +206,29 @@ test.each(['number', 'date', 'email'])('an update waits while somebody writes in
   input.dispatchEvent(new Event('input', { bubbles: true }))
 
   expect(holdsWork(sessionFor(older))).toBe(true)
+})
+
+const developed = (at: number): PluginRef => ({ ...older, digest: `edition${at}`, development: `1.0.0-dev.${at}` })
+
+async function developing() {
+  const { show } = await opened('note')
+  const develop = async (at: number) => {
+    const started = sessionFor(developed(at), load)
+    await show(developed(at))
+    for (const _ of [1, 2, 3, 4]) await wait(60)
+    return started
+  }
+  await develop(1)
+  await type('half a sentence')
+  await wait(400)
+  expect(field()?.value).toBe('half a sentence')
+  return develop
+}
+
+test('an edition is started once, also when half a sentence leaves with the old page', async () => {
+  const develop = await developing()
+
+  const started = await develop(2)
+
+  expect(sessionFor(developed(2))).toBe(started)
 })
