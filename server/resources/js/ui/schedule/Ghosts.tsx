@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '../cn'
+import { ENTRY_FILL } from '../theme/entryFill'
 import type { Signal } from '../theme/signal'
 import { LANE_HEIGHT } from './AllDayRow'
-import { SignalBar } from './chip'
 import { useScheduleText } from './context'
 import { allDaySpan, minuteLabel, previewSegments } from './geometry'
 import { intervalOfSpan, type Item } from './items'
@@ -19,7 +19,7 @@ type Common = {
   draft: ScheduleDraft | null
 }
 
-const ghostClass = 'pointer-events-none absolute z-5 box-border overflow-hidden rounded-sm border border-primary bg-background pr-1.5 pl-2.5 pt-0.5 text-xs leading-4 shadow-md'
+const ghostClass = 'pointer-events-none absolute z-5 box-border overflow-hidden rounded-sm px-1.5 pt-0.5 text-xs leading-4 shadow-md'
 
 function useGhost({ store, items, newColor, draft }: Common): { interval: Interval | null; title: string; color: Signal; copy: boolean } {
   const { zone } = useScheduleText()
@@ -46,13 +46,12 @@ export function TimedGhosts(props: Common & { hourHeight: number; suggestion: Sc
     <>
       {ghost.interval && !ghost.interval.allDay
         ? previewSegments(ghost.interval, days).map((segment) => (
-            <div key={segment.dayIndex} className={ghostClass} style={style(segment)} aria-hidden="true">
-              <SignalBar signal={ghost.color} />
+            <div key={segment.dayIndex} data-draft className={cn(ghostClass, ENTRY_FILL[ghost.color])} style={style(segment)} aria-hidden="true">
               <span className="block truncate font-medium">
                 {ghost.title}
                 {ghost.copy ? ' +' : ''}
               </span>
-              <span className="block truncate text-muted-foreground">{`${fmt.timeIn(minuteLabel(segment.startMinute), 'UTC')} – ${fmt.timeIn(minuteLabel(segment.endMinute), 'UTC')}`}</span>
+              <span className="block truncate">{`${fmt.timeIn(minuteLabel(segment.startMinute), 'UTC')} – ${fmt.timeIn(minuteLabel(segment.endMinute), 'UTC')}`}</span>
             </div>
           ))
         : null}
@@ -74,8 +73,7 @@ export function AllDayGhosts(props: Common) {
   if (!span) return null
   const count = props.days.length
   return (
-    <div className={cn(ghostClass, 'pt-0 leading-5')} style={{ top: 4, left: `calc(${(span.from / count) * 100}% + 2px)`, width: `calc(${((span.to - span.from + 1) / count) * 100}% - 4px)`, height: LANE_HEIGHT - 4 }} aria-hidden="true">
-      <SignalBar signal={ghost.color} />
+    <div data-draft className={cn(ghostClass, ENTRY_FILL[ghost.color], 'pt-0 leading-5')} style={{ top: 4, left: `calc(${(span.from / count) * 100}% + 2px)`, width: `calc(${((span.to - span.from + 1) / count) * 100}% - 4px)`, height: LANE_HEIGHT - 4 }} aria-hidden="true">
       <span className="block truncate font-medium">{ghost.title}</span>
     </div>
   )

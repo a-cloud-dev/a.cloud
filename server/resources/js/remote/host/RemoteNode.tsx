@@ -33,7 +33,8 @@ import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart } from './header.tsx'
 import { ColumnSection, ListColumnPart } from './listColumn.tsx'
-import { IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
+import { NavItemPart } from './navItem.tsx'
+import { IconButtonPart, NavActionPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { sends } from './part.ts'
 import type { Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
@@ -257,6 +258,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Chart':
     case 'Calendar':
     case 'Graph':
+    case 'MonthPicker':
     case 'Timeline':
       return (
         <RemoteDrawing session={session} node={node}>

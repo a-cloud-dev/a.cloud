@@ -5,7 +5,8 @@ import { RowButton } from '../kit/RowButton'
 import type { BarSegment } from './bars'
 import { useScheduleText } from './context'
 import { gutterColumns } from './geometry'
-import { chipClass, SignalBar } from './chip'
+import { spokenTitle } from './items'
+import { AlsoBars, CheckMark, chipClass } from './chip'
 
 export const LANE_HEIGHT = 24
 const COLLAPSED_LANES = 3
@@ -47,15 +48,18 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
                     key={key}
                     role="button"
                     tabIndex={tabbableId === key ? 0 : -1}
-                    className={cn(chipClass(entry, selectedId === key), 'h-5 overflow-visible pr-1.5 pl-2.5 text-xs leading-5 font-medium after:absolute after:inset-x-0 after:-inset-y-0.5', bar.continuesBefore && 'rounded-l-none *:rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
+                    className={cn(chipClass(bar.item, selectedId === key), 'h-5 overflow-visible px-1.5 text-xs leading-5 font-medium after:absolute after:inset-x-0 after:-inset-y-0.5', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                     style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
                     data-occ={key}
                     data-focus={key}
-                    aria-label={`${title}, ${t('plugin.calendar.allDay')}`}
+                    aria-label={`${spokenTitle(entry, t)}, ${t('plugin.calendar.allDay')}`}
                     title={title}
                   >
-                    <SignalBar signal={entry.color} />
-                    <span className="block truncate">{title}</span>
+                    <span className="block truncate">
+                      {entry.check ? <CheckMark check={entry.check} /> : null}
+                      {title}
+                    </span>
+                    <AlsoBars signals={entry.also} />
                   </div>
                 )
               })}

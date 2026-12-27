@@ -1,7 +1,7 @@
 export type PackItem = { id: string; start: number; end: number }
-export type Placement = { id: string; left: number; width: number }
-export type Gathered = { ids: string[]; start: number; end: number; left: number; width: number }
-export type Packed = { placements: Placement[]; gathered: Gathered[] }
+type Placement = { id: string; left: number; width: number }
+type Gathered = { ids: string[]; start: number; end: number; left: number; width: number }
+type Packed = { placements: Placement[]; gathered: Gathered[] }
 export type Room = { minLength: number; titleLength: number; capacity: number }
 
 type Placed = { item: PackItem; end: number; column: number }

@@ -2698,6 +2698,59 @@ route = "/apps/{plugin}"
 control = "Calendar"
 
 [[feature]]
+id = "plugins.pages.calendar.looks"
+area = "plugins"
+title = "An entry shows whether it is firm, over, open or tentative, in readable colours, and a tick on it is told to the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/theme/contrast.test.ts::%s is readable in both themes, also when it is over",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry is told and opens nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.card"
+area = "plugins"
+title = "The card of an entry stands beside it on the side with more room and never covers it, on a phone it comes from below"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/cardSpot.test.ts::never over the entry nor over what stands beside the calendar while there is room",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::has it beside the draft without a press, and it goes with the draft",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.month"
+area = "plugins"
+title = "A small month in the side bar of an app to go to a day"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/navItem.dom.test.tsx::a small month stands in the side bar and tells the day pressed"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MonthPicker"
+
+[[feature]]
+id = "plugins.pages.nav.tick"
+area = "plugins"
+title = "An entry of the side bar of an app with a coloured tick and a menu of its own"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::an entry with a colour is a tick that changes at once and is told",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::its menu is named after it and tells what was chosen",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
 id = "plugins.element-fails"
 area = "plugins"
 title = "An element of an app that cannot be drawn says so in its place, and the rest of the page stays usable"

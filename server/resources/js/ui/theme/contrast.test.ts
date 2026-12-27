@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { AVATAR_BG, AVATAR_SHADE, AVATAR_SIGNALS, SIGNAL_DARK, SIGNAL_LIGHT } from './signal'
+import { ENTRY_FILL, ENTRY_PAST } from './entryFill'
+import { AVATAR_BG, AVATAR_SHADE, AVATAR_SIGNALS, SIGNAL_DARK, SIGNAL_LIGHT, type Signal } from './signal'
 
 const TEXT = 4.5
 
@@ -55,5 +56,22 @@ describe('initials on an avatar', () => {
     const shaded = channels(SIGNAL_LIGHT[signal]).map((part) => part * (1 - shade))
     expect(ratio(shaded, channels('#ffffff'))).toBeGreaterThanOrEqual(TEXT)
     expect(ratio(channels(SIGNAL_DARK[signal]), channels(block('.dark,').get('background') ?? ''))).toBeGreaterThanOrEqual(TEXT)
+  })
+})
+
+const SIGNALS: readonly Signal[] = ['gray', 'amber', 'indigo', 'green', 'blue', 'red', 'violet', 'orange', 'teal', 'pink']
+const shareOf = (classes: string, name: string) => Number(new RegExp(`${name}_(\\d+)%`).exec(classes)?.[1] ?? 0) / 100
+const mixed = (colour: readonly number[], into: readonly number[], share: number) => colour.map((part, at) => part * (1 - share) + (into[at] ?? 0) * share)
+
+describe('text on an entry of a calendar', () => {
+  test.each(SIGNALS)('%s is readable in both themes, also when it is over', (signal) => {
+    const [light, dark] = [block(':root'), block('.dark,')].map((tokens) => ({ text: channels(tokens.get('foreground') ?? ''), ground: channels(tokens.get('background') ?? '') }))
+    if (!light || !dark) throw new Error('no themes')
+    const fill = ENTRY_FILL[signal]
+    const past = shareOf(ENTRY_PAST[signal], '--background\\)')
+    expect(ratio(fill.includes('text-white') ? [1, 1, 1] : light.text, mixed(channels(SIGNAL_LIGHT[signal]), [0, 0, 0], shareOf(fill, 'black')))).toBeGreaterThanOrEqual(TEXT)
+    expect(ratio(dark.ground, channels(SIGNAL_DARK[signal]))).toBeGreaterThanOrEqual(TEXT)
+    expect(ratio(light.text, mixed(channels(SIGNAL_LIGHT[signal]), light.ground, past))).toBeGreaterThanOrEqual(TEXT)
+    expect(ratio(dark.text, mixed(channels(SIGNAL_DARK[signal]), dark.ground, past))).toBeGreaterThanOrEqual(TEXT)
   })
 })

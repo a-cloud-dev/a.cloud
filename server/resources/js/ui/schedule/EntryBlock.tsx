@@ -3,11 +3,11 @@ import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { SIGNAL_BG } from '../theme/signal'
 import { useScheduleText } from './context'
-import { sameEntry } from './items'
+import { sameEntry, spokenTitle } from './items'
 import type { MachineStore } from './machineStore'
 import type { Block } from './dayLayout'
 import { MIN_BLOCK_PX } from './geometry'
-import { chipClass, SignalBar } from './chip'
+import { AlsoBars, CheckMark, chipClass } from './chip'
 
 type Props = {
   block: Block
@@ -19,7 +19,7 @@ type Props = {
 }
 
 function sameBlock(a: Block, b: Block): boolean {
-  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.left === b.left && a.width === b.width && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && sameEntry(a.item.entry, b.item.entry)
+  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.left === b.left && a.width === b.width && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && a.isTitleOnly === b.isTitleOnly && a.item.isPast === b.item.isPast && sameEntry(a.item.entry, b.item.entry)
 }
 
 function sameProps(a: Props, b: Props): boolean {
@@ -42,7 +42,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
   const top = (block.startMinute / 60) * hourHeight
   const height = Math.max(MIN_BLOCK_PX, ((block.endMinute - block.startMinute) / 60) * hourHeight - 1)
   const compact = height < 36
-  const roomy = height >= 52
+  const roomy = height >= 52 && !block.isTitleOnly
   const lines = Math.max(1, Math.floor((height - 20) / 15))
   const narrow = columnPx < 80
   const style = {
@@ -52,7 +52,9 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
     width: `calc(${block.width * 100}% - 3px)`,
   }
   const title = entry.title || t('plugin.calendar.untitled')
-  const range = `${fmt.time(item.startMs)} – ${fmt.time(item.endMs)}`
+  const range = fmt.timeRange(item.startMs, item.endMs)
+  const line = { lineHeight: `${height}px` }
+  const canResize = entry.editable && entry.check === undefined
   const bufferBefore = ((entry.bufferMinutes ?? 0) / 60) * hourHeight
   return (
     <Fragment>
@@ -62,24 +64,25 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
       <div
         role="button"
         tabIndex={tabbable ? 0 : -1}
-        className={cn(chipClass(entry, selected, dragging), 'group/ev touch-pan-y pr-1.5 pl-2.5 text-xs leading-4', compact ? 'flex items-center gap-1 py-0' : 'pt-0.5', narrow && 'pr-0.5 pl-2')}
+        className={cn(chipClass(item, selected, dragging), 'group/ev touch-pan-y px-1.5 text-xs leading-4', compact ? 'flex flex-wrap content-start gap-x-1 py-0' : 'pt-0.5', narrow && 'px-1')}
         style={style}
         data-occ={item.key}
         data-focus={item.key}
-        aria-label={`${title}, ${range}${entry.detail ? `, ${entry.detail}` : ''}`}
+        aria-label={`${spokenTitle(entry, t)}, ${range}${entry.detail ? `, ${entry.detail}` : ''}`}
         aria-pressed={selected}
         title={`${title}\n${range}`}
       >
-        <SignalBar signal={entry.color} />
-        {entry.editable && !block.continuesBefore ? <div className="absolute inset-x-0 top-0 z-1 h-1.5 cursor-ns-resize" data-handle="start" /> : null}
-        <span className={cn('block truncate font-medium', roomy && 'whitespace-normal', compact && 'flex-none')} style={roomy ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines } : undefined}>
+        {canResize && !block.continuesBefore ? <div className="absolute inset-x-0 top-0 z-1 h-1.5 cursor-ns-resize" data-handle="start" /> : null}
+        <span className={cn('block truncate font-medium', roomy && 'whitespace-normal', compact && 'max-w-full')} style={compact ? line : roomy ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines } : undefined}>
+          {entry.check ? <CheckMark check={entry.check} /> : null}
           {title}
         </span>
-        {narrow ? null : <span className={cn('block truncate text-muted-foreground', compact && 'min-w-0 flex-1')}>{compact ? fmt.time(item.startMs) : range}</span>}
-        {roomy && !narrow && entry.detail ? <span className="block truncate text-muted-foreground">{entry.detail}</span> : null}
-        {entry.editable && !block.continuesAfter ? (
+        {narrow || block.isTitleOnly ? null : <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{compact ? fmt.time(item.startMs) : range}</span>}
+        {roomy && !narrow && entry.detail ? <span className="block truncate">{entry.detail}</span> : null}
+        <AlsoBars signals={entry.also} />
+        {canResize && !block.continuesAfter ? (
           <div className="absolute inset-x-0 bottom-0 z-1 h-1.5 cursor-ns-resize" data-handle="end">
-            <span className="absolute bottom-0.5 left-1/2 hidden h-0.5 w-4 -translate-x-1/2 rounded-sm bg-subtle group-hover/ev:block" />
+            <span className="absolute bottom-0.5 left-1/2 hidden h-0.5 w-4 -translate-x-1/2 rounded-sm bg-current opacity-60 group-hover/ev:block" />
           </div>
         ) : null}
       </div>

@@ -31,7 +31,7 @@ type Props = {
   empty?: ReactNode
 }
 
-function CheckRow({ entry }: { entry: SideEntry }) {
+function CheckRow({ entry }: { entry: Pick<SideEntry, 'label' | 'icon' | 'count' | 'check'> }) {
   return (
     <label data-slot="nav-item" className={cn(navItemClass, 'cursor-pointer')}>
       <CheckboxBase checked={entry.check?.checked} onCheckedChange={(next) => entry.check?.onChange(next === true)} aria-label={entry.label} />
@@ -39,6 +39,17 @@ function CheckRow({ entry }: { entry: SideEntry }) {
       <span className="flex-1 truncate">{entry.label}</span>
       {entry.count ? <span className="text-xs text-subtle tabular-nums">{entry.count}</span> : null}
     </label>
+  )
+}
+
+type TickProps = Pick<SideEntry, 'label' | 'icon' | 'count'> & { check: NonNullable<SideEntry['check']>; trailing?: ReactNode }
+
+export function TickItem({ trailing: after, ...entry }: TickProps) {
+  return (
+    <div className="group/nav relative">
+      <CheckRow entry={entry} />
+      {after ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-focus-within/nav:opacity-100 md:group-hover/nav:opacity-100">{after}</div> : null}
+    </div>
   )
 }
 
@@ -50,12 +61,7 @@ function trailing(entry: SideEntry): ReactNode {
 function Line({ entry }: { entry: SideEntry }) {
   if (entry.editor) return <div className="flex py-0.5">{entry.editor}</div>
   if (entry.check) {
-    return (
-      <div className="group/nav relative">
-        <CheckRow entry={entry} />
-        {entry.menu ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-focus-within/nav:opacity-100 md:group-hover/nav:opacity-100">{trailing(entry)}</div> : null}
-      </div>
-    )
+    return <TickItem label={entry.label} icon={entry.icon} count={entry.count} check={entry.check} trailing={trailing(entry)} />
   }
   return <NavItem href={entry.href ?? '#'} icon={entry.icon} label={entry.label} active={entry.active ?? false} count={entry.count} trailing={trailing(entry)} prefetch={false} />
 }

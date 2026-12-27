@@ -3,16 +3,14 @@ import { Popover } from '../Popover'
 import { cn } from '../cn'
 import { Dot } from '../kit/Dot'
 import { RowButton } from '../kit/RowButton'
-import { besideEntry } from './beside'
 import { useScheduleText } from './context'
 import { compareItems, type Item } from './items'
-import type { ScheduleAnchor } from './types'
 
 export type MoreAsked = { day: number; items: readonly Item[]; target: HTMLElement }
 
 type Props = {
   asked: MoreAsked | null
-  onOpen: (key: string, at: ScheduleAnchor) => void
+  onOpen: (key: string) => void
   onGotoDay: (day: number) => void
   onClose: () => void
 }
@@ -32,14 +30,14 @@ export function MorePopover({ asked, onOpen, onGotoDay, onClose }: Props) {
         {fmt.dayLong(day)}
       </RowButton>
       <ul aria-label={t('plugin.calendar.list')}>
-        {[...items].sort(compareItems).map(({ key, entry, allDay, startMs }) => {
+        {[...items].sort(compareItems).map(({ key, entry, allDay, startMs, isPast }) => {
           const title = entry.title || t('plugin.calendar.untitled')
           return (
             <li key={key}>
-              <RowButton title={title} onClick={() => leave(() => onOpen(key, besideEntry(key, { x: target.getBoundingClientRect().right, y: target.getBoundingClientRect().top })))}>
+              <RowButton title={title} onClick={() => leave(() => onOpen(key))}>
                 <Dot signal={entry.color} />
-                <span className="flex-none text-muted-foreground">{allDay ? t('plugin.calendar.allDay') : fmt.time(startMs)}</span>
-                <span className={cn('min-w-0 truncate font-medium', entry.declined && 'text-muted-foreground line-through')}>{title}</span>
+                <span className="flex-none text-muted-foreground">{allDay ? t('plugin.calendar.allDay') : fmt.timeTight(startMs)}</span>
+                <span className={cn('min-w-0 truncate font-medium', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{title}</span>
               </RowButton>
             </li>
           )

@@ -1,11 +1,10 @@
-import { use, useState } from 'react'
+import { use, useRef, useState, useSyncExternalStore } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
-import { focusEntry, withRoom } from '@/ui/schedule/beside'
-import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/shadcn/utils'
 import { later } from '@/ui/timers'
-import { ScheduleGrid, type ScheduleAnchor, type ScheduleEntry, type ScheduleSpan } from '@/ui/ScheduleGrid'
+import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan, type ScheduleWorkHours } from '@/ui/ScheduleGrid'
+import { CalendarCard } from './calendarCard.tsx'
 import { useDraft } from './draft.ts'
 import { Filled } from './named.ts'
 import { sends, useMoved, type PartProps } from './part.ts'
@@ -23,7 +22,20 @@ const entryOf = (entry: Entry, changes: boolean): ScheduleEntry => ({
   editable: changes && (entry.editable ?? true),
   declined: entry.declined,
   detail: entry.detail,
+  also: entry.also,
+  check: entry.check,
 })
+
+type Hours = NonNullable<PropsOf<'Calendar'>['workHours']>
+
+function hoursOf(given: Hours): ScheduleWorkHours {
+  const all = Array.isArray(given) ? given : [given]
+  return Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, all.filter(({ weekdays }) => weekdays.includes(weekday)).map(({ from, to }) => [from, to] as const)]))
+}
+
+type Opened = { entry: string } | { span: ScheduleSpan; sent: number }
+
+const entryIn = (area: HTMLElement | null, key: string) => area?.querySelector<HTMLElement>(`[data-occ="${CSS.escape(key)}"]`)
 
 export default function RemoteCalendar({ session, node, children: card = [] }: PartProps<'Calendar'>) {
   const { id, props, events } = node
@@ -32,16 +44,25 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   const listens = (name: string) => events.includes(name)
   const [asked, ask] = useDraft(session, id, props.date, listens('date'), 'date')
   const [stepped, setStepped] = useState<string | null>(null)
-  const [opened, setOpened] = useState<{ at: ScheduleAnchor; entry?: string } | null>(null)
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const [isAway, setAway] = useState(false)
+  const area = useRef<HTMLElement>(null)
+  const ack = useSyncExternalStore(session.subscribe, () => session.state().ack)
   const date = listens('date') ? asked : (stepped ?? props.date)
-  const showAt = (at: ScheduleAnchor, entry?: string) => later(() => setOpened({ at: withRoom(at), entry }), 0)
+  if (isAway && card.length === 0) setAway(false)
+  const show = (next: Opened) => {
+    setAway(false)
+    setOpened(next)
+  }
+  const [selected, select] = useDraft(session, id, props.selected ?? null, listens('select'), 'select')
+  const subject = props.draft ? null : opened && 'entry' in opened ? opened.entry : (selected ?? null)
   const putAway = () => {
-    const back = opened?.entry
-    if (back) later(() => focusEntry(back), 0)
+    if (subject !== null) later(() => entryIn(area.current, subject)?.focus(), 0)
+    setAway(true)
     setOpened(null)
     on('close')?.()
   }
-  const [selected, select] = useDraft(session, id, props.selected ?? null, listens('select'), 'select')
+  const drawn = opened && 'span' in opened && (opened.sent > ack || card.length > 0) ? { ...opened.span, title: '', color: props.newSignal ?? 'blue' } : null
   const [entries, move] = useMoved<typeof node, Entry>(session, node, {
     items: (held) => held.props.entries,
     order: (entry) => [entry.id, entry.start, entry.end],
@@ -52,7 +73,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
   })
 
   return (
-    <section data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', filled ? 'min-h-0 flex-1' : 'h-[max(24rem,calc(100dvh-14rem))]')}>
+    <section ref={area} data-slot="calendar" aria-label={props.label} className={cn('flex min-w-0 flex-col', filled ? 'min-h-0 flex-1' : 'h-[max(24rem,calc(100dvh-14rem))]')}>
       <ScheduleGrid
         view={props.view}
         date={date}
@@ -60,40 +81,42 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
         secondTimeZone={props.secondTimeZone}
         selectedKey={selected}
-        draft={props.draft ? { ...spanOf(props.draft), title: props.draft.title, color: props.draft.signal ?? 'blue' } : null}
+        draft={props.draft ? { ...spanOf(props.draft), title: props.draft.title, color: props.draft.signal ?? 'blue' } : drawn}
         suggestion={props.suggestion ? spanOf(props.suggestion) : null}
         newColor={props.newSignal}
         lanes={props.lanes?.map((lane) => ({ key: lane.id, name: lane.name, color: lane.signal ?? 'gray', open: lane.open ?? [], busy: lane.busy.map((busy) => ({ start: busy.start, end: busy.end, tentative: busy.tentative ?? false })) }))}
         weekStart={props.weekStart}
         hiddenWeekdays={props.hiddenWeekdays}
-        workHours={props.workHours ? { startMinute: props.workHours.from, endMinute: props.workHours.to, weekdays: props.workHours.weekdays } : undefined}
+        workHours={props.workHours ? hoursOf(props.workHours) : undefined}
         weekNumbers={props.weekNumbers}
+        dayCount={props.days}
+        phoneDays={props.phoneDays}
+        pager={props.pager}
+        clock={props.clock}
         onSelect={select}
         onOpen={
           listens('open')
-            ? (entry, at) => {
-                showAt(at, entry)
+            ? (entry) => {
+                show({ entry })
                 session.emit(id, 'open', entry)
               }
             : undefined
         }
         onCreate={
           listens('create')
-            ? (span, at) => {
-                showAt(at)
-                session.emit(id, 'create', span)
-              }
+            ? (span) => show({ span, sent: session.emit(id, 'create', span) })
             : undefined
         }
         onChange={listens('change') ? (entry, span, change) => move({ id: entry, ...span, ...change }, 'change') : undefined}
+        onCheck={on('check', (entry: string) => entry)}
         onDelete={on('delete', (entry: string) => entry)}
         onDate={listens('date') ? ask : setStepped}
         onOpenDay={on('day', (day: string) => day)}
       />
-      {card.length > 0 ? (
-        <Popover target={opened?.at ?? null} side={opened?.at.side} label={props.label} size="panel" padding="roomy" onOpenChange={(open) => (open ? undefined : putAway())}>
+      {card.length > 0 && !isAway && (props.draft || opened || selected) ? (
+        <CalendarCard label={props.label} area={area} subject={subject} onAway={putAway}>
           {card}
-        </Popover>
+        </CalendarCard>
       ) : null}
     </section>
   )

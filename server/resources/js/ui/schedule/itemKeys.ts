@@ -33,9 +33,7 @@ export function itemKeyHandler({ items, zone, keys, onSelect, onOpen, onChange, 
     const arrow = event.key.startsWith('Arrow')
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      const element = event.target instanceof Element ? (event.target.closest('[data-occ]') ?? event.target) : event.currentTarget
-      const box = element.getBoundingClientRect()
-      onOpen?.(key, { x: box.left + 40, y: box.top + 20 })
+      onOpen?.(key)
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && entry.editable) {
       event.preventDefault()
       onDelete?.(key)

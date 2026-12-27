@@ -1,18 +1,39 @@
+import { CheckIcon } from 'lucide-react'
 import { cn } from '../cn'
+import { ENTRY_FILL, ENTRY_HATCH, ENTRY_LINE, ENTRY_PAST } from '../theme/entryFill'
 import { SIGNAL_BG, type Signal } from '../theme/signal'
-import type { ScheduleEntry } from './types'
+import type { Item } from './items'
 
-export function chipClass(entry: ScheduleEntry, selected: boolean, dragging = false): string {
+export function lookOf({ entry, isPast }: Pick<Item, 'entry' | 'isPast'>): string {
+  const line = ENTRY_LINE[entry.color]
+  if (entry.declined) return cn(line, 'text-muted-foreground line-through')
+  if (entry.state === 'unanswered' || entry.state === 'free') return cn(line, isPast && 'text-muted-foreground')
+  if (entry.state === 'tentative') return cn(line, ENTRY_HATCH[entry.color])
+  return isPast ? ENTRY_PAST[entry.color] : ENTRY_FILL[entry.color]
+}
+
+export function chipClass(item: Item, selected: boolean, dragging = false): string {
   return cn(
-    'absolute box-border cursor-pointer overflow-hidden rounded-sm bg-muted text-foreground outline-none hover:z-9 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60',
-    entry.state === 'free' && 'border border-border bg-background',
-    entry.state === 'tentative' && 'border border-dashed border-input bg-background',
-    entry.declined && 'text-muted-foreground line-through opacity-60',
-    selected && 'z-3 ring-2 ring-primary',
+    'absolute box-border cursor-pointer overflow-hidden rounded-sm ring-1 ring-background outline-none hover:brightness-95 focus-visible:z-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
+    lookOf(item),
+    selected && 'z-3 shadow-md ring-2 ring-primary ring-offset-1 ring-offset-background',
     dragging && 'opacity-40',
   )
 }
 
-export function SignalBar({ signal }: { signal: Signal }) {
-  return <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1 rounded-l-sm', SIGNAL_BG[signal])} />
+export function AlsoBars({ signals }: { signals: readonly Signal[] | undefined }) {
+  if (!signals || signals.length === 0) return null
+  return (
+    <span aria-hidden="true" data-slot="also" className="absolute inset-y-0 right-0 flex w-1 flex-col gap-px bg-background">
+      {signals.map((signal) => <span key={signal} className={cn('flex-1', SIGNAL_BG[signal])} />)}
+    </span>
+  )
+}
+
+export function CheckMark({ check, className }: { check: 'open' | 'done'; className?: string }) {
+  return (
+    <span data-check={check} aria-hidden="true" className={cn('relative mr-1 inline-flex size-3 flex-none cursor-pointer items-center justify-center rounded-full border border-current align-middle after:absolute after:-inset-1.5 hover:bg-current/20', className)}>
+      {check === 'done' ? <CheckIcon className="size-2" strokeWidth={4} /> : null}
+    </span>
+  )
 }

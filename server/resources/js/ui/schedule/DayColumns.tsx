@@ -57,25 +57,19 @@ export const DayColumns = memo(function DayColumns(props: Props) {
     <>
       {layouts.map((layout, index) => {
         const day = layout.day
-        const weekday = isoWeekday(day)
-        const weekend = !workHours.weekdays.includes(weekday)
+        const open = workHours[isoWeekday(day)] ?? []
         const shape = dayShape(zone, day)
         const cellStyle = { left: `${(index / count) * 100}%`, width: `${100 / count}%` }
         return (
           <div
             key={day}
             role="gridcell"
-            className={cn('absolute inset-y-0 border-l border-border outline-none', weekend && 'bg-sidebar')}
+            className="absolute inset-y-0 border-l border-border bg-sidebar outline-none"
             style={cellStyle}
             data-day={day}
             aria-label={t('plugin.calendar.cell', { day: fmt.dayLong(day), count: String(layout.blocks.length) })}
           >
-            {weekend ? null : (
-              <>
-                <div className="pointer-events-none absolute inset-x-0 bg-sidebar" style={{ top: 0, height: px(workHours.startMinute) }} />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-sidebar" style={{ top: px(workHours.endMinute) }} />
-              </>
-            )}
+            {open.map(([from, to]) => <div key={from} data-slot="work-hours" className="pointer-events-none absolute inset-x-0 bg-background" style={{ top: px(from), height: px(to - from) }} />)}
             {shape.irregular ? (
               <div
                 className={cn('pointer-events-none absolute inset-x-0 border-y border-dashed border-input', shape.irregular.kind === 'fold' ? 'bg-selected' : 'bg-accent')}
@@ -118,6 +112,7 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                   className="absolute box-border min-h-0 justify-center overflow-hidden bg-muted px-0 text-xs font-medium text-muted-foreground ring-1 ring-background"
                   style={{ top: px(rest.startMinute), height: Math.max(MIN_BLOCK_PX, px(rest.endMinute - rest.startMinute) - 1), left: `${rest.left * 100}%`, width: `calc(${rest.width * 100}% - 3px)` }}
                   aria-haspopup="dialog"
+                  data-rest={JSON.stringify(rest.items.map(({ key }) => key))}
                   aria-label={t('plugin.calendar.more', { n: String(rest.items.length) })}
                   onClick={(event) => props.onMore({ day, items: rest.items, target: event.currentTarget })}
                 >

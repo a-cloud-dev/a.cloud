@@ -7,7 +7,7 @@ import type { Signal } from '../theme/signal'
 import { useScheduleText } from './context'
 import { byStart, type Item } from './items'
 import type { Emit } from './machine'
-import { isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from './time'
+import { isoWeekday, isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from './time'
 import { packBars } from './bars'
 import { dayShape } from './day'
 import { layoutDays } from './dayLayout'
@@ -18,7 +18,7 @@ import { useGridInteraction } from './gridInteraction'
 import { MorePopover, type MoreAsked } from './MorePopover'
 import { openingMinute } from './opening'
 import { clamp, gutterColumns, MINUTES_PER_DAY } from './geometry'
-import type { ScheduleAnchor, ScheduleDraft, ScheduleLane, ScheduleSpan, ScheduleWorkHours } from './types'
+import type { ScheduleDraft, ScheduleLane, ScheduleSpan, ScheduleWorkHours } from './types'
 
 type Props = {
   days: readonly number[]
@@ -37,9 +37,9 @@ type Props = {
   showWeek: boolean
   canCreate: boolean
   canChange: boolean
-  onEmit: (emit: Emit, at: ScheduleAnchor) => void
+  onEmit: (emit: Emit) => void
   onGotoDay: (day: number) => void
-  onOpen: (key: string, at: ScheduleAnchor) => void
+  onOpen: (key: string) => void
   onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
   rootRef: RefObject<HTMLDivElement | null>
 }
@@ -57,18 +57,6 @@ export function TimeGrid({ rootRef, ...props }: Props) {
   const [expanded, setExpanded] = useState(false)
   const [more, askMore] = useState<MoreAsked | null>(null)
   const daysSize = useElementSize(daysRef)
-  const anchorFor = (emit: Emit, at: ScheduleAnchor): ScheduleAnchor => {
-    const area = daysRef.current?.getBoundingClientRect()
-    const start = emit.kind === 'create' ? emit.interval.start : emit.kind === 'click-slot' ? emit.cell.minute : null
-    const allDay = emit.kind === 'create' ? emit.interval.allDay : emit.kind === 'click-slot' ? emit.cell.allDay : true
-    if (!area || start === null || allDay || days.length === 0) return at
-    const index = days.indexOf(Math.floor(start / 1440))
-    if (index < 0) return at
-    const width = area.width / days.length
-    const top = area.top + (((start % 1440) / 60) * hourHeight)
-    const y = Math.max(area.top, top - 20)
-    return index >= days.length / 2 ? { x: area.left + index * width - 8, y, side: 'left' } : { x: area.left + (index + 1) * width + 8, y, side: 'right' }
-  }
   const dayWidth = daysSize.width / Math.max(1, days.length)
   const titleLength = (TITLE_PX / hourHeight) * 60
   const layouts = layoutDays(items, zone, days, { minLength: titleLength, titleLength, capacity: dayWidth > 0 ? Math.floor(dayWidth / READABLE_PX) : Infinity })
@@ -91,7 +79,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
       const minuteOfDay = clamp(((clientY - area.top) / hourHeight) * 60, 0, MINUTES_PER_DAY - 0.001)
       return { minute: (days[index] ?? 0) * MINUTES_PER_DAY + (allDay ? 0 : minuteOfDay), allDay }
     },
-    onEmit: (emit, at) => props.onEmit(emit, anchorFor(emit, at)),
+    onEmit: props.onEmit,
   })
   const sorted = items.filter((item) => item.startDay <= (days[days.length - 1] ?? 0) && item.endDay > (days[0] ?? 0)).sort(byStart)
   const tabbableId = sorted.some((item) => item.key === props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
@@ -101,7 +89,7 @@ export function TimeGrid({ rootRef, ...props }: Props) {
   const firstDay = days[0] ?? 0
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }
   const scrollToOpening = useEffectEvent(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours) / 60) * hourHeight
+    if (scrollRef.current) scrollRef.current.scrollTop = (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours[isoWeekday(todayDay)] ?? []) / 60) * hourHeight
   })
   useEffect(() => scrollToOpening(), [props.scrollKey])
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)

@@ -5,7 +5,6 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
-import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { targetOf } from '@/ui/dom/outside'
 import { linkOf } from './linkOf.ts'
@@ -17,7 +16,6 @@ import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { useUnasked } from '@/remote/host/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/slot'
-import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page, PageWidth } from '@/ui/Page'
@@ -42,7 +40,6 @@ import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PanelInPlace = createContext(true)
 const PANEL = { default: 400, min: 320, max: 720 }
-const SQUARE_SIZE = 16
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
 const SCROLLS_ITSELF: ReadonlySet<TreeNode['type'] | undefined> = new Set(['Surface', 'Calendar'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
@@ -154,15 +151,6 @@ export function NavSectionPart({ session, node, children }: PartProps<'NavSectio
         </InStrip>,
         target,
       )
-}
-
-export function NavItemPart({ session, node }: PartProps<'NavItem'>) {
-  const { label, to, icon, colour, active, pressed } = node.props
-  const href = linkOf(session, to) ?? undefined
-  const press = sends(session, node)('press')
-  if (href === undefined && !press) return null
-  const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
-  return <NavItem href={href} onPress={press} pressed={pressed} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 
 export function NavActionPart({ session, node }: PartProps<'NavAction'>) {

@@ -18,7 +18,7 @@ const localMs = (date: string, hour = 0, minute = 0) => dayOfIso(date) * MS_DAY 
 
 function item(key: string, startMs: number, endMs: number, { zone = 'UTC', allDay = false }: { zone?: string; allDay?: boolean } = {}): Item {
   const text = (ms: number) => (allDay ? formatLocalDate(Math.floor(ms / MS_DAY)) : new Date(ms).toISOString())
-  const made = itemOf({ key, title: key, start: text(startMs), end: text(endMs), allDay, color: 'blue', state: 'firm', editable: true }, zone)
+  const made = itemOf({ key, title: key, start: text(startMs), end: text(endMs), allDay, color: 'blue', state: 'firm', editable: true }, zone, 0)
   if (!made) throw new Error('an invalid span')
   return made
 }
@@ -132,6 +132,12 @@ describe('days with daylight saving', () => {
     const layout = layoutDay([entry], 'Europe/Berlin', dayOfIso('2026-03-29'), room(40))
     expect(layout.blocks).toHaveLength(1)
     expect(layout.blocks[0]).toMatchObject({ startMinute: 90, endMinute: 210 })
+  })
+
+  test('an entry whose time would lie half under a later one shows its title alone', () => {
+    const at = (key: string, from: number, to: number) => item(key, localMs('2026-06-16', 0, from), localMs('2026-06-16', 0, to))
+    const { blocks } = layoutDay([at('long', 540, 720), at('soon', 570, 600), at('later', 660, 690)], 'UTC', dayOfIso('2026-06-16'), room(40))
+    expect(blocks.map(({ item, isTitleOnly }) => [item.key, isTitleOnly])).toEqual([['long', true], ['soon', false], ['later', false]])
   })
 
   test('an event across midnight is split into two continuing blocks', () => {

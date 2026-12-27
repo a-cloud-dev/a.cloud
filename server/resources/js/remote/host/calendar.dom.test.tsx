@@ -132,3 +132,49 @@ describe('a week on a phone', () => {
     expect(view.sent).toEqual([])
   })
 })
+
+describe('a page that draws the card itself', () => {
+  const page = (props: object, card: boolean): WireNode[] => [
+    [2, 'Calendar', { label: 'Tides', view: 'week', date: '2026-06-17', timeZone: 'UTC', entries, ...props }, ['create', 'close'], card ? [3] : []],
+    ...(card ? [[3, 'Empty', { title: 'New berth' }, [], []] satisfies WireNode] : []),
+  ]
+  const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)))
+  const dialog = () => document.querySelector('[role="dialog"]')
+
+  test('has it beside the draft without a press, and it goes with the draft', async () => {
+    const view = await draw(page({ draft: { title: 'New berth', start: '2026-06-18T10:00:00Z', end: '2026-06-18T11:00:00Z' } }, true))
+    await vi.waitFor(async () => {
+      await settled()
+      if (!view.container.querySelector('[data-draft]') || !dialog()) throw new Error('not drawn yet')
+    })
+    expect(dialog()?.textContent).toContain('New berth')
+
+    await press(dialog(), 'Escape')
+    expect(dialog()).toBeNull()
+    expect(view.sent).toEqual([['close', null]])
+  })
+
+  test('has it beside the entry it selected', async () => {
+    const view = await draw(page({ selected: 'a' }, true))
+    await vi.waitFor(async () => {
+      await settled()
+      if (!dialog()) throw new Error('not drawn yet')
+    })
+    await press(dialog(), 'Escape')
+    await settled()
+    expect(document.activeElement).toBe(entry(view.container))
+  })
+})
+
+test('a tick on an entry is told and opens nothing', async () => {
+  const view = await draw([[2, 'Calendar', { label: 'Tides', view: 'week', date: '2026-06-17', timeZone: 'UTC', entries: [{ ...entries[0], check: 'open' }] }, ['check', 'open'], []]])
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    if (!view.container.querySelector('[data-check]')) throw new Error('not drawn yet')
+  })
+  expect(entry(view.container)?.getAttribute('aria-label')).toContain('Task: Berth')
+
+  await click(view.container.querySelector('[data-check]'))
+
+  expect(view.sent).toEqual([['check', 'a']])
+})
