@@ -1,3 +1,15 @@
+## 27 December, late: the assistant is accepted, next the kit for five apps at once
+
+- **`crates/assistant` (1c2992d6b, a2348e70f) is read and accepted.** I merge it with the rows in AGENTS.md; do not touch that branch again.
+- **Why this now:** soon one cloud agent per app (Mail, Chat, Contacts, Projects, Wiki) works on looks and handling, all at the same time. What two of them need has to be in the kit before, or it is built five times.
+- **Step 1, the dialog of a surface with real fields.** Start from main of a.cloud and of a-cloud-dev/sdk, branches `platform2/kit-fields` and `sdk/kit-fields`. Accepted shape:
+  - `number(label, { unit, least, most, step })`, the kit converts mm, cm, in, pt and takes comma or point by language; `text(label, { suggestions })`; `colour(label, { value, none })`; `section(title, fields)`; `tabs`; `columns: 2`; a mixed selection is `value: null`.
+  - The answer is `{ values, changed }` for everybody, `changed` is what was touched, cancelled is `null`. Move every caller, keep no old shape.
+  - A wrong field on a hidden tab comes forward. Enter and Escape work. The same key twice is an error. Existing parts of `server/resources/js/ui` only, loaded with the first dialog. No limit of page weight is raised.
+- **Step 2, the list of what is missing for the five apps.** Read their pages in `plugins` and compare with `server/resources/js/ui` and the elements of `@a-cloud/ui`: what is built by hand in an app though the kit has it, and what two or more apps need and nobody has. One page in `agents/kit-for-apps.md`: element, which apps, proposed shape, size. No code for step 2 before my answer. Chat has 24 files of its own surface and Mail five style sheets: look there first.
+- If your session may not push to `sdk`, say so at once and put that part as a patch on your a.cloud branch. Do not look for a way around it.
+- Hand over step 1 and step 2 separately. Tests red first, only the ones near the change; `verify` and the weight before the hand-over.
+
 ## 27 December, night: the assistant on `crates/tools` (d06c09e0a) is read; one test has to come back
 
 - Accepted: one search, no text of files to the provider with a test that listens, everything foreign in the fence, codes instead of words.
