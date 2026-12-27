@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use acloud_core::Cloud;
 use acloud_core::testing::filing::Put;
 use acloud_files::Permissions;
@@ -8,7 +10,9 @@ use bytes::Bytes;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::component_http::clock::mute;
 use crate::component_http::fixtures::Fixture;
+use crate::component_http::part_client::WITHDRAWN;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
 
@@ -243,5 +247,36 @@ async fn only_pages_that_show_files_load_the_apps_that_open_them() {
     let page = format!("/apps/{PLUGIN}");
     for path in ["/home", "/account", page.as_str()] {
         assert!(!loads_openers(&world, path).await, "{path}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_hears_nothing_offers_an_app_without_the_right_to_files_no_longer_in_time() {
+    let (world, _shelf) = installed().await;
+    mute(&world.app).await;
+    let second = world.database.node(&[]).await;
+    let offered = async || {
+        let response = second
+            .get("/account/app-files")
+            .acting_as(&world.member)
+            .header("x-acloud-zone", "admin")
+            .await;
+        response.assert_ok();
+        let openers = response.assert_inertia().prop("openers").cloned();
+        openers.expect("openers")["apps"] != json!([])
+    };
+    assert!(offered().await);
+
+    let body = json!({
+        "plugin": PLUGIN, "capability": "acloud:platform/files", "granted": false,
+    });
+    let path = "/admin/plugins/components/grants";
+    let (status, body) = world.admin_send("PUT", path, body).await;
+    assert_eq!(status, 302, "{body}");
+
+    let since = Instant::now();
+    while offered().await {
+        assert!(since.elapsed() < WITHDRAWN, "{:?}", since.elapsed());
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }

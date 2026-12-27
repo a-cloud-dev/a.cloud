@@ -14,7 +14,6 @@ mod principal;
 mod reach;
 mod refusals;
 mod removed;
-pub mod require;
 pub mod resources;
 mod sentences;
 pub mod targets;
@@ -24,7 +23,7 @@ pub use apps::AppRights;
 pub use connections::{Connected, Connection, clear_connections, connect, disconnect};
 pub use error::{Error, Result};
 pub use grants::{Given, Grant, clear_grants, give, take_back};
-pub use live::{Actor, Entries, Hop, PROVIDER_OFF, Rights, Verdict, Who};
+pub use live::{Actor, Entries, FREE_INTERFACES, Hop, PROVIDER_OFF, Rights, Verdict, Who};
 pub use names::SERVICE_IDENTITY_CAPABILITY;
 pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
 pub use ports::{

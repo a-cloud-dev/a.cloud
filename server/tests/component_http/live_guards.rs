@@ -64,7 +64,7 @@ impl Wiki {
     async fn new(world: &World, plugin: &'static str, digest: String) -> Self {
         let cloud = world.app.resolve::<Cloud>().await;
         let wiki = Self {
-            resources: Resources::new(cloud.db.clone()),
+            resources: Resources::new(cloud.known_rights.clone()),
             plugin,
             digest,
             owner: world.admin.user.id,

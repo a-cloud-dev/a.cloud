@@ -19,7 +19,7 @@ use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as Capa
 
 pub use access::FileAccess;
 pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
-pub use openers::{DefaultFor, FileOpeners, LiveOpener, OpenDefault};
+pub use openers::{DefaultFor, FileOpeners, OpenDefault};
 pub use preview::PreviewPainter;
 pub use write::Keep;
 

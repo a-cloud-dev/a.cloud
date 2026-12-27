@@ -1460,6 +1460,12 @@ tests = [
   "server/tests/component_http/admin.rs::the_page_lists_versions_sources_and_requests_by_their_raw_names",
   "server/tests/component_http/admin.rs::the_review_names_missing_bindings_before_anything_changes",
   "server/tests/component_http/admin.rs::grants_are_stored_listed_and_revoked_only_for_declared_capabilities",
+  "crates/core/tests/component_activation/platform_rights.rs::a_right_taken_away_is_refused_as_soon_as_the_change_returned",
+  "crates/core/tests/component_activation/platform_rights.rs::a_server_that_hears_nothing_refuses_a_right_taken_away_in_time",
+  "crates/core/tests/component_activation/platform_rights.rs::without_a_database_no_right_is_answered_from_what_was_last_known",
+  "crates/core/tests/component_activation/shared_load.rs::whoever_asks_after_a_withdrawal_gets_no_load_that_began_before_it",
+  "crates/platform/tests/suite/between_leased.rs::a_server_that_hears_nothing_stops_the_next_call_of_a_request_in_time",
+  "crates/platform/tests/suite/store_names.rs::a_server_that_hears_nothing_closes_a_store_in_time",
   "server/tests/component_http/admin.rs::history_keeps_earlier_generations_and_a_refusal_says_why",
   "server/tests/component_http/admin.rs::distrusting_a_source_is_shown_and_takes_effect",
   "server/tests/component_http/admin.rs::only_administrators_reach_the_page_and_every_action",
@@ -2530,7 +2536,7 @@ area = "files"
 title = "Open a file in an app, choosing among several, with a default per person and for everyone; the app gets that one file"
 status = "done"
 endpoints = ["POST /files/{id}/open", "PUT /account/openers", "PUT /admin/apps/{id}/opens"]
-tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
+tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "server/tests/component_http/store_open.rs::a_server_that_hears_nothing_offers_an_app_without_the_right_to_files_no_longer_in_time", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
 [feature.ui]
 route = "/files"
 control = "Double click and Open with in the file menu"

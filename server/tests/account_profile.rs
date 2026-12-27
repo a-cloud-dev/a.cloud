@@ -245,8 +245,7 @@ async fn language_of(cloud: &Cloud, user: i64) -> Option<String> {
         digest: "0".repeat(64),
         principal: Principal::User(user),
     };
-    let mut c = cloud.db.acquire().await.expect("a connection");
-    let actor = identity::actor(&mut c, &invocation).await;
+    let actor = identity::actor(&cloud.known_rights, &invocation, &mut None).await;
     actor.expect("the actor").language
 }
 

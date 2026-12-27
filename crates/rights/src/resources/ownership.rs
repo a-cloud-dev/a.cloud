@@ -5,7 +5,6 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{Member, Resource, audited, check_reference, lock_resource, owned};
-use crate::identity::require_user;
 use crate::{Call, Error, Result};
 use acloud_base::secret::unix_now;
 
@@ -38,7 +37,7 @@ async fn insert_resource(
 impl Resources {
     pub async fn register(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
         check_reference(kind, id)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         self.declared(invocation, kind).await?;
         let resource = owned(invocation, kind, id);
         let mut tx = self.db.begin().await?;
@@ -55,7 +54,7 @@ impl Resources {
         members: &[Member],
     ) -> Result<()> {
         check_reference(kind, id)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         let limit = usize::try_from(MAX_SHARES_PER_RESOURCE).unwrap_or(usize::MAX);
         if members.len() > limit {
@@ -81,7 +80,7 @@ impl Resources {
         new_owner: i64,
     ) -> Result<()> {
         check_reference(kind, id)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
@@ -97,7 +96,7 @@ impl Resources {
 
     pub async fn unregister(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
         check_reference(kind, id)?;
-        let user = require_user(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.person(invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;

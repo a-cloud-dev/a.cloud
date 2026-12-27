@@ -14,24 +14,23 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
     let instant = counted.count(instant, &json, "needle 1").await;
 
     one.within(&bounds(&[
-        ("grants", 1),
         ("other", 9),
-        ("person", 3),
-        ("ping", 35),
+        ("person", 2),
+        ("ping", 12),
         ("rules", 2),
         ("session", 1),
     ]));
     full.within(&bounds(&[
         ("other", 11),
         ("person", 6),
-        ("ping", 34),
+        ("ping", 10),
         ("rules", 4),
         ("session", 1),
     ]));
     instant.within(&bounds(&[
         ("other", 7),
         ("person", 5),
-        ("ping", 32),
+        ("ping", 8),
         ("rules", 3),
         ("session", 1),
     ]));
@@ -46,12 +45,10 @@ async fn writing_many_entries_stays_within_its_statements() {
     let written = counted.call(&path, "50").await;
 
     written.within(&bounds(&[
-        ("grants", 53),
         ("other", 59),
         ("own", 1),
         ("person", 1),
-        ("ping", 117),
-        ("schema", 2),
+        ("ping", 66),
         ("session", 1),
         ("transaction", 2),
     ]));

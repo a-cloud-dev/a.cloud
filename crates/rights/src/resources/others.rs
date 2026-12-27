@@ -9,7 +9,6 @@ use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
 use crate::identity::MAX_LOOKUP;
-use crate::identity::asking;
 use crate::lens::{Granted, Key, PluginRules, Shows};
 use crate::{Call, Error, Result};
 
@@ -181,7 +180,7 @@ impl Resources {
                 "at most {MAX_LOOKUP} people in one question"
             )));
         }
-        let user = asking(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.asking(invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         declared.require_known(action)?;
         let resource = owned(invocation, kind, id);

@@ -63,10 +63,9 @@ async fn listing_a_large_folder_stays_within_its_statements() {
         ("session", 1),
     ]));
     platform.within(&bounds(&[
-        ("grants", 6),
         ("other", 6),
         ("person", 19),
-        ("ping", 32),
+        ("ping", 28),
         ("rules", 6),
         ("session", 1),
     ]));
@@ -88,7 +87,6 @@ async fn listing_the_chosen_folders_stays_within_its_statements() {
     let platform = counted.call(&path, "150").await;
 
     platform.within(&bounds(&[
-        ("grants", 1),
         ("other", 7),
         ("person", 3),
         ("ping", 12),

@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use sqlx::PgPool;
 
 use acloud_people::person_named;
-use acloud_rights::identity::{asking, require_user};
-use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Result as CapabilityResult, Rights,
+};
 
 const MAX_FOUND: u32 = 50;
 const MAX_LOOKUP: usize = 200;
@@ -113,11 +114,15 @@ fn require_few(asked: usize) -> CapabilityResult<()> {
 #[derive(Clone)]
 pub struct Directory {
     db: PgPool,
+    rights: Rights,
 }
 
 impl Directory {
-    pub const fn new(db: PgPool) -> Self {
-        Self { db }
+    pub fn new(rights: Rights) -> Self {
+        Self {
+            db: rights.db().clone(),
+            rights,
+        }
     }
 
     pub async fn accounts(
@@ -125,7 +130,7 @@ impl Directory {
         by: &Invocation,
         people: &[String],
     ) -> CapabilityResult<Vec<Option<String>>> {
-        require_user(&mut *self.db.acquire().await?, by).await?;
+        self.rights.person(by).await?;
         require_few(people.len())?;
         let ids: Vec<Option<i64>> = people.iter().map(|id| id.parse().ok()).collect();
         let found: Vec<(i64, String)> = sqlx::query_as(ACCOUNTS)
@@ -144,7 +149,7 @@ impl Directory {
         by: &Invocation,
         addresses: &[String],
     ) -> CapabilityResult<Vec<Option<Party>>> {
-        require_user(&mut *self.db.acquire().await?, by).await?;
+        self.rights.person(by).await?;
         require_few(addresses.len())?;
         let (asked, is_mail): (Vec<&str>, Vec<bool>) =
             addresses.iter().map(|text| address(text)).unzip();
@@ -169,7 +174,7 @@ impl Directory {
         text: &str,
         limit: u32,
     ) -> CapabilityResult<Vec<Party>> {
-        require_user(&mut *self.db.acquire().await?, by).await?;
+        self.rights.person(by).await?;
         if text.len() > MAX_TEXT {
             return Err(CapabilityError::Limit("the text is too long".into()));
         }
@@ -186,7 +191,7 @@ impl Directory {
         by: &Invocation,
         wanted: &[PartyRef],
     ) -> CapabilityResult<Vec<Party>> {
-        require_user(&mut *self.db.acquire().await?, by).await?;
+        self.rights.person(by).await?;
         require_few(wanted.len())?;
         let of = |is_group: bool| -> Vec<i64> {
             wanted
@@ -204,7 +209,7 @@ impl Directory {
     }
 
     async fn require_group(&self, by: &Invocation, group: Option<i64>) -> CapabilityResult<i64> {
-        let person = asking(&mut *self.db.acquire().await?, by).await?;
+        let person = self.rights.asking(by).await?;
         let found: Option<(bool, bool)> = match person {
             Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
             None => sqlx::query_as(IS_GIVEN)

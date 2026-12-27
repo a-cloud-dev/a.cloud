@@ -5,7 +5,7 @@ use sqlx::PgPool;
 
 use crate::notifications::{app_path, check_subjects, subjects};
 use crate::work::{Delivery, Effect, WorkQueue, check_id};
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, Rights};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
     WHERE scope = $1 AND kind = 'search'
@@ -124,14 +124,17 @@ async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {
 #[derive(Clone)]
 pub struct SearchIndex {
     pub(crate) db: PgPool,
+    pub(crate) rights: Rights,
     work: WorkQueue,
 }
 
 impl SearchIndex {
-    pub fn new(db: PgPool) -> Self {
+    pub fn new(rights: Rights) -> Self {
+        let db = rights.db().clone();
         Self {
             work: WorkQueue::new(db.clone()),
             db,
+            rights,
         }
     }
 

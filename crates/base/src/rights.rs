@@ -1,4 +1,5 @@
 mod lease;
+mod loads;
 mod proof;
 mod raise;
 mod revision;
@@ -6,7 +7,8 @@ mod settle;
 
 use std::time::Duration;
 
-pub use lease::{Lease, Load};
+pub use lease::{Lease, Load, Shown};
+pub use loads::Loads;
 pub use proof::{Kept, Moment, Proof, Standing, WITHDRAWN_WITHIN};
 pub use raise::{Raise, commit_rights, noting_rights};
 pub use revision::advance;
