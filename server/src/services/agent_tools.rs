@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use axum::http::request::Parts;
 use laravel::Application;
 
-use crate::services::component_runtime::{ComponentRuntime, ToolFailure};
+use crate::services::component_runtime::{Engine, ToolFailure};
 
 const MAX_ANSWER: usize = 64 * 1024;
 
@@ -74,7 +74,7 @@ impl AppTools for InstalledTools {
         let Some(caller) = caller(user, from, true) else {
             return Vec::new();
         };
-        let runtime = self.app.resolve::<ComponentRuntime>().await;
+        let runtime = self.app.resolve::<Engine>().await;
         let Ok(flight) = runtime.flight().await else {
             return Vec::new();
         };
@@ -94,7 +94,7 @@ impl AppTools for InstalledTools {
     ) -> Result<AppReply, AppRefusal> {
         check_tool_input(&tool.schema, &input).map_err(AppRefusal::Invalid)?;
         let caller = caller(user, from, !tool.writes).ok_or_else(unavailable)?;
-        let runtime = self.app.resolve::<ComponentRuntime>().await;
+        let runtime = self.app.resolve::<Engine>().await;
         let flight = runtime.flight().await.map_err(|_| unavailable())?;
         let call = (tool.tool.clone(), input);
         let answer = self
@@ -127,10 +127,7 @@ fn option_of(app: &OfferingApp, logo: Option<String>) -> AgentAppOption {
     }
 }
 
-pub(crate) async fn offering_apps(
-    runtime: &ComponentRuntime,
-    caller: &Caller,
-) -> Vec<AgentAppOption> {
+pub(crate) async fn offering_apps(runtime: &Engine, caller: &Caller) -> Vec<AgentAppOption> {
     let Ok(flight) = runtime.flight().await else {
         return Vec::new();
     };

@@ -58,7 +58,10 @@ pub async fn csp_headers(mut request: Request, next: Next) -> Response {
 
 fn is_favicon_of_an_edition(request: &Request) -> bool {
     let query = request.uri().query().unwrap_or_default();
-    request.path() == FAVICON && query.strip_prefix("v=").is_some_and(|edition| !edition.is_empty())
+    request.path() == FAVICON
+        && query
+            .strip_prefix("v=")
+            .is_some_and(|edition| !edition.is_empty())
 }
 
 #[middleware]

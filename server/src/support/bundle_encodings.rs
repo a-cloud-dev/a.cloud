@@ -7,7 +7,7 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use tokio::sync::OnceCell;
 
-use super::precompressed::brotli_of;
+use acloud_apps::brotli_of;
 
 const KEPT_BUNDLES: usize = 64;
 

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::config::CloudConfig;
 use crate::http::Result;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::Engine;
 use crate::support::health as probes;
 use crate::support::language;
 use crate::support::props::lazy_page;
@@ -38,7 +38,7 @@ fn view(check: &Check) -> HealthCheckView {
 pub(crate) async fn show(
     cloud: Inject<Cloud>,
     cloud_config: Section<CloudConfig>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     headers: HeaderMap,
 ) -> Result<Page> {
     let language = language::preferred(&headers, "en");
@@ -49,7 +49,7 @@ pub(crate) async fn show(
             check_data(
                 Cloud::clone(&cloud),
                 cloud_config.data_dir.clone(),
-                ComponentRuntime::clone(&runtime),
+                Engine::clone(&runtime),
                 language,
             ),
         ),
@@ -59,7 +59,7 @@ pub(crate) async fn show(
 async fn check_data(
     cloud: Cloud,
     data_dir: std::path::PathBuf,
-    runtime: ComponentRuntime,
+    runtime: Engine,
     language: String,
 ) -> Result<Value> {
     let mut found = health::checks(&cloud, &data_dir).await;

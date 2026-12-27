@@ -11,7 +11,7 @@ use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
+use crate::services::component_runtime::{Engine, Switch, Target};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 
@@ -31,7 +31,7 @@ pub(crate) async fn allow(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
-    runtime: Inject<ComponentRuntime>,
+    runtime: Inject<Engine>,
     input: ValidRequest<AllowInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
@@ -169,7 +169,7 @@ async fn connection(
 
 async fn reactivate(
     cloud: &Cloud,
-    runtime: &ComponentRuntime,
+    runtime: &Engine,
     members: Vec<acloud_apps::ArtifactRef>,
     operator: Operator,
 ) -> Result<()> {
@@ -182,10 +182,10 @@ async fn reactivate(
         .await?
         .revision,
         cutover: Cutover::Drain,
-        operator,
     };
-    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    flight
+    let changes = runtime.changes(operator).await;
+    changes
+        .map_err(views::runtime_failure)?
         .switch(switch)
         .await
         .map_err(views::runtime_failure)?;
