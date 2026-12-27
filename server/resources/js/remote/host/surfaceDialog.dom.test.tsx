@@ -6,7 +6,7 @@ import { later } from '@/ui/timers'
 import { control, draw, field, press, startPage, type } from '@/test-page'
 import type { DialogAsked } from '../surface/protocol.ts'
 import { fieldsTwice } from './askedTabs.ts'
-import { fieldsAstray } from './askedWhen.ts'
+import { fieldsAstray, shownKeys } from './askedWhen.ts'
 import { SurfaceDialog } from './surfaceDialog.tsx'
 
 beforeEach(async () => {
@@ -215,6 +215,21 @@ describe('the dialog of a surface', () => {
     const plain = { kind: 'text', label: 'x' } as const
     const on = (name: string) => ({ ...plain, when: { field: name, is: 'x' } })
     expect(fieldsAstray({ ...base, fields: { a: on('gone'), b: on('c'), c: on('b'), d: plain, e: on('d') } })).toEqual(['a', 'b', 'c'])
+  })
+
+  test('a long chain of fields that each depend on the one before, twice, is walked once', () => {
+    const on = (step: number) => ({ field: `f${step - 1}`, is: true })
+    const steps = Array.from({ length: 60 }, (_, index) => index + 1)
+    const tabs = [
+      { title: 'a', fields: { f0: { kind: 'checkbox' as const, label: 'x' } } },
+      { title: 'b', fields: Object.fromEntries(steps.map((step) => [`s${step}`, { kind: 'section' as const, title: 'x', when: on(step), fields: { [`f${step}`]: { kind: 'checkbox' as const, label: 'x', when: on(step) } } }])) },
+    ]
+    const asked = { t: 'dialog', id: 1, title: 'x', confirm: 'x', tabs } as const
+    const looked = vi.fn((key: string) => key !== 'f59')
+
+    expect(fieldsAstray(asked)).toEqual([])
+    expect(shownKeys(asked, looked).size).toBe(60)
+    expect(looked.mock.calls.length).toBeLessThanOrEqual(120)
   })
 
   test('the same key twice is found, also across tabs and sections', () => {

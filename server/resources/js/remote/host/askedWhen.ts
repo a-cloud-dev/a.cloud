@@ -27,19 +27,33 @@ export function valueOf(asked: DialogAsked, drafts: Record<string, Draft>, local
   }
 }
 
+function decided(judge: (key: string, again: (key: string) => boolean) => boolean): (key: string) => boolean {
+  const known = new Map<string, boolean>()
+  const decide = (key: string): boolean => {
+    const before = known.get(key)
+    if (before !== undefined) return before
+    known.set(key, false)
+    const now = judge(key, decide)
+    known.set(key, now)
+    return now
+  }
+  return decide
+}
+
 export function shownKeys(asked: DialogAsked, valueAt: (key: string) => Value): ReadonlySet<string> {
   const conditions = conditionsOf(asked)
-  const isShown = (key: string): boolean =>
+  const isShown = decided((key, again) =>
     (conditions.get(key) ?? []).every(({ field, is }) => {
+      if (!again(field)) return false
       const value = valueAt(field)
-      return isShown(field) && (Array.isArray(is) ? is.some((one) => one === value) : is === value)
-    })
+      return Array.isArray(is) ? is.some((one) => one === value) : is === value
+    }),
+  )
   return new Set([...conditions.keys()].filter(isShown))
 }
 
 export function fieldsAstray(asked: DialogAsked): string[] {
   const conditions = conditionsOf(asked)
-  const isSettled = (key: string, above: readonly string[]): boolean =>
-    !above.includes(key) && conditions.has(key) && (conditions.get(key) ?? []).every(({ field }) => isSettled(field, [...above, key]))
-  return [...conditions.keys()].filter((key) => !isSettled(key, []))
+  const isSettled = decided((key, again) => conditions.get(key)?.every(({ field }) => again(field)) ?? false)
+  return [...conditions.keys()].filter((key) => !isSettled(key))
 }
