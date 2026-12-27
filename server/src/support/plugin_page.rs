@@ -3,7 +3,7 @@ use acloud_apps::{ComponentPageRef, LivePage};
 use acloud_base::is_own_path;
 use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::http::{Failure, Result};
 pub(crate) use crate::services::component_runtime::{
@@ -94,24 +94,25 @@ pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
     }
 }
 
-pub fn app(page: LivePage, language: &str) -> Option<InstalledApp> {
-    let manifest = serde_json::from_value::<PageManifest>(page.manifest)
+pub fn app(page: &LivePage, language: &str) -> Option<InstalledApp> {
+    let manifest = PageManifest::deserialize(&page.manifest)
         .ok()?
         .in_language(language);
     let logo = page
         .logo_digest
-        .map(|digest| logo_address(&page.plugin, &digest));
-    let apps = entries(&page.plugin, page.apps, language);
+        .as_ref()
+        .map(|digest| logo_address(&page.plugin, digest));
+    let apps = entries(&page.plugin, &page.apps, language);
     Some(InstalledApp {
-        id: page.plugin,
+        id: page.plugin.clone(),
         name: manifest.name.into(),
         logo,
         apps,
     })
 }
 
-fn entries(plugin: &str, sections: serde_json::Value, language: &str) -> Vec<AppEntry> {
-    let sections = match serde_json::from_value::<Vec<AppSection>>(sections) {
+fn entries(plugin: &str, sections: &serde_json::Value, language: &str) -> Vec<AppEntry> {
+    let sections = match Vec::<AppSection>::deserialize(sections) {
         Ok(sections) => sections,
         Err(error) => {
             tracing::error!(%error, plugin, "the apps of a plugin cannot be read");
@@ -241,7 +242,7 @@ mod tests {
             {"id": "all", "names": {"en": "Office"}, "icon": "app", "path": "/"},
             {"id": "docs", "names": {"en": "Documents", "de": "Dokumente"}, "icon": "note", "path": "/docs"},
         ]);
-        let apps = entries("office", sections, "de");
+        let apps = entries("office", &sections, "de");
 
         let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
         assert_eq!(names, ["Office", "Dokumente"]);

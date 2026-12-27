@@ -28,9 +28,9 @@ async fn the_front_of_the_store_stays_within_its_statements() {
     let front = opened("/store").await;
 
     front.within(&bounds(&[
-        ("other", 10),
+        ("other", 9),
         ("person", 3),
-        ("ping", 11),
+        ("ping", 10),
         ("session", 2),
     ]));
 }
@@ -40,9 +40,9 @@ async fn one_app_in_the_store_stays_within_its_statements() {
     let app = opened(&format!("/store/apps/{PLUGIN}")).await;
 
     app.within(&bounds(&[
-        ("other", 10),
+        ("other", 9),
         ("person", 3),
-        ("ping", 11),
+        ("ping", 10),
         ("session", 2),
     ]));
 }
@@ -60,9 +60,9 @@ async fn what_a_new_app_would_get_stays_within_its_statements() {
         .await;
 
     offer.within(&bounds(&[
-        ("other", 43),
+        ("other", 42),
         ("person", 6),
-        ("ping", 13),
+        ("ping", 12),
         ("session", 2),
         ("transaction", 4),
     ]));
@@ -73,9 +73,9 @@ async fn one_app_under_administration_stays_within_its_statements() {
     let app = opened(&format!("/admin/apps/{PLUGIN}")).await;
 
     app.within(&bounds(&[
-        ("other", 25),
+        ("other", 24),
         ("person", 3),
-        ("ping", 16),
+        ("ping", 15),
         ("session", 2),
         ("transaction", 2),
     ]));

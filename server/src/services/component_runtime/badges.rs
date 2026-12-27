@@ -37,12 +37,9 @@ impl Flight {
         only: Option<&str>,
     ) -> Result<BTreeMap<String, u32>, RuntimeFailure> {
         let counting = self.counting().await?;
-        let pages = acloud_apps::pages::list(
-            &mut *self.engine().cloud.connection().await?,
-            DEFAULT_COMPONENT_SCOPE,
-        )
-        .await?;
-        let asked = pages.iter().filter(|page| {
+        let served = &self.engine().cloud.served;
+        let table = served.table(DEFAULT_COMPONENT_SCOPE).await?;
+        let asked = table.pages.iter().filter(|page| {
             counting.contains(&page.plugin) && only.is_none_or(|plugin| plugin == page.plugin)
         });
         let answers = join_all(asked.map(|page| self.badge(caller, page))).await;

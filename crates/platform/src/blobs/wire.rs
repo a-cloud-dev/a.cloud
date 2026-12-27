@@ -5,7 +5,7 @@ use acloud_rights::{Call as Invocation, Error as CapabilityError};
 use acloud_runtime::{Fault, Lent, Val};
 use async_trait::async_trait;
 
-use crate::capability::{About, Answer, Capability, Shown, Turn, Wire, calls};
+use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
 use crate::convert::{malformed, record, string};
 
 const MAX_OPEN: usize = 16;
@@ -109,7 +109,8 @@ impl Capability for Blobs {
                 let call = turn.blobs.of_call();
                 let range = (offset, length);
                 let read = self.blobs.read(by, &id, range, call).await?;
-                Ok(Some(read.show()))
+                *turn.answered = Some(read);
+                Ok(None)
             }
             BlobCall::Keep { id } => {
                 turn.transaction.keep(&id, turn.blobs.of_call()).await?;

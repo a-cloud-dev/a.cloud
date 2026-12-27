@@ -19,7 +19,7 @@ use crate::{
     execute::Target,
     frame::{Chain, Frame},
     generation::{Artifact, GenerationData, GenerationSpec, LeftOut, Member, PreparedPlugin},
-    limits::Limits,
+    handled::{Answered, Arguments},
     platform::{Lent, Naming},
     pool::{Lease, Pool, Probe},
     ready::{Handed, Shelf},
@@ -30,6 +30,7 @@ use crate::{
     values,
 };
 
+mod accept;
 mod start;
 
 #[derive(Clone, Debug)]
@@ -53,6 +54,7 @@ pub struct Budget {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub results: Vec<Val>,
+    pub block: Option<Vec<u8>>,
     pub fuel_used: u64,
     pub lent: Option<Lent>,
 }
@@ -155,6 +157,30 @@ impl Runtime {
         cancel: CancellationToken,
         naming: Option<Naming>,
     ) -> Result<Reply> {
+        self.accept_and_run(call, None, budget, cancel, naming)
+            .await
+    }
+
+    pub async fn invoke_carrying(
+        &self,
+        call: Call,
+        block: Option<Vec<u8>>,
+        budget: Budget,
+        cancel: CancellationToken,
+        naming: Option<Naming>,
+    ) -> Result<Reply> {
+        self.accept_and_run(call, Some(block), budget, cancel, naming)
+            .await
+    }
+
+    async fn accept_and_run(
+        &self,
+        call: Call,
+        carried: Option<Option<Vec<u8>>>,
+        budget: Budget,
+        cancel: CancellationToken,
+        naming: Option<Naming>,
+    ) -> Result<Reply> {
         let timeout = budget.timeout.min(self.core.limits.max_timeout);
         let fuel = budget.fuel.min(self.core.limits.max_fuel);
         let deadline = Instant::now() + timeout;
@@ -162,7 +188,8 @@ impl Runtime {
         let entry = entry_request(admitted.as_ref().ok(), &call);
         let mut recording = Recording::new(self.core.audit.clone(), deadline, entry);
         let accepted = admitted.and_then(|admitted| {
-            self.accept(&admitted, &call, budget.value_bytes)?;
+            let block = carried.as_ref().and_then(Option::as_deref);
+            self.accept(&admitted, &call, block, budget.value_bytes)?;
             Ok(admitted)
         });
         let outcome = match accepted {
@@ -171,7 +198,7 @@ impl Runtime {
                 let run = self.run(
                     &admitted,
                     &mut recording,
-                    call,
+                    (call, carried.as_ref().map(Option::as_deref)),
                     deadline,
                     (fuel, budget.value_bytes, naming),
                 );
@@ -188,37 +215,11 @@ impl Runtime {
         outcome
     }
 
-    fn crossing(&self, value_bytes: Option<usize>) -> Limits {
-        Limits {
-            max_value_bytes: value_bytes.unwrap_or(self.core.limits.max_value_bytes),
-            ..self.core.limits.clone()
-        }
-    }
-
-    fn accept(&self, admitted: &Admitted, call: &Call, value_bytes: Option<usize>) -> Result<()> {
-        let member = admitted
-            .data
-            .members
-            .get(&call.plugin)
-            .ok_or_else(|| Error::Unavailable(format!("{} is not active", call.plugin)))?;
-        let signature = member
-            .loaded
-            .shape
-            .export(&call.interface)
-            .and_then(|found| found.functions.get(&call.function))
-            .ok_or_else(|| incompatible("function is not exported"))?;
-        if signature.params.len() != call.args.len() {
-            return Err(incompatible("argument count differs"));
-        }
-        values::check(&call.args, &self.crossing(value_bytes))?;
-        Ok(())
-    }
-
     async fn run(
         &self,
         admitted: &Admitted,
         recording: &mut Recording<EntryRequest>,
-        call: Call,
+        (call, carried): (Call, Option<Option<&[u8]>>),
         deadline: Instant,
         (fuel, value_bytes, naming): (u64, Option<usize>, Option<Naming>),
     ) -> Result<Reply> {
@@ -248,15 +249,21 @@ impl Runtime {
             function: &call.function,
             limits: &self.crossing(value_bytes),
         };
+        let arguments = match carried {
+            Some(block) => Arguments::Handled(&call.args, block),
+            None => Arguments::Values(&call.args),
+        };
         let (outcome, lent, remaining) = self
             .core
-            .execute(frame, target, &call.args, fuel, naming)
+            .execute(frame, target, arguments, fuel, naming)
             .await;
         recording.fuel_used = fuel.saturating_sub(remaining);
-        let results = outcome?;
-        values::check(&results, &self.crossing(value_bytes))?;
+        let Answered { results, block } = outcome?;
+        let beside = block.as_ref().map_or(0, Vec::len);
+        values::check_with(&results, beside, &self.crossing(value_bytes))?;
         Ok(Reply {
             results,
+            block,
             fuel_used: recording.fuel_used,
             lent,
         })

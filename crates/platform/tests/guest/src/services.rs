@@ -200,9 +200,36 @@ fn upload(name: &str, chunks: &[&str]) -> Result<String, blobs::Error> {
     Ok(shown_blob(found))
 }
 
+const WHOLE_PIECE: usize = 1024 * 1024 - 64;
+
+fn fill(pieces: usize) -> Result<String, blobs::Error> {
+    let upload = blobs::Upload::create("large", "application/octet-stream")?;
+    let piece = vec![7; WHOLE_PIECE];
+    for _ in 0..pieces {
+        upload.write(&piece)?;
+    }
+    let found = blobs::Upload::finish(upload)?;
+    LAST.with_borrow_mut(|last| last.clone_from(&found.id));
+    Ok(found.size.to_string())
+}
+
+fn drain() -> Result<String, blobs::Error> {
+    let id = LAST.with_borrow(Clone::clone);
+    let mut at = 0;
+    loop {
+        let piece = blobs::read(&id, at, WHOLE_PIECE as u32)?;
+        if piece.is_empty() {
+            return Ok(at.to_string());
+        }
+        at += piece.len() as u64;
+    }
+}
+
 pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
     let done = |()| String::new();
     Some(match step {
+        ["fill", pieces] => fill(pieces.parse().unwrap_or_default()).map_err(errors!(blobs)),
+        ["drain"] => drain().map_err(errors!(blobs)),
         ["upload", name, chunks @ ..] => upload(name, chunks).map_err(errors!(blobs)),
         ["blob", id] => blobs::get(id).map(shown_blob).map_err(errors!(blobs)),
         ["read", id, offset, length] => blobs::read(

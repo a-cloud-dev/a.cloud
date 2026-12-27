@@ -1,5 +1,5 @@
 wit_bindgen::generate!({
-    path: ["../../wit", "wit"],
+    path: ["../../wit", "../../../api/wit/acloud-serve", "wit"],
     world: "zz:probe/fixture@1.0.0",
     generate_all,
 });
@@ -34,6 +34,7 @@ macro_rules! errors {
 
 mod drive;
 mod holders;
+mod measured;
 mod outgoing;
 mod remote;
 mod services;

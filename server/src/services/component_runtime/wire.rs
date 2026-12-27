@@ -40,27 +40,22 @@ pub(super) fn request_value(request: HttpRequest) -> Val {
         ("path", Val::String(request.path)),
         ("query", Val::String(request.query)),
         ("headers", Val::List(headers.collect())),
-        ("body", bytes_content(&request.body)),
+        ("body", bytes_content()),
     ])
 }
 
-fn bytes_content(body: &[u8]) -> Val {
-    let bytes = body.iter().map(|byte| Val::U8(*byte)).collect();
-    Val::Variant("bytes".to_owned(), Some(Box::new(Val::List(bytes))))
+fn bytes_content() -> Val {
+    Val::Variant("bytes".to_owned(), Some(Box::new(Val::List(Vec::new()))))
 }
 
-pub(super) fn answer(body: Val) -> Option<Answer> {
+pub(super) fn answer(body: Val, block: Option<Vec<u8>>) -> Option<Answer> {
     let Val::Variant(case, Some(payload)) = body else {
         return None;
     };
     match (case.as_str(), *payload) {
         ("text", Val::String(text)) => Some(Answer::Bytes(text.into_bytes())),
         ("blob", Val::String(id)) => Some(Answer::Blob(id)),
-        ("bytes", Val::List(bytes)) => bytes
-            .into_iter()
-            .map(byte)
-            .collect::<Option<_>>()
-            .map(Answer::Bytes),
+        ("bytes", Val::List(_)) => block.map(Answer::Bytes),
         _ => None,
     }
 }
@@ -79,7 +74,7 @@ pub(super) fn named(results: &[Val]) -> Option<&str> {
     }
 }
 
-pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
+pub(super) fn reply(results: Vec<Val>, block: Option<Vec<u8>>) -> Option<HttpReply> {
     let [Val::Record(fields)] = <[Val; 1]>::try_from(results).ok()? else {
         return None;
     };
@@ -94,7 +89,7 @@ pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
     Some(HttpReply {
         status,
         headers: headers.into_iter().map(header).collect::<Option<_>>()?,
-        body: answer(body)?,
+        body: answer(body, block)?,
     })
 }
 
@@ -119,13 +114,6 @@ pub(super) fn header(value: Val) -> Option<(String, String)> {
         {
             Some((name, value))
         }
-        _ => None,
-    }
-}
-
-fn byte(value: Val) -> Option<u8> {
-    match value {
-        Val::U8(byte) => Some(byte),
         _ => None,
     }
 }

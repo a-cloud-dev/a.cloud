@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use tokio::time::Instant;
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{StoreContextMut, component::Val};
+use wasmtime::{
+    AsContext, StoreContextMut,
+    component::{Val, WasmList},
+};
 
 use super::{Fault, FaultKind, Invocation, PlatformProvider, PlatformRequest, handles};
 use crate::{
@@ -32,9 +35,20 @@ impl From<Error> for Stop {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Said {
+    pub(super) value: Option<Val>,
+    pub(super) block: Option<Vec<u8>>,
+}
+
+pub(super) struct Carried<'a> {
+    pub(super) params: &'a [Val],
+    pub(super) block: Option<&'a WasmList<u8>>,
+}
+
 pub(crate) async fn dispatch(
     core: Arc<Core>,
-    mut store: StoreContextMut<'_, SharedCtx>,
+    store: StoreContextMut<'_, SharedCtx>,
     import: Arc<Import>,
     params: &[Val],
     results: &mut [Val],
@@ -42,30 +56,44 @@ pub(crate) async fn dispatch(
     let [result] = results else {
         return Err(wasmtime::format_err!("platform functions have one result"));
     };
+    let carried = Carried {
+        params,
+        block: None,
+    };
+    *result = match answer(core, store, import, carried).await? {
+        Ok(said) => Val::Result(Ok(said.value.map(Box::new))),
+        Err(fault) => fault.encode(),
+    };
+    Ok(())
+}
+
+pub(super) async fn answer(
+    core: Arc<Core>,
+    mut store: StoreContextMut<'_, SharedCtx>,
+    import: Arc<Import>,
+    carried: Carried<'_>,
+) -> wasmtime::Result<std::result::Result<Said, Fault>> {
     let id = &store.data().active_ctx.store_id;
     let Some(frame) = core.frame(id) else {
         let fault = core.missing_frame(id);
-        *result = fault
-            .ok_or_else(|| wasmtime::format_err!("no invocation context"))?
-            .encode();
-        return Ok(());
+        return fault
+            .map(Err)
+            .ok_or_else(|| wasmtime::format_err!("no invocation context"));
     };
     let hop = Hop {
         request: frame.hop(&import.interface, &import.function),
         provider: None,
     };
     let mut recording = Recording::new(core.audit.clone(), frame.chain.deadline, hop);
-    let outcome = serve(&core, &frame, &mut store, &mut recording, params).await;
+    let outcome = serve(&core, &frame, &mut store, &mut recording, carried).await;
     match outcome {
-        Ok(value) => {
-            *result = Val::Result(Ok(value.map(Box::new)));
+        Ok(said) => {
             recording.finish(Ok(()));
-            Ok(())
+            Ok(Ok(said))
         }
         Err(Stop::Fault(fault)) => {
-            *result = fault.encode();
             recording.finish(Err(Error::Refused(fault.kind)));
-            Ok(())
+            Ok(Err(fault))
         }
         Err(Stop::Trap(error)) => {
             frame.chain.fail(error.clone());
@@ -80,8 +108,8 @@ async fn serve(
     frame: &Frame,
     store: &mut StoreContextMut<'_, SharedCtx>,
     recording: &mut Recording<Hop>,
-    params: &[Val],
-) -> std::result::Result<Option<Val>, Stop> {
+    carried: Carried<'_>,
+) -> std::result::Result<Said, Stop> {
     frame
         .chain
         .take_platform_call(core.limits.max_platform_calls)?;
@@ -93,18 +121,27 @@ async fn serve(
     let invocation = Invocation::from(&recording.subject.request);
     let interface = recording.subject.request.interface.clone();
     provider.authorize(&invocation, &interface).await?;
-    let params = handles::lower(store, params).map_err(trapped)?;
-    let bytes = values::check(&params, &core.limits).map_err(|_| too_large("arguments"))?;
+    let params = handles::lower(store, carried.params).map_err(trapped)?;
+    let length = carried.block.map(WasmList::len);
+    let bytes =
+        values::check_block(&params, length, &core.limits).map_err(|_| too_large("arguments"))?;
     spend(store, recording, bytes as u64)?;
-    let value = call(core, frame, provider, recording, &params).await?;
-    let bytes = values::check(value.as_slice(), &core.limits).map_err(|_| too_large("result"))?;
+    let block = carried
+        .block
+        .map(|list| list.as_le_slice(store.as_context()).to_vec());
+    let given = (&params[..], block.as_deref());
+    let said = call(core, frame, provider, recording, given).await?;
+    let block = said.block.as_ref().map(Vec::len);
+    let bytes = values::check_block(said.value.as_slice(), block, &core.limits)
+        .map_err(|_| too_large("result"))?;
     spend(store, recording, bytes as u64)?;
     let function = &recording.subject.request.function;
-    match value {
-        Some(value) if answers_handle(provider, &interface, function) => {
-            Ok(Some(handles::lift(store, value).map_err(trapped)?))
-        }
-        value => Ok(value),
+    match said.value {
+        Some(value) if answers_handle(provider, &interface, function) => Ok(Said {
+            value: Some(handles::lift(store, value).map_err(trapped)?),
+            block: None,
+        }),
+        value => Ok(Said { value, ..said }),
     }
 }
 
@@ -135,8 +172,8 @@ async fn call(
     frame: &Frame,
     provider: &dyn PlatformProvider,
     recording: &Recording<Hop>,
-    params: &[Val],
-) -> std::result::Result<Option<Val>, Stop> {
+    (args, block): (&[Val], Option<&[u8]>),
+) -> std::result::Result<Said, Stop> {
     let request = &recording.subject.request;
     let mut slot = frame.session.lock().await;
     let session = slot.get_or_insert_with(|| provider.session(&invocation_of(frame, request)));
@@ -144,14 +181,18 @@ async fn call(
     let platform = PlatformRequest {
         interface: &request.interface,
         function: &request.function,
-        args: params,
+        args,
+        block,
         remaining: deadline.saturating_duration_since(Instant::now()),
         max_bytes: core.limits.max_value_bytes,
     };
     let outcome = tokio::time::timeout_at(deadline, session.call(platform))
         .await
         .map_err(|_| Error::Deadline)?;
-    Ok(outcome?)
+    Ok(Said {
+        value: outcome?,
+        block: session.take_block(),
+    })
 }
 
 fn too_large(what: &str) -> Fault {
