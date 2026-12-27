@@ -1,4 +1,3 @@
-use std::future::IntoFuture;
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -81,6 +80,10 @@ async fn eventually<F: AsyncFnMut() -> bool>(mut is_so: F) {
     .expect("it never happened");
 }
 
+async fn begun(world: &World) {
+    eventually(async || seen(world, &world.admin).await[0]["state"] == "preparing").await;
+}
+
 async fn demote(world: &World, who: &Account) {
     let cloud = world.app.resolve::<Cloud>().await;
     let update = acloud_core::users::UserUpdate {
@@ -102,9 +105,10 @@ async fn an_installation_goes_on_when_the_client_goes_away() {
     let (world, shelf) = stocked().await;
     let body = held(&world, &shelf).await;
 
-    let request = post(&world.app, &world.admin, body, &[]).into_future();
-    let waited = tokio::time::timeout(Duration::from_millis(500), request).await;
-    assert!(waited.is_err(), "{waited:?}");
+    tokio::select! {
+        answer = post(&world.app, &world.admin, body, &[]) => panic!("{answer:?}"),
+        () = begun(&world) => {}
+    }
     shelf.hold_packages(false);
 
     eventually(async || state_of_tail(&world).await == "installed").await;
@@ -193,7 +197,7 @@ async fn an_admin_who_loses_the_right_meanwhile_installs_nothing() {
     let revision = world.revision().await;
 
     let (answer, ()) = tokio::join!(post(&world.app, &other, body, &[]), async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        begun(&world).await;
         demote(&world, &other).await;
         shelf.hold_packages(false);
     });

@@ -57,6 +57,7 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     moves: createMoves({ emit, subscribe, answered: () => acked, running: () => running }),
     node: (id) => tree.nodes.get(id),
     sequence: () => sent.length,
+    acts: () => sent.filter(([name]) => name !== 'close').length,
     pageFiles: () => shownFiles,
     subscribe,
     emit,

@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::support::by::Operator;
+use acloud_apps::settings::SettingChange;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
-use acloud_platform::{ApprovedServer, Host, NewSecret, SettingChange, purge_app};
+use acloud_platform::{ApprovedServer, Host, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
-use acloud_runtime::LeftOut;
+use acloud_runtime::{Absence, LeftOut};
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -22,23 +23,6 @@ use super::{ComponentRuntime, State};
 pub(crate) struct Flight {
     pub(super) engine: Arc<Engine>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Absence {
-    Preparing,
-    NeedsUpdate,
-    Refused,
-}
-
-impl From<&LeftOut> for Absence {
-    fn from(why: &LeftOut) -> Self {
-        match why {
-            LeftOut::Preparing(_) => Self::Preparing,
-            LeftOut::Outdated => Self::NeedsUpdate,
-            LeftOut::Refused => Self::Refused,
-        }
-    }
 }
 
 pub(super) const fn told(why: &LeftOut) -> &'static str {

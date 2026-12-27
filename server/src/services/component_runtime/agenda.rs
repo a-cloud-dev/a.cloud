@@ -144,11 +144,18 @@ impl Flight {
             ..caller.clone()
         };
         let cancel = CancellationToken::new();
-        let results = self
+        let called = self
             .engine()
-            .call(lease, plugin, endpoint, reader, (args, Vec::new()), cancel)
+            .call(
+                lease,
+                plugin,
+                endpoint,
+                reader,
+                (args, Vec::new(), None),
+                cancel,
+            )
             .await
             .map_err(|failure| failure.to_string())?;
-        items(plugin, &results)
+        items(plugin, &called.results)
     }
 }

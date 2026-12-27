@@ -55,6 +55,23 @@ pub enum LeftOut {
     Refused,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Absence {
+    Preparing,
+    NeedsUpdate,
+    Refused,
+}
+
+impl From<&LeftOut> for Absence {
+    fn from(why: &LeftOut) -> Self {
+        match why {
+            LeftOut::Preparing(_) => Self::Preparing,
+            LeftOut::Outdated => Self::NeedsUpdate,
+            LeftOut::Refused => Self::Refused,
+        }
+    }
+}
+
 impl PreparedPlugin {
     pub(crate) fn left_out(plugin: PluginId, digest: Digest, why: LeftOut) -> Self {
         Self {

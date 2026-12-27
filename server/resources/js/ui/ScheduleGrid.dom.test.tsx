@@ -1,6 +1,6 @@
-import { act, useState } from 'react'
+import { act, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { ScheduleGrid, type ScheduleEntry } from './ScheduleGrid'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -22,14 +22,18 @@ function Week() {
 const block = (key: string) => document.querySelector<HTMLElement>(`[data-occ="${key}"]`)
 const press = (key: string, extra: object = {}) => act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...extra })))
 
-async function week() {
+async function draw(shown: ReactNode) {
   const holder = document.body.appendChild(document.createElement('div'))
   const root = createRoot(holder)
-  await act(async () => root.render(<Week />))
+  await act(async () => root.render(shown))
   stops.push(() => {
     act(() => root.unmount())
     holder.remove()
   })
+}
+
+async function week() {
+  await draw(<Week />)
   await act(async () => block('a')?.focus())
 }
 
@@ -52,4 +56,28 @@ test('an entry moved to another day by keys keeps the focus there', async () => 
   expect(block('a')).not.toBe(before)
   expect(block('a')?.isConnected).toBe(true)
   expect(document.activeElement).toBe(block('a'))
+})
+
+test('what a narrow day has no room for is named in a list behind its number', async () => {
+  const width = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 900, 900))
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly tell: (entries: object[]) => void) {}
+    observe = () => this.tell([{ contentRect: { width: 160 * 7, height: 1000 } }])
+    unobserve = () => undefined
+    disconnect = () => undefined
+  })
+  const opened: string[] = []
+  const entries = ['a', 'b', 'c', 'd', 'e'].map((key) => entry(key, '2026-06-17T08:00:00Z', '2026-06-17T08:15:00Z'))
+  await draw(<ScheduleGrid view="week" date="2026-06-17" timeZone="Europe/Berlin" entries={entries} onOpen={(key) => opened.push(key)} />)
+
+  const more = document.querySelector<HTMLElement>('[data-zone="timed"] button')
+  expect(more?.textContent).toBe('+2')
+  expect(document.querySelectorAll('[data-occ]')).toHaveLength(3)
+  await act(async () => more?.click())
+  const listed = [...document.querySelectorAll<HTMLElement>('[role="dialog"] li button')]
+  expect(listed.map((row) => row.title)).toEqual(['d', 'e'])
+  await act(async () => listed[1]?.click())
+  expect(opened).toEqual(['e'])
+  width.mockRestore()
+  vi.unstubAllGlobals()
 })

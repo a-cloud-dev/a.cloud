@@ -1,5 +1,5 @@
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 use acloud_core::Cloud;
 use acloud_core::users::PasswordBy;
 use laravel::hash::Password;
@@ -24,7 +24,7 @@ pub async fn update(
     input: ValidRequest<Reset>,
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let ended = cloud
         .users
         .change_password(

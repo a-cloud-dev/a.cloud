@@ -4,9 +4,7 @@ use acloud_platform::PluginBlob;
 use acloud_rights::resources::LiveSubject;
 use acloud_runtime::Val;
 
-use crate::support::plugin_page::{
-    PageAnswer, Presentation, ShownFile, ShownPage, Source, Watched,
-};
+use super::answer::{PageAnswer, Presentation, ShownFile, ShownPage, Source, Watched};
 
 const MAX_WATCHED: usize = 20;
 const MAX_ONLY: usize = 16;

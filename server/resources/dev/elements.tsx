@@ -7,6 +7,9 @@ import { PageMain } from '@/ui/PageMain'
 import { createMoves } from '@/remote/host/moves'
 import { RemoteNode } from '@/remote/host/RemoteNode'
 import { createSession, type Session } from '@/remote/host/session'
+import { NavSlot } from '@/apps/NavSlot'
+import { SideColumn } from '@/features/shell/SideColumn'
+import { useBarPart } from '@/ui/appBar'
 import { CASES } from './elementCases'
 
 const params = new URLSearchParams(window.location.search)
@@ -21,6 +24,11 @@ const emit = () => 0
 const state = { ...real.state(), tree }
 const session: Session = { ...real, state: () => state, moves: createMoves({ emit, subscribe, answered: () => 0, running: () => 0 }), node: (id) => tree.nodes.get(id), pageFiles: () => undefined, subscribe, emit }
 
+function Rail() {
+  useBarPart('strip', true)
+  return <SideColumn strip create={false} nav={<NavSlot />} />
+}
+
 const drawn = shown.children.map((id) => <RemoteNode key={id} session={session} id={id} />)
 
 const calling = <Notice label="Incoming call" title="Mira Holt" text="is calling" actions={[{ id: 'accept', label: 'Accept', tone: 'primary' }]} onAction={() => undefined} />
@@ -34,6 +42,11 @@ if (root)
           <div className="flex h-full flex-col overflow-auto">{drawn}</div>
         </PageMain>
         {calling}
+      </div>
+    ) : shown.rail ? (
+      <div className="flex h-screen bg-background text-foreground">
+        <Rail />
+        {drawn}
       </div>
     ) : (
       <main className="flex min-w-0 flex-col gap-4 bg-background p-2 text-foreground">{drawn}</main>

@@ -786,7 +786,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
@@ -1470,6 +1470,7 @@ tests = [
   "server/tests/component_http/work_start.rs::jobs_due_before_the_first_visit_after_a_start_run_on_time",
   "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
   "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/catalog/src/earlier.rs::a_version_whose_manifest_cannot_be_read_is_blocked_and_never_agreed_to",
   "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
   "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
   "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
@@ -2259,7 +2260,7 @@ tests = [
   "server/tests/component_http/store_settings.rs::a_wrong_value_is_named_at_its_setting_and_nothing_is_saved",
   "server/tests/component_http/store_settings.rs::only_an_administrator_changes_a_setting_and_the_trail_keeps_no_value",
   "server/tests/component_http/store_settings.rs::an_app_names_what_it_still_needs_until_it_is_entered",
-  "server/src/services/store/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
+  "crates/catalog/src/settings.rs::a_secret_an_app_declares_as_a_setting_is_never_listed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::every kind has its field with name, hint and example, and no name of the code",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed, then nothing is left to save",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
@@ -2707,6 +2708,138 @@ tests = ["server/resources/js/remote/host/calendar.dom.test.tsx::pressing into a
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.overlap"
+area = "plugins"
+title = "Entries of a calendar at the same time keep a readable title: side by side, later ones over earlier ones, and what has no room behind a number"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/layout.test.ts::nothing drawn later lies over the title of an entry beyond its own visible edge",
+  "server/resources/js/ui/ScheduleGrid.dom.test.tsx::what a narrow day has no room for is named in a list behind its number",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.looks"
+area = "plugins"
+title = "An entry shows whether it is firm, over, open or tentative, in readable colours, and a tick on it is told to the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/theme/contrast.test.ts::%s is readable in both themes, also when it is over",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry of a %s is told and opens nothing",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the space bar ticks an entry and its name says that it is a task",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::is ticked with the space bar and says what it is",
+  "server/resources/js/ui/panelFocus.dom.test.tsx::a card takes the focus itself, so that no button in it speaks first",
+  "server/resources/js/ui/lazyView.dom.test.tsx::a part shows the moment it has arrived, and at once from then on",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.card"
+area = "plugins"
+title = "The card of an entry stands beside it on the side with more room and never covers it, on a phone it comes from below"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/schedule/cardSpot.test.ts::never over the entry nor over what stands beside the calendar while there is room",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::has it beside the draft without a press, and it goes with the draft",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::does not cover the page of a phone, and the page is told",
+  "server/resources/js/remote/host/useAsked.dom.test.tsx::stays closed after Escape however often the page draws it, until the next press (linked %s)",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.wheel"
+area = "plugins"
+title = "The wheel turns a month by one page, and with ctrl or cmd makes the hours of a week taller"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel over a month turns to the next one, over a week it only scrolls",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel turns no month while what is around it can still scroll that way, nor beside the month",
+  "server/resources/e2e/elements.spec.ts::the wheel turns the month once for a movement, and only when the page has nothing left to scroll",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the wheel with ctrl makes the hours taller where the page listens",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.calendar.named"
+area = "plugins"
+title = "An entry of a calendar is spoken with the words and the time it shows, on either clock, and a calendar loaded late moves nothing below it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::an entry is spoken with the words and the time it shows: ${clock} at ${width}",
+  "server/resources/e2e/elements.spec.ts::a calendar holds its place while it loads, at ${width}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.pages.nav.narrow"
+area = "plugins"
+title = "In the narrow side bar a calendar is a tick in its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::a colour is a tick with its name as a tooltip, and its menu and problem stay in reach",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::there is no small month",
+  "server/resources/e2e/elements.spec.ts::the narrow side bar shows calendars as ticks, no month, and nothing reaches over its edge",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
+id = "plugins.pages.richtext.place"
+area = "plugins"
+title = "Formatted text that is still loading already has its words and its room, so the page does not jump"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::already has its words, a line for each block",
+  "server/resources/js/remote/host/richTextPlace.dom.test.tsx::has the box of an empty description, and the room of a composer with its bar",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.pages.month"
+area = "plugins"
+title = "A small month in the side bar of an app to go to a day"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/navItem.dom.test.tsx::a small month stands in the side bar and tells the day pressed"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MonthPicker"
+
+[[feature]]
+id = "plugins.pages.nav.tick"
+area = "plugins"
+title = "An entry of the side bar of an app with a coloured tick and a menu of its own"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/navItem.dom.test.tsx::an entry with a colour is a tick that changes at once and is told",
+  "server/resources/js/remote/host/navItem.dom.test.tsx::its menu is named after it and tells what was chosen",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
 
 [[feature]]
 id = "plugins.element-fails"
@@ -3511,11 +3644,13 @@ control = "Page of an installed app and the notification bell"
 [[feature]]
 id = "files.upload.broken-body"
 area = "files"
-title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
+title = "An upload that stalls or only trickles is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/idle.rs::a_body_that_only_trickles_is_ended",
+  "server/tests/idle.rs::a_body_on_a_slow_line_arrives_whole",
   "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
 ]
 [feature.ui]

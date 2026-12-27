@@ -9,7 +9,9 @@ import type { MachineStore } from './machineStore'
 import { SIGNAL_BG } from '../theme/signal'
 import { cn } from '../cn'
 import { EntryBlock } from './EntryBlock'
+import { RestButton } from './RestButton'
 import { LANE_PX, MINUTES_PER_DAY } from './geometry'
+import type { MoreAsked } from './MorePopover'
 
 type Props = {
   days: readonly number[]
@@ -21,6 +23,7 @@ type Props = {
   store: MachineStore
   lanes: readonly ScheduleLane[]
   workHours: ScheduleWorkHours
+  onMore: (asked: MoreAsked) => void
 }
 
 type LaneSegments = { open: Array<[number, number]>; busy: Array<{ from: number; to: number; tentative: boolean }> }
@@ -54,25 +57,19 @@ export const DayColumns = memo(function DayColumns(props: Props) {
     <>
       {layouts.map((layout, index) => {
         const day = layout.day
-        const weekday = isoWeekday(day)
-        const weekend = !workHours.weekdays.includes(weekday)
+        const open = workHours[isoWeekday(day)] ?? []
         const shape = dayShape(zone, day)
         const cellStyle = { left: `${(index / count) * 100}%`, width: `${100 / count}%` }
         return (
           <div
             key={day}
             role="gridcell"
-            className={cn('absolute inset-y-0 border-l border-border outline-none', weekend && 'bg-sidebar')}
+            className="absolute inset-y-0 border-l border-border bg-sidebar outline-none"
             style={cellStyle}
             data-day={day}
             aria-label={t('plugin.calendar.cell', { day: fmt.dayLong(day), count: String(layout.blocks.length) })}
           >
-            {weekend ? null : (
-              <>
-                <div className="pointer-events-none absolute inset-x-0 bg-sidebar" style={{ top: 0, height: px(workHours.startMinute) }} />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-sidebar" style={{ top: px(workHours.endMinute) }} />
-              </>
-            )}
+            {open.map(([from, to]) => <div key={from} data-slot="work-hours" className="pointer-events-none absolute inset-x-0 bg-background" style={{ top: px(from), height: px(to - from) }} />)}
             {shape.irregular ? (
               <div
                 className={cn('pointer-events-none absolute inset-x-0 border-y border-dashed border-input', shape.irregular.kind === 'fold' ? 'bg-selected' : 'bg-accent')}
@@ -97,18 +94,24 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                 })}
               </div>
             ) : null}
-            <div className="absolute inset-y-0 right-0" style={{ left: lanePad }} data-zone="timed">
-              {layout.blocks.map((block) => (
-                <EntryBlock
-                  key={`${block.item.key}@${block.day}`}
-                  block={block}
-                  hourHeight={hourHeight}
-                  columnPx={(props.dayWidth - lanePad) * (block.span / block.columns)}
-                  tabbable={props.tabbableId === block.item.key && !block.continuesBefore}
-                  selected={props.selectedId === block.item.key}
-                  store={props.store}
-                />
-              ))}
+            <div className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
+              {[...layout.blocks, ...layout.rests]
+                .sort((one, other) => one.startMinute - other.startMinute)
+                .map((shown) =>
+                  'items' in shown ? (
+                    <RestButton key={`+${shown.startMinute}@${shown.left}`} day={day} rest={shown} hourHeight={hourHeight} onMore={props.onMore} />
+                  ) : (
+                    <EntryBlock
+                      key={`${shown.item.key}@${shown.day}`}
+                      block={shown}
+                      hourHeight={hourHeight}
+                      columnPx={(props.dayWidth - lanePad) * shown.width}
+                      tabbable={props.tabbableId === shown.item.key && !shown.continuesBefore}
+                      selected={props.selectedId === shown.item.key}
+                      store={props.store}
+                    />
+                  ),
+                )}
             </div>
           </div>
         )

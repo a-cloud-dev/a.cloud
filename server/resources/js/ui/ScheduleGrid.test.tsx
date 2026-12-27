@@ -18,7 +18,7 @@ const base = { date: '2026-06-17', timeZone: 'Europe/Berlin' }
 function blocks(html: string): Array<{ key: string; label: string; style: string }> {
   return [...html.matchAll(/<div role="button"[^>]*>/g)].map(([tag]) => ({
     key: /data-occ="([^"]*)"/.exec(tag)?.[1] ?? '',
-    label: /aria-label="([^"]*)"/.exec(tag)?.[1] ?? '',
+    label: (/aria-label="([^"]*)"/.exec(tag)?.[1] ?? '').replace(/\s/g, ' '),
     style: /style="([^"]*)"/.exec(tag)?.[1] ?? '',
   }))
 }
@@ -29,13 +29,13 @@ describe('ScheduleGrid', () => {
     const berlin = blocks(renderToStaticMarkup(<ScheduleGrid {...base} view="day" entries={entries} hourHeight={48} />))
     const tokyo = blocks(renderToStaticMarkup(<ScheduleGrid {...base} timeZone="Asia/Tokyo" view="day" entries={entries} hourHeight={48} />))
     expect(berlin).toHaveLength(1)
-    expect(berlin[0]?.label).toBe('Entry a, 10:00 AM – 11:30 AM')
+    expect(berlin[0]?.label).toBe('Entry a, 10:00 – 11:30 AM')
     expect(berlin[0]?.style).toContain('top:480px')
-    expect(tokyo[0]?.label).toBe('Entry a, 5:00 PM – 6:30 PM')
+    expect(tokyo[0]?.label).toBe('Entry a, 5:00 – 6:30 PM')
     expect(tokyo[0]?.style).toContain('top:816px')
   })
 
-  test('puts overlapping entries side by side and leaves a lone one at full width', () => {
+  test('lays a later entry over the right of an earlier one and leaves a lone one at full width', () => {
     const html = renderToStaticMarkup(
       <ScheduleGrid
         {...base}
@@ -44,8 +44,8 @@ describe('ScheduleGrid', () => {
       />,
     )
     const styles = new Map(blocks(html).map(({ key, style }) => [key, style]))
-    expect(styles.get('a')).toContain('left:0%')
-    expect(styles.get('b')).toContain('left:50%')
+    expect(styles.get('a')).toContain('left:0%;width:calc(100% - 3px)')
+    expect(styles.get('b')).toContain('left:25%')
     expect(styles.get('c')).toContain('width:calc(100% - 3px)')
   })
 
@@ -76,16 +76,17 @@ describe('ScheduleGrid', () => {
 
 const textOf = () => ({ fmt: makeFormatter('en-GB', 'Europe/Berlin'), zone: 'Europe/Berlin' })
 const nothing = () => undefined
+const NOW = Date.parse('2026-06-17T10:00:00Z')
 
 describe('month and list of a schedule', () => {
   const entries = [entry('trip', '2026-06-16', '2026-06-19', { allDay: true }), entry('call', '2026-06-17T08:00:00Z', '2026-06-17T09:00:00Z', { title: '' })]
 
   test('the month draws a long entry once per week, counts it on every day and names an entry without a title', () => {
-    const items = itemsOf(entries, 'Europe/Berlin')
+    const items = itemsOf(entries, 'Europe/Berlin', NOW)
     const anchor = dayOfIso('2026-06-17')
     const html = renderToStaticMarkup(
       <ScheduleTextContext value={textOf()}>
-        <MonthGrid weekStarts={monthWeekStarts(anchor, 1)} anchorMonth={anchor} now={Date.parse('2026-06-17T10:00:00Z')} items={items} itemMap={new Map(items.map((item) => [item.key, item]))} selectedId={null} compact hiddenWeekdays={[]} weekNumbers={false} canCreate canChange onEmit={nothing} onGotoDay={nothing} onItemKey={nothing} rootRef={{ current: null }} />
+        <MonthGrid weekStarts={monthWeekStarts(anchor, 1)} anchorMonth={anchor} now={Date.parse('2026-06-17T10:00:00Z')} items={items} itemMap={new Map(items.map((item) => [item.key, item]))} selectedId={null} compact hiddenWeekdays={[]} weekNumbers={false} draft={null} canCreate canChange onEmit={nothing} onGotoDay={nothing} onOpen={nothing} onItemKey={nothing} rootRef={{ current: null }} />
       </ScheduleTextContext>,
     )
     expect(blocks(html).map(({ key }) => key).sort()).toEqual(['call', 'trip'])
@@ -98,7 +99,7 @@ describe('month and list of a schedule', () => {
     const list = (shown: typeof entries) =>
       renderToStaticMarkup(
         <ScheduleTextContext value={textOf()}>
-          <EntryList days={[dayOfIso('2026-06-17')]} today={dayOfIso('2026-06-17')} items={itemsOf(shown, 'Europe/Berlin')} emptyText="Nothing here" onOpen={nothing} />
+          <EntryList days={[dayOfIso('2026-06-17')]} today={dayOfIso('2026-06-17')} items={itemsOf(shown, 'Europe/Berlin', NOW)} emptyText="Nothing here" onOpen={nothing} />
         </ScheduleTextContext>,
       )
     expect(list([])).toContain('Nothing here')

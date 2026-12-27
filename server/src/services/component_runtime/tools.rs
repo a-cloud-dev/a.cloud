@@ -116,10 +116,17 @@ impl Flight {
         };
         let args = vec![Val::String(name), Val::String(input)];
         let cancel = CancellationToken::new();
-        let results = self
+        let called = self
             .engine()
-            .call(&lease, plugin, endpoint, caller, (args, Vec::new()), cancel)
+            .call(
+                &lease,
+                plugin,
+                endpoint,
+                caller,
+                (args, Vec::new(), None),
+                cancel,
+            )
             .await?;
-        outcome(&results).ok_or(RuntimeFailure::Malformed)
+        outcome(&called.results).ok_or(RuntimeFailure::Malformed)
     }
 }

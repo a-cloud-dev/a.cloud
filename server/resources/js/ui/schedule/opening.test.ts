@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import { openingMinute } from './opening'
 
-const WORK = { startMinute: 540, endMinute: 1080, weekdays: [1, 2, 3, 4, 5] }
+const WORK = [[540, 720], [780, 1080]] as const
 
-test('a day opens in the morning while people work, and on other days', () => {
-  expect([openingMinute(720, WORK), openingMinute(null, WORK)]).toEqual([450, 450])
+test('a day opens in the morning while people work and on other days, and near now where nobody has hours', () => {
+  expect([openingMinute(720, WORK), openingMinute(null, WORK), openingMinute(1300, [])]).toEqual([450, 450, 1120])
 })
 
 test.each([
@@ -17,5 +17,5 @@ test.each([
 })
 
 test('the hours of the app decide what is outside', () => {
-  expect(openingMinute(1300, { ...WORK, endMinute: 1380 })).toBe(450)
+  expect(openingMinute(1300, [[540, 1380]])).toBe(450)
 })
