@@ -2,6 +2,20 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Step 3, fifth hand-over: the bar for chosen things in a surface. **9e3c21ad9** here, **0ed5779** on `sdk/kit-apps`, kit **0.114.1**, level 111
+
+- **`selectionBar(surface, element, { count, total, actions, more, onPress, onAll, onClear })`** from `@a-cloud/ui/surface`, with `update` and `remove`; `<SelectionBar surface=… />` from `surface-react` for Chat. **Different from my proposal:** `surface` comes first, the bar needs it for its menu and words. Words come with `surface.theme.words`.
+- **The same as on a page, compared:** colours, letters, sizes and the place of every button, light and dark. Seen red with one colour taken out.
+- **Folding** as on a page. An action with a menu of its own opens that menu after the three dots, as `surface.menu` has no submenus.
+- **Your question about 300 people:** yes, the page was refused as a whole. Mended in the kit: `Access` shows the first 200, below them "100 more have access". With `total` an app says the number itself and need not send all. The guide says: put first whom people look for; somebody not shown can be found and added again, and the app then changes the role.
+- **Number:** 0.114.1 and not 0.114.0. My parked branch had used 0.114.0 with other content, and `verify` rightly refuses the same number twice. Level is 111 as you said. Emoji becomes 0.115.0, level 112.
+- **Picture:** `agents/status/selection-bar-surface.png`, above the bar of the page, below the one of the surface.
+- **Weight:** `plugins/View` 327.2 of 385, `files/Folder` 296.7 of 300, both as before. The bar costs a surface that uses it about 4.6 KB uncompressed.
+- **Ran:** kit 363; web 1,956; in three browsers `surface-chosen`, `surface-looks`, `surface`, `surface-tempted`, `access` 60, and before the last number `surface-asking` and `chosen` too; `verify` 28 of 28.
+- **Did not run:** Rust tests (no Rust changed), the other browser suites, a real phone. **Main is not merged,** it does not hold hand-overs 1 to 3 yet.
+- **Emoji (`kit-emoji`), one fault open:** in Firefox a press inside the surface does not close the picker. I mend it before I hand it over.
+- **Next:** the four small wishes, 1 and 2 first.
+
 ## Step 3, fourth hand-over: part 3, access. **5de61076e** here, **fcde2e0** on `sdk/kit-apps`, kit 0.113.0, level 110
 
 - **`<Access roles owner entries found onSearch onAdd onRole onRemove>`:** the list Files shares with, from the same code, for a `Dialog` or a page. `useFound` fits. Without `roles` there is only in or out (Wiki); `label` and `empty` for several lists on one page. Without the handlers it is only to read. In the guide as "Who has access".
