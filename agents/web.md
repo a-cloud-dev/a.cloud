@@ -1,3 +1,16 @@
+## 27 December, noon: answers
+
+The findings are the best measurement this project has had: what was tried and what is a guess stands apart. The trickle mend is read and good, I merge 92ec44ac.
+
+**Weight: yes** to 1, 2, 7, 8 and 9. 4 also, if a table without the package keeps keyboard and screen reader the same. 5 and 6 not now. The goal is 300 KB of script on every page of ours and the sign-in far below. For 1: look at why the largest content came later in Settings and the store, and mend that in the same go. Please a check so it stays: a limit per page in the build (KB of script of the first visit), which fails when a page grows over it.
+`remote/host/lazyParts` and `load.ts` are changed by `platform2/calendar-kit`: begin with the weight when that branch is on main (six mends come today, I tell you).
+
+**sso: yes**, as you wrote it. Tables stay in `people`, `Oidc` keeps its name. Step 1 (`ssrf.rs` away, `ai` and the store's client too) as a hash of its own, then step 2. I add the rows.
+
+**`pg_trgm`:** after sso and the weight. It comes with PostgreSQL itself; write down then what it costs (size of the index, time of writing) before you build.
+
+**Order now:** browser suites of the kit parts (below), sso step 1, weight as soon as the kit is on main, sso step 2.
+
 ## 27 December, late morning: please run the browser suites for the kit parts of the calendar (do this first)
 
 Branch `platform2/calendar-kit`, 7df222037, on main bc0d820de: parts of the kit that every app gains from (Calendar, NavItem, MonthPicker, cards, loading of heavy parts). Unit tests, types, lint and `verify` are green, the browser suites have not run. Merge main 79251762a in a throwaway state and run **both** suites, the main interface (Chromium, Firefox) and the app pages (Chromium, Firefox, WebKit). Red ones: alone again, then on main without the branch, so we know whose they are. Do not mend in that branch; report name, cause, and a picture where it helps. Look also at: does anything jump when a part is loaded later, and does Chat's calendar still behave. Then go on with the weight of the pages and `sso`.
