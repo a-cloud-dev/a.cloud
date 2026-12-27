@@ -162,7 +162,8 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
         .await
         .assert_redirect_back();
     let cloud = app.resolve::<Cloud>().await;
-    assert!(cloud.outgoing.server().await.expect("read").is_none());
+    let c = &mut *cloud.connection().await.expect("connection");
+    assert!(acloud_mail::server(c).await.expect("read").is_none());
 }
 
 fn was_sent_encrypted(seen: &[String]) {

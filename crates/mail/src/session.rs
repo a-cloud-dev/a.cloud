@@ -2,7 +2,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::outgoing::{Attempt, Reply};
 use mail_send::smtp::message::Parameters;
 use mail_send::{Credentials, SmtpClient};
 use rustls::RootCertStore;
@@ -12,6 +11,8 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
+
+use crate::{Attempt, Reply};
 
 const TLS_FROM_THE_START: u16 = 465;
 const READY: u16 = 220;
@@ -60,6 +61,13 @@ fn with_network_line_ends(raw: &[u8]) -> Vec<u8> {
         .unwrap_or(joined)
 }
 
+async fn addresses(host: &str, port: u16) -> Result<Vec<SocketAddr>, Reply> {
+    let found = tokio::net::lookup_host((host, port)).await;
+    found
+        .map(Iterator::collect)
+        .map_err(|error| Reply::Later(format!("{host} was not found: {error}")))
+}
+
 impl Session<'_> {
     fn connector(&self) -> Result<TlsConnector, Reply> {
         let mut roots = RootCertStore::empty();
@@ -75,10 +83,7 @@ impl Session<'_> {
     }
 
     async fn reach(&self) -> Result<SmtpClient<TcpStream>, Reply> {
-        let found: Vec<SocketAddr> = tokio::net::lookup_host((self.host, self.port))
-            .await
-            .map_err(|error| Reply::Later(format!("{} was not found: {error}", self.host)))?
-            .collect();
+        let found = addresses(self.host, self.port).await?;
         let mut last = format!("{} has no address", self.host);
         for address in found {
             match SmtpClient::connect(address, CONNECT).await {

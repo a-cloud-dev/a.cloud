@@ -108,7 +108,9 @@ pub async fn stage_component(
         registry_id: Some(&registry.id),
     };
     committed(&cloud, async |tx| {
-        acloud_core::testing::releases::staged(tx, &staging, &By::System("test")).await
+        acloud_apps::stage(tx, &staging, &By::System("test"))
+            .await
+            .map(drop)
     })
     .await
     .map_err(|error| error.to_string())

@@ -1,7 +1,7 @@
 use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
+use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::{Cloud, outgoing};
 use acloud_rights::audit::record;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_store::Stores;
@@ -39,7 +39,7 @@ async fn forget_capabilities(tx: &mut Tx, app: &str, by: &By<'_>) -> CapabilityR
     for statement in FORGET {
         sqlx::query(statement).bind(app).execute(&mut *c).await?;
     }
-    outgoing::forget(c, app).await?;
+    acloud_mail::forget_app(c, app).await?;
     forget_app(c, app).await?;
     acloud_rights::forget_app(c, app, by).await?;
     Ok(())

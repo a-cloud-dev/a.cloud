@@ -19,6 +19,7 @@ acloud-core = { path = "crates/core" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
 acloud-files = { path = "crates/files" }
+acloud-mail = { path = "crates/mail" }
 acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
 acloud-nextcloud = { path = "crates/nextcloud" }
