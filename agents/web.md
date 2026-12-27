@@ -1,3 +1,8 @@
+## 27 December, night: two small things from PDF, together with wish 3
+
+- **18, icons:** `combine` (several sheets become one) and `recognise` (text in a frame, for reading scans), drawn like the others.
+- **19, `NavAction` and menus:** an entry may open the file chooser of the device (`file: { accept }`), and the answer comes like that of `FileField`. Today such an entry needs a dialog of its own in between. Only if the browser counts the press on the entry as one of the person in all three; otherwise say so and leave it.
+
 ## 27 December, night: wishes 1 and 2 read
 
 - Good, also the types and the clear error. **One thing to mend before main:** `shownKeys` and `fieldsAstray` in `askedWhen.ts` walk every condition again for every key. With a `when` on the section and one on the field, both naming the field before, the work doubles at every step: a few dozen fields would freeze the page of the host. Remember each key once it is decided (red first: a chain of 60 with both conditions answers at once). Web only, so the kit number stays.
