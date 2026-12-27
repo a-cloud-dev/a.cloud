@@ -1,18 +1,15 @@
 use std::sync::Arc;
 
 use acloud_apps::{
-    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentInstall, ComponentPage, ComponentPlan, ComponentStaging, ComponentSubscription,
-    Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability, Returned,
-    Schema, prepare,
+    ArtifactRef, Code, ComponentArtifact, ComponentError, ComponentInstall, ComponentPlan,
+    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PluginArtwork,
+    RequestedCapability, Returned, Schema, prepare,
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
 use acloud_mail::fail_overdue;
-use acloud_store::Migration;
 use bytes::Bytes;
 use futures_util::stream;
-use serde_json::Value;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
@@ -21,58 +18,27 @@ use super::platform::SchemaFailure;
 use crate::support::by::Operator;
 use crate::support::precompressed::precompressed;
 
-pub(crate) struct AppInstall {
-    pub(crate) plugin: String,
-    pub(crate) version: String,
-    pub(crate) digest: String,
-    pub(crate) authority: String,
-    pub(crate) manifest: Value,
-    pub(crate) imports: Vec<ComponentImport>,
-    pub(crate) exports: Vec<String>,
-    pub(crate) registry_id: Option<String>,
-    pub(crate) operator: Operator,
-    pub(crate) capabilities: Vec<(String, Option<String>)>,
-    pub(crate) connections: Vec<ComponentEdge>,
-    pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
-    pub(crate) page: Option<ComponentPage>,
-    pub(crate) page_files: Vec<Bytes>,
-    pub(crate) subscriptions: Option<Vec<ComponentSubscription>>,
-    pub(crate) expected_revision: i64,
-    pub(crate) turn_on: bool,
-    pub(crate) migrations: Vec<Migration>,
-    pub(crate) code: Code,
-}
-
-pub(crate) enum Code {
-    Stored(String),
-    New(Bytes),
-}
-
-impl Code {
-    fn hash(&self) -> String {
-        match self {
-            Self::Stored(hash) => hash.clone(),
-            Self::New(bytes) => blake3::hash(bytes).to_hex().to_string(),
-        }
+fn hash_of(code: &Code) -> String {
+    match code {
+        Code::Stored(hash) => hash.clone(),
+        Code::New(bytes) => blake3::hash(bytes).to_hex().to_string(),
     }
 }
 
-impl AppInstall {
-    fn unstored(&self) -> Option<&Bytes> {
-        match &self.code {
-            Code::New(bytes) => Some(bytes),
-            Code::Stored(_) => None,
-        }
+fn unstored(app: &Install) -> Option<&Bytes> {
+    match &app.code {
+        Code::New(bytes) => Some(bytes),
+        Code::Stored(_) => None,
     }
 }
 
-fn described(app: &AppInstall) -> Option<Vec<PluginArtwork>> {
+fn described(app: &Install) -> Option<Vec<PluginArtwork>> {
     let files = app.artwork.as_ref()?;
     Some(files.iter().map(|(file, _)| file.clone()).collect())
 }
 
-fn requested(app: &AppInstall) -> Vec<RequestedCapability<'_>> {
-    app.capabilities
+fn requested(app: &Install) -> Vec<RequestedCapability<'_>> {
+    app.permissions
         .iter()
         .map(|(capability, resource)| RequestedCapability {
             capability,
@@ -82,12 +48,17 @@ fn requested(app: &AppInstall) -> Vec<RequestedCapability<'_>> {
 }
 
 impl Engine {
-    pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
+    pub(super) async fn install_app(
+        &self,
+        app: Install,
+        operator: &Operator,
+        turn_on: bool,
+    ) -> Result<Generation, RuntimeFailure> {
         let app = compressed(app).await?;
-        let blob_hash = app.code.hash();
+        let blob_hash = hash_of(&app.code);
         let capabilities = requested(&app);
         let artwork = described(&app);
-        let by = app.operator.by(&self.cloud);
+        let by = operator.by(&self.cloud);
         let known = acloud_apps::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
@@ -98,18 +69,18 @@ impl Engine {
             artwork: artwork.as_deref(),
             page: app.page.as_ref(),
             subscriptions: app.subscriptions.as_deref(),
-            expected_revision: app.expected_revision,
+            expected_revision: app.revision,
             cutover: Cutover::Drain,
-            turn_on: app.turn_on || is_first,
+            turn_on: turn_on || is_first,
         };
         let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
         let number = self.next_number().await?;
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
-        let unstored = app.unstored().map(|bytes| (&new, bytes));
+        let unstored = unstored(&app).map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
         let _switching = self.switching.lock().await;
         let outcome = self
-            .carried_out(&app, (&install, &planned), &prepared, is_first)
+            .carried_out((&app, operator), (&install, &planned), &prepared, is_first)
             .await;
         match outcome {
             Ok(generation) if generation.generation == number => {
@@ -125,17 +96,17 @@ impl Engine {
 
     async fn carried_out(
         &self,
-        app: &AppInstall,
+        (app, operator): (&Install, &Operator),
         (install, planned): (&ComponentInstall<'_>, &ComponentPlan),
         prepared: &Serving,
         is_first: bool,
     ) -> Result<Generation, RuntimeFailure> {
-        let by = app.operator.by(&self.cloud);
+        let by = operator.by(&self.cloud);
         let again = acloud_apps::plan(&self.cloud.base, install, &by).await?;
         let is_same = again.graph == planned.graph;
         self.require_unchanged(prepared.number, is_same, install.expected_revision)
             .await?;
-        self.ready(app, is_first.then_some(&install.staging))
+        self.ready((app, operator), is_first.then_some(&install.staging))
             .await?;
         self.try_new_parts(prepared).await?;
         self.stored(install, planned, &by).await
@@ -156,7 +127,7 @@ impl Engine {
 
     async fn ready(
         &self,
-        app: &AppInstall,
+        (app, operator): (&Install, &Operator),
         first: Option<&ComponentStaging<'_>>,
     ) -> Result<(), RuntimeFailure> {
         let schema = match (&app.code, first) {
@@ -171,9 +142,9 @@ impl Engine {
         let staging = first.filter(|_| matches!(app.code, Code::New(_)));
         if let Some(staging) = staging {
             self.keep(app).await?;
-            self.stage(staging, &app.operator).await?;
+            self.stage(staging, operator).await?;
         }
-        let by = app.operator.by(&self.cloud);
+        let by = operator.by(&self.cloud);
         let wanted = (app.plugin.as_str(), schema);
         prepare(&self.services.sql, &self.cloud.base, wanted, &by)
             .await
@@ -204,8 +175,8 @@ impl Engine {
         }
     }
 
-    async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
-        let code = app.unstored();
+    async fn keep(&self, app: &Install) -> Result<(), RuntimeFailure> {
+        let code = unstored(app);
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
         for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
@@ -225,7 +196,7 @@ async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), RuntimeFailure> 
     Ok(())
 }
 
-async fn compressed(mut app: AppInstall) -> Result<AppInstall, RuntimeFailure> {
+async fn compressed(mut app: Install) -> Result<Install, RuntimeFailure> {
     let Some(page) = app.page.take() else {
         return Ok(app);
     };
@@ -233,14 +204,14 @@ async fn compressed(mut app: AppInstall) -> Result<AppInstall, RuntimeFailure> {
     let (page, page_files) = tokio::task::spawn_blocking(move || precompressed(page, files))
         .await
         .map_err(|_| RuntimeFailure::Stopped)?;
-    Ok(AppInstall {
+    Ok(Install {
         page: Some(page),
         page_files,
         ..app
     })
 }
 
-fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> {
+fn staging<'a>(app: &'a Install, blob_hash: &'a str) -> ComponentStaging<'a> {
     ComponentStaging {
         artifact: ComponentArtifact {
             plugin_id: &app.plugin,
@@ -253,6 +224,6 @@ fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> 
         imports: &app.imports,
         exports: &app.exports,
         migrations: &app.migrations,
-        registry_id: app.registry_id.as_deref(),
+        registry_id: app.source.as_deref(),
     }
 }

@@ -29,7 +29,7 @@ pub use catalog::{App, Catalog, Offered, Seen, manifest_of};
 pub use earlier::{earlier, versions};
 pub use events::{name_of, subscriptions};
 pub use offer::{offer, unavailable};
-pub use order::{Order, OrderedCode, order};
+pub use order::order;
 pub use outgoing::outgoing_permissions;
 #[cfg(feature = "testing")]
 pub use package::admit;

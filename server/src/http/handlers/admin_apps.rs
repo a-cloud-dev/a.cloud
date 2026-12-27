@@ -20,7 +20,7 @@ use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::handlers::store_install::{EdgeInput, PermissionInput, edge_set, permission_set};
 use crate::http::{Failure, Result};
-use crate::services::catalog::{installation, load_for};
+use crate::services::catalog::load_for;
 use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome};
 use crate::support::Account;
 use crate::support::by;
@@ -209,14 +209,14 @@ pub(crate) async fn set_version(
         )));
     }
     let order = earlier.order(&cloud.base, input.expected_revision).await?;
-    let request = installation(order, operator, input.turn_on);
+    let turn_on = input.turn_on;
     let flight = runtime
         .flight()
         .await
         .map_err(component_views::runtime_failure)?;
     installing::prepared(&runtime, &headers, asked, async move {
         flight
-            .install(request)
+            .install(order, operator, turn_on)
             .await
             .map(|_| Outcome::Installed)
             .map_err(|error| component_views::runtime_failure(error).into())

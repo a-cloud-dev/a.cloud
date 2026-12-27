@@ -1,12 +1,11 @@
 use std::sync::LazyLock;
 
-use acloud_catalog::{At, Catalog, HostSide, Order, OrderedCode, Seen};
+use acloud_catalog::{At, Catalog, HostSide, Seen};
 use acloud_core::Cloud;
-use acloud_core::iam::Operator;
 use acloud_plugins::RegistryClient;
 use axum::http::HeaderMap;
 
-use super::component_runtime::{AppInstall, Code, ComponentRuntime};
+use super::component_runtime::ComponentRuntime;
 use crate::config::kept_ports;
 use crate::support::language;
 
@@ -42,35 +41,4 @@ pub(crate) async fn load_for(
         absences,
     };
     Catalog::load(&mut *cloud.connection().await?, seen).await
-}
-
-pub(crate) fn installation(order: Order, operator: Operator, turn_on: bool) -> AppInstall {
-    AppInstall {
-        plugin: order.plugin,
-        version: order.version,
-        digest: order.digest,
-        authority: order.authority,
-        manifest: order.manifest,
-        imports: order.imports,
-        exports: order.exports,
-        registry_id: order.source,
-        operator,
-        capabilities: order
-            .permissions
-            .into_iter()
-            .map(|wanted| (wanted.capability, wanted.resource))
-            .collect(),
-        connections: order.connections,
-        artwork: order.artwork,
-        page: order.page,
-        page_files: order.page_files,
-        subscriptions: order.subscriptions,
-        expected_revision: order.revision,
-        turn_on,
-        migrations: order.migrations,
-        code: match order.code {
-            OrderedCode::Stored(hash) => Code::Stored(hash),
-            OrderedCode::New(bytes) => Code::New(bytes),
-        },
-    }
 }

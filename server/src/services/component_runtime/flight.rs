@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::support::by::Operator;
 use acloud_apps::settings::SettingChange;
-use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
+use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE, Install};
 use acloud_platform::{ApprovedServer, NewSecret, purge_app};
 use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Absence;
@@ -14,7 +14,6 @@ use tokio_util::sync::CancellationToken;
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Status, Switch};
-use super::install::AppInstall;
 use super::platform::PendingMigration;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
@@ -92,10 +91,12 @@ impl Flight {
 
     pub(crate) async fn install(
         &self,
-        install: AppInstall,
+        install: Install,
+        operator: Operator,
+        turn_on: bool,
     ) -> Result<acloud_apps::Generation, RuntimeFailure> {
         let flight = self.clone();
-        task::spawn(async move { flight.engine.install_app(install).await })
+        task::spawn(async move { flight.engine.install_app(install, &operator, turn_on).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }

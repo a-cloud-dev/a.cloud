@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{AdminAppVersionView, StorePermission};
-use acloud_apps::{ArtifactRef, ComponentEdge, InstalledComponent};
+use acloud_apps::{ArtifactRef, Code, ComponentEdge, Install, InstalledComponent};
 use acloud_base::{Db, Error, Result};
 use acloud_plugins::PluginManifest;
 
 use super::agreed::edges;
 use super::connections::{Connected, Wiring, connect};
-use super::order::{Order, OrderedCode};
 use super::standing::Standing;
 use super::views::{declared, described};
 
@@ -66,14 +65,14 @@ impl Earlier {
         unreadable.or_else(|| self.connected.unresolved())
     }
 
-    pub async fn order(self, db: &Db, revision: i64) -> Result<Order> {
+    pub async fn order(self, db: &Db, revision: i64) -> Result<Install> {
         let unreadable = || Error::invalid("plugin", UNREADABLE);
         let permissions = self.permissions.ok_or_else(unreadable)?;
         let row = self.release;
         let wanted = [ArtifactRef::new(row.plugin.clone(), row.digest.clone())];
         let stored = acloud_apps::blobs(&mut *db.connection().await?, &wanted).await?;
         let blob = stored.into_iter().next().ok_or(Error::NotFound)?;
-        Ok(Order {
+        Ok(Install {
             plugin: row.plugin,
             version: row.version,
             digest: row.digest,
@@ -82,7 +81,10 @@ impl Earlier {
             imports: row.imports,
             exports: row.exports,
             source: self.source,
-            permissions: permissions.into_iter().collect(),
+            permissions: permissions
+                .into_iter()
+                .map(|wanted| (wanted.capability, wanted.resource))
+                .collect(),
             connections: edges(&self.connected.connections).into_iter().collect(),
             subscriptions: None,
             revision,
@@ -90,7 +92,7 @@ impl Earlier {
             artwork: None,
             page: None,
             page_files: Vec::new(),
-            code: OrderedCode::Stored(blob.blob_hash),
+            code: Code::Stored(blob.blob_hash),
         })
     }
 }

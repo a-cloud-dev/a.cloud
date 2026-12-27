@@ -15,7 +15,7 @@ use laravel::validation::ValidRequest;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::{Failure, Result};
-use crate::services::catalog::{at, installation, load_for};
+use crate::services::catalog::{at, load_for};
 use crate::services::component_runtime::{Asked, ComponentRuntime, Outcome, RuntimeFailure};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
@@ -208,7 +208,7 @@ impl Wanted {
         let flight = self.runtime.flight().await;
         flight
             .map_err(component_views::runtime_failure)?
-            .install(installation(order, self.operator, self.turn_on))
+            .install(order, self.operator, self.turn_on)
             .await
             .map_err(refused)?;
         Ok(Outcome::Installed)

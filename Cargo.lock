@@ -106,6 +106,7 @@ dependencies = [
  "acloud-people",
  "acloud-rights",
  "acloud-store",
+ "bytes",
  "jiff 1.1.1",
  "semver",
  "serde",

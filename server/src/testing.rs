@@ -1,7 +1,9 @@
 use acloud_core::testing::committed;
 use std::future::Future;
 
-use acloud_apps::{ComponentArtifact, ComponentStaging, DEFAULT_COMPONENT_SCOPE, PluginRegistry};
+use acloud_apps::{
+    Code, ComponentArtifact, ComponentStaging, DEFAULT_COMPONENT_SCOPE, Install, PluginRegistry,
+};
 use acloud_catalog::{Package, admit};
 use acloud_core::Cloud;
 use acloud_core::iam::{By, Client};
@@ -10,7 +12,7 @@ use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
 use crate::services::catalog::HOST;
-use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::by::Operator;
 
 pub fn create() -> Application {
@@ -103,7 +105,7 @@ pub async fn install_component(
     let mut c = cloud.connection().await.map_err(|e| e.to_string())?;
     let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await;
     drop(c);
-    let install = AppInstall {
+    let install = Install {
         manifest: serde_json::to_value(&manifest).map_err(|e| e.to_string())?,
         plugin: manifest.id,
         version: manifest.version,
@@ -111,22 +113,23 @@ pub async fn install_component(
         authority: component.authority,
         imports,
         exports,
-        registry_id: Some(registry.id.clone()),
-        operator: Operator::new(person, Client::default()),
-        capabilities: Vec::new(),
+        source: Some(registry.id.clone()),
+        permissions: Vec::new(),
         connections: Vec::new(),
         artwork: None,
         page: component.page,
         page_files: component.page_files,
         subscriptions: None,
-        expected_revision: standing.map_err(|e| e.to_string())?.revision,
-        turn_on: true,
+        revision: standing.map_err(|e| e.to_string())?.revision,
         migrations: component.migrations,
         code: Code::New(component.code),
     };
+    let operator = Operator::new(person, Client::default());
     let runtime = app.resolve::<ComponentRuntime>().await;
     let flight = runtime.flight().await.map_err(|e| e.to_string())?;
-    let installed = app.scope(async || flight.install(install).await).await;
+    let installed = app
+        .scope(async || flight.install(install, operator, true).await)
+        .await;
     installed.map(drop).map_err(|error| error.to_string())
 }
 

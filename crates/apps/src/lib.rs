@@ -27,6 +27,7 @@ pub mod settings;
 mod staging_checks;
 mod subscriptions;
 mod switch;
+mod to_install;
 mod tools;
 mod turn;
 
@@ -57,6 +58,7 @@ pub use resolve::{
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
+pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
 
