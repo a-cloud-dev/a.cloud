@@ -25,4 +25,7 @@ export const deSchedule: Record<keyof typeof enSchedule, string> = {
   'plugin.calendar.busy': 'Beschäftigt',
   'plugin.calendar.maybeBusy': 'Vielleicht beschäftigt',
   'plugin.calendar.openMonth': '{month} öffnen',
+  'plugin.calendar.state.unanswered': 'noch nicht beantwortet',
+  'plugin.calendar.state.tentative': 'unter Vorbehalt',
+  'plugin.calendar.state.declined': 'abgelehnt oder abgesagt',
 }

@@ -1,3 +1,4 @@
+import type { PluginRef } from './pluginRef.ts'
 import type { Shown } from './session.ts'
 
 export function targets(shown: Shown | null): string {
@@ -15,4 +16,4 @@ export function fileAddress(files: Shown['files'], key: string | undefined): str
   return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
 }
 
-export const assetAddress = ({ id, assets }: { id: string; assets?: string | null }, asset: string): string | null => (assets ? `/plugin-surface/${id}/${assets}/files/${asset}` : null)
+export const assetAddress = ({ id, assets }: PluginRef, asset: string): string | null => (assets ? `/plugin-surface/${id}/${assets}/files/${asset}` : null)

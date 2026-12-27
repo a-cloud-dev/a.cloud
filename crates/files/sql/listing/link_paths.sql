@@ -14,6 +14,7 @@ SELECT
     up.id,
     up.name,
     up.is_dir,
+    FALSE AS is_trashed,
     up.id = link.node_id AS is_top,
     FALSE AS is_team,
     NULL::bigint AS home

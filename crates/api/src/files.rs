@@ -53,6 +53,25 @@ pub struct FilePlace {
     pub name: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "lowercase")]
+pub enum LocationTop {
+    Own,
+    Shared,
+    Team,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct FileLocation {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub top: LocationTop,
+    pub folders: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]

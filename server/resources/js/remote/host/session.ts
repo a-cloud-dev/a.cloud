@@ -1,4 +1,4 @@
-import type { PageManifest } from '@a-cloud/ui/manifest'
+import type { PluginRef } from './pluginRef.ts'
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
 import { callPlugin } from '@/http/pluginCall'
@@ -32,9 +32,6 @@ import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
 
-type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
-
-export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null; development?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
@@ -44,23 +41,22 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
   let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false, standing: false }
   let realm: Realm | null = null
-  let ready = false
+  let [ready, isAway, narrow] = [false, false, false]
   let instance = 0
   let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
-  let isAway = false
   const running = createRunning()
-  let narrow = false
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
     answered: () => state.ack,
     running: running.count,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
   })
 
   const emit = (node: number, name: string, detail: Json): number => {
@@ -221,12 +217,16 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     realm ??= load(plugin, { message: guest.say, fail })
   }
 
+  const empty = () => {
+    stop()
+    instance += 1
+    surfaces.clear()
+    set({ tree: emptyTree, failure: null })
+  }
+
   return {
     plugin,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
     state: () => state,
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
@@ -275,25 +275,20 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     emit,
     moves,
     retry: () => {
-      stop()
-      instance += 1
-      surfaces.clear()
-      set({ tree: emptyTree, failure: null })
+      empty()
       boot()
     },
     close: () => {
       if (keptTree(state.tree) === emptyTree) return
-      stop()
-      instance += 1
-      surfaces.clear()
-      set({ tree: emptyTree, failure: null })
+      empty()
     },
     destroy: stop,
   }
 }
 
 export type Session = ReturnType<typeof createSession>
-export { fileAddress, type Load }
+
+export { fileAddress, type Load, type PluginRef }
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)

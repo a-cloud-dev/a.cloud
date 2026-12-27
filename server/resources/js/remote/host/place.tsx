@@ -2,7 +2,7 @@ import { useRef, useSyncExternalStore } from 'react'
 import { useT } from '@/i18n'
 import { useSeen } from '@/ui/hooks/useSeen'
 import { Tooltip } from '@/ui/kit/Tooltip'
-import type { FilePlace } from './places.ts'
+import type { FileLocation } from '@/types/api'
 import type { Session } from './session.ts'
 
 const BETWEEN = ' / '
@@ -29,7 +29,7 @@ export function FilePlaceMark({ session, file }: { session: Session; file: strin
   const id = Number(file)
   const place = useSyncExternalStore(session.places.subscribe, () => session.places.get().get(id))
   useSeen(ref, () => session.places.ask(id))
-  const tops: Record<FilePlace['top'], string[]> = { own: [t('nav.myFiles')], shared: [t('nav.shared')], team: [] }
+  const tops: Record<FileLocation['top'], string[]> = { own: [t('nav.myFiles')], shared: [t('nav.shared')], team: [] }
   const shown = place && (place.folders.length > 0 ? place.folders : tops[place.top])
   return (
     <span ref={ref} data-slot="file-place" className="inline-flex max-w-56 min-h-4 min-w-px text-xs text-muted-foreground">

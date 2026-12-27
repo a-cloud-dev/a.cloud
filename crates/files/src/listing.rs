@@ -10,12 +10,14 @@ use crate::{Entry, seen};
 
 mod find;
 mod folder;
+mod locations;
 mod order;
 mod paths;
 mod rows;
 mod whole;
 
 pub use find::{Which, find};
+pub use locations::{Location, Top, locations};
 pub use paths::paths;
 
 query!(COUNTS, "listing/counts.sql");
