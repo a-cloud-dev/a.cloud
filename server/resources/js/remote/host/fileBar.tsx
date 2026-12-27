@@ -5,7 +5,8 @@ import { useBarPart } from '@/ui/appBar'
 import { useFed } from '@/remote/host/useFed'
 import { useGivenFile } from './fileActions.tsx'
 import type { NodeOf, PartProps } from './part.ts'
-import { assetAddress, type Session } from './session.ts'
+import { assetAddress } from './pageFiles.ts'
+import type { Session } from './session.ts'
 import { stateNode } from './stateNode.ts'
 
 type Node = NodeOf<'FileBar'>
