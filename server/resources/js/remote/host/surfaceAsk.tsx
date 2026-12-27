@@ -73,23 +73,26 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   const pending = useRef<((value: unknown) => void) | null>(null)
   const turn = useRef(0)
 
-  const settle = (value: unknown) => {
+  const take = () => {
     const resolve = pending.current
     pending.current = null
     setShown(null)
-    resolve?.(value)
+    return resolve
   }
   const chosen = (value: unknown) => {
-    if (!pending.current) return
-    settle(value)
-    if (shown?.asked.t === 'menu') nextFrame(() => frame.current?.focus())
+    const resolve = take()
+    if (!resolve) return
+    nextFrame(() => {
+      frame.current?.focus()
+      resolve(value)
+    })
   }
 
   const ask: Ask = async (asked, reach) => {
     const element = frame.current
     if (!element || !isInFront(element)) return null
     if (!pending.current) await reach.clickArrived()
-    if (pending.current) settle(null)
+    take()?.(null)
     turn.current += 1
     const next: Shown = asked.t === 'menu' ? { turn: turn.current, asked, box: boxOf(element, asked.anchor) } : { turn: turn.current, asked }
     return new Promise((resolve) => {

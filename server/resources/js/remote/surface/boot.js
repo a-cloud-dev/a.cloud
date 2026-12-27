@@ -124,7 +124,8 @@
     }
     const choose = (message) => {
       const had = document.activeElement
-      return reach(message).finally(() => had instanceof HTMLElement && had !== document.body && onceFocused(() => had.focus()))
+      const back = () => (document.activeElement === had || document.activeElement === document.body) && had.focus()
+      return reach(message).finally(() => had instanceof HTMLElement && had !== document.body && onceFocused(back))
     }
 
     const receive = {

@@ -96,3 +96,14 @@ test('a surface asks with the dialog of the cloud and gets typed values', async 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(answered(page)).toHaveText('null')
 })
+
+test('a choice can ask on with a dialog, and a field focused after a choice keeps the keyboard', async ({ page }) => {
+  await press(page, 'Rename').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(inside(page).getByRole('textbox', { name: 'Name' })).toBeFocused()
+  await page.waitForTimeout(500)
+  await expect(inside(page).getByRole('textbox', { name: 'Name' })).toBeFocused()
+  await press(page, 'Then').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(page.getByRole('dialog', { name: 'New appointment' })).toBeVisible()
+})

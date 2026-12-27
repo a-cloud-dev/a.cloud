@@ -28,6 +28,15 @@ export default function asking(surface) {
   button('Far away', () => menu({ x: -500, y: 9000 }))
   button('Twice', async (event) => Promise.all([menu(event), menu(event)]))
   button('Dialog', () => dialog())
+  button('Then', async (event) => ((await menu(event)) === 'edit' ? dialog() : null))
+  button('Rename', async (event) => {
+    const picked = await menu(event)
+    const field = document.createElement('input')
+    field.setAttribute('aria-label', 'Name')
+    document.body.append(field)
+    field.focus()
+    return picked
+  })
   button('Later', async (event) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     return menu(event.target)
