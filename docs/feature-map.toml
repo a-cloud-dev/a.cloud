@@ -1801,6 +1801,7 @@ endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files as tiles and rows, and loads only what comes into sight",
   "server/resources/js/remote/host/preview.dom.test.tsx::knows the type by the name when the title does not say it",
+  "server/resources/e2e/plugin-pictures.spec.ts::an app shows the picture of a file, and only its icon to whoever may not see the file",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
