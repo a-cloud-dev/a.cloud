@@ -125,6 +125,47 @@ async fn a_client_that_stops_in_the_middle_of_its_body_is_cut() {
     assert!(waited < SLOW, "{waited:?}");
 }
 
+async fn body_in_steps(step: usize, pause: Duration, steps: usize) -> (String, Duration) {
+    let length = step * steps;
+    let head = format!(
+        "POST /slow HTTP/1.1\r\nHost: a\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n"
+    );
+    let (mut reader, mut writer) = sent(&head).await.into_split();
+    let sending = tokio::spawn(async move {
+        for _ in 0..steps {
+            if writer.write_all(&vec![b'x'; step]).await.is_err() {
+                break;
+            }
+            tokio::time::sleep(pause).await;
+        }
+        writer
+    });
+    let started = Instant::now();
+    let mut received = Vec::new();
+    let _ = tokio::time::timeout(PATIENCE * 3, reader.read_to_end(&mut received))
+        .await
+        .expect("the server never closed the connection");
+    sending.abort();
+    let received = String::from_utf8_lossy(&received).into_owned();
+    (received, started.elapsed())
+}
+
+#[tokio::test]
+async fn a_body_that_only_trickles_is_ended() {
+    let (received, waited) = body_in_steps(1, IDLE / 4, 60).await;
+
+    assert!(!received.contains("done"), "{received:?}");
+    assert!(waited < IDLE * 8, "{waited:?}");
+}
+
+#[tokio::test]
+async fn a_body_on_a_slow_line_arrives_whole() {
+    let (received, waited) = body_in_steps(1_000, IDLE / 4, 40).await;
+
+    assert!(received.ends_with("done"), "{received:?}");
+    assert!(waited > IDLE * 8, "{waited:?}");
+}
+
 const PREFACE: &[u8] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 const NO_WINDOW: &[u8] = &[0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0];
 const DEFAULT_SETTINGS: &[u8] = &[0, 0, 0, 4, 0, 0, 0, 0, 0];

@@ -3511,11 +3511,13 @@ control = "Page of an installed app and the notification bell"
 [[feature]]
 id = "files.upload.broken-body"
 area = "files"
-title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
+title = "An upload that stalls or only trickles is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/idle.rs::a_body_that_only_trickles_is_ended",
+  "server/tests/idle.rs::a_body_on_a_slow_line_arrives_whole",
   "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
 ]
 [feature.ui]

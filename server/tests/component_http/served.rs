@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_plugins::sha256_hex;
+use acloud_core::iam::By;
 use app::support::Account;
 use axum::Router;
 use axum::body::Body;
@@ -12,7 +12,6 @@ use tower::ServiceExt;
 use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
-use acloud_core::iam::By;
 
 const TEST: By<'static> = By::System("test");
 
@@ -380,7 +379,7 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_path_has_one_app_and_the_core_keeps_its_own() {
     let doors = doors().await;
-    for (number, (id, path, told)) in [
+    let taken = [
         ("thief", SYNC.to_owned(), "already answers"),
         ("thief", format!("{SYNC}/deeper"), "already answers"),
         ("thief", "/remote.php/dav/files".to_owned(), "serves"),
@@ -388,17 +387,15 @@ async fn a_path_has_one_app_and_the_core_keeps_its_own() {
         ("build", "/build".to_owned(), "serves"),
         ("mcp", "/mcp".to_owned(), "serves"),
         ("thief", "/.well-known/webfinger".to_owned(), "serves"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    ];
+    for (number, (id, path, told)) in taken.into_iter().enumerate() {
         let version = format!("1.0.{number}");
         let sections = format!(
             "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
         );
         let package = package(id, &version, Fixture::Served, &sections, &[]);
         let (status, body) = doors.world.submit(id, &version, &package).await;
-        assert_ne!(status, 200, "{path} {}", sha256_hex(&package));
+        assert_ne!(status, 200, "{path}");
         assert!(body.contains(told), "{path}: {body}");
     }
 }
