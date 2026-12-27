@@ -37,7 +37,7 @@ export const deAdminHealth = {
   'admin.health.extractor.fix': 'Installiere das Programm acloud-extract neben der Server-Datei und mache es ausführbar. Ohne es findet die Suche nur Dateinamen.',
   'admin.health.compiler.title': 'Start der Apps',
   'admin.health.compiler.ok': 'Apps werden einmal vorbereitet und starten danach schnell.',
-  'admin.health.compiler.warning': 'Apps funktionieren, werden aber bei jedem Start neu vorbereitet. Das dauert länger und braucht mehr Speicher: {detail}.',
+  'admin.health.compiler.warning': 'Apps funktionieren, aber der Server bereitet sie bei jedem Start selbst neu vor. Das dauert länger, und der Speicher dafür ist nicht begrenzt: {detail}.',
   'admin.health.compiler.error': 'Apps können nicht vorbereitet werden: {detail}.',
   'admin.health.compiler.fix': 'Installiere das Programm acloud-compile neben der Server-Datei und prüfe den freien Platz und die Rechte des Ordners ready-apps in DATA_DIR. Starte den Server danach neu.',
   'admin.health.search.title': 'Suchindex',

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     error::{Error, Result},
-    helper::{self, Ended, REFUSED},
+    helper::{self, Ended, NEEDS_MEMORY, REFUSED},
     inspect::inspect,
     limits::Limits,
     shape::{ComponentShape, InterfaceKind, InterfaceShape, incompatible},
@@ -64,6 +64,7 @@ pub async fn describe(program: &Path, component: &[u8]) -> Result<Description> {
     let asked = helper::run(program, vec![DESCRIBE.to_owned()], component, &BUDGET).await;
     let unable = match asked {
         Ended::Refused(reason) => return Err(incompatible(reason)),
+        Ended::OutOfMemory => return Err(Error::NotNow(NEEDS_MEMORY.to_owned())),
         Ended::NotNow => return Err(Error::NotNow(BUSY.to_owned())),
         Ended::Unable(reason) => reason,
         Ended::Done(answer) => match serde_json::from_slice(&answer) {

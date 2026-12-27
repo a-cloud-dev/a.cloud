@@ -58,6 +58,13 @@ pub fn plus(export: &str, amount: u32) -> Vec<u8> {
     )
 }
 
+pub fn costly(export: &str, steps: u32) -> Vec<u8> {
+    let steps: String = (0..steps)
+        .map(|step| format!("local.get $x i32.const {step} i32.xor i32.mul "))
+        .collect();
+    leaf(export, "", &format!("local.get $x {steps}"))
+}
+
 pub fn counter(export: &str) -> Vec<u8> {
     leaf(
         export,

@@ -37,7 +37,7 @@ export const enAdminHealth = {
   'admin.health.extractor.fix': 'Install the acloud-extract program next to the server binary and make it executable. Without it search only finds file names.',
   'admin.health.compiler.title': 'Start of apps',
   'admin.health.compiler.ok': 'Apps are prepared once and then start quickly.',
-  'admin.health.compiler.warning': 'Apps work, but they are prepared anew at every start, which takes longer and needs more memory: {detail}.',
+  'admin.health.compiler.warning': 'Apps work, but the server itself prepares them anew at every start. That takes longer, and nothing limits the memory it needs: {detail}.',
   'admin.health.compiler.error': 'Apps cannot be prepared: {detail}.',
   'admin.health.compiler.fix': 'Install the acloud-compile program next to the server binary and check the free space and the permissions of the folder ready-apps in DATA_DIR. Then restart the server.',
   'admin.health.search.title': 'Search index',

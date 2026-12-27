@@ -1,7 +1,7 @@
 #![cfg(target_os = "linux")]
 #![expect(clippy::expect_used)]
 
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::unix::net::UnixStream;
 
@@ -153,4 +153,49 @@ fn closed_child() -> ! {
         (_, true) => OPENED_EXIT,
         _ => 0,
     });
+}
+
+const WAITING_MARKER: &str = "ACLOUD_WAITING_CHILD";
+const ENTERED: &str = "the child has entered";
+
+#[test]
+fn a_child_is_ended_before_the_server_when_memory_runs_out() {
+    if std::env::var_os(WAITING_MARKER).is_some() {
+        waiting_child();
+    }
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "a_child_is_ended_before_the_server_when_memory_runs_out",
+            "--nocapture",
+        ])
+        .env(WAITING_MARKER, "1")
+        .env(ALLOW_UNCONFINED, "1")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("child");
+    let said = BufReader::new(child.stdout.take().expect("its words"));
+    let has_entered = said
+        .lines()
+        .map_while(Result::ok)
+        .any(|line| line.contains(ENTERED));
+
+    let first = std::fs::read_to_string(format!("/proc/{}/oom_score_adj", child.id()));
+
+    drop(child.stdin.take());
+    child.wait().expect("its end");
+    assert!(has_entered);
+    assert_eq!(first.expect("a score").trim(), "1000");
+}
+
+fn waiting_child() -> ! {
+    enter(Limits {
+        cpu_seconds: 10,
+        address_space_bytes: 1024 * 1024 * 1024,
+    })
+    .expect("entered");
+    writeln!(std::io::stdout(), "{ENTERED}").expect("said");
+    let _ = std::io::stdin().read_to_end(&mut Vec::new());
+    std::process::exit(0);
 }
