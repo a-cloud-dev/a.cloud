@@ -6,7 +6,7 @@ use acloud_apps::{
     ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, Graph, To,
     Which,
 };
-use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin};
+use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin, Wanted};
 use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
@@ -50,7 +50,7 @@ pub(super) struct Serving {
     pub(super) serve_plugins: HashSet<String>,
     pub(super) shell_plugins: HashSet<String>,
     pub(super) left_out: HashSet<String>,
-    pub(super) preparing: HashSet<String>,
+    pub(super) preparing: HashMap<String, Wanted>,
     pub(super) preparations_ended: u64,
     users: TaskTracker,
 }
@@ -81,47 +81,44 @@ impl Engine {
     }
 
     pub(super) async fn synchronize(&self) -> Result<Lease, RuntimeFailure> {
-        let _switch = self.switching.lock().await;
-        let active = self.active_number().await?;
-        if let Some(lease) = self.leased(active)
-            && !self.has_newly_ready(&lease.serving)
-        {
-            return Ok(lease);
-        }
-        if self
-            .refusal()
-            .is_some_and(|r| r.number == active && r.at.elapsed() < RETRY_REFUSED_AFTER)
-        {
-            return Err(RuntimeFailure::NotServing);
-        }
-        match self.load(active).await {
-            Ok(serving) => self.install(serving),
-            Err(error) => {
-                tracing::error!(generation = active, %error, "component generation refused");
-                self.refuse(active, &error);
+        let _loading = self.loading.lock().await;
+        loop {
+            let active = self.active_number().await?;
+            if let Some(lease) = self.leased(active)
+                && !self.has_newly_ready(&lease.serving)
+            {
+                return Ok(lease);
+            }
+            let is_refused =
+                |r: Refusal| r.number == active && r.at.elapsed() < RETRY_REFUSED_AFTER;
+            if self.refusal().is_some_and(is_refused) {
                 return Err(RuntimeFailure::NotServing);
             }
+            let loaded = self.load(active).await;
+            let _switching = self.switching.lock().await;
+            let is_current = matches!(self.active_number().await, Ok(now) if now == active);
+            match loaded {
+                Ok(serving) if is_current => {
+                    self.install(serving);
+                    return self.leased(active).ok_or(RuntimeFailure::NotServing);
+                }
+                Ok(serving) => self.retire(Arc::new(serving)),
+                Err(error) if is_current => {
+                    tracing::error!(generation = active, %error, "component generation refused");
+                    self.refuse(active, &error);
+                    return Err(RuntimeFailure::NotServing);
+                }
+                Err(_) => {}
+            }
         }
-        self.leased(active).ok_or(RuntimeFailure::NotServing)
     }
 
     pub(super) async fn switch(&self, switch: Switch) -> Result<Generation, RuntimeFailure> {
-        let _switching = self.switching.lock().await;
-        let number = acloud_apps::standing(
-            &mut *self.cloud.connection().await?,
-            DEFAULT_COMPONENT_SCOPE,
-        )
-        .await?
-        .active
-        .unwrap_or(0)
-            + 1;
+        let number = self.next_number().await?;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
-        let by = switch.operator.by(&self.cloud);
-        let ready = match self.services.upgrade(&graph.order, &by).await {
-            Ok(()) => self.try_new_parts(&prepared).await,
-            Err(error) => Err(error.into()),
-        };
+        let _switching = self.switching.lock().await;
+        let ready = self.made_ready(&switch, &graph, &prepared).await;
         if let Err(error) = ready {
             self.retire(Arc::new(prepared));
             return Err(error);
@@ -141,6 +138,20 @@ impl Engine {
                 Err(error.into())
             }
         }
+    }
+
+    async fn made_ready(
+        &self,
+        switch: &Switch,
+        graph: &Graph,
+        prepared: &Serving,
+    ) -> Result<(), RuntimeFailure> {
+        let is_same = self.intended(switch).await? == *graph;
+        self.require_unchanged(prepared.number, is_same, switch.expected_revision)
+            .await?;
+        let by = switch.operator.by(&self.cloud);
+        self.services.upgrade(&graph.order, &by).await?;
+        self.try_new_parts(prepared).await
     }
 
     async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
@@ -240,7 +251,10 @@ impl Engine {
                 .collect()
         };
         let left_out = named(|plugin| plugin.is_left_out);
-        let preparing = named(|plugin| plugin.is_preparing);
+        let preparing = prepared
+            .iter()
+            .filter_map(|app| Some((app.plugin.as_str().to_owned(), app.preparing.clone()?)))
+            .collect();
         let exporting = |interface: &str| {
             prepared
                 .iter()
@@ -248,26 +262,20 @@ impl Engine {
                 .map(|plugin| plugin.plugin.as_str().to_owned())
                 .collect()
         };
-        let http_plugins = exporting(HANDLER_INTERFACE);
-        let page_plugins = exporting(PAGE_INTERFACE);
-        let permanent = exporting(PART);
-        let works_without = missing_peers(&prepared);
-        let serve_plugins = exporting(SERVE_INTERFACE);
-        let shell_plugins = exporting(SHELL_INTERFACE);
         Ok(Serving {
             number,
             id,
-            works_without,
-            http_plugins,
-            page_plugins,
-            permanent,
+            works_without: missing_peers(&prepared),
+            http_plugins: exporting(HANDLER_INTERFACE),
+            page_plugins: exporting(PAGE_INTERFACE),
+            permanent: exporting(PART),
             digests: graph
                 .order
                 .iter()
                 .map(|member| (member.plugin.clone(), member.digest.clone()))
                 .collect(),
-            serve_plugins,
-            shell_plugins,
+            serve_plugins: exporting(SERVE_INTERFACE),
+            shell_plugins: exporting(SHELL_INTERFACE),
             left_out,
             preparing,
             preparations_ended,

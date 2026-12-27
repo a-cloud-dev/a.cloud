@@ -12,6 +12,7 @@ const WAITS: Waits = Waits {
     attempt: Duration::from_secs(5),
     pause: Duration::from_millis(200),
     start: Duration::from_millis(300),
+    refusal: Duration::from_secs(600),
 };
 const SOON: Duration = Duration::from_secs(90);
 

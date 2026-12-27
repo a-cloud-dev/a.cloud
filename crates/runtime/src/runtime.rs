@@ -295,6 +295,7 @@ impl Runtime {
             digest,
             bytes,
         } = artifact;
+        let wanted = self.ready.as_ref().map(|shelf| shelf.wanted(&bytes));
         match self.pool.acquire(&digest, bytes, until).await {
             Ok(lease) => {
                 let shown = PreparedPlugin {
@@ -303,15 +304,15 @@ impl Runtime {
                     shape: lease.loaded.shape.clone(),
                     works_without: Vec::new(),
                     is_left_out: false,
-                    is_preparing: false,
+                    preparing: None,
                 };
                 Ok((shown, Some(lease)))
             }
             Err(error @ (Error::Incompatible(_) | Error::Outdated(_) | Error::NotNow(_)))
                 if is_kept =>
             {
-                let is_preparing = matches!(error, Error::NotNow(_));
-                Ok((PreparedPlugin::left_out(plugin, digest, is_preparing), None))
+                let preparing = wanted.filter(|_| matches!(error, Error::NotNow(_)));
+                Ok((PreparedPlugin::left_out(plugin, digest, preparing), None))
             }
             Err(error) => Err(refused(&plugin, error)),
         }

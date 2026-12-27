@@ -101,8 +101,6 @@ async fn app_data(
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let works_without = works_without(&runtime, &found, &id).await;
-    let standing =
-        acloud_apps::standing(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
     let app = AdminAppView {
         works_without,
         is_enabled: !card.is_off,
@@ -118,10 +116,16 @@ async fn app_data(
         servers,
         settings: settings::listed(entry, &found.language),
         opens,
-        revision: standing.revision,
+        revision: revision(&cloud).await?,
     };
     let installations = installing::shown(&runtime, user_id, &found).await;
     Ok(json!({ "app": app, "installations": installations }))
+}
+
+async fn revision(cloud: &Cloud) -> Result<i64> {
+    let mut c = cloud.connection().await?;
+    let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    Ok(standing.revision)
 }
 
 async fn works_without(

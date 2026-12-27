@@ -251,7 +251,8 @@ async fn an_app_that_ends_the_compiler_is_refused_once_and_never_compiled_in_the
 
     for folder in [around.path().join("apps"), file.join("apps")] {
         for end in [
-            "kill -9 $$",
+            "kill -XCPU $$",
+            "kill -ABRT $$",
             "exit 101",
             "echo invalid: too many locals >&2; exit 2",
         ] {

@@ -1,5 +1,6 @@
+use std::collections::BTreeMap;
 use std::panic::AssertUnwindSafe;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
@@ -189,15 +190,24 @@ impl Engine {
         Ok(())
     }
 
+    fn not_to_disturb(&self, running: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
+        let serving = self.serving.read().unwrap_or_else(PoisonError::into_inner);
+        let preparing = serving.iter().flat_map(|serving| serving.preparing.keys());
+        let mut busy = running.clone();
+        busy.extend(preparing.map(|app| (app.clone(), AT_ONCE_PER_PLUGIN)));
+        busy
+    }
+
     async fn claim_one(&self) -> Result<Option<Delivery>, RuntimeFailure> {
         let mut running = self.running.lock().await;
         let total: i64 = running.values().sum();
         if total >= AT_ONCE || self.retiring.is_closed() {
             return Ok(None);
         }
+        let busy = self.not_to_disturb(&running);
         let claim = Claim {
             now: now_micros(),
-            running: &running,
+            running: &busy,
             per_plugin: AT_ONCE_PER_PLUGIN,
             limit: 1,
         };

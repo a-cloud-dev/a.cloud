@@ -83,7 +83,6 @@ fn requested(app: &AppInstall) -> Vec<RequestedCapability<'_>> {
 impl Engine {
     pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
         let app = compressed(app).await?;
-        let _switching = self.switching.lock().await;
         let blob_hash = app.code.hash();
         let capabilities = requested(&app);
         let artwork = described(&app);
@@ -103,23 +102,14 @@ impl Engine {
             turn_on: app.turn_on || is_first,
         };
         let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
-        let number = acloud_apps::standing(
-            &mut *self.cloud.connection().await?,
-            DEFAULT_COMPONENT_SCOPE,
-        )
-        .await?
-        .active
-        .unwrap_or(0)
-            + 1;
+        let number = self.next_number().await?;
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
-        let first = is_first.then_some(&install.staging);
-        let ready = self.ready(&app, first).await;
-        let outcome = match self.with_parts(ready, &prepared).await {
-            Ok(()) => self.stored(&install, &planned, &by).await,
-            Err(error) => Err(error),
-        };
+        let _switching = self.switching.lock().await;
+        let outcome = self
+            .carried_out(&app, (&install, &planned), &prepared, is_first)
+            .await;
         match outcome {
             Ok(generation) if generation.generation == number => {
                 self.install(prepared);
@@ -130,6 +120,24 @@ impl Engine {
                 other
             }
         }
+    }
+
+    async fn carried_out(
+        &self,
+        app: &AppInstall,
+        (install, planned): (&ComponentInstall<'_>, &ComponentPlan),
+        prepared: &Serving,
+        is_first: bool,
+    ) -> Result<Generation, RuntimeFailure> {
+        let by = app.operator.by(&self.cloud);
+        let again = acloud_apps::plan(&self.cloud.base, install, &by).await?;
+        let is_same = again.graph == planned.graph;
+        self.require_unchanged(prepared.number, is_same, install.expected_revision)
+            .await?;
+        self.ready(app, is_first.then_some(&install.staging))
+            .await?;
+        self.try_new_parts(prepared).await?;
+        self.stored(install, planned, &by).await
     }
 
     async fn stored(
@@ -143,15 +151,6 @@ impl Engine {
         fail_overdue(tx.conn().await?, returned).await?;
         tx.commit().await?;
         Ok(generation)
-    }
-
-    async fn with_parts(
-        &self,
-        ready: Result<(), RuntimeFailure>,
-        prepared: &Serving,
-    ) -> Result<(), RuntimeFailure> {
-        ready?;
-        self.try_new_parts(prepared).await
     }
 
     async fn ready(

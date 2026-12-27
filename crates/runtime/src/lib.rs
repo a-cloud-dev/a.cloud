@@ -42,7 +42,7 @@ pub use platform::{
     Fault, FaultKind, Invocation, PlatformInterface, PlatformProvider, PlatformRequest,
     PlatformSession, WitError,
 };
-pub use ready::{ReadyApps, Waits, compile_package, compiler_program};
+pub use ready::{ReadyApps, Waits, Wanted, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use service::{
     Audience, Certificates, Exchange, Failure, Finding, Guest, KeyRecord, LookupKind, PART, Pace,

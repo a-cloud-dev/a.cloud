@@ -67,7 +67,7 @@ impl Flight {
 
     pub(crate) async fn absence(&self, plugin: &str) -> Option<Absence> {
         let serving = self.lease().await.ok()?.serving;
-        if serving.preparing.contains(plugin) {
+        if serving.preparing.contains_key(plugin) {
             return Some(Absence::Preparing);
         }
         let is_outdated = serving.left_out.contains(plugin);
@@ -77,14 +77,23 @@ impl Flight {
     pub(crate) async fn left_out(&self) -> HashSet<String> {
         let lease = self.lease().await;
         lease
-            .map(|lease| &lease.serving.left_out - &lease.serving.preparing)
+            .map(|lease| {
+                let serving = &lease.serving;
+                let is_outdated = |app: &&String| !serving.preparing.contains_key(*app);
+                serving
+                    .left_out
+                    .iter()
+                    .filter(is_outdated)
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
     pub(crate) async fn preparing(&self) -> HashSet<String> {
         let lease = self.lease().await;
         lease
-            .map(|lease| lease.serving.preparing.clone())
+            .map(|lease| lease.serving.preparing.keys().cloned().collect())
             .unwrap_or_default()
     }
 

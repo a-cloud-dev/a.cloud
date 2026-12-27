@@ -42,6 +42,7 @@ pub(super) struct Engine {
     pub(super) audit: Arc<AuditQueue>,
     audit_writer: JoinHandle<()>,
     pub(super) serving: RwLock<Option<Arc<Serving>>>,
+    pub(super) loading: tokio::sync::Mutex<()>,
     pub(super) switching: tokio::sync::Mutex<()>,
     pub(super) refusal: Mutex<Option<Refusal>>,
     pub(super) sequence: AtomicU64,
@@ -94,6 +95,7 @@ impl Engine {
             audit,
             audit_writer,
             serving: RwLock::default(),
+            loading: tokio::sync::Mutex::default(),
             switching: tokio::sync::Mutex::default(),
             refusal: Mutex::default(),
             sequence: AtomicU64::default(),
@@ -172,7 +174,7 @@ impl Engine {
         cancel: CancellationToken,
     ) -> Result<Vec<Val>, RuntimeFailure> {
         if lease.serving.left_out.contains(plugin) {
-            let reason = if lease.serving.preparing.contains(plugin) {
+            let reason = if lease.serving.preparing.contains_key(plugin) {
                 "is still being prepared"
             } else {
                 "needs an update"

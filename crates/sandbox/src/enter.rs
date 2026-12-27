@@ -2,6 +2,7 @@ use crate::confine::{Confinement, confine};
 
 pub const UNCONFINED_NOTICE: &str = "unconfined: ";
 pub const ALLOW_UNCONFINED: &str = "ACLOUD_ALLOW_UNCONFINED";
+const SECONDS_TO_END: u64 = 5;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -45,7 +46,7 @@ fn limit_resources(limits: Limits) {
     let _ = rlimit::setrlimit(
         rlimit::Resource::CPU,
         limits.cpu_seconds,
-        limits.cpu_seconds,
+        limits.cpu_seconds + SECONDS_TO_END,
     );
     let _ = rlimit::setrlimit(rlimit::Resource::CORE, 0, 0);
     #[cfg(target_os = "linux")]

@@ -6,7 +6,7 @@ use super::generations::Serving;
 
 impl Engine {
     pub(super) fn has_newly_ready(&self, serving: &Serving) -> bool {
-        !serving.preparing.is_empty()
+        !serving.left_out.is_empty()
             && serving.preparations_ended != self.runtime.preparations_ended()
     }
 

@@ -9,6 +9,7 @@ use crate::{
     auth::{HopRequest, Provider},
     error::{Error, Result},
     pool::Loaded,
+    ready::Wanted,
     shape::{ComponentShape, InterfaceKind, incompatible},
     types::{Digest, GenerationId, PluginId},
 };
@@ -45,18 +46,18 @@ pub struct PreparedPlugin {
     pub shape: Arc<ComponentShape>,
     pub works_without: Vec<PluginId>,
     pub is_left_out: bool,
-    pub is_preparing: bool,
+    pub preparing: Option<Wanted>,
 }
 
 impl PreparedPlugin {
-    pub(crate) fn left_out(plugin: PluginId, digest: Digest, is_preparing: bool) -> Self {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest, preparing: Option<Wanted>) -> Self {
         Self {
             plugin,
             digest,
             shape: Arc::default(),
             works_without: Vec::new(),
             is_left_out: true,
-            is_preparing,
+            preparing,
         }
     }
 }

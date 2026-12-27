@@ -77,7 +77,7 @@ async fn an_app_that_ends_the_helper_is_refused_and_never_reaches_the_server() {
     let folder = tempfile::tempdir().unwrap();
     let app = fixtures::relay("front", &["back"]);
 
-    for end in ["kill -9 $$", "exit 101", "head -c 9000000 /dev/zero"] {
+    for end in ["kill -XCPU $$", "exit 101", "head -c 9000000 /dev/zero"] {
         let helper = helper(folder.path(), &format!("cat >/dev/null; {end}"));
         let found = tokio::time::timeout(SOON, described(&helper, &app)).await;
         assert!(
