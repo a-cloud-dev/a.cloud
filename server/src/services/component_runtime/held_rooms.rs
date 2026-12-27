@@ -12,7 +12,7 @@ use acloud_core::capabilities::{HeldRoom, HeldStream, RoomStanding, StreamStandi
 use acloud_platform::LiveRooms;
 use acloud_rights::resources::Resources;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
+use tokio::sync::{Semaphore, mpsc};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep};
 
@@ -77,11 +77,13 @@ impl HeldRooms {
         Some(self.street.open(stream, verdicts, turn))
     }
 
+    #[cfg(feature = "testing")]
     pub(super) fn taken(&self) -> usize {
         ROOMS_PER_SERVER - self.free.available_permits()
     }
 
-    pub(super) fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+    #[cfg(feature = "testing")]
+    pub(super) fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         let free = u32::try_from(self.free.available_permits()).ok()?;
         Arc::clone(&self.free).try_acquire_many_owned(free).ok()
     }

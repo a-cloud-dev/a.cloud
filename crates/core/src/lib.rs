@@ -306,7 +306,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         teams: Teams::new(base.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
-        uploads: Uploads::open(&data.join("uploads"), blobs)?,
+        uploads: Uploads::new(Db::new(db.clone()), blobs),
         users,
         base,
         owner: db.clone(),

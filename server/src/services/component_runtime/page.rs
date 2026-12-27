@@ -8,11 +8,9 @@ use acloud_rights::zones::Origin;
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
 };
-use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
-use super::ComponentRuntime;
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
@@ -89,13 +87,14 @@ pub(crate) struct Visitor<'a> {
     pub(crate) origin: &'a Origin,
 }
 
-impl ComponentRuntime {
+#[cfg(feature = "testing")]
+impl super::ComponentRuntime {
     pub(crate) async fn seats_in_use(&self) -> usize {
         let flight = self.flight().await;
         flight.map_or(0, |flight| flight.engine().held_rooms.taken())
     }
 
-    pub(crate) async fn every_free_seat(&self) -> Option<OwnedSemaphorePermit> {
+    pub(crate) async fn every_free_seat(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         let flight = self.flight().await.ok()?;
         flight.engine().held_rooms.every_free_seat()
     }

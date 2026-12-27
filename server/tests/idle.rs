@@ -149,6 +149,44 @@ async fn an_http2_request_that_is_still_being_answered_is_not_cut() {
     assert!(received.contains("done"), "{received:?}");
 }
 
+const POST_SLOW: &[u8] = &[
+    0, 0, 12, 1, 4, 0, 0, 0, 1, 0x83, 0x86, 0x04, 5, b'/', b's', b'l', b'o', b'w', 0x01, 1, b'a',
+];
+const PART_OF_A_BODY: &[u8] = &[0, 0, 4, 0, 0, 0, 0, 0, 1, b'p', b'a', b'r', b't'];
+const PING: &[u8] = &[0, 0, 8, 6, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+const RESET_OR_HEADERS: [u8; 2] = [1, 3];
+
+#[tokio::test]
+async fn an_http2_body_that_stops_is_ended_while_the_connection_lives() {
+    let mut stream = TcpStream::connect(started().await).await.expect("connect");
+    for part in [PREFACE, DEFAULT_SETTINGS, POST_SLOW, PART_OF_A_BODY] {
+        stream.write_all(part).await.expect("send");
+    }
+    let (mut reader, mut writer) = stream.into_split();
+    let pings = tokio::spawn(async move {
+        while writer.write_all(PING).await.is_ok() {
+            tokio::time::sleep(IDLE / 4).await;
+        }
+    });
+
+    let ended = tokio::time::timeout(SLOW, async {
+        let mut head = [0_u8; 9];
+        loop {
+            reader.read_exact(&mut head).await.expect("a frame");
+            let length = u32::from_be_bytes([0, head[0], head[1], head[2]]);
+            let mut content = vec![0_u8; length as usize];
+            reader.read_exact(&mut content).await.expect("a frame");
+            if head[8] == 1 && RESET_OR_HEADERS.contains(&head[3]) {
+                return;
+            }
+        }
+    })
+    .await;
+
+    pings.abort();
+    assert!(ended.is_ok(), "the request waits for its body for ever");
+}
+
 #[tokio::test]
 async fn an_http2_client_that_accepts_no_answer_is_cut() {
     let mut stream = over_http2(NO_WINDOW).await;

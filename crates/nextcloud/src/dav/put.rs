@@ -127,6 +127,7 @@ async fn store_and_put(
     let (stored, digest) = call
         .cloud()
         .blobs
+        .sent_by(call.user_id())
         .store(
             client_body(body.into_data_stream()),
             limit,
