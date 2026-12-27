@@ -14,6 +14,7 @@ type Spot = Share & Span
 const FEWEST_COLUMNS = 2
 const LAPPED_SHARE = 0.25
 const LAST_SHARE = 0.4
+const ROUNDING = 1e-9
 
 function comparePackItems(a: PackItem, b: PackItem): number {
   if (a.start !== b.start) return a.start - b.start
@@ -88,6 +89,13 @@ function from<T extends Share>(edge: number, place: T): T {
   return edge === 0 ? place : { ...place, left: edge + place.left * (1 - edge), width: place.width * (1 - edge) }
 }
 
+const isBeside = (one: Share, other: Share) => one.left + one.width <= other.left + ROUNDING || other.left + other.width <= one.left + ROUNDING
+
+function uncovered(rest: Gathered, spots: readonly Spot[]): Gathered {
+  const later = spots.filter((spot) => spot.start > rest.start && !isBeside(spot, rest))
+  return { ...rest, end: later.reduce((nearest, { start }) => Math.min(nearest, start), rest.end) }
+}
+
 export function packColumns(items: readonly PackItem[], { minLength, titleLength, capacity }: Room): Packed {
   const sorted = [...items].sort(comparePackItems).map((item) => ({ item, end: Math.max(item.end, item.start + minLength) }))
   const groups = groupsOf(sorted, titleLength)
@@ -103,5 +111,5 @@ export function packColumns(items: readonly PackItem[], { minLength, titleLength
     spots.push(...found.placements.flatMap((place) => ({ ...place, ...(ends.get(place.id) ?? { start: 0, end: 0 }) })), ...found.gathered)
     return found
   })
-  return { placements: packed.flatMap(({ placements }) => placements), gathered: packed.flatMap(({ gathered }) => gathered) }
+  return { placements: packed.flatMap(({ placements }) => placements), gathered: packed.flatMap(({ gathered }) => gathered.map((rest) => uncovered(rest, spots))) }
 }
