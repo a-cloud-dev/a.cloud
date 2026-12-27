@@ -10,8 +10,10 @@ import type { DialogAsked, EmojiAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
 import { fieldsTwice } from './askedTabs.ts'
 import { fieldsAstray } from './askedWhen.ts'
+import { useGrant } from './surfaceGrant.ts'
+import { UNASKED } from './surfaceReach.ts'
 
-export type Ask = (asked: MenuAsked | EmojiAsked | DialogAsked, reach: { clickArrived: () => Promise<void> }) => Promise<unknown>
+export type Ask = (asked: MenuAsked | EmojiAsked | DialogAsked, reach: { clickArrived: () => Promise<boolean> }) => Promise<unknown>
 
 const Dialog = readyView(() => import('./surfaceDialog.tsx').then((module) => module.SurfaceDialog))
 
@@ -99,10 +101,11 @@ function AnchoredEmoji({ box: { left, top, width, height }, answer }: Omit<Ancho
   return createPortal(<EmojiPicker open restoreFocus={false} trigger={placed({ left, top, width, height })} onOpenChange={(open) => (open ? undefined : answer(null))} onChoose={answer} />, document.body)
 }
 
-export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string): { ask: Ask; shown: ReactNode } {
+export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string): { ask: Ask; allow: () => void; shown: ReactNode } {
   const [shown, setShown] = useState<Shown | null>(null)
   const pending = useRef<((value: unknown) => void) | null>(null)
   const turn = useRef(0)
+  const grant = useGrant()
 
   const take = () => {
     const resolve = pending.current
@@ -115,18 +118,22 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     if (!resolve) return
     nextFrame(() => {
       frame.current?.focus()
+      if (value !== null) grant.give()
       resolve(value)
     })
   }
 
+  const isClicked = (reach: Parameters<Ask>[1]) => (pending.current ? navigator.userActivation?.isActive === true : reach.clickArrived())
+
   const ask: Ask = async (asked, reach) => {
+    const isGranted = grant.take()
     const element = frame.current
     if (!element || !isInFront(element)) return null
     const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
     if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
     const astray = asked.t === 'dialog' ? fieldsAstray(asked) : []
     if (astray.length > 0) throw new Error(`no field of this dialog decides when ${astray.join(', ')} is shown`)
-    if (!pending.current) await reach.clickArrived()
+    if (!isGranted && !(asked.clicked && (await isClicked(reach)))) throw new Error(UNASKED)
     if (asked.t === 'dialog') await Dialog.prepare()
     if (asked.t === 'emoji') await prepareEmoji()
     take()?.(null)
@@ -142,9 +149,10 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   useCloseOnFrame(shown?.asked.t === 'emoji', frame, () => chosen(null))
   useEffect(() => () => void (pending.current = null), [])
 
-  if (!shown) return { ask, shown: null }
+  const asking = { ask, allow: grant.give, shown: null }
+  if (!shown) return asking
   const { turn: key, asked } = shown
-  if (asked.t === 'dialog') return { ask, shown: <Dialog.View key={key} asked={asked} app={app} answer={chosen} /> }
-  if (!('box' in shown)) return { ask, shown: null }
-  return { ask, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} asked={asked} box={shown.box} answer={chosen} /> }
+  if (asked.t === 'dialog') return { ...asking, shown: <Dialog.View key={key} asked={asked} app={app} answer={chosen} /> }
+  if (!('box' in shown)) return asking
+  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} asked={asked} box={shown.box} answer={chosen} /> }
 }

@@ -66,7 +66,7 @@ describe('a surface host', () => {
   test('answers a menu a surface asks for', async () => {
     const { frame, handlers, replies } = opened()
 
-    frame.postMessage({ t: 'menu', id: 1, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false, label: 'Appointment', entries: [{ id: 'edit', label: 'Edit' }] })
+    frame.postMessage({ t: 'menu', id: 1, clicked: true, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false, label: 'Appointment', entries: [{ id: 'edit', label: 'Edit' }] })
 
     await vi.waitFor(() => expect(replies).toContainEqual({ t: 'reply', id: 1, value: 'edit' }))
     expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ label: 'Appointment' }))
@@ -75,7 +75,7 @@ describe('a surface host', () => {
   test('answers with the emoji a person picked', async () => {
     const { frame, handlers } = opened()
 
-    frame.postMessage({ t: 'emoji', id: 1, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false })
+    frame.postMessage({ t: 'emoji', id: 1, clicked: true, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false })
 
     await vi.waitFor(() => expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ t: 'emoji' })))
   })
@@ -84,14 +84,14 @@ describe('a surface host', () => {
     const { frame, handlers } = opened()
     const fields = { size: section('Size', { width: number('Width', { unit: 'mm', least: 1, most: 9, step: 0.5, value: null }) }), fill: colour('Fill', { none: 'No fill' }), font: text('Font', { suggestions: ['Inter'] }) }
 
-    frame.postMessage({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', columns: 2, fields, tabs: undefined, errors: undefined })
-    frame.postMessage({ t: 'dialog', id: 2, title: 'New', confirm: 'Save', columns: undefined, fields: undefined, tabs: [{ title: 'Paper', fields }] })
+    frame.postMessage({ t: 'dialog', id: 1, clicked: true, title: 'New', confirm: 'Save', columns: 2, fields, tabs: undefined, errors: undefined })
+    frame.postMessage({ t: 'dialog', id: 2, clicked: true, title: 'New', confirm: 'Save', columns: undefined, fields: undefined, tabs: [{ title: 'Paper', fields }] })
 
     await vi.waitFor(() => expect(handlers.ask).toHaveBeenCalledTimes(2))
     expect(handlers.fail).not.toHaveBeenCalled()
   })
 
-  const dialogOf = (fields: object) => ({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', fields })
+  const dialogOf = (fields: object) => ({ t: 'dialog', id: 1, clicked: true, title: 'New', confirm: 'Save', fields })
 
   test.each([
     ['a password that is already there', dialogOf({ secret: { kind: 'password', label: 'Password', value: 'rope' } })],
@@ -99,7 +99,7 @@ describe('a surface host', () => {
     ['more fields than a dialog holds', dialogOf(Object.fromEntries(Array.from({ length: 25 }, (_, at) => [`f${at}`, { kind: 'text', label: 'x' }])))],
     ['fields and tabs at once', { ...dialogOf({}), tabs: [{ title: 'x', fields: {} }] }],
     ['a section within a section', dialogOf({ a: { kind: 'section', title: 'x', fields: { b: { kind: 'section', title: 'x', fields: {} } } } })],
-    ['a menu without an end', { t: 'menu', id: 1, anchor: { x: 0, y: 0, width: 0, height: 0 }, keyboard: false, label: 'x', entries: Array.from({ length: 51 }, (_, at) => ({ id: `e${at}`, label: 'x' })) }],
+    ['a menu without an end', { t: 'menu', id: 1, clicked: true, anchor: { x: 0, y: 0, width: 0, height: 0 }, keyboard: false, label: 'x', entries: Array.from({ length: 51 }, (_, at) => ({ id: `e${at}`, label: 'x' })) }],
   ])('closes a surface that asks for %s', async (_, message) => {
     const { frame, handlers } = opened()
 
@@ -136,7 +136,7 @@ describe('a surface host', () => {
 
   test('holds a bounded number of messages until the surface is there', () => {
     const routes = createSurfaceRoutes()
-    for (let index = 0; index < SURFACE_HELD_MESSAGES + 5; index += 1) routes.send(1, 'step', index)
+    for (let index = 0; index < SURFACE_HELD_MESSAGES + 5; index += 1) routes.send(1, 'step', index, false)
     const deliver = vi.fn()
 
     routes.attach(1, deliver)

@@ -87,6 +87,20 @@ export default function asking(surface) {
   button('Long', () => surface.dialog({ title: `Open ${LONG.slice(0, 190)}`, description: LONG, confirm: 'Open', fields: { keep: { kind: 'checkbox', label: LONG.slice(0, 200) } } }))
   button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))
   button('Then', async (event) => ((await menu(event)) === 'edit' ? dialog() : null))
+  const pier = (errors) => surface.dialog({ title: 'Name of the pier', confirm: 'Save', fields: { name: { kind: 'text', label: 'Name' } }, ...(errors ? { errors } : {}) })
+  const waits = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  button('Again', async () => {
+    let answer = await pier()
+    while (answer && answer.values.name !== 'Pier 7') answer = await pier({ name: 'There is no such pier' })
+    return answer?.values
+  })
+  button('Insists', async () => (await pier()) ?? pier())
+  button('Greedy', async (event) => (await menu(event)) && Promise.allSettled([menu(event), menu(event)]).then((all) => all.map(({ status, value }) => value ?? status)))
+  button('Late', async () => (await pier()) && waits(5500).then(() => pier()))
+  button('Pass on', async () => (await pier()) && surface.send('other'))
+  button('By itself', async () => waits(6500).then(() => surface.send('echo')))
+  button('Then opens', async () => (await pier()) && surface.open('https://elsewhere.test/unasked'))
+  surface.onMessage(({ type }) => type === 'ask' && void pier().then(say, failed))
   button('Rename', async (event) => {
     const picked = await menu(event)
     const field = document.createElement('input')

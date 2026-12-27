@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_apps::{
     ArtifactRef, Code, ComponentArtifact, ComponentError, ComponentInstall, ComponentPlan,
     ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PluginArtwork,
-    RequestedCapability, Returned, Schema, precompressed, prepare,
+    RequestedCapability, Returned, Schema, prepare,
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
@@ -11,6 +11,7 @@ use acloud_platform::fail_overdue_mail;
 use bytes::Bytes;
 use futures_util::stream;
 
+use super::compressed::compressed;
 use super::failure::Failure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
@@ -53,7 +54,7 @@ impl Core {
         operator: &Operator,
         turn_on: bool,
     ) -> Result<Generation, Failure> {
-        let app = compressed(app).await?;
+        let app = self.compressed(app).await?;
         let blob_hash = hash_of(&app.code);
         let capabilities = requested(&app);
         let artwork = described(&app);
@@ -138,9 +139,8 @@ impl Core {
                 digest: &app.digest,
             },
         };
-        let staging = first.filter(|_| matches!(app.code, Code::New(_)));
-        if let Some(staging) = staging {
-            self.keep(app).await?;
+        self.keep(app).await?;
+        if let Some(staging) = first.filter(|_| matches!(app.code, Code::New(_))) {
             self.stage(staging, operator).await?;
         }
         let by = operator.by(&self.cloud);
@@ -151,10 +151,7 @@ impl Core {
                 plugin: app.plugin.clone(),
                 error,
             })?;
-        if staging.is_some() {
-            return Ok(());
-        }
-        self.keep(app).await
+        Ok(())
     }
 
     async fn stage(
@@ -172,6 +169,20 @@ impl Core {
             Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
             Err(error) => Err(error.into()),
         }
+    }
+
+    async fn compressed(&self, mut app: Install) -> Result<Install, Failure> {
+        let Some(page) = app.page.take() else {
+            return Ok(app);
+        };
+        let files = std::mem::take(&mut app.page_files);
+        let packed = compressed(&self.cloud, page, files).await?;
+        tracing::info!(app = %app.plugin, new = packed.new, "the files of an app are compressed");
+        Ok(Install {
+            page: Some(packed.page),
+            page_files: packed.files,
+            ..app
+        })
     }
 
     async fn keep(&self, app: &Install) -> Result<(), Failure> {
@@ -193,21 +204,6 @@ async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), Failure> {
         fail_overdue_mail(tx, app).await?;
     }
     Ok(())
-}
-
-async fn compressed(mut app: Install) -> Result<Install, Failure> {
-    let Some(page) = app.page.take() else {
-        return Ok(app);
-    };
-    let files = std::mem::take(&mut app.page_files);
-    let (page, page_files) = tokio::task::spawn_blocking(move || precompressed(page, files))
-        .await
-        .map_err(|_| Failure::Stopped)?;
-    Ok(Install {
-        page: Some(page),
-        page_files,
-        ..app
-    })
 }
 
 fn staging<'a>(app: &'a Install, blob_hash: &'a str) -> ComponentStaging<'a> {

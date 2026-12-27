@@ -66,10 +66,13 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Height | `height="fill"`: as the only element of a page without `AppHeader` it takes the page, without header, padding or scroll bar; in a filled page it takes the height left; elsewhere the usual height | |
 | `surface.open(address)` | The shell opens `https:`, `mailto:` or `tel:` with `noopener noreferrer`, at most 2000 characters | No click or key press in the surface |
 | `surface.download(name, blob?)` | The shell saves one of the `files` the element names, or the bytes of `blob` under `name` | No click or key press in the surface, or without `blob` a name the element does not give |
+| `surface.menu`, `surface.emoji`, `surface.dialog` | The shell draws them above the page and answers the surface | No click or key press in the surface and no grant, see below |
 
 The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
 
-The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it.
+A person who takes longer than a click lasts to fill a dialog could never be told what is wrong with it. So the shell keeps a grant for one more menu, dialog or choice of an emoji. It arises when the person confirms one of this surface; leaving it grants nothing. It also arises when the person presses something of the app in the page and the handler of that press sends a message to the surface; a message of a timer, a visit or another surface carries none, and neither does a shortcut the surface told. The grant lives in the shell, only for this surface, for 5 seconds. The first question uses it up, also a refused one, and it ends when the window is hidden. It never opens an address, saves a file or does anything else that needs a click in the frame.
+
+The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it. In Chromium every look into the frame counts as a click there too: a test of a refusal waits first and looks afterwards.
 
 ### Assets
 
@@ -79,7 +82,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | --- | --- | --- |
 | Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
 | After an update | The bundle, the surfaces and the files of an edition stay reachable for 15 minutes after it was replaced, at most five editions of an app. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app switched off or a maker no longer trusted ends it at once | A page that waits with an update still asks for files of its own edition. It waits for a surface ten minutes at most, a test keeps that below the 15 |
-| Compression | Brotli once at install, served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
+| Compression | Brotli once for each content: a later version or another app with the same file takes over what is stored. New files are compressed side by side on half of the cores, so that the server keeps answering. Served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |
 | Limits | 32 MiB per asset, 128 MiB of assets, 48 MiB for everything else, 2048 files, 64 MiB compressed package | An office or PDF engine with its fonts fits; sizes are checked on the header of each entry while the package is unpacked |

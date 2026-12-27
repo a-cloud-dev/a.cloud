@@ -240,3 +240,106 @@ async fn a_worker_at_rest_still_takes_a_new_job_at_once(db: PgPool) {
 
     assert_eq!(step.done, 1);
 }
+
+const GIVEN_UP: &str = "UPDATE search_outbox SET attempts = 100, last_error = 'broken'
+    WHERE kind = 1 AND ref_id = $1";
+const BOTH_LANES: &str = "SELECT search_touch(1::smallint, $1, 1::smallint, lane::smallint, 0)
+    FROM generate_series(0, 1) AS lane";
+
+async fn given_up(w: &World, id: i64) {
+    for statement in [BOTH_LANES, GIVEN_UP] {
+        sqlx::query(statement)
+            .bind(id)
+            .execute(&w.db)
+            .await
+            .unwrap();
+    }
+}
+
+async fn indexed_parts(w: &World, id: i64) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM search_chunk c JOIN search_doc d ON d.id = c.doc_id
+         WHERE d.kind = 1 AND d.ref_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&w.db)
+    .await
+    .unwrap()
+}
+
+async fn indexed_file(w: &World) -> (i64, i64) {
+    let alice = user(w, "alice").await;
+    let root = root_id(w, alice).await;
+    let id = file(w, alice, root, "stuck.txt", "oldword").await.node.id;
+    index(w).await;
+    assert!(indexed_parts(w, id).await > 0);
+    (alice, id)
+}
+
+#[sqlx::test]
+async fn new_content_gets_new_tries_after_a_job_was_given_up(db: PgPool) {
+    let w = world(db);
+    let (alice, id) = indexed_file(&w).await;
+    given_up(&w, id).await;
+
+    let root = root_id(&w, alice).await;
+    file(&w, alice, root, "stuck.txt", "newword").await;
+    index(&w).await;
+
+    assert_eq!(hits(&find(&w, alice, "newword").await).len(), 1);
+    assert!(hits(&find(&w, alice, "oldword").await).is_empty());
+}
+
+#[sqlx::test]
+async fn a_deleted_file_leaves_the_index_after_a_job_was_given_up(db: PgPool) {
+    let w = world(db);
+    let (alice, id) = indexed_file(&w).await;
+    given_up(&w, id).await;
+
+    w.cloud.files().trash(alice, id).await.unwrap();
+    w.cloud.files().purge(alice, id).await.unwrap();
+    index(&w).await;
+
+    assert_eq!(indexed_parts(&w, id).await, 0);
+}
+
+#[sqlx::test]
+async fn a_trashed_file_leaves_the_index_after_a_job_was_given_up(db: PgPool) {
+    let w = world(db);
+    let (alice, id) = indexed_file(&w).await;
+    given_up(&w, id).await;
+
+    w.cloud.files().trash(alice, id).await.unwrap();
+    index(&w).await;
+
+    assert_eq!(indexed_parts(&w, id).await, 0);
+}
+
+#[sqlx::test]
+async fn a_change_leaves_the_claim_and_the_count_of_a_running_job(db: PgPool) {
+    let w = world(db);
+    let (_, id) = indexed_file(&w).await;
+    queue(&w, id, Op::Upsert).await;
+    sqlx::query("UPDATE search_outbox SET run_after = 0")
+        .execute(&w.db)
+        .await
+        .unwrap();
+    let claimed = claim(&w.cloud.base, "busy", 10).await.unwrap();
+    assert!(!claimed.is_empty());
+    sqlx::query("UPDATE search_outbox SET attempts = 3 WHERE claimed_by = 'busy'")
+        .execute(&w.db)
+        .await
+        .unwrap();
+
+    queue(&w, id, Op::Upsert).await;
+
+    let rows: Vec<(Option<String>, i32)> = sqlx::query_as(
+        "SELECT claimed_by, attempts FROM search_outbox
+         WHERE kind = 1 AND ref_id = $1 AND lane = 0 ORDER BY id",
+    )
+    .bind(id)
+    .fetch_all(&w.db)
+    .await
+    .unwrap();
+    assert_eq!(rows, [(Some("busy".to_owned()), 3), (None, 0)]);
+}
