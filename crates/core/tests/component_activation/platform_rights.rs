@@ -55,7 +55,7 @@ const fn grant(
     }
 }
 
-async fn account(world: &World, name: &str, is_admin: bool) -> TestResult<i64> {
+pub async fn account(world: &World, name: &str, is_admin: bool) -> TestResult<i64> {
     let account = NewUser {
         username: name.to_owned(),
         display_name: name.to_owned(),
