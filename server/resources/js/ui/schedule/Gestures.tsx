@@ -12,7 +12,7 @@ export function Gestures({ onCheck, onTurn, children }: Props) {
   return (
     <div
       className="flex h-full min-h-0 flex-1 flex-col"
-      onClick={(event) => {
+      onClickCapture={(event) => {
         const mark = event.target instanceof Element ? event.target.closest('[data-check]') : null
         const key = mark?.closest('[data-occ]')?.getAttribute('data-occ')
         if (!key || !onCheck) return

@@ -1,13 +1,19 @@
 export type PackItem = { id: string; start: number; end: number }
-type Placement = { id: string; left: number; width: number }
-type Gathered = { ids: string[]; start: number; end: number; left: number; width: number }
+type Share = { left: number; width: number }
+type Placement = Share & { id: string }
+type Gathered = Share & { ids: string[]; start: number; end: number }
 type Packed = { placements: Placement[]; gathered: Gathered[] }
 export type Room = { minLength: number; titleLength: number; capacity: number }
 
-type Placed = { item: PackItem; end: number; column: number }
+type Span = { start: number; end: number }
+type Entry = { item: PackItem; end: number }
+type Placed = Entry & { column: number }
+type Group = { entries: Entry[]; end: number; lastStart: number; depth: number }
+type Spot = Share & Span
 
 const FEWEST_COLUMNS = 2
-const LAST_CASCADE_SHARE = 0.5
+const LAPPED_SHARE = 0.25
+const LAST_SHARE = 0.4
 
 function comparePackItems(a: PackItem, b: PackItem): number {
   if (a.start !== b.start) return a.start - b.start
@@ -17,9 +23,29 @@ function comparePackItems(a: PackItem, b: PackItem): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-function assignColumns(cluster: ReadonlyArray<Omit<Placed, 'column'>>): Placed[] {
+const startOf = ({ entries }: Group) => entries[0]?.item.start ?? 0
+const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end
+const spanOf = ({ item, end }: Entry): Span => ({ start: item.start, end })
+const groupSpan = (group: Group): Span => ({ start: startOf(group), end: group.end })
+
+function groupsOf(sorted: readonly Entry[], titleLength: number): Group[] {
+  const groups: Group[] = []
+  for (const entry of sorted) {
+    const { start } = entry.item
+    const open = groups.at(-1)
+    if (open && start < open.end && start < open.lastStart + titleLength) {
+      groups[groups.length - 1] = { ...open, entries: [...open.entries, entry], end: Math.max(open.end, entry.end), lastStart: start }
+      continue
+    }
+    const depth = groups.filter((group) => start < group.end).reduce((deepest, group) => Math.max(deepest, group.depth + 1), 0)
+    groups.push({ entries: [entry], end: entry.end, lastStart: start, depth })
+  }
+  return groups
+}
+
+function assignColumns(entries: readonly Entry[]): Placed[] {
   const ends: number[] = []
-  return cluster.map((entry) => {
+  return entries.map((entry) => {
     const free = ends.findIndex((end) => end <= entry.item.start)
     const column = free === -1 ? ends.length : free
     ends[column] = entry.end
@@ -27,28 +53,15 @@ function assignColumns(cluster: ReadonlyArray<Omit<Placed, 'column'>>): Placed[]
   })
 }
 
-const overlaps = (a: Placed, b: Placed) => a.item.start < b.end && b.item.start < a.end
-
 function coversTitle(over: Placed, under: Placed, titleLength: number): boolean {
-  return overlaps(over, under) && over.item.start < under.item.start + titleLength
+  return overlaps(spanOf(over), spanOf(under)) && over.item.start < under.item.start + titleLength
 }
-
-const countOf = (placed: readonly Placed[]) => placed.reduce((most, entry) => Math.max(most, entry.column + 1), 0)
 
 function sideBySide(shown: readonly Placed[], blocking: readonly Placed[], columns: number, titleLength: number): Placement[] {
   return shown.map((entry) => {
     const next = blocking.filter((other) => other.column > entry.column && coversTitle(other, entry, titleLength)).reduce((nearest, other) => Math.min(nearest, other.column), columns)
     return { id: entry.item.id, left: entry.column / columns, width: (next - entry.column) / columns }
   })
-}
-
-function isStaggered(placed: readonly Placed[], titleLength: number): boolean {
-  return placed.every((later, at) => placed.slice(0, at).every((earlier) => !overlaps(later, earlier) || (later.column > earlier.column && !coversTitle(later, earlier, titleLength))))
-}
-
-function cascade(placed: readonly Placed[], columns: number): Placement[] {
-  const step = (1 - LAST_CASCADE_SHARE) / (columns - 1)
-  return placed.map(({ item, column }) => ({ id: item.id, left: column * step, width: 1 - column * step }))
 }
 
 function gather(rest: readonly Placed[], columns: number): Gathered[] {
@@ -60,29 +73,35 @@ function gather(rest: readonly Placed[], columns: number): Gathered[] {
   }, [])
 }
 
-function placeCluster(cluster: ReadonlyArray<Omit<Placed, 'column'>>, { titleLength, capacity }: Room): Packed {
-  const placed = assignColumns(cluster)
-  const columns = countOf(placed)
+function placeGroup({ entries }: Group, capacity: number, titleLength: number): Packed {
+  const placed = assignColumns(entries)
+  const columns = placed.reduce((most, entry) => Math.max(most, entry.column + 1), 0)
   if (columns <= capacity) return { placements: sideBySide(placed, placed, columns, titleLength), gathered: [] }
-  if (isStaggered(placed, titleLength)) return { placements: cascade(placed, columns), gathered: [] }
   const last = capacity - 1
-  const rest = placed.filter((entry) => entry.column >= last)
   return {
     placements: sideBySide(placed.filter((entry) => entry.column < last), placed.map((entry) => ({ ...entry, column: Math.min(entry.column, last) })), capacity, titleLength),
-    gathered: gather(rest, capacity),
+    gathered: gather(placed.filter((entry) => entry.column >= last), capacity),
   }
 }
 
-export function packColumns(items: readonly PackItem[], room: Room): Packed {
-  const sorted = [...items].sort(comparePackItems).map((item) => ({ item, end: Math.max(item.end, item.start + room.minLength) }))
-  const clusters: Array<{ entries: typeof sorted; end: number }> = []
-  for (const entry of sorted) {
-    const open = clusters.at(-1)
-    if (open && entry.item.start < open.end) {
-      open.entries.push(entry)
-      open.end = Math.max(open.end, entry.end)
-    } else clusters.push({ entries: [entry], end: entry.end })
-  }
-  const packed = clusters.map((cluster) => placeCluster(cluster.entries, { ...room, capacity: Math.max(FEWEST_COLUMNS, room.capacity) }))
+function from<T extends Share>(edge: number, place: T): T {
+  return edge === 0 ? place : { ...place, left: edge + place.left * (1 - edge), width: place.width * (1 - edge) }
+}
+
+export function packColumns(items: readonly PackItem[], { minLength, titleLength, capacity }: Room): Packed {
+  const sorted = [...items].sort(comparePackItems).map((item) => ({ item, end: Math.max(item.end, item.start + minLength) }))
+  const groups = groupsOf(sorted, titleLength)
+  const deepest = groups.reduce((most, { depth }) => Math.max(most, depth), 1)
+  const step = Math.min(LAPPED_SHARE, 1 - LAST_SHARE ** (1 / deepest))
+  const ends = new Map(sorted.map((entry) => [entry.item.id, spanOf(entry)]))
+  const spots: Spot[] = []
+  const packed = groups.map((group): Packed => {
+    const under = spots.filter((spot) => overlaps(spot, groupSpan(group)))
+    const edge = under.reduce((furthest, { left, width }) => Math.max(furthest, Math.min(left + width * step, 1 - LAST_SHARE)), 0)
+    const { placements, gathered } = placeGroup(group, Math.max(FEWEST_COLUMNS, Math.floor(capacity * (1 - edge))), titleLength)
+    const found = { placements: placements.map((place) => from(edge, place)), gathered: gathered.map((place) => from(edge, place)) }
+    spots.push(...found.placements.flatMap((place) => ({ ...place, ...(ends.get(place.id) ?? { start: 0, end: 0 }) })), ...found.gathered)
+    return found
+  })
   return { placements: packed.flatMap(({ placements }) => placements), gathered: packed.flatMap(({ gathered }) => gathered) }
 }

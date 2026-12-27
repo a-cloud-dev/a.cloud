@@ -2,9 +2,7 @@ import { packColumns, type Room } from './columns'
 import { segmentsForDay, type Segment } from './day'
 import type { Item } from './items'
 
-export type Block = Segment & { left: number; width: number; isTitleOnly: boolean }
-
-const SECOND_LINE = 2
+export type Block = Segment & { left: number; width: number; clearUntil: number }
 
 type Rest = { items: Item[]; startMinute: number; endMinute: number; left: number; width: number }
 
@@ -12,8 +10,8 @@ export type DayLayout = { day: number; blocks: Block[]; rests: Rest[] }
 
 type Spot = { start: number; left: number; width: number }
 
-function isCovered(under: Spot, spots: readonly Spot[], titleLength: number): boolean {
-  return spots.some((over) => over.start > under.start && over.start < under.start + SECOND_LINE * titleLength && over.left < under.left + under.width && over.left >= under.left)
+function clearUntil(under: Spot, end: number, spots: readonly Spot[]): number {
+  return spots.filter((over) => over.start > under.start && over.left < under.left + under.width && over.left >= under.left).reduce((nearest, over) => Math.min(nearest, over.start), end)
 }
 
 export function layoutDay(items: readonly Item[], zone: string, day: number, room: Room): DayLayout {
@@ -28,7 +26,7 @@ export function layoutDay(items: readonly Item[], zone: string, day: number, roo
     day,
     blocks: placements.flatMap(({ id, left, width }) => {
       const segment = byId.get(id)
-      return segment ? [{ ...segment, left, width, isTitleOnly: isCovered({ start: segment.startMinute, left, width }, spots, room.titleLength) }] : []
+      return segment ? [{ ...segment, left, width, clearUntil: clearUntil({ start: segment.startMinute, left, width }, segment.endMinute, spots) }] : []
     }),
     rests: gathered.map(({ ids, start, end, left, width }) => ({ items: ids.flatMap((id) => byId.get(id)?.item ?? []), startMinute: start, endMinute: end, left, width })),
   }

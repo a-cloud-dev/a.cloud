@@ -9,6 +9,11 @@ import type { Block } from './dayLayout'
 import { MIN_BLOCK_PX } from './geometry'
 import { AlsoBars, CheckMark, chipClass } from './chip'
 
+const COMPACT_PX = 36
+const LINE_PX = 16
+const TEXT_TOP_PX = 2
+const NARROW_PX = 80
+
 type Props = {
   block: Block
   hourHeight: number
@@ -19,7 +24,7 @@ type Props = {
 }
 
 function sameBlock(a: Block, b: Block): boolean {
-  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.left === b.left && a.width === b.width && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && a.isTitleOnly === b.isTitleOnly && a.item.isPast === b.item.isPast && sameEntry(a.item.entry, b.item.entry)
+  return a.day === b.day && a.startMinute === b.startMinute && a.endMinute === b.endMinute && a.left === b.left && a.width === b.width && a.continuesBefore === b.continuesBefore && a.continuesAfter === b.continuesAfter && a.clearUntil === b.clearUntil && a.item.isPast === b.item.isPast && sameEntry(a.item.entry, b.item.entry)
 }
 
 function sameProps(a: Props, b: Props): boolean {
@@ -41,10 +46,13 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
   )
   const top = (block.startMinute / 60) * hourHeight
   const height = Math.max(MIN_BLOCK_PX, ((block.endMinute - block.startMinute) / 60) * hourHeight - 1)
-  const compact = height < 36
-  const roomy = height >= 52 && !block.isTitleOnly
-  const lines = Math.max(1, Math.floor((height - 20) / 15))
-  const narrow = columnPx < 80
+  const compact = height < COMPACT_PX
+  const clear = block.clearUntil < block.endMinute ? ((block.clearUntil - block.startMinute) / 60) * hourHeight : height
+  const lines = Math.max(1, Math.floor((clear - TEXT_TOP_PX) / LINE_PX))
+  const narrow = columnPx < NARROW_PX
+  const hasTime = !narrow && (compact ? clear >= height : lines > 1)
+  const wraps = !compact && lines > 1
+  const titleLines = hasTime ? Math.max(1, lines - 1) : lines
   const style = {
     top,
     height,
@@ -53,7 +61,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
   }
   const title = entry.title || t('plugin.calendar.untitled')
   const range = fmt.timeRange(item.startMs, item.endMs)
-  const line = { lineHeight: `${height}px` }
+  const line = { lineHeight: `${Math.min(height, clear)}px` }
   const canResize = entry.editable && entry.check === undefined
   const bufferBefore = ((entry.bufferMinutes ?? 0) / 60) * hourHeight
   return (
@@ -73,12 +81,14 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
         title={`${title}\n${range}`}
       >
         {canResize && !block.continuesBefore ? <div className="absolute inset-x-0 top-0 z-1 h-1.5 cursor-ns-resize" data-handle="start" /> : null}
-        <span className={cn('block truncate font-medium', roomy && 'whitespace-normal', compact && 'max-w-full')} style={compact ? line : roomy ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines } : undefined}>
-          {entry.check ? <CheckMark check={entry.check} /> : null}
-          {title}
-        </span>
-        {narrow || block.isTitleOnly ? null : <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{compact ? fmt.time(item.startMs) : range}</span>}
-        {roomy && !narrow && entry.detail ? <span className="block truncate">{entry.detail}</span> : null}
+        <div className={compact ? 'contents' : 'overflow-hidden'} style={compact ? undefined : { maxHeight: lines * LINE_PX }}>
+          <span className={cn('block truncate font-medium', wraps && 'wrap-break-word whitespace-normal', wraps && narrow && 'hyphens-auto', compact && 'max-w-full')} style={compact ? line : wraps ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: titleLines } : undefined}>
+            {entry.check ? <CheckMark check={entry.check} /> : null}
+            {title}
+          </span>
+          {hasTime ? <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{compact ? fmt.time(item.startMs) : range}</span> : null}
+          {hasTime && wraps && entry.detail ? <span className="block truncate">{entry.detail}</span> : null}
+        </div>
         <AlsoBars signals={entry.also} />
         {canResize && !block.continuesAfter ? (
           <div className="absolute inset-x-0 bottom-0 z-1 h-1.5 cursor-ns-resize" data-handle="end">

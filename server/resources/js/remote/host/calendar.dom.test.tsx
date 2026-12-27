@@ -166,7 +166,19 @@ describe('a page that draws the card itself', () => {
   })
 })
 
-test('a tick on an entry is told and opens nothing', async () => {
+test.each(['week', 'list'])('a tick on an entry of a %s is told and opens nothing', async (shown) => {
+  const view = await draw([[2, 'Calendar', { label: 'Tides', view: shown, date: '2026-06-17', timeZone: 'UTC', entries: [{ ...entries[0], check: 'open' }] }, ['check', 'open'], []]])
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    if (!view.container.querySelector('[data-check]')) throw new Error('not drawn yet')
+  })
+
+  await click(view.container.querySelector('[data-check]'))
+
+  expect(view.sent).toEqual([['check', 'a']])
+})
+
+test('the space bar ticks an entry and its name says that it is a task', async () => {
   const view = await draw([[2, 'Calendar', { label: 'Tides', view: 'week', date: '2026-06-17', timeZone: 'UTC', entries: [{ ...entries[0], check: 'open' }] }, ['check', 'open'], []]])
   await vi.waitFor(async () => {
     await act(async () => undefined)
@@ -174,7 +186,7 @@ test('a tick on an entry is told and opens nothing', async () => {
   })
   expect(entry(view.container)?.getAttribute('aria-label')).toContain('Task: Berth')
 
-  await click(view.container.querySelector('[data-check]'))
+  await press(entry(view.container), ' ')
 
   expect(view.sent).toEqual([['check', 'a']])
 })

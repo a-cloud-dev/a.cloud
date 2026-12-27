@@ -33,6 +33,8 @@ function hoursOf(given: Hours): ScheduleWorkHours {
   return Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, all.filter(({ weekdays }) => weekdays.includes(weekday)).map(({ from, to }) => [from, to] as const)]))
 }
 
+const MOST_DAYS = 7
+
 type Opened = { entry: string } | { span: ScheduleSpan; sent: number }
 
 const entryIn = (area: HTMLElement | null, key: string) => area?.querySelector<HTMLElement>(`[data-occ="${CSS.escape(key)}"]`)
@@ -89,7 +91,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         hiddenWeekdays={props.hiddenWeekdays}
         workHours={props.workHours ? hoursOf(props.workHours) : undefined}
         weekNumbers={props.weekNumbers}
-        dayCount={props.days}
+        dayCount={props.view === 'day' ? Math.min(props.days ?? 1, MOST_DAYS) : props.days}
         phoneDays={props.phoneDays}
         pager={props.pager}
         clock={props.clock}

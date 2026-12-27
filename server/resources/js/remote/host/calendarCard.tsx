@@ -45,7 +45,7 @@ export function CalendarCard({ label, area, subject, onAway, children }: Props) 
     )
   }
   return (
-    <Popover target={placed?.spot ?? null} side={placed?.spot.side} within={placed?.within} label={label} width={CARD_WIDTH} padding="roomy" onOpenChange={(isOpen) => (isOpen ? undefined : onAway())}>
+    <Popover target={placed?.spot ?? null} side={placed?.spot.side} within={placed?.within} label={label} width={CARD_WIDTH} padding="roomy" focus="panel" onOpenChange={(isOpen) => (isOpen ? undefined : onAway())}>
       {children}
     </Popover>
   )

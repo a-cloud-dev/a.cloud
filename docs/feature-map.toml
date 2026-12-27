@@ -2705,7 +2705,10 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/ui/theme/contrast.test.ts::%s is readable in both themes, also when it is over",
-  "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry is told and opens nothing",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::a tick on an entry of a %s is told and opens nothing",
+  "server/resources/js/remote/host/calendar.dom.test.tsx::the space bar ticks an entry and its name says that it is a task",
+  "server/resources/js/ui/panelFocus.dom.test.tsx::a card takes the focus itself, so that no button in it speaks first",
+  "server/resources/js/ui/lazyView.dom.test.tsx::a part shows the moment it has arrived, and at once from then on",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

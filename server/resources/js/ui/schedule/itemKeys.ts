@@ -17,9 +17,9 @@ export function nudged(base: Interval, arrow: string, resize: boolean): Interval
   return { ...base, start: base.start + step, end: base.end + step }
 }
 
-type Params = Pick<ScheduleGridProps, 'onSelect' | 'onOpen' | 'onChange' | 'onDelete'> & { items: readonly Item[]; zone: string; keys: FocusKeys }
+type Params = Pick<ScheduleGridProps, 'onSelect' | 'onOpen' | 'onChange' | 'onCheck' | 'onDelete'> & { items: readonly Item[]; zone: string; keys: FocusKeys }
 
-export function itemKeyHandler({ items, zone, keys, onSelect, onOpen, onChange, onDelete }: Params) {
+export function itemKeyHandler({ items, zone, keys, onSelect, onOpen, onChange, onCheck, onDelete }: Params) {
   const focusBy = (current: Item, step: number) => {
     const drawn = keys.present()
     const sorted = items.filter(({ key }) => key === current.key || drawn.has(key)).sort(byStart)
@@ -31,7 +31,10 @@ export function itemKeyHandler({ items, zone, keys, onSelect, onOpen, onChange, 
   return (item: Item, event: KeyboardEvent<HTMLElement>) => {
     const { key, entry } = item
     const arrow = event.key.startsWith('Arrow')
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === ' ' && entry.check && onCheck) {
+      event.preventDefault()
+      onCheck(key)
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onOpen?.(key)
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && entry.editable) {

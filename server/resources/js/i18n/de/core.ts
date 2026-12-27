@@ -74,7 +74,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.nav.more': 'Mehr zu {name}',
   'plugin.calendar.grid': 'Kalender, {range}',
   'plugin.calendar.cell': '{day}, Einträge: {count}',
-  'plugin.calendar.week': 'Woche {n}',
+  'plugin.calendar.week': 'KW {n}',
   'plugin.calendar.allDay': 'Ganztägig',
   'plugin.calendar.task': 'Aufgabe: {title}',
   'plugin.calendar.doneTask': 'Erledigte Aufgabe: {title}',

@@ -32,7 +32,7 @@ export function AlsoBars({ signals }: { signals: readonly Signal[] | undefined }
 
 export function CheckMark({ check, className }: { check: 'open' | 'done'; className?: string }) {
   return (
-    <span data-check={check} aria-hidden="true" className={cn('relative mr-1 inline-flex size-3 flex-none cursor-pointer items-center justify-center rounded-full border border-current align-middle after:absolute after:-inset-1.5 hover:bg-current/20', className)}>
+    <span data-check={check} aria-hidden="true" className={cn('relative z-1 mr-1 inline-flex size-3 flex-none cursor-pointer items-center justify-center rounded-full border border-current align-middle after:absolute after:-inset-1.5 hover:bg-current/20', className)}>
       {check === 'done' ? <CheckIcon className="size-2" strokeWidth={4} /> : null}
     </span>
   )

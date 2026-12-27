@@ -55,7 +55,7 @@ function Schedule(props: ScheduleGridProps) {
   const itemMap = new Map(items.map((item) => [item.key, item]))
   const text = { fmt: makeFormatter(clockLocale(locale, props.clock ?? 'auto'), zone), zone }
   const openItem = (key: string) => onOpen?.(key)
-  const onItemKey = itemKeyHandler({ items, zone, keys, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
+  const onItemKey = itemKeyHandler({ items, zone, keys, onSelect: props.onSelect, onOpen: openItem, onChange, onCheck: props.onCheck, onDelete: props.onDelete })
   const onEmit = (emit: Emit) => {
     if (emit.kind === 'click-event') openItem(emit.id)
     else if (emit.kind === 'create') onCreate?.(spanOfInterval(emit.interval, zone))

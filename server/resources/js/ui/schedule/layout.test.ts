@@ -50,7 +50,7 @@ describe('column packing', () => {
       fc.property(itemsArb, fc.integer({ min: 2, max: 9 }), (items, capacity) => {
         const { placements, gathered } = packColumns(items, room(capacity))
         const spans = new Map(items.map((item) => [item.id, item]))
-        const drawn = [...placements.map(({ id, left, width }) => ({ left, width, start: spans.get(id)?.start ?? 0, end: Math.max(spans.get(id)?.end ?? 0, (spans.get(id)?.start ?? 0) + MIN) })), ...gathered]
+        const drawn = [...placements.map(({ id, left, width }) => ({ left, width, start: spans.get(id)?.start ?? 0, end: Math.max(spans.get(id)?.end ?? 0, (spans.get(id)?.start ?? 0) + MIN) })), ...gathered].sort((a, b) => a.start - b.start)
         for (const [at, under] of drawn.entries()) {
           for (const over of drawn.slice(at + 1)) {
             const isTitleHit = over.start < Math.min(under.end, under.start + 20) && over.end > under.start
@@ -78,8 +78,8 @@ describe('column packing', () => {
   test('a long entry keeps the whole width while later ones lie over its right part', () => {
     const placed = placedOf([{ id: 'long', start: 540, end: 780 }, { id: 'x', start: 600, end: 660 }, { id: 'y', start: 600, end: 660 }])
     expect(placed.get('long')).toEqual({ id: 'long', left: 0, width: 1 })
-    expect(placed.get('x')).toEqual({ id: 'x', left: 1 / 3, width: 1 / 3 })
-    expect(placed.get('y')).toEqual({ id: 'y', left: 2 / 3, width: 1 / 3 })
+    expect(placed.get('x')).toEqual({ id: 'x', left: 0.25, width: 0.375 })
+    expect(placed.get('y')).toEqual({ id: 'y', left: 0.625, width: 0.375 })
   })
 
   test('an entry that starts with another one takes only the room beside it', () => {
@@ -108,7 +108,13 @@ describe('column packing', () => {
     const { placements, gathered } = packColumns(steps, room(4))
     expect(gathered).toEqual([])
     expect(placements.map(({ left, width }) => left + width)).toEqual(steps.map(() => 1))
-    expect(placements.at(-1)?.left).toBeCloseTo(0.5)
+    expect(new Set(placements.map(({ left }) => left)).size).toBe(8)
+    expect(placements.at(-1)?.width).toBeCloseTo(0.4)
+  })
+
+  test('one that starts under two titles lies over the right one and leaves an edge of it', () => {
+    const placed = placedOf([...same(2, 180), { id: 'late', start: 660, end: 720 }])
+    expect(placed.get('late')).toEqual({ id: 'late', left: 0.6, width: 0.4 })
   })
 })
 
@@ -134,10 +140,10 @@ describe('days with daylight saving', () => {
     expect(layout.blocks[0]).toMatchObject({ startMinute: 90, endMinute: 210 })
   })
 
-  test('an entry whose time would lie half under a later one shows its title alone', () => {
+  test('an entry knows until when its text stays clear of later ones', () => {
     const at = (key: string, from: number, to: number) => item(key, localMs('2026-06-16', 0, from), localMs('2026-06-16', 0, to))
     const { blocks } = layoutDay([at('long', 540, 720), at('soon', 570, 600), at('later', 660, 690)], 'UTC', dayOfIso('2026-06-16'), room(40))
-    expect(blocks.map(({ item, isTitleOnly }) => [item.key, isTitleOnly])).toEqual([['long', true], ['soon', false], ['later', false]])
+    expect(blocks.map(({ item, clearUntil }) => [item.key, clearUntil])).toEqual([['long', 570], ['soon', 600], ['later', 690]])
   })
 
   test('an event across midnight is split into two continuing blocks', () => {

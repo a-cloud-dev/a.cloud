@@ -35,7 +35,7 @@ describe('ScheduleGrid', () => {
     expect(tokyo[0]?.style).toContain('top:816px')
   })
 
-  test('puts overlapping entries side by side and leaves a lone one at full width', () => {
+  test('lays a later entry over the right of an earlier one and leaves a lone one at full width', () => {
     const html = renderToStaticMarkup(
       <ScheduleGrid
         {...base}
@@ -45,7 +45,7 @@ describe('ScheduleGrid', () => {
     )
     const styles = new Map(blocks(html).map(({ key, style }) => [key, style]))
     expect(styles.get('a')).toContain('left:0%;width:calc(100% - 3px)')
-    expect(styles.get('b')).toContain('left:50%')
+    expect(styles.get('b')).toContain('left:25%')
     expect(styles.get('c')).toContain('width:calc(100% - 3px)')
   })
 
