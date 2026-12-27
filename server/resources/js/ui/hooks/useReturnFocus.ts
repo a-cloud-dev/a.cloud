@@ -1,7 +1,5 @@
 import { useRef, type FocusEvent } from 'react'
-import { openerOf } from '../dom/returnFocus'
-
-const FALLBACK = 'main'
+import { lastingOpener, openerOf } from '../dom/returnFocus'
 
 type ReturnFocus = {
   onOpenAutoFocus: () => void
@@ -22,7 +20,7 @@ export function useReturnFocus(): ReturnFocus {
     onCloseAutoFocus: (event) => {
       const wanted = previous.current
       previous.current = null
-      const target = wanted?.isConnected ? wanted : wanted ? document.querySelector<HTMLElement>(FALLBACK) : null
+      const target = lastingOpener(wanted)
       if (!target) return
       event.preventDefault()
       target.focus()

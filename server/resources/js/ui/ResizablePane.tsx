@@ -1,4 +1,4 @@
-import type { KeyboardEventHandler, ReactNode } from 'react'
+import type { FocusEventHandler, KeyboardEventHandler, ReactNode, Ref } from 'react'
 import { usePaneResize } from './usePaneResize'
 import { cn } from './shadcn/utils'
 
@@ -18,7 +18,9 @@ type ResizablePaneProps = {
   'data-tw'?: boolean
   'data-nav'?: string
   'data-beside'?: boolean
+  ref?: Ref<HTMLElement>
   onKeyDown?: KeyboardEventHandler<HTMLElement>
+  onFocusCapture?: FocusEventHandler<HTMLElement>
   children: ReactNode
 }
 
@@ -36,13 +38,16 @@ export function ResizablePane({
   'data-tw': dataTw,
   'data-nav': dataNav,
   'data-beside': dataBeside,
+  ref,
   onKeyDown,
+  onFocusCapture,
   children,
 }: ResizablePaneProps) {
   const { width, dragging, handleProps } = usePaneResize({ storageKey, side, defaultWidth, minWidth, maxWidth, disabled })
   const Tag = as
   return (
     <Tag
+      ref={ref}
       aria-label={ariaLabel}
       data-testid={testId}
       data-tw={dataTw ? '' : undefined}
@@ -51,6 +56,7 @@ export function ResizablePane({
       className={cn('relative flex shrink-0 flex-col', className)}
       style={disabled ? undefined : { width }}
       onKeyDown={onKeyDown}
+      onFocusCapture={onFocusCapture}
     >
       {children}
       {disabled ? null : (

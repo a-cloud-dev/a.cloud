@@ -8,7 +8,9 @@ const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', week: '[data-occ]', 'week-24': '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]' }
+const ONE_LINE = 2
+const NEAR = 16
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', week: '[data-occ]', 'week-24': '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]', rail: '[role=checkbox]', form: '.ProseMirror' }
 
 test.use({ baseURL: BASE })
 
@@ -105,7 +107,7 @@ for (const clock of ['week', 'week-24'])
       await open(page, clock, width)
       const entries = page.locator('[data-occ]')
       expect((await entries.allInnerTexts()).join(' ')).toContain(clock === 'week' ? '9:00 AM' : '09:00')
-      expect(await faults(page, ['label-content-name-mismatch'], '[data-occ]')).toEqual([])
+      expect(await faults(page, ['label-content-name-mismatch'])).toEqual([])
     })
 
 test('a row whose marks are all hidden has one line, and what belongs to it stands below', async ({ page }) => {
@@ -159,6 +161,26 @@ async function uncovered(page: Page) {
       await page.screenshot({ path: resolve(SHOTS, `called-${name}-${width}.png`) })
     }
 }
+
+for (const width of WIDTHS)
+  test(`fields in a row share it and stand on one line, and a text in a form is a field with its label, at ${width}`, async ({ page }) => {
+    await open(page, 'form', width)
+    await page.screenshot({ path: resolve(SHOTS, `form-${width}.png`), fullPage: true })
+    const [start, time] = [await box(page.getByRole('textbox', { name: 'Start' })), await box(page.getByRole('combobox', { name: 'Start time' }))]
+    const notes = await box(page.getByRole('group', { name: 'Notes' }))
+    expect(time.y).toBeCloseTo(start.y, 0)
+    expect(time.x).toBeGreaterThan(start.x + start.width)
+    expect(time.x + time.width).toBeLessThanOrEqual(notes.x + notes.width + 1)
+    for (const [field, button] of [['Notice', 'Remove'], ['Time zone', 'Own zone']] as const) {
+      const [left, right] = [await box(page.locator('[data-slot=field]').filter({ hasText: field })), await box(page.getByRole('button', { name: button }))]
+      expect(Math.abs(left.y + left.height - right.y - right.height)).toBeLessThanOrEqual(ONE_LINE)
+      expect(right.x + right.width).toBeLessThanOrEqual(notes.x + notes.width + 1)
+      expect(right.x - left.x - left.width).toBeLessThanOrEqual(NEAR)
+    }
+    await page.getByRole('textbox', { name: 'Notes' }).fill('Bring gloves')
+    await expect(page.getByText('Add notes')).toHaveCount(0)
+    expect(await faults(page, ['label', 'aria-input-field-name', 'button-name', 'color-contrast'])).toEqual([])
+  })
 
 test('a card lies above the heads of a page', async ({ page }) => {
   await uncovered(page)

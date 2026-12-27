@@ -1001,7 +1001,9 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
+tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
+  "server/resources/js/ui/hotkeys.test.ts::undo and redo are told apart by shift, and plus is a key of its own",
+  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1625,6 +1627,7 @@ tests = [
   "server/resources/js/remote/host/chart.dom.test.tsx::the legend switches a series off and on",
   "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
   "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
+  "server/resources/js/remote/host/chart.dom.test.tsx::a ring says its parts and the whole in the words of the app",
   "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
   "server/resources/js/remote/host/chart.dom.test.tsx::a point opens by pointer and by keys, and the keys change the series",
 ]
@@ -2787,6 +2790,40 @@ route = "/apps/{plugin}"
 control = "Calendar"
 
 [[feature]]
+id = "plugins.pages.form.fields"
+area = "plugins"
+title = "Fields of a form: a time on the clock of the person, fields that share a row, a formatted text with its label and a small toolbar, and a main action and a menu in the head of a panel"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/kit/dateText.test.ts::a time reads as the clock of the person says it, and is understood either way",
+  "server/resources/e2e/elements.spec.ts::fields in a row share it and stand on one line, and a text in a form is a field with its label, at ${width}",
+  "server/resources/js/remote/host/richtext.dom.test.tsx::as a field of a form it has its label and tools, tells what is written and keeps what it does not know closed",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a main action in the head of a panel is the filled button and is told by its name",
+  "server/resources/js/remote/host/asked.dom.test.tsx::the head of a panel has a menu for the rest",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a panel names its app only on a page of somebody else",
+  "server/resources/js/remote/host/asked.dom.test.tsx::a quiet button says whether what it shows is open",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "shell.bar.narrowing"
+area = "shell"
+title = "A page's bar gets shorter before it loses a word: search becomes its icon, signs go into the menu, then the app's name and the word of New, and the words of the page stay"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::with room for %i buttons, signs leave before words and the ones at the start stay longest",
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::on a page the name of the app and the word of the main action go before the words of its buttons",
+  "server/resources/js/features/shell/CreateMenu.dom.test.tsx::where the bar is short of room New keeps its sign and its name",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "AppHeader"
+
+[[feature]]
 id = "plugins.pages.nav.narrow"
 area = "plugins"
 title = "In the narrow side bar a calendar is a tick in its colour, its name a tooltip, its menu and its problem in reach, and there is no small month"
@@ -3497,7 +3534,9 @@ area = "plugins"
 title = "A side panel covers the content when less than 480 pixels would be left for it, closes with Escape and gives the focus back"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back"]
+tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel beside the content gives the focus back to where it came from",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"

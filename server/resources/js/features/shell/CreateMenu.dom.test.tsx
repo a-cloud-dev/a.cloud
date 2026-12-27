@@ -44,3 +44,17 @@ test('the header New button appears with the entries an app contributes', async 
   )
   expect(document.querySelector('button')?.textContent).toContain('New')
 })
+
+test('where the bar is short of room New keeps its sign and its name', async () => {
+  await act(async () =>
+    root.render(
+      <>
+        <Contributor />
+        <CreateMenu short />
+      </>,
+    ),
+  )
+  const button = document.querySelector('button')
+  expect(button?.textContent).toBe('')
+  expect(button?.getAttribute('aria-label')).toBe('New')
+})

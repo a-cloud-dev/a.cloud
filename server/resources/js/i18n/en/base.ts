@@ -1,6 +1,7 @@
 import { enAccount } from './account'
 import { enApps } from './apps'
 import { enCore } from './core'
+import { enSchedule } from './schedule'
 import { enFiles } from './files'
 import { enIdentity } from './identity'
 import { enRichtext } from './richtext'
@@ -10,6 +11,7 @@ import { enStore } from './store'
 export const en = {
   ...enRichtext,
   ...enCore,
+  ...enSchedule,
   ...enFiles,
   ...enApps,
   ...enIdentity,

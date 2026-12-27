@@ -1,8 +1,10 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import * as v from 'valibot'
+import { useT } from '@/i18n'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { cn } from '@/ui/shadcn/utils'
+import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { later } from '@/ui/timers'
 import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan, type ScheduleWorkHours } from '@/ui/ScheduleGrid'
 import { HOUR_HEIGHT } from '@/ui/schedule/hourHeight'
@@ -42,8 +44,19 @@ type Opened = { entry: string } | { span: ScheduleSpan; sent: number }
 
 const entryIn = (area: HTMLElement | null, key: string) => area?.querySelector<HTMLElement>(`[data-occ="${CSS.escape(key)}"]`)
 
+function useToldKeys({ session, node }: PartProps<'Calendar'>): void {
+  const t = useT()
+  const told = [
+    ['change', 'shift+arrows', t('plugin.calendar.key.move')],
+    ['change', 'alt+shift+arrows', t('plugin.calendar.key.resize')],
+    ['delete', 'delete', t('plugin.calendar.key.delete')],
+  ] as const
+  useRegisterHotkeys(told.filter(([event]) => node.events.includes(event)).map(([, keys, label]) => ({ id: `calendar:${session.plugin.id}:${node.id}:${keys}`, keys, label, group: session.plugin.name, run: null })))
+}
+
 export default function RemoteCalendar({ session, node, children: card = [] }: PartProps<'Calendar'>) {
   const { id, props, events } = node
+  useToldKeys({ session, node })
   const height = useCalendarHeight()
   const on = sends(session, node)
   const listens = (name: string) => events.includes(name)

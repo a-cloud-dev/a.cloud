@@ -7,7 +7,9 @@ export function HotkeyHelp({ onClose }: { onClose: () => void }) {
   const t = useT()
   const hotkeys = useHotkeyList()
   const mac = isApplePlatform()
-  const groups = hotkeys.reduce((found, hotkey) => found.set(hotkey.group, [...(found.get(hotkey.group) ?? []), hotkey]), new Map<string, Hotkey[]>())
+  const isFirst = ({ group, label }: Hotkey, at: number, all: readonly Hotkey[]) => all.findIndex((other) => other.group === group && other.label === label) === at
+  const keysOf = ({ group, label }: Hotkey) => [...new Set(hotkeys.filter((other) => other.group === group && other.label === label).map(({ keys }) => display(keys, mac)))]
+  const groups = hotkeys.filter(isFirst).reduce((found, hotkey) => found.set(hotkey.group, [...(found.get(hotkey.group) ?? []), hotkey]), new Map<string, Hotkey[]>())
   return (
     <Dialog onClose={onClose} title={t('shell.hotkeys.title')} cross="close" width={480}>
       <div className="flex flex-col gap-4">
@@ -18,7 +20,9 @@ export function HotkeyHelp({ onClose }: { onClose: () => void }) {
               {entries.map((hotkey) => (
                 <li key={hotkey.id} className="flex h-row items-center justify-between gap-4 text-sm">
                   <span className="truncate">{hotkey.label}</span>
-                  <kbd className="shrink-0 rounded-sm border border-border bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground">{display(hotkey.keys, mac)}</kbd>
+                  <span className="flex shrink-0 gap-1">
+                    {keysOf(hotkey).map((keys) => <kbd key={keys} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground">{keys}</kbd>)}
+                  </span>
                 </li>
               ))}
             </ul>

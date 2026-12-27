@@ -1,9 +1,8 @@
-import { createContext, use, type ReactNode } from 'react'
+import { createContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Head, router } from '@inertiajs/react'
-import { PlusIcon, XIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
-import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { IconButton, IconLink } from '@/ui/Button'
 import { targetOf } from '@/ui/dom/outside'
@@ -12,22 +11,18 @@ import { useAppBar, useBarPart, useAppNav, useAppPrimary, useAppSettings } from 
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useCreated } from '@/ui/hooks/useCreated'
-import { useUnasked } from '@/remote/host/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/slot'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
-import { SidePane, useSidePane } from '@/ui/SidePane'
 import { sends, type NodeOf, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { Filled, OwnHeading } from './named.ts'
 import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
-import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
 import { ColumnFrame, useWayBack } from './listColumn.tsx'
 import { useInPlace } from './inPlace.ts'
@@ -37,9 +32,8 @@ import { PageSearch } from './pageSearch.tsx'
 import { LINES_TOUCH } from '@/ui/lineField'
 import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 
-const OpenedWith = createContext<ReadonlyArray<number | string>>([])
-const PanelInPlace = createContext(true)
-const PANEL = { default: 400, min: 320, max: 720 }
+export const OpenedWith = createContext<ReadonlyArray<number | string>>([])
+export const PanelInPlace = createContext(true)
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
 const SCROLLS_ITSELF: ReadonlySet<TreeNode['type'] | undefined> = new Set(['Surface', 'Calendar'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
@@ -180,42 +174,5 @@ export function IconButtonPart({ session, node }: PartProps<'IconButton'>) {
       disabled={disabled}
       onClick={copy !== undefined || listens ? press : undefined}
     />
-  )
-}
-
-export function SidePanelPart({ session, node, children }: PartProps<'SidePanel'>) {
-  const close = sends(session, node)('close')
-  const pane = useSidePane(PANEL, close !== undefined)
-  return (
-    <>
-      {pane.anchor}
-      {pane.known ? (
-        <ShownPanel session={session} node={node} pane={pane} close={close}>
-          {children}
-        </ShownPanel>
-      ) : null}
-    </>
-  )
-}
-
-type Shown = PartProps<'SidePanel'> & { pane: ReturnType<typeof useSidePane>; close: (() => void) | undefined }
-
-function ShownPanel({ session, node, pane, close, children }: Shown) {
-  const t = useT()
-  const { label } = node.props
-  const openedWith = use(OpenedWith)
-  const unasked = useUnasked(pane.covering && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
-  useBackCloses(use(PanelInPlace) && pane.covering && !unasked && close !== undefined, () => close?.())
-  if (unasked) return null
-  return (
-    <SidePane pane={pane} storageKey={`plugin-panel:${session.plugin.id}`} label={label} onClose={close}>
-      <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
-        <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
-        <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
-        {sectionButtons(session, node.id, node.props.actions, node.events)}
-        {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
-      </header>
-      <div className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start', LINES_TOUCH)}>{children}</div>
-    </SidePane>
   )
 }

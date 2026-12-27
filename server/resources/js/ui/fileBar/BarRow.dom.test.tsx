@@ -45,3 +45,26 @@ test.each([
 ])('with room for %i buttons, signs leave before words and the ones at the start stay longest', async (room, left) => {
   expect(await shown(room)).toEqual(left)
 })
+
+test('on a page the name of the app and the word of the main action go before the words of its buttons', async () => {
+  const create: BarAction = { id: 'create', label: 'New', icon: 'plus', main: true, variant: 'filled' }
+  let isShort = false
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100)
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.textContent?.includes('App') || this.textContent?.includes('New') ? 200 : 100
+  })
+  const holder = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(holder)
+  end = () => {
+    act(() => root.unmount())
+    holder.remove()
+  }
+  const lead = ({ short }: { short: boolean }) => {
+    isShort = short
+    return short ? null : <span>App</span>
+  }
+  const target = { state: createFileState(), press: () => undefined }
+  await act(async () => root.render(<BarRow of="page" target={target} start={start} end={[...actions, create]} content="" phone={false} keepsMain lead={lead} name={() => null} field={null} lens={null} rest={[]}>{null}</BarRow>))
+  expect(isShort).toBe(true)
+  expect([...holder.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Today', 'Week', 'New', 'More'])
+})

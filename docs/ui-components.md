@@ -37,6 +37,9 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Formatted text with lists, tables and images | `RichText`, see below |
+| A formatted text inside a form | `RichInput`: label above, a small toolbar, tells what is written while it is typed |
+| Fields beside each other | `Row`. They share the width, a date takes a little more, and a button beside a field stands on its line |
+| An action that must not stand out in a form | `Button variant="quiet"`: normal weight, muted; with `aria-expanded` when it shows and hides something |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
 
 ## As few popups as possible

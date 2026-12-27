@@ -75,7 +75,7 @@ describe('TimeField', () => {
     expect(input().getAttribute('aria-expanded')).toBe('true')
     expect(list()?.id).toBe(input().getAttribute('aria-controls'))
     expect(list()?.querySelectorAll('[role="option"]')).toHaveLength(48)
-    expect(active()).toBe('13:00')
+    expect(active()).toBe('1:00 PM')
     expect(document.activeElement).toBe(input())
   })
 
@@ -84,10 +84,10 @@ describe('TimeField', () => {
     await type('9:15')
     expect(list()).not.toBeNull()
     expect(input().value).toBe('9:15')
-    expect(active()).toBe('09:00')
+    expect(active()).toBe('9:00 AM')
     await press('Enter')
     expect(committed()).toBe(String(9 * 60 + 15))
-    expect(input().value).toBe('09:15')
+    expect(input().value).toBe('9:15 AM')
     expect(list()).toBeNull()
   })
 
@@ -96,7 +96,7 @@ describe('TimeField', () => {
     await press('ArrowDown')
     await press('ArrowDown')
     await press('ArrowUp')
-    expect(active()).toBe('13:30')
+    expect(active()).toBe('1:30 PM')
     expect(document.activeElement).toBe(input())
     await press('Enter')
     expect(committed()).toBe(String(13 * 60 + 30))
@@ -114,7 +114,7 @@ describe('TimeField', () => {
 
   test('picks a time by click', async () => {
     await open()
-    const option = [...(list()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((item) => item.textContent === '18:00')
+    const option = [...(list()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((item) => item.textContent === '6:00 PM')
     await act(async () => option?.click())
     await settle()
     expect(committed()).toBe(String(18 * 60))

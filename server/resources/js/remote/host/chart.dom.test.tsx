@@ -106,6 +106,14 @@ describe('a chart of a page', () => {
     expect(container.querySelector('[data-slot="chart-legend"]')?.textContent).toContain('Average')
   })
 
+  test('a ring says its parts and the whole in the words of the app', async () => {
+    const parts = { kind: 'words', label: 'Calendar', values: ['Boats', 'Home'], notes: ['12:45 h', '6:00 h'] }
+    const { container } = await chart({ kind: 'ring', x: parts, series: [{ id: 'hours', label: 'Hours', values: [12.75, 6] }], target: undefined, whole: { label: 'In events', text: '18:30 h' } })
+
+    expect(container.querySelector('[data-slot="chart-ring"]')?.textContent).toBe('18:30 hIn events')
+    expect(container.querySelector('[data-slot="chart-parts"]')?.textContent).toBe('Boats12:45 h68%Home6:00 h32%')
+  })
+
   test('says so when there is nothing to draw', async () => {
     const { container } = await chart({ series: [], target: undefined, empty: 'The sprint has not started' })
 

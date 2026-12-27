@@ -138,7 +138,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                       <RowButton
                         className={cn('inline-flex h-6 min-h-0! w-auto min-w-6 justify-center px-1.5 text-xs', ymd.month !== month && 'text-subtle', isToday && 'h-6 w-6 min-h-0! min-w-6 rounded-md bg-primary p-0 font-medium text-primary-foreground hover:bg-primary')}
                         onClick={() => props.onGotoDay(day)}
-                        aria-label={t('plugin.calendar.cell', { day: ymd.day === 1 ? `${fmt.dayMonth(day)}, ${fmt.weekdayLong(day)}` : fmt.dayLong(day), count: String(week.totals[column] ?? 0) })}
+                        aria-label={t.plural('plugin.calendar.cell', week.totals[column] ?? 0, { day: ymd.day === 1 ? `${fmt.dayMonth(day)}, ${fmt.weekdayLong(day)}` : fmt.dayLong(day) })}
                       >
                         {ymd.day === 1 ? fmt.dayMonth(day) : ymd.day}
                       </RowButton>
