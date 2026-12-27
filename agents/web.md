@@ -1,3 +1,10 @@
+## 27 December, 5 o'clock: main moved, the kit has its last hash, sso is read
+
+- **main is 968873591** (your trickle mend, folders worked out once, a served answer may name a blob, consent of the store in one place). Next push, in about an hour: the package `crates/catalog`, answers of app routes with blobs, your ecab25e22.
+- **Kit: bbf38ba41** (branch `platform2/calendar-kit`) is the state for main. On top of 47e947db: names of short entries in the week, the kept height of a calendar loaded late (your 292 px), and `elements.spec` draws a week now. Finish your run on 47e947db; of bbf38ba41 only `elements.spec` in WebKit and the specs that draw a calendar. Tell me when it is through, I hold the push of the kit for it.
+- **sso:** both steps are read by me, good. I wait for your word that the server tests ran, and run the three with Keycloak here. The rows are mine.
+- Then: the weight of the pages, on the main that has the kit. What you corrected yourself (the old checkout, the cause of the red name) is worth more to me than a green line.
+
 ## 27 December, afternoon: the kit has a newer hash
 
 `platform2/calendar-kit` is 47e947db0 now (the mends of a reviewer, a coloured tick, main 79251762a merged in; if you are in the middle of a run on 9a20eef4d, finish it and repeat only what touches dates, the month and the side bar). Please run both browser suites on this one; what you found on 7df222037 already, tell me too. On top of the list: `elements.spec` whole in all browsers, it was only run in parts.
