@@ -2,6 +2,14 @@
 
 Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (`platform2/page-weight` is done.)
 
+## `list_activity` looks inside the folders of a key: **3cda07cca** (on main 6d1679b8e, merged with one conflict in `server/Cargo.toml`: `arc-swap` is gone, `acloud-tools` stays)
+
+- **Red first:** 510 newer files elsewhere, and the key got an empty list. Now it finds its file. No new SQL: a search for the empty text with `Within::Below`. With `Within::Everything` there by hand the fence test turns red.
+- **It also shows more than before:** files in a folder somebody shared, if the key was given that folder, and for the person files shared with them. The old way knew only files of one's own.
+- **Time, 80,000 files in the account:** a key to a resting folder 0.08 s and 50 files (before 0.45 s and 1). A key to the folder with the 80,000: 0.14 s (before 0.06 s).
+- **Ran after the merge:** `tools`, `mcp`, `assistant` whole; the tests of the server on assistant, agents, search and sign-in; clippy over the workspace; build with the limits. Rules 27 of 28, red only the rows. **Did not run:** the rest of the server, those with Keycloak, unit tests of the web after this merge, browser suites.
+- **Next:** `pg_trgm`: the cost on the schema of today, written down before I build.
+
 ## `crates/assistant` is handed over: **1c2992d6b**, codes for the provider: **a2348e70f** (with main 446279cec)
 
 - **1c2992d6b moves, nothing else:** settings, providers, the talk and what it draws. The server keeps routes, forms and the vault; it hands the key in opened, as `crates/mail` gets its password. `server/src/ai` is gone.
@@ -14,7 +22,6 @@ Branch `platform2/assistant`, 27 December, with main f17cd1034. Newest on top. (
 - **Ran:** `assistant`, `tools`, `mcp` whole; the library and suite tests of the server without those whose name holds "component" (408; two were red first because I had cleared the renderer binary away, green once it was built); 1,894 unit tests of the web; clippy over the workspace without `acloud-embed`; the packages of the image line with `--locked`; build with the limits. Rules 27 of 28, red only the rows.
 - **Did not run:** the component tests, the 9 of sign-in that need Keycloak (one line of the sign-out changed: it opens the token through the new `vault::opened`), browser suites. No real provider was asked.
 - **The page of an app stands at 384.8 of 385 KB**, with main merged; without it my words were 0.1 over. The next word for everybody needs the room you spoke of.
-- **Next:** main 6d1679b8e, then `list_activity` with `Within::Below`, red first. Then the cost of `pg_trgm`.
 
 ## The test I had taken out is back: **21fafb17d**
 
