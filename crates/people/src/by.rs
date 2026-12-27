@@ -4,7 +4,7 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 use crate::users::lock_admin_set;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Client {
     pub address: String,
     pub agent: String,
@@ -66,7 +66,7 @@ impl By<'_> {
         }
     }
 
-    pub(crate) fn event(&self, action: &str, outcome: Outcome) -> Event {
+    pub fn event(&self, action: &str, outcome: Outcome) -> Event {
         let client = match self {
             Self::Person(_, client) | Self::SigningIn(client) => Some(client),
             Self::System(_) => None,
