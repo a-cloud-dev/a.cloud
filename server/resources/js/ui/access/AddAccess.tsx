@@ -8,6 +8,8 @@ import { Select } from '../kit/Select'
 import { GroupBadge } from './GroupBadge'
 import type { AccessDialogProps, AccessTarget } from './types'
 
+type Props = Pick<AccessDialogProps, 'roles' | 'query' | 'matches' | 'newRole' | 'onQuery' | 'onNewRole' | 'onAdd'> & { disabled?: boolean }
+
 function Match({ target, onAdd }: { target: AccessTarget; onAdd: (key: string) => void }) {
   if (target.picture === 'none') {
     return (
@@ -18,7 +20,7 @@ function Match({ target, onAdd }: { target: AccessTarget; onAdd: (key: string) =
   }
   return (
     <RowButton className="h-12 gap-3 px-2" onClick={() => onAdd(target.key)}>
-      {target.picture === 'group' ? <GroupBadge /> : <Avatar name={target.name} size={32} />}
+      {target.picture === 'group' ? <GroupBadge /> : <Avatar name={target.name} size={32} src={target.src} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{target.name}</span>
         {target.note ? <span className="block truncate text-xs text-muted-foreground">{target.note}</span> : null}
@@ -27,16 +29,18 @@ function Match({ target, onAdd }: { target: AccessTarget; onAdd: (key: string) =
   )
 }
 
-export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, onAdd }: AccessDialogProps) {
+export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, onAdd, disabled }: Props) {
   const t = useT()
   const searching = query.trim() !== ''
   return (
-    <div>
+    <div data-slot="add-access">
       <div className="flex items-end gap-2">
         <TextField
           label={t('share.addPeople')}
           value={query}
           autoComplete="off"
+          className="min-w-0"
+          disabled={disabled}
           role="combobox"
           aria-expanded={searching && matches !== null}
           onChange={(event) => onQuery(event.target.value)}

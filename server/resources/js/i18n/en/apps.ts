@@ -18,6 +18,7 @@ export const enApps = {
   'share.role.viewer': 'Viewer',
   'share.role.editor': 'Editor',
   'share.remove': 'Remove access',
+  'share.removeFor': 'Remove access of {name}',
   'share.generalAccess': 'General access',
   'share.restricted': 'Restricted',
   'share.restrictedHint': 'Only people with access can open with this link.',

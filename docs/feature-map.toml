@@ -1731,6 +1731,22 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.access"
+area = "plugins"
+title = "An app shares a thing of its own with people and groups the way Files does: find, add with a role, change, take away"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/access.spec.ts::an app shares with people and groups as Files does, on ${width} pixels",
+  "server/resources/e2e-plugins/access.spec.ts::a list without roles says who has access while nobody is named",
+  "server/resources/js/remote/host/access.dom.test.tsx::a search waits for a pause, offers whoever is not in the list yet and adds with the first role",
+  "server/resources/js/remote/host/access.dom.test.tsx::whoever may not share sees the roles and changes nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Access list of an app, in a dialog or on a page"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

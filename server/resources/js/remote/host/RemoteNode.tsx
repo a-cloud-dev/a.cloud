@@ -283,6 +283,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteSelectionBar session={session} node={node}>{children}</RemoteSelectionBar>
     case 'Surface':
       return <RemoteSurface session={session} node={node} />
+    case 'Access':
     case 'FileField':
     case 'Image':
     case 'FileLink':
