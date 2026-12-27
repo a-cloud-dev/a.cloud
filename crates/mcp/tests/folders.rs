@@ -2,9 +2,11 @@ mod support;
 
 use acloud_core::Cloud;
 use acloud_core::agents::{READ, WRITE};
+use acloud_core::testing::filing::Put;
 use acloud_core::users::NewUser;
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, Terms};
+use bytes::Bytes;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -95,4 +97,42 @@ async fn shared_with(cloud: &Cloud, user: i64, name: &str) -> acloud_base::Resul
         .create(ben, file, Grantee::Person(user), terms)
         .await?;
     Ok(file)
+}
+
+const NEWER: i64 = 510;
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_key_finds_its_own_files_behind_any_number_of_newer_ones_elsewhere(pool: PgPool) {
+    let fixture = start(pool).await;
+    let (cloud, user) = (&fixture.cloud, fixture.user);
+    let files = cloud.files();
+    let root = files.root(user).await.unwrap().node.id;
+    let docs = files.create_dir(user, root, "docs").await.unwrap().node.id;
+    let deep = files.create_dir(user, docs, "deep").await.unwrap().node.id;
+    let picture = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("picture"))]);
+    let blob = cloud.blobs.store(picture, None, ()).await.unwrap().0;
+    for at in 0..NEWER {
+        let mut newer = Put::new(root, format!("lake-{at}.png"), blob.clone());
+        newer.mtime = Some(2_000 + at);
+        files.put(user, newer).await.unwrap();
+    }
+    let mut own = Put::new(deep, "lake-of-the-key.png", blob);
+    own.mtime = Some(1_000);
+    files.put(user, own).await.unwrap();
+    let client = connect(&fixture, &token(&fixture, READ, &[docs]).await).await;
+
+    for (tool, input) in [
+        ("search_files", json!({"query": "lake"})),
+        ("find_photos", json!({"query": "lake"})),
+        ("list_activity", json!({})),
+    ] {
+        let found = call(&client, tool, input).await;
+        let found = found.structured_content.unwrap();
+        assert_eq!(
+            found["items"].as_array().unwrap().len(),
+            1,
+            "{tool}: {found}"
+        );
+        assert_eq!(found["items"][0]["name"], "lake-of-the-key.png", "{tool}");
+    }
 }

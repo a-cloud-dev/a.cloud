@@ -121,7 +121,9 @@ async fn asked(
     explain(&mut permissions, manifest, language);
     turned_off::mark(&standing.refused, &manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
+    let unreadable = package.component.interfaces.as_ref().err().cloned();
     let mut wired = wired(standing, package, language)?;
+    let lacking = wired.missing.take().map(|gap| gap.reason);
     wired.connections.sort_by_key(|view| !view.is_new);
     let taken = taken_port(
         (snapshot, kept),
@@ -133,7 +135,7 @@ async fn asked(
     let refused = refusal(snapshot, &package.component.authority, manifest).await?;
     Ok(Asked {
         permissions,
-        blocked: refused.or(wired.missing.take()).or(taken),
+        blocked: refused.or(unreadable).or(lacking).or(taken),
         wired,
     })
 }
@@ -170,14 +172,8 @@ fn wired(
     language: &str,
 ) -> Result<Connected, acloud_base::Error> {
     let component = &package.component;
-    let (imports, exports) = match &component.interfaces {
-        Ok(found) => found,
-        Err(reason) => {
-            return Ok(Connected {
-                missing: Some(reason.clone()),
-                ..Connected::default()
-            });
-        }
+    let Ok((imports, exports)) = &component.interfaces else {
+        return Ok(Connected::default());
     };
     let manifest = serde_json::to_value(&package.manifest)
         .map_err(|error| acloud_base::Error::invalid("manifest", error.to_string()))?;

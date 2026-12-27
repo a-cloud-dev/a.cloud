@@ -60,8 +60,8 @@ pub(super) struct Core {
     pub(super) around: Arc<dyn Surroundings>,
 }
 
-pub(super) fn limits() -> Limits {
-    let defaults = Limits::default();
+fn limits() -> Limits {
+    let defaults = Limits::for_this_server();
     Limits {
         max_concurrent_per_tenant: defaults.max_concurrent_calls,
         max_queued_per_tenant: defaults.max_queued_calls,
@@ -237,7 +237,7 @@ impl Core {
         };
         let budget = Budget {
             timeout: endpoint.timeout,
-            fuel: limits().max_fuel,
+            fuel: Limits::default().max_fuel,
             value_bytes: endpoint.value_bytes,
         };
         let called = match carried {

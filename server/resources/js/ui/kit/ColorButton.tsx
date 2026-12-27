@@ -9,13 +9,14 @@ type Props = {
   label: string
   icon: LucideIcon | ReactElement
   value: string | null
+  none?: string | null
   disabled?: boolean
   documentColors?: () => readonly string[]
   roving?: { tabIndex: 0 | -1; 'data-roving': string }
   onPick: (color: string | null) => void
 }
 
-export function ColorButton({ label, icon, value, disabled, documentColors, roving, onPick }: Props) {
+export function ColorButton({ label, icon, value, none, disabled, documentColors, roving, onPick }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <>
@@ -36,6 +37,7 @@ export function ColorButton({ label, icon, value, disabled, documentColors, rovi
       <Popover target={anchor} onOpenChange={() => setAnchor(null)} label={label} restoreFocus={false}>
         <ColorPicker
           value={value}
+          none={none}
           documentColors={anchor ? documentColors?.() : undefined}
           onPick={(color) => {
             setAnchor(null)

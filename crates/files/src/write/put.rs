@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 use super::{Clash, Condition, Draft, Put, To, Written, child, first_free, mime_for};
 use crate::blobs::release;
 use crate::held::{Held, bump, hold};
-use crate::history::record;
+use crate::history::{record, record_running};
 use crate::limits::{require_bytes, require_nodes};
 use crate::locks::{Spot, require_free};
 use crate::names::{numbered, validate_checksum, validate_name};
@@ -30,15 +30,19 @@ pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
     let place = admitted(tx, ctx, (put.to, put.condition)).await?;
     let c = tx.conn().await?;
     require_room(c, &place, put).await?;
-    let id = match &place.old {
-        Some(old) => overwrite(c, person, &place.name, put, old).await?,
-        None => insert(c, person, &place, put).await?,
+    let (id, continues) = match &place.old {
+        Some(old) => (old.id, overwrite(c, person, &place.name, put, old).await?),
+        None => (insert(c, person, &place, put).await?, false),
     };
     let old_size = place.old.as_ref().map_or(0, |old| old.size);
     bump(c, place.folder, put.blob.size - old_size).await?;
     let is_created = place.old.is_none();
-    let kind = if is_created { "created" } else { "updated" };
-    record(c, id, person, kind, None).await?;
+    if continues {
+        record_running(c, id, person).await?;
+    } else {
+        let kind = if is_created { "created" } else { "updated" };
+        record(c, id, person, kind, None).await?;
+    }
     Ok(Written {
         entry: only(find(c, ctx, Which::Ids(&[id])).await?)?,
         is_created,
@@ -173,7 +177,7 @@ async fn overwrite(
     name: &str,
     put: &Put<'_>,
     old: &Node,
-) -> Result<i64> {
+) -> Result<bool> {
     let now = unix_now();
     let continues = match put.draft {
         Some(draft) => continues(c, old.id, person, draft, now).await?,
@@ -194,7 +198,7 @@ async fn overwrite(
         if let Some(replaced) = replaced.filter(|blob| *blob != put.blob.hash) {
             release(c, &[&replaced]).await?;
         }
-        return Ok(old.id);
+        return Ok(true);
     }
     sqlx::query(OVERWRITE)
         .bind(old.id)
@@ -209,7 +213,7 @@ async fn overwrite(
         .bind(put.draft.map(|_| now))
         .execute(c)
         .await?;
-    Ok(old.id)
+    Ok(false)
 }
 
 async fn continues(

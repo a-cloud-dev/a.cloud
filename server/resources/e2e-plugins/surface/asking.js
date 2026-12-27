@@ -1,5 +1,5 @@
 const ENTRIES = [
-  { id: 'edit', label: 'Edit' },
+  { id: 'edit', label: 'Edit', keys: 'e' },
   { id: 'today', label: 'Today', checked: true },
   { id: 'remove', label: 'Delete', danger: true },
 ]
@@ -11,6 +11,32 @@ const FIELDS = {
   guests: { kind: 'number', label: 'Guests' },
   colour: { kind: 'select', label: 'Colour', options: [{ value: 'green', label: 'Green' }, { value: 'red', label: 'Red' }] },
 }
+
+const TABS = [
+  {
+    title: 'Paper',
+    fields: {
+      size: {
+        kind: 'section',
+        title: 'Size',
+        fields: {
+          width: { kind: 'number', label: 'Width', unit: 'mm', least: 10, most: 500, value: 210, required: true },
+          height: { kind: 'number', label: 'Height', unit: 'mm', least: 10, most: 500, value: null },
+        },
+      },
+      look: {
+        kind: 'section',
+        title: 'Look',
+        fields: {
+          fill: { kind: 'colour', label: 'Fill', value: '#1a73e8', none: 'No fill' },
+          font: { kind: 'text', label: 'Font', value: null, suggestions: ['Caladea', 'Carlito', 'Inter'] },
+        },
+      },
+      even: { kind: 'checkbox', label: 'Even pages differ', value: null },
+    },
+  },
+  { title: 'Margins', fields: { top: { kind: 'number', label: 'Top', unit: 'mm', required: true }, left: { kind: 'number', label: 'Left', unit: 'mm', value: 20 } } },
+]
 
 export default function asking(surface) {
   const output = document.createElement('output')
@@ -28,6 +54,8 @@ export default function asking(surface) {
   button('Far away', () => menu({ x: -500, y: 9000 }))
   button('Twice', async (event) => Promise.all([menu(event), menu(event)]))
   button('Dialog', () => dialog())
+  button('Page', () => surface.dialog({ title: 'Page', confirm: 'Apply', columns: 2, tabs: TABS }))
+  button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))
   button('Then', async (event) => ((await menu(event)) === 'edit' ? dialog() : null))
   button('Rename', async (event) => {
     const picked = await menu(event)
@@ -48,6 +76,17 @@ export default function asking(surface) {
     event.preventDefault()
     void menu(event).then(say, failed)
   })
-  document.body.append(board, output)
+  const row = document.createElement('div')
+  row.textContent = 'Row'
+  row.style.cssText = 'height:80px'
+  row.addEventListener('click', () => say('clicked'))
+  surface.onHold(row, (event) => {
+    row.textContent = 'Row, held'
+    void menu(event).then(say, failed)
+  })
+  const forged = { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch', clientX: 5, clientY: 5 }
+  row.dispatchEvent(new PointerEvent('pointerdown', forged))
+  setTimeout(() => row.dispatchEvent(new PointerEvent('pointerup', forged)), 700)
+  document.body.append(row, board, output)
   menu({ x: 1, y: 1 }).then(say, failed)
 }

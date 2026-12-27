@@ -1,3 +1,5 @@
+use crate::http::handlers::file_content::share_of;
+use acloud_rights::zones::ClientAddress;
 use std::sync::LazyLock;
 
 use acloud_apps::{
@@ -27,10 +29,11 @@ use crate::support::{Account, surface_pass};
 const PUBLIC: &str = "public, max-age=31536000, immutable";
 const PRIVATE: &str = "private, max-age=31536000, immutable";
 const BOOT: &str = include_str!("../../../resources/js/remote/surface/boot.js");
+const HOLD: &str = include_str!("../../../resources/js/remote/surface/hold.js");
 const DOCUMENT: &str = include_str!("../../../resources/js/remote/surface/document.html");
 const POLICY: &str = include_str!("../../../resources/js/remote/surface/policy.txt");
 
-static SCRIPT: LazyLock<String> = LazyLock::new(|| format!("{SEAL}{BOOT}"));
+static SCRIPT: LazyLock<String> = LazyLock::new(|| format!("{SEAL}{{{HOLD}{BOOT}}}"));
 static SCRIPT_HASH: LazyLock<String> =
     LazyLock::new(|| STANDARD.encode(Sha256::digest(SCRIPT.as_bytes())));
 
@@ -203,7 +206,9 @@ async fn serve(
         None => (asset.blob_hash, asset.size, "identity"),
     };
     let size = u64::try_from(size).unwrap_or(0);
-    let bytes = cloud.blobs.read(&blob, 0..size).await?;
+    let address = request.extension::<ClientAddress>().cloned();
+    let share = share_of(cloud, address.map(Extension));
+    let bytes = cloud.blobs.read_for(share, &blob, 0..size).await?;
     let mut response = answer(
         Body::from_stream(bytes),
         &[
@@ -275,5 +280,15 @@ mod tests {
         assert!(!policy.contains("allow-same-origin") && !policy.contains("strict-dynamic"));
         assert!(!policy.contains("'self';") || policy.ends_with("webrtc 'block'"));
         assert!(!policy.contains('{') && !policy.contains('\n'));
+    }
+
+    #[test]
+    fn a_long_press_is_known_to_the_script_that_starts_a_surface_and_to_nothing_after_it() {
+        assert_eq!(
+            SCRIPT.strip_prefix(SEAL),
+            Some(&*format!("{{{HOLD}{BOOT}}}"))
+        );
+        assert!(HOLD.contains("const onHold = "));
+        assert!(BOOT.contains("      onHold,\n"));
     }
 }

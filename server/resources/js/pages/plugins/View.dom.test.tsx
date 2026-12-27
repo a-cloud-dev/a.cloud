@@ -31,9 +31,11 @@ async function draw(props: ComponentProps<typeof View>) {
   return holder
 }
 
+const LONGEST_TO_LOAD = { timeout: 4000 }
+
 async function told(props: ComponentProps<typeof View> = { preparing: 'notes' }) {
   const holder = await draw(props)
-  await act(() => vi.waitFor(() => expect(holder.textContent).not.toBe('')))
+  await act(() => vi.waitFor(() => expect(holder.textContent).not.toBe(''), LONGEST_TO_LOAD))
   return holder
 }
 

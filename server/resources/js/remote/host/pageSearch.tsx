@@ -25,7 +25,7 @@ export function PageSearch({ session, node }: PartProps<'Page'>) {
   return search ? <ShownSearch session={session} node={node} search={search} /> : null
 }
 
-const usesSlash = (session: Session) => [...session.state().tree.nodes.values()].some((node) => node.type === 'Hotkey' && node.props.keys === '/')
+const usesSlash = (session: Session) => [...session.state().tree.nodes.values()].some((node) => node.type === 'Hotkey' && node.props.keys === '/' && node.events.includes('press'))
 
 function ShownSearch({ session, node, search }: PartProps<'Page'> & { search: Search }) {
   const t = useT()

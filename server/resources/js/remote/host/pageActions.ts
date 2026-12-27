@@ -5,6 +5,7 @@ import { createFileState, type BarAction, type OpenPage } from '@/ui/fileBar/sta
 import { useAppPage } from '@/ui/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { targetOf } from '@/ui/dom/outside'
+import { chooseItem } from './actions.tsx'
 import { followLink, linkOf } from './linkOf.ts'
 import { useTree } from './part.ts'
 import type { Session } from './session.ts'
@@ -14,7 +15,7 @@ type Barred = Extract<TreeNode, { type: 'Button' | 'IconButton' | 'Menu' }>
 type Header = Extract<TreeNode, { type: 'AppHeader' }>
 type Told = { action: BarAction; values: [string, FileBarValue][]; run: Map<string, () => void> }
 
-const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
+export const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
 
 export function barredOf(session: Session, header: Header | undefined, { phone, fill }: { phone: boolean; fill: boolean }): { start: Barred[]; end: Barred[] } {
   const nodes = (header?.children ?? []).flatMap((child) => (typeof child === 'number' ? (session.node(child) ?? []) : []))
@@ -24,7 +25,7 @@ export function barredOf(session: Session, header: Header | undefined, { phone, 
 
 const value = (disabled: boolean | undefined, pressed?: boolean, count?: number): FileBarValue => ({ ...(disabled && { disabled }), ...(pressed !== undefined && { pressed }), ...(count && { count }) })
 
-function useTold(session: Session) {
+export function useTold(session: Session) {
   const copy = useCopy(session)
   const isUploading = useSyncExternalStore(session.uploads.subscribe, session.uploads.count) > 0
   return (node: Barred): Told => {
@@ -33,14 +34,11 @@ function useTold(session: Session) {
     if (node.type === 'Menu') {
       const { label, icon, items } = node.props
       const named = (item: string) => `${id}:${item}`
-      const choose = (item: (typeof items)[number]) => () => {
-        if (item.copy !== undefined) void copy(item.copy)
-        if (node.events.includes('choose')) session.emit(node.id, 'choose', item.id)
-      }
+      const choose = chooseItem(session, node.id, node.events, copy)
       return {
         action: { id, label, icon, variant: 'outlined', items: items.map((item) => ({ id: named(item.id), label: item.label, icon: item.icon, danger: item.danger, separator: item.separator })) },
         values: items.map((item) => [named(item.id), value(item.disabled, item.checked)]),
-        run: new Map(items.map((item) => [named(item.id), choose(item)])),
+        run: new Map(items.map((item) => [named(item.id), () => choose(item)])),
       }
     }
     const href = linkOf(session, node.props.to)

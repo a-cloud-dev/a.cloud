@@ -19,8 +19,8 @@ describe('catalogues', () => {
   })
 
   test('plurals follow the locale rules', () => {
-    expect(translatePlural('en', 'files.selected', 1)).toBe('1 selected')
-    expect(translatePlural('de', 'files.selected', 3)).toBe('3 ausgewählt')
+    expect(translatePlural('en', 'selection.count', 1)).toBe('1 selected')
+    expect(translatePlural('de', 'selection.count', 3)).toBe('3 ausgewählt')
     expect(translatePlural('de', 'files.dragLabel', 1)).toBe('1 Element')
   })
 

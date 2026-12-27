@@ -4,8 +4,10 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { useAppBar } from '@/ui/appBar'
+import type { MenuEntry } from '@/ui/Menu'
 import { NAV_SLOT, slotTarget } from '@/ui/slot'
 import { RemoteNode } from './RemoteNode.tsx'
+import { prepareLateParts } from './lateParts.ts'
 import { createSession, type Session } from './session.ts'
 
 vi.mock('@inertiajs/react', async (importOriginal) => ({ ...(await importOriginal<object>()), Head: () => null }))
@@ -19,6 +21,7 @@ let cleanup = () => {}
 afterEach(() => cleanup())
 
 async function draw(wires: WireNode[], emit?: Session['emit']): Promise<HTMLElement> {
+  await prepareLateParts()
   const paged = wires[0]?.[1] === 'Page' ? { nodes: wires, roots: [2] } : { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires] satisfies WireNode[], roots: [1] }
   const tree = applyCommit(emptyTree, paged, () => true)
   const session: Session = { ...createSession(plugin), node: (id) => tree.nodes.get(id), link: (path) => `/apps/notes${path}`, ...(emit ? { emit } : {}) }
@@ -140,6 +143,25 @@ describe('each element is drawn with the components of the app', () => {
     await draw([[2, 'NavAction', { label: 'Create issue' }, ['press'], []]])
 
     expect(primary).toBe('Create issue')
+    act(() => probe.unmount())
+  })
+
+  test('NavAction offers its kinds and tells which one was chosen', async () => {
+    let entries: readonly MenuEntry[] = []
+    function Bar() {
+      entries = useAppBar().primary?.entries ?? []
+      return null
+    }
+    const probe = createRoot(document.createElement('div'))
+    act(() => probe.render(<Bar />))
+
+    const emit = vi.fn<Session['emit']>()
+    await draw([[2, 'NavAction', { label: 'New', items: [{ id: 'document', label: 'Document' }, { id: 'sheet', label: 'Spreadsheet' }] }, ['choose'], []]], emit)
+    const sheet = entries.find((entry) => entry.id === 'sheet')
+    if (sheet && 'onSelect' in sheet) sheet.onSelect?.()
+
+    expect(entries.map(({ id }) => id)).toEqual(['document', 'sheet'])
+    expect(emit.mock.calls).toEqual([[2, 'choose', 'sheet']])
     act(() => probe.unmount())
   })
 

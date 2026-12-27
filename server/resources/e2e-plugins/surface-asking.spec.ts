@@ -89,12 +89,57 @@ test('a surface asks with the dialog of the cloud and gets typed values', async 
   await dialog.getByRole('button', { name: 'Green' }).click()
   await page.getByRole('menuitem', { name: 'Red' }).click()
   await dialog.getByRole('textbox', { name: 'Title' }).press('Enter')
-  await expect(answered(page)).toHaveText('{"title":"Tea at the pier","allDay":true,"day":"","guests":3,"colour":"red"}')
+  await expect(answered(page)).toHaveText('{"values":{"title":"Tea at the pier","allDay":true,"day":"","guests":3,"colour":"red"},"changed":["title","allDay","guests","colour"]}')
   await expect(dialog).toBeHidden()
 
   await press(page, 'Dialog').click()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(answered(page)).toHaveText('null')
+})
+
+test('a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too', async ({ page }) => {
+  await ready(page)
+  await press(page, 'Same key').click()
+  await expect(answered(page)).toContainText('more than one field of this dialog is called top, left')
+
+  await press(page, 'Page').click()
+  const dialog = page.getByRole('dialog', { name: 'Page' })
+  const width = dialog.getByRole('spinbutton', { name: 'Width' })
+  await expect(width).toBeFocused()
+  await expect(dialog.getByRole('spinbutton', { name: 'Height' })).toHaveAttribute('placeholder', 'Different values')
+  await expect(dialog.getByRole('checkbox', { name: 'Even pages differ' })).toBeChecked({ indeterminate: true })
+  await width.fill('8.5 in')
+  await width.press('Tab')
+  await expect(width).toHaveValue('215.9')
+
+  const font = dialog.getByRole('combobox', { name: 'Font' })
+  await font.fill('car')
+  await font.press('ArrowDown')
+  await font.press('Enter')
+  await expect(font).toHaveValue('Carlito')
+  await font.press('ArrowDown')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await font.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(dialog).toBeVisible()
+
+  await dialog.getByRole('button', { name: 'Choose colour: Fill' }).click()
+  await page.getByRole('button', { name: 'No fill' }).click()
+  await width.press('Enter')
+  await expect(dialog.getByRole('tab', { name: 'Margins' })).toHaveAttribute('aria-selected', 'true')
+  const top = dialog.getByRole('spinbutton', { name: 'Top' })
+  await expect(top).toBeFocused()
+  await expect(dialog.getByRole('alert')).toHaveText('Please fill in this field.')
+  await top.fill('2.5 cm')
+  await top.press('Enter')
+  await expect(answered(page)).toHaveText('{"values":{"width":215.9,"height":null,"fill":"","font":"Carlito","even":null,"top":25,"left":20},"changed":["width","fill","font","top"]}')
+  await expect(dialog).toBeHidden()
+
+  await press(page, 'Page').click()
+  await expect(width).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(answered(page)).toHaveText('null')
+  await expect(press(page, 'Page')).toBeFocused()
 })
 
 test('a choice can ask on with a dialog, and a field focused after a choice keeps the keyboard', async ({ page }) => {
@@ -106,4 +151,56 @@ test('a choice can ask on with a dialog, and a field focused after a choice keep
   await press(page, 'Then').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(page.getByRole('dialog', { name: 'New appointment' })).toBeVisible()
+})
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test hold a finger down')
+
+  async function finger(page: Page) {
+    const row = inside(page).getByText('Row')
+    const box = await row.boundingBox()
+    const at = { x: (box?.x ?? 0) + 60, y: (box?.y ?? 0) + 30 }
+    const touches = await page.context().newCDPSession(page)
+    return {
+      row,
+      at,
+      down: () => touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }),
+      move: (y: number) => touches.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + y }] }),
+      up: () => touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    }
+  }
+
+  test('a long press opens the menu once the finger is lifted, and nothing else does', async ({ page }) => {
+    await ready(page)
+    await page.waitForTimeout(1000)
+    const { row, at, down, move, up } = await finger(page)
+    await expect(row).toHaveText('Row')
+
+    await down()
+    await expect(row).toHaveAttribute('data-held')
+    await expect(menu(page)).toBeHidden()
+    await up()
+    await expect(menu(page)).toBeVisible()
+    await expect(row).not.toHaveAttribute('data-held')
+    const shown = await menu(page).boundingBox()
+    expect(Math.abs((shown?.x ?? 0) - at.x)).toBeLessThanOrEqual(8)
+    expect(Math.abs((shown?.y ?? 0) - at.y)).toBeLessThanOrEqual(8)
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toHaveText('EditE')
+    await page.getByRole('menuitem', { name: 'Delete' }).tap()
+    await expect(answered(page)).toHaveText('"remove"')
+
+    await down()
+    await page.waitForTimeout(150)
+    await up()
+    await expect(answered(page)).toHaveText('"clicked"')
+    await expect(menu(page)).toBeHidden()
+
+    await down()
+    await move(40)
+    await page.waitForTimeout(700)
+    await up()
+    await expect(row).not.toHaveAttribute('data-held')
+    await expect(menu(page)).toBeHidden()
+  })
 })

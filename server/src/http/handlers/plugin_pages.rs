@@ -1,6 +1,8 @@
+use crate::http::handlers::file_content::share_of;
 use acloud_apps::ComponentPageRef;
 use acloud_core::Cloud;
 use acloud_platform::now_millis;
+use acloud_rights::zones::ClientAddress;
 use acloud_runtime::{Absence, Identity};
 use axum::Extension;
 use axum::body::Bytes;
@@ -73,12 +75,13 @@ pub(crate) async fn logo(
     method: Method,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
+    address: Option<Extension<ClientAddress>>,
 ) -> Result<axum::response::Response> {
     let file = acloud_apps::artwork::logo(&mut *cloud.connection().await?, &plugin)
         .await?
         .filter(|file| file.sha256 == sha256)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    serve_artwork(file, method, headers, &cloud).await
+    serve_artwork(file, method, headers, &cloud, share_of(&cloud, address)).await
 }
 
 const LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);

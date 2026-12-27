@@ -101,7 +101,7 @@ area = "sync clients"
 title = "Sync files over WebDAV"
 status = "done"
 endpoints = ["PROPFIND /remote.php/dav/files/{user}", "PUT /remote.php/dav/files/{user}", "GET /remote.php/dav/files/{user}", "MKCOL /remote.php/dav/files/{user}", "MOVE /remote.php/dav/files/{user}", "DELETE /remote.php/dav/files/{user}"]
-tests = ["crates/nextcloud/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/nextcloud/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/nextcloud/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/nextcloud/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
+tests = ["crates/nextcloud/tests/dav/put_get.rs::put_creates_then_overwrites_with_etags", "crates/nextcloud/tests/dav/read_shares.rs::many_slow_downloads_of_one_person_leave_room_for_others", "crates/nextcloud/tests/dav/read_shares.rs::a_person_with_many_paused_downloads_still_gets_the_next", "server/tests/idle.rs::signs_of_life_do_not_keep_an_answer_that_nobody_takes", "crates/nextcloud/tests/dav/propfind.rs::file_properties_have_the_nextcloud_shapes", "crates/nextcloud/tests/dav/tree_ops.rs::move_renames_and_overwrites", "crates/nextcloud/tests/dav/session.rs::desktop_client_session_changes_the_root_etag_every_time"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -112,7 +112,7 @@ area = "sync clients"
 title = "Upload large files in chunks"
 status = "done"
 endpoints = ["MKCOL /remote.php/dav/uploads/{user}", "MOVE /remote.php/dav/uploads/{user}"]
-tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::two_uploads_at_once_share_the_room_of_one_person", "crates/core/tests/it/uploads.rs::an_upload_of_the_same_name_belongs_to_one_person_only", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left"]
+tests = ["crates/nextcloud/tests/dav/chunking.rs::chunks_assemble_into_one_file", "crates/nextcloud/tests/dav/chunking.rs::resume_lists_the_chunks_already_stored", "crates/nextcloud/tests/dav/chunking.rs::a_chunk_counts_as_a_transfer_of_its_person", "crates/core/tests/it/upload_room.rs::pieces_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::two_uploads_at_once_share_the_room_of_one_person", "crates/core/tests/it/uploads.rs::an_upload_of_the_same_name_belongs_to_one_person_only", "crates/core/tests/it/upload_room.rs::a_broken_piece_gives_its_room_back", "crates/core/tests/it/upload_room.rs::the_sweep_gives_back_what_a_stopped_server_left", "crates/core/tests/it/upload_room.rs::whole_files_sent_at_once_over_two_servers_stay_within_the_room", "crates/core/tests/it/upload_room.rs::the_sweep_forgets_a_whole_file_of_a_stopped_server", "crates/nextcloud/tests/dav/whole_files.rs::a_file_on_its_way_counts_against_the_quota_on_every_server", "server/tests/upload_room.rs::an_upload_that_waits_for_its_end_leaves_less_room_for_other_files"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -720,7 +720,7 @@ area = "account"
 title = "Give an AI agent scoped, expiring, revocable access to chosen folders over MCP"
 status = "done"
 endpoints = ["GET /account/agents", "POST /account/agents", "DELETE /account/agents/{id}"]
-tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited"]
+tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/tools/tests/fence.rs::no_tool_lets_a_key_reach_what_lies_outside_its_folders", "crates/mcp/tests/folders.rs::a_key_finds_its_own_files_behind_any_number_of_newer_ones_elsewhere", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited"]
 [feature.ui]
 route = "/account/agents"
 control = "Agent access form, access list, call list"
@@ -1003,7 +1003,8 @@ status = "done"
 endpoints = []
 tests = ["server/resources/js/ui/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hotkeys.dom.test.tsx::a single key that also begins a sequence waits for the second key", "server/resources/js/ui/hotkeys.dom.test.tsx::a one-letter key does nothing in %s",
   "server/resources/js/ui/hotkeys.test.ts::undo and redo are told apart by shift, and plus is a key of its own",
-  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing"]
+  "server/resources/js/ui/HotkeyHelp.dom.test.tsx::two keys that do the same share a row, and a key that is only told runs nothing",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::a key without an action is told under its heading and stays with the surface"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -1123,7 +1124,7 @@ area = "home"
 title = "Built-in context-aware AI assistant with multi-provider tool calling, slide previews, Drive photo insertion, and 1-click write confirmation"
 status = "done"
 endpoints = ["GET /ai/status", "POST /ai/chat", "POST /ai/confirm"]
-tests = ["server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
+tests = ["server/tests/assistant.rs::the_provider_of_the_model_gets_the_name_of_a_file_and_none_of_its_text", "server/tests/assistant.rs::the_name_of_the_open_file_reaches_the_model_inside_a_fence", "server/tests/assistant.rs::what_the_assistant_says_itself_comes_as_a_code", "server/tests/assistant.rs::an_error_of_the_provider_reaches_the_page_as_a_code_and_never_as_its_text", "crates/assistant/src/vendor.rs::every_provider_asks_for_a_tool_in_its_own_way_and_means_the_same", "server/resources/js/features/ai/told.test.ts::what the assistant did is told in the language of the person", "crates/tools/tests/fence.rs::no_tool_lets_a_person_reach_what_belongs_to_another", "server/tests/ai.rs::ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions"]
 [feature.ui]
 route = "/home"
 control = "AI Assistant tab and Sparkles toggle in the suite bar"
@@ -1489,6 +1490,9 @@ tests = [
   "server/tests/component_http/store_versions.rs::a_version_whose_package_is_damaged_or_missing_says_so_and_is_refused",
   "server/tests/component_http/store_versions.rs::a_version_whose_manifest_cannot_be_read_is_listed_as_damaged_and_refused",
   "server/resources/js/features/store/AppVersions.dom.test.tsx::in %s a %s version says so and offers no way back",
+  "server/tests/component_http/store_versions.rs::a_version_without_the_app_it_needs_names_that_app_and_is_refused",
+  "server/tests/component_http/store_versions.rs::a_version_another_app_cannot_work_with_names_that_app_and_is_refused",
+  "server/resources/js/features/store/AppVersions.dom.test.tsx::in %s a version that is blocked by %s %j names the apps and offers no way back",
   "server/resources/js/features/store/AppVersions.dom.test.tsx::the current version stays marked as current when its package is gone",
   "crates/core/tests/it/blob_presence.rs::a_file_in_the_store_is_whole_damaged_or_gone",
   "crates/core/tests/it/blob_presence.rs::an_object_in_remote_storage_is_there_or_gone_and_an_outage_is_neither",
@@ -1615,6 +1619,9 @@ tests = [
   "server/resources/js/remote/host/rowKeys.dom.test.tsx::Tab comes in at the selected row, and a row that goes leaves the list a stop",
   "server/resources/js/remote/host/rowKeys.dom.test.tsx::Shift with an arrow still moves a row, the arrow alone goes to its neighbour",
   "server/resources/js/remote/host/actions.dom.test.tsx::a menu entry shows its colour with a name and opens further entries",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::has the button it names and Cancel in the words of a.cloud",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::confirms with Enter in a field, not while its button is off",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::leaves a form inside it to that form",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
@@ -1707,6 +1714,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.selection-bar"
+area = "plugins"
+title = "Chosen rows of an app get the bar Files has: how many, all, none and the actions, and what finds no room is in its menu"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/chosen.spec.ts::chosen rows get their bar where the filters stood, with all, clear and the actions",
+  "server/resources/e2e-plugins/chosen.spec.ts::the bar stays in sight while the list scrolls below it",
+  "server/resources/e2e-plugins/chosen.spec.ts::on ${width} pixels what finds no room is in the menu and works from there",
+  "server/resources/e2e-plugins/chosen.spec.ts::a panel in the bar never goes into the menu, and room that comes back is used",
+  "server/resources/e2e-plugins/chosen.spec.ts::Files has the same bar, and on a phone everything stays reachable",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar over a list with ticked rows"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
@@ -1717,10 +1741,20 @@ endpoints = [
 ]
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::a surface draws its parts as the page does, ${theme}",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::under the pointer and with the keyboard they look the same too",
+  "server/resources/js/ui/pluginIcons.test.tsx::a surface draws every icon as the page does under the same name",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface gets the menu of the cloud, at the pointer",
   "server/resources/e2e-plugins/surface-asking.spec.ts::the menu works from the keyboard and gives the focus back",
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::an entry of a menu shows the key that does the same",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::says of a mixed selection that it differs, and leaves it alone until it is touched",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::turns what is typed into the unit of the field, by the language",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::brings a wrong field on a hidden tab to the front",
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::the same key twice is refused with its name and opens nothing",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
@@ -2468,10 +2502,10 @@ tests = [
   "server/tests/component_http/live_sessions.rs::a_stream_ends_with_its_session",
   "server/tests/component_http/live_seats.rs::who_leaves_a_room_hears_nothing_more_and_makes_room",
   "server/tests/component_http/live_seats.rs::a_seat_that_expired_unheard_is_given_up_and_the_page_is_asked",
-  "crates/platform/tests/waiting/live_rooms.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
+  "crates/platform/tests/waiting/live_seats.rs::one_person_cannot_fill_a_room_and_a_seat_left_is_free_again",
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
-  "crates/platform/tests/waiting/live_rooms.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
+  "crates/platform/tests/waiting/live_seats.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
   "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
   "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
   "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
@@ -2959,6 +2993,20 @@ route = "/apps/{plugin}"
 control = "RichText"
 
 [[feature]]
+id = "plugins.pages.nav.choice"
+area = "plugins"
+title = "The main action of an app opens a choice: one button in the bar, at the side and round on a phone, with the same entries"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/shell/CreateMenu.dom.test.tsx::an app that makes several kinds of things opens them from one button: %s",
+  "server/resources/js/remote/host/elements.dom.test.tsx::NavAction offers its kinds and tells which one was chosen",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
 id = "shell.bar.narrowing"
 area = "shell"
 title = "A page's bar gets shorter before it loses a word: search becomes its icon, signs go into the menu, then the app's name and the word of New, and the words of the page stay"
@@ -3116,6 +3164,8 @@ tests = [
   "server/resources/js/http/liveRooms.test.ts::a page that is asked says it is still there, without telling the app",
   "server/resources/js/http/liveRooms.test.ts::a page whose seat is gone when it is asked takes a new one",
   "server/tests/component_http/live_leaving.rs::a_window_that_no_longer_answers_loses_its_seat_and_one_that_does_keeps_it",
+  "server/tests/component_http/live_leaving.rs::the_last_words_of_a_closed_window_arrive_those_of_one_that_left_do_not",
+  "crates/platform/tests/waiting/live_seats.rs::a_seat_whose_line_broke_is_gone_for_the_others_but_still_brings_its_last_words",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
   "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",
@@ -3416,7 +3466,8 @@ tests = [
   "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
-  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone undo and the main button stay, the others stand in one menu",
+  "server/resources/js/ui/fileBar/BarRow.dom.test.tsx::on a phone the first sign at the start of a file stays within reach",
   "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px the main button stays beside a long name",
 ]
 [feature.ui]
@@ -3884,6 +3935,29 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}/{path}"
 control = "Sharing with a group and telling its people"
+
+[[feature]]
+id = "plugins.busy"
+area = "plugins"
+title = "An app or a server without room or time says by its name that it is busy right now, offers to ask for the same address again and keeps the way to the files; a click that is refused keeps the page and says the same, and a change is never offered again"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/statements/crowded.rs::a_page_the_server_has_no_room_for_says_that_it_is_busy_and_nothing_technical",
+  "server/tests/component_http/statements/crowded.rs::a_call_the_server_has_no_room_for_is_asked_to_come_again",
+  "server/tests/component_http/served/busy.rs::without_a_free_connection_everyone_is_asked_to_try_again",
+  "crates/runtime/tests/suite/greedy.rs::greedy_apps_at_once_are_refused_before_the_kernel_ends_the_server",
+  "server/resources/js/pages/errorCopy.test.ts::a page without room or time says so, and only what may pass offers to try again",
+  "server/resources/js/pages/Error.dom.test.tsx::a busy app says so by its name and offers to try again before the way to the files",
+  "server/resources/js/pages/Error.dom.test.tsx::a broken page keeps its words and may be asked for again, a missing one not",
+  "server/resources/js/refusedVisit.dom.test.tsx::a click that finds no room is told by the name of the app and asked once more only when wanted",
+  "server/resources/js/refusedVisit.dom.test.tsx::a change is never offered again, because it may have happened",
+  "server/resources/e2e/busy.spec.ts::a page without room says so, asks the same address again when told to, and not by itself",
+  "server/resources/e2e/busy.spec.ts::a click that finds no room keeps the page and offers to try again until it opens",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Try again"
 
 [[feature]]
 id = "plugins.slow-install"

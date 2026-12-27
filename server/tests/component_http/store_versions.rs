@@ -6,10 +6,12 @@ use acloud_core::testing::plugin_store::garble_manifest;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::store_world::{Shelf, edges, release, wanted};
+use crate::component_http::store_world::{Release, Shelf, edges, release, wanted};
 use crate::component_http::world::World;
 
 const TAIL: &str = "chain-tail";
+const MIDDLE: &str = "chain-middle";
+const OTHER: &str = "chain-other";
 const WASM: &[u8] = b"\0asm";
 
 fn files(folder: &Path) -> Vec<PathBuf> {
@@ -46,12 +48,12 @@ async fn updated() -> (World, Shelf, PathBuf) {
     (world, shelf, code)
 }
 
-async fn app(world: &World) -> Value {
-    let path = format!("/admin/apps/{TAIL}");
+async fn app(world: &World, id: &str) -> Value {
+    let path = format!("/admin/apps/{id}");
     world.page(&path, "admin/App", "app").await
 }
 
-async fn go_back(world: &World, app: &Value) -> (u16, String) {
+async fn go_back(world: &World, id: &str, app: &Value) -> (u16, String) {
     let older = &app["versions"][1];
     let back = json!({
         "digest": older["digest"],
@@ -59,25 +61,28 @@ async fn go_back(world: &World, app: &Value) -> (u16, String) {
         "permissions": wanted(older),
         "connections": edges(older),
     });
-    let path = format!("/admin/apps/{TAIL}/version");
+    let path = format!("/admin/apps/{id}/version");
     world.admin_send("POST", &path, back).await
 }
 
 async fn assert_refused(world: &World, fault: &str) {
-    let before = app(world).await;
+    let before = app(world, TAIL).await;
     assert_eq!(before["versions"][1]["unusable"], fault);
     assert_eq!(before["versions"][0]["unusable"], Value::Null);
-    let (status, body) = go_back(world, &before).await;
+    let (status, body) = go_back(world, TAIL, &before).await;
     assert_eq!(status, 422, "{body}");
     assert!(body.contains(fault), "{body}");
-    assert_eq!(app(world).await["revision"], before["revision"]);
+    assert_eq!(app(world, TAIL).await["revision"], before["revision"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_version_whose_package_is_damaged_or_missing_says_so_and_is_refused() {
     let (world, _shelf, code) = updated().await;
     let whole = fs::read(&code).expect("the code");
-    assert_eq!(app(&world).await["versions"][1]["unusable"], Value::Null);
+    assert_eq!(
+        app(&world, TAIL).await["versions"][1]["unusable"],
+        Value::Null
+    );
 
     fs::write(&code, &whole[..whole.len() / 2]).expect("damaged");
     assert_refused(&world, "damaged").await;
@@ -86,11 +91,11 @@ async fn a_version_whose_package_is_damaged_or_missing_says_so_and_is_refused() 
     assert_refused(&world, "missing").await;
 
     fs::write(&code, &whole).expect("restored");
-    let restored = app(&world).await;
+    let restored = app(&world, TAIL).await;
     assert_eq!(restored["versions"][1]["unusable"], Value::Null);
-    let (status, body) = go_back(&world, &restored).await;
+    let (status, body) = go_back(&world, TAIL, &restored).await;
     assert_eq!(status, 302, "{body}");
-    assert_eq!(app(&world).await["versions"][1]["isCurrent"], true);
+    assert_eq!(app(&world, TAIL).await["versions"][1]["isCurrent"], true);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -102,4 +107,72 @@ async fn a_version_whose_manifest_cannot_be_read_is_listed_as_damaged_and_refuse
         .expect("a garbled manifest");
 
     assert_refused(&world, "damaged").await;
+}
+
+async fn take(world: &World, shelf: &Shelf, releases: &[Release]) {
+    shelf.publish(releases);
+    world.sync().await;
+    for release in releases {
+        world.take_offer(release.id).await;
+    }
+}
+
+async fn switch(world: &World, id: &str, is_on: bool) {
+    let path = format!("/admin/apps/{id}/enabled");
+    let body = json!({ "enabled": is_on });
+    let (status, said) = world.admin_send("PUT", &path, body).await;
+    assert_eq!(status, 302, "{said}");
+}
+
+async fn assert_blocked(world: &World, id: &str, fault: &str, by: &[&str]) {
+    let shown = app(world, id).await;
+    let older = &shown["versions"][1];
+    assert_eq!(older["unusable"], fault, "{older}");
+    assert_eq!(older["blockedBy"], json!(by));
+    let (status, body) = go_back(world, id, &shown).await;
+    assert_eq!(status, 422, "{body}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_without_the_app_it_needs_names_that_app_and_is_refused() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    let tail = || release(TAIL, "1.0.0", Fixture::Tail);
+    let other = || release(OTHER, "1.0.0", Fixture::Tail);
+    shelf.publish(&[]);
+    world.subscribe(&shelf).await;
+    take(&world, &shelf, &[tail()]).await;
+    take(&world, &shelf, &[release(MIDDLE, "1.0.0", Fixture::Middle)]).await;
+    take(&world, &shelf, &[release(MIDDLE, "2.0.0", Fixture::Badge)]).await;
+    let shown = app(&world, MIDDLE).await;
+    assert_eq!(shown["versions"][1]["unusable"], Value::Null);
+
+    switch(&world, TAIL, false).await;
+    assert_blocked(&world, MIDDLE, "needsApp", &["App chain-tail"]).await;
+
+    take(&world, &shelf, &[other()]).await;
+    switch(&world, TAIL, true).await;
+    let both = ["App chain-other", "App chain-tail"];
+    assert_blocked(&world, MIDDLE, "severalApps", &both).await;
+
+    for id in [TAIL, OTHER] {
+        switch(&world, id, false).await;
+        let path = format!("/admin/apps/{id}");
+        let (status, body) = world.admin_send("DELETE", &path, json!({})).await;
+        assert_eq!(status, 302, "{body}");
+    }
+    assert_blocked(&world, MIDDLE, "needsApp", &[]).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_another_app_cannot_work_with_names_that_app_and_is_refused() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[]);
+    world.subscribe(&shelf).await;
+    take(&world, &shelf, &[release(TAIL, "1.0.0", Fixture::Badge)]).await;
+    take(&world, &shelf, &[release(TAIL, "2.0.0", Fixture::Tail)]).await;
+    take(&world, &shelf, &[release(MIDDLE, "1.0.0", Fixture::Middle)]).await;
+
+    assert_blocked(&world, TAIL, "stillNeeded", &["App chain-middle"]).await;
 }

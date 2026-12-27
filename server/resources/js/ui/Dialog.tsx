@@ -6,7 +6,7 @@ import { keepOpenOnToast } from './shadcn/toasts'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
-type Confirm = { label: string; run: () => void; disabled?: boolean; danger?: boolean }
+type Confirm = { label: string; disabled?: boolean; danger?: boolean } & ({ run: () => void } | { form: string })
 
 export type DialogProps = {
   open?: boolean
@@ -20,7 +20,7 @@ export type DialogProps = {
   actions?: ReactNode
   width?: number
   fullOnPhone?: boolean
-  focusFirstField?: boolean
+  focusFirstField?: boolean | (() => void)
 }
 
 export function Dialog({ open = true, onClose, title, description, note, cross, children, confirm, actions, width, fullOnPhone, focusFirstField = true }: DialogProps) {
@@ -36,7 +36,9 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
         {...focus}
         onOpenAutoFocus={(event) => {
           focus.onOpenAutoFocus(event)
-          if (!focusFirstField) event.preventDefault()
+          if (focusFirstField === true) return
+          event.preventDefault()
+          if (focusFirstField) focusFirstField()
         }}
         {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader className={cross && 'pr-8'}>
@@ -53,12 +55,13 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
   )
 }
 
-function ConfirmButtons({ label, run, disabled, danger, onCancel }: Confirm & { onCancel: () => void }) {
+function ConfirmButtons({ label, disabled, danger, onCancel, ...does }: Confirm & { onCancel: () => void }) {
   const t = useT()
+  const act = 'form' in does ? { type: 'submit' as const, form: does.form } : { onClick: does.run }
   return (
     <>
       <Button onClick={onCancel}>{t('common.cancel')}</Button>
-      <Button variant={danger ? 'danger' : 'filled'} disabled={disabled} onClick={run}>
+      <Button variant={danger ? 'danger' : 'filled'} disabled={disabled} {...act}>
         {label}
       </Button>
     </>

@@ -59,7 +59,7 @@ async function drawBar(phone = false) {
 const props: Json = {
   icon: 'document',
   back: { label: 'All documents' },
-  start: [{ id: 'undo', label: 'Undo', icon: 'undo', keys: 'mod+z' }],
+  start: [{ id: 'undo', label: 'Undo', icon: 'undo', keys: 'mod+z' }, { id: 'redo', label: 'Redo', icon: 'redo' }],
   end: [
     { id: 'print', label: 'Print', icon: 'print', main: true },
     { id: 'share', label: 'Share', icon: 'share', cloud: 'share' },
@@ -123,10 +123,11 @@ test('what a.cloud does with a file is offered only for a file the person may us
   expect([button('Print') === undefined, button('Share') === undefined]).toEqual([false, true])
 })
 
-test('on a phone the buttons stand in one menu, with their state', async () => {
+test('on a phone undo and the main button stay, the others stand in one menu', async () => {
   await drawBar(true)
   await open()
-  expect(button('Undo')).toBeUndefined()
+  expect(button('Undo')?.disabled).toBe(true)
+  expect(button('Redo')).toBeUndefined()
   expect(button('More')).toBeDefined()
   expect([button('Print')?.getAttribute('aria-label'), button('Print')?.textContent]).toEqual(['Print', ''])
 })

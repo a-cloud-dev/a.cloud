@@ -168,7 +168,7 @@ async fn provider_logout(
     };
     let hint = ended
         .and_then(|ended| ended.id_token_sealed)
-        .and_then(|sealed| vault::open(&sealed).ok());
+        .and_then(|sealed| vault::opened(&sealed));
     let back = laravel::url::to("/login");
 
     Ok(oidc

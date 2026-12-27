@@ -53,9 +53,9 @@ pub use agents::{
 pub use ai::{
     AiActionCard, AiBlock, AiBlockAction, AiBlockActionRequest, AiBlockActionResponse,
     AiChartSeries, AiChatRequest, AiChatResponse, AiConfirmRequest, AiConfirmResponse,
-    AiConfirmationPolicy, AiContext, AiEntityCard, AiHistoryItem, AiImageAttachment, AiMetaPair,
-    AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
-    AiToolTrace, AiVisualBlock, AiVisualKind,
+    AiConfirmationPolicy, AiContext, AiEntityCard, AiFault, AiHistoryItem, AiImageAttachment,
+    AiMetaPair, AiNotice, AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView,
+    AiStreamEvent, AiTestResult, AiTold, AiToolTrace, AiVisualBlock, AiVisualKind,
 };
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,

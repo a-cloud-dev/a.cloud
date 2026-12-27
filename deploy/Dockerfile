@@ -62,6 +62,7 @@ ENV APP_BASE_PATH=/app \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=8080 \
     DATA_DIR=/data \
+    XDG_CACHE_HOME=/app/storage \
     LOG_CHANNEL=stderr \
     MIMALLOC_ALLOW_THP=0 \
     MIMALLOC_PURGE_DELAY=0 \

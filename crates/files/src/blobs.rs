@@ -10,10 +10,11 @@ use std::time::Duration;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Db, Error, Result};
 use bytes::Bytes;
-use futures_util::{Stream, StreamExt, TryStreamExt};
+use futures_util::{Stream, TryStreamExt};
 use sqlx::PgConnection;
 use tokio::fs::{self, File};
 
+pub use crate::pipeline::{ReadShare, ReadShares};
 use crate::pipeline::{read_range, write_file};
 
 mod arriving;
@@ -21,6 +22,7 @@ mod copies;
 mod derived;
 pub(crate) mod pieces;
 mod presence;
+mod reading;
 mod reading_on;
 mod room;
 mod sweep;
@@ -248,24 +250,6 @@ impl Blobs {
         Ok((StoredBlob { hash, size }, arrived.tap))
     }
 
-    pub async fn read(&self, hash: &str, range: Range<u64>) -> Result<BlobStream> {
-        match File::open(self.path(hash)?).await {
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            opened => return Ok(read_range(opened?.into_std().await, range)),
-        }
-        let (remote, copies) = self.remote.as_ref().ok_or(Error::NotFound)?;
-        if range.is_empty() {
-            return Ok(Box::pin(futures_util::stream::empty()));
-        }
-        let Some(copy) = copies.held(hash).await? else {
-            return remote.store.read(Name::Blob(hash), range).await;
-        };
-        let parts = read_range(File::open(&copy).await?.into_std().await, range);
-        Ok(Box::pin(parts.inspect(move |_| {
-            let _in_use = &copy;
-        })))
-    }
-
     pub async fn start(&self, hash: &str, most: u64) -> Result<Vec<u8>> {
         let parts: Vec<Bytes> = self.read(hash, 0..most).await?.try_collect().await?;
         Ok(parts.concat())
@@ -378,7 +362,7 @@ impl Blobs {
 async fn opened(file: &Path) -> std::io::Result<BlobStream> {
     let file = File::open(file).await?;
     let size = file.metadata().await?.len();
-    Ok(read_range(file.into_std().await, 0..size))
+    Ok(read_range(file.into_std().await, 0..size, None))
 }
 
 fn gone(removed: std::io::Result<()>) -> Result<()> {

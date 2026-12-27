@@ -6,9 +6,10 @@ import { sealed, surfaceDocument } from '../js/remote/surface/document.ts'
 export const SURFACE_ASSETS = 'e'.repeat(64)
 
 const sources = fileURLToPath(new URL('../e2e-plugins/surface/', import.meta.url))
+const built = fileURLToPath(new URL('../../public/build/plugin-fixtures/surfaces/', import.meta.url))
 const EMPTY_MODULE = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])
 const openHeaders = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff' }
-const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js' }
+const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js', looks: 'looks.js' }
 
 export function pluginSurface(request: IncomingMessage, response: ServerResponse, path: string): boolean {
   const origin = `http://${request.headers.host ?? 'localhost'}`
@@ -21,9 +22,10 @@ export function pluginSurface(request: IncomingMessage, response: ServerResponse
   }
   if (path === '/apps/easel/files/sample') return respond(response, 200, { 'content-type': 'text/plain', 'content-security-policy': "default-src 'none'; sandbox" }, 'a sample letter')
   if (path === `/plugin-assets/easel/${SURFACE_ASSETS}/sealed/engine.wasm`) return respond(response, 200, { ...openHeaders, 'content-type': 'application/wasm' }, EMPTY_MODULE)
+  if (path === `/plugin-assets/easel/${SURFACE_ASSETS}/sealed/looks.css`) return respond(response, 200, { ...openHeaders, 'content-type': 'text/css; charset=utf-8' }, readFileSync(`${built}looks.css`))
   const asset = new RegExp(`^/plugin-assets/easel/${SURFACE_ASSETS}/sealed/([a-z]+\\.js)$`).exec(path)
   if (!asset) return path.startsWith('/plugin-assets/') && respond(response, 404)
-  const file = `${sources}${asset[1]}`
+  const file = `${asset[1] === 'looks.js' ? built : sources}${asset[1]}`
   if (!existsSync(file)) return respond(response, 404)
   const headers = { ...openHeaders, 'content-type': 'text/javascript; charset=utf-8' }
   return respond(response, 200, headers, sealed(readFileSync(file, 'utf8')))

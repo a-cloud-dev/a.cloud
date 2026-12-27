@@ -1,7 +1,10 @@
+use crate::http::handlers::file_content::share_of;
 use acloud_api::{AboutView, AppLicences, InstalledApp};
 use acloud_apps::{INSTALLED_ARTWORK, PluginArtwork};
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_rights::zones::ClientAddress;
+use axum::Extension;
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use axum::response::{IntoResponse, Response};
 use laravel::config::Section;
@@ -44,6 +47,7 @@ pub async fn app_licences(
     method: Method,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
+    address: Option<Extension<ClientAddress>>,
     request: Request,
 ) -> Result<Response> {
     let (_, texts) = packed_with_apps(&cloud, &request)
@@ -51,7 +55,7 @@ pub async fn app_licences(
         .into_iter()
         .find(|(app, texts)| app.id == plugin && texts.sha256 == sha256)
         .ok_or(Error::NotFound)?;
-    serve_artwork(texts, method, headers, &cloud).await
+    serve_artwork(texts, method, headers, &cloud, share_of(&cloud, address)).await
 }
 
 async fn packed_with_apps(

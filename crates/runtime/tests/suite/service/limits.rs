@@ -280,6 +280,26 @@ async fn a_part_waits_while_the_memory_for_parts_is_used_and_says_so() {
     settled(&late, |state| *state == ServiceState::Running).await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_finds_the_memory_of_all_apps_used_is_not_started_without_end() {
+    let world = World::new(Limits {
+        max_total_memory_bytes: 2048 * KIB,
+        ..Limits::default()
+    })
+    .await;
+    let limits = ServiceLimits {
+        max_failures: 1,
+        ..ServiceLimits::default()
+    };
+    let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+    settled(&house.service, |state| *state == ServiceState::Running).await;
+
+    let late = house.one_more(limits).await.unwrap();
+
+    settled(&late, |state| matches!(state, ServiceState::Off { .. })).await;
+    assert_eq!(house.enter().await.ask("echo same").await, "same");
+}
+
 async fn settled(service: &Service, what: impl Fn(&ServiceState) -> bool) {
     let found = async {
         while !what(&service.state()) {

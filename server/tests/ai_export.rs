@@ -65,9 +65,10 @@ async fn ai_block_export_creates_real_drive_csv_and_respects_zone_policy(app: Ap
         .await
         .assert_ok()
         .json();
-    assert_eq!(body["ok"], true);
-    assert!(body["data"]["fileId"].as_i64().unwrap_or(0) > 0);
-    assert_eq!(body["data"]["name"], "Q4 Umsatz.csv");
+    let href = body["href"].as_str().expect("an address");
+    let id = href.strip_prefix("/files?select=").expect("a file");
+    assert!(id.parse::<i64>().is_ok_and(|id| id > 0));
+    assert_eq!(body["savedAs"], "Q4 Umsatz.csv");
 
     save_policy(
         &cloud,

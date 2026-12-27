@@ -1,10 +1,14 @@
+use crate::http::handlers::file_content::share_of;
 use acloud_api::{AdminRemovedAppView, StoreAppState, StoreOfferView, StoreSection};
 use acloud_apps::{PluginArtwork, release_day};
 use acloud_base::secret::unix_now;
 use acloud_catalog::{App, Filter, fetch, offer, unavailable};
 use acloud_core::Cloud;
+use acloud_files::blobs::ReadShare;
 use acloud_files::delivery::Span;
 use acloud_plugins::RegistryClient;
+use acloud_rights::zones::ClientAddress;
+use axum::Extension;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
@@ -171,11 +175,12 @@ pub async fn artwork(
     method: Method,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
+    address: Option<Extension<ClientAddress>>,
 ) -> Result<Response> {
     let file = acloud_apps::artwork::find(&mut *cloud.connection().await?, &sha256)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    serve_artwork(file, method, headers, &cloud).await
+    serve_artwork(file, method, headers, &cloud, share_of(&cloud, address)).await
 }
 
 pub(crate) async fn serve_artwork(
@@ -183,6 +188,7 @@ pub(crate) async fn serve_artwork(
     method: Method,
     headers: HeaderMap,
     cloud: &Cloud,
+    share: ReadShare,
 ) -> Result<Response> {
     let size = u64::try_from(file.size).unwrap_or(0);
     let quoted = format!("\"{}\"", file.sha256);
@@ -210,7 +216,7 @@ pub(crate) async fn serve_artwork(
         let blobs = &cloud.blobs;
         Body::from_stream(
             blobs
-                .read(&file.blob_hash, start..start.saturating_add(length))
+                .read_for(share, &file.blob_hash, start..start.saturating_add(length))
                 .await?,
         )
     };

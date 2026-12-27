@@ -6,15 +6,17 @@ import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
 import { DropArea } from '@/ui/DropArea'
-import { filesAddress } from './files.tsx'
-import { usePageFiles, type PartProps } from './part.ts'
+import { filesAddress } from './filesAddress.ts'
+import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
 type Extra = 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
-  const { keys, label } = node.props
-  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${node.id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+') && !keys.endsWith('+z'), run: () => void session.emit(node.id, 'press', null) }])
+  const { keys, label, group } = node.props
+  const press = sends(session, node)('press') ?? null
+  const { name, id } = session.plugin
+  useRegisterHotkeys([{ id: `plugin:${id}:${node.id}`, keys, label, group: group === undefined ? name : `${name}: ${group}`, global: press !== null && keys.startsWith('mod+') && !keys.endsWith('+z'), run: press }])
   return null
 }
 

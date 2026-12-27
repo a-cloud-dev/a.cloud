@@ -8,7 +8,7 @@ const read = (name: string): string => readFileSync(new URL(`./${name}`, import.
 export const sealed = (script: string): string => `${read('seal.js')}${script}`
 
 export function surfaceDocument(assets: string, entry: string): SurfaceDocument {
-  const script = sealed(read('boot.js'))
+  const script = sealed(`{${read('hold.js')}${read('boot.js')}}`)
   const hash = createHash('sha256').update(script).digest('base64')
   const policy = read('policy.txt').trimEnd().replaceAll('{hash}', hash).replaceAll('{assets}', assets).replaceAll('{webrtc}', "'block'").replaceAll('\n', '; ')
   return {

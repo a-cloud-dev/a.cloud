@@ -14,6 +14,9 @@ const DELETE_COMMENT: &str = include_str!("../sql/history/delete_comment.sql");
 const AUDIENCE: &str = include_str!("../sql/history/audience.sql");
 const RECORD: &str = "INSERT INTO file_activity (node_id, actor_id, kind, detail, created_at)
     VALUES ($1, $2, $3, $4, $5)";
+const PROLONG: &str = "UPDATE file_activity SET created_at = $3
+    WHERE id = (SELECT max(id) FROM file_activity WHERE node_id = $1)
+      AND actor_id = $2 AND kind = 'updated'";
 const MAX_ACTIVITY: i64 = 100;
 const MAX_COMMENTS: i64 = 500;
 const MAX_BODY: usize = 4000;
@@ -63,6 +66,19 @@ pub async fn record(
         .bind(unix_now())
         .execute(c)
         .await?;
+    Ok(())
+}
+
+pub async fn record_running(c: &mut PgConnection, node: i64, person: i64) -> Result<()> {
+    let prolonged = sqlx::query(PROLONG)
+        .bind(node)
+        .bind(person)
+        .bind(unix_now())
+        .execute(&mut *c)
+        .await?;
+    if prolonged.rows_affected() == 0 {
+        record(c, node, person, "updated", None).await?;
+    }
     Ok(())
 }
 

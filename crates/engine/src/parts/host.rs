@@ -14,15 +14,15 @@ use acloud_platform::{ClientConfig, Outward};
 use acloud_rights::AllowedOutgoing;
 use acloud_rights::zones::ZoneSnapshot;
 use acloud_runtime::{
-    Budget, Call, Caller, Failure, Finding, Guest, Identity, LookupKind, Person, PluginId, Route,
-    STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
+    Budget, Call, Caller, Failure, Finding, Guest, Identity, Limits, LookupKind, Person, PluginId,
+    Route, STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
 };
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use super::welcome::{Networks, Welcome};
-use crate::running::{Core, limits};
+use crate::running::Core;
 use crate::surroundings::{Surroundings, inside};
 
 const RUN: &str = "run";
@@ -162,7 +162,7 @@ impl PartHost {
         };
         let budget = Budget {
             timeout: STEP_TIME,
-            fuel: limits().max_fuel,
+            fuel: Limits::default().max_fuel,
             value_bytes: None,
         };
         let reply = core

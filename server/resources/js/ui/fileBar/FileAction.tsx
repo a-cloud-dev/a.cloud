@@ -24,7 +24,8 @@ export function FileAction({ target, action, worded, solid }: Props) {
       disabled={disabled}
       count={count}
       filled={pressed && action.fills}
-      className={solid ? 'ml-2 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : undefined}
+      tone={solid ? 'solid' : undefined}
+      className={solid ? 'ml-2' : undefined}
       shortcut={shownKeys(action.keys)}
       {...keys}
     />

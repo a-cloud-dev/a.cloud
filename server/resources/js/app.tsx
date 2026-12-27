@@ -1,8 +1,9 @@
 import '../css/app.css'
 import '@/ui/dom/csp'
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
+import type { Page, SharedPageProps } from '@inertiajs/core'
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
-import { loadAdministration, loadLocale, tNow } from '@/i18n'
+import { loadAdministration, loadLocale, loadTrouble, tNow } from '@/i18n'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
@@ -11,6 +12,7 @@ import { watchSignIn } from '@/remote/host/signInEnded'
 import { prepareApp, WindowHost } from '@/remote/host/light'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import type { Underway } from '@/refusedVisit'
 import { noticeSignOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
@@ -29,17 +31,20 @@ const resolvePage = onceLoaded(async (name) => {
     resolvePageComponent(`./pages/${name}.tsx`, pages),
     STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
     administers ? loadAdministration() : undefined,
+    name === 'Error' ? loadTrouble() : undefined,
     name === 'plugins/View' ? prepareApp() : undefined,
   ])
   page.default.layout ??= suite?.default
   return page.default
 })
 
-let current = ''
+let current: Page<SharedPageProps> | undefined
+const underway = new Map<string, Underway>()
 let documentHasMedia = false
 
 router.on('navigate', (event) => {
-  current = event.detail.page.component
+  current = event.detail.page
+  underway.clear()
 })
 
 router.on('httpException', (event) => {
@@ -47,17 +52,21 @@ router.on('httpException', (event) => {
   if (failed === 'page') return
   event.preventDefault()
   if (failed === 'signedOut') return noticeSignOut(event.detail.response.status)
-  if (current === 'Error') return
-  notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
+  if (!current || current.component === 'Error') return
+  if (failed === 'forbidden') return notifyError(tNow('error.forbidden'))
+  const [refusal, asked, { props }] = [event.detail.response, [...underway.values()], current]
+  import('@/refusedVisit').then(({ tellRefusal }) => tellRefusal(refusal, asked, props)).catch(() => notifyError(tNow('error.generic')))
 })
 
 router.on('before', (event) => {
   if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = 'on'
   if (event.detail.visit.method !== 'get') router.flushAll()
+  if (!event.detail.visit.prefetch) underway.set(event.detail.visit.id, event.detail.visit)
 })
 
 watchLoadedPages()
 router.on('finish', (event) => {
+  underway.delete(event.detail.visit.id)
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
