@@ -66,10 +66,13 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Height | `height="fill"`: as the only element of a page without `AppHeader` it takes the page, without header, padding or scroll bar; in a filled page it takes the height left; elsewhere the usual height | |
 | `surface.open(address)` | The shell opens `https:`, `mailto:` or `tel:` with `noopener noreferrer`, at most 2000 characters | No click or key press in the surface |
 | `surface.download(name, blob?)` | The shell saves one of the `files` the element names, or the bytes of `blob` under `name` | No click or key press in the surface, or without `blob` a name the element does not give |
+| `surface.menu`, `surface.emoji`, `surface.dialog` | The shell draws them above the page and answers the surface | No click or key press in the surface and no grant, see below |
 
 The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
 
-The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it.
+A person who takes longer than a click lasts to fill a dialog could never be told what is wrong with it. So the shell keeps a grant for one more menu, dialog or choice of an emoji. It arises when the person confirms one of this surface; leaving it grants nothing. It also arises when the person presses something of the app in the page and the handler of that press sends a message to the surface; a message of a timer, a visit or another surface carries none, and neither does a shortcut the surface told. The grant lives in the shell, only for this surface, for 5 seconds. The first question uses it up, also a refused one, and it ends when the window is hidden. It never opens an address, saves a file or does anything else that needs a click in the frame.
+
+The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it. In Chromium every look into the frame counts as a click there too: a test of a refusal waits first and looks afterwards.
 
 ### Assets
 

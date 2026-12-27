@@ -2,15 +2,17 @@ import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClicke
 
 type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string }
 
+export const UNASKED = 'only right after a click or key press in the surface'
+
 export function surfaceReach({ frame, focused, fileUrl }: Reached) {
   const clicked = () => {
     const shown = frame()
-    if (!shown || !wasClickedIn(shown)) throw new Error('only right after a click or key press in the surface')
+    if (!shown || !wasClickedIn(shown)) throw new Error(UNASKED)
   }
   return {
     clickArrived: async () => {
       const shown = frame()
-      if (!shown || !(await whenClickedIn(shown))) throw new Error('only right after a click or key press in the surface')
+      return shown !== null && (await whenClickedIn(shown))
     },
     focus: () => {
       const shown = frame()

@@ -1,8 +1,7 @@
 import type { Errors } from '@a-cloud/ui/protocol'
 import { triggerDownload } from '@/http/download'
 import { FILE_PATIENCE_MS } from '../limits.ts'
-
-const ACTIONS: ReadonlySet<string> = new Set(['press', 'choose', 'action', 'second', 'command', 'submit', 'file'])
+import { isPress } from './presses.ts'
 
 export type Give = (address: string | undefined) => Errors
 
@@ -10,7 +9,7 @@ export function createGifts() {
   let clicked: number | null = null
   return {
     acted: (name: string) => {
-      if (ACTIONS.has(name) && navigator.userActivation?.isActive === true) clicked = performance.now()
+      if (isPress(name)) clicked = performance.now()
     },
     asked: (): Give => {
       const at = clicked
