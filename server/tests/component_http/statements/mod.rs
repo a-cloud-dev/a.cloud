@@ -19,6 +19,7 @@ mod kinds;
 mod pages;
 mod proxy;
 mod searches;
+mod store;
 
 use kinds::Counts;
 use proxy::Proxy;
@@ -37,7 +38,7 @@ const SECTIONS: &str = "[config.instance.greeting]\ntype = \"text\"\ndefault = \
 struct Counted {
     world: World,
     proxy: Proxy,
-    _shelf: Option<Shelf>,
+    shelf: Option<Shelf>,
 }
 
 async fn behind_a_proxy() -> (World, Proxy) {
@@ -69,7 +70,7 @@ impl Counted {
         Self {
             world,
             proxy,
-            _shelf: Some(shelf),
+            shelf: Some(shelf),
         }
     }
 
@@ -89,7 +90,16 @@ impl Counted {
     }
 
     async fn count(&self, path: &str, headers: &[(&str, &str)], expected: &str) -> Counts {
-        let account = &self.world.member;
+        self.count_for(&self.world.member, path, (headers, expected))
+            .await
+    }
+
+    async fn count_for(
+        &self,
+        account: &Account,
+        path: &str,
+        (headers, expected): (&[(&str, &str)], &str),
+    ) -> Counts {
         tokio::time::sleep(UNTIL_THE_CLOCK_KNOWS_EVERY_CHANGE).await;
         self.get(account, path, headers).await;
         tokio::time::sleep(LONGER_THAN_EVERY_CACHE).await;

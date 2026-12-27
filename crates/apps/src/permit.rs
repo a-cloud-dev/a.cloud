@@ -1,6 +1,6 @@
 use acloud_base::Tx;
 use acloud_people::By;
-use acloud_rights::{Connected, Given, Grant, connect, disconnect, give, take_back};
+use acloud_rights::{Connected, Given, Grant, connect, disconnect, give, refusals, take_back};
 use sqlx::PgConnection;
 
 use super::check_scope;
@@ -57,28 +57,21 @@ pub async fn permit(
     let c = tx.conn().await?;
     by.administering(c).await?;
     lock_scope(c, scope).await?;
-    match change {
-        Change::Grant(grant, digest) => grant_on(c, scope, (&grant, digest), by).await?,
-        Change::Revoke(grant) => take_back(c, &grant.stored(scope)?, by).await?,
-        Change::Connect(edge) => connection(c, scope, (edge, true), by).await?,
-        Change::Disconnect(edge) => connection(c, scope, (edge, false), by).await?,
-    }
-    Ok(())
-}
-
-async fn connection(
-    tx: &mut PgConnection,
-    scope: &str,
-    (edge, is_wanted): (&ComponentEdge, bool),
-    by: &By<'_>,
-) -> Result<(), ComponentError> {
-    let has_changed = if is_wanted {
-        connect_on(tx, scope, edge, by).await?
-    } else {
-        disconnect(tx, &edge.connection(scope), by).await?
+    let refused = refusals(c, scope).await?;
+    let is_rewired = match change {
+        Change::Grant(grant, digest) => {
+            grant_on(c, scope, (&grant, digest), by).await?;
+            false
+        }
+        Change::Revoke(grant) => {
+            take_back(c, &grant.stored(scope)?, by).await?;
+            false
+        }
+        Change::Connect(edge) => connect_on(c, scope, edge, by).await?,
+        Change::Disconnect(edge) => disconnect(c, &edge.connection(scope), by).await?,
     };
-    if has_changed {
-        bump_revision(tx, scope).await?;
+    if is_rewired || refusals(c, scope).await? != refused {
+        bump_revision(c, scope).await?;
     }
     Ok(())
 }

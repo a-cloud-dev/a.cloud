@@ -174,13 +174,12 @@ impl Order {
         let package = package::fetch(&self.client, &offered.registry, &offered.entry)
             .await
             .map_err(failure)?;
-        let installed = self.app.installed.as_ref();
         let mut current = offer::offer(
             &self.operator.by(&self.cloud),
-            &self.cloud,
+            &self.cloud.base,
             offered,
             &package,
-            (installed, &self.language),
+            &self.language,
         )
         .await?;
         if let Some(reason) = &current.blocked {

@@ -73,14 +73,16 @@ pub(crate) async fn load_for(
 }
 
 pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
-    let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
-        async { acloud_apps::installed(&mut *cloud.connection().await?).await },
-        async { acloud_apps::registries::list(&mut *cloud.connection().await?).await },
-        cloud.instance.read(),
-        async { artwork::list(&mut *cloud.connection().await?, INSTALLED_ARTWORK).await },
-        async { pages::list(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
-        async { settings::all(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await },
-    )?;
+    let language = cloud.instance.read().await?.language;
+    let mut connection = cloud.connection().await?;
+    let c = &mut *connection;
+    let records = acloud_apps::installed(c).await?;
+    let mut registries = acloud_apps::registries::list(c).await?;
+    let mut pictures = artwork::by_owner(c).await?;
+    let pages = pages::list(c, DEFAULT_COMPONENT_SCOPE).await?;
+    let mut entered = settings::all(c, DEFAULT_COMPONENT_SCOPE).await?;
+    drop(connection);
+    let kept = pictures.remove(INSTALLED_ARTWORK).unwrap_or_default();
     registries.sort_by(|a, b| a.id.cmp(&b.id));
     let unreachable = registries
         .iter()
@@ -98,9 +100,7 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
         let index: RegistryIndex =
             serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
         highlighted = highlighted.or(index.highlighted);
-        let stored =
-            acloud_apps::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id))
-                .await?;
+        let stored = pictures.remove(&owner(&registry.id)).unwrap_or_default();
         for entry in index.packages.into_iter().filter(runs_here) {
             offer_entry(&mut apps, registry, entry, &stored);
         }
@@ -117,7 +117,7 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_base::Error> {
         apps: apps.into_values().collect(),
         highlighted,
         unreachable,
-        language: instance.language,
+        language,
     })
 }
 

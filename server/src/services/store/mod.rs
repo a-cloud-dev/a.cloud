@@ -9,6 +9,7 @@ pub(crate) mod package;
 mod page;
 pub(crate) use page::{SEAL, brotli_of, precompressed};
 pub(crate) mod settings;
+pub(crate) mod standing;
 pub(crate) mod sync;
 pub(crate) mod turned_off;
 pub(crate) mod views;

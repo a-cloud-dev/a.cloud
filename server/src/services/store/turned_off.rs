@@ -4,13 +4,12 @@ use acloud_api::{
     AdminAppVersionView, StorePermissionView, StoreRefusal, StoreRefusalKind,
     StoreSubscriptionView, StoreTurnedOff,
 };
-use acloud_apps::DEFAULT_COMPONENT_SCOPE;
-use acloud_core::Cloud;
 use acloud_plugins::unversioned;
 use acloud_rights::Refusals;
 
-use super::catalog::manifest_of;
+use super::catalog::name_of;
 use super::connections::Connected;
+use super::standing::Standing;
 
 pub(crate) fn mark(refused: &Refusals, plugin: &str, permissions: &mut [StorePermissionView]) {
     for view in permissions {
@@ -33,13 +32,13 @@ pub(crate) fn mark_connections(refused: &Refusals, connected: &mut Connected) {
     }
 }
 
-pub(crate) async fn listed(
-    cloud: &Cloud,
+pub(crate) fn listed(
+    standing: &Standing,
     plugin: &str,
     permissions: &[StorePermissionView],
     subscriptions: &[StoreSubscriptionView],
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
+) -> Vec<StoreTurnedOff> {
     let permissions = permissions
         .iter()
         .filter(|view| view.is_turned_off)
@@ -61,46 +60,34 @@ pub(crate) async fn listed(
             entry(StoreRefusalKind::Event, &one.name, &one.source, &view.title)
         });
     let mut listed: Vec<StoreTurnedOff> = permissions.chain(events).collect();
-    listed.extend(connections(cloud, plugin, versions).await?);
-    Ok(listed)
+    listed.extend(connections(standing, plugin, versions));
+    listed
 }
 
-async fn connections(
-    cloud: &Cloud,
+fn connections(
+    standing: &Standing,
     plugin: &str,
     versions: &[AdminAppVersionView],
-) -> Result<Vec<StoreTurnedOff>, acloud_base::Error> {
-    let Some(current) = versions.iter().find(|version| version.is_current) else {
-        return Ok(Vec::new());
+) -> Vec<StoreTurnedOff> {
+    let current = versions.iter().find(|version| version.is_current);
+    let Some(row) = current.and_then(|version| standing.release(plugin, &version.digest)) else {
+        return Vec::new();
     };
-    let rows = acloud_apps::releases(&mut *cloud.connection().await?).await?;
-    let imported: BTreeSet<&str> = rows
+    let imported: BTreeSet<&str> = row
+        .imports
         .iter()
-        .filter(|row| row.plugin == plugin && row.digest == current.digest)
-        .flat_map(|row| row.imports.iter())
         .map(|import| unversioned(&import.interface))
         .collect();
-    let refused =
-        acloud_rights::refusals(&mut *cloud.connection().await?, DEFAULT_COMPONENT_SCOPE).await?;
-    let mut listed = Vec::new();
-    for found in refused.of(plugin) {
-        if found.kind != "connection" || !imported.contains(found.subject.as_str()) {
-            continue;
-        }
-        let provider =
-            acloud_apps::installed_app(&mut *cloud.connection().await?, &found.object).await?;
-        let name = provider
-            .as_ref()
-            .and_then(manifest_of)
-            .map_or_else(|| found.object.clone(), |manifest| manifest.name);
-        listed.push(entry(
-            StoreRefusalKind::Connection,
-            &found.subject,
-            &found.object,
-            &name,
-        ));
-    }
-    Ok(listed)
+    let refused = standing.refused.of(plugin);
+    refused
+        .filter(|found| found.kind == "connection" && imported.contains(found.subject.as_str()))
+        .map(|found| {
+            let provider = standing.app(&found.object).map(name_of);
+            let name = provider.as_ref().unwrap_or(&found.object);
+            let kind = StoreRefusalKind::Connection;
+            entry(kind, &found.subject, &found.object, name)
+        })
+        .collect()
 }
 
 fn entry(kind: StoreRefusalKind, subject: &str, object: &str, name: &str) -> StoreTurnedOff {

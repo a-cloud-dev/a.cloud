@@ -3,7 +3,7 @@ use acloud_core::Cloud;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::store_world::{Release, Shelf, confirming, release};
 use crate::component_http::world::{FRONT, MIDDLE, TAIL, World};
 
 const CONFIG: &str = r#""acloud:platform/config""#;
@@ -82,12 +82,7 @@ fn turned_off(page: &Value, kind: &str) -> Value {
 async fn a_revoked_permission_stays_off_through_an_update_until_allowed() {
     let (world, shelf) = installed_chain().await;
     assert!(holds(&world, TAIL, IDENTITY).await);
-    let revoke =
-        json!({"plugin": TAIL, "capability": IDENTITY, "resource": null, "granted": false});
-    let (status, body) = world
-        .admin_send("PUT", "/admin/plugins/components/grants", revoke)
-        .await;
-    assert_eq!(status, 302, "{body}");
+    decide(&world, false).await;
 
     publish_update(&world, &shelf).await;
     let offer = world.offer(TAIL).await;
@@ -107,6 +102,45 @@ async fn a_revoked_permission_stays_off_through_an_update_until_allowed() {
     allow(&world, TAIL, &refusal).await;
     assert!(holds(&world, TAIL, IDENTITY).await);
     assert_eq!(app(&world, TAIL).await["turnedOff"], json!([]));
+}
+
+async fn decide(world: &World, is_granted: bool) {
+    if is_granted {
+        let refusal = json!({"kind": "permission", "subject": IDENTITY, "object": ""});
+        return allow(world, TAIL, &refusal).await;
+    }
+    let choice =
+        json!({"plugin": TAIL, "capability": IDENTITY, "resource": null, "granted": false});
+    let (status, body) = world
+        .admin_send("PUT", "/admin/plugins/components/grants", choice)
+        .await;
+    assert_eq!(status, 302, "{body}");
+}
+
+async fn version_of(world: &World, id: &str) -> Value {
+    app(world, id).await["installedVersion"].clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_shown_before_a_right_was_taken_back_or_allowed_again_is_not_confirmed() {
+    let (world, shelf) = installed_chain().await;
+    publish_update(&world, &shelf).await;
+    let shown = world.offer(TAIL).await;
+    for is_granted in [false, true] {
+        let shown = if is_granted {
+            world.offer(TAIL).await
+        } else {
+            shown.clone()
+        };
+        decide(&world, is_granted).await;
+
+        let (status, body) = world.take(TAIL, confirming(&shown)).await;
+
+        assert_eq!(status, 409, "granted {is_granted}: {body}");
+        assert_eq!(version_of(&world, TAIL).await, "1.0.0");
+    }
+    world.take_offer(TAIL).await;
+    assert_eq!(version_of(&world, TAIL).await, "2.0.0");
 }
 
 async fn revoke_the_tail(world: &World) {
@@ -146,4 +180,28 @@ async fn a_revoked_connection_stays_off_blocks_nothing_and_returns_when_allowed(
     let (status, body) = world.call("lamp").await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(app(&world, MIDDLE).await["turnedOff"], json!([]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_package_the_source_changed_after_it_was_shown_is_not_installed() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[release(TAIL, "1.0.0", Fixture::Tail)]);
+    world.subscribe(&shelf).await;
+    let shown = world.offer(TAIL).await;
+    let before = world.traces().await;
+    let changed = Release {
+        scopes: WITH_IDENTITY,
+        ..release(TAIL, "1.0.0", Fixture::Tail)
+    };
+
+    shelf.put(&format!("/{TAIL}-1.0.0.acpkg"), changed.package());
+    let (status, body) = world.take(TAIL, confirming(&shown)).await;
+    assert_eq!(status, 422, "{body}");
+    shelf.publish(&[changed]);
+    world.sync().await;
+    let (status, body) = world.take(TAIL, confirming(&shown)).await;
+    assert_eq!(status, 409, "{body}");
+
+    assert_eq!(world.traces().await, before);
 }
