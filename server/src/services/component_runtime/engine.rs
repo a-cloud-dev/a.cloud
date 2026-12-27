@@ -10,6 +10,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
+use super::flight::told;
 use super::generations::{Lease, Refusal, Serving};
 use super::held_rooms::HeldRooms;
 use super::page_wire::{self, PageVisit};
@@ -173,13 +174,8 @@ impl Engine {
         (args, files): (Vec<Val>, Vec<String>),
         cancel: CancellationToken,
     ) -> Result<Vec<Val>, RuntimeFailure> {
-        if lease.serving.left_out.contains(plugin) {
-            let reason = if lease.serving.preparing.contains_key(plugin) {
-                "is still being prepared"
-            } else {
-                "needs an update"
-            };
-            let left_out = acloud_runtime::Error::Unavailable(reason.to_owned());
+        if let Some(why) = lease.serving.left_out.get(plugin) {
+            let left_out = acloud_runtime::Error::Unavailable(told(why).to_owned());
             return Err(RuntimeFailure::Call(left_out));
         }
         if !endpoint.exported {

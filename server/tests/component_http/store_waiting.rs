@@ -6,27 +6,47 @@ use std::time::Duration;
 use acloud_runtime::{ReadyApps, Waits};
 use serde_json::Value;
 
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Shelf, confirming, release};
 use crate::component_http::world::{TAIL, World};
+
+const HEAVY: &str = "heavy";
 
 const WAITS: Waits = Waits {
     attempt: Duration::from_secs(5),
     pause: Duration::from_millis(200),
     start: Duration::from_millis(300),
-    refusal: Duration::from_secs(600),
+    rest: Duration::from_secs(600),
 };
 const SOON: Duration = Duration::from_secs(90);
 
 fn hanging_while(busy: &Path, folder: &Path) -> ReadyApps {
+    compiling(folder, busy, "exec sleep 600")
+}
+
+fn compiling(folder: &Path, busy: &Path, then: &str) -> ReadyApps {
     let real = acloud_runtime::compiler_program().expect("the compiler");
     let program = folder.join("compiler");
     let script = format!(
-        "#!/bin/sh\nif [ -e {} ]; then exec sleep 600; fi\nexec {}\n",
+        "#!/bin/sh\nif [ -e {} ]; then {then}; fi\nexec {}\n",
         busy.display(),
         real.display()
     );
     fs::write(&program, script).expect("a program");
     fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("executable");
     ReadyApps::new(folder.join("apps"), "secret", program).with_waits(WAITS)
+}
+
+async fn started_again(world: World, ready: ReadyApps) -> World {
+    let app = world
+        .database
+        .builder(&[])
+        .with_services(move |services| {
+            services.instance(ready);
+        })
+        .create();
+    app.boot().await.expect("boot");
+    World { app, ..world }
 }
 
 async fn state_of_tail(world: &World) -> Value {
@@ -44,15 +64,7 @@ async fn a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself()
     let busy = folder.path().join("busy");
     fs::write(&busy, "").expect("a file");
     let ready = hanging_while(&busy, folder.path());
-    let app = world
-        .database
-        .builder(&[])
-        .with_services(move |services| {
-            services.instance(ready);
-        })
-        .create();
-    app.boot().await.expect("boot");
-    let world = World { app, ..world };
+    let world = started_again(world, ready).await;
 
     assert_eq!(world.call("lamp").await.0, 503);
     assert_eq!(state_of_tail(&world).await, "preparing");
@@ -75,4 +87,33 @@ async fn a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself()
     .await
     .expect("the apps are taken in");
     assert_eq!(state_of_tail(&world).await, Value::Null);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[release(HEAVY, "1.0.0", Fixture::Tail)]);
+    world.subscribe(&shelf).await;
+    world.take_offer(HEAVY).await;
+    let folder = tempfile::tempdir().expect("a folder");
+    let too_heavy = folder.path().join("too-heavy");
+    fs::write(&too_heavy, "").expect("a file");
+    let ready = compiling(folder.path(), &too_heavy, "kill -ABRT $$");
+    let world = started_again(world, ready).await;
+    let page = format!("/admin/apps/{HEAVY}");
+
+    let card = world.page(&page, "admin/App", "app").await["card"].clone();
+    assert_eq!(card["cannotStart"], true, "{card}");
+    assert_eq!(card["needsUpdate"], false, "{card}");
+    let offer = world.offer(HEAVY).await;
+    let (status, body) = world.take(HEAVY, confirming(&offer)).await;
+    assert_eq!(status, 422, "{body}");
+    let card = world.page(&page, "admin/App", "app").await["card"].clone();
+    assert_eq!(card["cannotStart"], true, "{card}");
+
+    fs::remove_file(&too_heavy).expect("removed");
+    world.take_offer(HEAVY).await;
+    let card = world.page(&page, "admin/App", "app").await["card"].clone();
+    assert_eq!(card["cannotStart"], false, "{card}");
 }

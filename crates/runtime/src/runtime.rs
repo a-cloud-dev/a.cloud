@@ -18,7 +18,7 @@ use crate::{
     error::{Error, Result},
     execute::Target,
     frame::{Chain, Frame},
-    generation::{Artifact, GenerationData, GenerationSpec, Member, PreparedPlugin},
+    generation::{Artifact, GenerationData, GenerationSpec, LeftOut, Member, PreparedPlugin},
     limits::Limits,
     pool::{Lease, Pool, Probe},
     ready::{Handed, Shelf},
@@ -303,18 +303,23 @@ impl Runtime {
                     digest,
                     shape: lease.loaded.shape.clone(),
                     works_without: Vec::new(),
-                    is_left_out: false,
-                    preparing: None,
+                    left_out: None,
                 };
                 Ok((shown, Some(lease)))
             }
-            Err(error @ (Error::Incompatible(_) | Error::Outdated(_) | Error::NotNow(_)))
-                if is_kept =>
-            {
-                let preparing = wanted.filter(|_| matches!(error, Error::NotNow(_)));
-                Ok((PreparedPlugin::left_out(plugin, digest, preparing), None))
+            Err(error) => {
+                let why = match (&error, wanted) {
+                    (Error::NotNow(_), Some(wanted)) => LeftOut::Preparing(wanted),
+                    (Error::Outdated(_), _) => LeftOut::Outdated,
+                    (Error::Incompatible(_) | Error::NotNow(_), _) => LeftOut::Refused,
+                    _ => return Err(refused(&plugin, error)),
+                };
+                if is_kept {
+                    Ok((PreparedPlugin::left_out(plugin, digest, why), None))
+                } else {
+                    Err(refused(&plugin, error))
+                }
             }
-            Err(error) => Err(refused(&plugin, error)),
         }
     }
 

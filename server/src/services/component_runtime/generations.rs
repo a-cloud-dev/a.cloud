@@ -6,7 +6,7 @@ use acloud_apps::{
     ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, Graph, To,
     Which,
 };
-use acloud_runtime::{Edge, GenerationId, GenerationSpec, PART, PluginId, PreparedPlugin, Wanted};
+use acloud_runtime::{Edge, GenerationId, GenerationSpec, LeftOut, PART, PluginId, PreparedPlugin};
 use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
@@ -49,8 +49,7 @@ pub(super) struct Serving {
     pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
     pub(super) shell_plugins: HashSet<String>,
-    pub(super) left_out: HashSet<String>,
-    pub(super) preparing: HashMap<String, Wanted>,
+    pub(super) left_out: HashMap<String, LeftOut>,
     pub(super) preparations_ended: u64,
     users: TaskTracker,
 }
@@ -227,7 +226,9 @@ impl Engine {
         graph: &Graph,
         unstored: Option<(&ArtifactRef, &Bytes)>,
     ) -> Result<Serving, RuntimeFailure> {
-        let kept = self.serving_already(graph).await?;
+        let asked_for = unstored.map(|(artifact, _)| artifact.plugin.as_str());
+        let mut kept = self.serving_already(graph).await?;
+        kept.retain(|plugin| Some(plugin.as_str()) != asked_for);
         let preparations_ended = self.runtime.preparations_ended();
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let id = GenerationId::numbered(number, sequence);
@@ -243,17 +244,9 @@ impl Engine {
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
-        let named = |is_meant: fn(&PreparedPlugin) -> bool| {
-            prepared
-                .iter()
-                .filter(|plugin| is_meant(plugin))
-                .map(|plugin| plugin.plugin.as_str().to_owned())
-                .collect()
-        };
-        let left_out = named(|plugin| plugin.is_left_out);
-        let preparing = prepared
+        let left_out = prepared
             .iter()
-            .filter_map(|app| Some((app.plugin.as_str().to_owned(), app.preparing.clone()?)))
+            .filter_map(|app| Some((app.plugin.as_str().to_owned(), app.left_out.clone()?)))
             .collect();
         let exporting = |interface: &str| {
             prepared
@@ -277,7 +270,6 @@ impl Engine {
             serve_plugins: exporting(SERVE_INTERFACE),
             shell_plugins: exporting(SHELL_INTERFACE),
             left_out,
-            preparing,
             preparations_ended,
             users: TaskTracker::new(),
         })

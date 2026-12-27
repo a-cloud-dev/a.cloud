@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
-import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
+import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList, problemOf } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
@@ -84,6 +84,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
   const t = useT()
   const isAdmin = usePage().props.me?.isAdmin === true
   const { card } = app
+  const problem = problemOf(card)
   const trail = [
     { id: 'store', label: t('store.title'), href: '/store' },
     ...(card.category === '' ? [] : [{ id: 'category', label: category(t, card.category).label, href: categoryHref(card.category) }]),
@@ -109,7 +110,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           </div>
         </div>
         <Installations list={installations} about={card.id} />
-        {card.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
+        {problem ? <Callout>{t(problem)}</Callout> : null}
         <AppNeeds id={card.id} name={card.name} needs={card.needs} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">

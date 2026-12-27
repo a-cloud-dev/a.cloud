@@ -34,7 +34,7 @@ pub use audit::{AuditSink, EntryRecord, HopRecord};
 pub use auth::{Authorizer, Denial, EntryRequest, HopRequest, Provider};
 pub use describe::{DESCRIBE, DescribedInterface, Description, describe, describe_package};
 pub use error::{Error, Limit, Resource, Result};
-pub use generation::{Artifact, Edge, GenerationSpec, PreparedPlugin};
+pub use generation::{Artifact, Edge, GenerationSpec, LeftOut, PreparedPlugin};
 pub use inspect::inspect;
 pub use limits::Limits;
 pub use load::Probe;

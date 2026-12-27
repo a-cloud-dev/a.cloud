@@ -46,6 +46,7 @@ pub struct StoreCardView {
     pub open_url: Option<String>,
     pub needs: Vec<String>,
     pub needs_update: bool,
+    pub cannot_start: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

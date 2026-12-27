@@ -5,7 +5,7 @@ import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
 
-export function NeedsUpdate({ plugin }: { plugin: string }) {
+export function CannotRun({ plugin, why }: { plugin: string; why: 'outdated' | 'refused' }) {
   const t = useT()
   const isAdmin = usePage().props.me?.isAdmin === true
   const name = useAppLookup()(plugin).name
@@ -13,8 +13,8 @@ export function NeedsUpdate({ plugin }: { plugin: string }) {
     <Page tab={name}>
       <Empty
         role="status"
-        title={t('plugin.outdated.title', { name })}
-        body={t(isAdmin ? 'plugin.outdated.body' : 'plugin.outdated.ask')}
+        title={t(`plugin.${why}.title`, { name })}
+        body={t(isAdmin ? `plugin.${why}.body` : `plugin.${why}.ask`)}
         action={
           isAdmin ? (
             <Button variant="filled" href={`/admin/apps/${encodeURIComponent(plugin)}`}>

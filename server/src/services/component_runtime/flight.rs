@@ -1,10 +1,11 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::support::by::Operator;
 use acloud_apps::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use acloud_platform::{ApprovedServer, Host, NewSecret, SettingChange, purge_app};
 use acloud_rights::Error as CapabilityError;
+use acloud_runtime::LeftOut;
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -23,9 +24,29 @@ pub(crate) struct Flight {
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Absence {
     Preparing,
     NeedsUpdate,
+    Refused,
+}
+
+impl From<&LeftOut> for Absence {
+    fn from(why: &LeftOut) -> Self {
+        match why {
+            LeftOut::Preparing(_) => Self::Preparing,
+            LeftOut::Outdated => Self::NeedsUpdate,
+            LeftOut::Refused => Self::Refused,
+        }
+    }
+}
+
+pub(super) const fn told(why: &LeftOut) -> &'static str {
+    match why {
+        LeftOut::Preparing(_) => "is still being prepared",
+        LeftOut::Outdated => "needs an update",
+        LeftOut::Refused => "could not be started here",
+    }
 }
 
 impl ComponentRuntime {
@@ -65,36 +86,14 @@ impl Flight {
         found.cloned().unwrap_or_default()
     }
 
-    pub(crate) async fn absence(&self, plugin: &str) -> Option<Absence> {
-        let serving = self.lease().await.ok()?.serving;
-        if serving.preparing.contains_key(plugin) {
-            return Some(Absence::Preparing);
-        }
-        let is_outdated = serving.left_out.contains(plugin);
-        is_outdated.then_some(Absence::NeedsUpdate)
-    }
-
-    pub(crate) async fn left_out(&self) -> HashSet<String> {
-        let lease = self.lease().await;
-        lease
-            .map(|lease| {
-                let serving = &lease.serving;
-                let is_outdated = |app: &&String| !serving.preparing.contains_key(*app);
-                serving
-                    .left_out
-                    .iter()
-                    .filter(is_outdated)
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    pub(crate) async fn preparing(&self) -> HashSet<String> {
-        let lease = self.lease().await;
-        lease
-            .map(|lease| lease.serving.preparing.keys().cloned().collect())
-            .unwrap_or_default()
+    pub(crate) async fn absences(&self) -> HashMap<String, Absence> {
+        let Ok(lease) = self.lease().await else {
+            return HashMap::new();
+        };
+        let left_out = lease.serving.left_out.iter();
+        left_out
+            .map(|(app, why)| (app.clone(), why.into()))
+            .collect()
     }
 
     pub(crate) async fn switch(

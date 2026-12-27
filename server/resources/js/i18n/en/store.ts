@@ -77,6 +77,8 @@ export const enStore = {
   'store.opens': 'Opens files',
   'store.opens.default': 'Default app for .{extension} files',
   'store.needsUpdate': 'Does not run until it is updated. Its data is kept.',
+  'store.cannotStart': 'This app could not be started here. Its data is kept.',
+  'store.tryAgain': 'Try again',
   'store.worksWithout': 'Works without {name} until both are up to date.',
   'store.settings': 'Settings',
   'store.settings.save': 'Save',

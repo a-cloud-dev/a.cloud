@@ -22,7 +22,7 @@ const WAITS: Waits = Waits {
     attempt: Duration::from_secs(120),
     pause: Duration::from_millis(200),
     start: Duration::from_secs(1),
-    refusal: Duration::from_secs(600),
+    rest: Duration::from_secs(600),
 };
 const SOON: Duration = Duration::from_secs(90);
 const LOOK: Duration = Duration::from_millis(50);

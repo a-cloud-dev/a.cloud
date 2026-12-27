@@ -16,7 +16,7 @@ use serde_json::Value;
 use super::language;
 use super::sync::owner;
 use super::views::permissions_of;
-use crate::services::component_runtime::ComponentRuntime;
+use crate::services::component_runtime::{Absence, ComponentRuntime};
 
 pub(crate) struct Offered {
     pub(crate) registry: PluginRegistry,
@@ -36,7 +36,7 @@ pub(crate) struct App {
     pub(crate) offered: Option<Offered>,
     pub(crate) has_page: bool,
     pub(crate) settings: BTreeMap<String, Value>,
-    pub(crate) needs_update: bool,
+    pub(crate) absence: Option<Absence>,
 }
 
 impl App {
@@ -64,9 +64,9 @@ pub(crate) async fn load_for(
     let mut found = load(cloud).await?;
     found.language = language::preferred(headers, &found.language);
     if let Ok(flight) = runtime.flight().await {
-        let left_out = flight.left_out().await;
+        let absences = flight.absences().await;
         for app in &mut found.apps {
-            app.needs_update = left_out.contains(&app.id);
+            app.absence = absences.get(&app.id).copied();
         }
     }
     Ok(found)
@@ -159,7 +159,7 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
-        needs_update: false,
+        absence: None,
     }
 }
 
@@ -182,7 +182,7 @@ fn offer_entry(
         offered: None,
         has_page: false,
         settings: BTreeMap::new(),
-        needs_update: false,
+        absence: None,
     });
     let source = app
         .installed

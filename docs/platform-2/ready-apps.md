@@ -33,7 +33,7 @@ Unpacking the package stays in the server. `zstd` takes about 4.5 MB for it from
 | Folder not writable or a link, mounted `noexec`, disk full, no nameless files | Apps are compiled in the server until the next start, one warning in the log, "Attention" on the health page |
 | The child is missing, cannot confine itself or belongs to another version | This app is compiled in the server; the first time a warning in the log, "Attention" on the health page |
 | The system ends the child (out of memory, for example), it cannot be started now, or its pipe breaks | Nothing is held against the app, it is tried again. The server never compiles it itself |
-| The app ends the child, needs more memory or processor time than allowed, or is not valid | The app is refused with the reason, and for ten minutes it is not tried again. The server never compiles it itself. When the server starts, the other apps run and this one is left out; after the ten minutes it is tried again by itself |
+| The app ends the child, needs more memory or processor time than allowed, or is not valid | The app is refused with the reason, and it is not tried again for ten minutes, the second time for an hour, the third time until a new version comes. Whoever installs it again tries it at once. The server never compiles it itself. When the server starts, the other apps run and this one is left out; after each pause it is tried again by itself. A start of the server counts anew |
 | Another server version or processor type on the same folder | Uses files of its own, because the engine is part of the name |
 | Several servers on one folder | Each writes a complete file and renames it; the last one stays, all are valid |
 
@@ -41,7 +41,7 @@ The folder may take a quarter of its file system, at most 1 GiB. Files of runnin
 
 ## Where it does not help yet
 
-- Only processor time and memory are held against an app. The largest app needs 12 seconds of processor time on a fast machine, the limit is 33 times that. Ten minutes on the clock are a net against a child that hangs or a machine that is too busy: the app is tried again by itself after one minute, then after two, four and so on. After six attempts the server stops: the app could not be prepared on this server. Installing it again or starting the server tries anew.
+- Only processor time and memory are held against an app. The largest app needs 12 seconds of processor time on a fast machine, the limit is 33 times that. Ten minutes on the clock are a net against a child that hangs or a machine that is too busy: the app is tried again by itself after one minute, then after two, four and eight, and from then on every ten minutes, because that is trouble of the machine and not of the app.
 - Apps are prepared only for someone who wants them: the running generation or an installation. When neither wants an app any more, its preparation ends, and the child with it. An installation makes one attempt and then says that the server was too busy.
 - When the server starts, it waits 30 seconds in all for apps without ready code. The others run by then; those that are missing are shown as "being prepared" and are taken in as soon as they are ready. Their work waits and loses no attempt. At most two apps are compiled at the same time, one on machines with fewer than four processor cores.
 - Preparing never holds up the change to another generation, and neither holds up closing connections whose rights were withdrawn. An installation prepares first and then checks that nothing has changed in between.

@@ -82,7 +82,7 @@ async fn store_data(
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
     }
-    let installations = installing::shown(&runtime, user_id, &found).await;
+    let installations = installing::shown(&runtime, user_id, &found);
     Ok(json!({ "view": view, "installations": installations }))
 }
 
@@ -145,9 +145,9 @@ async fn app_data(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let card = views::card(app, language);
-    let installations = installing::shown(&runtime, operator.id(), &found).await;
+    let installations = installing::shown(&runtime, operator.id(), &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
-    let wants_offer = is_wanted && card.state != StoreAppState::Installed;
+    let wants_offer = is_wanted && (card.state != StoreAppState::Installed || card.cannot_start);
     let offer = if wants_offer {
         offer_for(&cloud, &client, app, language, &operator).await?
     } else {

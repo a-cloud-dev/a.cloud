@@ -3569,6 +3569,7 @@ tests = [
   "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
   "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
   "server/tests/component_http/store_waiting.rs::a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself",
+  "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
   "server/tests/component_http/preparing.rs::a_withdrawn_right_ends_connections_in_time_while_apps_are_being_prepared",
   "server/tests/component_http/preparing.rs::work_waits_for_an_app_that_is_being_prepared_and_loses_no_attempt",
   "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",

@@ -13,6 +13,7 @@ use acloud_rights::{capability_sentence, port_capability};
 use super::catalog::{App, Catalog};
 use super::outgoing;
 use super::settings;
+use crate::services::component_runtime::Absence;
 
 pub(crate) struct Filter {
     pub(crate) section: StoreSection,
@@ -44,7 +45,8 @@ pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
         is_off,
         open_url: app.has_page.then(|| format!("/apps/{}", app.id)),
         needs: settings::missing(app, language),
-        needs_update: app.needs_update,
+        needs_update: app.absence == Some(Absence::NeedsUpdate),
+        cannot_start: app.absence == Some(Absence::Refused),
     }
 }
 

@@ -1,4 +1,8 @@
-use std::{fs, path::Path, time::Duration};
+use std::{
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use acloud_runtime::*;
 
@@ -12,7 +16,7 @@ const WAITS: Waits = Waits {
     attempt: Duration::from_secs(3),
     pause: Duration::from_millis(100),
     start: Duration::from_millis(300),
-    refusal: Duration::from_secs(600),
+    rest: Duration::from_secs(600),
 };
 const SOON: Duration = Duration::from_secs(60);
 
@@ -72,11 +76,11 @@ async fn an_app_that_uses_up_its_processor_time_is_refused_and_remembered() {
     let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
     let app = fixtures::plus("front", 2);
 
-    for generation in ["g", "h"] {
-        let refused = world.prepare(generation, &[("a", &app)], &[]).await;
-        assert!(matches!(refused, Err(Error::Incompatible(_))));
-    }
+    let refused = world.prepare("g", &[("a", &app)], &[]).await;
+    assert!(matches!(refused, Err(Error::Incompatible(_))));
+    let next = started(&world, "h", &[("a", &app)]).await;
 
+    assert!(next[0].is_left_out() && !next[0].is_preparing());
     assert_eq!(fs::read_to_string(&runs).unwrap(), "run\n");
     assert_eq!(world.runtime.stats().compiled_in_server, 0);
 }
@@ -96,13 +100,7 @@ async fn a_start_leaves_out_an_app_that_takes_long_and_takes_it_in_once_it_is_re
 
     let states: Vec<_> = first
         .iter()
-        .map(|app| {
-            (
-                app.plugin.as_str(),
-                app.is_left_out,
-                app.preparing.is_some(),
-            )
-        })
+        .map(|app| (app.plugin.as_str(), app.is_left_out(), app.is_preparing()))
         .collect();
     assert_eq!(states, [("a", true, true), ("b", false, false)]);
     assert_eq!(world.number(call("g", "b", "back", 40)).await, Ok(43));
@@ -110,10 +108,7 @@ async fn a_start_leaves_out_an_app_that_takes_long_and_takes_it_in_once_it_is_re
     preparation_ended(&world, before).await;
     let next = started(&world, "h", &both).await;
 
-    assert!(
-        next.iter()
-            .all(|app| !app.is_left_out && app.preparing.is_none())
-    );
+    assert!(next.iter().all(|app| !app.is_left_out()));
     assert_eq!(world.number(call("h", "a", "front", 40)).await, Ok(42));
     assert_eq!(world.runtime.stats().compiled_in_server, 0);
 }
@@ -144,10 +139,10 @@ async fn a_slow_app_whose_code_cannot_be_kept_still_starts() {
     let before = world.runtime.preparations_ended();
 
     let first = started(&world, "g", &[("a", &app)]).await;
-    assert!(first[0].preparing.is_some());
+    assert!(first[0].is_preparing());
     preparation_ended(&world, before).await;
 
-    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out);
+    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
     assert_eq!(world.runtime.stats().compiled_in_server, 1);
 }
 
@@ -239,28 +234,69 @@ async fn a_helper_ends_with_the_generation_that_wanted_its_app() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn after_six_attempts_an_app_waits_for_someone_to_install_it_again() {
+async fn a_server_that_stays_busy_goes_on_trying_slowly_and_starts_the_app_in_the_end() {
     let around = tempfile::tempdir().unwrap();
-    let script = noting(around.path(), "kill -9 $$");
+    let busy = around.path().join("busy");
+    fs::write(&busy, "").unwrap();
+    let then = format!(
+        "if [ -e {} ]; then kill -9 $$; fi; exec {COMPILER}",
+        busy.display()
+    );
     let waits = Waits {
         pause: Duration::from_millis(5),
         start: Duration::ZERO,
+        rest: Duration::from_millis(200),
         ..WAITS
     };
-    let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
+    let apps = apps(around.path(), &noting(around.path(), &then));
+    let world = world_with(apps.with_waits(waits)).await;
     let app = fixtures::plus("front", 2);
-    let before = world.runtime.preparations_ended();
 
     let first = started(&world, "g", &[("a", &app)]).await;
-    assert!(first[0].preparing.is_some());
-    preparation_ended(&world, before).await;
-    let next = started(&world, "h", &[("a", &app)]).await;
+    until(|| runs(around.path()) > 7).await;
+    let early = runs(around.path());
+    tokio::time::sleep(waits.rest * 5).await;
+    let later = runs(around.path());
 
-    assert!(next[0].is_left_out && next[0].preparing.is_none());
-    assert_eq!(runs(around.path()), 6);
-    let again = world.prepare("i", &[("a", &app)], &[]).await;
-    assert!(matches!(again, Err(Error::NotNow(_))));
-    assert_eq!(runs(around.path()), 7);
+    assert!(first[0].is_preparing());
+    assert!((1..=5).contains(&(later - early)), "{early} {later}");
+    let before = world.runtime.preparations_ended();
+    fs::remove_file(&busy).unwrap();
+    preparation_ended(&world, before).await;
+    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_an_installation() {
+    let around = tempfile::tempdir().unwrap();
+    let waits = Waits {
+        rest: Duration::from_millis(300),
+        ..WAITS
+    };
+    let script = noting(around.path(), "kill -ABRT $$");
+    let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
+    let app = fixtures::plus("front", 2);
+    let mut pauses = Vec::new();
+
+    for (generation, tried) in [("g", 1), ("h", 2)] {
+        assert!(started(&world, generation, &[("a", &app)]).await[0].is_left_out());
+        assert_eq!(runs(around.path()), tried);
+        let refused = world.runtime.preparations_ended();
+        let since = Instant::now();
+        preparation_ended(&world, refused).await;
+        pauses.push(since.elapsed());
+    }
+    assert!(started(&world, "i", &[("a", &app)]).await[0].is_left_out());
+    let refused = world.runtime.preparations_ended();
+    tokio::time::sleep(waits.rest * 10).await;
+
+    assert!(pauses[1] > pauses[0] * 3, "{pauses:?}");
+    assert_eq!(world.runtime.preparations_ended(), refused);
+    assert!(started(&world, "j", &[("a", &app)]).await[0].is_left_out());
+    assert_eq!(runs(around.path()), 3);
+    let again = world.prepare("k", &[("a", &app)], &[]).await;
+    assert!(matches!(again, Err(Error::Incompatible(_))));
+    assert_eq!(runs(around.path()), 4);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -272,15 +308,15 @@ async fn a_refused_app_is_reported_again_once_the_refusal_is_forgotten() {
         once.display()
     );
     let waits = Waits {
-        refusal: Duration::from_millis(500),
+        rest: Duration::from_millis(500),
         ..WAITS
     };
     let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
     let app = fixtures::plus("front", 2);
 
-    assert!(started(&world, "g", &[("a", &app)]).await[0].is_left_out);
+    assert!(started(&world, "g", &[("a", &app)]).await[0].is_left_out());
     let refused = world.runtime.preparations_ended();
     preparation_ended(&world, refused).await;
 
-    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out);
+    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
 }

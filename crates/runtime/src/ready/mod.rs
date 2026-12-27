@@ -232,7 +232,7 @@ impl Shelf {
             package: blake3::hash(package),
         };
         if until.is_none() {
-            self.refused.try_again(&subject.package);
+            self.refused.forget(&subject.package);
         }
         self.refused.require_absent(&subject.package)?;
         let mut found = self.find(subject).await;

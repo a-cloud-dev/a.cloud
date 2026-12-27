@@ -117,16 +117,10 @@ async fn app_data(
         servers,
         settings: settings::listed(entry, &found.language),
         opens,
-        revision: revision(&cloud).await?,
+        revision: standing.revision,
     };
-    let installations = installing::shown(&runtime, user_id, &found).await;
+    let installations = installing::shown(&runtime, user_id, &found);
     Ok(json!({ "app": app, "installations": installations }))
-}
-
-async fn revision(cloud: &Cloud) -> Result<i64> {
-    let mut c = cloud.connection().await?;
-    let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
-    Ok(standing.revision)
 }
 
 async fn works_without(

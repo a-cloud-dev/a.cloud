@@ -45,20 +45,33 @@ pub struct PreparedPlugin {
     pub digest: Digest,
     pub shape: Arc<ComponentShape>,
     pub works_without: Vec<PluginId>,
-    pub is_left_out: bool,
-    pub preparing: Option<Wanted>,
+    pub left_out: Option<LeftOut>,
+}
+
+#[derive(Clone, Debug)]
+pub enum LeftOut {
+    Preparing(Wanted),
+    Outdated,
+    Refused,
 }
 
 impl PreparedPlugin {
-    pub(crate) fn left_out(plugin: PluginId, digest: Digest, preparing: Option<Wanted>) -> Self {
+    pub(crate) fn left_out(plugin: PluginId, digest: Digest, why: LeftOut) -> Self {
         Self {
             plugin,
             digest,
             shape: Arc::default(),
             works_without: Vec::new(),
-            is_left_out: true,
-            preparing,
+            left_out: Some(why),
         }
+    }
+
+    pub const fn is_left_out(&self) -> bool {
+        self.left_out.is_some()
+    }
+
+    pub const fn is_preparing(&self) -> bool {
+        matches!(self.left_out, Some(LeftOut::Preparing(_)))
     }
 }
 

@@ -18,17 +18,15 @@ use tokio::{
 use super::{Mapped, Shelf, child, locked, sealed::Subject};
 use crate::{error::Error, helper::Ended};
 
-const ATTEMPTS: u32 = 6;
 const ENOUGH_CORES_FOR_TWO: usize = 4;
 const NOT_READY: &str = "the server was too busy to prepare the app, try again";
-const GIVEN_UP: &str = "the app could not be prepared on this server";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Waits {
     pub attempt: Duration,
     pub pause: Duration,
     pub start: Duration,
-    pub refusal: Duration,
+    pub rest: Duration,
 }
 
 impl Default for Waits {
@@ -37,7 +35,7 @@ impl Default for Waits {
             attempt: Duration::from_mins(10),
             pause: Duration::from_mins(1),
             start: Duration::from_secs(30),
-            refusal: Duration::from_mins(10),
+            rest: Duration::from_mins(10),
         }
     }
 }
@@ -117,8 +115,8 @@ impl Shelf {
     }
 
     pub(crate) fn ended(&self) -> u64 {
-        let forgotten = self.refused.forget_old();
-        self.ended.fetch_add(forgotten, Ordering::Relaxed) + forgotten
+        let over = self.refused.newly_over();
+        self.ended.fetch_add(over, Ordering::Relaxed) + over
     }
 
     pub(super) fn harmless(&self, package: Hash) {
@@ -166,8 +164,8 @@ impl Shelf {
             shelf: Arc::downgrade(self),
             preparation: Arc::downgrade(&wanted.0),
         };
-        let pause = self.apps.waits.pause;
-        *task = Some(tokio::spawn(running.until_over(work, pause)).abort_handle());
+        let waits = self.apps.waits;
+        *task = Some(tokio::spawn(running.until_over(work, waits)).abort_handle());
         true
     }
 
@@ -191,6 +189,7 @@ impl Shelf {
     }
 
     async fn keep(self: &Arc<Self>, work: &Work, code: Vec<u8>) {
+        self.refused.forget(&work.subject.package);
         let has_place = work.has_place && !self.is_off.load(Ordering::Relaxed);
         if !has_place || !self.save(work.subject, code).await {
             self.harmless(work.subject.package);
@@ -200,12 +199,7 @@ impl Shelf {
     fn refuse(&self, subject: &Subject, reason: String) {
         tracing::warn!(file = %self.name(subject), %reason, "an app is refused");
         self.refused
-            .remember(subject.package, reason, self.apps.waits.refusal);
-    }
-
-    fn give_up(&self, subject: &Subject) {
-        tracing::warn!(file = %self.name(subject), "an app could not be prepared, the server stops trying");
-        self.refused.remember_for_good(subject.package, GIVEN_UP);
+            .remember(subject.package, reason, self.apps.waits.rest);
     }
 
     fn leave_to_the_server(&self, subject: &Subject, reason: String) {
@@ -221,23 +215,16 @@ struct Running {
 }
 
 impl Running {
-    async fn until_over(self, work: Work, first_pause: Duration) {
-        let mut pause = first_pause;
-        for attempt in 1..=ATTEMPTS {
-            let Some(shelf) = self.shelf.upgrade() else {
-                return;
-            };
+    async fn until_over(self, work: Work, waits: Waits) {
+        let mut pause = waits.pause;
+        while let Some(shelf) = self.shelf.upgrade() {
             if shelf.attempt(&work).await {
-                return;
-            }
-            if attempt == ATTEMPTS {
-                shelf.give_up(&work.subject);
                 return;
             }
             drop(shelf);
             self.tell(Stage::Postponed);
             tokio::time::sleep(pause).await;
-            pause = pause.saturating_mul(2);
+            pause = pause.saturating_mul(2).min(waits.rest);
         }
     }
 

@@ -5,7 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_platform::{Claim, Delivery, Work};
-use acloud_runtime::{Budget, Call, Caller, Identity, PluginId, Scope, TenantId, Val, Zone};
+use acloud_runtime::{
+    Budget, Call, Caller, Identity, LeftOut, PluginId, Scope, TenantId, Val, Zone,
+};
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
@@ -192,9 +194,10 @@ impl Engine {
 
     fn not_to_disturb(&self, running: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
         let serving = self.serving.read().unwrap_or_else(PoisonError::into_inner);
-        let preparing = serving.iter().flat_map(|serving| serving.preparing.keys());
+        let left_out = serving.iter().flat_map(|serving| &serving.left_out);
+        let preparing = left_out.filter(|(_, why)| matches!(why, LeftOut::Preparing(_)));
         let mut busy = running.clone();
-        busy.extend(preparing.map(|app| (app.clone(), AT_ONCE_PER_PLUGIN)));
+        busy.extend(preparing.map(|(app, _)| (app.clone(), AT_ONCE_PER_PLUGIN)));
         busy
     }
 

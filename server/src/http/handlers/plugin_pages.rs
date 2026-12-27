@@ -101,10 +101,11 @@ async fn visit(
     if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
-    if is_visit && let Some(absence) = flight.absence(plugin).await {
+    if is_visit && let Some(absence) = flight.absences().await.get(plugin) {
         return Ok(match absence {
             Absence::Preparing => preparing(plugin),
             Absence::NeedsUpdate => outdated(plugin),
+            Absence::Refused => refused(plugin),
         });
     }
     if request.method != "get" {
@@ -179,6 +180,14 @@ fn outdated(plugin: &str) -> Response {
     inertia::render(
         "plugins/View",
         props! { outdated => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
+}
+
+fn refused(plugin: &str) -> Response {
+    inertia::render(
+        VIEW,
+        props! { refused => inertia::always(plugin.to_owned()) },
     )
     .into_response()
 }

@@ -86,7 +86,7 @@ impl Flight {
         let mut asked: Vec<&String> = serving
             .shell_plugins
             .intersection(&serving.page_plugins)
-            .filter(|plugin| !serving.left_out.contains(*plugin))
+            .filter(|plugin| !serving.left_out.contains_key(*plugin))
             .collect();
         asked.sort();
         let answers = asked.into_iter().map(async |plugin| {

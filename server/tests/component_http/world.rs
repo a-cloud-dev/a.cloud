@@ -6,9 +6,7 @@ use std::time::Duration;
 
 use acloud_apps::PluginRegistry;
 use acloud_core::Cloud;
-use acloud_plugins::{
-    RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
-};
+use acloud_plugins::{RegistryPackageEntry, sha256_hex, sign_bytes};
 use app::support::Account;
 use ed25519_dalek::SigningKey;
 use laravel::Application;
@@ -18,9 +16,14 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::fixtures::Fixture;
 use crate::component_http::parts_outgoing::outward;
 use crate::support;
+
+mod packages;
+
+pub use packages::package;
+use packages::{list, seed};
 
 pub const FRONT: &str = "chain-front";
 pub const MIDDLE: &str = "chain-middle";
@@ -365,40 +368,4 @@ pub async fn call(app: &Application, account: &Account, path: &str) -> (u16, Str
         .header("accept", "application/json")
         .await;
     (response.status().as_u16(), response.text())
-}
-
-pub fn package(
-    id: &str,
-    version: &str,
-    fixture: Fixture,
-    sections: &str,
-    files: &[(&str, &[u8])],
-) -> Vec<u8> {
-    let component = fixtures::build(fixture).expect("build the guest component");
-    let manifest = format!(
-        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}{}",
-        fixture.provides()
-    );
-    let mut all = vec![("component.wasm", component.as_slice())];
-    all.extend_from_slice(files);
-    build_acpkg(&manifest, &all).expect("build package")
-}
-
-fn seed(id: &str) -> u8 {
-    id.bytes().fold(7, u8::wrapping_add)
-}
-
-fn list(entry: &mut RegistryPackageEntry, package: &[u8], signer: &SigningKey) {
-    let key = hex::encode(signer.verifying_key().to_bytes());
-    let Ok(admitted) =
-        verify_component_package(package, &entry.sha256, &key, &entry.signature_ed25519)
-    else {
-        return;
-    };
-    let listing = admitted.manifest().listing.clone();
-    entry.artwork = artwork::declared(&listing)
-        .into_iter()
-        .filter_map(|(role, path)| artwork::describe(role, path, admitted.files().get(path)?).ok())
-        .collect();
-    entry.listing = listing;
 }

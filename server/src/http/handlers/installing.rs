@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::future::Future;
 use std::time::Duration;
 
@@ -10,7 +9,7 @@ use laravel::validation::InvalidInput;
 
 use crate::http::Result;
 use crate::services::component_runtime::{
-    Asked, ComponentRuntime, Installation, Outcome, Verdict, within,
+    Absence, Asked, ComponentRuntime, Installation, Outcome, Verdict, within,
 };
 use crate::services::store::catalog::Catalog;
 use crate::services::store::settings;
@@ -42,20 +41,18 @@ pub(crate) async fn prepared(
     })
 }
 
-pub(crate) async fn shown(
+pub(crate) fn shown(
     runtime: &ComponentRuntime,
     actor: i64,
     found: &Catalog,
 ) -> Vec<InstallationView> {
     let asked = runtime.installations().show_to(actor);
-    let unasked = match runtime.flight().await {
-        Ok(flight) => flight.preparing().await,
-        Err(_) => HashSet::new(),
-    };
     let started = found
         .apps
         .iter()
-        .filter(|app| unasked.contains(&app.id) && asked.iter().all(|known| known.app != app.id))
+        .filter(|app| {
+            app.absence == Some(Absence::Preparing) && asked.iter().all(|known| known.app != app.id)
+        })
         .map(|app| Installation {
             app: app.id.clone(),
             name: app.name.clone(),

@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, Installations, isPreparing, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, PermissionList, problemOf, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -95,6 +95,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
   const tabs = tabsOf(app)
   const active = tabs.find((tab) => tab.id === url.searchParams.get('tab')) ?? tabs[0]
   const id = app.card.id
+  const problem = problemOf(app.card)
   const trail = [
     { id: 'admin', label: t('app.admin'), href: '/admin' },
     { id: 'apps', label: t('store.appsCrumb'), href: '/store?section=installed' },
@@ -107,7 +108,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
-        {app.card.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
+        {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{t(problem)}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}
