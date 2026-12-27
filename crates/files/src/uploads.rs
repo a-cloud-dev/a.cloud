@@ -9,8 +9,9 @@ use crate::blobs::pieces::{Piece, fasten, loosen};
 use crate::blobs::{Blobs, StoredBlob, StreamError};
 
 mod reservation;
+mod whole;
 
-use reservation::Reservation;
+use reservation::{Reservation, Sending};
 
 const MAX_NAME_LENGTH: usize = 128;
 const STALE_AFTER_SECONDS: i64 = 24 * 60 * 60;
@@ -135,7 +136,11 @@ impl Uploads {
         self.require_open(upload, chunk).await?;
         let mut reservation = match space.limit {
             Some(limit) => {
-                let open = Reservation::open(&self.db, upload, chunk, limit, space.declared);
+                let piece = Sending::Piece {
+                    of: upload,
+                    name: chunk,
+                };
+                let open = Reservation::open(&self.db, piece, limit, space.declared);
                 Some(open.await?)
             }
             None => None,

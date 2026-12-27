@@ -59,6 +59,10 @@ pub(crate) fn total_length(headers: &HeaderMap) -> Option<i64> {
     text(headers, "oc-total-length").and_then(|raw| raw.trim().parse().ok())
 }
 
+pub(crate) fn body_length(headers: &HeaderMap) -> Option<i64> {
+    text(headers, "content-length").and_then(|length| length.trim().parse().ok())
+}
+
 pub(crate) fn declared_length(headers: &HeaderMap) -> i64 {
     [
         "oc-total-length",

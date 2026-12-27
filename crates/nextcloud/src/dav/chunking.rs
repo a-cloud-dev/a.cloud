@@ -10,7 +10,7 @@ use crate::dav::conditions::{check_write, write_guard};
 use crate::dav::error::DavError;
 use crate::dav::headers::plain;
 use crate::dav::locks::{Subject, check_if};
-use crate::dav::meta::{lenient_mtime, total_length};
+use crate::dav::meta::{body_length, lenient_mtime, total_length};
 use crate::dav::ops::destination_route;
 use crate::dav::propfind::{Depth, Plan};
 use crate::dav::put::{check_declared_size, placed, room_in, written_response};
@@ -121,9 +121,7 @@ pub(crate) async fn put(call: Call, body: Body) -> Result<Response, DavError> {
     let _transfer = call.transfer()?;
     let space = Space {
         limit,
-        declared: call
-            .header("content-length")
-            .and_then(|length| length.trim().parse().ok()),
+        declared: body_length(call.headers()),
     };
     let stream = client_body(body.into_data_stream());
     call.cloud()
