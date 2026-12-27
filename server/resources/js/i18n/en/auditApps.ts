@@ -3,6 +3,8 @@ export const enAuditApps = {
   'audit.sentence.plugin.connection.login': '{actor} signed in to the app “{object}” with a program',
   'audit.action.admin.registry.add': 'Added a plugin registry',
   'audit.sentence.admin.registry.add': '{actor} added the plugin registry “{object}”',
+  'audit.action.admin.registry.move': 'Changed the address of a plugin registry',
+  'audit.sentence.admin.registry.move': '{actor} changed the address of the plugin registry “{object}”',
   'audit.action.admin.registry.sync': 'Synced a plugin registry',
   'audit.sentence.admin.registry.sync': '{actor} synced the plugin registry “{object}”',
   'audit.action.admin.registry.trust': 'Changed the trust of a plugin registry',

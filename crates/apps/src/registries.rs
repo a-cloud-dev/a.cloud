@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use acloud_base::Tx;
-use acloud_people::By;
+use acloud_base::audit::{Event, Outcome, append};
+use acloud_people::{Administrator, By};
 use serde_json::Value;
 use sqlx::PgConnection;
 
@@ -8,10 +11,24 @@ use acloud_base::{Error, Result};
 
 use super::model::{PluginRegistry, is_registry_key};
 
+const MOVE: &str = "UPDATE plugin_registries r
+    SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
+    FROM (SELECT id, url FROM plugin_registries WHERE id = $1 FOR UPDATE) before
+    WHERE r.id = before.id AND r.public_key_ed25519 = $3 AND r.url <> $2
+    RETURNING r.id, r.name, r.url, r.public_key_ed25519, r.enabled, r.etag,
+              r.cached_index_json, r.synced_at, r.sync_error, before.url AS moved_from";
+
+#[derive(sqlx::FromRow)]
+struct Moved {
+    moved_from: String,
+    #[sqlx(flatten)]
+    source: PluginRegistry,
+}
+
 pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
     require_key(&registry.public_key_ed25519)?;
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    let operator = by.administering(c).await?;
     let row = sqlx::query_as::<_, PluginRegistry>(
         "INSERT INTO plugin_registries \
          (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
@@ -30,14 +47,54 @@ pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<
     .bind(registry.synced_at)
     .fetch_optional(&mut *c)
     .await?;
-    row.ok_or_else(|| Error::AlreadyExists(registry.name.clone()))
+    match row {
+        Some(added) => Ok(added),
+        None => relocate(c, registry, operator).await,
+    }
 }
 
-pub async fn record_sync(tx: &mut Tx, id: &str, error: &str, by: &By<'_>) -> Result<()> {
+async fn relocate(
+    c: &mut PgConnection,
+    wanted: &PluginRegistry,
+    by: Administrator,
+) -> Result<PluginRegistry> {
+    let moved: Option<Moved> = sqlx::query_as(MOVE)
+        .bind(&wanted.id)
+        .bind(&wanted.url)
+        .bind(&wanted.public_key_ed25519)
+        .fetch_optional(&mut *c)
+        .await?;
+    let Moved { moved_from, source } =
+        moved.ok_or_else(|| Error::AlreadyExists(wanted.name.clone()))?;
+    let event = Event::new(by.id(), "admin.registry.move", Outcome::Ok)
+        .about("registry", &source.id, &source.name)
+        .with(BTreeMap::from([
+            ("from".to_owned(), without_secrets(&moved_from)),
+            ("to".to_owned(), without_secrets(&source.url)),
+        ]));
+    append(c, &[event]).await?;
+    Ok(source)
+}
+
+fn without_secrets(address: &str) -> String {
+    let place = address.split(['?', '#']).next().unwrap_or_default();
+    let (scheme, rest) = place.split_once("://").unwrap_or(("", place));
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    format!("{scheme}://{host}/{path}")
+}
+
+pub async fn record_sync(
+    tx: &mut Tx,
+    source: &PluginRegistry,
+    error: &str,
+    by: &By<'_>,
+) -> Result<()> {
     let c = tx.conn().await?;
     by.administering(c).await?;
-    sqlx::query("UPDATE plugin_registries SET sync_error = $2 WHERE id = $1")
-        .bind(id)
+    sqlx::query("UPDATE plugin_registries SET sync_error = $3 WHERE id = $1 AND url = $2")
+        .bind(&source.id)
+        .bind(&source.url)
         .bind(error)
         .execute(&mut *c)
         .await?;
@@ -46,25 +103,27 @@ pub async fn record_sync(tx: &mut Tx, id: &str, error: &str, by: &By<'_>) -> Res
 
 pub async fn keep_index(
     tx: &mut Tx,
-    id: &str,
+    source: &PluginRegistry,
     etag: &str,
     index_json: &Value,
     by: &By<'_>,
 ) -> Result<()> {
     let c = tx.conn().await?;
     by.administering(c).await?;
-    let key: Option<String> =
-        sqlx::query_scalar("SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut *c)
-            .await?;
+    let key: Option<String> = sqlx::query_scalar(
+        "SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1 AND url = $2 FOR UPDATE",
+    )
+    .bind(&source.id)
+    .bind(&source.url)
+    .fetch_optional(&mut *c)
+    .await?;
     require_key(&key.ok_or(Error::NotFound)?)?;
     sqlx::query(
         "UPDATE plugin_registries \
          SET etag = $2, cached_index_json = $3, synced_at = $4 \
          WHERE id = $1",
     )
-    .bind(id)
+    .bind(&source.id)
     .bind(etag)
     .bind(index_json)
     .bind(unix_now())
@@ -92,4 +151,30 @@ pub async fn list(c: &mut PgConnection) -> Result<Vec<PluginRegistry>> {
     .fetch_all(c)
     .await?;
     Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_secrets;
+
+    #[test]
+    fn an_address_is_recorded_without_its_password_and_its_question() {
+        for (address, recorded) in [
+            (
+                "http://127.0.0.1:7/index.json",
+                "http://127.0.0.1:7/index.json",
+            ),
+            (
+                "https://me:hidden@a.example/x/i.json",
+                "https://a.example/x/i.json",
+            ),
+            (
+                "https://a.example/i.json?token=hidden#x",
+                "https://a.example/i.json",
+            ),
+            ("https://me:hidden@a.example", "https://a.example/"),
+        ] {
+            assert_eq!(without_secrets(address), recorded);
+        }
+    }
 }

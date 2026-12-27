@@ -226,14 +226,14 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         (
             "record_sync",
             committed(&world.cloud, async |tx| {
-                acloud_apps::registries::record_sync(tx, "source", "", by).await
+                acloud_apps::registries::record_sync(tx, &source, "", by).await
             })
             .await,
         ),
         (
             "keep_index",
             committed(&world.cloud, async |tx| {
-                acloud_apps::registries::keep_index(tx, "source", "", &json!({}), by).await
+                acloud_apps::registries::keep_index(tx, &source, "", &json!({}), by).await
             })
             .await,
         ),
