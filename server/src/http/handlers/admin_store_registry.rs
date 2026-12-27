@@ -11,7 +11,7 @@ use serde_json::json;
 use crate::http::{Failure, Result};
 use crate::services::store::sync::{self, SyncError};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -47,7 +47,7 @@ pub async fn add_registry(
     input: ValidRequest<RegistryInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let by = operator.by(&cloud);
     let id = slugify(&input.name);
     let pub_key = input
@@ -82,7 +82,7 @@ pub async fn sync_registry(
     client: Inject<RegistryClient>,
     arrived: Request,
 ) -> Result<Redirect> {
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let reg = acloud_apps::registries::list(&mut *cloud.connection().await?)
         .await?
         .into_iter()
