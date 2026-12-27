@@ -26,10 +26,12 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/sandbox` | Landlock confinement, resource limits and running a child process with a timeout and an output cap, shared by `render` and `extract`. No HTTP, no database. | nothing of ours |
 | `crates/extract` | Plain text from PDF, DOCX, XLSX and PPTX for the search index: the extractor binary that runs on untrusted files in a sandboxed child process and the code that runs it. No HTTP, no database. | `sandbox` |
 | `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `base`, `core`, `search` |
-| `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `base`, `core`, `files`, `people`, `rights`, `search` |
+| `crates/tools` | The tools an agent may use, each once, who may reach what, and what an agent may do at all. No HTTP, no protocol. | `base`, `core`, `files`, `rights`, `search` |
+| `crates/assistant` | The assistant: its settings, the providers of models, the talk and what it draws. Speaks HTTP only to the provider an administrator chose. No SQL, no web. | `api`, `base`, `core`, `files`, `outbound`, `rights`, `tools` |
+| `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `base`, `core`, `files` (its tests only), `rights`, `tools` |
 | `crates/nextcloud` | What exists only for Nextcloud clients: WebDAV under `/remote.php`, status, capabilities, OCS answers, login flow, and the switch of the administrator that closes all of it. No SQL, no web. | `apps`, `base`, `core`, `files`, `rights` |
 | `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `base`, `core`, `api`, `outbound`, `rights` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `apps`, `base`, `catalog`, `core`, `engine`, `files`, `mail`, `outbound`, `people`, `rights`, `sso`, `store`, `search`, `api`, `embed`, `extract`, `mcp`, `nextcloud`, `plugins`, `render`, `platform`, `runtime`, `s3` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `apps`, `assistant`, `base`, `catalog`, `core`, `engine`, `files`, `mail`, `outbound`, `people`, `rights`, `sso`, `store`, `search`, `tools`, `api`, `embed`, `extract`, `mcp`, `nextcloud`, `plugins`, `render`, `platform`, `runtime`, `s3` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `vendor/acloud-licences` | Collects the licence texts, the same copy the packer of the SDK uses | nothing of ours |
 | `xtask` | `cargo xtask verify`: every rule below as a check | `acloud-licences` |

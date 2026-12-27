@@ -64,7 +64,7 @@ async fn the_connection_test_tells_its_result_on_the_page_once(app: &Application
         .acting_as(admin)
         .with_cookies_from(&probe)
         .await;
-    page.assert_inertia().has_flash("aiTest.message");
+    page.assert_inertia().has_flash("aiTest.fault");
     app.get("/admin/ai")
         .acting_as(admin)
         .with_cookies_from(&page)

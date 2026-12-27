@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 acloud-api = { path = "crates/api" }
 acloud-apps = { path = "crates/apps" }
+acloud-assistant = { path = "crates/assistant" }
 acloud-base = { path = "crates/base" }
 acloud-people = { path = "crates/people" }
 acloud-catalog = { path = "crates/catalog" }
@@ -35,6 +36,7 @@ acloud-sandbox = { path = "crates/sandbox" }
 acloud-search = { path = "crates/search" }
 acloud-sso = { path = "crates/sso" }
 acloud-store = { path = "crates/store" }
+acloud-tools = { path = "crates/tools" }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "query", "json"] }
 bcrypt = "0.19"
 base64 = "0.23"

@@ -12,8 +12,11 @@ export function AppVersions({ app }: { app: AdminAppView }) {
     const names = version.connections.map((view) => view.name).join(', ')
     const uses = names ? `${t('store.connects')} ${names}` : ''
     if (version.unusable) {
-      const fault = t(`store.fault.${version.unusable}`)
-      return version.isCurrent ? `${t('store.current')} · ${fault}` : `${fault} ${t('store.noWayBack')}`
+      const isPackage = version.unusable === 'damaged' || version.unusable === 'missing'
+      const isUnknown = version.unusable === 'needsApp' && version.blockedBy.length === 0
+      const fault = t(isUnknown ? 'store.fault.needsUnknownApp' : `store.fault.${version.unusable}`, { apps: version.blockedBy.join(', ') })
+      if (version.isCurrent) return `${t('store.current')} · ${fault}`
+      return isPackage ? `${fault} ${t('store.noWayBack')}` : fault
     }
     if (version.isCurrent) return t('store.current')
     return [version.permissions.map((view) => view.title).join(', '), uses].filter(Boolean).join(' · ')

@@ -145,6 +145,7 @@ A test that needs something the machine lacks may say NOT RUN by hand. With `CI`
 | Landlock confinement | native macOS | no Landlock; covered by `--linux` on a kernel with Landlock, and red on one without |
 | Large stall test | native macOS, Docker Desktop | it exhausts the network buffers. Never run it there, also not with `--ignored` |
 | Code behind `cfg(target_os = "linux")` | native macOS | neither linted nor tested; covered with `--linux` |
+| Greedy apps on a small server (`greedy_apps_at_once`) | everywhere | it needs a container with exactly 1 GiB. By hand: run the built `suite` of `acloud-runtime` with `docker run --memory 1g --memory-swap 1g` and `greedy_apps --ignored` |
 
 Keycloak tests stay `ignored`, as before.
 

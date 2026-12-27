@@ -1,15 +1,16 @@
 use acloud_api::{AiConfirmationPolicy, AiProviderKind};
+use acloud_assistant::settings::{
+    AI_APPS, StoredAiSettings, load, save, stored, validate_endpoint, validate_model,
+};
+use acloud_assistant::test_connection;
 use acloud_core::Cloud;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
 use serde_json::{Value, json};
 
-use crate::ai::providers;
-use crate::ai::settings::{
-    AI_APPS, StoredAiSettings, load, save, seal_key, stored, validate_endpoint, validate_model,
-};
 use crate::http::{Failure, Result};
+use crate::identity::vault;
 use crate::support::Account;
 use crate::support::props::lazy_page;
 
@@ -66,7 +67,7 @@ fn build_stored(existing: &StoredAiSettings, input: AiConfigInput) -> Result<Sto
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        Some(seal_key(plain)?)
+        Some(vault::seal(plain)?)
     } else {
         existing.sealed_api_key.clone()
     };
@@ -126,7 +127,8 @@ pub async fn test(
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
     let loaded = load(&cloud).await;
-    inertia::flash("aiTest", providers::test_connection(&loaded).await)?;
+    let key = loaded.api_key(vault::opened);
+    inertia::flash("aiTest", test_connection(&loaded, key.as_deref()).await)?;
 
     Ok(Redirect::back())
 }

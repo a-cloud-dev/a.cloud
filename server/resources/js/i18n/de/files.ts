@@ -136,8 +136,6 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'shortcuts.filter': 'Nach Name filtern, nochmals drücken für die Suche des Browsers',
   'shortcuts.preview': 'Fokussierte Datei in der Vorschau öffnen',
   'public.sharedBy': 'Geteilt von {name}',
-  'public.gone.title': 'Dieser Link ist abgelaufen oder wurde entfernt',
-  'public.gone.body': 'Bitte die Person, die ihn geteilt hat, um einen neuen Link.',
   'viewer.noPreview': 'Für diesen Dateityp gibt es keine Vorschau.',
   'files.filter.type': 'Typ',
   'files.filter.people': 'Personen',

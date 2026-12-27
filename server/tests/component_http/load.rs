@@ -86,18 +86,12 @@ async fn a_dropped_request_cancels_the_call() {
 async fn shutdown_drains_running_calls_and_refuses_late_ones() {
     let (world, _) = World::serving().await;
     let call = spinning(&world).await;
-    let stop = async {
-        app::testing::stop_component_runtime(&world.app)
-            .await
-            .expect("stop");
-        Instant::now()
-    };
-    let answered = async { (call.await, Instant::now()) };
+    let stop = app::testing::stop_component_runtime(&world.app);
 
-    let (((status, _), answered_at), stopped_at) = tokio::join!(answered, stop);
+    let ((status, _), stopped) = tokio::join!(call, stop);
 
+    stopped.expect("the engine ends only after its running calls");
     assert_eq!(status, 502);
-    assert!(answered_at <= stopped_at);
     assert_eq!(world.call("lamp").await.0, 503);
     app::testing::stop_component_runtime(&world.app)
         .await

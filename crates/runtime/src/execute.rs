@@ -165,6 +165,8 @@ pub(crate) fn classify(error: &wasmtime::Error, memory: &MemoryRefusal, crowded:
         Error::Budget(Resource::Fuel)
     } else if memory.is_crowded() {
         Error::Overloaded(crowded)
+    } else if memory.is_full() {
+        Error::Overloaded(Limit::Memory)
     } else if memory.happened() {
         Error::Budget(Resource::Memory)
     } else {
