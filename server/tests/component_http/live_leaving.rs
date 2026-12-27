@@ -66,3 +66,29 @@ async fn a_window_that_no_longer_answers_loses_its_seat_and_one_that_does_keeps_
     let late = json!({ "member": lost });
     assert_eq!(editing.post("presence", late).await.0, 410);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_last_words_of_a_closed_window_arrive_those_of_one_that_left_do_not() {
+    let editing = editing().await;
+    let router = editing.world.database.process().await.into_router();
+    let mut stays = editing.open(&router).await;
+    let mut closes = editing.open(&router).await;
+    let kept = editing.join(&mut stays).await;
+    let closed = Value::from(editing.join(&mut closes).await);
+    members(&mut stays, 2).await;
+    let words = |member: &Value, after: i64, batch: &str| json!({ "member": member, "after": after, "batch": batch, "ops": [batch] });
+
+    drop(closes);
+    members(&mut stays, 1).await;
+
+    let (status, answer) = editing.post("ops", words(&closed, 0, "last")).await;
+    assert_eq!((status, &answer["outcome"]), (200, &json!("stored")));
+    let sign = json!({ "member": closed, "data": "hello" });
+    assert_eq!(editing.post("signal", sign).await.0, 410);
+    let kept = Value::from(kept);
+    assert_eq!(
+        editing.post("leave", json!({ "member": kept })).await.0,
+        204
+    );
+    assert_eq!(editing.post("ops", words(&kept, 1, "late")).await.0, 410);
+}
