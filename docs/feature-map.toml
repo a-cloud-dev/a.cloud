@@ -1610,6 +1610,11 @@ tests = [
   "server/resources/js/remote/host/moves.dom.test.tsx::goes back and says why when the answer keeps the old order",
   "server/resources/js/remote/host/moves.dom.test.tsx::says nothing when the plugin answers with a question",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere in a tree too",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::a list is one stop of Tab, and the arrows, Home and End lead through its rows",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::the buttons inside the rows keep their place in the order of Tab and their own keys",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::Tab comes in at the selected row, and a row that goes leaves the list a stop",
+  "server/resources/js/remote/host/rowKeys.dom.test.tsx::Shift with an arrow still moves a row, the arrow alone goes to its neighbour",
+  "server/resources/js/remote/host/actions.dom.test.tsx::a menu entry shows its colour with a name and opens further entries",
   "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
@@ -3416,6 +3421,9 @@ tests = [
   "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
   "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
   "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/remote/host/found.dom.test.tsx::the search shows what the page found, also when the words are not in its name",
+  "server/resources/js/remote/host/found.dom.test.tsx::commands still have to fit the words and stand below what was found",
+  "server/resources/js/remote/host/found.dom.test.tsx::without words nothing counts as found",
   "server/resources/js/remote/host/toldText.test.ts::an answer to earlier words does not take away what was typed since",
 ]
 [feature.ui]
@@ -3634,7 +3642,10 @@ status = "done"
 endpoints = []
 tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back",
   "server/resources/js/ui/SidePane.dom.test.tsx::a panel beside the content gives the focus back to where it came from",
-  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card"]
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel opened from a card that is gone gives the focus back to what opened the card",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel that a person opens takes the focus and gives it back",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a field of the panel that wants the focus keeps it",
+  "server/resources/js/ui/SidePane.dom.test.tsx::a panel that %s leaves the focus where it is"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"

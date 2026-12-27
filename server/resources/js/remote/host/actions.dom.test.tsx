@@ -21,6 +21,23 @@ const items = [
 const history = () => toast.getHistory().map((entry) => ('title' in entry ? entry.title : ''))
 
 describe('actions of a plugin page', () => {
+  test('a menu entry shows its colour with a name and opens further entries', async () => {
+    const colours = [{ id: 'red', label: 'Red', signal: 'red', checked: true }, { id: 'work', label: 'As its calendar', signal: 'blue', signalLabel: 'Work' }]
+    const view = await draw([[2, 'Menu', { label: 'More', items: [{ id: 'colour', label: 'Colour', items: colours }] }, ['choose'], []]])
+    await open(view.container.querySelector('button'))
+    const more = find('[role="menuitem"]')
+    expect(more?.getAttribute('aria-haspopup')).toBe('menu')
+    await click(more)
+
+    const [red, work] = [...globalThis.document.querySelectorAll('[role="menuitemcheckbox"], [data-slot="menu-dot"]')]
+    expect(red?.getAttribute('aria-checked')).toBe('true')
+    expect(red?.querySelector('[data-slot="menu-dot"]')?.getAttribute('aria-hidden')).toBe('true')
+    expect(work).toBeDefined()
+    expect(find('[role="img"][aria-label="Work"]')).not.toBeNull()
+    await click(red)
+    expect(view.sent).toEqual([['choose', 'red']])
+  })
+
   test('a menu entry says which was chosen', async () => {
     const view = await draw([[2, 'Menu', { label: 'More', icon: 'more', items }, ['choose'], []]])
     await open(view.container.querySelector('button[aria-label="More"]'))
