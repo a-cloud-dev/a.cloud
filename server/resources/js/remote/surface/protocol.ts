@@ -3,7 +3,7 @@ import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 
-export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[] }
+export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[]; stood?: Stood }
 
 const json: v.GenericSchema<Json> = v.lazy(() => v.union([v.null(), v.boolean(), v.number(), v.string(), v.array(json), v.record(v.string(), json)]))
 const bounded = v.pipe(json, v.check((value) => JSON.stringify(value).length <= DATA_CHARS, 'too much data'))
@@ -35,6 +35,10 @@ const fields = v.pipe(v.record(key, field), v.check((all) => Object.keys(all).le
 const menu = v.strictObject({ t: v.literal('menu'), id, anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
 const dialog = v.strictObject({ t: v.literal('dialog'), id, title: word, description: v.optional(long), confirm: word, danger: flag, fields, errors: v.optional(v.record(key, word)) })
 
+const MOST_PLACES = 20
+const stood = v.pipe(v.record(v.pipe(v.string(), v.regex(/^[.\d]{0,300}$/)), v.tuple([coordinate, coordinate])), v.check((all) => Object.keys(all).length <= MOST_PLACES, 'too many places'))
+
+export type Stood = v.InferOutput<typeof stood>
 export type MenuAsked = v.InferOutput<typeof menu>
 export type DialogAsked = v.InferOutput<typeof dialog>
 export type FieldAsked = v.InferOutput<typeof field>
@@ -47,6 +51,7 @@ export const frameMessage = v.variant('t', [
   v.strictObject({ t: v.literal('painted') }),
   v.strictObject({ t: v.literal('writing') }),
   v.strictObject({ t: v.literal('left') }),
+  v.strictObject({ t: v.literal('stood'), stood }),
   v.strictObject({ t: v.literal('error'), message: v.pipe(v.string(), v.maxLength(2000)) }),
   v.strictObject({ t: v.literal('send'), type: name, data: bounded }),
   v.strictObject({ t: v.literal('shortcut'), key: name, meta: v.boolean(), ctrl: v.boolean() }),

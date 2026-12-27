@@ -232,3 +232,36 @@ test('an edition is started once, also when half a sentence leaves with the old 
 
   expect(sessionFor(developed(2))).toBe(started)
 })
+
+test('while an app is developed what was typed stands in its field again after each edition', async () => {
+  const develop = await developing()
+
+  for (const at of [2, 3]) {
+    const before = field()
+    await develop(at)
+    expect(field()).not.toBe(before)
+    expect(field()?.value).toBe('half a sentence')
+  }
+  await act(async () => field()?.focus())
+  await leave()
+  await settle()
+  expect(document.body.textContent).toContain('Kept: half a sentence')
+})
+
+test('what was typed goes back only into the field with the same name', async () => {
+  const develop = await developing()
+  label = 'Street'
+
+  await develop(2)
+
+  expect(field()?.value).toBe('')
+})
+
+test('what was typed at one address does not come back at another one', async () => {
+  const develop = await developing()
+  history.pushState(null, '', '/apps/sheets/2')
+
+  await develop(2)
+
+  expect(field()?.value).toBe('')
+})
