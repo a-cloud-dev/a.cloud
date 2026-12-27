@@ -21,14 +21,14 @@ export function Recent() {
       <Section title="Recent">
         <List label="Recent" tiles>
           {RECENT.slice(0, 10).map(({ file, name }) => (
-            <ListItem key={file} title={name} to={`/answered?file=${file}`} leading={[{ kind: 'preview', file, version: 'a1' }]} trailing={[{ kind: 'text', text: 'Yesterday', tone: 'muted' }]} actions={[{ id: 'pin', icon: 'pin', label: 'Pin' }]} onAction={() => undefined} />
+            <ListItem key={file} title={name} to={`/answered?file=${file}`} leading={[{ kind: 'preview', file, version: 'a1' }]} trailing={[{ kind: 'place', file }, { kind: 'text', text: 'Yesterday', tone: 'muted' }]} actions={[{ id: 'pin', icon: 'pin', label: 'Pin' }]} onAction={() => undefined} />
           ))}
         </List>
       </Section>
       <Section title="All">
         <List label="All">
           {RECENT.map(({ file, name }) => (
-            <ListItem key={file} title={name} description="In Harbour" to={`/answered?file=${file}`} leading={[{ kind: 'preview', file: String(Number(file) + 1000), version: 'a1' }]} />
+            <ListItem key={file} title={name} description="In Harbour" to={`/answered?file=${file}`} leading={[{ kind: 'preview', file: String(Number(file) + 1000), version: 'a1' }]} trailing={[{ kind: 'place', file: String(Number(file) + 1000) }, { kind: 'text', text: 'Yesterday', tone: 'muted' }]} />
           ))}
         </List>
       </Section>

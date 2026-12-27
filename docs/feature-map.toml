@@ -1852,6 +1852,21 @@ route = "/apps/{plugin}"
 control = "List of an app"
 
 [[feature]]
+id = "plugins.file-places"
+area = "plugins"
+title = "An app shows where a file lies in rows and on tiles, asked for by the page, and does not learn it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/place.spec.ts::rows and tiles say where a file lies, asked for once for all in view, and the app does not learn it",
+  "server/resources/e2e-plugins/place.spec.ts::a long place is cut at the front, whole in the hint, and its line does not move",
+  "server/resources/js/remote/host/places.dom.test.tsx::what comes into view together is asked for at once, each file once, at most 200 in one go",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

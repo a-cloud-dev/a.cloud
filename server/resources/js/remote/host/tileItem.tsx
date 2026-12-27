@@ -9,6 +9,7 @@ import { Cover, isCover } from './cover.tsx'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
 import { usePageFiles, type PartProps } from './part.ts'
+import { FilePlaceMark } from './place.tsx'
 import { pressOf } from './press.ts'
 import { fileAddress } from './session.ts'
 
@@ -20,6 +21,8 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
   const source = fileAddress(usePageFiles(session), node.props.file)
   const cover = leading.find(isCover)
   const marks = leading.filter((mark) => !isCover(mark))
+  const place = trailing.find((mark) => mark.kind === 'place')
+  const ends = trailing.filter((mark) => mark.kind !== 'place')
   const listens = node.events.includes('action')
   const entries = actions.map((action) => ({
     id: action.id,
@@ -42,9 +45,14 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
         leading={marks.length > 0 ? <Marks session={session} marks={marks} links={false} beside={title} /> : undefined}
         description={
           description || trailing.length > 0 ? (
-            <span className="flex min-w-0 items-center gap-2">
-              {description ? <span className="truncate">{description}</span> : null}
-              {trailing.length > 0 ? <Marks session={session} marks={trailing} links={false} beside={title} /> : null}
+            <span className="grid min-w-0 gap-0.5">
+              {description || ends.length > 0 ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  {description ? <span className="truncate">{description}</span> : null}
+                  {ends.length > 0 ? <Marks session={session} marks={ends} links={false} beside={title} /> : null}
+                </span>
+              ) : null}
+              {place ? <FilePlaceMark session={session} file={place.file} /> : null}
             </span>
           ) : undefined
         }

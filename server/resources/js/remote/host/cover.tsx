@@ -1,10 +1,10 @@
-import type { CoverMark, LeadMark } from '@a-cloud/ui/marks'
+import type { CoverMark, LeadMark, TrailMark } from '@a-cloud/ui/marks'
 import { urls } from '@/http/url'
 import { FilePicture } from '@/ui/FilePicture'
 import { CoverPicture, CoverSign } from '@/ui/TileCover'
 import { assetAddress, type Session } from './session.ts'
 
-export const isCover = (mark: LeadMark): mark is CoverMark => mark.kind === 'preview' || mark.kind === 'picture' || mark.kind === 'sign'
+export const isCover = (mark: LeadMark | TrailMark): mark is CoverMark => mark.kind === 'preview' || mark.kind === 'picture' || mark.kind === 'sign'
 
 export function Cover({ session, mark, title, large }: { session: Session; mark: CoverMark; title: string; large?: boolean }) {
   switch (mark.kind) {
