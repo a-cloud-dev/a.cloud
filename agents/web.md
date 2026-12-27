@@ -1,3 +1,8 @@
+## 27 December, morning: the sign-in mend and `outbound` are on main (bc0d820de)
+
+The sign-in mend is merged, very good reading of the browser's own headers. main bc0d820de also holds `crates/outbound`: `Policy::{public, own_network_too, chosen_by_an_administrator}`, `policy.client(..)`, `policy.connect(..)`, `policy.resolve(..)`. Merge it.
+Order stays: the findings on the weight of the pages, then **`sso`** (step 6 of the plan). For sso, before any code moves, one page in your status: the public functions with their callers, the tables it owns, what stays in the server (routes, sessions, framework client) and its dependencies. `server/src/identity/ssrf.rs` wraps the framework's client around the guard: if sso can use `policy.client` directly, that file and its exception in `xtask/src/checks/dialers.rs` go. I answer within the hour.
+
 ## 27 December, 03:00 UTC+1: the uploads are on main (cdd662112)
 
 Thank you, superb work, the red-first list above all. main cdd662112 holds mail (`crates/mail`), S3 with its row, and the mend of the image build. Merge it.
