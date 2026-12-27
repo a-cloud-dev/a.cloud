@@ -11,8 +11,37 @@ const name = v.pipe(v.string(), v.minLength(1), v.maxLength(200))
 const id = v.pipe(v.number(), v.safeInteger())
 const fontWeight = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(1000))
 const ADDRESS_CHARS = 2000
+const MOST_ENTRIES = 50
+const MOST_FIELDS = 12
+
+const word = v.pipe(v.string(), v.maxLength(200))
+const long = v.pipe(v.string(), v.maxLength(2000))
+const key = v.pipe(v.string(), v.regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/))
+const flag = v.optional(v.boolean())
+const length = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(10_000))
+const coordinate = v.pipe(v.number(), v.finite())
+const anchor = v.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate })
+const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag })
+const field = v.strictObject({
+  kind: v.picklist(['text', 'textarea', 'number', 'select', 'checkbox', 'date', 'time']),
+  label: word,
+  value: v.optional(v.union([long, v.number(), v.boolean()])),
+  required: flag,
+  maxLength: v.optional(length),
+  options: v.optional(v.pipe(v.array(v.strictObject({ value: word, label: word })), v.minLength(1), v.maxLength(200))),
+  answer: v.optional(v.undefined()),
+})
+const fields = v.pipe(v.record(key, field), v.check((all) => Object.keys(all).length <= MOST_FIELDS, 'too many fields'))
+const menu = v.strictObject({ t: v.literal('menu'), id, anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
+const dialog = v.strictObject({ t: v.literal('dialog'), id, title: word, description: v.optional(long), confirm: word, danger: flag, fields, errors: v.optional(v.record(key, word)) })
+
+export type MenuAsked = v.InferOutput<typeof menu>
+export type DialogAsked = v.InferOutput<typeof dialog>
+export type FieldAsked = v.InferOutput<typeof field>
 
 export const frameMessage = v.variant('t', [
+  menu,
+  dialog,
   v.strictObject({ t: v.literal('started') }),
   v.strictObject({ t: v.literal('ready') }),
   v.strictObject({ t: v.literal('painted') }),

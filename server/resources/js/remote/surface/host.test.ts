@@ -7,6 +7,7 @@ function opened() {
   const channel = new MessageChannel()
   const handlers = {
     send: vi.fn<SurfaceHandlers['send']>(),
+    ask: vi.fn<SurfaceHandlers['ask']>(async () => 'edit'),
     shortcut: vi.fn<SurfaceHandlers['shortcut']>(),
     read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
@@ -58,6 +59,30 @@ describe('a surface host', () => {
     await vi.waitFor(() => expect(replies).toHaveLength(1))
     expect(replies).toContainEqual({ t: 'reply', id: 1, value: [{ unicodeRange: 'U+0000-00FF', bytes: new ArrayBuffer(3) }] })
     expect(handlers.font).toHaveBeenCalledWith(expect.objectContaining({ family: 'Carlito', weight: 400, style: 'normal' }))
+  })
+
+  test('answers a menu a surface asks for', async () => {
+    const { frame, handlers, replies } = opened()
+
+    frame.postMessage({ t: 'menu', id: 1, anchor: { x: 1, y: 2, width: 0, height: 0 }, keyboard: false, label: 'Appointment', entries: [{ id: 'edit', label: 'Edit' }] })
+
+    await vi.waitFor(() => expect(replies).toContainEqual({ t: 'reply', id: 1, value: 'edit' }))
+    expect(handlers.ask).toHaveBeenCalledWith(expect.objectContaining({ label: 'Appointment' }))
+  })
+
+  const dialogOf = (fields: object) => ({ t: 'dialog', id: 1, title: 'New', confirm: 'Save', fields })
+
+  test.each([
+    ['a password field', dialogOf({ secret: { kind: 'password', label: 'Password' } })],
+    ['more fields than a dialog holds', dialogOf(Object.fromEntries(Array.from({ length: 13 }, (_, at) => [`f${at}`, { kind: 'text', label: 'x' }])))],
+    ['a menu without an end', { t: 'menu', id: 1, anchor: { x: 0, y: 0, width: 0, height: 0 }, keyboard: false, label: 'x', entries: Array.from({ length: 51 }, (_, at) => ({ id: `e${at}`, label: 'x' })) }],
+  ])('closes a surface that asks for %s', async (_, message) => {
+    const { frame, handlers } = opened()
+
+    frame.postMessage(message)
+
+    await vi.waitFor(() => expect(handlers.fail).toHaveBeenCalledOnce())
+    expect(handlers.ask).not.toHaveBeenCalled()
   })
 
   test.each([

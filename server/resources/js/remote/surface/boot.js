@@ -118,6 +118,15 @@
       else tell('focus', null)
     }
 
+    const onceFocused = (run) => {
+      if (document.hasFocus()) run()
+      addEventListener('focus', run, { once: true, signal: AbortSignal.timeout(LATE_FOCUS_MS) })
+    }
+    const choose = (message) => {
+      const had = document.activeElement
+      return reach(message).finally(() => had instanceof HTMLElement && had !== document.body && onceFocused(() => had.focus()))
+    }
+
     const receive = {
       live: ({ kind, room, message }) => {
         const handlers = rooms.get(roomOf(kind, room))
@@ -129,10 +138,7 @@
         paint(theme)
         tell('theme', theme)
       },
-      focus: () => {
-        if (document.hasFocus()) giveFocus()
-        addEventListener('focus', giveFocus, { once: true, signal: AbortSignal.timeout(LATE_FOCUS_MS) })
-      },
+      focus: () => onceFocused(giveFocus),
       message: ({ type, data }) => {
         const message = { type, data }
         if (heard.message.size === 0) return void (held.length < 100 && held.push(message))
@@ -150,6 +156,17 @@
       const data = apply(dataOf, event, [])
       receive[data.t]?.(data)
     }
+
+    const anchorOf = (at) => {
+      const thing = at instanceof Element ? at : at instanceof Event && (at.clientX || at.clientY) ? undefined : at.target
+      if (thing instanceof Element) {
+        const { x, y, width, height } = thing.getBoundingClientRect()
+        return { x, y, width, height }
+      }
+      return { x: at instanceof Event ? at.clientX : at.x, y: at instanceof Event ? at.clientY : at.y, width: 0, height: 0 }
+    }
+
+    const byKey = (at) => at instanceof Element || at instanceof KeyboardEvent || (at instanceof MouseEvent && (at.type === 'contextmenu' ? at.button !== 2 : at.detail === 0))
 
     paint(init.theme)
     addEventListener('keydown', (event) => {
@@ -176,6 +193,8 @@
       onFiles: listen('files'),
       onMessage: listen('message'),
       onFocus: listen('focus'),
+      menu: (entries, { at, label }) => choose({ t: 'menu', anchor: anchorOf(at), keyboard: byKey(at), label, entries }),
+      dialog: ({ title, description, confirm, danger, fields, errors }) => choose({ t: 'dialog', title, description, confirm, danger, fields, errors }),
       open: (address) => reach({ t: 'open', address }),
       download: (name, blob) => reach({ t: 'download', name, blob }),
       send: (type, data = null) => tellShell({ t: 'send', type, data }),
