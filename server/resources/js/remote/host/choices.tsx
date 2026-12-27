@@ -46,7 +46,7 @@ export function RemoteSelect({ session, node }: PartProps<'Select'>) {
         </>
       ),
     }))
-    return <Combobox label={props.label} value={value} options={options} onChange={change} lead={leadOf(session, current)} disabled={disabled} variant={inProperty ? 'plain' : 'outlined'} labelled={!inProperty} width={inProperty ? '100%' : SEARCH_WIDTH} />
+    return <Combobox label={props.label} value={value} options={options} onChange={change} lead={leadOf(session, current)} disabled={disabled} variant={inProperty ? 'plain' : 'outlined'} labelled={!inProperty} width={props.compact ? SEARCH_WIDTH : '100%'} />
   }
   if (inProperty || props.compact) {
     const options = props.options.map((option) => ({ value: option.value, label: option.label, icon: leadOf(session, option) }))
@@ -99,12 +99,13 @@ export function RemoteTimeField({ session, node }: PartProps<'TimeField'>) {
   return (
     <TimeField
       label={props.label}
-      hideLabel={inProperty}
+      hideLabel={inProperty || props.compact}
       value={value === '' ? null : parseTimeText(value)}
       onChange={(minutes) => change(formatTimeText(minutes))}
       onClear={() => change('')}
       error={props.error}
       disabled={props.disabled || !listens}
+      clock={props.clock}
     />
   )
 }

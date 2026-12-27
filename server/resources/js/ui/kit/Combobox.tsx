@@ -51,7 +51,7 @@ export function Combobox({ label, value, options, onChange, onHighlight, onTyped
       side="bottom"
       label={label}
       anchor={
-        <div style={{ width }}>
+        <div data-slot={labelled ? 'field' : undefined} style={{ width }}>
           {labelled ? <span aria-hidden="true" className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span> : null}
           <InlineInput
             label={label}

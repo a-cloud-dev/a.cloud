@@ -21,6 +21,7 @@ import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
+import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
@@ -38,6 +39,7 @@ type Wiring = {
   started: number
   rooms: ReturnType<typeof surfaceRooms>
   reach: ReturnType<typeof surfaceReach>
+  ask: Ask
   writing: FrameWriting
   answered: () => void
   painted: () => void
@@ -50,8 +52,9 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, reach, writing, answered, painted }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, reach, ask, writing, answered, painted }: Wiring): SurfaceHandlers {
   return {
+    ask: (asked) => ask(asked, reach),
     open: reach.open,
     download: reach.download,
     live: rooms.act,
@@ -85,6 +88,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const [ready, setReady] = useState(false)
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
+  const asking = useSurfaceAsking(shown, session.plugin.name)
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const open = (frame: Window, element: HTMLIFrameElement) => {
@@ -101,7 +105,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true) }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
       host.current = opened
       release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })
@@ -115,15 +119,18 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   }, [])
 
   return (
-    <SurfaceFrame
-      src={address}
-      title={props.label}
-      ready={ready}
-      height={props.height === 'fill' ? undefined : props.height}
-      fill={filled && (props.height === undefined || props.height === 'fill')}
-      onOpen={open}
-      onLeave={() => fail('the surface left its page')}
-    />
+    <>
+      <SurfaceFrame
+        src={address}
+        title={props.label}
+        ready={ready}
+        height={props.height === 'fill' ? undefined : props.height}
+        fill={filled && (props.height === undefined || props.height === 'fill')}
+        onOpen={open}
+        onLeave={() => fail('the surface left its page')}
+      />
+      {asking.shown}
+    </>
   )
 }
 

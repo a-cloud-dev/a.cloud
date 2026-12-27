@@ -91,7 +91,7 @@ describe('month and list of a schedule', () => {
     )
     expect(blocks(html).map(({ key }) => key).sort()).toEqual(['call', 'trip'])
     expect(html).toContain('Wednesday 17 June, 2 entries')
-    expect(html).toContain('Thursday 18 June, 1 entries')
+    expect(html).toContain('Thursday 18 June, 1 entry')
     expect(html).toContain('10:00 (No title)')
   })
 

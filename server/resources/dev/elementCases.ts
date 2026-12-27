@@ -111,6 +111,22 @@ export const CASES: Record<string, Case> = {
     wires: [[2, 'Timeline', { label: 'Roadmap', column: 'Work', scale: 'month', rows: [{ id: 'a', title: 'Quay', start: '2027-01-02', end: '2027-02-01' }], markers: [{ date: '2027-01-20', label: 'Release' }] }, [], []]],
   },
   week: { children: [2, 3], wires: [week('12'), [3, 'Text', {}, [], ['Below']]] },
+  form: {
+    children: [2],
+    wires: [
+      [2, 'Stack', { gap: 4 }, [], [3, 6, 9, 12]],
+      [3, 'Row', { gap: 2 }, [], [4, 5]],
+      [4, 'DateField', { label: 'Start', value: '2027-01-05' }, ['change'], []],
+      [5, 'TimeField', { label: 'Start time', value: '16:00', clock: '24' }, ['change'], []],
+      [6, 'Row', { gap: 1 }, [], [7, 8]],
+      [7, 'Select', { label: 'Notice', value: 'a', options: [{ value: 'a', label: 'An hour before' }] }, ['change'], []],
+      [8, 'IconButton', { icon: 'close', label: 'Remove' }, ['press'], []],
+      [9, 'Row', { gap: 1 }, [], [10, 11]],
+      [10, 'Select', { label: 'Time zone', search: true, value: 'a', options: [{ value: 'a', label: 'Europe/Lisbon' }] }, ['change'], []],
+      [11, 'IconButton', { icon: 'close', label: 'Own zone' }, ['press'], []],
+      [12, 'RichText', { label: 'Notes', value: null, placeholder: 'Add notes', variant: 'field' }, ['change'], []],
+    ],
+  },
   'week-24': { children: [2], wires: [week('24')] },
   calendar: {
     children: [2],

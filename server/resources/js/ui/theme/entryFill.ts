@@ -1,16 +1,29 @@
 import type { Signal } from './signal'
 
+export const ENTRY_GROUND: Record<Signal, string> = {
+  gray: 'bg-[color-mix(in_srgb,var(--signal-gray),black_20%)] dark:bg-signal-gray',
+  amber: 'bg-signal-amber',
+  indigo: 'bg-signal-indigo',
+  green: 'bg-[color-mix(in_srgb,var(--signal-green),black_20%)] dark:bg-signal-green',
+  blue: 'bg-[color-mix(in_srgb,var(--signal-blue),black_10%)] dark:bg-signal-blue',
+  red: 'bg-[color-mix(in_srgb,var(--signal-red),black_10%)] dark:bg-signal-red',
+  violet: 'bg-signal-violet',
+  orange: 'bg-[color-mix(in_srgb,var(--signal-orange),black_20%)] dark:bg-signal-orange',
+  teal: 'bg-[color-mix(in_srgb,var(--signal-teal),black_20%)] dark:bg-signal-teal',
+  pink: 'bg-[color-mix(in_srgb,var(--signal-pink),black_10%)] dark:bg-signal-pink',
+}
+
 export const ENTRY_FILL: Record<Signal, string> = {
-  gray: 'bg-[color-mix(in_srgb,var(--signal-gray),black_20%)] text-white dark:bg-signal-gray dark:text-background',
-  amber: 'bg-signal-amber text-foreground dark:text-background',
-  indigo: 'bg-signal-indigo text-white dark:text-background',
-  green: 'bg-[color-mix(in_srgb,var(--signal-green),black_20%)] text-white dark:bg-signal-green dark:text-background',
-  blue: 'bg-[color-mix(in_srgb,var(--signal-blue),black_10%)] text-white dark:bg-signal-blue dark:text-background',
-  red: 'bg-[color-mix(in_srgb,var(--signal-red),black_10%)] text-white dark:bg-signal-red dark:text-background',
-  violet: 'bg-signal-violet text-white dark:text-background',
-  orange: 'bg-[color-mix(in_srgb,var(--signal-orange),black_20%)] text-white dark:bg-signal-orange dark:text-background',
-  teal: 'bg-[color-mix(in_srgb,var(--signal-teal),black_20%)] text-white dark:bg-signal-teal dark:text-background',
-  pink: 'bg-[color-mix(in_srgb,var(--signal-pink),black_10%)] text-white dark:bg-signal-pink dark:text-background',
+  gray: `${ENTRY_GROUND.gray} text-white dark:text-background`,
+  amber: `${ENTRY_GROUND.amber} text-foreground dark:text-background`,
+  indigo: `${ENTRY_GROUND.indigo} text-white dark:text-background`,
+  green: `${ENTRY_GROUND.green} text-white dark:text-background`,
+  blue: `${ENTRY_GROUND.blue} text-white dark:text-background`,
+  red: `${ENTRY_GROUND.red} text-white dark:text-background`,
+  violet: `${ENTRY_GROUND.violet} text-white dark:text-background`,
+  orange: `${ENTRY_GROUND.orange} text-white dark:text-background`,
+  teal: `${ENTRY_GROUND.teal} text-white dark:text-background`,
+  pink: `${ENTRY_GROUND.pink} text-white dark:text-background`,
 }
 
 export const ENTRY_PAST: Record<Signal, string> = {

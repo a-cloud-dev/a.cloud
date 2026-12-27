@@ -61,6 +61,7 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
         />
       ) : (
         <TextField
+          data-date
           label={label}
           value={text}
           error={error}

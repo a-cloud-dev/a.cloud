@@ -18,7 +18,7 @@ export function RemoteButton({ session, node, children }: PartProps<'Button'>) {
       </Button>
     )
   return (
-    <Button {...shared} type={props.type} disabled={disabled} onClick={sends(session, node)('press')}>
+    <Button {...shared} aria-expanded={props.expanded} type={props.type} disabled={disabled} onClick={sends(session, node)('press')}>
       {children}
     </Button>
   )

@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Dialog } from '@/ui/Dialog'
 import { LINES_TOUCH } from '@/ui/lineField'
+import { isHome } from './home.ts'
 import { sends, type PartProps } from './part.ts'
 
 export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
@@ -18,7 +19,7 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
       }}
       title={props.title}
       description={props.description}
-      note={t('plugin.from', { name: session.plugin.name })}
+      note={isHome(session.plugin) ? undefined : t('plugin.from', { name: session.plugin.name })}
     >
       <div className={cn('flex min-w-0 flex-col gap-3', LINES_TOUCH)}>{children}</div>
     </Dialog>

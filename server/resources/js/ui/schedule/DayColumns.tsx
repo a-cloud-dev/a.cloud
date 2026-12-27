@@ -67,7 +67,6 @@ export const DayColumns = memo(function DayColumns(props: Props) {
             className="absolute inset-y-0 border-l border-border bg-sidebar outline-none"
             style={cellStyle}
             data-day={day}
-            aria-label={t('plugin.calendar.cell', { day: fmt.dayLong(day), count: String(layout.blocks.length) })}
           >
             {open.map(([from, to]) => <div key={from} data-slot="work-hours" className="pointer-events-none absolute inset-x-0 bg-background" style={{ top: px(from), height: px(to - from) }} />)}
             {shape.irregular ? (
@@ -94,7 +93,7 @@ export const DayColumns = memo(function DayColumns(props: Props) {
                 })}
               </div>
             ) : null}
-            <div className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
+            <div role="group" aria-label={t.plural('plugin.calendar.cell', layout.blocks.length, { day: fmt.dayLong(day) })} className="absolute inset-y-0 right-0 isolate" style={{ left: lanePad }} data-zone="timed">
               {[...layout.blocks, ...layout.rests]
                 .sort((one, other) => one.startMinute - other.startMinute)
                 .map((shown) =>

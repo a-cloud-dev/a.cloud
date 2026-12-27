@@ -4,11 +4,12 @@ import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/dom/documentLanguage'
 import { useCreated } from '@/ui/hooks/useCreated'
-import { RichField, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
+import { RichField, RichInput, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
 import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
 import { useDraft } from './draft.ts'
+import { same } from './held.ts'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { createPageSearch, createSearch } from './suggestions.ts'
@@ -87,20 +88,22 @@ function LiveText({ session, node }: Props) {
   return <RichText {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
 }
 
+function Unknown() {
+  const t = useT()
+  return (
+    <p role="alert" className="text-sm text-muted-foreground">
+      {t('rt.invalid')}
+    </p>
+  )
+}
+
 function SavedText({ session, node }: Props) {
   const { id, props, events } = node
   const files = usePageFiles(session)
-  const t = useT()
   const [value, save] = useDraft(session, id, props.value, true, 'save', 'committed')
   const search = useCreated(() => createSearch(session, id))
   const pages = usePageLinks(session, id, events)
-  if (value !== null && !validateDocument(value).ok) {
-    return (
-      <p role="alert" className="text-sm text-muted-foreground">
-        {t('rt.invalid')}
-      </p>
-    )
-  }
+  if (value !== null && !validateDocument(value).ok) return <Unknown />
   const people = events.includes('search')
   const source =
     people || pages
@@ -127,7 +130,21 @@ function SavedText({ session, node }: Props) {
   )
 }
 
+function FieldText({ session, node }: Props) {
+  const { id, props } = node
+  const [value, change] = useDraft(session, id, props.value, true, 'change', 'typed')
+  const [held, setHeld] = useState({ value, round: 0 })
+  if (!same(held.value, value)) setHeld({ value, round: held.round + 1 })
+  const write = (next: typeof value) => {
+    setHeld((before) => ({ ...before, value: next }))
+    change(next)
+  }
+  if (value !== null && !validateDocument(value).ok) return <Unknown />
+  return <RichInput key={held.round} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
+}
+
 export default function RemoteRichText(props: Props) {
   const { props: given, events } = props.node
+  if (given.variant === 'field' && !given.readOnly && events.includes('change')) return <FieldText {...props} />
   return !given.readOnly && !given.session && !events.includes('change') && events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
 }

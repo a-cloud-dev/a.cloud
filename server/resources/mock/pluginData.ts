@@ -70,7 +70,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/styles') return { view: 'Styles', data: {} }
   if (id === 'easel' && route === '/sheet') return { view: 'Sheet', data: {} }
   if (id === 'easel' && route.startsWith('/year/')) return { view: 'Year', data: { year: Number(route.slice('/year/'.length)) } }
-  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
+  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : route === '/asking' ? 'asking' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
   if (id === 'trap') return { view: 'Trap', data: {} }
   if (id === 'noise') return { view: 'Noise', data: {} }
   if (id === 'unknown') return { view: 'Unknown', data: {} }

@@ -4,7 +4,7 @@ import type { Me } from '@/types/api'
 import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
-import { BarRow } from '@/ui/fileBar/BarRow'
+import { BarRow, type InRoom } from '@/ui/fileBar/BarRow'
 import { createFileState, type OpenPage } from '@/ui/fileBar/state'
 import { useAppBar } from '@/ui/appBar'
 import type { SwitcherApp } from './AppSwitcher'
@@ -14,7 +14,7 @@ import { Brand } from './Brand'
 import { InstanceMark } from './InstanceMark'
 import { openSearch } from './openSearch'
 
-type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings: (() => void) | null; menu: ReactNode; search?: ReactNode; children: ReactNode }
+type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings: (() => void) | null; menu: ReactNode; search?: ReactNode; children: InRoom }
 
 const SQUARE_SIZE = 20
 const NOTHING: OpenPage['end'] = []
@@ -50,13 +50,13 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
       content={title ?? ''}
       phone={phone}
       keepsMain
-      lead={
+      lead={({ short }) => (
         <>
           {page?.back ? <IconButton icon={ArrowLeftIcon} label={page.back.label} tipAlign="start" onClick={page.back.go} /> : menu}
           {page?.back ? null : <InstanceMark />}
-          {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} />}
+          {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} short={short} />}
         </>
-      }
+      )}
       name={() =>
         title === null ? null : (
           <span data-slot="header-title" aria-hidden title={title} className="flex max-w-80 min-w-0 items-center gap-2 pl-1 text-base font-semibold">

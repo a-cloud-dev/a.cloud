@@ -22,6 +22,7 @@ export type ChartProps = {
   target?: ChartTarget
   average?: ChartLevel
   empty?: string
+  whole?: { label: string; text: string }
   format: (value: number) => string
   onPress?: (press: { series: string; at: number }) => void
 }

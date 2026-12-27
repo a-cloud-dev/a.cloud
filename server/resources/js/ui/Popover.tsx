@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Popover as Root, PopoverAnchor, PopoverContent, PopoverTrigger } from './shadcn/popover'
+import { handOverOpener, openerBehind, openerOf, rememberOpener } from './dom/returnFocus'
 import { keepOpenOnToast } from './shadcn/toasts'
 import { cn } from './shadcn/utils'
 
@@ -49,9 +50,18 @@ function focusPanel(event: Event): void {
 export function Popover({ trigger, anchor, target, label, children, open, onOpenChange, side, align = 'start', size = 'fit', padding = 'normal', focus = 'move', restoreFocus = true, role = 'dialog', id, multiselectable, testId, width, within }: Props) {
   const keep = focus === 'keep'
   const shown = target === undefined ? open : target !== null && open !== false
+  const begin = (event: Event) => {
+    if (event.currentTarget instanceof HTMLElement) rememberOpener(event.currentTarget, openerOf(document.activeElement))
+    if (keep) event.preventDefault()
+    else if (focus === 'panel') focusPanel(event)
+  }
   const finish = (event: Event) => {
     if (keep || !restoreFocus || target) event.preventDefault()
-    if (!keep && restoreFocus && target instanceof HTMLElement) target.focus()
+    if (keep || !restoreFocus) return
+    if (target instanceof HTMLElement) return target.focus()
+    if (!(event.currentTarget instanceof HTMLElement)) return
+    if (document.activeElement === document.body) openerBehind(event.currentTarget)?.focus()
+    else handOverOpener(event.currentTarget)
   }
   return (
     <Root open={shown} onOpenChange={onOpenChange}>
@@ -68,7 +78,7 @@ export function Popover({ trigger, anchor, target, label, children, open, onOpen
         data-testid={testId}
         collisionPadding={8}
         collisionBoundary={within ?? undefined}
-        onOpenAutoFocus={keep ? prevent : focus === 'panel' ? focusPanel : undefined}
+        onOpenAutoFocus={begin}
         onCloseAutoFocus={finish}
         onInteractOutside={keep ? prevent : keepOpenOnToast}
         onEscapeKeyDown={keep && !onOpenChange ? prevent : undefined}

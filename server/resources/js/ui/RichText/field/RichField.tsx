@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { LinkIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { RichTextImage } from '../document/images'
 import type { AppBlock } from '../plugins/appBlocks'
@@ -9,15 +8,14 @@ import { Frame } from '../../Box'
 import { Button } from '../../Button'
 import { RowButton } from '../../kit'
 import { cn } from '../../cn'
-import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
 import { useWritten } from '../../hooks/useWritten'
-import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
 import { Surface } from '../engine/Surface'
 import surface from '../surface.module.css'
-import { CompactToolbar } from './CompactToolbar'
+import { isBlank } from './blank'
+import { FieldTools } from './FieldTools'
 import { Suggestions, type Source } from './Suggestions'
 import styles from '../richtext.module.css'
 
@@ -38,11 +36,6 @@ type Props = {
 }
 
 type Drawn = Pick<Props, 'media' | 'images' | 'blocks'>
-
-function isBlank(doc: DocNode): boolean {
-  const text = (node: DocNode): string => (node.text ?? '') + (node.content ?? []).map(text).join('')
-  return text(doc).trim() === ''
-}
 
 function drawnBy({ media, images = [], blocks = [] }: Drawn) {
   return { media, images: () => images, blocks: () => blocks }
@@ -83,7 +76,6 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
   const engine = useWriting(value, { readOnly: false, label, lang, triggers, ...drawnBy(drawn) })
   useEffect(() => engine.focus(), [engine])
   const [busy, setBusy] = useState(false)
-  const [linking, setLinking] = useState(false)
   const save = async () => {
     const doc = engine.model().doc
     setBusy(true)
@@ -93,15 +85,6 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
     } finally {
       setBusy(false)
     }
-  }
-  const link = (href: string | null) => {
-    setLinking(false)
-    engine.exec(setLink(href))
-    engine.focus()
-  }
-  const leaveLink = () => {
-    setLinking(false)
-    engine.focus()
   }
   return (
     <div data-typing-area className="contents">
@@ -116,12 +99,7 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
           }
         }}
       >
-        <CompactToolbar engine={engine} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
-        {linking ? (
-          <div className="flex border-b border-border px-2 py-1">
-            <NameField icon={LinkIcon} label={t('rt.link.url')} initial="https://" selectTo={0} onSave={link} onCancel={leaveLink} />
-          </div>
-        ) : null}
+        <FieldTools engine={engine} />
         <div className="scroll-thin max-h-105 min-h-18 overflow-y-auto px-3 py-2">
           <Surface engine={engine} className={SURFACE} />
         </div>

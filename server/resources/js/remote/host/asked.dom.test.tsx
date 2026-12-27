@@ -1,4 +1,6 @@
+import { act } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { isPageOf } from './home.ts'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 afterEach(() => {
@@ -40,6 +42,46 @@ describe('what a page asked for', () => {
     await click([...document.querySelectorAll('button')].find((button) => button.textContent === 'Open on its own page'))
 
     expect(sent).toEqual([['action', 'open']])
+  })
+
+  test('a main action in the head of a panel is the filled button and is told by its name', async () => {
+    const actions = [
+      { id: 'copy', label: 'Copy' },
+      { id: 'save', label: 'Save', primary: true },
+    ]
+    const { sent } = await draw([[2, 'SidePanel', { label: 'HAR-4', actions }, ['action'], []]])
+    const named = (name: string) => [...document.querySelectorAll('button')].find((button) => button.textContent === name)
+
+    expect(named('Save')?.classList).toContain('bg-primary')
+    expect(named('Copy')?.classList).not.toContain('bg-primary')
+    await click(named('Save'))
+
+    expect(sent).toEqual([['action', 'save']])
+  })
+
+  test('the head of a panel has a menu for the rest', async () => {
+    const { sent } = await draw([[2, 'SidePanel', { label: 'HAR-4', menu: [{ id: 'copy', label: 'Duplicate' }, { id: 'delete', label: 'Delete', danger: true }] }, ['choose'], []]])
+    const more = document.querySelector('button[aria-label="More"]')
+
+    await act(async () => void more?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === 'Delete'))
+
+    expect(sent).toEqual([['choose', 'delete']])
+  })
+
+  test('a quiet button says whether what it shows is open', async () => {
+    const { container } = await draw([[2, 'Button', { variant: 'quiet', expanded: false }, ['press'], ['Guest rights']]])
+    const button = container.querySelector('button')
+
+    expect(button?.getAttribute('aria-expanded')).toBe('false')
+    expect(button?.classList).toContain('font-normal')
+  })
+
+  test('a panel names its app only on a page of somebody else', async () => {
+    const { sent } = await draw([[2, 'SidePanel', { label: 'HAR-4' }, [], []]])
+    expect(document.body.textContent).toContain('From')
+    expect([isPageOf({ id: 'notes' }, '/apps/notes'), isPageOf({ id: 'notes' }, '/apps/notes/7'), isPageOf({ id: 'notes' }, '/apps/notes-2'), isPageOf({ id: 'notes' }, '/files')]).toEqual([true, true, false, false])
+    expect(sent).toEqual([])
   })
 
   test('a tinted chip has a ground of its colour and no dot', async () => {
