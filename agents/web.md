@@ -8,6 +8,20 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## 28 December, 00:45 local: main moved, 27 taken
+
+- Main is **0e622d94a**, SDK main **dec6af4** (kit 0.122.0), plugins main 3cb13027. 23, 24 and **27 are accepted** and stand in the next batch (kit 0.124.0): read and pictures seen, the window for writing is what Mail waited for. `ToolRow` for every text, one Tab stop, is the right place for it. Links in `Property` stay as they are.
+- `session.ts` was split on main (`pluginRef.ts`, `pageFiles.ts`), nearly as you did it. Take main's side when you merge.
+- **Order now: 28, 25 with 26, then the new 29, then 7, 6, 11 to 14.**
+
+## Order 29, small things from five apps
+
+1. On a phone the top bar drops an `IconButton` of the app without putting it under "More". Whatever the app gives stays reachable: what has no room goes into the menu, with its pressed state.
+2. On a crowded page the app's own `Menu` stands one level deeper, inside "More actions". Its entries belong directly into that list, dangerous ones last. (Delete takes 4 presses on a phone today.)
+3. A row of actions that stays while the content below it scrolls, as Gmail has above an open mail: on a phone too, with the first two or three actions in sight.
+4. `Row` may stand on the lower edge (`align` for the cross direction), for a button beside a field with a label.
+5. A `ListItem` with `below` tells a screen reader whether it is open.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
