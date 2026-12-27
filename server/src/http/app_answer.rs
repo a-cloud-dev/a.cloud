@@ -1,13 +1,14 @@
 use acloud_core::Cloud;
+use acloud_platform::Host;
 use acloud_runtime::Caller;
 use axum::body::Body;
 use axum::http::StatusCode;
 
-use crate::services::component_runtime::{Answer, Flight};
+use crate::services::component_runtime::Answer;
 
 pub(crate) async fn body(
     cloud: &Cloud,
-    (flight, caller): (&Flight, &Caller),
+    (host, caller): (&Host, &Caller),
     plugin: &str,
     answer: Answer,
 ) -> Result<(Body, Option<String>), StatusCode> {
@@ -19,8 +20,9 @@ pub(crate) async fn body(
         }
         Answer::Blob(id) => id,
     };
-    let file = flight
-        .kept_file(plugin, caller, &id)
+    let file = host
+        .blobs
+        .kept(caller.tenant.as_str(), plugin, &id)
         .await
         .map_err(|error| unexpected(&error))?
         .ok_or_else(|| unnamed(plugin))?;

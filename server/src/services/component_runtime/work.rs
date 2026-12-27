@@ -254,7 +254,7 @@ impl Engine {
 impl Flight {
     pub(crate) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
         let now = now_micros();
-        let host = self.capabilities();
+        let host = &self.engine.services.capabilities;
         self.engine
             .rest
             .turn(

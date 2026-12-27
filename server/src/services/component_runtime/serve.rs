@@ -1,5 +1,4 @@
 use acloud_platform::PluginBlob;
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
@@ -132,20 +131,5 @@ impl Flight {
             .authorize_entry(&entry)
             .await
             .is_ok()
-    }
-
-    pub(crate) async fn discard_upload(
-        &self,
-        plugin: &str,
-        caller: &Caller,
-        id: &str,
-    ) -> CapabilityResult<()> {
-        let by = super::page_files::uploader(plugin, caller).ok_or(CapabilityError::Denied)?;
-        self.engine()
-            .services
-            .capabilities
-            .uploads
-            .discard(by, id)
-            .await
     }
 }
