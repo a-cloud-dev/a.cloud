@@ -1,46 +1,35 @@
-import type { ComponentType } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
-import { readyView } from '@/ui/readyView'
+import { lateFile } from './lateFile.ts'
 
-type Rare = typeof import('./rareParts.ts')
+type Names = ReadonlySet<string>
+const named = (...types: TreeNode['type'][]): Names => new Set(types)
 
-const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Banner', 'Board', 'CommandPicker', 'Crumbs', 'FileActions', 'FileBar', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar', 'Surface', 'Table', 'TitleField', 'Tree'])
+const open = lateFile(() => import('./openParts.ts'))
+const rare = lateFile(() => import('./rareParts.ts'))
 
-const prepares: (() => Promise<void>)[] = []
-let isReady = false
-let fetching: Promise<Rare> | null = null
+const FILES = [
+  { file: open, names: named('FileBar', 'Surface') },
+  { file: rare, names: named('Board', 'CommandPicker', 'FileActions', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
+]
 
-const rare = (): Promise<Rare> =>
-  (fetching ??= import('./rareParts.ts').catch((reason: unknown) => {
-    fetching = null
-    throw reason
-  }))
+export const FileBarPart = open.part((parts) => parts.FileBarPart)
+export const RemoteSurface = open.part((parts) => parts.RemoteSurface)
 
-function part<P extends object>(pick: (parts: Rare) => ComponentType<P>): ComponentType<P> {
-  const { View, prepare } = readyView<P>(() => rare().then(pick))
-  prepares.push(prepare)
-  return View
-}
-
-export const BoardPart = part((parts) => parts.BoardPart)
-export const FileBarPart = part((parts) => parts.FileBarPart)
-export const RemoteBanner = part((parts) => parts.RemoteBanner)
-export const RemoteCommandPicker = part((parts) => parts.RemoteCommandPicker)
-export const RemoteCrumbs = part((parts) => parts.RemoteCrumbs)
-export const RemoteFileActions = part((parts) => parts.RemoteFileActions)
-export const RemoteFilePicker = part((parts) => parts.RemoteFilePicker)
-export const RemoteNameField = part((parts) => parts.RemoteNameField)
-export const RemotePeopleField = part((parts) => parts.RemotePeopleField)
-export const RemoteSelectionBar = part((parts) => parts.RemoteSelectionBar)
-export const RemoteSurface = part((parts) => parts.RemoteSurface)
-export const RemoteTable = part((parts) => parts.RemoteTable)
-export const RemoteTitleField = part((parts) => parts.RemoteTitleField)
-export const RemoteTree = part((parts) => parts.RemoteTree)
-export const RibbonPart = part((parts) => parts.RibbonPart)
+export const BoardPart = rare.part((parts) => parts.BoardPart)
+export const RemoteCommandPicker = rare.part((parts) => parts.RemoteCommandPicker)
+export const RemoteFileActions = rare.part((parts) => parts.RemoteFileActions)
+export const RemoteFilePicker = rare.part((parts) => parts.RemoteFilePicker)
+export const RemoteNameField = rare.part((parts) => parts.RemoteNameField)
+export const RemotePeopleField = rare.part((parts) => parts.RemotePeopleField)
+export const RemoteSelectionBar = rare.part((parts) => parts.RemoteSelectionBar)
+export const RibbonPart = rare.part((parts) => parts.RibbonPart)
 
 export async function prepareLateParts(): Promise<void> {
-  await Promise.all(prepares.map((prepare) => prepare()))
-  isReady = true
+  await open.prepare()
+  await rare.prepare()
 }
 
-export const lateFor = (types: readonly string[]): Promise<void> | undefined => (isReady || !types.some((type) => LATE.has(type)) ? undefined : prepareLateParts())
+export function lateFor(types: readonly string[]): Promise<unknown> | undefined {
+  const missing = FILES.filter(({ file, names }) => !file.isReady() && types.some((type) => names.has(type)))
+  return missing.length > 0 ? Promise.all(missing.map(({ file }) => file.prepare())) : undefined
+}

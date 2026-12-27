@@ -10,7 +10,7 @@ export const uploadedOf = (items: readonly UploadItem[]): Uploaded[] => items.fl
 
 export const isPending = (item: UploadItem): boolean => item.id === undefined && item.failed === undefined
 
-type Apply = (change: (before: readonly UploadItem[]) => readonly UploadItem[]) => readonly UploadItem[]
+export type Apply = (change: (before: readonly UploadItem[]) => readonly UploadItem[]) => readonly UploadItem[]
 
 export function useFieldUploads(upload: Upload, failedText: string, settled: (items: readonly UploadItem[], apply: Apply) => void) {
   const list = useRef<readonly UploadItem[]>([])
@@ -38,5 +38,5 @@ export function useFieldUploads(upload: Upload, failedText: string, settled: (it
   }
   const remove = (key: number) => apply((before) => before.filter((item) => item.key !== key))
 
-  return { items, add, remove }
+  return { items, add, apply, remove }
 }

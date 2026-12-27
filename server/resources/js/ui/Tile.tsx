@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
+import { isOutside } from '@a-cloud/ui/outside'
+import { OutsideLink } from './OutsideLink'
 import { cn } from './shadcn/utils'
 import { WarningSign } from './WarningSign'
 
-type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; warning?: boolean; label?: string; className?: string }
+type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; download?: boolean; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; warning?: boolean; label?: string; className?: string }
 
-export function Tile({ children, leading, title, description, trailing, href, onClick, selected = false, dashed = false, flush = false, wrapped = false, warning = false, label, className }: Props) {
+export function Tile({ children, leading, title, description, trailing, href, download = false, onClick, selected = false, dashed = false, flush = false, wrapped = false, warning = false, label, className }: Props) {
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn(
     'block min-w-0 overflow-hidden rounded-md border border-border bg-card text-left text-sm text-foreground',
@@ -45,6 +47,14 @@ export function Tile({ children, leading, title, description, trailing, href, on
       {head}
     </>
   )
+  if (href !== undefined && (download || isOutside(href))) {
+    const Anchor = download ? 'a' : OutsideLink
+    return (
+      <Anchor data-slot="tile" href={href} download={download || undefined} aria-label={label} className={classes}>
+        {body}
+      </Anchor>
+    )
+  }
   if (href !== undefined) {
     return (
       <Link data-slot="tile" href={href} onClick={onClick} aria-label={label} aria-current={selected ? 'true' : undefined} className={classes}>

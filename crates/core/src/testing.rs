@@ -18,12 +18,14 @@ pub mod teams;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
+pub mod assets;
 pub mod counted;
 pub mod groups;
 pub mod holds;
 pub mod hooks;
 pub mod invitations;
 pub mod releases;
+pub mod rewrites;
 
 use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};

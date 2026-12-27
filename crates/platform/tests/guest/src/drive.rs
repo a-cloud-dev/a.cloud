@@ -34,6 +34,7 @@ fn some(text: &str) -> Option<&str> {
 
 pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
     let number = |text: &str| text.parse().unwrap_or_default();
+    let number64 = |text: &str| text.parse().unwrap_or_default();
     Some(match step {
         ["file-get", id] => files::get(id)
             .map(|entry| shown(&entry))
@@ -58,6 +59,11 @@ pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
         ["file-autosave", id, version] => files::replace(id, &last(), version, Keep::Running)
             .map(|entry| shown(&entry))
             .map_err(errors!(files)),
+        ["file-end", id, kept, version] => {
+            files::replace_end(id, number64(kept), &last(), version, Keep::Running)
+                .map(|entry| shown(&entry))
+                .map_err(errors!(files))
+        }
         ["file-granted"] => files::granted(None, 50).map(grants).map_err(errors!(files)),
         _ => return None,
     })

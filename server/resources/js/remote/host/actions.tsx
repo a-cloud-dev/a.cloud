@@ -38,6 +38,7 @@ export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item
 export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
   return (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
+    if (item.file) return events.includes('file') ? session.picks.ask({ node: id, id: item.id, label: item.label, ...item.file }) : undefined
     if (events.includes('choose')) session.emit(id, 'choose', item.id)
   }
 }

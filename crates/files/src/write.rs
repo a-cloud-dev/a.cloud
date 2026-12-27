@@ -13,7 +13,7 @@ mod put;
 mod relocate;
 
 pub use folders::create_folders;
-pub use put::put;
+pub use put::{put, require_admitted};
 pub use relocate::relocate;
 
 query!(CHILD, "write/child.sql");

@@ -23,6 +23,15 @@ export default async function letter(surface) {
     measured.told.push([page.textContent.length, now()])
     surface.send('state', { dirty, canUndo: past.length > 0, canRedo: future.length > 0, words: page.textContent.length })
   }
+  const isTorn = () => page.textContent.includes('torn')
+  const name = async () => {
+    const answer = await surface.dialog({ title: 'Who is it for?', confirm: 'Write', fields: { name: { kind: 'text', label: 'Name' } } })
+    if (answer) write(`${known}${answer.values.name}`)
+  }
+  const leave = async () => {
+    if (!isTorn()) return void (leaving = true)
+    if (await surface.dialog({ title: 'Leave without saving?', confirm: 'Leave', danger: true, fields: {} })) surface.send('left', null)
+  }
   const saved = () => {
     dirty = false
     tell()
@@ -31,7 +40,7 @@ export default async function letter(surface) {
   const changed = () => {
     dirty = true
     clearTimeout(saving)
-    saving = setTimeout(saved, SAVING_MS)
+    if (!isTorn()) saving = setTimeout(saved, SAVING_MS)
     tell()
   }
   const show = (text) => {
@@ -60,6 +69,7 @@ export default async function letter(surface) {
     },
     clear: () => write(''),
     date: () => write(`${known}24 December`),
+    name: () => void name(),
     print: () => (note.textContent = 'printed'),
   }
   page.addEventListener('input', () => {
@@ -77,9 +87,11 @@ export default async function letter(surface) {
   })
   document.body.append(page, note)
   surface.onFocus(() => page.focus())
+  let stays = 0
+  surface.onStay(() => (note.textContent = `stayed ${(stays += 1)}`))
   surface.onMessage(({ type, data }) => {
     if (type === 'run') run[data]?.()
     if (type === 'find') note.textContent = `found ${data}`
-    if (type === 'saveAndLeave') leaving = true
+    if (type === 'saveAndLeave') void leave()
   })
 }

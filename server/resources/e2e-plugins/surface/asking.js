@@ -38,6 +38,8 @@ const TABS = [
   { title: 'Margins', fields: { top: { kind: 'number', label: 'Top', unit: 'mm', required: true }, left: { kind: 'number', label: 'Left', unit: 'mm', value: 20 } } },
 ]
 
+const LONG = `https://harbour.example/${'letters'.repeat(33)}`
+
 export default function asking(surface) {
   const output = document.createElement('output')
   const say = (value) => (output.textContent = JSON.stringify(value))
@@ -51,12 +53,41 @@ export default function asking(surface) {
     document.body.append(made)
   }
   button('Menu', (event) => menu(event))
+  button('Emoji', (event) => surface.emoji({ at: event }))
   button('Far away', () => menu({ x: -500, y: 9000 }))
   button('Twice', async (event) => Promise.all([menu(event), menu(event)]))
   button('Dialog', () => dialog())
   button('Page', () => surface.dialog({ title: 'Page', confirm: 'Apply', columns: 2, tabs: TABS }))
+  button('Split', () =>
+    surface.dialog({
+      title: 'Split the document',
+      confirm: 'Split',
+      columns: 2,
+      fields: {
+        how: { kind: 'select', label: 'Split', options: [{ value: 'count', label: 'After a number of pages' }, { value: 'size', label: 'By size' }] },
+        pages: { kind: 'number', label: 'Pages per file', value: 1, least: 1, required: true, when: { field: 'how', is: 'count' } },
+        limit: { kind: 'section', title: 'Size', fields: { most: { kind: 'number', label: 'Largest size', unit: 'MB', required: true } }, when: { field: 'how', is: 'size' } },
+      },
+    }),
+  )
+  button('Astray', () => surface.dialog({ title: 'x', confirm: 'x', fields: { pages: { kind: 'number', label: 'Pages', when: { field: 'gone', is: 1 } } } }))
+  button('Long', () => surface.dialog({ title: `Open ${LONG.slice(0, 190)}`, description: LONG, confirm: 'Open', fields: { keep: { kind: 'checkbox', label: LONG.slice(0, 200) } } }))
   button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))
   button('Then', async (event) => ((await menu(event)) === 'edit' ? dialog() : null))
+  const pier = (errors) => surface.dialog({ title: 'Name of the pier', confirm: 'Save', fields: { name: { kind: 'text', label: 'Name' } }, ...(errors ? { errors } : {}) })
+  const waits = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  button('Again', async () => {
+    let answer = await pier()
+    while (answer && answer.values.name !== 'Pier 7') answer = await pier({ name: 'There is no such pier' })
+    return answer?.values
+  })
+  button('Insists', async () => (await pier()) ?? pier())
+  button('Greedy', async (event) => (await menu(event)) && Promise.allSettled([menu(event), menu(event)]).then((all) => all.map(({ status, value }) => value ?? status)))
+  button('Late', async () => (await pier()) && waits(5500).then(() => pier()))
+  button('Pass on', async () => (await pier()) && surface.send('other'))
+  button('By itself', async () => waits(6500).then(() => surface.send('echo')))
+  button('Then opens', async () => (await pier()) && surface.open('https://elsewhere.test/unasked'))
+  surface.onMessage(({ type }) => type === 'ask' && void pier().then(say, failed))
   button('Rename', async (event) => {
     const picked = await menu(event)
     const field = document.createElement('input')

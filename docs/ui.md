@@ -62,6 +62,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `NameField` | `label`, `initial`, `placeholder`, `icon`, `selectTo`, `creates`, `saveLabel`, `cancelLabel`, `onSave` (returns the text of an error), `onCancel` |
 | Tabs | `Tabs`, `TabPanel` | `value`, `tabs`, `onChange`, `label`, `height` (`dense`, `row`, `toolbar`, `fill`), `divided`, `stretch`, `fill`, `leading`, `renderTab` |
 | Chosen rows | `SelectionBar` | `count`, `total`, `actions` (`id`, `shown`, `entry` for the menu when there is no room, `stays`), `rest`, `onAll`, `onClear`; the same bar in Files and in apps |
+| An emoji | `EmojiPicker` | `trigger`, `open`, `onOpenChange`, `onChoose`; the one picker for pages, apps and surfaces, its signs and search words in `ui/emoji/signs.ts` |
 | Menus | `Menu` | `trigger`, `entries`, `align`, `side`, `open`, `onOpenChange`, `restoreFocus` |
 | | `ContextMenu` | `children`, `entries`, `onOpen`, `disabled` |
 | | Menu entry | an item, a separator, a heading or a node. An item takes `label`, `icon`, `description`, `shortcut`, `checked`, `selected`, `danger`, `disabled`, `submenu`, `onHighlight` and `onSelect` |
@@ -82,6 +83,8 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `ribbon/Ribbon` (new) | `wiring` (values, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
 | | `fileBar/FileRow` (new) | `file` (icon, back, start, end, press and a store of title, status and values), `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
 | | `KindIcon` (new) | `kind`, `size`; the one icon of a type of file, in the top bar, Files, the New menu and search |
+| | `FilePicture` (new) | `src`, `name`, `large`; the picture of a file, or the icon of its type when there is none |
+| | `UploadCorner` (new) | `label`, `children`; the place in the corner where running uploads stand |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
 | | `Section` (new) | `title`, `hint`, `actions`, `children`, `className` |

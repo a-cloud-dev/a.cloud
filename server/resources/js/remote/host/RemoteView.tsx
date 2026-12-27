@@ -5,9 +5,9 @@ import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { WrittenHere } from '@/ui/hooks/useWritten'
-import { StandingStill } from './lazyParts.tsx'
+import { PickedFiles, StandingStill } from './lazyParts.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
-import type { PluginRef, Shown } from './session.ts'
+import type { PluginRef, Session, Shown } from './session.ts'
 import { useSession } from './useSession.ts'
 import { wordsOf } from './words.ts'
 
@@ -30,10 +30,16 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
           {tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => (
             <RemoteNode key={id} session={session} id={id} />
           ))}
+          <Picked session={session} />
         </WrittenHere>
       )}
     </>
   )
+}
+
+function Picked({ session }: { session: Session }) {
+  const picks = useSyncExternalStore(session.picks.subscribe, session.picks.get)
+  return picks.length > 0 ? <PickedFiles session={session} picks={picks} /> : null
 }
 
 function Stopped({ name, reason, retry }: { name: string; reason: string; retry: () => void }) {

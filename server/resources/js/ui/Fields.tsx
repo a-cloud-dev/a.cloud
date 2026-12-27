@@ -155,7 +155,7 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { lab
 
 export function Checkbox({ label, className, checked, defaultChecked, onChange, disabled, name, mixed = false }: CheckboxProps) {
   return (
-    <label data-slot="checkbox-field" className={cn('inline-flex min-h-control cursor-pointer items-center gap-2 text-base has-disabled:cursor-default has-disabled:opacity-50', className)}>
+    <label data-slot="checkbox-field" className={cn('inline-flex min-h-control max-w-full cursor-pointer items-center gap-2 text-base has-disabled:cursor-default has-disabled:opacity-50', className)}>
       <span className="relative inline-flex size-4 shrink-0">
         <input
           type="checkbox"
@@ -170,7 +170,7 @@ export function Checkbox({ label, className, checked, defaultChecked, onChange, 
         <CheckIcon className="pointer-events-none absolute inset-0.5 size-3 text-primary-foreground opacity-0 peer-checked:opacity-100" strokeWidth={3} />
         {mixed ? <MinusIcon className="pointer-events-none absolute inset-0.5 size-3 text-primary-foreground" strokeWidth={3} /> : null}
       </span>
-      {label}
+      <span className="min-w-0 wrap-break-word">{label}</span>
     </label>
   )
 }

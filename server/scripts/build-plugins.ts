@@ -19,11 +19,12 @@ for (const file of readdirSync(source)) {
     build: { outDir: out, emptyOutDir: false, target: 'es2023', lib: { entry: `${source}${file}`, formats: ['iife'], name: 'plugin', fileName: () => `${name}.js` } },
   })
 }
-await build({
-  configFile: false,
-  root,
-  logLevel: 'warn',
-  publicDir: false,
-  build: { outDir: `${out}/surfaces`, target: 'es2023', lib: { entry: `${root}resources/e2e-plugins/surface/looks.ts`, formats: ['es'], fileName: () => 'looks.js', cssFileName: 'looks' } },
-})
+for (const name of ['looks', 'chosen'])
+  await build({
+    configFile: false,
+    root,
+    logLevel: 'warn',
+    publicDir: false,
+    build: { outDir: `${out}/surfaces`, emptyOutDir: false, target: 'es2023', lib: { entry: `${root}resources/e2e-plugins/surface/${name}.ts`, formats: ['es'], fileName: () => `${name}.js`, cssFileName: name } },
+  })
 for (const file of readdirSync(source)) if (file.endsWith('.js')) copyFileSync(`${source}${file}`, `${out}/${file}`)

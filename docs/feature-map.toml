@@ -1731,6 +1731,112 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.access"
+area = "plugins"
+title = "An app shares a thing of its own with people and groups the way Files does: find, add with a role, change, take away"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/access.spec.ts::an app shares with people and groups as Files does, on ${width} pixels",
+  "server/resources/e2e-plugins/access.spec.ts::a list without roles says who has access while nobody is named",
+  "server/resources/js/remote/host/access.dom.test.tsx::a search waits for a pause, offers whoever is not in the list yet and adds with the first role",
+  "server/resources/js/remote/host/access.dom.test.tsx::whoever may not share sees the roles and changes nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Access list of an app, in a dialog or on a page"
+
+[[feature]]
+id = "plugins.selection-bar-surface"
+area = "plugins"
+title = "A surface shows the bar for chosen things of a.cloud: how many, all of them, none, and actions that fold where there is no room"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::a surface shows how many are chosen, in the words of a.cloud, and acts on them",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::it stays at the edge of the list while that scrolls",
+  "server/resources/e2e-plugins/surface-chosen.spec.ts::without room the actions fold into its menu, the last ones first, and those with a menu still open it",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::the bar for chosen things is the same in a surface and on a page, ${theme}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar for chosen things in a surface of an app"
+
+[[feature]]
+id = "plugins.reactions"
+area = "plugins"
+title = "People answer a thing of an app with an emoji; pages and surfaces open the same picker with its search"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/emoji.spec.ts::people react to a thing of an app with any emoji of the one picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::the arrows walk through the picker",
+  "server/resources/e2e-plugins/emoji.spec.ts::a surface opens the same picker and gets the sign and the focus back",
+  "server/resources/js/ui/emoji/findSigns.test.ts::a sign is found by its name in either language and by its short name",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Reactions of an app and the emoji picker"
+
+[[feature]]
+id = "plugins.dialog-by-choice"
+area = "plugins"
+title = "A dialog an app asks with shows only the fields that belong to the choice made"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog shows what belongs to the choice, and keeps its width",
+  "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::keeps what was typed while a field is hidden, and hides what depends on a hidden one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog of a surface"
+
+[[feature]]
+id = "plugins.file-pictures"
+area = "plugins"
+title = "An app shows the pictures of files in rows and as tiles, drawn by the cloud for whoever may see the file"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files as tiles and rows, and loads only what comes into sight",
+  "server/resources/js/remote/host/preview.dom.test.tsx::knows the type by the name when the title does not say it",
+  "server/resources/e2e/plugin-pictures.spec.ts::an app shows the picture of a file, and only its icon to whoever may not see the file",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.file-entry"
+area = "plugins"
+title = "An entry in a menu or the main action of an app opens the file chooser of the device"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/file-entry.spec.ts::an entry of a menu opens the file chooser and hands over what was picked",
+  "server/resources/e2e-plugins/file-entry.spec.ts::the main action does it with the keyboard, and says what it does not take",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu of an app"
+
+[[feature]]
+id = "plugins.stay"
+area = "plugins"
+title = "A surface hears that the person was asked whether to leave and stayed, so that it can save at once"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of the browser is told to the surface once",
+  "server/resources/e2e-plugins/surface-stay.spec.ts::whoever stays after the question of a.cloud is told too",
+  "server/resources/js/ui/dom/stayed.dom.test.tsx::nobody is told when nothing asked, or when the page ends",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
@@ -1750,6 +1856,14 @@ tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/e2e-plugins/surface-again.spec.ts::asks again with the reason, however long the person took, as often as they confirm",
+  "server/resources/e2e-plugins/surface-again.spec.ts::gets one question for one confirmation",
+  "server/resources/e2e-plugins/surface-again.spec.ts::gets none once five seconds have passed",
+  "server/resources/e2e-plugins/surface-again.spec.ts::opens no address on the strength of a confirmation",
+  "server/resources/e2e-plugins/surface-again.spec.ts::a confirmation is worth nothing to another drawing of the same app",
+  "server/resources/e2e-plugins/surface-again.spec.ts::a button of the page may ask in the drawing, the page by itself may not",
+  "server/resources/e2e-plugins/surface-again.spec.ts::a command chosen in the search asks",
+  "server/resources/e2e-plugins/surface-again.spec.ts::the way back asks before unsaved words are lost",
   "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::an entry of a menu shows the key that does the same",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::says of a mixed selection that it differs, and leaves it alone until it is touched",
   "server/resources/js/remote/host/surfaceDialog.dom.test.tsx::turns what is typed into the unit of the field, by the language",
@@ -2450,6 +2564,31 @@ tests = [
   "crates/platform/tests/suite/uploads.rs::uploads_nobody_uses_stay_limited",
   "crates/platform/tests/suite/uploads.rs::a_refused_save_and_a_rolled_back_release_leave_the_upload",
   "crates/platform/tests/suite/uploads.rs::a_released_upload_is_gone_and_a_kept_one_stays",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.files.new-end"
+area = "plugins"
+title = "An app saves only the end of a file that changed, the start stays as it is"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/drive_ends.rs::a_file_keeps_its_start_and_gets_a_new_end",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_leaves_the_same_file_as_saving_it_whole",
+  "crates/platform/tests/suite/drive_ends.rs::another_version_or_more_than_the_file_holds_is_refused",
+  "crates/platform/tests/suite/drive_ends.rs::a_new_end_needs_the_right_to_read_and_to_change",
+  "crates/platform/tests/suite/drive_ends.rs::the_whole_new_file_counts_against_the_quota",
+  "crates/platform/tests/suite/drive_ends.rs::the_trail_and_the_search_hear_of_a_new_end",
+  "crates/platform/tests/suite/drive_limits.rs::ten_gigabytes_an_hour_are_counted_for_a_person_over_all_servers",
+  "crates/platform/tests/suite/drive_limits.rs::what_was_written_an_hour_ago_counts_no_more",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_that_fails_is_not_counted",
+  "crates/platform/tests/suite/drive_limits.rs::a_person_has_one_large_file_put_together_at_a_time",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_of_a_server_that_died_holds_nobody_up_for_long",
+  "crates/core/tests/it/grown_blobs.rs::a_start_and_an_end_become_one_content_on_disk_and_in_remote_storage",
+  "crates/core/tests/it/grown_blobs.rs::a_start_longer_than_its_content_never_becomes_a_file",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

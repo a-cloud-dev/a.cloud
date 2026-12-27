@@ -2,19 +2,23 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { createPortal } from 'react-dom'
 import { isInFront } from '@/ui/dom/frameReach'
 import { frame as nextFrame } from '@/ui/timers'
+import { EmojiPicker, prepareEmoji } from '@/ui/EmojiPicker'
 import { Menu } from '@/ui/Menu'
 import { readyView } from '@/ui/readyView'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
-import type { DialogAsked, MenuAsked } from '../surface/protocol.ts'
+import type { DialogAsked, EmojiAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
 import { fieldsTwice } from './askedTabs.ts'
+import { fieldsAstray } from './askedWhen.ts'
+import { useGrant } from './surfaceGrant.ts'
+import { UNASKED } from './surfaceReach.ts'
 
-export type Ask = (asked: MenuAsked | DialogAsked, reach: { clickArrived: () => Promise<void> }) => Promise<unknown>
+export type Ask = (asked: MenuAsked | EmojiAsked | DialogAsked, reach: { clickArrived: () => Promise<boolean> }) => Promise<unknown>
 
 const Dialog = readyView(() => import('./surfaceDialog.tsx').then((module) => module.SurfaceDialog))
 
 type Box = { left: number; top: number; width: number; height: number; ceiling: number }
-type Shown = { turn: number; asked: DialogAsked } | { turn: number; asked: MenuAsked; box: Box }
+type Shown = { turn: number; asked: DialogAsked } | { turn: number; asked: MenuAsked | EmojiAsked; box: Box }
 
 const isIcon = (name: string | undefined): name is keyof typeof PLUGIN_ICON_GLYPHS => name !== undefined && Object.hasOwn(PLUGIN_ICON_GLYPHS, name)
 
@@ -46,15 +50,37 @@ function useCloseOnMoving(open: boolean, close: () => void) {
   }, [open])
 }
 
+function useCloseOnFrame(open: boolean, frame: RefObject<HTMLIFrameElement | null>, close: () => void) {
+  const closing = useRef(close)
+  useEffect(() => void (closing.current = close))
+  useEffect(() => {
+    if (!open) return
+    let stop: (() => void) | undefined
+    const left = () => {
+      stop?.()
+      stop = nextFrame(() => {
+        if (frame.current && document.activeElement === frame.current) closing.current()
+      })
+    }
+    window.addEventListener('blur', left)
+    return () => {
+      stop?.()
+      window.removeEventListener('blur', left)
+    }
+  }, [open, frame])
+}
+
 const FIRST_ITEM = '[data-slot="menu"] [role^="menuitem"]:not([data-disabled])'
 
 function useStartAtFirst(wanted: boolean) {
   useEffect(() => (wanted ? nextFrame(() => document.querySelector<HTMLElement>(FIRST_ITEM)?.focus()) : undefined), [wanted])
 }
 
-type AnchoredProps = { asked: MenuAsked; box: Box; answer: (value: string | null) => void }
+type AnchoredProps<Asked> = { asked: Asked; box: Box; answer: (value: string | null) => void }
 
-function AnchoredMenu({ asked, box: { ceiling, ...place }, answer }: AnchoredProps) {
+const placed = (style: Omit<Box, 'ceiling'>) => <span aria-hidden className="pointer-events-none fixed" style={style} />
+
+function AnchoredMenu({ asked, box: { ceiling, ...place }, answer }: AnchoredProps<MenuAsked>) {
   useStartAtFirst(asked.keyboard)
   const items = asked.entries.map((entry) => ({ ...entry, icon: isIcon(entry.icon) ? entry.icon : undefined }))
   return createPortal(
@@ -64,17 +90,22 @@ function AnchoredMenu({ asked, box: { ceiling, ...place }, answer }: AnchoredPro
       restoreFocus={false}
       keepBelow={ceiling}
       onOpenChange={(open) => (open ? undefined : answer(null))}
-      trigger={<span aria-hidden className="pointer-events-none fixed" style={place} />}
+      trigger={placed(place)}
       entries={menuEntries({ items }, (item) => answer(item.id))}
     />,
     document.body,
   )
 }
 
-export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string): { ask: Ask; shown: ReactNode } {
+function AnchoredEmoji({ box: { left, top, width, height }, answer }: Omit<AnchoredProps<EmojiAsked>, 'asked'>) {
+  return createPortal(<EmojiPicker open restoreFocus={false} trigger={placed({ left, top, width, height })} onOpenChange={(open) => (open ? undefined : answer(null))} onChoose={answer} />, document.body)
+}
+
+export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string): { ask: Ask; allow: () => void; shown: ReactNode } {
   const [shown, setShown] = useState<Shown | null>(null)
   const pending = useRef<((value: unknown) => void) | null>(null)
   const turn = useRef(0)
+  const grant = useGrant()
 
   const take = () => {
     const resolve = pending.current
@@ -87,20 +118,27 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     if (!resolve) return
     nextFrame(() => {
       frame.current?.focus()
+      if (value !== null) grant.give()
       resolve(value)
     })
   }
 
+  const isClicked = (reach: Parameters<Ask>[1]) => (pending.current ? navigator.userActivation?.isActive === true : reach.clickArrived())
+
   const ask: Ask = async (asked, reach) => {
+    const isGranted = grant.take()
     const element = frame.current
     if (!element || !isInFront(element)) return null
     const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
     if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
-    if (!pending.current) await reach.clickArrived()
+    const astray = asked.t === 'dialog' ? fieldsAstray(asked) : []
+    if (astray.length > 0) throw new Error(`no field of this dialog decides when ${astray.join(', ')} is shown`)
+    if (!isGranted && !(asked.clicked && (await isClicked(reach)))) throw new Error(UNASKED)
     if (asked.t === 'dialog') await Dialog.prepare()
+    if (asked.t === 'emoji') await prepareEmoji()
     take()?.(null)
     turn.current += 1
-    const next: Shown = asked.t === 'menu' ? { turn: turn.current, asked, box: boxOf(element, asked.anchor) } : { turn: turn.current, asked }
+    const next: Shown = asked.t === 'dialog' ? { turn: turn.current, asked } : { turn: turn.current, asked, box: boxOf(element, asked.anchor) }
     return new Promise((resolve) => {
       pending.current = resolve
       setShown(next)
@@ -108,9 +146,13 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   }
 
   useCloseOnMoving(shown?.asked.t === 'menu', () => chosen(null))
+  useCloseOnFrame(shown?.asked.t === 'emoji', frame, () => chosen(null))
   useEffect(() => () => void (pending.current = null), [])
 
-  if (!shown) return { ask, shown: null }
-  const drawn = 'box' in shown ? <AnchoredMenu key={shown.turn} asked={shown.asked} box={shown.box} answer={chosen} /> : <Dialog.View key={shown.turn} asked={shown.asked} app={app} answer={chosen} />
-  return { ask, shown: drawn }
+  const asking = { ask, allow: grant.give, shown: null }
+  if (!shown) return asking
+  const { turn: key, asked } = shown
+  if (asked.t === 'dialog') return { ...asking, shown: <Dialog.View key={key} asked={asked} app={app} answer={chosen} /> }
+  if (!('box' in shown)) return asking
+  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} asked={asked} box={shown.box} answer={chosen} /> }
 }

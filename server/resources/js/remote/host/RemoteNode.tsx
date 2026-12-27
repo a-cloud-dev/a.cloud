@@ -9,6 +9,10 @@ import { RemoteDockWindow } from './dock.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { RemoteList } from './lists.tsx'
+import { RemoteBanner } from './covers.tsx'
+import { RemoteCrumbs } from './crumbs.tsx'
+import { RemoteTitleField, RemoteTree } from './documents.tsx'
+import { RemoteTable } from './tables.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
@@ -35,18 +39,12 @@ import { PartBoundary } from './PartBoundary.tsx'
 import {
   BoardPart,
   FileBarPart,
-  RemoteBanner,
   RemoteCommandPicker,
-  RemoteCrumbs,
   RemoteFileActions,
   RemoteFilePicker,
-  RemoteNameField,
   RemotePeopleField,
   RemoteSelectionBar,
   RemoteSurface,
-  RemoteTable,
-  RemoteTitleField,
-  RemoteTree,
   RibbonPart,
 } from './lateParts.ts'
 import { RemoteNotice } from './notice.tsx'
@@ -277,12 +275,13 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       )
     case 'PeopleField':
       return <RemotePeopleField session={session} node={node} />
-    case 'NameField':
-      return <RemoteNameField session={session} node={node} />
     case 'SelectionBar':
       return <RemoteSelectionBar session={session} node={node}>{children}</RemoteSelectionBar>
     case 'Surface':
       return <RemoteSurface session={session} node={node} />
+    case 'Access':
+    case 'Reactions':
+    case 'NameField':
     case 'FileField':
     case 'Image':
     case 'FileLink':

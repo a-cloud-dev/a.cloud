@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { PendingVisit } from '@inertiajs/core'
 import { beforeUnload } from '../../ui/dom/beforeUnload'
+import { tellStayed } from '../../ui/dom/stayed'
 import { askBeforeBack } from '../../ui/hooks/useBackCloses'
 
 type Holds = { visit: (visit: PendingVisit) => boolean; closing: () => boolean; back: (url: URL) => boolean }
@@ -33,5 +34,9 @@ export function useLeaving(holds: Holds): { asked: boolean; stay: () => void; le
     allowedRef.current = false
     ask(null)
   }
-  return { asked: go !== null, stay: () => ask(null), leave }
+  const stay = () => {
+    ask(null)
+    tellStayed()
+  }
+  return { asked: go !== null, stay, leave }
 }

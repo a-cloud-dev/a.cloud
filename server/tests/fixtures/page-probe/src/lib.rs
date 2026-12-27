@@ -18,6 +18,12 @@ struct One {
     note: Note,
 }
 
+#[acloud::view]
+struct Pictured {
+    file: String,
+    version: String,
+}
+
 #[acloud::pages]
 mod screens {
     use acloud::Subject;
@@ -27,7 +33,7 @@ mod screens {
     use acloud::prelude::*;
     use acloud::sharing::Grantee;
 
-    use super::{NewNote, Note, Notes, One};
+    use super::{NewNote, Note, Notes, One, Pictured};
 
     #[get("/", read_only)]
     fn notes() -> Result<Answer> {
@@ -54,6 +60,11 @@ mod screens {
     #[get("/count", read_only)]
     fn count() -> Result<Answer> {
         data(&Note::query().allowed_to("view")?.all()?.len())
+    }
+
+    #[get("/pictured/{file}/{version}", read_only)]
+    fn pictured(file: String, version: String) -> Result<Answer> {
+        show(&Pictured { file, version })
     }
 
     #[get("/{id}", read_only)]

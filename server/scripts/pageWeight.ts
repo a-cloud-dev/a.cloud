@@ -21,7 +21,7 @@ const LANGUAGES = ['de', 'en']
 const LIMIT_KB = 300
 const OWN_LIMITS_KB: readonly (readonly [RegExp, number])[] = [
   [/^auth\//, 205],
-  [/^plugins\/View$/, 385],
+  [/^plugins\/View$/, 360],
 ]
 
 const source = (path: string): string => `resources/js/${path}`

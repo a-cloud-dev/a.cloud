@@ -9,7 +9,7 @@ use serde_json::json;
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_gallery::write_index;
-use crate::component_http::store_world::Shelf;
+use crate::component_http::store_world::{Shelf, confirming};
 use crate::component_http::world::{World, package};
 
 const PLUGIN: &str = "surface-probe";
@@ -19,6 +19,10 @@ const ENGINE: &[u8] = b"\0asm\x01\0\0\0";
 
 fn words() -> String {
     format!("[{}\"end\"]", "\"word\",".repeat(2000))
+}
+
+fn words_of(version: &str) -> String {
+    format!("[{}\"end\"]", format!("\"{version}\",").repeat(2000))
 }
 
 fn built(version: &str) -> Vec<u8> {
@@ -38,6 +42,7 @@ fn built(version: &str) -> Vec<u8> {
             ),
             ("assets/engine/core.wasm", ENGINE),
             ("assets/engine/words.json", words.as_bytes()),
+            ("assets/engine/edition.json", words_of(version).as_bytes()),
         ],
     )
 }
@@ -268,6 +273,38 @@ async fn large_files_are_compressed(world: &World, base: &str) {
     let plain = world.app.get(format!("{base}/engine/words.json")).await;
     assert!(plain.headers().get("content-encoding").is_none());
     assert_eq!(plain.text(), words());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_whose_compressed_file_cannot_be_kept_changes_nothing() {
+    let (world, shelf, first) = installed().await;
+    let smaller = acloud_apps::brotli_of(words_of("0.2.0").as_bytes()).expect("compressed");
+    let hash = blake3::hash(&smaller).to_hex().to_string();
+    let folder = world.database.blob_directory();
+    let place = folder.join(&hash[..2]).join(&hash[2..4]).join(&hash);
+    std::fs::create_dir_all(place.join("in the way")).expect("something in the way");
+    shelf.publish_packages(&[(format!("{PLUGIN}-0.2.0.acpkg"), built("0.2.0"))]);
+    world.sync().await;
+    let (before, _) = world.traces().await;
+
+    let offer = world.offer(PLUGIN).await;
+    let (status, body) = world.take(PLUGIN, confirming(&offer)).await;
+
+    assert!(status >= 400, "{status} {body}");
+    assert_eq!(world.traces().await.0, before);
+    assert_eq!(seen(&world, &document_of(&first)).await, 200);
+    std::fs::remove_dir_all(&place).expect("the way is free");
+    let second = take(&world, &shelf, "0.2.0").await;
+    let words = format!("/plugin-surface/{PLUGIN}/{}/files/engine", second.assets);
+    for file in ["words.json", "edition.json"] {
+        let request = world
+            .app
+            .get(format!("{words}/{file}"))
+            .acting_as(&world.member);
+        let request = request.header("x-acloud-zone", "admin");
+        let small = request.header("accept-encoding", "br").await;
+        small.assert_ok().assert_header("content-encoding", "br");
+    }
 }
 
 const PROBE_PAGE: &str = r#"{"name":"Page probe","icon":"note","nav":[],"surfaces":{"first":{"script":"first.js"},"second":{"script":"second.js"}}}"#;

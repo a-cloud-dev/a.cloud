@@ -20,7 +20,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const PATIENCE = { timeout: 15_000 }
 const page = (text: string, ...more: WireNode[]): WireNode[] => [[1, 'Page', { title: 'Berths' }, [], [2, ...more.map(([id]) => id)]], [2, 'Text', {}, [], [text]], ...more]
-const picker: WireNode = [3, 'TitleField', { label: 'Name of the harbour', value: 'North' }, ['commit'], []]
+const picker: WireNode = [3, 'NameField', { label: 'Name of the harbour', initial: 'North' }, ['save', 'cancel'], []]
 
 test('a picture with a part that is on its way stands whole when it is there, and the pictures after it keep their order', async () => {
   let say: (message: GuestMessage) => void = () => undefined
