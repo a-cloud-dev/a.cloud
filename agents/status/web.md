@@ -1,6 +1,16 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 505b6d291 and SDK main 774eb4d. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Orders 23 and 24, main merged: **67c1847e4** (merge), **4def9edee** here, **8f737f5** on `sdk/kit-apps`, kit 0.123.0, level 119
+
+- They were finished when I read order 25, so they come before it. Picture `agents/status/tables-access.png`.
+- **Table:** `grow: 'small'` takes the room as `grow` does and needs 160 px instead of 256; the wide column keeps its 256. Links are underlined under the pointer and with the keyboard only. **This holds for every mark with `to`**, in rows and cards too, not only in cells: it is one place. A single mark that has no room ends in "…" now, before it was cut in the middle of a letter.
+- **Round action:** its button had room below the end of a page, but the table scrolls by itself and stood above that room. The arrows of the pages now stay 72 px from the edge while the button is there. `List` and the end of a page were clear already; the test for them was never red.
+- **Access:** `autoFocus`, also when the part arrives after the dialog; `first`; the label stands over field and role in one line, in the share dialog of Files too.
+- **Not mended, seen by the way:** links in `Property` and three of the core ("About" twice, "Recent" on the start page) are underlined all the time although their class says only under the pointer. My answer if nobody replies: I leave them.
+- **Ran:** kit 377; web 2,008; `register`, `access` in three browsers 30 (final state), `surface-asking` 36 with them before that, `begin` in Chromium; `verify` 28 of 28. Six of the ten new cases were red on the old code. `plugins/View` 355.6 of 360, `files/Folder` 297.3 of 300. The merge commit alone fails `verify` (`session.ts` 303 lines), the next one mends it. **Did not run:** real server, Rust tests (main brought Rust), the other suites, a real phone.
+- **Next:** 25 with 26, then 7, 6, 11 to 14, 17.
 
 ## Order 21 and the titles of tiles: **039526424** here, **1112041** on `sdk/kit-apps`, kit 0.122.0, level 118
 
