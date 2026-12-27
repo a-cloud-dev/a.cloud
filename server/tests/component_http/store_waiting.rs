@@ -7,6 +7,7 @@ use acloud_runtime::{ReadyApps, Waits};
 use serde_json::Value;
 
 use crate::component_http::world::{TAIL, World};
+use crate::helpers;
 
 const WAITS: Waits = Waits {
     attempt: Duration::from_secs(5),
@@ -15,8 +16,7 @@ const WAITS: Waits = Waits {
 };
 const SOON: Duration = Duration::from_secs(90);
 
-fn hanging_while(busy: &Path, folder: &Path) -> ReadyApps {
-    let real = acloud_runtime::compiler_program().expect("the compiler");
+fn hanging_while(real: &Path, busy: &Path, folder: &Path) -> ReadyApps {
     let program = folder.join("compiler");
     let script = format!(
         "#!/bin/sh\nif [ -e {} ]; then exec sleep 600; fi\nexec {}\n",
@@ -38,11 +38,12 @@ async fn state_of_tail(world: &World) -> Value {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself() {
+    let compiler = helpers::compiler();
     let (world, _) = World::serving().await;
     let folder = tempfile::tempdir().expect("a folder");
     let busy = folder.path().join("busy");
     fs::write(&busy, "").expect("a file");
-    let ready = hanging_while(&busy, folder.path());
+    let ready = hanging_while(&compiler, &busy, folder.path());
     let app = world
         .database
         .builder(&[])

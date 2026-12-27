@@ -41,6 +41,10 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
 
+## Helper programs
+
+Two tests of the server suite start `acloud-compile` and `acloud-render`. `cargo test --workspace`, as in the step `test`, builds both before the first test. `cargo test -p acloud` does not: a test that misses its helper fails at once and names the command that builds it. On macOS `acloud-render` refuses to work unless the tests run with `ACLOUD_ALLOW_UNCONFINED=1`; the test says so too.
+
 ## Browser suite
 
 The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
