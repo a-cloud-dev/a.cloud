@@ -53,6 +53,7 @@ pub async fn store(
     let limit = room(&mut *cloud.base.connection().await?, &ctx, upload.parent_id).await?;
     let stored = cloud
         .blobs
+        .sent_by(user_id)
         .store(client_body(body.into_data_stream()), limit, ())
         .await;
     let blob = match stored {

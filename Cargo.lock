@@ -30,6 +30,7 @@ dependencies = [
  "acloud-render",
  "acloud-rights",
  "acloud-runtime",
+ "acloud-s3",
  "acloud-search",
  "acloud-store",
  "anyhow",
@@ -153,7 +154,6 @@ dependencies = [
  "futures-util",
  "hex",
  "rand 0.9.5",
- "rustix",
  "serde",
  "serde_json",
  "sqlx",
@@ -204,6 +204,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "mime_guess",
+ "rustix",
  "sqlx",
  "tempfile",
  "tokio",
@@ -465,6 +466,31 @@ dependencies = [
  "wat",
  "wit-component",
  "wit-parser",
+]
+
+[[package]]
+name = "acloud-s3"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-files",
+ "acloud-s3",
+ "anyhow",
+ "axum",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "hex",
+ "hmac 0.12.1",
+ "jiff 1.1.1",
+ "percent-encoding",
+ "reqwest",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
 ]
 
 [[package]]

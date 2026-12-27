@@ -1,0 +1,36 @@
+[package]
+name = "acloud-s3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-base.workspace = true
+acloud-files.workspace = true
+axum = { workspace = true, optional = true }
+blake3 = { workspace = true, optional = true }
+futures-util.workspace = true
+hex = "0.4"
+hmac = "0.12"
+jiff = { version = "1.1", default-features = false, features = ["std"] }
+percent-encoding.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+sha2 = "0.10"
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url = "2"
+
+[features]
+testing = ["dep:axum", "dep:blake3"]
+
+[dev-dependencies]
+acloud-s3 = { path = ".", features = ["testing"] }
+anyhow = "1"
+bytes.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

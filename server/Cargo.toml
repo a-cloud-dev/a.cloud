@@ -35,6 +35,7 @@ acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-outbound.workspace = true
 acloud-rights.workspace = true
+acloud-s3.workspace = true
 acloud-runtime.workspace = true
 acloud-store.workspace = true
 arc-swap = "1"
@@ -63,7 +64,6 @@ rand.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
-hmac = "0.12"
 subtle = "2"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process"] }
@@ -80,6 +80,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 
 [dev-dependencies]
 acloud = { path = ".", features = ["testing"] }
+hmac = "0.12"
 image.workspace = true
 acloud-platform = { path = "../crates/platform", features = ["testing"] }
 rmcp = { version = "3.15", default-features = false, features = ["server", "client", "transport-streamable-http-client-reqwest", "reqwest"] }
@@ -89,6 +90,7 @@ tempfile.workspace = true
 p256 = { version = "0.14", features = ["pkcs8", "std", "getrandom"] }
 acloud-core = { workspace = true, features = ["testing"] }
 acloud-files = { workspace = true, features = ["testing"] }
+acloud-s3 = { workspace = true, features = ["testing"] }
 acloud-extract.workspace = true
 tower.workspace = true
 http-body-util.workspace = true

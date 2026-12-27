@@ -10,6 +10,7 @@ use acloud_nextcloud::Previews;
 use acloud_plugins::RegistryClient;
 use acloud_render::Thumbnails;
 use acloud_runtime::ReadyApps;
+use acloud_s3::{S3BlobStore, S3Limits};
 use acloud_search::embeddings;
 use laravel::config::database::Source;
 use laravel::config::mail::{Mail, MailerConfig};
@@ -20,7 +21,6 @@ use super::Accounts;
 use super::client_previews::ClientPreviews;
 use super::extract::Documents;
 use super::relay::ThroughRelay;
-use super::s3::{S3BlobStore, S3Limits};
 
 use crate::config::{CloudConfig, ClusterConfig};
 use crate::identity::ssrf::NetworkPolicy;
@@ -128,6 +128,8 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         Some(s3) => Some(Remote {
             store: Arc::new(S3BlobStore::new(s3, S3Limits::default())?),
             copy_bytes: cluster.s3_copy_bytes,
+            part_bytes: cluster.s3_part_bytes,
+            parts_at_once: cluster.s3_parts_at_once,
         }),
         None => None,
     };

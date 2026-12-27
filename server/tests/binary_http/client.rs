@@ -47,6 +47,7 @@ pub struct Reply {
     pub head: String,
     pub cookies: Vec<String>,
     pub body: String,
+    pub bytes: Vec<u8>,
 }
 
 impl Reply {
@@ -81,6 +82,7 @@ impl Reply {
             head,
             cookies,
             body: String::from_utf8_lossy(&body).into_owned(),
+            bytes: body,
         }
     }
 }

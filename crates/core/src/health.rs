@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+pub use acloud_files::disk_space;
 use acloud_search::{Backlog, backlog};
 
 use crate::Cloud;
@@ -154,15 +155,6 @@ fn space_status(free: u64, total: u64) -> Status {
     } else {
         Status::Ok
     }
-}
-
-pub fn disk_space(directory: &Path) -> std::io::Result<(u64, u64)> {
-    let stat = rustix::fs::statvfs(directory)?;
-    let unit = stat.f_frsize;
-    Ok((
-        stat.f_bavail.saturating_mul(unit),
-        stat.f_blocks.saturating_mul(unit),
-    ))
 }
 
 fn probe_directory(directory: &Path) -> std::io::Result<(u64, u64)> {

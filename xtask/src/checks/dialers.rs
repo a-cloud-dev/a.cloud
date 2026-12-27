@@ -5,14 +5,10 @@ use crate::report::Findings;
 use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const GUARD: &str = "crates/outbound/";
-const MAY_DIAL: [(&str, &str); 9] = [
+const MAY_DIAL: [(&str, &str); 8] = [
     (
         "server/src/identity/ssrf.rs",
         "puts the guard around the framework's HTTP client",
-    ),
-    (
-        "server/src/services/s3.rs",
-        "the bucket the operator configured",
     ),
     ("crates/s3/", "the bucket the operator configured"),
     (

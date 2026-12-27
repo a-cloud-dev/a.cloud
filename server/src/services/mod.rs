@@ -10,7 +10,6 @@ pub mod extract;
 pub mod opening;
 mod preview_painter;
 mod relay;
-pub mod s3;
 pub(crate) mod store;
 
 pub use accounts::Accounts;

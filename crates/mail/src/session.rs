@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_outbound::Policy;
+use acloud_outbound::{Policy, Refused};
 use mail_send::smtp::message::Parameters;
 use mail_send::{Credentials, SmtpClient};
 use rustls::RootCertStore;
@@ -65,7 +65,12 @@ async fn dialled(policy: &Policy, host: &str, port: u16) -> Result<TcpStream, Re
     policy
         .connect(host, port, CONNECT)
         .await
-        .map_err(|refused| Reply::Later(format!("{host} cannot be reached: {refused}")))
+        .map_err(|refused| {
+            Reply::Later(match refused {
+                Refused::Unanswered => format!("{host} did not answer"),
+                other => format!("{host} cannot be reached: {other}"),
+            })
+        })
 }
 
 impl Session<'_> {

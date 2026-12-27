@@ -2,6 +2,7 @@ pub mod archive;
 pub mod blobs;
 pub mod chosen;
 pub mod delivery;
+mod disk;
 mod entry;
 mod held;
 pub mod history;
@@ -25,6 +26,8 @@ mod trash;
 pub mod uploads;
 pub mod versions;
 mod write;
+
+pub use disk::disk_space;
 
 pub use entry::{Crumb, Entry, Node, Permissions, Person};
 pub use limits::no_room;
