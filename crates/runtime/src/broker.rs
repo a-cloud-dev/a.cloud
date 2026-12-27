@@ -77,6 +77,10 @@ fn bind(
     {
         return Ok(());
     }
+    if kind == InterfaceKind::Platform && platform::link_block(linker, core, import.clone(), func)?
+    {
+        return Ok(());
+    }
     let core = core.clone();
     let function = import.function.clone();
     linker.func_new_async(&function, move |store, declared, params, results| {

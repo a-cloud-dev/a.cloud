@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use wash_runtime::engine::{ctx::SharedCtx, guest_memory::GuestMemoryBudget};
-use wasmtime::{Store, Trap, component::Val};
+use wasmtime::{Store, Trap};
 use wasmtime_wasi::WasiCtxBuilder;
 
 use crate::{
     error::{Error, Limit, Resource, Result},
     frame::Frame,
+    handled::{Answered, Arguments},
     limits::Limits,
     memory::{self, MemoryRefusal},
     payload::{Entry, Payload},
@@ -30,14 +31,14 @@ impl Core {
         self: &Arc<Self>,
         frame: Frame,
         target: Target<'_>,
-        args: &[Val],
+        args: Arguments<'_>,
         fuel: u64,
         naming: Option<Naming>,
-    ) -> (Result<Vec<Val>>, Option<Lent>, u64) {
+    ) -> (Result<Answered>, Option<Lent>, u64) {
         let session = frame.session.clone();
         let (outcome, remaining) = self.run_guest(frame, target, args, fuel).await;
         let results = outcome.as_ref().ok();
-        let name = results.and_then(|results| naming.and_then(|naming| naming(results)));
+        let name = results.and_then(|found| naming.and_then(|naming| naming(&found.results)));
         let lent = match name {
             Some(name) => platform::lend(&session, name).await,
             None => None,

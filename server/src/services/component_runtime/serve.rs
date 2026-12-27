@@ -33,10 +33,17 @@ fn case(name: &str, value: Val) -> Val {
     Val::Variant(name.to_owned(), Some(Box::new(value)))
 }
 
+fn carried(body: &mut Content) -> Option<Vec<u8>> {
+    match body {
+        Content::Bytes(bytes) => Some(std::mem::take(bytes)),
+        Content::Text(_) | Content::Blob(_) => None,
+    }
+}
+
 fn content(body: Content) -> Val {
     match body {
         Content::Text(text) => case("text", Val::String(text)),
-        Content::Bytes(bytes) => case("bytes", Val::List(bytes.into_iter().map(Val::U8).collect())),
+        Content::Bytes(_) => case("bytes", Val::List(Vec::new())),
         Content::Blob(blob) => case(
             "blob",
             record([
@@ -60,7 +67,7 @@ fn request_value(request: ServedRequest) -> Val {
     ])
 }
 
-fn reply(results: Vec<Val>) -> Option<ServedReply> {
+fn reply(results: Vec<Val>, block: Option<Vec<u8>>) -> Option<ServedReply> {
     let [Val::Record(fields)] = <[Val; 1]>::try_from(results).ok()? else {
         return None;
     };
@@ -75,7 +82,7 @@ fn reply(results: Vec<Val>) -> Option<ServedReply> {
     Some(ServedReply {
         status,
         headers: headers.into_iter().map(header).collect::<Option<_>>()?,
-        body: answer(body)?,
+        body: answer(body, block)?,
     })
 }
 
@@ -84,7 +91,7 @@ impl Flight {
         &self,
         plugin: &str,
         caller: Caller,
-        request: ServedRequest,
+        mut request: ServedRequest,
     ) -> Result<ServedReply, RuntimeFailure> {
         let lease = self.lease().await?;
         let endpoint = Endpoint {
@@ -99,14 +106,15 @@ impl Flight {
             Content::Blob(blob) => vec![blob.id.clone()],
             Content::Text(_) | Content::Bytes(_) => Vec::new(),
         };
+        let block = carried(&mut request.body);
         let args = vec![request_value(request)];
         let cancel = CancellationToken::new();
         let sent = (args, files, Some(named as Naming));
         let called = self
             .engine()
-            .call(&lease, plugin, endpoint, caller, sent, cancel)
+            .call_carrying(&lease, plugin, endpoint, caller, (sent, block), cancel)
             .await?;
-        let mut answered = reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        let mut answered = reply(called.results, called.block).ok_or(RuntimeFailure::Malformed)?;
         answered.body = answered.body.lent(called.lent);
         Ok(answered)
     }

@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use crate::blobs::wire::OpenBlobs;
 use crate::fault;
 
-pub(crate) use wire::{Shown, Wire, calls, is_reading_word};
+pub(crate) use wire::{Rest, Shown, Wire, calls, is_reading_word};
 
 pub(crate) struct About {
     pub(crate) name: &'static str,
@@ -18,7 +18,7 @@ pub(crate) struct About {
 }
 
 pub(crate) trait Call: Sized + Send {
-    fn read(function: &str, args: &[Val]) -> Result<Self, Fault>;
+    fn read(function: &str, rest: Rest<'_>) -> Result<Self, Fault>;
 
     fn is_reading(&self) -> bool;
 
@@ -35,6 +35,7 @@ pub(crate) struct Turn<'a> {
     pub(crate) transaction: &'a mut PlatformTransaction,
     pub(crate) blobs: &'a mut OpenBlobs,
     pub(crate) requests: &'a mut u32,
+    pub(crate) answered: &'a mut Option<Vec<u8>>,
 }
 
 #[async_trait]
@@ -54,7 +55,7 @@ pub(crate) trait Routed: Send + Sync {
         turn: &mut Turn<'_>,
         is_read_only: bool,
         function: &str,
-        args: &[Val],
+        rest: Rest<'_>,
     ) -> Result<Option<Val>, Fault>;
 }
 
@@ -69,9 +70,9 @@ impl<C: Capability> Routed for C {
         turn: &mut Turn<'_>,
         is_read_only: bool,
         function: &str,
-        args: &[Val],
+        rest: Rest<'_>,
     ) -> Result<Option<Val>, Fault> {
-        let call = <C::Call as Call>::read(function, args)?;
+        let call = <C::Call as Call>::read(function, rest)?;
         if is_read_only && !call.is_reading() {
             return Err(Fault::new(FaultKind::Denied, ""));
         }
