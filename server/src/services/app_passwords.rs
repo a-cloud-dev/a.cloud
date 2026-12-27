@@ -3,16 +3,16 @@ use std::collections::BTreeSet;
 use acloud_api::{AppPasswordTarget, AppTokenView};
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::Error;
+use acloud_catalog::name_of;
 use acloud_core::Cloud;
 use acloud_core::tokens::AppToken;
 
-use crate::services::store::events::name_of;
 use crate::support::views;
 
 async fn target(cloud: &Cloud, id: &str, language: &str) -> Result<AppPasswordTarget, Error> {
     Ok(AppPasswordTarget {
         id: id.to_owned(),
-        name: name_of(cloud, id, language).await?,
+        name: name_of(&mut *cloud.connection().await?, id, language).await?,
     })
 }
 

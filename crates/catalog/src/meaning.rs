@@ -4,20 +4,20 @@ use acloud_plugins::listing::localized;
 use acloud_plugins::{ProvidesSection, unversioned};
 use serde_json::Value;
 
-pub(super) struct Meaning {
-    pub(super) title: String,
-    pub(super) hint: String,
-    pub(super) is_changing: bool,
-    pub(super) is_personal: bool,
+pub(crate) struct Meaning {
+    pub(crate) title: String,
+    pub(crate) hint: String,
+    pub(crate) is_changing: bool,
+    pub(crate) is_personal: bool,
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Partner<'a> {
+pub(crate) enum Partner<'a> {
     Provider(&'a str),
     Consumer(&'a str),
 }
 
-pub(super) fn provided(manifest: &Value, interface: &str) -> Option<ProvidesSection> {
+pub(crate) fn provided(manifest: &Value, interface: &str) -> Option<ProvidesSection> {
     let sections = manifest.get("provides")?.as_array()?;
     sections
         .iter()
@@ -25,7 +25,7 @@ pub(super) fn provided(manifest: &Value, interface: &str) -> Option<ProvidesSect
         .find(|section| section.interface == unversioned(interface))
 }
 
-pub(super) fn meaning(
+pub(crate) fn meaning(
     provided: Option<&ProvidesSection>,
     partner: Partner<'_>,
     language: &str,
@@ -70,7 +70,7 @@ fn undescribed(partner: Partner<'_>, is_german: bool) -> Meaning {
     }
 }
 
-pub(super) fn asks_for_more(
+pub(crate) fn asks_for_more(
     before: Option<&ProvidesSection>,
     now: Option<&ProvidesSection>,
 ) -> bool {

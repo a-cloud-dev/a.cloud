@@ -49,7 +49,7 @@ pub struct ComponentCandidate {
     pub exports: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ComponentEdge {
     pub consumer: String,
     pub consumer_digest: String,

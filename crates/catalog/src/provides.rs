@@ -3,14 +3,14 @@ use std::collections::BTreeSet;
 use acloud_plugins::{PluginManifest, ProvidesSection, is_field_interface, unversioned};
 use acloud_runtime::{DescribedInterface, Description, InterfaceKind};
 
-use super::component_packages::{StagingError, refused};
+use super::admission::{PackageError, refused};
 
 const OWN_INTERFACES: &str = "plugin:";
 
-pub(super) fn require_described(
+pub(crate) fn require_described(
     shape: &Description,
     manifest: &PluginManifest,
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     for provided in &manifest.provides {
         require_same_functions(shape, provided)?;
     }
@@ -37,7 +37,7 @@ fn fields(found: &[DescribedInterface]) -> impl Iterator<Item = &DescribedInterf
 fn require_same_functions(
     shape: &Description,
     provided: &ProvidesSection,
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     let exported: BTreeSet<&str> = fields(&shape.exports)
         .filter(|export| unversioned(&export.name) == provided.interface)
         .flat_map(DescribedInterface::function_names)
@@ -63,7 +63,7 @@ fn require_same_functions(
     Ok(())
 }
 
-fn require_connected(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
+fn require_connected(shape: &Description, manifest: &PluginManifest) -> Result<(), PackageError> {
     let unconnected = manifest
         .subscriptions
         .iter()

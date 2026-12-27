@@ -32,7 +32,7 @@ pub(crate) fn mark_connections(refused: &Refusals, connected: &mut Connected) {
     }
 }
 
-pub(crate) fn listed(
+pub fn turned_off(
     standing: &Standing,
     plugin: &str,
     permissions: &[StorePermissionView],

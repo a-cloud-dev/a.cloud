@@ -2,13 +2,13 @@ use acloud_apps::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
 use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_rights::require::FREE_INTERFACES;
-use acloud_runtime::{Description, InterfaceKind};
+use acloud_runtime::{Description, HostInterfaces, InterfaceKind};
 use acloud_store::{Migration, Plan};
 
-use super::component_provides::require_described;
+use super::provides::require_described;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum StagingError {
+pub enum PackageError {
     #[error(transparent)]
     Package(#[from] PluginError),
     #[error(transparent)]
@@ -17,22 +17,23 @@ pub(crate) enum StagingError {
     Refused(String),
 }
 
-impl From<acloud_base::Error> for StagingError {
+impl From<acloud_base::Error> for PackageError {
     fn from(error: acloud_base::Error) -> Self {
         Self::Component(error.into())
     }
 }
 
 pub(crate) async fn interfaces(
+    host: &HostInterfaces,
     component: &[u8],
     manifest: &PluginManifest,
-) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
+) -> Result<(Vec<ComponentImport>, Vec<String>), PackageError> {
     let helper = acloud_runtime::compiler_program()
-        .map_err(|error| StagingError::Refused(error.to_string()))?;
+        .map_err(|error| PackageError::Refused(error.to_string()))?;
     let shape = acloud_runtime::describe(&helper, component)
         .await
-        .map_err(|error| StagingError::Refused(error.to_string()))?;
-    require_listed_platform_imports(&shape, manifest)?;
+        .map_err(|error| PackageError::Refused(error.to_string()))?;
+    require_listed_platform_imports(host, &shape, manifest)?;
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
     require_part(&shape, manifest)?;
@@ -41,22 +42,17 @@ pub(crate) async fn interfaces(
     Ok(declared(&shape, manifest))
 }
 
-fn is_offered(interface: &str) -> bool {
-    acloud_platform::WIT
-        .iter()
-        .any(|(name, _)| interface == format!("acloud:platform/{name}@1.0.0"))
-}
-
 fn require_listed_platform_imports(
+    host: &HostInterfaces,
     shape: &Description,
     manifest: &PluginManifest,
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     let platform = shape.imports.iter().filter(|import| {
         import.kind == InterfaceKind::Platform && import.function_names().next().is_some()
     });
     for import in platform {
         let listed = import.name.split('@').next().unwrap_or_default();
-        if !is_offered(&import.name) {
+        if !host.has(&import.name) {
             return Err(refused(
                 &import.name,
                 "this platform interface does not exist",
@@ -78,7 +74,7 @@ const TOOLS: &str = "acloud:platform/assistant-tools@";
 fn require_tools_export(
     shape: &Description,
     manifest: &PluginManifest,
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     let exported = shape.exports.iter().any(|e| e.name.starts_with(TOOLS));
     if manifest.tools.is_empty() || exported {
         return Ok(());
@@ -89,7 +85,7 @@ fn require_tools_export(
     ))
 }
 
-fn require_part(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
+fn require_part(shape: &Description, manifest: &PluginManifest) -> Result<(), PackageError> {
     let mut found = shape.exports.iter().chain(&shape.imports);
     let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
     if is_permanent || (manifest.connects.is_empty() && manifest.lookups.is_none()) {
@@ -101,7 +97,7 @@ fn require_part(shape: &Description, manifest: &PluginManifest) -> Result<(), St
     ))
 }
 
-fn require_ports(shape: &Description, manifest: &PluginManifest) -> Result<(), StagingError> {
+fn require_ports(shape: &Description, manifest: &PluginManifest) -> Result<(), PackageError> {
     let mut found = shape.exports.iter().chain(&shape.imports);
     let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
     let reason = match (
@@ -122,7 +118,7 @@ const SERVE: &str = "acloud:serve/handler@";
 fn require_serve_export(
     shape: &Description,
     manifest: &PluginManifest,
-) -> Result<(), StagingError> {
+) -> Result<(), PackageError> {
     let exported = shape.exports.iter().any(|e| e.name.starts_with(SERVE));
     let handles = manifest.serves.iter().any(|one| one.redirect.is_none());
     if !handles || exported {
@@ -134,8 +130,8 @@ fn require_serve_export(
     ))
 }
 
-pub(super) fn refused(interface: &str, reason: &str) -> StagingError {
-    StagingError::Refused(format!("{interface}: {reason}"))
+pub(crate) fn refused(interface: &str, reason: &str) -> PackageError {
+    PackageError::Refused(format!("{interface}: {reason}"))
 }
 
 const CHECKED_HANDLERS: [&str; 3] = [
@@ -186,7 +182,7 @@ fn declared(shape: &Description, manifest: &PluginManifest) -> (Vec<ComponentImp
 pub(crate) fn migrations(
     manifest: &PluginManifest,
     admitted: &ComponentAdmission,
-) -> Result<Vec<Migration>, StagingError> {
+) -> Result<Vec<Migration>, PackageError> {
     let migrations: Vec<Migration> = admitted
         .migrations()
         .iter()
@@ -202,10 +198,10 @@ pub(crate) fn migrations(
         .iter()
         .any(|scope| scope == "acloud:platform/sql");
     if !migrations.is_empty() && !listed {
-        return Err(StagingError::Refused(
+        return Err(PackageError::Refused(
             "migrations need acloud:platform/sql in the manifest".to_owned(),
         ));
     }
-    Plan::new(&migrations, None).map_err(|error| StagingError::Refused(error.to_string()))?;
+    Plan::new(&migrations, None).map_err(|error| PackageError::Refused(error.to_string()))?;
     Ok(migrations)
 }

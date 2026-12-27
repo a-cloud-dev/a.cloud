@@ -15,6 +15,7 @@ acloud-api = { path = "crates/api" }
 acloud-apps = { path = "crates/apps" }
 acloud-base = { path = "crates/base" }
 acloud-people = { path = "crates/people" }
+acloud-catalog = { path = "crates/catalog" }
 acloud-core = { path = "crates/core" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }

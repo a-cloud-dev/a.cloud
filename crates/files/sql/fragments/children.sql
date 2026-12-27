@@ -1,4 +1,4 @@
-direct AS (
+direct AS MATERIALIZED (
     SELECT m.node_id, share_bits($1, m.node_id, $2) AS bits
     FROM (SELECT DISTINCT node_id FROM my) m
 )

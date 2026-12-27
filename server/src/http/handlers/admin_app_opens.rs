@@ -2,13 +2,13 @@ use std::collections::BTreeSet;
 
 use acloud_api::AdminOpenerView;
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
+use acloud_catalog::manifest_of;
 use acloud_core::Cloud;
 use acloud_platform::{DefaultFor, FileOpeners};
 use laravel::prelude::*;
 
 use crate::http::handlers::plugin_choices::refused;
 use crate::http::{Failure, Result};
-use crate::services::store::catalog;
 use crate::support::Account;
 
 #[laravel::input]
@@ -21,7 +21,7 @@ pub struct DefaultForAllInput {
 }
 
 fn extensions(record: &InstalledPlugin) -> BTreeSet<String> {
-    catalog::manifest_of(record)
+    manifest_of(record)
         .map(|manifest| {
             manifest
                 .opens

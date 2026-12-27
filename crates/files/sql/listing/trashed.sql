@@ -1,3 +1,10 @@
+WITH team AS MATERIALIZED (
+    SELECT tf.account_id, share_bits($1, tf.node_id, $2) AS bits
+    FROM team_folders tf
+    WHERE tf.deleted_at IS NULL
+      AND tf.account_id <> $1
+      AND EXISTS (SELECT 1 FROM nodes t WHERE t.owner_id = tf.account_id AND t.trashed_at IS NOT NULL)
+)
 SELECT
     {{entry_many}},
     31 AS permissions,
@@ -10,12 +17,11 @@ UNION ALL
 
 SELECT
     {{entry_many}},
-    b.bits AS permissions,
+    team.bits AS permissions,
     FALSE AS is_mount
-FROM team_folders tf
-JOIN nodes n ON n.owner_id = tf.account_id AND n.trashed_at IS NOT NULL
+FROM team
+JOIN nodes n ON n.owner_id = team.account_id AND n.trashed_at IS NOT NULL
 JOIN users o ON o.id = n.owner_id
-CROSS JOIN LATERAL (SELECT share_bits($1, tf.node_id, $2) AS bits) b
-WHERE tf.deleted_at IS NULL AND b.bits & 8 = 8 AND tf.account_id <> $1
+WHERE team.bits & 8 = 8
 
 ORDER BY trashed_at DESC, id DESC

@@ -44,6 +44,7 @@ mod other_history;
 mod paging;
 mod pipeline_fairness;
 mod places;
+mod plans;
 mod rights;
 mod second_factor;
 mod second_factor_cache;

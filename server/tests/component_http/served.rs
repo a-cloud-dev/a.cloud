@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_plugins::sha256_hex;
+use acloud_core::iam::By;
 use app::support::Account;
 use axum::Router;
 use axum::body::Body;
@@ -12,17 +12,16 @@ use tower::ServiceExt;
 use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
-use acloud_core::iam::By;
-
-const TEST: By<'static> = By::System("test");
 
 mod alone;
+mod bodies;
 mod busy;
 mod leaving;
 mod own_password;
 mod second;
 mod unheard;
 
+const TEST: By<'static> = By::System("test");
 const PLUGIN: &str = "served";
 const SYNC: &str = "/remote.php/dav/served";
 const OWN: &str = "/served";
@@ -44,7 +43,7 @@ fn sections(paths: &[&str]) -> String {
         })
         .collect();
     format!(
-        "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n{serves}\
+        "[capabilities]\nscopes = [\"acloud:platform/identity\", \"acloud:platform/blobs\"]\n{serves}\
          [dav]\ncompliance = [\"served-sync\"]\n\
          [[dav.principal]]\nnamespace = \"urn:example:served\"\nname = \"home-set\"\n\
          href = [\"{SYNC}/{{user}}/\"]\n\
@@ -99,7 +98,9 @@ async fn doors_of(world: World) -> Doors {
     let digest = world
         .install_asking(PLUGIN, "1.0.0", Fixture::Served, &sections(&paths))
         .await;
-    grant(&world, &digest, "acloud:platform/identity", None).await;
+    for scope in ["acloud:platform/identity", "acloud:platform/blobs"] {
+        grant(&world, &digest, scope, None).await;
+    }
     for path in [SYNC, OWN, FIND] {
         grant(&world, &digest, "serve", Some(path)).await;
     }
@@ -277,28 +278,6 @@ async fn a_path_is_read_once_and_a_destination_stays_at_home() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn large_bodies_cross_in_both_directions() {
-    let doors = doors().await;
-    let basic = [("authorization", doors.basic.as_str())];
-
-    let answered = doors.ask("REPORT", &format!("{SYNC}/large"), &[]).await;
-    assert_eq!(
-        (answered.status, answered.body.len()),
-        (207, 3 * 1024 * 1024)
-    );
-
-    for (body, seen) in [
-        (vec![b'a'; 2 * 1024 * 1024], "text 2097152 "),
-        (vec![b'a'; 6 * 1024 * 1024], "blob 6291456"),
-        (vec![0xff; 100], "bytes 100"),
-        (vec![0xff; 1024 * 1024], "blob 1048576"),
-    ] {
-        let answered = doors.send("PUT", &format!("{SYNC}/a"), &basic, body).await;
-        assert!(answered.body.contains(seen), "{seen}: {}", answered.status);
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn discovery_names_what_apps_declare() {
     let doors = doors().await;
     let cloud = doors.world.app.resolve::<Cloud>().await;
@@ -380,7 +359,7 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_path_has_one_app_and_the_core_keeps_its_own() {
     let doors = doors().await;
-    for (id, path, told) in [
+    let taken = [
         ("thief", SYNC.to_owned(), "already answers"),
         ("thief", format!("{SYNC}/deeper"), "already answers"),
         ("thief", "/remote.php/dav/files".to_owned(), "serves"),
@@ -388,13 +367,15 @@ async fn a_path_has_one_app_and_the_core_keeps_its_own() {
         ("build", "/build".to_owned(), "serves"),
         ("mcp", "/mcp".to_owned(), "serves"),
         ("thief", "/.well-known/webfinger".to_owned(), "serves"),
-    ] {
+    ];
+    for (number, (id, path, told)) in taken.into_iter().enumerate() {
+        let version = format!("1.0.{number}");
         let sections = format!(
-            "[capabilities]\nscopes = [\"acloud:platform/identity\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
+            "[capabilities]\nscopes = [\"acloud:platform/identity\", \"acloud:platform/blobs\"]\n[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n"
         );
-        let package = package(id, "1.0.0", Fixture::Served, &sections, &[]);
-        let (status, body) = doors.world.submit(id, "1.0.0", &package).await;
-        assert_ne!(status, 200, "{path} {}", sha256_hex(&package));
+        let package = package(id, &version, Fixture::Served, &sections, &[]);
+        let (status, body) = doors.world.submit(id, &version, &package).await;
+        assert_ne!(status, 200, "{path}");
         assert!(body.contains(told), "{path}: {body}");
     }
 }

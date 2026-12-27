@@ -10,7 +10,7 @@ use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Switch, Target};
 use crate::support::Account;
-use crate::support::by::Operator;
+use crate::support::by;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -94,7 +94,7 @@ pub(crate) async fn registry_trust(
     input: ValidRequest<RegistryTrustInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     let whom = Trust::Registry(&registry);
     acloud_apps::trust(&mut tx, whom, input.trusted, &operator.by(&cloud))
@@ -111,7 +111,7 @@ pub(crate) async fn desired_state(
     input: ValidRequest<DesiredInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     turn(&mut tx, &plugin, input.enabled, &operator.by(&cloud))
         .await
@@ -141,7 +141,7 @@ pub(crate) async fn subscription(
     input: ValidRequest<SubscriptionInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let subscription = ComponentSubscription {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -171,7 +171,7 @@ pub(crate) async fn approval(
     input: ValidRequest<ApprovalInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let edge = ComponentEdge {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -203,7 +203,7 @@ pub(crate) async fn grant(
     input: ValidRequest<GrantInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let grant = ComponentGrant {
         plugin: &input.plugin,
         capability: &input.capability,
@@ -233,7 +233,7 @@ pub(crate) async fn activate(
     input: ValidRequest<ActivateInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let switch = Switch {
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
@@ -249,7 +249,7 @@ pub(crate) async fn rollback(
     input: ValidRequest<RollbackInput>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    let operator = Operator::arrived(&account, &arrived);
+    let operator = by::operator(&account, &arrived);
     let switch = Switch {
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,

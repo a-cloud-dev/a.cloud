@@ -23,6 +23,7 @@ mod resolve;
 mod schema;
 mod served_table;
 mod serving;
+pub mod settings;
 mod staging_checks;
 mod subscriptions;
 mod switch;
@@ -37,7 +38,7 @@ pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
-pub use installed::{installed, installed_app};
+pub use installed::{installed, installed_app, shown_name, shown_name_in};
 pub use inventory::{
     ComponentGrantRecord, InstalledComponent, approved, component_interface_offers, granted,
     releases, trusted,

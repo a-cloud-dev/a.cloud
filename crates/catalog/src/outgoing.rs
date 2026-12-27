@@ -25,7 +25,7 @@ fn rights_of(section: &ConnectSection) -> Vec<OutgoingRight> {
     }
 }
 
-pub(crate) fn permissions(
+pub fn outgoing_permissions(
     connects: &BTreeMap<String, ConnectSection>,
     lookups: Option<&LookupsSection>,
 ) -> Vec<StorePermission> {
