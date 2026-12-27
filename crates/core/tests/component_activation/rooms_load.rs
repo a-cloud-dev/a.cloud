@@ -7,6 +7,7 @@ use acloud_core::capabilities::{HeldRoom, HeldStream};
 use acloud_core::identity::{NewLoginSession, SessionKey};
 use acloud_core::testing::plugin_fill::{analyze, fill_people};
 use acloud_files::Permissions;
+use acloud_rights::Rights;
 use acloud_rights::resources::Resources;
 use acloud_rights::zones::Origin;
 use serde_json::json;
@@ -171,7 +172,7 @@ async fn held(db: PgPool, count: i32) -> TestResult<(Resources, Vec<HeldStream>)
             rooms: vec![room],
         });
     }
-    Ok((Resources::new(db), streams))
+    Ok((Resources::new(Rights::new(db)), streams))
 }
 
 async fn statements(resources: &Resources, streams: &[HeldStream]) -> TestResult<u64> {

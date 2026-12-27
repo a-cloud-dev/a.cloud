@@ -1,6 +1,6 @@
 use crate::{ApprovedServer, Secret};
 use acloud_outbound::{Client, Refused};
-use acloud_rights::{Error as CapabilityError, require};
+use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
 use reqwest::{Method, Response, StatusCode, Url};
@@ -69,9 +69,10 @@ impl Gateway {
         if target.port != self.outbound.port {
             return Err(CapabilityError::Denied);
         }
-        let mut c = exchange.capabilities.connection().await?;
-        require::require_host(&mut c, exchange.invocation, &target.host).await?;
-        drop(c);
+        let rights = exchange.capabilities.rights();
+        rights
+            .require_host(exchange.invocation, &target.host)
+            .await?;
         Ok(Route {
             client: self.servers.public((&self.outbound, proof), seen)?,
             allowed: Allowed {

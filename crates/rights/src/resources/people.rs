@@ -1,7 +1,6 @@
 use super::Resources;
 use super::others::{Person, one_sees};
 use super::{check_reference, owned, unavailable};
-use crate::identity::asking;
 use crate::lens::PluginRules;
 use crate::{Call, Error, Result};
 
@@ -49,7 +48,7 @@ impl PeopleAsked<'_> {
 impl Resources {
     pub async fn people_of(&self, invocation: &Call, asked: PeopleAsked<'_>) -> Result<PeoplePage> {
         let after = asked.checked()?;
-        let user = asking(&mut *self.db.acquire().await?, invocation).await?;
+        let user = self.rights.asking(invocation).await?;
         let declared = self.declared(invocation, asked.kind).await?;
         if let Some(action) = asked.action {
             declared.require_known(action)?;
