@@ -7,7 +7,7 @@ pub use compose::{MailAddressee, MailAttachment, MailDraft};
 pub use send::{MailIdentity, SendRequest, Submitted};
 
 use crate::AppBlobs;
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 use sqlx::PgPool;
 
 #[derive(Clone)]

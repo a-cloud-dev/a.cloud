@@ -2,6 +2,7 @@ mod activation;
 mod backup;
 mod clock;
 mod concurrency;
+mod doors;
 mod earlier;
 mod grants;
 mod install;

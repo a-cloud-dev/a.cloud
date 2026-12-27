@@ -1,7 +1,7 @@
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::secret::unix_now;
-use acloud_core::capabilities::CapabilityError;
 use acloud_platform::HookRefusal;
+use acloud_rights::Error as CapabilityError;
 use axum::body::to_bytes;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};

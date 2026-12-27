@@ -1,4 +1,3 @@
-use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::filing::Put;
 use acloud_core::testing::history::versions;
 use acloud_core::testing::locks::lock as take_lock;
@@ -8,6 +7,7 @@ use acloud_files::blobs::BlobStream;
 use acloud_files::locks::NewLock;
 use acloud_files::shares::{Grantee, Terms};
 use acloud_platform::{CallBlobs, FileGrant, Giving, Keep};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use bytes::Bytes;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};

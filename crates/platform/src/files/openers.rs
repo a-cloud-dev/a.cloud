@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 
-use acloud_core::capabilities::{CapabilityResult, audit};
+use acloud_rights::{Result as CapabilityResult, audit};
 
 const OPENERS: &str = include_str!("../../sql/file_openers.sql");
 const DEFAULTS: &str = "SELECT extension, plugin_id, person_id IS NULL AS is_for_all

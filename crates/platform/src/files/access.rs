@@ -6,9 +6,11 @@ use crate::files::{node_of, refused};
 use acloud_base::{Ctx, Db};
 use acloud_core::capabilities::covering::files_open_from;
 use acloud_core::capabilities::covering::{Asked, Cover, covers, needed_to_write};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult, Invocation, Principal};
 use acloud_core::iam::Iam;
 use acloud_files::{Entry, Permissions, Which, find, readers};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+};
 
 pub(super) struct Access {
     pub(super) grantor: i64,

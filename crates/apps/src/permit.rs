@@ -1,9 +1,6 @@
 use acloud_base::Tx;
 use acloud_people::By;
-use acloud_rights::{
-    Connected, Grant, Refusal, connect, decide, disconnect, give, is_known_capability,
-    is_port_capability, reserve_port, take_back,
-};
+use acloud_rights::{Connected, Given, Grant, connect, disconnect, give, take_back};
 use sqlx::PgConnection;
 
 use super::check_scope;
@@ -11,7 +8,6 @@ use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ComponentEdge;
 
-const DECLARES: &str = include_str!("../sql/component_declares_capability.sql");
 const COUNT_APPROVAL: &str =
     "UPDATE plugin_component_scopes SET approval_serial = approval_serial + 1 WHERE scope = $1";
 
@@ -62,11 +58,7 @@ pub async fn permit(
     by.administering(c).await?;
     lock_scope(c, scope).await?;
     match change {
-        Change::Grant(grant, digest) => {
-            grant_on(c, scope, (&grant, digest), by).await?;
-            let refusal = Refusal::permission(grant.plugin, grant.capability, grant.resource);
-            decide(c, scope, &refusal, true, by).await?;
-        }
+        Change::Grant(grant, digest) => grant_on(c, scope, (&grant, digest), by).await?,
         Change::Revoke(grant) => take_back(c, &grant.stored(scope)?, by).await?,
         Change::Connect(edge) => connection(c, scope, (edge, true), by).await?,
         Change::Disconnect(edge) => connection(c, scope, (edge, false), by).await?,
@@ -80,26 +72,14 @@ async fn connection(
     (edge, is_wanted): (&ComponentEdge, bool),
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
-    lock_apps(tx, edge).await?;
-    let connection = edge.connection(scope);
     let has_changed = if is_wanted {
-        decide(tx, scope, &connection.refusal(), true, by).await?;
         connect_on(tx, scope, edge, by).await?
     } else {
-        disconnect(tx, &connection, by).await?
+        disconnect(tx, &edge.connection(scope), by).await?
     };
     if has_changed {
         bump_revision(tx, scope).await?;
     }
-    Ok(())
-}
-
-async fn lock_apps(tx: &mut PgConnection, edge: &ComponentEdge) -> acloud_base::Result<()> {
-    sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
-        .bind(&edge.consumer)
-        .bind(&edge.provider)
-        .fetch_all(tx)
-        .await?;
     Ok(())
 }
 
@@ -125,36 +105,16 @@ pub(super) async fn grant_on(
     (grant, digest): (&ComponentGrant<'_>, &str),
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
-    if !is_known_capability(grant.capability) {
-        return Err(ComponentError::UnsupportedCapability {
-            capability: grant.capability.to_owned(),
-        });
-    }
     let stored = grant.stored(scope)?;
-    let is_declared: bool = sqlx::query_scalar(DECLARES)
-        .bind(grant.plugin)
-        .bind(digest)
-        .bind(grant.capability)
-        .bind(stored.resource)
-        .fetch_one(&mut *tx)
-        .await?;
-    if !is_declared {
-        return Err(ComponentError::NotDeclared);
-    }
-    require_free_port(tx, &stored).await?;
-    give(tx, &stored, by).await?;
-    Ok(())
-}
-
-async fn require_free_port(tx: &mut PgConnection, grant: &Grant<'_>) -> Result<(), ComponentError> {
-    if !is_port_capability(grant.capability) || grant.resource.is_empty() {
-        return Ok(());
-    }
-    match reserve_port(tx, grant.resource, grant.app).await? {
-        Some(holder) => Err(ComponentError::PortTaken {
-            port: grant.resource.to_owned(),
+    match give(tx, &stored, digest, by).await? {
+        Given::Done => Ok(()),
+        Given::Unsupported => Err(ComponentError::UnsupportedCapability {
+            capability: grant.capability.to_owned(),
+        }),
+        Given::Undeclared => Err(ComponentError::NotDeclared),
+        Given::PortTaken(holder) => Err(ComponentError::PortTaken {
+            port: grant.resource.unwrap_or_default().to_owned(),
             app: holder.name,
         }),
-        None => Ok(()),
     }
 }

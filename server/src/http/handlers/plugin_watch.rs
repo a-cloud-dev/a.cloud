@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use acloud_base::secret::random_token;
-use acloud_core::capabilities::LiveSubject;
 use acloud_core::identity::SessionKey;
 use acloud_platform::{Following, LiveChange, LiveFeeds, now_millis};
+use acloud_rights::resources::LiveSubject;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::http::HeaderMap;

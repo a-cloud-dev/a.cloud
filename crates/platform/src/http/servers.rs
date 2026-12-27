@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use crate::{ApprovedServer, Host};
 use acloud_base::rights::{Proof, Standing};
-use acloud_core::capabilities::{CapabilityError, Invocation, grant};
+use acloud_rights::{Call as Invocation, Error as CapabilityError, require};
 use reqwest::Client;
 
 use super::outbound::Outbound;
@@ -67,7 +67,7 @@ impl Right<'_> {
             Reached::Entered(server) => server,
             Reached::Public(host) => {
                 let mut c = self.capabilities.connection().await?;
-                return match grant::require_host(&mut c, self.invocation, host).await {
+                return match require::require_host(&mut c, self.invocation, host).await {
                     Ok(()) => Ok(true),
                     Err(CapabilityError::Denied) => Ok(false),
                     Err(error) => Err(error),

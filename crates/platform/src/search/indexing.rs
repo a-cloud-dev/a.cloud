@@ -5,7 +5,7 @@ use sqlx::PgPool;
 
 use crate::notifications::{app_path, check_subjects, subjects};
 use crate::work::{Delivery, Effect, WorkQueue, check_id};
-use acloud_core::capabilities::{CapabilityError, CapabilityResult};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
     WHERE scope = $1 AND kind = 'search'

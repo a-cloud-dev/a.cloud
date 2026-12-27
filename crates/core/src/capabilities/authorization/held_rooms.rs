@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use super::rooms::{AskedRoom, FILE, RoomRights, rights_in};
-use crate::capabilities::CapabilityResult;
 use crate::identity::{SessionKey, sessions_standing};
 use acloud_apps::page_versions;
 use acloud_base::transactions::begin_snapshot;
 use acloud_rights::Entries;
+use acloud_rights::Result as CapabilityResult;
 use acloud_rights::resources::{Resources, Watcher};
 use acloud_rights::zones::{Origin, files_decision};
 

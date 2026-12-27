@@ -22,8 +22,7 @@ pub fn run(repo: &Repo, options: &Options, out: &mut impl Write) -> Result<bool>
         None => checks.iter().collect(),
     };
     let (mut passed, mut failed, mut skipped) = (0usize, 0usize, 0usize);
-    for check in selected {
-        let findings = (check.run)(repo).unwrap_or_else(|error| error_findings(check.name, &error));
+    for (check, findings) in selected.iter().zip(all_at_once(repo, &selected)) {
         report::render(check.name, &findings, out)?;
         let is_skipped = !findings.skipped.is_empty();
         skipped += usize::from(is_skipped);
@@ -44,6 +43,24 @@ pub fn run(repo: &Repo, options: &Options, out: &mut impl Write) -> Result<bool>
         )?;
     }
     Ok(failed == 0)
+}
+
+fn all_at_once(repo: &Repo, selected: &[&checks::Check]) -> Vec<Findings> {
+    std::thread::scope(|scope| {
+        let running: Vec<_> = selected
+            .iter()
+            .map(|check| scope.spawn(|| (check.run)(repo)))
+            .collect();
+        running
+            .into_iter()
+            .zip(selected)
+            .map(|(run, check)| {
+                run.join()
+                    .unwrap_or_else(|_| Err(Error::new("the check ended by itself".to_owned())))
+                    .unwrap_or_else(|error| error_findings(check.name, &error))
+            })
+            .collect()
+    })
 }
 
 fn error_findings(name: &str, error: &Error) -> Findings {

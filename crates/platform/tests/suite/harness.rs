@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use acloud_apps::{ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE};
-use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::Host;
 use acloud_platform::testing::outside::without_painter;
 use acloud_platform::{Border, Outbound, Outward, Platform};
+use acloud_rights::require::FREE_INTERFACES;
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,
