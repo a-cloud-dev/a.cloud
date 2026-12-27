@@ -6,12 +6,10 @@ use acloud_apps::{
     DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
 };
 use acloud_base::Db;
-use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::localized;
 
-use super::catalog::manifest_of;
 use super::package::Package;
 use super::standing::Standing;
 
@@ -198,19 +196,16 @@ fn view(
 }
 
 pub(crate) async fn name_of(
-    cloud: &Cloud,
+    db: &Db,
     plugin: &str,
     language: &str,
 ) -> Result<String, acloud_base::Error> {
-    let found = acloud_apps::installed_app(&mut *cloud.connection().await?, plugin).await?;
-    Ok(shown_name(
-        plugin,
-        found.as_ref().and_then(manifest_of),
-        language,
-    ))
+    let mut c = db.connection().await?;
+    let known = acloud_apps::shown_name(&mut c, plugin, language).await?;
+    Ok(named(plugin, known.as_deref(), language))
 }
 
-pub(super) fn shown_name(plugin: &str, known: Option<PluginManifest>, language: &str) -> String {
+pub(super) fn named(plugin: &str, known: Option<&str>, language: &str) -> String {
     let (server, gone) = if language == "de" {
         ("diesem Server", "einer App, die nicht installiert ist")
     } else {
@@ -219,11 +214,5 @@ pub(super) fn shown_name(plugin: &str, known: Option<PluginManifest>, language: 
     if plugin == PLATFORM {
         return server.to_owned();
     }
-    known.map_or_else(
-        || gone.to_owned(),
-        |manifest| {
-            let shown = manifest.listing.names.get(language).cloned();
-            shown.unwrap_or(manifest.name)
-        },
-    )
+    known.unwrap_or(gone).to_owned()
 }

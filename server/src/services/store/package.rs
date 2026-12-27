@@ -1,11 +1,13 @@
-use acloud_apps::{ComponentImport, ComponentPage, PluginRegistry};
+use acloud_apps::{ComponentImport, ComponentPage};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
-use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
+use acloud_plugins::{PluginError, PluginManifest, RegistryPackageEntry};
 use acloud_store::Migration;
 use bytes::Bytes;
 
+use super::catalog::Offered;
 use super::page::{StoredPage, stored_page};
+use super::{At, HostSide};
 use crate::services::component_packages::{StagingError, interfaces, migrations};
 
 pub(crate) const LICENCES: &str = "THIRD-PARTY-LICENCES.txt";
@@ -29,15 +31,15 @@ pub(crate) struct Package {
 }
 
 pub(crate) async fn fetch(
-    client: &RegistryClient,
-    registry: &PluginRegistry,
-    entry: &RegistryPackageEntry,
+    at: &At<'_>,
+    Offered { registry, entry }: &Offered,
 ) -> Result<Package, StagingError> {
-    let bytes = client
+    let bytes = at
+        .client
         .download_package(&registry.url, &entry.download_url)
         .await?;
     let key = registry.public_key_ed25519.trim().to_ascii_lowercase();
-    let package = admit(bytes, entry, key).await?;
+    let package = admit(at.host, bytes, entry, key).await?;
     let found = (
         package.manifest.id.as_str(),
         package.manifest.version.as_str(),
@@ -60,7 +62,7 @@ struct Opened {
 fn opened(
     bytes: &[u8],
     entry: &RegistryPackageEntry,
-    authority: &str,
+    (authority, page_head): (&str, &str),
 ) -> Result<Opened, StagingError> {
     let admitted =
         verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
@@ -75,22 +77,23 @@ fn opened(
         artwork,
         page: admitted
             .page()
-            .map(|page| stored_page(page, admitted.files()))
+            .map(|page| stored_page(page, admitted.files(), page_head))
             .transpose()?,
         manifest,
     })
 }
 
 pub(crate) async fn admit(
+    host: &HostSide,
     bytes: Vec<u8>,
     entry: &RegistryPackageEntry,
     authority: String,
 ) -> Result<Package, StagingError> {
-    let (listed, key) = (entry.clone(), authority.clone());
-    let opened = tokio::task::spawn_blocking(move || opened(&bytes, &listed, &key))
+    let (listed, key, head) = (entry.clone(), authority.clone(), host.page_head);
+    let opened = tokio::task::spawn_blocking(move || opened(&bytes, &listed, (&key, head)))
         .await
         .map_err(|_| StagingError::Refused("package inspection stopped".to_owned()))??;
-    let interfaces = interfaces(&opened.code, &opened.manifest)
+    let interfaces = interfaces(&host.interfaces, &opened.code, &opened.manifest)
         .await
         .map_err(|error| error.to_string());
     let (page, page_files) = opened
@@ -175,7 +178,8 @@ mod tests {
             "signatureEd25519": "",
         }))
         .expect("an entry");
-        let mut admitting = std::pin::pin!(admit(vec![0; LARGE], &entry, String::new()));
+        let host = HostSide::default();
+        let mut admitting = std::pin::pin!(admit(&host, vec![0; LARGE], &entry, String::new()));
 
         let first = poll_fn(|context| Poll::Ready(admitting.as_mut().poll(context))).await;
 

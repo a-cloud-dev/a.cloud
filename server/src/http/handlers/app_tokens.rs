@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use crate::http::{Failure, Result};
 use crate::identity::confirm;
 use crate::services::app_passwords::{targets, view};
-use crate::services::store::language;
 use crate::support::Account;
+use crate::support::language;
 use crate::support::props::lazy_page;
 
 #[laravel::input]

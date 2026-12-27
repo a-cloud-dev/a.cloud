@@ -8,6 +8,7 @@ use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
+use crate::services::catalog::HOST;
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::package::{Package, admit};
 use crate::support::by::Operator;
@@ -79,7 +80,7 @@ async fn admitted(
     bytes: Vec<u8>,
 ) -> Result<Package, String> {
     let authority = registry.public_key_ed25519.to_ascii_lowercase();
-    admit(bytes, entry, authority)
+    admit(&HOST, bytes, entry, authority)
         .await
         .map_err(|error| error.to_string())
 }

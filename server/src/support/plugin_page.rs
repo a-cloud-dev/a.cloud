@@ -10,7 +10,7 @@ pub(crate) use crate::services::component_runtime::{
     PageAnswer, PageAsked as Asked, Presentation, ShownFile, ShownPage, Source, Watched,
     logo_address,
 };
-use crate::services::store::language;
+use crate::support::language;
 
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 

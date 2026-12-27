@@ -1,22 +1,24 @@
 use std::time::Duration;
 
 use acloud_apps::{PluginArtwork, PluginRegistry};
-use acloud_core::Cloud;
 use acloud_core::iam::By;
+use acloud_files::blobs::Blobs;
 use acloud_plugins::artwork::{self, Artwork, Role};
-use acloud_plugins::{
-    FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry,
-};
+use acloud_plugins::{FetchIndexResult, PluginError, RegistryIndex, RegistryPackageEntry};
 use bytes::Bytes;
 use futures_util::stream;
 use tokio::time::{Instant, timeout_at};
+
+use super::At;
 
 const TIME_LIMIT: Duration = Duration::from_secs(45);
 const BYTE_BUDGET: u64 = 64 * 1024 * 1024;
 const MAX_REPORT: usize = 2000;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum SyncError {
+pub(crate) enum SourceError {
+    #[error("the key of the source is not valid")]
+    Key,
     #[error(transparent)]
     Index(#[from] PluginError),
     #[error("the registry did not answer in time")]
@@ -32,17 +34,16 @@ struct Budget {
     left: u64,
 }
 
-pub(crate) fn owner(registry: &str) -> String {
+pub(super) fn owner(registry: &str) -> String {
     format!("registry:{registry}")
 }
 
-pub(crate) async fn sync(
-    cloud: &Cloud,
-    client: &RegistryClient,
+pub(super) async fn sync(
+    at: &At<'_>,
     registry: &PluginRegistry,
     by: &By<'_>,
-) -> Result<(), SyncError> {
-    let outcome = refresh(cloud, client, registry, by).await;
+) -> Result<(), SourceError> {
+    let outcome = refresh(at, registry, by).await;
     let report = match &outcome {
         Ok(Some(problems)) => problems.join("; "),
         Ok(None) => String::new(),
@@ -50,7 +51,7 @@ pub(crate) async fn sync(
     };
     let report: String = report.chars().take(MAX_REPORT).collect();
     if !matches!(outcome, Ok(None)) || !registry.sync_error.is_empty() {
-        let mut tx = cloud.base.begin();
+        let mut tx = at.db.begin();
         acloud_apps::registries::record_sync(&mut tx, &registry.id, &report, by).await?;
         tx.commit().await?;
     }
@@ -58,32 +59,31 @@ pub(crate) async fn sync(
 }
 
 async fn refresh(
-    cloud: &Cloud,
-    client: &RegistryClient,
+    at: &At<'_>,
     registry: &PluginRegistry,
     by: &By<'_>,
-) -> Result<Option<Vec<String>>, SyncError> {
+) -> Result<Option<Vec<String>>, SourceError> {
     let mut budget = Budget {
         deadline: Instant::now() + TIME_LIMIT,
         left: BYTE_BUDGET,
     };
     let fetched = timeout_at(
         budget.deadline,
-        client.fetch_index_if_changed(
+        at.client.fetch_index_if_changed(
             &registry.url,
             &registry.public_key_ed25519,
             Some(&registry.etag),
         ),
     )
     .await
-    .map_err(|_| SyncError::TooSlow)??;
+    .map_err(|_| SourceError::TooSlow)??;
     let FetchIndexResult::Updated { etag, index } = fetched else {
         return Ok(None);
     };
-    let (files, problems) = fetch_artwork(cloud, client, registry, &index, &mut budget).await?;
+    let (files, problems) = fetch_artwork(at, registry, &index, &mut budget).await?;
     let etag = if problems.is_empty() { &etag } else { "" };
     let index = serde_json::to_value(&index)?;
-    let mut tx = cloud.base.begin();
+    let mut tx = at.db.begin();
     acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
     acloud_apps::registries::keep_index(&mut tx, &registry.id, etag, &index, by).await?;
     tx.commit().await?;
@@ -91,14 +91,13 @@ async fn refresh(
 }
 
 async fn fetch_artwork(
-    cloud: &Cloud,
-    client: &RegistryClient,
+    at: &At<'_>,
     registry: &PluginRegistry,
     index: &RegistryIndex,
     budget: &mut Budget,
-) -> Result<(Vec<PluginArtwork>, Vec<String>), SyncError> {
+) -> Result<(Vec<PluginArtwork>, Vec<String>), SourceError> {
     let known =
-        acloud_apps::artwork::list(&mut *cloud.connection().await?, &owner(&registry.id)).await?;
+        acloud_apps::artwork::list(&mut *at.db.connection().await?, &owner(&registry.id)).await?;
     let mut files = Vec::new();
     let mut problems = Vec::new();
     for entry in &index.packages {
@@ -120,7 +119,7 @@ async fn fetch_artwork(
                 files.push(stored.clone());
                 continue;
             }
-            match fetch_one(cloud, client, &registry.url, entry, (role, file), budget).await {
+            match fetch_one(at, &registry.url, entry, (role, file), budget).await {
                 Ok(fetched) => files.push(fetched),
                 Err(reason) => problems.push(format!("{}: {reason}", entry.id)),
             }
@@ -130,8 +129,7 @@ async fn fetch_artwork(
 }
 
 async fn fetch_one(
-    cloud: &Cloud,
-    client: &RegistryClient,
+    at: &At<'_>,
     index_url: &str,
     entry: &RegistryPackageEntry,
     (role, file): (Role, &Artwork),
@@ -143,28 +141,28 @@ async fn fetch_one(
         .ok_or_else(|| format!("{}: the size budget of one sync is used up", file.path))?;
     let bytes = timeout_at(
         budget.deadline,
-        client.fetch_artwork(index_url, entry, role, file),
+        at.client.fetch_artwork(index_url, entry, role, file),
     )
     .await
     .map_err(|_| format!("{}: not loaded within the time limit", file.path))?
     .map_err(|error| error.to_string())?;
-    store(cloud, &entry.id, file, bytes.into())
+    store(at.blobs, &entry.id, file, bytes.into())
         .await
         .map_err(|error| error.to_string())
 }
 
-pub(crate) async fn store(
-    cloud: &Cloud,
+async fn store(
+    blobs: &Blobs,
     app: &str,
     file: &Artwork,
     bytes: Bytes,
 ) -> Result<PluginArtwork, acloud_base::Error> {
     let chunk = Ok::<Bytes, std::io::Error>(bytes);
-    let (stored, ()) = cloud.blobs.store(stream::iter([chunk]), None, ()).await?;
+    let (stored, ()) = blobs.store(stream::iter([chunk]), None, ()).await?;
     Ok(row(app, file, stored.hash))
 }
 
-pub(crate) fn row(app: &str, file: &Artwork, blob_hash: String) -> PluginArtwork {
+pub(super) fn row(app: &str, file: &Artwork, blob_hash: String) -> PluginArtwork {
     PluginArtwork {
         app: app.to_owned(),
         path: file.path.clone(),

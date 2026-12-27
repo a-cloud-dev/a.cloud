@@ -18,8 +18,8 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::platform::SchemaFailure;
-use crate::services::store::precompressed;
 use crate::support::by::Operator;
+use crate::support::precompressed::precompressed;
 
 pub(crate) struct AppInstall {
     pub(crate) plugin: String,

@@ -1,14 +1,13 @@
 use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
-use acloud_apps::ComponentError;
-use acloud_base::{Db, Tx};
+use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE};
+use acloud_base::Tx;
 use acloud_core::iam::By;
 use acloud_plugins::PluginManifest;
 use acloud_rights::{is_known_capability, is_port_capability};
 
-use crate::config::kept_ports;
-
+use super::At;
 use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
 use super::events;
@@ -25,6 +24,28 @@ const REACHES_OUT: [&str; 5] = [
     "lookups",
 ];
 
+pub(crate) async fn unavailable(
+    at: &At<'_>,
+    offered: &Offered,
+    reason: String,
+) -> Result<StoreOfferView, acloud_base::Error> {
+    let mut c = at.db.connection().await?;
+    let standing = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
+    Ok(StoreOfferView {
+        registry_id: offered.registry.id.clone(),
+        sha256: offered.entry.sha256.clone(),
+        revision: standing.revision,
+        permissions: Vec::new(),
+        connections: Vec::new(),
+        subscriptions: Vec::new(),
+        choices: Vec::new(),
+        is_asking_for_more: false,
+        is_sending_personal_data: false,
+        turns_on: false,
+        blocked: Some(reason),
+    })
+}
+
 struct Asked {
     permissions: Vec<StorePermissionView>,
     wired: Connected,
@@ -32,18 +53,24 @@ struct Asked {
 }
 
 pub(crate) async fn offer(
+    at: &At<'_>,
     by: &By<'_>,
-    db: &Db,
     offered: &Offered,
     package: &Package,
     language: &str,
 ) -> Result<StoreOfferView, acloud_base::Error> {
-    let mut snapshot = db.snapshot().await?;
+    let mut snapshot = at.db.snapshot().await?;
     let standing = Standing::read(&mut snapshot).await?;
-    let asked = asked(&mut snapshot, &standing, package, language).await?;
+    let asked = asked(
+        (&mut snapshot, &at.kept_ports),
+        &standing,
+        package,
+        language,
+    )
+    .await?;
     drop(snapshot);
     let registry = offered.registry.id.as_str();
-    let heard = events::offered(by, db, package, registry, (&standing, language)).await?;
+    let heard = events::offered(by, at.db, package, registry, (&standing, language)).await?;
     let installed = standing.app(&package.manifest.id);
     let Connected {
         connections,
@@ -81,7 +108,7 @@ pub(crate) async fn offer(
 }
 
 async fn asked(
-    snapshot: &mut Tx,
+    (snapshot, kept): (&mut Tx, &[u16]),
     standing: &Standing,
     package: &Package,
     language: &str,
@@ -96,7 +123,13 @@ async fn asked(
     permissions.sort_by_key(|view| !view.is_new);
     let mut wired = wired(standing, package, language)?;
     wired.connections.sort_by_key(|view| !view.is_new);
-    let taken = taken_port(snapshot, (standing, language), &manifest.id, &permissions).await?;
+    let taken = taken_port(
+        (snapshot, kept),
+        (standing, language),
+        &manifest.id,
+        &permissions,
+    )
+    .await?;
     let refused = refusal(snapshot, &package.component.authority, manifest).await?;
     Ok(Asked {
         permissions,
@@ -106,7 +139,7 @@ async fn asked(
 }
 
 async fn taken_port(
-    snapshot: &mut Tx,
+    (snapshot, kept): (&mut Tx, &[u16]),
     (standing, language): (&Standing, &str),
     plugin: &str,
     permissions: &[StorePermissionView],
@@ -116,7 +149,7 @@ async fn taken_port(
         .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
         .filter_map(|view| view.permission.resource.as_deref());
     for port in ports {
-        let app = if port.parse().is_ok_and(|port| kept_ports().contains(&port)) {
+        let app = if port.parse().is_ok_and(|port| kept.contains(&port)) {
             Some("a.cloud".to_owned())
         } else {
             acloud_rights::port_holder(snapshot.conn().await?, port, plugin)

@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use crate::config::CloudConfig;
 use crate::http::Result;
 use crate::services::component_runtime::ComponentRuntime;
-use crate::services::store::language;
 use crate::support::health as probes;
+use crate::support::language;
 use crate::support::props::lazy_page;
 
 fn view(check: &Check) -> HealthCheckView {
