@@ -1724,6 +1724,9 @@ endpoints = [
 ]
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::a surface draws its parts as the page does, ${theme}",
+  "server/resources/e2e-plugins/surface-looks.spec.ts::under the pointer and with the keyboard they look the same too",
+  "server/resources/js/ui/pluginIcons.test.tsx::a surface draws every icon as the page does under the same name",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface gets the menu of the cloud, at the pointer",
   "server/resources/e2e-plugins/surface-asking.spec.ts::the menu works from the keyboard and gives the focus back",
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
