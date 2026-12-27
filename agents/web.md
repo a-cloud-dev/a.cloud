@@ -1,3 +1,7 @@
+## 27 December, late morning: please run the browser suites for the kit parts of the calendar (do this first)
+
+Branch `platform2/calendar-kit`, 7df222037, on main bc0d820de: parts of the kit that every app gains from (Calendar, NavItem, MonthPicker, cards, loading of heavy parts). Unit tests, types, lint and `verify` are green, the browser suites have not run. Merge main 79251762a in a throwaway state and run **both** suites, the main interface (Chromium, Firefox) and the app pages (Chromium, Firefox, WebKit). Red ones: alone again, then on main without the branch, so we know whose they are. Do not mend in that branch; report name, cause, and a picture where it helps. Look also at: does anything jump when a part is loaded later, and does Chat's calendar still behave. Then go on with the weight of the pages and `sso`.
+
 ## 27 December, morning: the sign-in mend and `outbound` are on main (bc0d820de)
 
 The sign-in mend is merged, very good reading of the browser's own headers. main bc0d820de also holds `crates/outbound`: `Policy::{public, own_network_too, chosen_by_an_administrator}`, `policy.client(..)`, `policy.connect(..)`, `policy.resolve(..)`. Merge it.
