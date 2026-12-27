@@ -54,8 +54,14 @@ export function byStart(a: Item, b: Item): number {
   return a.startMs - b.startMs || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 }
 
-export function spokenTitle({ title, check }: ScheduleEntry, t: ReturnType<typeof useT>): string {
-  const name = title || t('plugin.calendar.untitled')
+function spokenState({ state, declined }: Pick<ScheduleEntry, 'state' | 'declined'>, t: ReturnType<typeof useT>): string {
+  if (declined) return t('plugin.calendar.state.declined')
+  return state === 'unanswered' || state === 'tentative' ? t(`plugin.calendar.state.${state}`) : ''
+}
+
+export function spokenTitle(entry: ScheduleEntry, t: ReturnType<typeof useT>): string {
+  const { title, check } = entry
+  const name = [title || t('plugin.calendar.untitled'), spokenState(entry, t)].filter(Boolean).join(', ')
   if (check === undefined) return name
   return t(check === 'done' ? 'plugin.calendar.doneTask' : 'plugin.calendar.task', { title: name })
 }

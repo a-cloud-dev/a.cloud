@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { intervalOfSpan, spanOfInterval } from './items'
+import { translatorFor } from '@/i18n'
+import { intervalOfSpan, spanOfInterval, spokenTitle } from './items'
+import type { ScheduleEntry } from './types'
 import { nudged } from './itemKeys'
 import { dayOfIso } from './time'
 
@@ -43,5 +45,14 @@ describe('moving with the keyboard', () => {
     const allDay = { start: DAY, end: 2 * DAY, allDay: true }
     expect(nudged(allDay, 'ArrowDown', false)).toMatchObject({ start: 2 * DAY, end: 3 * DAY })
     expect(nudged(allDay, 'ArrowUp', true)).toMatchObject({ start: DAY, end: 2 * DAY })
+  })
+})
+
+describe('what a screen reader says', () => {
+  const entry: ScheduleEntry = { key: 'a', title: 'Regatta', start: '2026-12-30T10:00:00Z', end: '2026-12-30T11:00:00Z', allDay: false, color: 'blue', state: 'firm', editable: true, declined: false }
+  const spoken = (more: Partial<ScheduleEntry>) => spokenTitle({ ...entry, ...more }, translatorFor('en'))
+
+  test('an entry names the answer that its look tells everybody else', () => {
+    expect([spoken({}), spoken({ state: 'unanswered' }), spoken({ state: 'tentative' }), spoken({ declined: true, state: 'tentative' })]).toEqual(['Regatta', 'Regatta, not answered yet', 'Regatta, tentative', 'Regatta, declined or cancelled'])
   })
 })
