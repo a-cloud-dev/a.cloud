@@ -11,4 +11,5 @@ export const RemoteGraph = lazyView(() => import('./graph.tsx').then((module) =>
 export const RemoteMonthPicker = lazyView(() => import('./monthPicker.tsx').then((module) => module.default), room('h-60'))
 export const RemoteCalendar = lazyView(() => Promise.all([import('./calendar.tsx'), ensureTemporal()]).then(([module]) => module.default), <CalendarPlace />)
 export const RemotePrint = lazyView(() => Promise.all([import('./print.tsx'), ensureTemporal()]).then(([module]) => module.default), null)
+export const StandingStill = lazyView(() => import('./standingStill.tsx').then((module) => module.default), null)
 export const RichTextPart = lazyView(() => import('./richtext.tsx').then((module) => module.default), RichTextPlace)

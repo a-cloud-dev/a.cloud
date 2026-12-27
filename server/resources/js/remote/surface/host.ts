@@ -5,7 +5,7 @@ import type { SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import type { RoomMessage } from '@/http/liveRooms'
 import type { FontEntry, FontWanted } from './fontFaces.ts'
 import type { FontPart } from './sharedFonts.ts'
-import { frameMessage, type DialogAsked, type FrameMessage, type MenuAsked, type SurfaceStart } from './protocol.ts'
+import { frameMessage, type DialogAsked, type FrameMessage, type MenuAsked, type Stood, type SurfaceStart } from './protocol.ts'
 
 export type LiveOp = Extract<FrameMessage, { t: 'live' }>['op']
 
@@ -23,6 +23,7 @@ export type SurfaceHandlers = {
   painted: () => void
   writing: () => void
   left: () => void
+  stood: (places: Stood) => void
   live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
 }
@@ -108,6 +109,8 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return handlers.writing()
       case 'left':
         return handlers.left()
+      case 'stood':
+        return handlers.stood(message.stood)
       case 'error':
         return fail(message.message)
       case 'ready':
