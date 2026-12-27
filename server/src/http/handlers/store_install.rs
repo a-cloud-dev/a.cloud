@@ -209,7 +209,7 @@ impl Order {
             .install(request)
             .await
             .map_err(refused)?;
-        if plugin_page::is_in_development(&self.app.version) {
+        if plugin_page::is_in_development(&self.app.version, &offered.registry.url) {
             tell_open_pages(&self.cloud, person, &self.app.id).await;
         }
         Ok(Outcome::Installed)

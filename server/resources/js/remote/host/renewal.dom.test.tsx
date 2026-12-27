@@ -94,3 +94,17 @@ test('while an app is developed a new version starts at once, also beside half a
   stop()
   field.remove()
 })
+
+test('for everybody else the edition after one in development waits for a half-written sentence', async () => {
+  const own: PluginRef = { ...plugin, id: 'sheets', development: '1.0.0-dev.1' }
+  const { session } = started(own)
+  const field = document.body.appendChild(document.createElement('textarea'))
+  const stop = subscribeRenewal(session, () => {})
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  await pause(20)
+
+  expect(sessionFor({ ...own, digest: 'newer', development: null })).toBe(session)
+
+  stop()
+  field.remove()
+})
