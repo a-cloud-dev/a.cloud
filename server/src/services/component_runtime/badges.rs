@@ -79,11 +79,11 @@ impl Flight {
             timeout: ANSWERS_WITHIN,
         };
         let cancel = CancellationToken::new();
-        let nothing = (Vec::new(), Vec::new());
-        let results = self
+        let nothing = (Vec::new(), Vec::new(), None);
+        let called = self
             .engine()
             .call(&lease, plugin, endpoint, caller.clone(), nothing, cancel)
             .await?;
-        count(&results).ok_or(RuntimeFailure::Malformed)
+        count(&called.results).ok_or(RuntimeFailure::Malformed)
     }
 }

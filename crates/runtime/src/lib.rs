@@ -37,8 +37,8 @@ pub use inspect::inspect;
 pub use limits::Limits;
 pub use load::Probe;
 pub use platform::{
-    Fault, FaultKind, Invocation, PlatformInterface, PlatformProvider, PlatformRequest,
-    PlatformSession, WitError,
+    Fault, FaultKind, Invocation, Lent, Naming, PlatformInterface, PlatformProvider,
+    PlatformRequest, PlatformSession, WitError,
 };
 pub use ready::{ReadyApps, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};

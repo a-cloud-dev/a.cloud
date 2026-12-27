@@ -65,3 +65,25 @@ pub async fn tables_that_outlive_deletion(db: &PgPool) -> Result<Vec<String>> {
         .filter(|table| !NOT_THE_APPS.contains(&table.as_str()))
         .collect())
 }
+
+const BLOB_IDS: &str = "SELECT id FROM plugin_blobs WHERE plugin_id = $1 ORDER BY id";
+const STRAY_BLOB: &str = "INSERT INTO plugin_blobs
+    (id, tenant, plugin_id, blob, name, media_type, size, created_at)
+    VALUES ($1, 'default', $2, repeat('a', 64), 'stray', 'text/plain', 1,
+        extract(epoch FROM now())::bigint)";
+
+pub async fn blob_ids(db: &PgPool, plugin: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(BLOB_IDS)
+        .bind(plugin)
+        .fetch_all(db)
+        .await?)
+}
+
+pub async fn stray_blob(db: &PgPool, plugin: &str, id: &str) -> Result<()> {
+    sqlx::query(STRAY_BLOB)
+        .bind(id)
+        .bind(plugin)
+        .execute(db)
+        .await?;
+    Ok(())
+}

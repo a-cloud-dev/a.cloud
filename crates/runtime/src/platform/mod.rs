@@ -106,12 +106,25 @@ pub struct PlatformRequest<'a> {
     pub max_bytes: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lent {
+    pub content: String,
+    pub size: u64,
+    pub media_type: String,
+}
+
+pub type Naming = fn(&[Val]) -> Option<&str>;
+
 #[async_trait]
 pub trait PlatformSession: Send {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault>;
 
     fn holds_transaction(&self) -> bool {
         false
+    }
+
+    async fn lend(&mut self, _name: &str) -> Option<Lent> {
+        None
     }
 
     async fn close(&mut self) {}
@@ -133,6 +146,10 @@ pub(crate) async fn holds_transaction(slot: &SessionSlot) -> bool {
         .await
         .as_ref()
         .is_some_and(|session| session.holds_transaction())
+}
+
+pub(crate) async fn lend(slot: &SessionSlot, name: &str) -> Option<Lent> {
+    slot.lock().await.as_mut()?.lend(name).await
 }
 
 pub(crate) async fn close(slot: &SessionSlot) {

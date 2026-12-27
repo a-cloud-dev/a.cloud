@@ -1,6 +1,6 @@
 use acloud_platform::PluginBlob;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
-use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
+use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, Lent, Naming, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
@@ -27,6 +27,7 @@ pub(crate) struct ServedRequest {
 pub(crate) enum Answer {
     Bytes(Vec<u8>),
     Blob(String),
+    Made(Lent),
 }
 
 pub(crate) struct ServedReply {
@@ -85,6 +86,20 @@ fn answer(body: Val) -> Option<Answer> {
     }
 }
 
+fn named(results: &[Val]) -> Option<&str> {
+    let [Val::Record(fields)] = results else {
+        return None;
+    };
+    let (_, body) = fields.iter().find(|(name, _)| name == "body")?;
+    match body {
+        Val::Variant(case, Some(id)) if case == "blob" => match &**id {
+            Val::String(id) => Some(id),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn reply(results: Vec<Val>) -> Option<ServedReply> {
     let [Val::Record(fields)] = <[Val; 1]>::try_from(results).ok()? else {
         return None;
@@ -126,11 +141,16 @@ impl Flight {
         };
         let args = vec![request_value(request)];
         let cancel = CancellationToken::new();
-        let results = self
+        let sent = (args, files, Some(named as Naming));
+        let called = self
             .engine()
-            .call(&lease, plugin, endpoint, caller, (args, files), cancel)
+            .call(&lease, plugin, endpoint, caller, sent, cancel)
             .await?;
-        reply(results).ok_or(RuntimeFailure::Malformed)
+        let mut answered = reply(called.results).ok_or(RuntimeFailure::Malformed)?;
+        if let Some(lent) = called.lent {
+            answered.body = Answer::Made(lent);
+        }
+        Ok(answered)
     }
 
     pub(crate) async fn may_serve(&self, plugin: &str, caller: &Caller) -> bool {

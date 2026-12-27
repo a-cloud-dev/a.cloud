@@ -131,6 +131,10 @@ pub(super) async fn body(
 ) -> Result<(Body, Option<String>), StatusCode> {
     let id = match answer {
         Answer::Bytes(bytes) => return Ok((Body::from(bytes), None)),
+        Answer::Made(lent) => {
+            let stream = stored(cloud, &lent.content, lent.size).await?;
+            return Ok((stream, Some(lent.media_type)));
+        }
         Answer::Blob(id) => id,
     };
     let file = flight
@@ -139,12 +143,17 @@ pub(super) async fn body(
         .map_err(|error| unexpected(&error))?
         .ok_or(StatusCode::BAD_GATEWAY)?;
     let size = u64::try_from(file.size).unwrap_or_default();
+    let stream = stored(cloud, &file.blob, size).await?;
+    Ok((stream, Some(file.media_type)))
+}
+
+async fn stored(cloud: &Cloud, content: &str, size: u64) -> Result<Body, StatusCode> {
     let stream = cloud
         .blobs
-        .read(&file.blob, 0..size)
+        .read(content, 0..size)
         .await
         .map_err(|error| unexpected(&error))?;
-    Ok((Body::from_stream(stream), Some(file.media_type)))
+    Ok(Body::from_stream(stream))
 }
 
 fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
