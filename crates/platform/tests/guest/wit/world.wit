@@ -2,8 +2,6 @@ package zz:probe@1.0.0;
 
 interface probe {
     run: func(steps: list<list<string>>) -> list<string>;
-    take: func(body: list<u8>) -> u32;
-    give: func(length: u32) -> list<u8>;
 }
 
 world fixture {
@@ -29,5 +27,7 @@ world fixture {
     export acloud:platform/search-source@1.0.0;
     export acloud:platform/event-handler@1.0.0;
     export acloud:platform/job-handler@1.0.0;
+    export acloud:platform/webhook-handler@1.0.0;
+    export acloud:serve/handler@1.0.0;
     export probe;
 }
