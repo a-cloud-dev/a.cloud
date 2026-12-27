@@ -8,7 +8,7 @@ import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
 import { List } from '@/ui/List'
 import { Skeleton } from '@/ui/Skeleton'
-import { TileGrid } from '@/ui/kit/TileGrid'
+import { TileList } from '@/ui/TileList'
 import { movedRows, type ListMove } from '@/ui/listMove'
 import { useDraft } from './draft.ts'
 import { Tiled } from './tileItem.tsx'
@@ -68,9 +68,9 @@ export function RemoteList({ session, node, draw }: Props) {
     if (props.tiles)
       return (
         <Tiled value>
-          <TileGrid list size="small" label={props.label}>
+          <TileList label={props.label} line={props.tiles === 'row'}>
             {held}
-          </TileGrid>
+          </TileList>
         </Tiled>
       )
     return holding(<List label={props.label}>{held}</List>)

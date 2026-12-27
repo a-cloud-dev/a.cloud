@@ -1837,6 +1837,21 @@ route = "/apps/{plugin}"
 control = "Surface of an app"
 
 [[feature]]
+id = "plugins.begin-tiles"
+area = "plugins"
+title = "The start page of an app shows ways to begin and templates as tiles, in one line that scrolls or all of them, by mouse, touch and keys"
+status = "done"
+endpoints = ["GET /apps/{plugin}", "GET /plugin-surface/{plugin}/{digest}/files/{*path}"]
+tests = [
+  "server/resources/e2e-plugins/begin.spec.ts::ways to begin and templates stand in one line without a frame, and tell what was pressed",
+  "server/resources/e2e-plugins/begin.spec.ts::the keys walk through the tiles, and Tab leaves them",
+  "server/resources/e2e-plugins/begin.spec.ts::a tile or a row opens the file chooser of the device and hands over the file",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"

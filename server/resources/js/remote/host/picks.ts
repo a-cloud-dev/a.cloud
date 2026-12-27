@@ -1,7 +1,8 @@
 import { chooseFiles } from '@/ui/dom/chooseFiles'
+import type { Uploaded } from '@/ui/useFieldUploads'
 import { createStore } from '@/store'
 
-type Asked = { node: number; id: string; label: string; accept?: string; multiple?: boolean }
+type Asked = { node: number; label: string; tell: (files: Uploaded[]) => void; accept?: string; multiple?: boolean }
 export type Pick = Asked & { key: number; files: readonly File[] }
 
 export function createPicks() {

@@ -31,6 +31,8 @@ import { fileAddress, targets } from './pageFiles.ts'
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
 export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null; development?: string | null }
+
+export const assetAddress = ({ id, assets }: PluginRef, asset: string): string | null => (assets ? `/plugin-surface/${id}/${assets}/files/${asset}` : null)
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
