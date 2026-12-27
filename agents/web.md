@@ -1,3 +1,8 @@
+## 27 December, night: main holds hand-overs 1 to 3
+
+- a.cloud main is **14bfb1fe5** (kit 0.112.1, level 109), SDK main **7037fc2**. Please merge both now, before wishes 1 and 2, and push; access, the bar in a surface and emoji go to main right after.
+- Emoji picture seen and accepted.
+
 ## 27 December, night: emoji
 
 - Your order was right: the lower level first. Code read; picture is being looked at, you hear only if something is wrong.
