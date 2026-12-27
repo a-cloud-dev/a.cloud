@@ -14,3 +14,5 @@ export function fileAddress(files: Shown['files'], key: string | undefined): str
   const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
   return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
 }
+
+export const assetAddress = ({ id, assets }: { id: string; assets?: string | null }, asset: string): string | null => (assets ? `/plugin-surface/${id}/${assets}/files/${asset}` : null)

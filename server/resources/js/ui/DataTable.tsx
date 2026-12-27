@@ -5,7 +5,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { ActionCell, ActionHead } from './ActionCell'
 import { IconButton } from './Button'
-import { fittingColumns, leastWidth } from './fittingColumns'
+import { fittingColumns, leastWidth, smallWidth } from './fittingColumns'
 import { useElementSize } from './hooks/useElementSize'
 import { useIsNarrowTable } from './hooks/useMediaQuery'
 import { withRange } from './listMove'
@@ -17,7 +17,7 @@ import { cn } from './shadcn/utils'
 export type DataColumn<R> = {
   key: string
   title: string
-  grow?: boolean
+  grow?: boolean | 'small'
   hideOnNarrow?: boolean
   end?: boolean
   sort?: { direction: 'asc' | 'desc' | null; toggle: () => void }
@@ -54,7 +54,7 @@ const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
-function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
+function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth, small }: Props<R> & { narrow: boolean; actionsWidth: number; small: number }) {
   const t = useT()
   const chosen = new Set(selection?.selected)
   const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
@@ -69,6 +69,7 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection, nar
         {columns.map((column, at) => (
           <TableHead
             key={column.key}
+            style={column.grow === 'small' ? { width: small } : undefined}
             className={cn(column.grow ? undefined : column.figures ? 'w-24' : 'w-36', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
             aria-sort={column.sort?.direction ? (column.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
           >
@@ -131,7 +132,7 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
 function Pages({ range, previous, next }: Paging) {
   const t = useT()
   return (
-    <div data-slot="table-paging" className="flex h-row shrink-0 items-center justify-end gap-1 border-t border-border px-2 text-xs text-muted-foreground tabular-nums">
+    <div data-slot="table-paging" className="flex h-row shrink-0 items-center justify-end gap-1 border-t border-border px-2 text-xs text-muted-foreground tabular-nums group-data-round-action/shell:pr-18">
       <span className="mr-2">{range}</span>
       <IconButton small icon={ChevronLeftIcon} label={t('plugin.table.previous')} disabled={!previous} onClick={() => previous?.()} />
       <IconButton small icon={ChevronRightIcon} label={t('plugin.table.next')} disabled={!next} onClick={() => next?.()} />
@@ -177,7 +178,7 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
     <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
       <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
         <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
-          <Head {...props} columns={columns} narrow={narrow} actionsWidth={actionsWidth} />
+          <Head {...props} columns={columns} narrow={narrow} actionsWidth={actionsWidth} small={smallWidth(columns, width - extra)} />
           <tbody>
             <Gap height={shown[0]?.start ?? 0} span={span} />
             {shown.map((item) => {

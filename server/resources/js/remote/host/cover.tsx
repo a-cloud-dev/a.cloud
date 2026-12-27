@@ -2,7 +2,8 @@ import type { CoverMark, LeadMark, TrailMark } from '@a-cloud/ui/marks'
 import { urls } from '@/http/url'
 import { FilePicture } from '@/ui/FilePicture'
 import { CoverPicture, CoverSign } from '@/ui/TileCover'
-import { assetAddress, type Session } from './session.ts'
+import { type Session } from './session.ts'
+import { assetAddress } from './pageFiles.ts'
 
 export const isCover = (mark: LeadMark | TrailMark): mark is CoverMark => mark.kind === 'preview' || mark.kind === 'picture' || mark.kind === 'sign'
 

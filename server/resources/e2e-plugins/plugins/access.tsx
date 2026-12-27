@@ -29,6 +29,7 @@ export function Shared() {
       </Section>
       <Dialog title="Share the harbour" open={isOpen} onClose={() => setOpen(false)}>
         <Access
+          autoFocus
           roles={ROLES}
           owner={OWNER}
           entries={entries}

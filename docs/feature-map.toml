@@ -1731,6 +1731,22 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.table-room"
+area = "plugins"
+title = "A table of an app keeps as many columns in view as fit, and its pages stay clear of the round action on a phone"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/register.spec.ts::a column that takes the room with less keeps the last one in view, and the wide one its width",
+  "server/resources/e2e-plugins/register.spec.ts::a link in a cell is underlined under the pointer and with the keyboard only",
+  "server/resources/e2e-plugins/register.spec.ts::the pages of a table stay clear of the round action, ${shape}",
+]
+
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"
+
+[[feature]]
 id = "plugins.access"
 area = "plugins"
 title = "An app shares a thing of its own with people and groups the way Files does: find, add with a role, change, take away"
@@ -1739,6 +1755,7 @@ endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/access.spec.ts::an app shares with people and groups as Files does, on ${width} pixels",
   "server/resources/e2e-plugins/access.spec.ts::a list without roles says who has access while nobody is named",
+  "server/resources/e2e-plugins/access.spec.ts::the field of a list of people takes the keyboard when it is to, also when it arrives after the dialog",
   "server/resources/js/remote/host/access.dom.test.tsx::a search waits for a pause, offers whoever is not in the list yet and adds with the first role",
   "server/resources/js/remote/host/access.dom.test.tsx::whoever may not share sees the roles and changes nothing",
 ]
