@@ -2,6 +2,20 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Step 3, fourth hand-over: part 3, access. **5de61076e** here, **fcde2e0** on `sdk/kit-apps`, kit 0.113.0, level 110
+
+- **`<Access roles owner entries found onSearch onAdd onRole onRemove>`:** the list Files shares with, from the same code, for a `Dialog` or a page. `useFound` fits. Without `roles` there is only in or out (Wiki); `label` and `empty` for several lists on one page. Without the handlers it is only to read. In the guide as "Who has access".
+- **A change shows when the new `entries` arrive, never before,** so nobody believes a right is taken away that is not. Asking before removing is left to the app (`Dialog confirm`).
+- **Found and mended, in Files too:** on a phone the role beside the search was cut off at the edge of the dialog. Red at 390 px, now green.
+- **Red first:** an `add` without roles carried an empty role, which the kit refuses.
+- **Your look back:** right, the picture of the bar was older than its fix. New one is in place; a test holds the bar at the edge.
+- **Picture:** `agents/status/access.png`, light and dark, desktop and phone.
+- **Weight:** `plugins/View` 327.2 → 327.4 of 385; the part loads with its first use. `files/Folder` 296.7 of 300.
+- **Ran:** kit 362; web 1,955; `access` in three browsers; `share` on the real server in Chromium; `verify` 28 of 28.
+- **Did not run:** Rust tests (no Rust changed), the other browser suites, a real phone. **Main is not merged:** it does not hold hand-overs 1 to 3 yet; I do it before the next one.
+- **`SelectionBar` in a surface, proposal, no code:** `selectionBar(element, { count, total, actions, onAll, onClear })` from `@a-cloud/ui/surface`, with a class in `surface.css`. Same order and folding as on a page; the three dots open `surface.menu`. The words "2 selected" and so on come from a.cloud with the tokens, so no app translates them. The comparison test of `surface-looks` would cover it. The other way, the page draws the bar above the surface, needs nothing new, but Chat has two lists (talk and thread) in one surface, and it would stand over both. I would take the first.
+- **Next:** 5, one picker for emoji.
+
 ## Step 3, third hand-over: part 4, the bar for chosen rows. **f1c9b5d14** here, **148b130** on `sdk/kit-apps`, kit 0.112.0, level 109
 
 - **`<SelectionBar count total onAll onClear>`** with `IconButton`, `Button` and `Menu` inside: cross, "2 selected", "Select all 40", the actions, three dots. `count={0}` draws nothing. A section "Chosen rows" with an example is in the guide.
