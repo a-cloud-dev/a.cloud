@@ -1,9 +1,9 @@
 use acloud_api::{AiConfirmationPolicy, AiProviderKind, AiPublicStatus, AiSettingsView};
 use acloud_base::{set_settings, settings};
 use acloud_core::Cloud;
+use acloud_outbound::Policy;
 use serde::{Deserialize, Serialize};
 
-use crate::identity::ssrf::NetworkPolicy;
 use crate::identity::vault;
 
 pub const SETTINGS_KEY: &str = "ai.settings";
@@ -50,9 +50,15 @@ pub fn default_endpoint(provider: AiProviderKind) -> &'static str {
     }
 }
 
-pub fn network_policy(provider: AiProviderKind) -> NetworkPolicy {
-    NetworkPolicy {
-        allow_private: matches!(provider, AiProviderKind::Ollama),
+pub const fn may_stand_inside(provider: AiProviderKind) -> bool {
+    matches!(provider, AiProviderKind::Ollama)
+}
+
+fn policy(provider: AiProviderKind) -> Policy {
+    if may_stand_inside(provider) {
+        Policy::chosen_by_an_administrator()
+    } else {
+        Policy::public()
     }
 }
 
@@ -63,8 +69,7 @@ pub fn validate_endpoint(provider: AiProviderKind, raw: &str) -> Result<String, 
     } else {
         trimmed
     };
-    network_policy(provider)
-        .policy()
+    policy(provider)
         .check(candidate)
         .map_err(|error| error.to_string())?;
     Ok(candidate.to_owned())

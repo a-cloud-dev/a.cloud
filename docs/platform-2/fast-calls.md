@@ -161,7 +161,7 @@ Without such a test, because the promise does not hold there:
 | An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
 | Database logins of an app (`crates/store/src/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
 | An action the assistant waits to have confirmed (`ai/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
-| Keys and addresses of a sign-in provider (`identity/oidc`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
+| Keys and addresses of a sign-in provider (`crates/sso`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
 | Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
 
 Deny rules are read from `iam_rules` through `crates/rights`, which the capabilities call for every right on a resource. Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.

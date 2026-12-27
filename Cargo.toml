@@ -32,6 +32,7 @@ acloud-s3 = { path = "crates/s3" }
 acloud-runtime = { path = "crates/runtime" }
 acloud-sandbox = { path = "crates/sandbox" }
 acloud-search = { path = "crates/search" }
+acloud-sso = { path = "crates/sso" }
 acloud-store = { path = "crates/store" }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "query", "json"] }
 bcrypt = "0.19"

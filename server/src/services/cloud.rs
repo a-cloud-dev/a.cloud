@@ -7,6 +7,7 @@ use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
 use acloud_mail::Relay;
 use acloud_nextcloud::Previews;
+use acloud_outbound::{Policy, Settings};
 use acloud_plugins::RegistryClient;
 use acloud_render::Thumbnails;
 use acloud_runtime::ReadyApps;
@@ -23,7 +24,6 @@ use super::extract::Documents;
 use super::relay::ThroughRelay;
 
 use crate::config::{CloudConfig, ClusterConfig};
-use crate::identity::ssrf::NetworkPolicy;
 use crate::identity::vault;
 
 pub const OWNER_CONNECTION: &str = "owner";
@@ -87,10 +87,20 @@ pub fn send_through_relay(mail: &mut Mail) {
 }
 
 fn registry_client() -> Result<RegistryClient, String> {
-    let of = |allow_private| {
-        NetworkPolicy { allow_private }.client("a.cloud-store", Duration::from_secs(20))
+    let of = |policy: Policy| {
+        policy
+            .client(Settings {
+                agent: "a.cloud-store",
+                timeout: Some(Duration::from_secs(20)),
+                connect_timeout: Some(Duration::from_secs(10)),
+                ..Settings::default()
+            })
+            .map_err(|error| error.to_string())
     };
-    Ok(RegistryClient::new(of(true)?, of(false)?))
+    Ok(RegistryClient::new(
+        of(Policy::chosen_by_an_administrator())?,
+        of(Policy::public())?,
+    ))
 }
 
 fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps> {

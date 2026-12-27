@@ -33,6 +33,7 @@ dependencies = [
  "acloud-runtime",
  "acloud-s3",
  "acloud-search",
+ "acloud-sso",
  "acloud-store",
  "anyhow",
  "arc-swap",
@@ -52,11 +53,9 @@ dependencies = [
  "hyper-util",
  "image",
  "ipnet",
- "jsonwebtoken",
  "laravel-rust",
  "laravel-rust-http",
  "mimalloc",
- "p256",
  "percent-encoding",
  "qrcode",
  "rand 0.9.5",
@@ -69,7 +68,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "subtle",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -541,6 +539,27 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-sso"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "acloud-outbound",
+ "acloud-people",
+ "axum",
+ "base64 0.23.1",
+ "jsonwebtoken",
+ "p256",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
 ]
 
 [[package]]

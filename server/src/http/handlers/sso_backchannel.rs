@@ -1,8 +1,7 @@
 use acloud_core::Cloud;
+use acloud_sso::Oidc;
 use laravel::prelude::*;
 use serde_json::json;
-
-use crate::identity::oidc::Oidc;
 
 #[laravel::input]
 #[validate(anyone)]

@@ -1,6 +1,7 @@
 use acloud_api::{EnrolledUser, ProviderView, SsoSettings};
 use acloud_core::Cloud;
 use acloud_core::identity::{Provider, ProviderForm, SecretChange, TwoFactorPolicy};
+use acloud_sso::Oidc;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
@@ -8,7 +9,6 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::admin_security;
 use crate::http::{Failure, Result};
-use crate::identity::oidc::Oidc;
 use crate::identity::vault;
 use crate::support::Account;
 use crate::support::props::lazy_page;
