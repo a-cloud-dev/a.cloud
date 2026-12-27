@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{AdminAppVersionView, AppVersionFault, StorePermission};
+use acloud_api::{AdminAppVersionView, StorePermission};
 use acloud_apps::{Code, ComponentEdge, Install, InstalledComponent};
 use acloud_base::{Error, Result};
 use acloud_files::blobs::Blobs;
@@ -10,7 +10,7 @@ use futures_util::future::join_all;
 use super::agreed::edges;
 use super::connections::{Connected, Wiring, connect};
 use super::standing::Standing;
-use super::stored::{Intact, examined};
+use super::stored::{Intact, PackageFault, examined};
 use super::views::{declared, described};
 
 pub async fn versions(
@@ -22,15 +22,23 @@ pub async fn versions(
     let rows = standing.releases.iter().filter(|row| row.plugin == app);
     let listed = rows.map(async |row| {
         let permissions = declared_by(row);
-        let unusable = match permissions {
-            None => Some(AppVersionFault::Damaged),
+        let package = match permissions {
+            None => Some(PackageFault::Damaged),
             Some(_) => intact.fault(blobs, &row.blob_hash).await,
         };
+        let is_current = standing.is_active(row);
+        let mut connected = connected(standing, row, language);
+        let connections = std::mem::take(&mut connected.connections);
+        let gap = connected.unresolved();
+        let gap = gap.filter(|_| !is_current && package.is_none());
         AdminAppVersionView {
-            is_current: standing.is_active(row),
-            unusable,
+            is_current,
+            unusable: package
+                .map(PackageFault::code)
+                .or(gap.as_ref().map(|gap| gap.fault)),
+            blocked_by: gap.map(|gap| gap.apps).unwrap_or_default(),
             permissions: described(permissions.unwrap_or_default(), language),
-            connections: connected(standing, row, language).connections,
+            connections,
             digest: row.digest.clone(),
             version: row.version.clone(),
         }
@@ -44,7 +52,8 @@ pub struct Earlier {
     release: InstalledComponent,
     source: Option<String>,
     permissions: Option<BTreeSet<StorePermission>>,
-    connected: Connected,
+    connections: BTreeSet<ComponentEdge>,
+    lacking: Option<String>,
 }
 
 pub fn earlier(standing: &Standing, app: &str, digest: &str, language: &str) -> Option<Earlier> {
@@ -59,7 +68,8 @@ impl Earlier {
         Self {
             permissions: declared_by(&release),
             source,
-            connected,
+            connections: edges(&connected.connections),
+            lacking: connected.unresolved().map(|gap| gap.reason),
             release,
         }
     }
@@ -69,19 +79,18 @@ impl Earlier {
         permissions: &BTreeSet<StorePermission>,
         connections: &BTreeSet<ComponentEdge>,
     ) -> bool {
-        self.permissions.as_ref() == Some(permissions)
-            && *connections == edges(&self.connected.connections)
+        self.permissions.as_ref() == Some(permissions) && *connections == self.connections
     }
 
     pub fn blocked(&self) -> Option<String> {
         let unreadable = self.permissions.is_none();
-        let unreadable = unreadable.then(|| refusal(AppVersionFault::Damaged).to_owned());
-        unreadable.or_else(|| self.connected.unresolved())
+        let unreadable = unreadable.then(|| PackageFault::Damaged.reason().to_owned());
+        unreadable.or_else(|| self.lacking.clone())
     }
 
     pub async fn order(self, blobs: &Blobs, revision: i64) -> Result<Install> {
-        let refused = |fault| Error::invalid("plugin", refusal(fault));
-        let damaged = || refused(AppVersionFault::Damaged);
+        let refused = |fault: PackageFault| Error::invalid("plugin", fault.reason());
+        let damaged = || refused(PackageFault::Damaged);
         let permissions = self.permissions.ok_or_else(damaged)?;
         let row = self.release;
         if let Some(fault) = examined(blobs, &row.blob_hash).await? {
@@ -100,7 +109,7 @@ impl Earlier {
                 .into_iter()
                 .map(|wanted| (wanted.capability, wanted.resource))
                 .collect(),
-            connections: edges(&self.connected.connections).into_iter().collect(),
+            connections: self.connections.into_iter().collect(),
             subscriptions: None,
             revision,
             migrations: Vec::new(),
@@ -122,13 +131,6 @@ fn connected(standing: &Standing, row: &InstalledComponent, language: &str) -> C
         language,
     };
     connect(standing, &wiring)
-}
-
-fn refusal(fault: AppVersionFault) -> &'static str {
-    match fault {
-        AppVersionFault::Damaged => "the package of this version is damaged",
-        AppVersionFault::Missing => "the package of this version is missing",
-    }
 }
 
 fn declared_by(row: &InstalledComponent) -> Option<BTreeSet<StorePermission>> {

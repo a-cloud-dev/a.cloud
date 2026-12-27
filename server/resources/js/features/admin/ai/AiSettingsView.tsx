@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react'
 import { CheckIcon, PlugZapIcon, SaveIcon, Trash2Icon } from 'lucide-react'
 import type { AiConfirmationPolicy, AiProviderKind, AiSettingsView, AiTestResult } from '@/types/api'
 import { useT } from '@/i18n'
+import { faultWords } from '@/features/ai/light'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -148,7 +149,7 @@ export function AiSettingsView({ settings }: { settings: AiSettingsView }) {
         </Card>
 
         {result ? (
-          <Callout tone={result.ok ? 'info' : 'warning'} title={result.message}>
+          <Callout tone={result.fault ? 'warning' : 'info'} title={result.fault ? faultWords(t, result.fault) : t('admin.ai.connected')}>
             {result.models.length > 0 ? (
               <div className="mt-2 flex flex-col gap-2">
                 <span className="text-xs text-muted-foreground">{t('admin.ai.modelsFound')}</span>

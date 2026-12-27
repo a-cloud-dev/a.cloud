@@ -34,7 +34,12 @@ pub async fn index(
     ))
 }
 
-async fn found_data(cloud: Cloud, user_id: i64, query: String, place: Within) -> Result<Value> {
+async fn found_data(
+    cloud: Cloud,
+    user_id: i64,
+    query: String,
+    place: Within<'static>,
+) -> Result<Value> {
     let found = if query.is_empty() {
         Vec::new()
     } else {
@@ -52,7 +57,7 @@ async fn found_data(cloud: Cloud, user_id: i64, query: String, place: Within) ->
     Ok(json!({ "collection": "search", "query": query, "entries": entries }))
 }
 
-fn place_filter(wanted: Option<&str>) -> Result<Within> {
+fn place_filter(wanted: Option<&str>) -> Result<Within<'static>> {
     Ok(match wanted.filter(|wanted| !wanted.is_empty()) {
         None => Within::Everything,
         Some("root") => Within::Own,

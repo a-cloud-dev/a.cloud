@@ -77,8 +77,7 @@ async fn relay(app: &laravel::container::Container) -> laravel::Result<Relay> {
 }
 
 pub fn relay_of(cloud: &Cloud, public_url: &str) -> Relay {
-    let open = |sealed: &str| vault::open(sealed).ok();
-    Relay::new(cloud.base.clone(), public_url, open)
+    Relay::new(cloud.base.clone(), public_url, vault::opened)
 }
 
 pub fn send_through_relay(mail: &mut Mail) {

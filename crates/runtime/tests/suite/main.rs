@@ -29,6 +29,8 @@ mod freed;
 #[cfg(test)]
 mod generations;
 #[cfg(test)]
+mod greedy;
+#[cfg(test)]
 mod hop_bench;
 #[cfg(test)]
 mod hop_regression;

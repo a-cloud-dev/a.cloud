@@ -11,11 +11,11 @@ export { toApiTime, toDate } from './format'
 
 type Params = Record<string, string | number>
 type Catalogue = Partial<Record<MessageKey, string>>
-type Part = 'base' | 'administration'
+type Part = 'base' | 'administration' | 'trouble'
 
 const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
-  en: { base: () => import('./en/base').then((m) => m.en), administration: () => import('./en/administration').then((m) => m.en) },
-  de: { base: () => import('./de/base').then((m) => m.de), administration: () => import('./de/administration').then((m) => m.de) },
+  en: { base: () => import('./en/base').then((m) => m.en), administration: () => import('./en/administration').then((m) => m.en), trouble: () => import('./en/trouble').then((m) => m.en) },
+  de: { base: () => import('./de/base').then((m) => m.de), administration: () => import('./de/administration').then((m) => m.de), trouble: () => import('./de/trouble').then((m) => m.de) },
 }
 
 const catalogues: Partial<Record<Locale, Catalogue>> = {}
@@ -41,6 +41,11 @@ export function loadLocale(locale: Locale): Promise<void> {
 
 export function loadAdministration(locale: Locale = getLocale()): Promise<void> {
   needed.add('administration')
+  return loadLocale(locale)
+}
+
+export function loadTrouble(locale: Locale = getLocale()): Promise<void> {
+  needed.add('trouble')
   return loadLocale(locale)
 }
 

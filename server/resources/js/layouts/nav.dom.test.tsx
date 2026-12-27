@@ -73,8 +73,19 @@ afterEach(() => {
   width = 1440
 })
 
+const LONGEST_TO_DRAW = 4000
+
+const pause = () => act(() => new Promise<void>((resolve) => later(resolve, 15)))
+
 const settle = async () => {
-  for (let round = 0; round < 8; round += 1) await act(() => new Promise<void>((resolve) => later(resolve, 15)))
+  for (let round = 0; round < 8; round += 1) await pause()
+}
+
+async function drawn() {
+  const until = Date.now() + LONGEST_TO_DRAW
+  while (!document.querySelector('main h1') && Date.now() < until) await pause()
+  expect(document.querySelector('main h1')).not.toBeNull()
+  await settle()
 }
 
 async function open(data: Data, at = 1440) {
@@ -86,7 +97,7 @@ async function open(data: Data, at = 1440) {
   const root = createRoot(container)
   await act(async () => root.render(createElement(SuiteLayout, null, createElement(RemoteView, { plugin, shown: { view: 'home', data: JSON.parse(JSON.stringify(data)), errors: {}, locale: 'en' } }))))
   unmount = () => act(() => root.unmount())
-  await settle()
+  await drawn()
   return container
 }
 

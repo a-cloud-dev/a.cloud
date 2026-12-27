@@ -2,17 +2,17 @@ use acloud_api::{
     AiBlockActionRequest, AiBlockActionResponse, AiChatRequest, AiChatResponse, AiConfirmResponse,
     AiContext, AiHistoryItem, AiPublicStatus,
 };
+use acloud_assistant::settings::{self, StoredAiSettings};
+use acloud_assistant::{Env, Person, export};
 use acloud_core::Cloud;
 use axum::Extension;
 use laravel::http::sse::EventStream;
 use laravel::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::ai::settings::StoredAiSettings;
-use crate::ai::tools::ToolEnv;
-use crate::ai::{agent, block_actions, settings};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
+use crate::identity::vault;
 use crate::support::{Account, drive};
 
 #[laravel::input]
@@ -37,10 +37,6 @@ pub struct ContextInput {
     file_id: Option<i64>,
     #[serde(default)]
     file_kind: Option<String>,
-    #[serde(default)]
-    thread_id: Option<i64>,
-    #[serde(default)]
-    page_id: Option<i64>,
 }
 
 #[laravel::input]
@@ -89,8 +85,6 @@ fn to_chat_request(input: ChatInput) -> AiChatRequest {
             title: input.context.title,
             file_id: input.context.file_id,
             file_kind: input.context.file_kind,
-            thread_id: input.context.thread_id,
-            page_id: input.context.page_id,
         },
     }
 }
@@ -103,9 +97,18 @@ async fn enabled(cloud: &Cloud) -> Result<StoredAiSettings> {
     Ok(loaded)
 }
 
-fn tool_env<'a>(account: &'a Account, cloud: &'a Cloud, resolved: &'a ResolvedZone) -> ToolEnv<'a> {
-    ToolEnv {
-        account,
+fn env<'a>(
+    account: &'a Account,
+    cloud: &'a Cloud,
+    resolved: &'a ResolvedZone,
+    settings: &StoredAiSettings,
+) -> Env<'a> {
+    Env {
+        person: Person {
+            id: account.user.id,
+            name: &account.user.display_name,
+        },
+        key: settings.api_key(vault::opened),
         cloud,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
@@ -124,11 +127,11 @@ pub async fn chat(
     Valid(input): Valid<ChatInput>,
 ) -> Result<Json<AiChatResponse>> {
     let loaded = enabled(&cloud).await?;
-    let env = tool_env(&account, &cloud, &resolved);
+    let env = env(&account, &cloud, &resolved, &loaded);
     let req = to_chat_request(input);
-    let answer = agent::run_chat(&env, &loaded, &req)
+    let answer = acloud_assistant::run_chat(&env, &loaded, &req)
         .await
-        .map_err(|error| laravel::abort_with(502, error))?;
+        .map_err(|fault| laravel::abort_with(502, json!(fault).to_string()))?;
     Ok(Json(answer))
 }
 
@@ -144,8 +147,8 @@ pub async fn chat_stream(
     Ok(EventStream::channel(async move |sender| {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let runner = async move {
-            let env = tool_env(&account, &cloud, &resolved);
-            agent::run_chat_stream(&env, &loaded, &req, tx).await;
+            let env = env(&account, &cloud, &resolved, &loaded);
+            acloud_assistant::run_chat_stream(&env, &loaded, &req, tx).await;
         };
         let forward = async move {
             while let Some(event) = rx.recv().await {
@@ -166,8 +169,8 @@ pub async fn confirm(
     Valid(input): Valid<ConfirmInput>,
 ) -> Result<Json<AiConfirmResponse>> {
     let loaded = enabled(&cloud).await?;
-    let env = tool_env(&account, &cloud, &resolved);
-    let answer = agent::confirm(&env, &loaded, &input.token, input.approve)
+    let env = env(&account, &cloud, &resolved, &loaded);
+    let answer = acloud_assistant::confirm(&env, &loaded, &input.token, input.approve)
         .await
         .map_err(|error| laravel::abort_with(400, error))?;
     Ok(Json(answer))
@@ -179,15 +182,15 @@ pub async fn block_action(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<BlockActionInput>,
 ) -> Result<Json<AiBlockActionResponse>> {
-    enabled(&cloud).await?;
-    let env = tool_env(&account, &cloud, &resolved);
+    let loaded = enabled(&cloud).await?;
+    let env = env(&account, &cloud, &resolved, &loaded);
     let req = AiBlockActionRequest {
         action: input.action,
         block_kind: input.block_kind,
         payload: input.payload,
     };
     let by = drive::person(&cloud, account.user.id);
-    let answer = block_actions::run(&env, &by, &req)
+    let answer = export::run(&env, &by, &req)
         .await
         .map_err(|error| laravel::abort_with(400, error))?;
     Ok(Json(answer))

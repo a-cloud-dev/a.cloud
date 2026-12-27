@@ -14,6 +14,7 @@ import { Markdown } from '@/ui/Markdown'
 import { AiBlockView } from './AiBlockView'
 import { detectAiContext } from './context'
 import { aiReducer, INITIAL_AI_STATE, type Entry } from './state'
+import { faultWords, noticeWords, toldWords } from './told'
 
 function PendingCard({
   action,
@@ -22,7 +23,7 @@ function PendingCard({
   onDecide,
 }: {
   action: AiPendingAction
-  resolved?: { ok: boolean; text: string }
+  resolved?: Entry['resolved'][string]
   busy: boolean
   onDecide: (approve: boolean) => void
 }) {
@@ -40,7 +41,7 @@ function PendingCard({
       {resolved ? (
         <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
           <Icon icon={resolved.ok ? CheckIcon : TriangleAlertIcon} size={13} />
-          {resolved.text}
+          {toldWords(t, resolved.told)}
         </span>
       ) : (
         <div className="flex items-center gap-1.5">
@@ -62,6 +63,8 @@ export function AiPanel() {
   const context = detectAiContext(url, props)
   const [state, dispatch] = useReducer(aiReducer, INITIAL_AI_STATE)
 
+  const wordsOf = ({ content, notice }: Entry) => content || (notice ? noticeWords(t, notice) : '')
+
   const submit = async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || state.busy) return
@@ -69,6 +72,7 @@ export function AiPanel() {
       id: `u_${state.entries.length + 1}`,
       role: 'user',
       content: trimmed,
+      notice: null,
       traces: [],
       pending: [],
       images: [],
@@ -80,6 +84,7 @@ export function AiPanel() {
       id: assistantId,
       role: 'assistant',
       content: '',
+      notice: null,
       traces: [],
       pending: [],
       images: [],
@@ -87,7 +92,7 @@ export function AiPanel() {
       resolved: {},
     }
     dispatch({ type: 'send', userEntry, assistantEntry })
-    const messages = [...state.entries, userEntry].map((item) => ({ role: item.role, content: item.content }))
+    const messages = [...state.entries, userEntry].map((item) => ({ role: item.role, content: wordsOf(item) }))
     try {
       const streamed = await streamAiChat({ messages, context }, (event) => {
         dispatch({ type: 'streamEvent', entryId: assistantId, event })
@@ -97,7 +102,7 @@ export function AiPanel() {
         dispatch({ type: 'reply', entryId: assistantId, response })
       }
     } catch {
-      dispatch({ type: 'error', message: t('shell.ai.failed') })
+      dispatch({ type: 'error' })
     }
   }
 
@@ -110,12 +115,12 @@ export function AiPanel() {
         entryId,
         token,
         ok: result.ok,
-        text: result.summary || (approve ? t('shell.ai.executed') : t('shell.ai.cancelled')),
+        told: result.told,
         images: result.images,
         blocks: result.blocks,
       })
     } catch {
-      dispatch({ type: 'error', message: t('shell.ai.failed') })
+      dispatch({ type: 'error' })
     }
   }
 
@@ -157,16 +162,16 @@ export function AiPanel() {
                 {entry.traces.map((trace) => (
                   <span key={trace.id} className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                     <Icon icon={trace.ok ? CheckIcon : TriangleAlertIcon} size={11} />
-                    {trace.summary}
+                    {toldWords(t, trace.told)}
                   </span>
                 ))}
               </div>
             ) : null}
             {entry.role === 'user' ? (
               <p className="whitespace-pre-wrap">{entry.content}</p>
-            ) : entry.content ? (
+            ) : wordsOf(entry) ? (
               <div className="prose-sm text-foreground">
-                <Markdown text={entry.content} />
+                <Markdown text={wordsOf(entry)} />
               </div>
             ) : null}
             {entry.blocks.length > 0 ? (
@@ -203,7 +208,7 @@ export function AiPanel() {
             {t('shell.ai.thinking')}
           </div>
         ) : null}
-        {state.error ? <Callout tone="warning">{state.error}</Callout> : null}
+        {state.error ? <Callout tone="warning">{state.error === 'failed' ? t('shell.ai.failed') : faultWords(t, state.error)}</Callout> : null}
       </div>
       <div className="flex items-end gap-1 border-t border-border bg-background p-2">
         <AutoTextarea

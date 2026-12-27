@@ -117,7 +117,7 @@ impl Filing {
         person: i64,
         text: &str,
         most: u16,
-        within: Within,
+        within: Within<'_>,
     ) -> Result<Vec<Entry>> {
         let search = Search {
             text,

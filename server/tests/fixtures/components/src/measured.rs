@@ -19,6 +19,7 @@ const OWN_STATEMENTS: u32 = 16;
 const ITEMS: u32 = 20;
 const PAGE: u32 = 200;
 const MANY: u32 = 50;
+const MUCH_MEMORY: usize = 40 << 20;
 
 struct Measured;
 
@@ -34,6 +35,7 @@ impl Guest for Measured {
             "folder" => walk(argument),
             "given" => given(),
             "many" => many(),
+            "work" => work(),
             _ => return Answer::NotFound,
         };
         match done {
@@ -145,6 +147,13 @@ fn many() -> Result<String, String> {
     }
     said(transactions::commit())?;
     Ok(MANY.to_string())
+}
+
+fn work() -> Result<String, String> {
+    let mut held = vec![1_u8; MUCH_MEMORY];
+    loop {
+        std::hint::black_box(&mut held)[0] ^= 1;
+    }
 }
 
 export!(Measured);

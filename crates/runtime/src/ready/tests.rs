@@ -170,9 +170,9 @@ fn the_key_is_for_this_purpose_alone() {
 
 #[test]
 fn the_compiler_and_the_server_have_the_same_engine_and_other_settings_another() {
-    let limits = Limits::default();
-    let server = engine::engine(&limits, Arc::default()).unwrap();
-    let compiler = engine::compiler(&limits).unwrap();
+    let small = Limits::within(Some(512 << 20));
+    let server = engine::engine(&small, Arc::default()).unwrap();
+    let compiler = engine::compiler(&Limits::default()).unwrap();
     let other = Engine::new(wasmtime::Config::new().consume_fuel(false)).unwrap();
 
     assert_eq!(identity(server.inner()), identity(&compiler));

@@ -134,8 +134,6 @@ export const enFiles = {
   'shortcuts.filter': 'Filter by name, press again to search with the browser',
   'shortcuts.preview': 'Preview the focused file',
   'public.sharedBy': 'Shared by {name}',
-  'public.gone.title': 'This link has expired or was removed',
-  'public.gone.body': 'Ask the person who shared it for a new link.',
   'viewer.noPreview': 'No preview available for this file type.',
   'files.filter.type': 'Type',
   'files.filter.people': 'People',
