@@ -6,6 +6,7 @@ const ASK_SPREAD_MS = 4_000
 
 export const ALL_NUMBERS = '*'
 export const CAUGHT_UP = '+'
+export const NEW_EDITION = '!'
 
 type Heard = (app: string | null) => void
 type Said = 'ask' | { app: string | null } | { up: boolean }
@@ -16,7 +17,7 @@ type Deps = {
   live: (isUp: boolean) => void
 }
 
-type Told = { badge: (app: string) => void; news: () => void; numbers: () => void; connected: () => void; lost: () => void }
+type Told = { badge: (app: string) => void; news: () => void; numbers: () => void; edition: (app: string) => void; connected: () => void; lost: () => void }
 
 function stream(told: Told, later: Deps['later']): () => void {
   let cancel = () => {}
@@ -31,6 +32,7 @@ function stream(told: Told, later: Deps['later']): () => void {
     source.addEventListener('news', told.news)
     source.addEventListener('badge', (event: MessageEvent<string>) => told.badge(event.data))
     source.addEventListener('numbers', told.numbers)
+    source.addEventListener('edition', (event: MessageEvent<string>) => told.edition(event.data))
     source.addEventListener('gone', () => {
       source.close()
       told.lost()
@@ -81,6 +83,7 @@ export function followNews(heard: Heard, { later, alsoWhenHidden, live }: Deps):
     badge: tell,
     news: () => tell(null),
     numbers: () => tell(ALL_NUMBERS),
+    edition: (app) => tell(`${NEW_EDITION}${app}`),
     connected: () => {
       stands(true)
       if (!isFirst) tell(CAUGHT_UP)

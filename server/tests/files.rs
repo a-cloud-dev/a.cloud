@@ -1,6 +1,6 @@
 #![expect(clippy::expect_used)]
 
-use crate::support;
+use crate::{helpers, support};
 use acloud_core::Cloud;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -267,6 +267,7 @@ async fn missing_fields_answer_with_stable_codes_instead_of_english_text(app: Ap
 
 #[laravel::test(app = support::app)]
 async fn pdf_text_and_markdown_files_get_thumbnails(app: Application) {
+    helpers::require_renderer();
     let account = support::member(&app, "alice", false).await;
     let pdf = acloud_render::pdf_from_text(b"Quarterly report");
     let cases: [(&str, Vec<u8>); 3] = [

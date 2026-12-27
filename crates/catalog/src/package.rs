@@ -7,6 +7,7 @@ use bytes::Bytes;
 
 use super::admission::{PackageError, interfaces, migrations};
 use super::catalog::Offered;
+use super::examined::Signed;
 use super::page::{StoredPage, stored_page};
 use super::{At, HostSide};
 
@@ -93,7 +94,11 @@ pub async fn admit(
     let opened = tokio::task::spawn_blocking(move || opened(&bytes, &listed, (&key, head)))
         .await
         .map_err(|_| PackageError::Refused("package inspection stopped".to_owned()))??;
-    let interfaces = interfaces(&host.interfaces, &opened.code, &opened.manifest)
+    let package = Signed {
+        digest: opened.digest.clone(),
+        authority: authority.clone(),
+    };
+    let interfaces = interfaces(host, package, (&opened.code, &opened.manifest))
         .await
         .map_err(|error| error.to_string());
     let (page, page_files) = opened

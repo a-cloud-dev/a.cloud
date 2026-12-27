@@ -72,7 +72,7 @@ pub use search::indexing::{SearchEntry, SearchIndex};
 pub use secrets::{MadeKey, NewSecret, OwnKeys, Secret, Secrets};
 pub use servers::{ApprovedServer, Servers};
 pub use transactions::PlatformTransaction;
-pub use webhooks::{Hook, HookRefusal, OpenedHook, Report, Webhooks};
+pub use webhooks::{Hook, HookRefusal, MAX_REPORT_BYTES, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
 pub const WIT: [(&str, &str); 21] = [

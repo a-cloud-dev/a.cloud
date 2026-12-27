@@ -241,13 +241,15 @@ async fn admit(
     };
     let returned = admitted.ok_or(ComponentError::AdmissionRefused)?;
     sqlx::query(
-        "UPDATE plugins SET version = $2, manifest_json = $3, source_registry_id = $4
+        "UPDATE plugins SET version = $2, manifest_json = $3, source_registry_id = $4,
+             installed_by = $5
          WHERE id = $1 AND runtime = 'component'",
     )
     .bind(artifact.plugin_id)
     .bind(artifact.version)
     .bind(staging.manifest)
     .bind(staging.registry_id)
+    .bind(by.id())
     .execute(&mut *tx)
     .await?;
     Ok(returned)
