@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { GuestMessage, HostMessage } from '@a-cloud/ui/protocol'
-import { holdsWork } from './renewal.ts'
+import { holdsWork, subscribeRenewal } from './renewal.ts'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 
 const server = vi.hoisted(() => ({ answer: (_: { value: undefined; errors: object }) => {} }))
@@ -16,7 +16,7 @@ afterEach(() => {
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-function started() {
+function started(plugin: PluginRef) {
   const guest: { say: (message: GuestMessage) => void; fail: (reason: string) => void } = { say: () => {}, fail: () => {} }
   let instance = 0
   const load: Load = async () => (listener) => {
@@ -40,7 +40,7 @@ function started() {
 }
 
 test('a page waits for the answer to what it sent, and holds nothing afterwards', async () => {
-  const { session, call } = started()
+  const { session, call } = started(plugin)
   await pause(20)
   expect(holdsWork(session)).toBe(false)
 
@@ -55,7 +55,7 @@ test('a page waits for the answer to what it sent, and holds nothing afterwards'
 
 test('an app that stopped in the middle of a call and was started again does not hold back updates for ever', async () => {
   vi.spyOn(console, 'warn').mockReturnValue(undefined)
-  const { session, guest, call } = started()
+  const { session, guest, call } = started(plugin)
   await pause(20)
   session.emit(1, 'press', null)
   call()
@@ -68,4 +68,43 @@ test('an app that stopped in the middle of a call and was started again does not
   await pause(80)
 
   expect(holdsWork(session)).toBe(false)
+})
+
+test('while an app is developed a new version starts at once, also beside half a sentence, and waits only for an answer', async () => {
+  const slides = { ...plugin, id: 'slides' }
+  const developed = (development: string): PluginRef => ({ ...slides, development })
+  const { session, call } = started(slides)
+  const field = document.body.appendChild(document.createElement('textarea'))
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  const stop = subscribeRenewal(session, () => {})
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  await pause(20)
+  expect(sessionFor({ ...slides, digest: 'newer' })).toBe(session)
+
+  call()
+  await pause(20)
+  expect(sessionFor(developed('1.0.0-dev.2'))).toBe(session)
+  server.answer({ value: undefined, errors: {} })
+  await pause(80)
+  const second = sessionFor(developed('1.0.0-dev.2'))
+  expect(second).not.toBe(session)
+  expect(sessionFor(developed('1.0.0-dev.2'))).toBe(second)
+  expect(sessionFor(developed('1.0.0-dev.3'))).not.toBe(second)
+
+  stop()
+  field.remove()
+})
+
+test('for everybody else the edition after one in development waits for a half-written sentence', async () => {
+  const own: PluginRef = { ...plugin, id: 'sheets', development: '1.0.0-dev.1' }
+  const { session } = started(own)
+  const field = document.body.appendChild(document.createElement('textarea'))
+  const stop = subscribeRenewal(session, () => {})
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  await pause(20)
+
+  expect(sessionFor({ ...own, digest: 'newer', development: null })).toBe(session)
+
+  stop()
+  field.remove()
 })

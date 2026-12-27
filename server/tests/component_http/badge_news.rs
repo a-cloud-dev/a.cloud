@@ -16,11 +16,14 @@ use crate::support;
 const PEOPLE: u8 = 50;
 const QUIET: Duration = Duration::from_secs(3);
 
-async fn listening(server: &Application, router: &Router, number: u8) -> BodyDataStream {
-    let account = format!("person-{number}");
+pub async fn listening(server: &Application, router: &Router, account: &str) -> BodyDataStream {
+    let number = account
+        .rsplit('-')
+        .next()
+        .and_then(|last| last.parse().ok());
     let signed_in = server
         .post("/login")
-        .with_ip([198, 51, 100, number])
+        .with_ip([198, 51, 100, number.unwrap_or(u8::MAX)])
         .header("content-type", "application/json")
         .json(json!({ "login": account, "password": support::PASSWORD }))
         .await;
@@ -45,7 +48,7 @@ async fn asked(streams: &mut [BodyDataStream]) -> usize {
     heard(streams, "event: badge\n").await.into_iter().sum()
 }
 
-async fn heard(streams: &mut [BodyDataStream], event: &str) -> Vec<usize> {
+pub async fn heard(streams: &mut [BodyDataStream], event: &str) -> Vec<usize> {
     let each = streams.iter_mut().map(|stream| async move {
         let mut heard = String::new();
         while let Ok(Some(Ok(piece))) = tokio::time::timeout(QUIET, stream.next()).await {
@@ -77,7 +80,7 @@ async fn only_the_people_an_app_names_are_asked_for_its_number_again() {
     let router = server.clone().into_router();
     let mut streams = Vec::new();
     for number in 0..PEOPLE {
-        streams.push(listening(&server, &router, number).await);
+        streams.push(listening(&server, &router, &format!("person-{number}")).await);
     }
     asked(&mut streams).await;
     let ids: Vec<String> = people.iter().map(|one| one.user.id.to_string()).collect();
@@ -108,8 +111,8 @@ async fn after_a_lost_connection_every_page_asks_for_its_numbers() {
     let server = world.database.process().await;
     let router = server.clone().into_router();
     let mut streams = vec![
-        listening(&server, &router, 0).await,
-        listening(&server, &router, 1).await,
+        listening(&server, &router, "person-0").await,
+        listening(&server, &router, "person-1").await,
     ];
     asked(&mut streams).await;
 

@@ -21,7 +21,7 @@ export function usePluginPage({ plugin, files, watching }: PluginPage): void {
   const address = useEffectEvent(() => watching)
   useEffect(() => (room === undefined ? undefined : follow(() => address(), loadAgain, later, liveRooms)), [room])
 
-  const edition = `${plugin.digest}.${plugin.assets ?? ''}`
+  const edition = [plugin.digest, plugin.assets ?? '', ...(plugin.development ? [plugin.development] : [])].join('.')
   useEffect(
     () =>
       router.on('before', (event) => {

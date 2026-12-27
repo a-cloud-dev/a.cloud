@@ -18,7 +18,7 @@ fn tail(version: &'static str, scopes: &'static str, fixture: Fixture) -> Releas
     }
 }
 
-async fn stocked(releases: &[Release]) -> (World, Shelf) {
+pub async fn stocked(releases: &[Release]) -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(releases);

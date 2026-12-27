@@ -12,6 +12,7 @@ use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 const CHANNEL: &str = "acloud_news";
 const LIVE: &str = "acloud_plugin_live";
 const PERSON: &str = "person";
+const EDITION: &str = "e:";
 const ARRIVING: Duration = Duration::from_millis(20);
 const CROWD: usize = 50;
 const SPREAD_MILLIS: u64 = 2000;
@@ -23,6 +24,7 @@ pub struct Heard {
     pub checks: u64,
     pub badges: BTreeMap<String, u64>,
     pub gaps: u64,
+    pub editions: BTreeMap<String, u64>,
 }
 
 type Listeners = Arc<Mutex<HashMap<i64, watch::Sender<Heard>>>>;
@@ -32,6 +34,7 @@ enum Signal {
     News(i64),
     Check(i64),
     Badge(i64, String),
+    Edition(i64, String),
     Gap,
     Missed,
 }
@@ -53,6 +56,10 @@ fn badge(user: &str, app: &str) -> Option<Signal> {
     Some(Signal::Badge(user.parse().ok()?, app.to_owned()))
 }
 
+fn edition(user: &str, app: &str) -> Option<Signal> {
+    Some(Signal::Edition(user.parse().ok()?, app.to_owned()))
+}
+
 fn named(payload: &str) -> Option<Signal> {
     if payload.is_empty() {
         return Some(Signal::Gap);
@@ -68,6 +75,12 @@ fn signal(payload: &str) -> Signal {
         .and_then(|rest| rest.split_once(':'))
     {
         return badge(user, app).unwrap_or(Signal::Missed);
+    }
+    if let Some((user, app)) = payload
+        .strip_prefix(EDITION)
+        .and_then(|rest| rest.split_once(':'))
+    {
+        return edition(user, app).unwrap_or(Signal::Missed);
     }
     let parsed = payload
         .split_once(':')
@@ -103,6 +116,11 @@ impl News {
             .entry(user)
             .or_insert_with(|| watch::Sender::new(Heard::default()));
         Ok(sender.subscribe())
+    }
+
+    pub async fn tell_edition(&self, user: i64, app: &str) -> Result<()> {
+        let payload = format!("{EDITION}{user}:{app}");
+        self.notices.publish(CHANNEL, &payload).await
     }
 
     async fn listen(&self) -> Result<()> {
@@ -148,6 +166,9 @@ fn spread(arrived: Vec<Signal>, listeners: &Listeners) {
             Signal::Check(user) => drop(checked.insert(user)),
             Signal::Badge(user, app) => tell(listeners, user, |heard| {
                 *heard.badges.entry(app).or_default() += 1;
+            }),
+            Signal::Edition(user, app) => tell(listeners, user, |heard| {
+                *heard.editions.entry(app).or_default() += 1;
             }),
             Signal::Gap => is_gap = true,
             Signal::Missed => is_missed = true,
@@ -282,5 +303,16 @@ mod tests {
         let counted: Vec<_> = few.iter().map(|one| one.borrow().badges.clone()).collect();
         assert_eq!(counted[1], BTreeMap::from([("chat".to_owned(), 2)]));
         assert!(counted[0].is_empty() && counted[2].is_empty());
+    }
+
+    #[test]
+    fn a_new_edition_tells_only_the_person_it_names() {
+        let (listeners, few) = listening(1..3);
+
+        spread(vec![signal("e:2:notes")], &listeners);
+
+        let editions = BTreeMap::from([("notes".to_owned(), 1)]);
+        assert_eq!(*few[0].borrow(), Heard::default());
+        assert_eq!(few[1].borrow().editions, editions);
     }
 }

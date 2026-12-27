@@ -30,6 +30,8 @@ mod files;
 mod flow;
 #[path = "hardening/main.rs"]
 mod hardening;
+#[path = "support/helpers.rs"]
+mod helpers;
 mod home;
 mod iam;
 mod instance_settings;
