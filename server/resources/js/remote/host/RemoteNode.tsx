@@ -6,18 +6,10 @@ import { formClass, Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteDockWindow } from './dock.tsx'
-import { RibbonPart } from './ribbon.tsx'
-import { FileBarPart } from './fileBar.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
-import { BoardPart } from './board.tsx'
-import { RemoteCommandPicker } from './commands.tsx'
-import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteList } from './lists.tsx'
-import { RemoteNameField } from './names.tsx'
-import { RemotePeopleField } from './people.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
-import { RemoteTable } from './tables.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -26,7 +18,6 @@ import { RemoteExtra } from './extras.tsx'
 import { linkOf } from './linkOf.ts'
 import { CopyButton } from './copy.tsx'
 import { RemoteListItem } from './listItem.tsx'
-import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
@@ -38,13 +29,25 @@ import { IconButtonPart, NavActionPart, NavSectionPart, PageFrame, TabsPart } fr
 import { SidePanelPart } from './sidePanel.tsx'
 import { sends } from './part.ts'
 import type { Session } from './session.ts'
-import { RemoteBanner } from './covers.tsx'
 import { RemoteDiff, RemotePrint, RichTextPart } from './lazyParts.tsx'
-import { RemoteCrumbs } from './crumbs.tsx'
-import { RemoteSurface } from './surface.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
-import { RemoteFileActions } from './fileActions.tsx'
+import {
+  BoardPart,
+  FileBarPart,
+  RemoteBanner,
+  RemoteCommandPicker,
+  RemoteCrumbs,
+  RemoteFileActions,
+  RemoteFilePicker,
+  RemoteNameField,
+  RemotePeopleField,
+  RemoteSurface,
+  RemoteTable,
+  RemoteTitleField,
+  RemoteTree,
+  RibbonPart,
+} from './lateParts.ts'
 import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {

@@ -1,17 +1,6 @@
 import { useEffect, type RefObject } from 'react'
-
-const loaded = () => import('./rowKeys').catch(() => null)
+import { walkRows } from './rowKeys'
 
 export function useRowKeys(listRef: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
-    let stop = () => {}
-    let isGone = false
-    void loaded().then((keys) => {
-      if (!isGone && keys && listRef.current) stop = keys.walkRows(listRef.current)
-    })
-    return () => {
-      isGone = true
-      stop()
-    }
-  }, [listRef])
+  useEffect(() => (listRef.current ? walkRows(listRef.current) : undefined), [listRef])
 }

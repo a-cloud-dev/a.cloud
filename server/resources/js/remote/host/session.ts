@@ -15,6 +15,8 @@ import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
+import { inTurn } from './inTurn.ts'
+import { lateFor } from './lateParts.ts'
 import { within } from './rate.ts'
 import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
@@ -103,6 +105,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     running.drop()
     settling.drop()
     moves.drop()
+    guest.drop()
     ready = false
     visits.drop()
     state = { ...state, visiting: false, ack: sequence }
@@ -202,8 +205,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     }
   }
 
+  const guest = inTurn(receive, (message) => (message.t === 'commit' ? lateFor(message.nodes.map(([, type]) => type)) : undefined))
+
   const boot = () => {
-    realm ??= load(plugin, { message: receive, fail })
+    realm ??= load(plugin, { message: guest.say, fail })
   }
 
   return {

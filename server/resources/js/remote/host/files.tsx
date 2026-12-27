@@ -72,7 +72,3 @@ export function RemoteFilePicker({ session, node: { id, props, events } }: PartP
     />
   )
 }
-
-export function filesAddress(node: number, name: string): string {
-  return `/files/search?${new URLSearchParams({ q: name, open: String(node) }).toString()}`
-}
