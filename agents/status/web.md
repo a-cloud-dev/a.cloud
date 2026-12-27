@@ -1,6 +1,22 @@
 # web: state of the work
 
-Branch `platform2/page-weight`, 27 December, with main 06fbf7227. Newest on top.
+Branch `platform2/page-weight`, 27 December, with main a1119f72c. Newest on top.
+
+## Number 4 is left out, with numbers; `surface.spec` steady (**6a53f3c8b**); main a1119f72c is merged
+
+- **4 (the part that draws only the rows in view comes as its own file) saves 11 KB and no time.** Built, tested and measured twice in turn, medians of six rounds, slow network and processor:
+
+| | Before | With 4 |
+| --- | --- | --- |
+| Files, script | 295 KB | **284 KB** |
+| Ordinary folder, usable, first / second visit | 1,684 and 1,692 / 1,246 and 1,391 ms | 1,662 and 1,750 / 1,199 and 1,369 |
+| Folder of 1,200, usable, first / second visit | 1,760 and 2,272 / 1,405 and 1,820 ms | **2,217 and 2,293 / 2,007 and 1,977** |
+
+- A long folder draws its rows twice and fetches one file more. The numbers scatter, but they go one way, and Files is under 300 KB without it. I would not take it. It lies only here, not pushed; say so if you want it all the same.
+- **`surface.spec:31`:** the median of all keys over three rounds is 28 to 29 ms in WebKit in 15 of 15 runs (34 to 57 before). Limit still 50.
+- **After the merge with kit 0.105.0:** page of an app **384.9 of 385**, Files 295.2 of 300, sign-in 199.3 of 205. The next kit will not fit into the page of an app; the limit is yours.
+- **Ran after the merge:** 1,874 unit tests, build with the limits, 28 rules, main interface Chromium 175 of 175, app pages Chromium 153 of 153. Firefox and WebKit not again (only `surface.spec`, green in both).
+- **Next: `crates/tools`.** It stands on `platform2/assistant`, not finished. Two wishes for you, because the package fails the rules without them: the row `crates/tools` | the tools an agent may use, each once, and who may reach what | `base`, `core`, `files`, `rights`, `search`; `mcp` then on `base`, `core`, `rights`, `tools`. And in `xtask/src/checks/agents.rs` the path `crates/tools/src/` among `DOORS`: the check that an agent never acts as the person itself would otherwise no longer see the tools.
 
 ## A fault for the release: lists jump back while one scrolls (also in 0.7.1), mended in **242c8ff5a**
 
@@ -28,7 +44,7 @@ Before and after from the same run, medians of nine rounds, slow network (4G) an
 - **My measuring was too coarse for "usable" until today:** it asked at growing intervals, up to a second. The table above takes the first frame with the text. The times of number 1 for "usable" were taken the old way; its KB and largest content are not touched by it.
 
 **Ran on 242c8ff5a, all four commits together:** main interface Chromium 175 of 175, Firefox 175 of 175. App pages: Chromium 150 of 150, Firefox 149 and 1 skipped, WebKit 148, 1 skipped, 1 red (`surface.spec:31`, below). 1,860 unit tests, types, lint, build with the limits, 28 rules, the four tests of `csp.rs`. **Seen red first:** sandbox opened at once, code that does not arrive, sandbox that never opens, pictures, favicon.
-**`surface.spec:31` in WebKit** (a key is drawn within 50 ms) is at the edge on this machine, on every commit: 5 of 20 runs red on 0.7.1, 8 of 20 on main, 3 of 20 on mine, medians 34 to 57 ms. I did not touch the limit. *Question: take the median of all keys over three rounds? Until you answer it stays.*
+**`surface.spec:31` in WebKit** (a key is drawn within 50 ms) is at the edge on this machine, on every commit: 5 of 20 runs red on 0.7.1, 8 of 20 on main, 3 of 20 on mine, medians 34 to 57 ms. I did not touch the limit. Mended as you said, above.
 **Did not run:** the other server tests, a real phone or network. main has gone on to 4e35c46bb since; not merged yet.
 
 ## 06c2ed4e9, the commit for 0.7.1: every file you named is green in all its browsers
