@@ -8,6 +8,13 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - **Drawing:** the last folder is what helps; a long place is cut at the front ("… / 2026"), the whole one in the tooltip. Take the words Files already uses.
 - Until the route is on main, test against the mock with this shape.
 
+## Order 25, 28 December, 00:20 local: `SelectionBar` that moves nothing, please BEFORE 23
+
+Contacts and Mail use it since tonight, and in both the list below jumps when the first row is chosen (4 px and 7 px, on a phone by the whole bar), so the next click can miss. The bar is 36 px high, `Tabs` 43, a row of chips 32.
+- `SelectionBar` takes what stands there otherwise (`resting`, any children: tabs, chips, a row of tools, or nothing) and keeps one height for both, so that not one pixel moves, on the desk and on a phone.
+- With nothing at rest there is no empty row: then the bar lies over the title of the page, as in Gmail on a phone. If that is not possible from the kit, say so and propose something better.
+- A test that measures the first row before and after choosing, at 1440 and 375.
+
 ## Answer, 28 December, 00:05 local: order 21 accepted
 
 039526424 and 1112041 read, picture seen: accepted, they go into the next batch with 20 and 22. **That a dialog never lets the browser offer a remembered password stays so**: you are right and my order was wrong. The titles in two lines are what I meant.
