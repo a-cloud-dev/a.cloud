@@ -18,7 +18,7 @@ use acloud_base::rights::Standing;
 use acloud_core::Cloud;
 use acloud_platform::Outward;
 use acloud_rights::zones::ZoneSnapshot;
-use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
+use acloud_runtime::{Absence, Audience, Error, Guest, PluginId, Service, ServiceLimits};
 use arc_swap::{ArcSwap, ArcSwapOption};
 use futures_util::future::join_all;
 use laravel::Application;
@@ -40,6 +40,7 @@ const GRACE: Duration = Duration::from_secs(10);
 enum Phase {
     Starting,
     Running(Arc<Service>),
+    LeftOut(Absence),
     Failed { reason: String, at: Instant },
 }
 
@@ -152,7 +153,7 @@ impl Parts {
             .values()
             .filter_map(|entry| match &entry.phase {
                 Phase::Running(service) => Some(service.clone()),
-                Phase::Starting | Phase::Failed { .. } => None,
+                Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
             })
             .collect()
     }
@@ -163,7 +164,7 @@ impl Parts {
             .iter()
             .filter_map(|(plugin, entry)| match &entry.phase {
                 Phase::Running(service) => Some((plugin, service.audiences())),
-                Phase::Starting | Phase::Failed { .. } => None,
+                Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
             })
             .flat_map(|(plugin, found)| found.into_iter().map(move |one| (plugin.clone(), one)))
             .collect();
@@ -190,6 +191,10 @@ impl Parts {
         Ok(())
     }
 
+    pub(super) fn look_again(&self) {
+        self.is_unsettled.store(true, Ordering::Release);
+    }
+
     fn is_settled(&self) -> bool {
         let is_unsettled = self.is_unsettled.swap(false, Ordering::AcqRel);
         !is_unsettled
@@ -202,7 +207,7 @@ impl Parts {
 async fn close(gone: Vec<Entry>) {
     join_all(gone.iter().filter_map(|entry| match &entry.phase {
         Phase::Running(service) => Some(service.stop()),
-        Phase::Starting | Phase::Failed { .. } => None,
+        Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => None,
     }))
     .await;
 }
@@ -277,11 +282,7 @@ impl Engine {
     }
 
     pub(super) async fn try_new_parts(&self, next: &Serving) -> Result<(), RuntimeFailure> {
-        let current = self
-            .serving
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let current = self.serving_now();
         for plugin in &next.permanent {
             let is_serving = current
                 .as_ref()

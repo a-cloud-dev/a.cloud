@@ -181,7 +181,7 @@ impl Engine {
         cancel: CancellationToken,
     ) -> Result<Reply, RuntimeFailure> {
         if let Some(why) = lease.serving.left_out.get(plugin) {
-            let left_out = acloud_runtime::Error::Unavailable(told(why).to_owned());
+            let left_out = acloud_runtime::Error::Unavailable(told(why.into()).to_owned());
             return Err(RuntimeFailure::Call(left_out));
         }
         if !endpoint.exported {
