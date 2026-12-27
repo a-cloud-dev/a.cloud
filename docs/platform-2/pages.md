@@ -147,6 +147,7 @@ The kind `file` needs no declaration: the file must be given to the plugin, read
 | Sending again | A batch keeps its name until it is answered; operations carry it, so a client knows its own | A lost answer adds nothing twice |
 | Snapshot | Accepted only for `snapshot version < version <= current`; the earlier one and its operations are kept for 24 hours and it is recorded who wrote it | A faulty client cannot destroy text |
 | Plugin update | The join carries the code version of the page; when another version is active the room closes with `updated`. The old page may still write while nobody of the new version is there | Two editor versions never write into one document |
+| Reload in the moment of an update | Chromium withdraws its own question about unsaved words when a sandbox frame was added a few dozen milliseconds before, and stays on the page. No word is lost, the person reloads once more | Behaviour of the browser. Taking frames away while somebody leaves would risk more than it saves |
 | Rights | Checked at each write, at once when rights, shares, people or plugins change, and every second without a notice. `closed` says `revoked`, `rights` says whether writing is still allowed | Losing access stops reading within 4 seconds, usually within half a second, also when a share expires or the server loses the database (`fast-calls.md`) |
 | Two servers | Operations and members in PostgreSQL, `NOTIFY` wakes the streams | |
 | Storage | Counts into the 5 GiB of the plugin, is in the backup, goes with the resource and with uninstalling | |
