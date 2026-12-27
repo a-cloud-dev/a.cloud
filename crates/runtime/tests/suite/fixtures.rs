@@ -299,3 +299,20 @@ pub fn grow_then_relay(export: &str, import: &str, pages: u32) -> Vec<u8> {
         ),
     )
 }
+
+pub fn fill_then_relay(export: &str, import: &str, pages: u32) -> Vec<u8> {
+    let (exported, imported) = (interface(export), interface(import));
+    let world = format!("export {exported}; import {imported};");
+    let bytes = pages * 64 * 1024;
+    build(
+        &package(&[export, import], NUMBER, &world),
+        &format!(
+            r#"(module (import "{imported}" "run" (func $next (param i32) (result i32)))
+                 (memory (export "memory") 1)
+                 (func (export "{exported}#run") (param i32) (result i32)
+                   i32.const {pages} memory.grow i32.const -1 i32.eq if unreachable end
+                   i32.const 65536 i32.const 1 i32.const {bytes} memory.fill
+                   local.get 0 call $next))"#
+        ),
+    )
+}

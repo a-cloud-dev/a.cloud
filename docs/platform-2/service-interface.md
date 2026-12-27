@@ -132,7 +132,7 @@ mod scanners {
 | Orders waiting for one connection | 1,024 | Closed |
 | Permanent parts of all plugins | 32 | The next one does not start and says why |
 | Memory of the part | 64 MiB | The part ends and starts again |
-| Memory really used by all parts together | 512 MiB of the 1 GiB for all plugins | The next part does not start, a part that needs more ends; both wait until there is room, and the health page says so |
+| Memory really used by all parts together | Half of what all plugins may use, so 256 MiB of 512 MiB on a server with 1 GiB | The next part does not start, a part that needs more ends; both wait until there is room, and the health page says so |
 
 A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. After a sign in it no longer counts as a stranger. After `identified()` alone it stays open past the 5 minutes, and it stops counting only if somebody has signed in with an account of the cloud from the same address since the part started, so an office behind one address is not locked out while a plugin cannot free strangers itself. The connections of an app's own accounts, which the server cannot check, therefore count as strangers of their address, 20 at most. A plugin that forgets the call stays at the stricter limits: its connections end after 5 minutes. A mail server that takes letters from strangers calls it as soon as a recipient is accepted. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
 

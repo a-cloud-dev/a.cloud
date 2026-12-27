@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_platform::{Claim, Delivery, MAX_REPORT_BYTES, Work};
 use acloud_runtime::{
-    Budget, Call, Caller, Identity, LeftOut, PluginId, Scope, TenantId, Val, Zone,
+    Budget, Call, Caller, Identity, LeftOut, Limits, PluginId, Scope, TenantId, Val, Zone,
 };
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
@@ -131,7 +131,7 @@ impl Engine {
         };
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,
-            fuel: super::engine::limits().max_fuel,
+            fuel: Limits::default().max_fuel,
             value_bytes,
         };
         let cancel = CancellationToken::new();

@@ -98,6 +98,8 @@ a.cloud names every setting it cannot use.
 
 Measured with 7 apps, 2 processors and 1 GB on one machine of ours: a.cloud keeps about 29 MB of its own memory at rest and starts in 1.6 to 1.9 seconds. Right after installing the apps it holds 52 MB, and 42 MB from the first minute on. The very first start translates the apps, about 19 seconds, and keeps the result on disk, about 50 MB.
 
+Running apps together get half of `ACLOUD_MEMORY`, at least 256 MB and at most 1 GB; one app gets a quarter of that. An app that wants more is refused and a.cloud goes on. The other half is for a.cloud itself, uploads and previews. With less than 512 MB that half is no longer guaranteed.
+
 ## The two database logins
 
 a.cloud uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of apps. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `deploy/compose.yml`. With a plain login a.cloud starts, says once that the second login is missing, and apps cannot store data.
