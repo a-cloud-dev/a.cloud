@@ -4,8 +4,9 @@ import adminMark from './marks/admin.svg'
 import filesMark from './marks/files.svg'
 import homeMark from './marks/home.svg'
 import searchMark from './marks/search.svg'
+import storeMark from './marks/store.svg'
 
-export const CORE_MARKS = { home: homeMark, files: filesMark, admin: adminMark, account: accountMark, search: searchMark, store: '/store-icon.svg' } as const
+export const CORE_MARKS = { home: homeMark, files: filesMark, admin: adminMark, account: accountMark, search: searchMark, store: storeMark } as const
 
 export type AppId = keyof typeof CORE_MARKS
 

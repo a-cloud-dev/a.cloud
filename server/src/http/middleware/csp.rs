@@ -6,6 +6,7 @@ use super::page_media::PageMedia;
 
 const NONCE_LENGTH: usize = 32;
 pub(super) const ASSET_PREFIX: &str = "/build/assets/";
+const FAVICON: &str = "/favicon.svg";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const HSTS: &str = "max-age=31536000; includeSubDomains";
 pub(super) fn request_target(request: &Request) -> String {
@@ -55,10 +56,15 @@ pub async fn csp_headers(mut request: Request, next: Next) -> Response {
     response
 }
 
+fn is_favicon_of_an_edition(request: &Request) -> bool {
+    let query = request.uri().query().unwrap_or_default();
+    request.path() == FAVICON && query.strip_prefix("v=").is_some_and(|edition| !edition.is_empty())
+}
+
 #[middleware]
 pub async fn cache_build_assets(request: Request, next: Next) -> Response {
     let path = request.path();
-    let is_immutable = path.starts_with(ASSET_PREFIX);
+    let is_immutable = path.starts_with(ASSET_PREFIX) || is_favicon_of_an_edition(&request);
     if let Some(response) = super::precompressed::answer(&request).await {
         return response;
     }
