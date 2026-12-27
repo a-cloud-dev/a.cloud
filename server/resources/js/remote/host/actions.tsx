@@ -5,6 +5,7 @@ import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
+import { MenuButton } from '@/ui/MenuButton'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
 import { sends, type PartProps } from './part.ts'
@@ -31,7 +32,7 @@ export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
   const { id, props, events } = node
   const copy = useCopy(session)
   const entries = menuEntries(props, chooseItem(session, id, events, copy))
-  const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <Button variant="outlined">{props.label}</Button>
+  const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <MenuButton>{props.label}</MenuButton>
   return <Menu trigger={trigger} entries={entries} />
 }
 

@@ -36097,4 +36097,4 @@ zune-core 0.5.4 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-core/0.5.4
 zune-jpeg 0.5.15 (Rust, MIT OR Apache-2.0 OR Zlib)
   https://crates.io/crates/zune-jpeg/0.5.15
-Made from: 41438f3147a2756e32e6698bca35a5b6d51f342aecba44ce1a24a5ea52f67069
+Made from: e983fc1185ea8f94870e43a71d01c84395fc8f649a8c1724b4951864f7f24248

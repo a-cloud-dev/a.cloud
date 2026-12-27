@@ -85,6 +85,7 @@ pub struct Cloud {
     pub notifications: notifications::Notifications,
     pub notices: EventBus,
     pub served: Served,
+    pub known_rights: Rights,
     pub proof: Proof,
     pub readers: sources::Readers,
     pub search: Search,
@@ -126,7 +127,7 @@ impl Cloud {
 
     #[must_use]
     pub fn rights(&self) -> Rights {
-        Rights::new(self.db.clone(), self.proof.clone())
+        self.known_rights.followed(self.proof.clone())
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
@@ -286,6 +287,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         news: news::News::new(notices.clone()),
         notices,
         served: Served::new(db.clone(), proof.clone()),
+        known_rights: Rights::new(db.clone()),
         proof: proof.clone(),
         events,
         home: home::Home::new(

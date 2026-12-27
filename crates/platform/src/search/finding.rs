@@ -6,7 +6,6 @@ use crate::SearchIndex;
 use crate::notifications::subjects;
 use crate::search::indexing::MICROS;
 use acloud_core::sources::apps::{readable_of, subject_pairs, visible_entries};
-use acloud_rights::identity::require_user;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const FIND: &str = include_str!("../../sql/find_entries.sql");
@@ -108,7 +107,7 @@ impl SearchIndex {
         about: Option<(String, String)>,
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
-        let user = require_user(&mut *self.db.acquire().await?, by).await?;
+        let user = self.rights.person(by).await?;
         let query: String = query.chars().take(MAX_QUERY_CHARS).collect();
         let prefix = matching(&query);
         if prefix.is_empty() {

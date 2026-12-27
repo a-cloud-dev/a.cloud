@@ -27,4 +27,6 @@ cargo plugin publish ./dist/packages \
 2. Add the registry URL (`https://plugins.example.com/index.json`) and paste the 64-char hex Ed25519 public key from `registry-keys/public.key`.
 3. Every install verifies SHA-256 and the Ed25519 signature of the package before its component is stored and compiled. Packages in the old WebAssembly and HTTP formats are refused.
 
+A registry that moved is added again with its name, its new address and the same key. It keeps its trust and whether it is switched on, and offers nothing until the new address has answered. A name that belongs to another key is refused.
+
 No package is installed without a valid Ed25519 signature. A registry without a public key cannot be added, synced or installed from.

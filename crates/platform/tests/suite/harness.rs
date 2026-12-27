@@ -11,7 +11,7 @@ use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::Host;
 use acloud_platform::testing::outside::without_painter;
 use acloud_platform::{Border, Outbound, Outward, Platform};
-use acloud_rights::require::FREE_INTERFACES;
+use acloud_rights::FREE_INTERFACES;
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,

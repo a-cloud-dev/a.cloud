@@ -113,7 +113,7 @@ export function Item(props: ItemProps) {
           <span data-slot={endsWide ? 'item-ends-wide' : 'item-ends'} className={cn(ENDS, endsWide && WIDE_ONLY, stacks && SECOND_LINE, stacks && (props.leading ? '@max-lg/row:pl-[calc(var(--lead,1rem)+1.5rem)]' : '@max-lg/row:pl-3'))}>{ends}</span>
         </span>
       ) : main}
-      <span className="ml-auto flex max-w-full min-w-0 items-center empty:hidden">
+      <span className="ml-auto flex min-h-row max-w-full min-w-0 items-center empty:hidden">
         {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}
         {actions && !fold ? <span data-slot="row-actions" data-current={selected || undefined} className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
         {row?.menu ? <span data-current={selected || undefined} className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu(fold?.entries ?? [])}</span> : null}

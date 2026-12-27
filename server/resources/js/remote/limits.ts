@@ -5,6 +5,7 @@ export const VISITS_UNASKED = 60
 export const PING_EVERY_MS = 2000
 export const SILENCE_MS = 5000
 export const READY_MS = 10_000
+export const FILE_PATIENCE_MS = 5000
 export const CALLS_PER_WINDOW = 60
 export const REMEMBERED_KEYS = 50
 export const SURFACE_CALLS_AT_ONCE = 8

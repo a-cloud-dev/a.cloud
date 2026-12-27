@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{InstalledApp, OpenerApp, OpenerCreate, Openers};
+use acloud_apps::LiveOpener;
 use acloud_core::Cloud;
-use acloud_platform::{FileOpeners, LiveOpener, OpenDefault};
+use acloud_platform::{FileOpeners, OpenDefault};
 use acloud_plugins::{CreatesSection, OpensSection};
 use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Caller;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::OnceCell;
 
@@ -43,16 +45,16 @@ fn failed(error: CapabilityError) -> laravel::Error {
     laravel::Error::new(500, error)
 }
 
-fn read<T: DeserializeOwned>(value: serde_json::Value) -> laravel::Result<Vec<T>> {
-    serde_json::from_value(value).map_err(|error| laravel::Error::new(500, error))
+fn read<T: DeserializeOwned>(value: &serde_json::Value) -> laravel::Result<Vec<T>> {
+    Vec::deserialize(value).map_err(|error| laravel::Error::new(500, error))
 }
 
-fn opening(app: InstalledApp, live: LiveOpener) -> laravel::Result<Opening> {
+fn opening(app: InstalledApp, live: &LiveOpener) -> laravel::Result<Opening> {
     Ok(Opening {
         app,
-        opens: read(live.opens)?,
-        creates: read(live.creates)?,
-        assets_digest: live.assets_digest,
+        opens: read(&live.opens)?,
+        creates: read(&live.creates)?,
+        assets_digest: live.assets_digest.clone(),
     })
 }
 
@@ -76,16 +78,14 @@ pub(crate) async fn openings(
     listed: &AppList,
     language: &'static str,
 ) -> laravel::Result<Vec<Opening>> {
-    let live = FileOpeners::new(cloud.db.clone())
-        .of_apps(caller.scope.as_str())
-        .await
-        .map_err(failed)?;
-    if live.is_empty() {
+    let served = cloud.served.table(caller.scope.as_str()).await;
+    let served = served.map_err(|error| laravel::Error::new(500, error))?;
+    if served.openers.is_empty() {
         return Ok(Vec::new());
     }
     let mut apps = app_list(cloud, Some(caller), listed, language).await?;
     let mut found = Vec::new();
-    for one in live {
+    for one in &served.openers {
         if let Some(index) = apps.iter().position(|app| app.id == one.plugin_id) {
             found.push(opening(apps.swap_remove(index), one)?);
         }

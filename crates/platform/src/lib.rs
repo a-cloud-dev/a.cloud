@@ -33,8 +33,7 @@ mod work;
 use std::sync::Arc;
 
 use acloud_rights::is_known_capability;
-use acloud_rights::require::FREE_INTERFACES;
-use acloud_rights::{Call as CoreInvocation, Error as CapabilityError, Principal, require};
+use acloud_rights::{Call as CoreInvocation, Error as CapabilityError, FREE_INTERFACES, Principal};
 use acloud_runtime::{
     Fault, FaultKind, HostInterfaces, Identity, Invocation, PlatformInterface, PlatformProvider,
     PlatformSession, WitError,
@@ -54,7 +53,7 @@ pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, LiveOpener, OpenDefault, PluginEntry, PreviewPainter,
+    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter,
 };
 pub use host::{Host, Outside};
 pub use live::{
@@ -227,8 +226,8 @@ impl Platform {
         ]);
         Ok(Arc::new(Self {
             interfaces: PlatformInterface::parse_package(&WIT)?,
+            sql: sql.under(capabilities.proof().clone()),
             capabilities,
-            sql,
             routes,
         }))
     }
@@ -280,10 +279,8 @@ impl PlatformProvider for Platform {
             return Err(Fault::new(FaultKind::Denied, ""));
         }
         let by = core_invocation(invocation)?;
-        let mut c = self.capabilities.connection().await.map_err(fault)?;
-        require::require(&mut c, &by, interface)
-            .await
-            .map_err(fault)
+        let rights = self.capabilities.rights();
+        rights.require(&by, interface).await.map_err(fault)
     }
 
     fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {

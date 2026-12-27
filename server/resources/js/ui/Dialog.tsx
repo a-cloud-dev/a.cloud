@@ -39,7 +39,7 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
           if (!focusFirstField) event.preventDefault()
         }}
         {...(description ? {} : { 'aria-describedby': undefined })}>
-        <DialogHeader>
+        <DialogHeader className={cross && 'pr-8'}>
           <div className="flex items-baseline gap-3">
             <DialogTitle className="min-w-0 flex-1">{title}</DialogTitle>
             {note ? <span className="shrink-0 text-xs text-subtle">{note}</span> : null}

@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
+use acloud_rights::identity::Actor;
 use acloud_runtime::{Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
@@ -23,6 +24,7 @@ struct Ready {
     read_only: bool,
     zone: String,
     caller: Option<String>,
+    named: Option<Actor>,
 }
 
 pub(crate) struct Session {
@@ -58,6 +60,7 @@ impl Session {
             read_only,
             zone: zone.to_owned(),
             caller: calling(chain),
+            named: None,
         });
         Self {
             capabilities,
@@ -88,6 +91,7 @@ async fn run(
         blobs,
         requests,
         answered,
+        named: &mut ready.named,
     };
     routed.run(&mut turn, ready.read_only, function, rest).await
 }

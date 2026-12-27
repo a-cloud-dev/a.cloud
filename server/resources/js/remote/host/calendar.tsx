@@ -105,6 +105,7 @@ export default function RemoteCalendar({ session, node, children: card = [] }: P
         onHourHeight={listens('zoom') ? setHourHeight : undefined}
         onDate={listens('date') ? ask : setStepped}
         onOpenDay={on('day', (day: string) => day)}
+        onListEnd={on('end')}
         onOpenMonth={on('month', (day: string) => day)}
       />
       {menuAsked && props.menu && menuAsked.key === props.selected ? <CalendarMenu key={`${menuAsked.x}:${menuAsked.y}`} asked={menuAsked} items={props.menu} onChoose={(item) => session.emit(id, 'choose', { id: menuAsked.key, item })} onClose={() => askMenu(null)} /> : null}

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 
 const AHEAD = '200px'
 
-export function Seen({ onSeen, children }: { onSeen: () => void; children: ReactNode }) {
+export function Seen({ onSeen, children }: { onSeen: () => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const seen = useEffectEvent(onSeen)
   useEffect(() => {
