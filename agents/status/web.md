@@ -1,6 +1,18 @@
 # web: state of the work
 
-Branch `platform2/kit-apps` (and `sdk/kit-apps`), 27 December, on the tip of `platform2/kit-fields`; main does not hold step 1 yet. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Step 3, second hand-over: part 1, the look of a surface. **9ccd476cd** here, **ad1b287** on `sdk/kit-apps`, kit 0.110.0 (level stays 107)
+
+- **`import '@a-cloud/ui/surface.css'`:** base, ring of the keyboard, scroll bar, and `ac-button` (`ac-filled`, `ac-danger`, `ac-text`, `ac-quiet`, `ac-compact`), `ac-icon-button`, `ac-chip`, `ac-checkbox`, `ac-row`, `ac-field`. One class of an app is enough to change a part.
+- **No second list:** the sheet holds no colour and no size, a test of the kit says so. The page hands the frame its heights, letters, corners and shadows with the colours it already gave.
+- **`icon('star')`**, and `<Icon name="star" />` from `@a-cloud/ui/surface-react` for Chat. A test compares all of them with those of the page. Whoever uses it carries all icons, 7.5 KB compressed for each surface script. The licence of Lucide lies in the kit.
+- **Proof:** a page of the test app shows each part twice, as element and in a surface, and a browser test compares the computed values: light, dark, under the pointer, focused. It was red on 9 parts at first and found the ring without the shadow below it; a pressed icon that was not filled I saw in the picture, then put into the test.
+- **Pictures:** `agents/status/surface-look.png`, before above, after below. "Before" is the test surface in rules copied from the sheets of Mail and Chat, not a picture of an app.
+- **Weight:** main 326.5 KB, here 327.2 of 385, both hand-overs together **0.7 of the 6 KB**. `files/Folder` 296.3 → 296.5 of 300. No limit raised.
+- **Ran:** kit 355; web 1,950; `surface-looks` and `surface-asking` in all three browsers (2 skipped, the long press); `surface.spec`, `surface-writing`, `surface-tempted`, `standing`, `pagesearch`, `filebar` in Chromium; the three Rust tests of `plugin_surface`; `verify` 28 of 28.
+- **Did not run:** other browser suites, other Rust tests, a phone. The Rust tests of the server were not run after the merge of main.
+- **For you to know:** an icon button is 28 px, as `IconButton` on a page; `ac-large` makes 32. The sentence about one `useAct` for each list is in the guide. Playwright with `deviceScaleFactor: 2` gives a surface half its size; with the real scale of the browser it is right, so it is no fault of ours.
 
 ## Step 3, first hand-over: parts 2, 8, 9, 10, 15, 16. **ea1f6c178** here, **6021450** on `sdk/kit-apps`, kit 0.108.0 at level 107
 
