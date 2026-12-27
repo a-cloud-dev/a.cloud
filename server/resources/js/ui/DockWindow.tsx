@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { ChevronUpIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { useBackCloses } from './hooks/useBackCloses'
+import { useSeenArea } from './useSeenArea'
 import { useDockFocus } from './useDockFocus'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { LINES_TOUCH } from './lineField'
@@ -62,6 +63,7 @@ export function DockWindow(props: Props) {
   const phone = useIsPhone()
   const onFocus = useDockFocus({ frame, body, title: titleRef }, small, takesFocus)
   useBackCloses(!away && phone && !small, () => onSize('small'))
+  useSeenArea(frame, !away && phone && !small)
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const own = event.target instanceof Node && event.currentTarget.contains(event.target)
     if (event.key !== 'Escape' || !own || small || event.defaultPrevented || event.nativeEvent.isComposing) return

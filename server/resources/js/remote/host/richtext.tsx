@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, use, useState } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
@@ -13,6 +13,7 @@ import { same } from './held.ts'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 import { createPageSearch, createSearch } from './suggestions.ts'
+import { WindowBody } from './windowRoom.ts'
 
 const SharedText = lazy(() => import('./collab.tsx'))
 
@@ -37,6 +38,13 @@ function blocksOf(session: Session, props: Rich): AppBlock[] {
   }))
 }
 
+function useRoom({ id, props }: Props['node']) {
+  const body = use(WindowBody)
+  const fills = body.text === id
+  const below = props.tools === 'below'
+  return { fills, tools: below ? ((fills ? body.tools : undefined) ?? 'below') : 'above' } as const
+}
+
 function usePageLinks(session: Session, id: number, events: readonly string[]) {
   const ask = useCreated(() => createPageSearch(session, id))
   if (!events.includes('pagesearch')) return undefined
@@ -58,6 +66,7 @@ function LiveText({ session, node }: Props) {
   const pages = usePageLinks(session, id, events)
   const files = usePageFiles(session)
   const stored = storedImages(files, props)
+  const room = useRoom(node)
   const upload = async (file: File) => {
     const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
     const src = `upload:${staged}`
@@ -67,6 +76,7 @@ function LiveText({ session, node }: Props) {
   }
   const mention = async (query: string) => setPeople((await search('mention', query)).map((hit) => ({ id: hit.id, name: hit.label })))
   const shared = {
+    ...room,
     autoFocus: props.autoFocus,
     images: [...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored],
     mentions: events.includes('search') ? people : undefined,
@@ -132,6 +142,7 @@ function SavedText({ session, node }: Props) {
 
 function FieldText({ session, node }: Props) {
   const { id, props } = node
+  const room = useRoom(node)
   const [value, change] = useDraft(session, id, props.value, true, 'change', 'typed')
   const [held, setHeld] = useState({ value, round: 0 })
   if (!same(held.value, value)) setHeld({ value, round: held.round + 1 })
@@ -140,7 +151,7 @@ function FieldText({ session, node }: Props) {
     change(next)
   }
   if (value !== null && !validateDocument(value).ok) return <Unknown />
-  return <RichInput key={held.round} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
+  return <RichInput {...room} key={held.round} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
 }
 
 export default function RemoteRichText(props: Props) {

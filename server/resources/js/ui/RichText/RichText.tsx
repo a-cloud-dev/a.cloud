@@ -12,10 +12,11 @@ import { Fullness } from './editor/Fullness'
 import { RichEditor } from './editor/RichEditor'
 import type { PageHit, PersonHit } from './editor/hits'
 import type { DocNode } from './model/wire'
+import type { Room } from './ToolsFrame'
 import type { CommentAnchor } from './plugins/anchors'
 import type { AppBlock } from './plugins/appBlocks'
 
-export type RichTextProps = {
+export type RichTextProps = Room & {
   value: DocNode | null
   onChange?: (value: DocNode | null) => void
   readOnly?: boolean
@@ -38,7 +39,7 @@ const NO_BLOCKS: readonly AppBlock[] = []
 
 type Props = RichTextProps & { session: RichTextSession; shared?: boolean }
 
-export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS }: Props) {
+export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS, fills, tools }: Props) {
   const t = useT()
   const problem = useSyncExternalStore(session.watch, session.found, session.found)
   useEffect(() => {
@@ -62,7 +63,7 @@ export function SessionText({ session, shared = false, value, onChange, readOnly
     )
   }
   const feed = mentions || onSearchMentions ? { hits: mentions ?? [], onSearch: onSearchMentions } : undefined
-  return <RichEditor rich={session.rich} editable={!readOnly} notice={readOnly ? undefined : <Fullness session={session} />} compact feed={feed} blocks={blocks} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload) : undefined} />
+  return <RichEditor fills={fills} tools={tools} rich={session.rich} editable={!readOnly} notice={readOnly ? undefined : <Fullness session={session} />} compact feed={feed} blocks={blocks} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload) : undefined} />
 }
 
 function OpenRichText(props: RichTextProps) {

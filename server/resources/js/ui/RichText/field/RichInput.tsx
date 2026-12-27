@@ -7,11 +7,12 @@ import { Surface } from '../engine/Surface'
 import type { TextEngine } from '../engine/TextEngine'
 import type { DocNode } from '../model/wire'
 import { isBlank } from './blank'
+import type { Room } from '../ToolsFrame'
 import { FieldTools } from './FieldTools'
 import surface from '../surface.module.css'
 import styles from '../richtext.module.css'
 
-type Props = {
+type Props = Room & {
   value: DocNode | null
   label: string
   placeholder?: string
@@ -21,7 +22,7 @@ type Props = {
   onChange: (value: DocNode | null) => void
 }
 
-export function RichInput({ value, label, placeholder, lang, autoFocus = false, media, onChange }: Props) {
+export function RichInput({ value, label, placeholder, lang, autoFocus = false, media, onChange, fills = false, tools }: Props) {
   const labelId = useId()
   const told = useRef(onChange)
   useEffect(() => {
@@ -44,14 +45,14 @@ export function RichInput({ value, label, placeholder, lang, autoFocus = false, 
     if (autoFocus) engine.focus()
   }, [engine, autoFocus])
   return (
-    <div data-slot="field" data-typing-area className="flex w-full flex-col gap-1">
+    <div data-slot="field" data-typing-area className={cn('flex w-full flex-col gap-1', fills && 'grow')}>
       <span id={labelId} className="text-xs font-medium text-muted-foreground">{label}</span>
-      <Frame tone="field" role="group" aria-labelledby={labelId} className="rounded-md">
-        <FieldTools engine={engine} history={false} />
-        <div className="scroll-thin relative max-h-105 min-h-18 overflow-y-auto px-3 py-2">
+      <Frame tone="field" role="group" aria-labelledby={labelId} className={cn('flex flex-col rounded-md', fills && 'grow')}>
+        <div className={cn('relative min-h-18 px-3 py-2', fills ? 'flex grow flex-col' : 'scroll-thin max-h-105 overflow-y-auto')}>
           {placeholder && (value === null || isBlank(value)) ? <span aria-hidden className="pointer-events-none absolute text-base text-subtle">{placeholder}</span> : null}
-          <Surface engine={engine} className={cn(surface.surface, styles.field, 'text-foreground')} />
+          <Surface engine={engine} className={cn(surface.surface, styles.field, 'text-foreground', fills && cn(styles.fills, 'flex grow flex-col'))} />
         </div>
+        <FieldTools engine={engine} history={false} fills={fills} tools={tools} />
       </Frame>
     </div>
   )
