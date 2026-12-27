@@ -8,9 +8,16 @@ const LATE: ReadonlySet<string> = new Set<TreeNode['type']>(['Banner', 'Board', 
 
 const prepares: (() => Promise<void>)[] = []
 let isReady = false
+let fetching: Promise<Rare> | null = null
+
+const rare = (): Promise<Rare> =>
+  (fetching ??= import('./rareParts.ts').catch((reason: unknown) => {
+    fetching = null
+    throw reason
+  }))
 
 function part<P extends object>(pick: (parts: Rare) => ComponentType<P>): ComponentType<P> {
-  const { View, prepare } = readyView<P>(() => import('./rareParts.ts').then(pick))
+  const { View, prepare } = readyView<P>(() => rare().then(pick))
   prepares.push(prepare)
   return View
 }
