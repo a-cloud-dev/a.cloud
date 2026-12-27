@@ -250,7 +250,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 | --- | --- | --- |
 | Tables, configurations, outbox, triggers | `crates/core/migrations/0510_search_index.sql`, `0754_search_triggers.sql`, `0755_search_mail_chat_triggers.sql` | Text search configurations `search_german`, `search_english` and `search_simple` with `unaccent`. |
 | Vector tables | `0511_search_vectors.sql` | `halfvec(384)` with HNSW only when pgvector 0.8 or later is available; otherwise the vector lane stays off. |
-| Outbox | `crates/search/src/outbox.rs` | Written inside the domain transaction through triggers, so DAV, web and any later writer are covered. Coalescing, claim with `FOR UPDATE SKIP LOCKED`, backoff, dead letters after 10 tries, stale claims released after 5 minutes. |
+| Outbox | `crates/search/src/outbox.rs` | Written inside the domain transaction through triggers, so DAV, web and any later writer are covered. Coalescing, claim with `FOR UPDATE SKIP LOCKED`, backoff, dead letters after 10 tries (a new change of the same thing gives them their tries again), stale claims released after 5 minutes. |
 | Indexers | `crates/core/src/sources/files.rs`, `crates/search/src/work.rs` | Re-read the domain state when they run. Files index the name at once and the content in the slow lane, once per blob hash. |
 | Plugin entries | the plugins' `search` service | `docs/platform-2/services.md`; indexed through plugin work. |
 | Query path | `crates/search/src`: `find.rs`, `lanes.rs`, `fuse.rs`, `judge.rs`, `page.rs`, `operators.rs` | Locator pre-filter, lanes in parallel with timeouts, RRF with k = 60, verification, snippets after verification. |
