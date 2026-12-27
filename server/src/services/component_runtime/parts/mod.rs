@@ -60,6 +60,7 @@ impl Drop for Held {
     fn drop(&mut self) {
         if let Some(core) = self.0.upgrade() {
             core.parts.reach.store(None);
+            core.around.release();
             let _gone = std::mem::take(&mut *core.parts.entries());
         }
     }

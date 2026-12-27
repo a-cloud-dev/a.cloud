@@ -9,6 +9,7 @@ pub(crate) trait Surroundings: Send + Sync + 'static {
     fn within<'a>(&'a self, call: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
     fn seal(&self, plain: &str) -> Result<String, VaultError>;
     fn open(&self, sealed: &str) -> Result<String, VaultError>;
+    fn release(&self);
 }
 
 pub(crate) struct Settings {

@@ -1,4 +1,4 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acloud_core::Cloud;
 use acloud_platform::{Host, Outside};
@@ -13,12 +13,16 @@ use crate::services::ChildPainter;
 
 #[derive(Clone, Default)]
 pub(super) struct Around {
-    app: Arc<OnceLock<Application>>,
+    app: Arc<Mutex<Option<Application>>>,
 }
 
 impl Around {
     pub(super) fn attach(&self, app: &Application) {
-        self.app.get_or_init(|| app.clone());
+        *self.app() = Some(app.clone());
+    }
+
+    fn app(&self) -> MutexGuard<'_, Option<Application>> {
+        self.app.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -29,7 +33,8 @@ impl Surroundings for Around {
 
     fn within<'a>(&'a self, call: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            if let Some(app) = self.app.get() {
+            let app = self.app().clone();
+            if let Some(app) = app {
                 app.scope(async || call.await).await;
             }
         })
@@ -41,6 +46,10 @@ impl Surroundings for Around {
 
     fn open(&self, sealed: &str) -> Result<String, VaultError> {
         AppKeyVault.open(sealed)
+    }
+
+    fn release(&self) {
+        *self.app() = None;
     }
 }
 
