@@ -7,9 +7,12 @@ const ABOUT_THE_APP: [&str; 3] = [REFUSED, INVALID, TOO_LARGE];
 const ITS_LIMITS: [i32; 2] = [ABORTED, OUT_OF_PROCESSOR_TIME];
 const ABORTED: i32 = 6;
 const OUT_OF_PROCESSOR_TIME: i32 = 24;
+const OUT_OF_MEMORY: i32 = 9;
 const REASON_CHARACTERS: usize = 500;
 const NOT_FINISHED: &str = "the app cannot be examined or compiled within the limits of processor time and memory, or it makes the compiler fail";
 
+pub(crate) const NEEDS_MEMORY: &str =
+    "preparing the app needs more memory than this server has free";
 pub(crate) const DISTURBED: &str = "io";
 pub(crate) const REFUSED: &str = "refused";
 pub(crate) const INVALID: &str = "invalid";
@@ -20,6 +23,7 @@ pub(crate) enum Ended {
     Done(Vec<u8>),
     Refused(String),
     Unable(String),
+    OutOfMemory,
     NotNow,
 }
 
@@ -68,7 +72,11 @@ fn stopped(status: ExitStatus) -> Ended {
         return Ended::Refused(NOT_FINISHED.to_owned());
     }
     tracing::warn!(%status, "the system ended the examination or compilation of an app");
-    Ended::NotNow
+    if status.signal() == Some(OUT_OF_MEMORY) {
+        Ended::OutOfMemory
+    } else {
+        Ended::NotNow
+    }
 }
 
 fn said(status: ExitStatus, errors: &str) -> Ended {
@@ -131,11 +139,9 @@ mod tests {
             let ended = said_by(&format!("kill -{limit} $$")).await;
             assert!(matches!(ended, Ended::Refused(_)), "{limit}: {ended:?}");
         }
-        for disturbed in [
-            "kill -9 $$",
-            "kill -TERM $$",
-            "echo 'io: broken pipe' >&2; exit 2",
-        ] {
+        let ended = said_by("kill -9 $$").await;
+        assert!(matches!(ended, Ended::OutOfMemory), "{ended:?}");
+        for disturbed in ["kill -TERM $$", "echo 'io: broken pipe' >&2; exit 2"] {
             let ended = said_by(disturbed).await;
             assert!(matches!(ended, Ended::NotNow), "{disturbed}: {ended:?}");
         }

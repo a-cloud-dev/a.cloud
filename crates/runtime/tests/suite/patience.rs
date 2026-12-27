@@ -186,7 +186,10 @@ async fn an_app_whose_helper_the_system_ended_is_not_refused() {
 
     let disturbed = world.prepare("g", &[("a", &app)], &[]).await;
 
-    assert!(matches!(disturbed, Err(Error::NotNow(_))), "{disturbed:?}");
+    assert!(
+        matches!(&disturbed, Err(Error::NotNow(reason)) if reason.contains("memory")),
+        "{disturbed:?}"
+    );
     world.prepare("h", &[("a", &app)], &[]).await.unwrap();
     assert_eq!(world.number(call("h", "a", "front", 40)).await, Ok(42));
     assert_eq!(world.runtime.stats().compiled_in_server, 0);
@@ -239,7 +242,7 @@ async fn a_server_that_stays_busy_goes_on_trying_slowly_and_starts_the_app_in_th
     let busy = around.path().join("busy");
     fs::write(&busy, "").unwrap();
     let then = format!(
-        "if [ -e {} ]; then kill -9 $$; fi; exec {COMPILER}",
+        "if [ -e {} ]; then kill -TERM $$; fi; exec {COMPILER}",
         busy.display()
     );
     let waits = Waits {
@@ -319,4 +322,71 @@ async fn a_refused_app_is_reported_again_once_the_refusal_is_forgotten() {
     preparation_ended(&world, refused).await;
 
     assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_is_ended_three_times_for_its_memory_is_refused() {
+    let around = tempfile::tempdir().unwrap();
+    let script = noting(around.path(), "kill -9 $$");
+    let world = world_with(apps(around.path(), &script)).await;
+    let app = fixtures::plus("front", 2);
+    let before = world.runtime.preparations_ended();
+
+    let first = started(&world, "g", &[("a", &app)]).await;
+    preparation_ended(&world, before).await;
+    let next = started(&world, "h", &[("a", &app)]).await;
+
+    assert!(first[0].is_preparing());
+    assert!(next[0].is_left_out() && !next[0].is_preparing());
+    assert_eq!(runs(around.path()), 3);
+    assert_eq!(world.runtime.stats().compiled_in_server, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_another_server_has_prepared_starts_although_it_was_refused_here() {
+    let around = tempfile::tempdir().unwrap();
+    let refusing = around.path().join("refusing");
+    fs::write(&refusing, "").unwrap();
+    let script = format!(
+        "if [ -e {} ]; then kill -ABRT $$; fi; exec {COMPILER}",
+        refusing.display()
+    );
+    let here = world_with(apps(around.path(), &script)).await;
+    let app = fixtures::plus("front", 2);
+    assert!(started(&here, "g", &[("a", &app)]).await[0].is_left_out());
+    fs::remove_file(&refusing).unwrap();
+    let elsewhere = world_with(apps(around.path(), &script)).await;
+    elsewhere.prepare("g", &[("a", &app)], &[]).await.unwrap();
+
+    let next = started(&here, "h", &[("a", &app)]).await;
+
+    assert!(!next[0].is_left_out());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a container with 400 MB of memory"]
+async fn an_app_too_large_for_the_memory_is_refused_and_the_server_goes_on() {
+    let around = tempfile::tempdir().unwrap();
+    let app = fixtures::costly("front", 200_000);
+    let waits = Waits {
+        attempt: SOON * 5,
+        ..WAITS
+    };
+    let script = noting(around.path(), &format!("exec {COMPILER}"));
+    let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
+
+    let installed = world.prepare("g", &[("a", &app)], &[]).await;
+    assert!(
+        matches!(&installed, Err(Error::NotNow(reason)) if reason.contains("memory")),
+        "{installed:?}"
+    );
+    let wanted = started(&world, "h", &[("a", &app)]).await;
+    until(|| runs(around.path()) == 3).await;
+    let before = world.runtime.preparations_ended();
+    preparation_ended(&world, before).await;
+    let next = started(&world, "i", &[("a", &app)]).await;
+
+    assert!(wanted[0].is_preparing());
+    assert!(next[0].is_left_out() && !next[0].is_preparing());
+    assert_eq!(runs(around.path()), 3);
 }

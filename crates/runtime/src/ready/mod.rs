@@ -234,9 +234,9 @@ impl Shelf {
         if until.is_none() {
             self.refused.forget(&subject.package);
         }
-        self.refused.require_absent(&subject.package)?;
         let mut found = self.find(subject).await;
         if !matches!(found, Found::Ready(_)) && !self.is_harmless(&subject.package) {
+            self.refused.require_absent(&subject.package)?;
             let work = Work {
                 subject,
                 package: package.clone(),

@@ -16,7 +16,10 @@ use tokio::{
 };
 
 use super::{Mapped, Shelf, child, locked, sealed::Subject};
-use crate::{error::Error, helper::Ended};
+use crate::{
+    error::Error,
+    helper::{Ended, NEEDS_MEMORY},
+};
 
 const ENOUGH_CORES_FOR_TWO: usize = 4;
 const NOT_READY: &str = "the server was too busy to prepare the app, try again";
@@ -147,7 +150,15 @@ impl Shelf {
         if *stage.borrow() == Stage::Over {
             Ok(())
         } else {
-            Err(not_now())
+            Err(self.not_ready(&package))
+        }
+    }
+
+    fn not_ready(&self, package: &Hash) -> Error {
+        if self.refused.ran_out_of_memory(package) {
+            Error::NotNow(NEEDS_MEMORY.to_owned())
+        } else {
+            not_now()
         }
     }
 
@@ -179,9 +190,12 @@ impl Shelf {
             Ended::Done(code) => self.keep(work, code).await,
             Ended::Refused(reason) => self.refuse(&work.subject, reason),
             Ended::Unable(reason) => self.leave_to_the_server(&work.subject, reason),
-            Ended::NotNow => {
+            Ended::OutOfMemory if self.refused.is_too_large(work.subject.package) => {
+                self.refuse(&work.subject, NEEDS_MEMORY.to_owned());
+            }
+            Ended::OutOfMemory | Ended::NotNow => {
                 let file = self.name(&work.subject);
-                tracing::warn!(%file, "an app was not compiled in time, it is tried again later");
+                tracing::warn!(%file, "an app was not compiled, it is tried again later");
                 return false;
             }
         }
