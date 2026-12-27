@@ -17,6 +17,7 @@ use crate::component_http::world::{Database, World};
 mod files;
 mod kinds;
 mod pages;
+mod plans;
 mod proxy;
 mod searches;
 mod store;

@@ -9,7 +9,7 @@ use acloud_files::versions::{self, Of};
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
 
-struct Open;
+pub(crate) struct Open;
 
 #[async_trait]
 impl Gate for Open {

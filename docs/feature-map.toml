@@ -786,7 +786,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
