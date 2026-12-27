@@ -26,7 +26,7 @@ pub(super) async fn dial(
         tokio::time::timeout(room.limits.connect, opened(&room, line, &target, encrypted));
     let found = tokio::select! {
         biased;
-        () = cut.cancelled() => Err(Failure::Unavailable("closed by the server".to_owned())),
+        () = cut.cancelled() => Err(room.why_cut(line)),
         found = opening => found.unwrap_or_else(|_| {
             Err(Failure::Unavailable(SILENT.to_owned()))
         }),

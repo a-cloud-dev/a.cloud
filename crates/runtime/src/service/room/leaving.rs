@@ -1,5 +1,7 @@
 use super::Room;
-use crate::service::event::Event;
+use crate::service::{Failure, event::Event};
+
+const CLOSED: &str = "closed by the server";
 
 impl Room {
     pub(in crate::service) fn begin_leaving(&self, takes_steps: bool) -> Vec<u64> {
@@ -22,9 +24,19 @@ impl Room {
         self.state().lines.is_empty()
     }
 
-    pub(in crate::service) fn cut(&self, line: u64) {
-        if let Some(found) = self.state().lines.get(&line) {
+    pub(in crate::service) fn turn_away(&self, line: u64) {
+        if let Some(found) = self.state().lines.get_mut(&line) {
+            found.is_unwelcome = true;
             found.cut.cancel();
+        }
+    }
+
+    pub(in crate::service) fn why_cut(&self, line: u64) -> Failure {
+        let state = self.state();
+        if state.lines.get(&line).is_some_and(|line| line.is_unwelcome) {
+            Failure::Denied
+        } else {
+            Failure::Unavailable(CLOSED.to_owned())
         }
     }
 
