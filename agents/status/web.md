@@ -2,6 +2,12 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## The picture of a file from the real server: **58d038f48**, no change of the kit
+
+- `resources/e2e/plugin-pictures.spec.ts` with an installed app (`page-probe`, a new page `/pictured/…`): a text file of the first person is drawn by the renderer and stands in the tile. Somebody without a right to it gets 404 for the picture, sees the icon and the title, the page has no error and the app gets no call. It proves what was there, so it was never red.
+- **Ran:** this test in Chromium, `verify` 28 of 28. **Did not run:** Firefox, and the other tests that use `page-probe` (`plugin-page`, `plugin-together`, `surface-sign-in`); the app only gained a page.
+- **Now:** order 20, then 21.
+
 ## Your mend is in: **2481e539f** here, **b96bc71** on `sdk/kit-apps`, kit **0.119.1**, level 115
 
 - 1c26141 merged. **0.118.0 and 0.119.0 have the fault too:** I pushed 0.119.0 a moment before I read of it. Take 0.119.1 for wish 3, 18, 19 and wish 4 together; the two before it to nobody.
