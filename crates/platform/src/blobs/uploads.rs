@@ -6,6 +6,7 @@ use super::reservations::{
 use super::staged::BlobUpload;
 use super::{AppBlobs, PluginBlob};
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
+use acloud_runtime::{Caller, Identity};
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3
@@ -29,6 +30,19 @@ pub struct Uploader<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
     pub user: i64,
+}
+
+impl<'a> Uploader<'a> {
+    pub fn of(plugin: &'a str, caller: &'a Caller) -> Option<Self> {
+        let Identity::User(user) = &caller.identity else {
+            return None;
+        };
+        Some(Self {
+            tenant: caller.tenant.as_str(),
+            plugin,
+            user: user.parse().ok()?,
+        })
+    }
 }
 
 #[derive(sqlx::FromRow)]

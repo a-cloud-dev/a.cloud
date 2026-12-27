@@ -29,6 +29,17 @@ impl SecretVault for AppKeyVault {
     }
 }
 
+pub(crate) fn host(cloud: &Cloud) -> Host {
+    Host::new(
+        cloud,
+        Outside {
+            vault: Arc::new(AppKeyVault),
+            painter: Arc::new(ChildPainter::default()),
+            public_url: laravel::config().app.url.clone(),
+        },
+    )
+}
+
 pub(super) struct Services {
     pub(super) capabilities: Host,
     pub(super) sql: Stores,
@@ -50,15 +61,11 @@ pub(crate) struct SchemaFailure {
 }
 
 impl Services {
-    pub(super) async fn start(cloud: &Cloud, border: Border) -> Result<Self, String> {
-        let capabilities = Host::new(
-            cloud,
-            Outside {
-                vault: Arc::new(AppKeyVault),
-                painter: Arc::new(ChildPainter::default()),
-                public_url: laravel::config().app.url.clone(),
-            },
-        );
+    pub(super) async fn start(
+        cloud: &Cloud,
+        capabilities: Host,
+        border: Border,
+    ) -> Result<Self, String> {
         let sql = Stores::new(
             cloud.db.clone(),
             cloud.owner.clone(),

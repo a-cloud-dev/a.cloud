@@ -1,15 +1,13 @@
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_base::secret::unix_now;
-use acloud_platform::HookRefusal;
+use acloud_platform::{HookRefusal, Host};
 use acloud_rights::Error as CapabilityError;
 use axum::body::to_bytes;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::middleware::zone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
 
 pub const MAX_BODY: usize = 1024 * 1024;
 const PER_HOOK_AND_MINUTE: u32 = 600;
@@ -34,11 +32,9 @@ async fn within(bucket: String, per_minute: u32) -> Result<()> {
 
 pub(crate) async fn receive(
     Params((plugin, key)): Params<(String, String)>,
-    runtime: Inject<ComponentRuntime>,
+    capabilities: Inject<Host>,
     raw: axum::extract::Request,
 ) -> Result<StatusCode> {
-    let flight = runtime.flight().await.map_err(runtime_failure)?;
-    let capabilities = flight.capabilities();
     let hook = capabilities
         .webhooks
         .find(DEFAULT_COMPONENT_SCOPE, &plugin, &key)

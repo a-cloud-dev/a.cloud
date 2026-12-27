@@ -36,6 +36,7 @@ pub fn configure() -> ApplicationBuilder {
 pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
+        let host = container.resolve::<acloud_platform::Host>().await?;
         let border = container.resolve::<acloud_platform::Border>().await?;
         let live = container.resolve::<acloud_platform::LiveFeeds>().await?;
         let ready = container.resolve::<acloud_runtime::ReadyApps>().await?;
@@ -44,6 +45,7 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
             .await?
             .start(
                 (*cloud).clone(),
+                (*host).clone(),
                 (*live).clone(),
                 (*border).clone(),
                 (*ready).clone(),

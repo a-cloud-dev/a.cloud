@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_platform::BlobUpload;
+use acloud_platform::{BlobUpload, Host, Uploader};
 use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Caller;
 use axum::body::{Body, HttpBody};
@@ -9,7 +9,7 @@ use futures_util::StreamExt;
 use tokio::time::Instant;
 
 use super::upload::Upload;
-use crate::services::component_runtime::{Content, Flight};
+use crate::services::component_runtime::Content;
 
 pub(super) type Taken = (Content, Option<Upload>);
 
@@ -74,7 +74,7 @@ pub(super) async fn take(
     body: Body,
     media_type: &str,
     plugin: &str,
-    (flight, caller): (&Flight, &Caller),
+    (host, caller): (&Host, &Caller),
 ) -> Result<Taken, StatusCode> {
     if body.size_hint().lower() > MOST_BYTES {
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
@@ -94,7 +94,7 @@ pub(super) async fn take(
         match &mut upload {
             Some(upload) => upload.write(&chunk).await.map_err(failed)?,
             None if held.len() + chunk.len() > TEXT_BYTES => {
-                let mut started = start(flight, plugin, caller, media_type).await?;
+                let mut started = start(host, plugin, caller, media_type).await?;
                 started.write(&held).await.map_err(failed)?;
                 started.write(&chunk).await.map_err(failed)?;
                 held = Vec::new();
@@ -108,24 +108,25 @@ pub(super) async fn take(
         None => match inline(held) {
             Ok(content) => return Ok((content, None)),
             Err(raw) => {
-                let mut started = start(flight, plugin, caller, media_type).await?;
+                let mut started = start(host, plugin, caller, media_type).await?;
                 started.write(&raw).await.map_err(failed)?;
                 started
             }
         },
     };
-    accept(flight.clone(), plugin.to_owned(), caller.clone(), upload).await
+    accept(host.clone(), plugin.to_owned(), caller.clone(), upload).await
 }
 
 async fn accept(
-    flight: Flight,
+    host: Host,
     plugin: String,
     caller: Caller,
     upload: BlobUpload,
 ) -> Result<Taken, StatusCode> {
     let accepting = tokio::spawn(async move {
-        let blob = flight.accept_upload(&plugin, &caller, upload).await?;
-        let held = Upload::held(&flight, &plugin, &caller, &blob.id);
+        let by = uploader(&plugin, &caller)?;
+        let blob = host.uploads.accept(by, upload).await?;
+        let held = Upload::held(&host, &plugin, &caller, &blob.id);
         Ok((Content::Blob(blob), Some(held)))
     });
     accepting
@@ -134,12 +135,20 @@ async fn accept(
         .map_err(failed)
 }
 
+pub(super) fn uploader<'a>(
+    plugin: &'a str,
+    caller: &'a Caller,
+) -> Result<Uploader<'a>, CapabilityError> {
+    Uploader::of(plugin, caller).ok_or(CapabilityError::Denied)
+}
+
 async fn start(
-    flight: &Flight,
+    host: &Host,
     plugin: &str,
     caller: &Caller,
     media_type: &str,
 ) -> Result<BlobUpload, StatusCode> {
-    let started = flight.start_upload(plugin, caller, "body", media_type);
+    let by = uploader(plugin, caller).map_err(failed)?;
+    let started = host.uploads.start(by, "body", media_type);
     started.await.map_err(failed)
 }

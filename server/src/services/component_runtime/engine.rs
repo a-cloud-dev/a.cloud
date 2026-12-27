@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
-use acloud_platform::{Border, LiveFeeds, WorkRest};
+use acloud_platform::{Border, Host, LiveFeeds, WorkRest};
 use acloud_runtime::{
     Budget, Call, Caller, Limits, Naming, PluginId, ReadyApps, Reply, Runtime, Val,
 };
@@ -66,11 +66,12 @@ pub(super) fn limits() -> Limits {
 impl Engine {
     pub(super) async fn start(
         cloud: Cloud,
+        host: Host,
         live: LiveFeeds,
         border: Border,
         ready: ReadyApps,
     ) -> laravel::Result<Self> {
-        let services = Services::start(&cloud, border)
+        let services = Services::start(&cloud, host, border)
             .await
             .map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));

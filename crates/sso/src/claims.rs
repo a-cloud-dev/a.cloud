@@ -1,4 +1,4 @@
-use acloud_core::identity::{Provider, SsoClaims};
+use acloud_people::identity::{Provider, SsoClaims};
 use serde_json::{Map, Value};
 
 const MAX_GROUPS: usize = 500;

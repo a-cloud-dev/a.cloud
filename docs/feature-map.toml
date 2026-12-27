@@ -528,7 +528,7 @@ area = "account"
 title = "Sign in with OpenID Connect (Keycloak, Authentik, Entra ID, Google, Zitadel), with PKCE, state and nonce and a fully validated ID token"
 status = "done"
 endpoints = ["GET /auth/sso/{slug}/redirect", "GET /auth/sso/{slug}/callback"]
-tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "server/tests/sso/tokens.rs::every_claim_attack_is_refused", "server/tests/sso/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
+tests = ["server/tests/sso/login.rs::a_member_signs_in_through_keycloak_and_is_provisioned_from_the_claims", "server/tests/sso/session.rs::forged_states_and_foreign_sessions_do_not_complete_a_sign_in", "server/tests/sso/session.rs::a_callback_works_once_and_the_session_id_changes_at_sign_in", "crates/sso/src/tests/tokens.rs::every_claim_attack_is_refused", "crates/sso/src/tests/tokens.rs::forged_signatures_none_and_key_confusion_are_refused", "server/tests/sso/repeated.rs::the_answer_of_a_provider_is_redeemed_once_also_when_it_arrives_twice_at_once", "server/tests/sso/repeated.rs::sign_ins_begin_a_limited_number_of_times_for_a_network"]
 [feature.ui]
 route = "/login"
 control = "Continue with provider buttons"
