@@ -37,7 +37,7 @@ const METADATA_V6: [(Ipv6Addr, u32); 3] = [
     (Ipv6Addr::new(0xfd20, 0x00ce, 0, 0, 0, 0, 0, 0), 32),
 ];
 
-fn is_metadata(ip: IpAddr) -> bool {
+pub fn is_metadata(ip: IpAddr) -> bool {
     match ip.to_canonical() {
         IpAddr::V4(ip) => METADATA_V4
             .iter()

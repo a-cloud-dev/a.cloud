@@ -15,6 +15,7 @@ acloud-base.workspace = true
 acloud-core.workspace = true
 acloud-files.workspace = true
 acloud-people.workspace = true
+acloud-outbound.workspace = true
 acloud-rights.workspace = true
 acloud-search.workspace = true
 acloud-runtime = { path = "../runtime" }

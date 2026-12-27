@@ -42,7 +42,7 @@ use acloud_runtime::{
 use acloud_store::Stores;
 use async_trait::async_trait;
 
-pub use http::{Lookup, Outbound};
+pub use http::Outbound;
 pub use outward::{Border, Outward, Surroundings};
 pub use rustls::ClientConfig;
 pub use search::entry_page;

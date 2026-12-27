@@ -6,6 +6,7 @@ mod comments;
 pub mod compat;
 mod contract;
 mod core_roots;
+mod dialers;
 mod escapes;
 mod feature_map;
 mod hygiene;
@@ -133,6 +134,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "hygiene",
         run: hygiene::run,
+    },
+    Check {
+        name: "dialers",
+        run: dialers::run,
     },
     Check {
         name: "pools",

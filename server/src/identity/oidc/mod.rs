@@ -11,7 +11,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acloud_core::identity::Provider;
-use laravel::http::client::Client;
 use serde_json::{Map, Value};
 
 pub use claims::{map as map_claims, parse_quota};
@@ -22,7 +21,8 @@ pub use token::{LEEWAY_SECONDS, Rules, TokenError, verify as verify_token};
 
 use self::discovery::Discoveries;
 use self::keys::KeyStore;
-use super::ssrf::NetworkPolicy;
+use super::ssrf::{Guarded, NetworkPolicy};
+use acloud_outbound::Refused;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OidcError {
@@ -51,7 +51,7 @@ impl OidcError {
 }
 
 pub struct Oidc {
-    pub(crate) http: Client,
+    pub(crate) http: Guarded,
     pub(crate) policy: NetworkPolicy,
     discoveries: Discoveries,
     keys: KeyStore,
@@ -64,7 +64,7 @@ impl Oidc {
     }
 
     pub fn with_key_cooldown(policy: NetworkPolicy, cooldown: std::time::Duration) -> Self {
-        let http = policy.client();
+        let http = policy.framework_client();
         Self {
             discoveries: Discoveries::new(http.clone(), policy),
             keys: KeyStore::new(http.clone(), policy, cooldown),
@@ -82,8 +82,8 @@ impl Oidc {
         self.discoveries.get(issuer).await
     }
 
-    pub fn check_issuer(&self, issuer: &str) -> Result<(), super::ssrf::UrlRefused> {
-        self.policy.check_url(issuer).map(|_| ())
+    pub fn check_issuer(&self, issuer: &str) -> Result<(), Refused> {
+        self.policy.policy().check(issuer).map(|_| ())
     }
 
     pub async fn verify_with(

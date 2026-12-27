@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use crate::{ApprovedServer, Host};
 use acloud_base::rights::{Proof, Standing};
+use acloud_outbound::Client;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, require};
-use reqwest::Client;
 
 use super::outbound::Outbound;
 

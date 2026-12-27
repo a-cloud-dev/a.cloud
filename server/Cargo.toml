@@ -29,6 +29,7 @@ acloud-nextcloud.workspace = true
 acloud-people.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
+acloud-outbound.workspace = true
 acloud-rights.workspace = true
 acloud-runtime.workspace = true
 acloud-store.workspace = true

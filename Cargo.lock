@@ -21,6 +21,7 @@ dependencies = [
  "acloud-files",
  "acloud-mcp",
  "acloud-nextcloud",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-plugins",
@@ -275,6 +276,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-outbound"
+version = "0.7.0"
+dependencies = [
+ "acloud-base",
+ "async-trait",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "acloud-people"
 version = "0.7.0"
 dependencies = [
@@ -299,6 +312,7 @@ dependencies = [
  "acloud-base",
  "acloud-core",
  "acloud-files",
+ "acloud-outbound",
  "acloud-people",
  "acloud-platform",
  "acloud-rights",
@@ -344,6 +358,7 @@ version = "0.7.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
+ "acloud-outbound",
  "acloud-rights",
  "bytes",
  "ed25519-dalek",
