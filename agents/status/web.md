@@ -2,6 +2,21 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 6a5e619f1 and SDK main de34f10. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Step 3, third hand-over: part 4, the bar for chosen rows. **f1c9b5d14** here, **148b130** on `sdk/kit-apps`, kit 0.112.0, level 109
+
+- **`<SelectionBar count total onAll onClear>`** with `IconButton`, `Button` and `Menu` inside: cross, "2 selected", "Select all 40", the actions, three dots. `count={0}` draws nothing. A section "Chosen rows" with an example is in the guide.
+- **One part:** `ui/SelectionBar.tsx`. Files uses it and its own is deleted; words and look of Files are the same.
+- **Folding goes by room, not by "phone":** first "Select all", then the actions from the end; so it also works beside an open panel. The app's own `Menu` with `icon="more"` joins the same three dots. A `Popover` cannot fold and always stays.
+- **Place:** over the list, where the filters stand, and in sight while the page scrolls.
+- **Gmail and Drive:** the help of Gmail says: buttons at the top above the list, and "Select all 2,000 conversations" there. For Drive and for phones I found nothing written, so order and folding are my choice, after what Files had.
+- **Picture:** `agents/status/selection-bar.png`, light and dark: app, scrolled, Files; below, the phone with its menu.
+- **Red first:** the bar stood 16 px too low when scrolled, with rows showing above it; and it did not use room that came back. Both mended. The width of the old bar of Files on a phone I did not test before replacing it.
+- **Weight:** `plugins/View` main 326.5 → 327.2 of 385, **all three hand-overs 0.7 of the 6 KB**. `files/Folder` 296.3 → 296.8 of 300. No limit raised.
+- **Ran:** kit 358; web 1,950; `chosen` in three browsers; `quality`, `parts`, `presses`, `wide`, `filebar`, `surface-looks`, `surface-asking`, `outdated` in Chromium; Files on the real server (`files`, `phone`, `keyboard`, `paging`) in Chromium; `verify` 28 of 28.
+- **Did not run:** Rust tests (no Rust changed), the other browser suites, a real phone.
+- **For the app agents:** Contacts, Projects, Wiki, Mail and Chat each have a bar of their own to replace. The one of Chat lies in a surface, where this part cannot stand.
+- **Next, if nobody objects:** 3, 5, 7, 6, then 11 to 14 and 17.
+
 ## Step 3, second hand-over: part 1, the look of a surface. **9ccd476cd** here, **ad1b287** on `sdk/kit-apps`, kit 0.110.0 (level stays 107)
 
 - **`import '@a-cloud/ui/surface.css'`:** base, ring of the keyboard, scroll bar, and `ac-button` (`ac-filled`, `ac-danger`, `ac-text`, `ac-quiet`, `ac-compact`), `ac-icon-button`, `ac-chip`, `ac-checkbox`, `ac-row`, `ac-field`. One class of an app is enough to change a part.
