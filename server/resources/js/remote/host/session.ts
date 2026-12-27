@@ -23,6 +23,7 @@ import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
 import { createGifts } from './gifts.ts'
+import { createPresses } from './presses.ts'
 import { headers, navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
@@ -65,6 +66,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (WRITING.has(name)) typed = sequence
     visits.acted()
     gifts.acted(name)
+    presses.acted(name, sequence)
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
   }
@@ -88,6 +90,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   })
 
   const gifts = createGifts()
+  const presses = createPresses()
   const surfaces = createSurfaceRoutes()
   const editors = createEditors()
 
@@ -198,7 +201,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     } else if (message.t === 'remember' && message.i === instance) {
       remember(message.key, message.value)
     } else if (message.t === 'surface' && speaks(message)) {
-      surfaces.send(message.node, message.type, message.data)
+      surfaces.send(message.node, message.type, message.data, presses.passedOn(state.ack))
     } else if (message.t === 'surfaceFocus' && speaks(message)) {
       surfaces.focus(message.node)
     } else if (message.t === 'flush' && speaks(message)) {
@@ -226,6 +229,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
+    byFrame: presses.byFrame,
     editor: editors.attach,
     focusSurface: () => {
       for (const [id, node] of state.tree.nodes) if (node.type === 'Surface') return surfaces.focus(id)

@@ -1,7 +1,7 @@
 import type { Json } from '@a-cloud/ui/protocol'
 import { SURFACE_HELD_MESSAGES } from '../limits.ts'
 
-type Deliver = (type: string, data: Json) => void
+type Deliver = (type: string, data: Json, isPressed: boolean) => void
 
 export function createSurfaceRoutes() {
   const targets = new Map<number, Deliver>()
@@ -9,9 +9,9 @@ export function createSurfaceRoutes() {
   const focusing = new Map<number, () => void>()
   const wanted = new Set<number>()
   return {
-    send: (node: number, type: string, data: Json) => {
+    send: (node: number, type: string, data: Json, isPressed: boolean) => {
       const target = targets.get(node)
-      if (target) return target(type, data)
+      if (target) return target(type, data, isPressed)
       const waiting = held.get(node) ?? []
       if (waiting.length < SURFACE_HELD_MESSAGES) held.set(node, [...waiting, { type, data }])
     },
@@ -24,7 +24,7 @@ export function createSurfaceRoutes() {
       targets.set(node, deliver)
       focusing.set(node, focus)
       if (wanted.delete(node)) focus()
-      held.get(node)?.forEach(({ type, data }) => deliver(type, data))
+      held.get(node)?.forEach(({ type, data }) => deliver(type, data, false))
       held.delete(node)
       return () => {
         if (targets.get(node) !== deliver) return

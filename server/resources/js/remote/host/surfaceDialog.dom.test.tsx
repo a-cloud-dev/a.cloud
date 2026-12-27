@@ -24,7 +24,7 @@ const shown = () => document.querySelector('[role="tab"][aria-selected="true"]')
 
 async function ask(more: object) {
   const answer = vi.fn<(value: unknown) => void>()
-  const asked: DialogAsked = { t: 'dialog', id: 1, title: 'Paragraph', confirm: 'Apply', fields: {}, ...more }
+  const asked: DialogAsked = { t: 'dialog', id: 1, clicked: true, title: 'Paragraph', confirm: 'Apply', fields: {}, ...more }
   await draw(<SurfaceDialog asked={asked} app="Easel" answer={answer} />)
   return answer
 }
@@ -211,7 +211,7 @@ describe('the dialog of a surface', () => {
   })
 
   test('a field that depends on none of the dialog, or on itself, is named', () => {
-    const base = { t: 'dialog', id: 1, title: 'x', confirm: 'x' } as const
+    const base = { t: 'dialog', id: 1, clicked: true, title: 'x', confirm: 'x' } as const
     const plain = { kind: 'text', label: 'x' } as const
     const on = (name: string) => ({ ...plain, when: { field: name, is: 'x' } })
     expect(fieldsAstray({ ...base, fields: { a: on('gone'), b: on('c'), c: on('b'), d: plain, e: on('d') } })).toEqual(['a', 'b', 'c'])
@@ -224,7 +224,7 @@ describe('the dialog of a surface', () => {
       { title: 'a', fields: { f0: { kind: 'checkbox' as const, label: 'x' } } },
       { title: 'b', fields: Object.fromEntries(steps.map((step) => [`s${step}`, { kind: 'section' as const, title: 'x', when: on(step), fields: { [`f${step}`]: { kind: 'checkbox' as const, label: 'x', when: on(step) } } }])) },
     ]
-    const asked = { t: 'dialog', id: 1, title: 'x', confirm: 'x', tabs } as const
+    const asked = { t: 'dialog', id: 1, clicked: true, title: 'x', confirm: 'x', tabs } as const
     const looked = vi.fn((key: string) => key !== 'f59')
 
     expect(fieldsAstray(asked)).toEqual([])
@@ -233,7 +233,7 @@ describe('the dialog of a surface', () => {
   })
 
   test('the same key twice is found, also across tabs and sections', () => {
-    const base = { t: 'dialog', id: 1, title: 'x', confirm: 'x' } as const
+    const base = { t: 'dialog', id: 1, clicked: true, title: 'x', confirm: 'x' } as const
     const plain = { kind: 'text', label: 'x' } as const
     expect(fieldsTwice({ ...base, tabs: [{ title: 'a', fields: { top: plain } }, { title: 'b', fields: { more: { kind: 'section', title: 'x', fields: { top: plain, low: plain } } } }] })).toEqual(['top'])
     expect(fieldsTwice({ ...base, fields: { top: { kind: 'section', title: 'x', fields: { top: plain } }, low: plain } })).toEqual([])
