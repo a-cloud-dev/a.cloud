@@ -7,10 +7,10 @@ use bytes::Bytes;
 use futures_util::stream;
 use serde_json::Value;
 
-use crate::ai::tools::ToolEnv;
+use crate::doing::Env;
 
 pub async fn run(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     by: &Ctx<'_>,
     request: &AiBlockActionRequest,
 ) -> Result<AiBlockActionResponse, String> {
@@ -123,7 +123,7 @@ async fn save_at_home(
 }
 
 async fn export_drive_csv(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     by: &Ctx<'_>,
     payload: &Value,
 ) -> Result<AiBlockActionResponse, String> {

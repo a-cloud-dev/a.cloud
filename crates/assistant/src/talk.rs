@@ -6,12 +6,13 @@ use acloud_core::hidden::without_hidden;
 use acloud_tools::{Refused, untrusted};
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::ai::pending;
-use crate::ai::providers::{LlmMessage, complete};
-use crate::ai::settings::StoredAiSettings;
-use crate::ai::tools::{
-    ToolEnv, allowed_specs, describe_pending, execute, is_target_zone_allowed, resolve_spec,
+use crate::doing::{
+    Env, ToolOutcome, allowed_specs, describe_pending, execute, is_target_zone_allowed,
+    resolve_spec,
 };
+use crate::pending;
+use crate::providers::{LlmMessage, LlmToolCall, complete};
+use crate::settings::StoredAiSettings;
 
 const MAX_IMAGES: usize = 6;
 const MAX_BLOCKS: usize = 12;
@@ -72,9 +73,9 @@ fn emit(sink: Option<&UnboundedSender<AiStreamEvent>>, event: AiStreamEvent) {
 }
 
 async fn apply_calls(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
-    calls: Vec<crate::ai::providers::LlmToolCall>,
+    calls: Vec<LlmToolCall>,
     history: &mut Vec<LlmMessage>,
     bag: &mut StepBag,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
@@ -93,15 +94,15 @@ async fn apply_calls(
 }
 
 fn queue_pending(
-    env: &ToolEnv<'_>,
-    call: &crate::ai::providers::LlmToolCall,
+    env: &Env<'_>,
+    call: &LlmToolCall,
     app: &str,
     history: &mut Vec<LlmMessage>,
     bag: &mut StepBag,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
 ) {
     let token = pending::insert(
-        env.account.user.id,
+        env.person.id,
         call.name.clone(),
         app.to_owned(),
         call.arguments.clone(),
@@ -130,9 +131,9 @@ fn queue_pending(
 }
 
 fn record_tool_ok(
-    call: &crate::ai::providers::LlmToolCall,
+    call: &LlmToolCall,
     app: &str,
-    done: crate::ai::tools::ToolOutcome,
+    done: ToolOutcome,
     history: &mut Vec<LlmMessage>,
     bag: &mut StepBag,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
@@ -187,8 +188,8 @@ const fn refusal_told(refused: &Refused) -> AiTold {
 }
 
 async fn run_tool(
-    env: &ToolEnv<'_>,
-    call: &crate::ai::providers::LlmToolCall,
+    env: &Env<'_>,
+    call: &LlmToolCall,
     app: &str,
     history: &mut Vec<LlmMessage>,
     bag: &mut StepBag,
@@ -239,7 +240,7 @@ fn initial_history(items: &[acloud_api::AiHistoryItem]) -> Vec<LlmMessage> {
 }
 
 pub async fn run_chat(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
     request: &AiChatRequest,
 ) -> Result<AiChatResponse, String> {
@@ -247,7 +248,7 @@ pub async fn run_chat(
 }
 
 pub async fn run_chat_stream(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
     request: &AiChatRequest,
     sink: UnboundedSender<AiStreamEvent>,
@@ -282,13 +283,13 @@ fn finish_response(reply: String, notice: Option<AiNotice>, bag: StepBag) -> AiC
 }
 
 async fn run_chat_inner(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
     request: &AiChatRequest,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
 ) -> Result<AiChatResponse, String> {
     let specs = allowed_specs(env, settings).await;
-    let system = build_system_prompt(&env.account.user.display_name, &request.context);
+    let system = build_system_prompt(env.person.name, &request.context);
     let mut history = initial_history(&request.messages);
     let mut bag = StepBag {
         traces: Vec::new(),
@@ -299,7 +300,7 @@ async fn run_chat_inner(
     let steps = settings.max_steps.clamp(1, 10);
 
     for _ in 0..steps {
-        let reply = complete(settings, &system, &history, &specs).await?;
+        let reply = complete(settings, env.key.as_deref(), &system, &history, &specs).await?;
         if reply.tool_calls.is_empty() {
             return Ok(finish_response(reply.text, None, bag));
         }
@@ -345,12 +346,12 @@ fn tool_result_msg(id: &str, name: &str, content: &str) -> LlmMessage {
 }
 
 pub async fn confirm(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
     token: &str,
     approve: bool,
 ) -> Result<AiConfirmResponse, String> {
-    let Some(call) = pending::take(env.account.user.id, token) else {
+    let Some(call) = pending::take(env.person.id, token) else {
         return Err("confirmation expired or not found".to_owned());
     };
     if !approve {

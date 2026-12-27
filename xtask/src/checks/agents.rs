@@ -4,7 +4,11 @@ use crate::repo::Repo;
 use crate::report::Findings;
 use crate::sources::test_code::is_test_path;
 
-const DOORS: [&str; 3] = ["crates/mcp/src/", "crates/tools/src/", "server/src/ai/"];
+const DOORS: [&str; 3] = [
+    "crates/assistant/src/",
+    "crates/mcp/src/",
+    "crates/tools/src/",
+];
 const AS_PERSON: [(&str, &str); 3] = [("Ctx", "person"), ("Actor", "Person"), ("drive", "person")];
 const PROBLEM: &str = "an agent acts here as the person himself, with all he may administer";
 const FIX: &str = "use Ctx::agent; what the person confirms himself gets its Ctx from the handler.";

@@ -1,7 +1,6 @@
-use laravel::http::client::reqwest;
 use serde_json::{Value, json};
 
-use crate::ai::providers::{
+use crate::providers::{
     CallCtx, LlmMessage, LlmReply, LlmToolCall, MAX_COMPLETION_BYTES, send_json_capped,
 };
 
@@ -172,4 +171,41 @@ fn parse_gemini_reply(parsed: &Value) -> LlmReply {
         }
     }
     LlmReply { text, tool_calls }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{parse_anthropic_reply, parse_gemini_reply};
+    use crate::providers::parse_calls;
+
+    #[test]
+    fn every_provider_asks_for_a_tool_in_its_own_way_and_means_the_same() {
+        let wanted = json!({"query": "heron"});
+        let openai = parse_calls(&json!([
+            {"id": "1", "function": {"name": "search_suite", "arguments": wanted.to_string()}}
+        ]));
+        let ollama = parse_calls(&json!([
+            {"function": {"name": "search_suite", "arguments": wanted}}
+        ]));
+        let anthropic = parse_anthropic_reply(&json!({"content": [
+            {"type": "text", "text": "I look."},
+            {"type": "tool_use", "id": "1", "name": "search_suite", "input": wanted},
+        ]}));
+        let gemini = parse_gemini_reply(&json!({"candidates": [{"content": {"parts": [
+            {"text": "I look."},
+            {"functionCall": {"name": "search_suite", "args": wanted}},
+        ]}}]}));
+
+        assert_eq!(
+            (anthropic.text.as_str(), gemini.text.as_str()),
+            ("I look.", "I look.")
+        );
+        for calls in [openai, ollama, anthropic.tool_calls, gemini.tool_calls] {
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].name, "search_suite");
+            assert_eq!(calls[0].arguments, wanted);
+        }
+    }
 }

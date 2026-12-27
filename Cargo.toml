@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 acloud-api = { path = "crates/api" }
 acloud-apps = { path = "crates/apps" }
+acloud-assistant = { path = "crates/assistant" }
 acloud-base = { path = "crates/base" }
 acloud-people = { path = "crates/people" }
 acloud-catalog = { path = "crates/catalog" }

@@ -37,7 +37,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
+        let ai_enabled = acloud_assistant::settings::load(&cloud).await.enabled;
         let password_min_length = acloud_base::passwords::minimum_length();
         let me = me_prop(&cloud, account);
 

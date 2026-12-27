@@ -19,6 +19,7 @@ testing = ["acloud-catalog/testing", "acloud-core/testing"]
 
 [dependencies]
 acloud-apps.workspace = true
+acloud-assistant.workspace = true
 acloud-base.workspace = true
 acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true

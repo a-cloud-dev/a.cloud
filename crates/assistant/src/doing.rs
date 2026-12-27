@@ -7,23 +7,28 @@ use acloud_rights::zones::{TargetKind, TrustContext, ZoneSnapshot, decide};
 use acloud_tools::{Caller, Refused, Who};
 use serde_json::Value;
 
-use crate::ai::providers::ToolSpec;
-use crate::ai::settings::StoredAiSettings;
-use crate::ai::{tools_files, tools_specs};
-use crate::support::Account;
+use crate::providers::ToolSpec;
+use crate::settings::StoredAiSettings;
+use crate::{drawing, finding};
 
-pub struct ToolEnv<'a> {
-    pub account: &'a Account,
+pub struct Person<'a> {
+    pub id: i64,
+    pub name: &'a str,
+}
+
+pub struct Env<'a> {
+    pub person: Person<'a>,
+    pub key: Option<String>,
     pub cloud: &'a Cloud,
     pub snapshot: &'a ZoneSnapshot,
     pub trust: &'a TrustContext,
 }
 
-impl ToolEnv<'_> {
+impl Env<'_> {
     pub fn caller(&self) -> Caller<'_> {
         Caller {
             cloud: self.cloud,
-            who: Who::Person(self.account.user.id),
+            who: Who::Person(self.person.id),
             trust: Some(self.trust),
         }
     }
@@ -36,15 +41,15 @@ pub struct ToolOutcome {
     pub blocks: Vec<AiBlock>,
 }
 
-pub fn is_target_zone_allowed(env: &ToolEnv<'_>, app: &str) -> bool {
+pub fn is_target_zone_allowed(env: &Env<'_>, app: &str) -> bool {
     if app == "home" {
         return true;
     }
     decide(env.snapshot, env.trust, TargetKind::App, app).is_allowed()
 }
 
-pub async fn allowed_specs(env: &ToolEnv<'_>, settings: &StoredAiSettings) -> Vec<ToolSpec> {
-    tools_specs::ALL_SPECS
+pub async fn allowed_specs(env: &Env<'_>, settings: &StoredAiSettings) -> Vec<ToolSpec> {
+    drawing::ALL_SPECS
         .iter()
         .filter(|spec| {
             (spec.app == "home" || settings.is_app_allowed(&spec.app))
@@ -55,7 +60,7 @@ pub async fn allowed_specs(env: &ToolEnv<'_>, settings: &StoredAiSettings) -> Ve
 }
 
 pub async fn resolve_spec(
-    env: &ToolEnv<'_>,
+    env: &Env<'_>,
     settings: &StoredAiSettings,
     name: &str,
 ) -> Option<ToolSpec> {
@@ -88,16 +93,16 @@ pub fn describe_pending(
     (title, summary, Some(preview))
 }
 
-pub async fn execute(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
+pub async fn execute(env: &Env<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
     let result = dispatch(env, name, args).await;
     record_audit(env, name, result.is_ok()).await;
     result
 }
 
-async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
+async fn record_audit(env: &Env<'_>, tool: &str, ok: bool) {
     let event = Event {
-        actor_id: Some(env.account.user.id),
-        actor_name: env.account.user.display_name.clone(),
+        actor_id: Some(env.person.id),
+        actor_name: env.person.name.to_owned(),
         action: "ai.tool".to_owned(),
         outcome: if ok {
             AuditOutcome::Ok
@@ -114,11 +119,11 @@ async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
     let _ = note(&env.cloud.base, event).await;
 }
 
-async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
+async fn dispatch(env: &Env<'_>, name: &str, args: &Value) -> Result<ToolOutcome, Refused> {
     match name {
-        "search_suite" => tools_files::search_suite(env, args).await,
-        "find_photos" => tools_files::find_photos(env, args).await,
-        "render_visual_block" => tools_specs::render_visual_block(args),
+        "search_suite" => finding::search_suite(env, args).await,
+        "find_photos" => finding::find_photos(env, args).await,
+        "render_visual_block" => drawing::render_visual_block(args),
         _ => Err(Refused::Invalid(format!("unknown tool {name}"))),
     }
 }

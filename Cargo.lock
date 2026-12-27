@@ -15,6 +15,7 @@ dependencies = [
  "acloud",
  "acloud-api",
  "acloud-apps",
+ "acloud-assistant",
  "acloud-base",
  "acloud-catalog",
  "acloud-core",
@@ -113,6 +114,28 @@ dependencies = [
  "serde_json",
  "sqlx",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acloud-assistant"
+version = "0.7.1"
+dependencies = [
+ "acloud-api",
+ "acloud-base",
+ "acloud-core",
+ "acloud-files",
+ "acloud-outbound",
+ "acloud-rights",
+ "acloud-tools",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

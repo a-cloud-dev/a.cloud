@@ -5,8 +5,8 @@ use acloud_api::{AiBlock, AiChartSeries, AiTold, AiVisualBlock, AiVisualKind};
 use acloud_tools::{Refused, named};
 use serde_json::{Value, json};
 
-use crate::ai::providers::ToolSpec;
-use crate::ai::tools::ToolOutcome;
+use crate::doing::ToolOutcome;
+use crate::providers::ToolSpec;
 
 const SHARED: [&str; 2] = ["search_suite", "find_photos"];
 

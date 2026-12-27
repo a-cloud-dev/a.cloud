@@ -4,8 +4,6 @@ use acloud_core::Cloud;
 use acloud_outbound::Policy;
 use serde::{Deserialize, Serialize};
 
-use crate::identity::vault;
-
 pub const SETTINGS_KEY: &str = "ai.settings";
 
 pub const AI_APPS: &[&str] = &["files"];
@@ -125,11 +123,11 @@ impl StoredAiSettings {
         }
     }
 
-    pub fn api_key(&self) -> Option<String> {
+    pub fn api_key(&self, open: fn(&str) -> Option<String>) -> Option<String> {
         self.sealed_api_key
             .as_deref()
             .filter(|s| !s.is_empty())
-            .and_then(|sealed| vault::open(sealed).ok())
+            .and_then(open)
             .filter(|plain| !plain.is_empty())
     }
 
@@ -167,14 +165,32 @@ async fn store(cloud: &Cloud, json: &str) -> acloud_base::Result<()> {
     tx.commit().await
 }
 
-pub async fn save(cloud: &Cloud, settings: &StoredAiSettings) -> laravel::Result<()> {
-    let json =
-        serde_json::to_string(settings).map_err(|error| laravel::Error::msg(error.to_string()))?;
-    store(cloud, &json)
-        .await
-        .map_err(|error| laravel::Error::msg(error.to_string()))
+pub async fn save(cloud: &Cloud, settings: &StoredAiSettings) -> acloud_base::Result<()> {
+    let json = serde_json::to_string(settings).map_err(std::io::Error::from)?;
+    store(cloud, &json).await
 }
 
-pub fn seal_key(plain: &str) -> laravel::Result<String> {
-    vault::seal(plain)
+#[cfg(test)]
+mod tests {
+    use acloud_api::AiProviderKind;
+
+    use super::validate_endpoint;
+
+    #[test]
+    fn only_a_model_of_ones_own_may_stand_inside_the_network() {
+        let inside = "http://127.0.0.1:11434";
+
+        assert!(validate_endpoint(AiProviderKind::Ollama, inside).is_ok());
+        for elsewhere in [
+            AiProviderKind::OllamaCloud,
+            AiProviderKind::OpenAi,
+            AiProviderKind::Anthropic,
+            AiProviderKind::Gemini,
+        ] {
+            assert!(
+                validate_endpoint(elsewhere, inside).is_err(),
+                "{elsewhere:?}"
+            );
+        }
+    }
 }

@@ -1,9 +1,9 @@
 use acloud_api::{AiProviderKind, AiTestResult};
 use acloud_outbound::Client;
-use laravel::http::client::reqwest::{self, Method};
+use reqwest::Method;
 
-use crate::ai::providers::{MAX_PROBE_BYTES, client_for, send_json_capped};
-use crate::ai::settings::{StoredAiSettings, validate_endpoint};
+use crate::providers::{MAX_PROBE_BYTES, client_for, send_json_capped};
+use crate::settings::{StoredAiSettings, validate_endpoint};
 
 struct ProbeSpec {
     url: String,
@@ -22,7 +22,7 @@ fn fail(message: String) -> AiTestResult {
     }
 }
 
-pub async fn test_connection(settings: &StoredAiSettings) -> AiTestResult {
+pub async fn test_connection(settings: &StoredAiSettings, key: Option<&str>) -> AiTestResult {
     let client = match client_for(settings.provider) {
         Ok(client) => client,
         Err(error) => return fail(error),
@@ -31,8 +31,7 @@ pub async fn test_connection(settings: &StoredAiSettings) -> AiTestResult {
         Ok(base) => base,
         Err(error) => return fail(error),
     };
-    let key = settings.api_key();
-    let (req, spec) = match build_probe(client, settings.provider, &base, key.as_deref()) {
+    let (req, spec) = match build_probe(client, settings.provider, &base, key) {
         Ok(pair) => pair,
         Err(message) => return fail(message),
     };

@@ -5,14 +5,14 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value};
 
-use crate::ai::tools::{ToolEnv, ToolOutcome};
+use crate::doing::{Env, ToolOutcome};
 
 const MAX_PHOTO: u64 = 512 * 1024;
 const MOST_CARDS: usize = 5;
 const MOST_PICTURES: usize = 3;
 const TEXT_OF_FILES: &str = "snippet";
 
-async fn done(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<Done, Refused> {
+async fn done(env: &Env<'_>, name: &str, args: &Value) -> Result<Done, Refused> {
     let none = Map::new();
     run(&env.caller(), name, args.as_object().unwrap_or(&none)).await
 }
@@ -28,7 +28,7 @@ fn count(items: &[Value]) -> u32 {
     u32::try_from(items.len()).unwrap_or(u32::MAX)
 }
 
-pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
+pub async fn search_suite(env: &Env<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
     let mut found = done(env, "search_suite", args).await?;
     let mut hits = items(&mut found);
     for hit in hits.iter_mut().filter_map(Value::as_object_mut) {
@@ -65,7 +65,7 @@ fn card(hit: &Value) -> AiBlock {
     })
 }
 
-async fn picture(env: &ToolEnv<'_>, entry: &Entry) -> Option<AiImageAttachment> {
+async fn picture(env: &Env<'_>, entry: &Entry) -> Option<AiImageAttachment> {
     if entry.node.size > MAX_PHOTO.cast_signed() {
         return None;
     }
@@ -77,7 +77,7 @@ async fn picture(env: &ToolEnv<'_>, entry: &Entry) -> Option<AiImageAttachment> 
     })
 }
 
-pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
+pub async fn find_photos(env: &Env<'_>, args: &Value) -> Result<ToolOutcome, Refused> {
     let mut found = done(env, "find_photos", args).await?;
     let photos = items(&mut found);
     let mut images = Vec::new();
@@ -109,8 +109,8 @@ mod tests {
     use acloud_rights::zones::{TrustContext, ZoneSnapshot};
     use serde_json::json;
 
-    use super::{ToolEnv, find_photos};
-    use crate::support::Account;
+    use super::find_photos;
+    use crate::{Env, Person};
 
     async fn cloud_in(data: &Path, remote: Option<Remote>) -> Cloud {
         let base = std::env::var("DATABASE_URL").expect("a database");
@@ -127,7 +127,7 @@ mod tests {
             .expect("the cloud")
     }
 
-    async fn alice(cloud: &Cloud) -> Account {
+    async fn alice(cloud: &Cloud) -> i64 {
         let new = NewUser {
             username: "alice".to_owned(),
             display_name: "Alice".to_owned(),
@@ -136,13 +136,12 @@ mod tests {
             is_admin: false,
             quota_bytes: None,
         };
-        let id = cloud
+        cloud
             .users
             .create(&acloud_core::iam::By::System("test"), new)
             .await
             .expect("a user")
-            .id;
-        Account::from(cloud.users.credentials(id).await.expect("credentials"))
+            .id
     }
 
     fn trust() -> TrustContext {
@@ -164,8 +163,7 @@ mod tests {
             parts_at_once: None,
         };
         let cloud = cloud_in(data.path(), Some(remote)).await;
-        let account = alice(&cloud).await;
-        let user = account.user.id;
+        let user = alice(&cloud).await;
         let bytes = futures_util::stream::iter([Ok::<_, std::io::Error>(
             bytes::Bytes::from_static(b"not really a picture"),
         )]);
@@ -176,8 +174,12 @@ mod tests {
             .put(user, Put::new(root, "cat.png", blob))
             .await
             .expect("a file");
-        let env = ToolEnv {
-            account: &account,
+        let env = Env {
+            person: Person {
+                id: user,
+                name: "Alice",
+            },
+            key: None,
             cloud: &cloud,
             snapshot: &ZoneSnapshot::default(),
             trust: &trust(),

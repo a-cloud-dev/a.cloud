@@ -2,14 +2,12 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use acloud_api::{AiProviderKind, AiTestResult};
+use acloud_api::AiProviderKind;
 use acloud_outbound::{Client, Policy, Settings};
-use laravel::http::client::reqwest;
 use serde_json::{Value, json};
 
-use crate::ai::providers_probe;
-use crate::ai::providers_vendor::{call_anthropic, call_gemini};
-use crate::ai::settings::{StoredAiSettings, may_stand_inside, validate_endpoint, validate_model};
+use crate::settings::{StoredAiSettings, may_stand_inside, validate_endpoint, validate_model};
+use crate::vendor::{call_anthropic, call_gemini};
 
 const TIMEOUT: Duration = Duration::from_secs(90);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -121,6 +119,7 @@ pub(crate) async fn send_json_capped(
 
 pub async fn complete(
     settings: &StoredAiSettings,
+    key: Option<&str>,
     system: &str,
     messages: &[LlmMessage],
     tools: &[ToolSpec],
@@ -128,11 +127,10 @@ pub async fn complete(
     let client = client_for(settings.provider)?;
     let base = validate_endpoint(settings.provider, &settings.endpoint)?;
     let model = validate_model(&settings.model)?;
-    let key = settings.api_key();
     let ctx = CallCtx {
         client,
         base: &base,
-        key: key.as_deref(),
+        key,
         model: &model,
         system,
         messages,
@@ -144,10 +142,6 @@ pub async fn complete(
         AiProviderKind::Anthropic => call_anthropic(&ctx).await,
         AiProviderKind::Gemini => call_gemini(&ctx).await,
     }
-}
-
-pub async fn test_connection(settings: &StoredAiSettings) -> AiTestResult {
-    providers_probe::test_connection(settings).await
 }
 
 fn openai_tools(tools: &[ToolSpec]) -> Vec<Value> {
@@ -205,7 +199,7 @@ async fn call_ollama(ctx: &CallCtx<'_>) -> Result<LlmReply, String> {
     })
 }
 
-fn parse_calls(value: &Value) -> Vec<LlmToolCall> {
+pub(crate) fn parse_calls(value: &Value) -> Vec<LlmToolCall> {
     value
         .as_array()
         .map(|arr| {
