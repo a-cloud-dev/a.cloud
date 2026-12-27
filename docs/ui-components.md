@@ -28,8 +28,12 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Views of one place | `Tabs` for state, `TabLinks` for pages with an address |
 | A new or changed name | `NameField`, in the row it belongs to |
 | "Are you sure?" | `InlineConfirm` under the row or button, `ConfirmRow` in a table |
-| Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog` |
-| Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
+| Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog`. A `Popover` that shows one thing to read takes `focus="panel"`: the card itself has the focus, not its first button |
+| A heavy part loaded when it is first needed | `lazyView`. It is drawn the moment it has arrived; React's own `lazy` with `Suspense` holds it back for up to 300 ms |
+| Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans. Entries at the same time stand side by side and take the free room to their right, a later one may lie over an earlier one below its title. What has no readable room is counted and listed behind the number. A firm entry is filled, one that is over is pale, one not answered is only outlined, a tentative one is hatched; `also` marks further calendars holding the same entry, `check` puts a tick before the title, which the space bar sets too, also in a list. The wheel over a month turns it once for each movement, and only when nothing there can scroll that way; with ctrl or cmd it makes the hours taller where the page takes `onHourHeight` |
+| A day out of a month | `MonthPicker`. A small month: in the side bar, and the one in `DateField`. Turning its page and walking with the keys choose nothing: a click, Enter or Space does. Days before `min` cannot be chosen |
+| A tick, a colour and a menu in the side bar | `SideList` with `check`, or `TickItem` alone; with `signal` the box itself has the colour. In the narrow side bar the box stays and the name is a tooltip |
+| Something in the side bar that does not work | `ProblemSign`: a warning sign with the reason and one action |
 | Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Formatted text with lists, tables and images | `RichText`, see below |

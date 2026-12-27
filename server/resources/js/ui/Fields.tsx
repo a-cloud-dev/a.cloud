@@ -42,12 +42,13 @@ export function TextField({ label, error, helper, trailing, filled, line = false
   const t = useT()
   const type = wanted === 'password' && shown ? 'text' : wanted
   const eye = wanted === 'password' ? <IconButton small icon={shown ? EyeOffIcon : EyeIcon} label={shown ? t('field.hidePassword') : t('field.showPassword')} onClick={() => setShown(!shown)} /> : null
+  const isSaid = filled || (line && rest.placeholder === label)
   const check = useFieldCheck()
   const wrong = error ?? check.fault
   const message = wrong ?? helper
   return (
     <div data-slot="field" data-line={line || undefined} className={cn('w-full', line ? lineClass : 'flex flex-col gap-1', wrong && line && 'border-destructive', className)}>
-      <label htmlFor={inputId} className={filled ? 'sr-only' : line ? lineLabelClass : labelClass}>
+      <label htmlFor={inputId} className={isSaid ? 'sr-only' : line ? lineLabelClass : labelClass}>
         {label}
       </label>
       <div className={line ? 'flex h-10 min-w-0 flex-1 items-center gap-1 text-base' : cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', wrong && 'border-destructive')}>

@@ -20,7 +20,7 @@ type Params = {
   scrollRef: RefObject<HTMLDivElement | null> | null
   topInset: () => number
   cellAt: (clientX: number, clientY: number, state: MachineState) => Cell
-  onEmit: (emit: Emit, at: { x: number; y: number }) => void
+  onEmit: (emit: Emit) => void
 }
 
 type GridInteraction = {
@@ -60,20 +60,20 @@ export function useGridInteraction(params: Params): GridInteraction {
 
   const pointOf = (event: ReactPointerEvent<HTMLElement>): Point => ({ x: event.clientX, y: event.clientY, cell: cellAt(event.clientX, event.clientY) })
 
-  const run = (action: Parameters<MachineStore['dispatch']>[0], at: { x: number; y: number }) => {
+  const run = (action: Parameters<MachineStore['dispatch']>[0]) => {
     const emit = store.dispatch(action, config)
-    if (emit) params.onEmit(emit, at)
+    if (emit) params.onEmit(emit)
   }
 
   useAutoScroll(params.scrollRef ?? idleScroll, pointerY, dragging && params.scrollRef !== null, params.topInset, () => {
     const last = lastPoint.current
-    if (last) run({ type: 'move', point: { x: last.x, y: last.y, cell: cellAt(last.x, last.y) }, modifiers: { copy: last.copy } }, last)
+    if (last) run({ type: 'move', point: { x: last.x, y: last.y, cell: cellAt(last.x, last.y) }, modifiers: { copy: last.copy } })
   })
   useTouchLock(params.rootRef, () => isDragging(store.get()))
   useHotkeys((event) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
-    run({ type: 'cancel' }, { x: 0, y: 0 })
+    run({ type: 'cancel' })
   }, dragging)
 
   const finishPress = () => {
@@ -87,7 +87,7 @@ export function useGridInteraction(params: Params): GridInteraction {
       onPointerDown: (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return
         const element = event.target instanceof Element ? event.target : null
-        if (!element?.closest('[data-zone]')) return
+        if (!element?.closest('[data-zone]') || element.closest('button, [data-check]')) return
         const target = targetOf(element, params)
         if (target === null) return
         const at = { x: event.clientX, y: event.clientY }
@@ -99,10 +99,10 @@ export function useGridInteraction(params: Params): GridInteraction {
         }
         event.currentTarget.setPointerCapture(event.pointerId)
         const pointer = event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse'
-        run({ type: 'down', target, point: pointOf(event), pointer }, at)
+        run({ type: 'down', target, point: pointOf(event), pointer })
         if (pointer === 'touch') {
           finishPress()
-          cancelPress.current = later(() => run({ type: 'longPress' }, at), LONG_PRESS_MS)
+          cancelPress.current = later(() => run({ type: 'longPress' }), LONG_PRESS_MS)
         }
       },
       onPointerMove: (event) => {
@@ -112,24 +112,23 @@ export function useGridInteraction(params: Params): GridInteraction {
         const copy = event.altKey || event.ctrlKey
         lastPoint.current = { x: event.clientX, y: event.clientY, copy }
         if (state.kind === 'pressed' && state.pointer === 'touch') finishPress()
-        run({ type: 'move', point: pointOf(event), modifiers: { copy } }, { x: event.clientX, y: event.clientY })
+        run({ type: 'move', point: pointOf(event), modifiers: { copy } })
       },
       onPointerUp: (event) => {
         finishPress()
-        const at = { x: event.clientX, y: event.clientY }
         const press = readonlyPress.current
         readonlyPress.current = null
         if (press) {
-          params.onEmit({ kind: 'click-event', id: press }, at)
+          params.onEmit({ kind: 'click-event', id: press })
           return
         }
         if (store.get().kind === 'idle') return
-        run({ type: 'up', point: pointOf(event), modifiers: { copy: event.altKey || event.ctrlKey } }, at)
+        run({ type: 'up', point: pointOf(event), modifiers: { copy: event.altKey || event.ctrlKey } })
       },
       onPointerCancel: () => {
         finishPress()
         readonlyPress.current = null
-        run({ type: 'cancel' }, { x: 0, y: 0 })
+        run({ type: 'cancel' })
       },
     },
   }

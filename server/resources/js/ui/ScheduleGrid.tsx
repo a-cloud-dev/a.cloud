@@ -4,21 +4,22 @@ import { useFocusKeys } from './focus'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useNow } from './hooks/useNow'
 import { lazyView } from './lazyView'
-import { besideEntry } from './schedule/beside'
+import { Gestures } from './schedule/Gestures'
 import { DayPager } from './schedule/DayPager'
 import { ScheduleTextContext } from './schedule/context'
 import { phoneDays } from './schedule/phoneDays'
-import { makeFormatter } from './schedule/format'
+import { clockLocale, makeFormatter } from './schedule/format'
+import { HOUR_HEIGHT, nextHourHeight } from './schedule/hourHeight'
 import { itemKeyHandler } from './schedule/itemKeys'
 import { itemsOf, spanOfInterval } from './schedule/items'
 import type { Emit } from './schedule/machine'
 import { daysFrom, monthWeekStarts, timeGridDays, weekdayShown } from './schedule/range'
 import { ensureTemporal, Temporal } from './schedule/temporal'
-import { dayNumberOf, dayOfIso, formatLocalDate, zoneTable } from './schedule/time'
+import { addMonthsToDay, dayNumberOf, dayOfIso, formatLocalDate, zoneTable } from './schedule/time'
 import { TimeGrid } from './schedule/TimeGrid'
-import type { ScheduleAnchor, ScheduleGridProps, ScheduleLane, ScheduleWorkHours } from './schedule/types'
+import type { ScheduleGridProps, ScheduleLane, ScheduleWorkHours } from './schedule/types'
 
-export type { ScheduleAnchor, ScheduleEntry, ScheduleGridProps, ScheduleSpan, ScheduleView } from './schedule/types'
+export type { ScheduleEntry, ScheduleGridProps, ScheduleSpan, ScheduleView, ScheduleWorkHours } from './schedule/types'
 
 const MonthGrid = lazyView(() => import('./schedule/MonthGrid').then((module) => module.MonthGrid), null)
 const EntryList = lazyView(() => import('./schedule/EntryList').then((module) => module.EntryList), null)
@@ -29,7 +30,8 @@ const SLOT_LENGTH = 60
 const DAY_MINUTES = 1440
 const NO_LANES: readonly ScheduleLane[] = []
 const NO_WEEKDAYS: readonly number[] = []
-const WORK_HOURS: ScheduleWorkHours = { startMinute: 540, endMinute: 1080, weekdays: [1, 2, 3, 4, 5] }
+const OFFICE = [[540, 1080]] as const
+const WORK_HOURS: ScheduleWorkHours = { 1: OFFICE, 2: OFFICE, 3: OFFICE, 4: OFFICE, 5: OFFICE }
 
 export function ScheduleGrid(props: ScheduleGridProps) {
   return (
@@ -50,30 +52,46 @@ function Schedule(props: ScheduleGridProps) {
   const { view, timeZone: zone, weekStart = 1, hiddenWeekdays = NO_WEEKDAYS, selectedKey = null, newColor = 'blue', onCreate, onChange, onOpen } = props
   const anchor = dayOfIso(props.date)
   const today = dayNumberOf(zoneTable(zone).instantToLocal(now))
-  const items = itemsOf(props.entries, zone)
+  const items = itemsOf(props.entries, zone, now)
   const itemMap = new Map(items.map((item) => [item.key, item]))
-  const text = { fmt: makeFormatter(locale, zone), zone }
-  const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, besideEntry(key, at))
-  const onItemKey = itemKeyHandler({ items, zone, keys, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
-  const onEmit = (emit: Emit, at: ScheduleAnchor) => {
-    if (emit.kind === 'click-event') openItem(emit.id, at)
-    else if (emit.kind === 'create') onCreate?.(spanOfInterval(emit.interval, zone), at)
+  const text = { fmt: makeFormatter(clockLocale(locale, props.clock ?? 'auto'), zone), zone }
+  const openItem = (key: string) => onOpen?.(key)
+  const onItemKey = itemKeyHandler({ items, zone, keys, onSelect: props.onSelect, onOpen: openItem, onChange, onCheck: props.onCheck, onDelete: props.onDelete })
+  const onEmit = (emit: Emit) => {
+    if (emit.kind === 'click-event') openItem(emit.id)
+    else if (emit.kind === 'create') onCreate?.(spanOfInterval(emit.interval, zone))
     else if (emit.kind === 'move') onChange?.(emit.id, spanOfInterval(emit.interval, zone), { kind: 'move', copy: emit.copy })
     else if (emit.kind === 'resize') onChange?.(emit.id, spanOfInterval(emit.interval, zone), { kind: 'resize', copy: false })
     else if (emit.kind === 'click-slot') {
       const { allDay, minute } = emit.cell
       const start = Math.floor(minute / (allDay ? DAY_MINUTES : SLOT_MINUTES)) * (allDay ? DAY_MINUTES : SLOT_MINUTES)
-      onCreate?.(spanOfInterval({ start, end: start + (allDay ? DAY_MINUTES : SLOT_LENGTH), allDay }, zone), at)
+      onCreate?.(spanOfInterval({ start, end: start + (allDay ? DAY_MINUTES : SLOT_LENGTH), allDay }, zone))
     }
   }
-  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, rootRef: grid }
+  const shared = { now, items, itemMap, selectedId: selectedKey, canCreate: onCreate !== undefined, canChange: onChange !== undefined, onEmit, onItemKey, onOpen: openItem, rootRef: grid }
   const openDay = (day: number) => props.onOpenDay?.(formatLocalDate(day))
+
+  const show = (day: number) => props.onDate?.(formatLocalDate(day))
+  const paged = phone && view === 'week' && (props.phoneDays ?? 3) < 7 ? phoneDays(anchor, weekStart, hiddenWeekdays, props.phoneDays) : null
+  const turn = (step: 1 | -1) => {
+    if (view === 'month') show(addMonthsToDay(anchor, step))
+    else if (paged) show(step === 1 ? paged.later : paged.earlier)
+    else show(anchor + step * (view === 'week' ? 7 : (props.dayCount ?? 1)))
+  }
+  const { hourHeight = HOUR_HEIGHT, onHourHeight } = props
+  const gestures = {
+    onCheck: props.onCheck,
+    onTurn: phone && view !== 'list' && props.onDate ? turn : undefined,
+    onZoom: onHourHeight && (view === 'week' || view === 'day') ? (step: 1 | -1) => onHourHeight(nextHourHeight(hourHeight, step)) : undefined,
+  }
 
   if (view === 'list') {
     const days = daysFrom(anchor, props.dayCount ?? LIST_DAYS)
     return (
       <ScheduleTextContext value={text}>
-        <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onAction={props.onAction} />
+        <Gestures {...gestures}>
+          <EntryList days={days} today={today} items={items} emptyText={t('plugin.calendar.empty')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
+        </Gestures>
       </ScheduleTextContext>
     )
   }
@@ -81,47 +99,49 @@ function Schedule(props: ScheduleGridProps) {
     const hidden = daysFrom(anchor, 7).some((day) => weekdayShown(day, hiddenWeekdays)) ? hiddenWeekdays : NO_WEEKDAYS
     return (
       <ScheduleTextContext value={text}>
-        <div className="flex h-full flex-col">
+        <Gestures {...gestures}>
           <div className={phone ? 'h-75 flex-none' : 'min-h-0 flex-1'}>
             <MonthGrid
               {...shared}
+              draft={props.draft ?? null}
               weekStarts={monthWeekStarts(anchor, weekStart)}
               anchorMonth={anchor}
               compact={phone}
               hiddenWeekdays={hidden}
               weekNumbers={props.weekNumbers ?? false}
-              onGotoDay={phone ? (day) => props.onDate?.(formatLocalDate(day)) : openDay}
+              onGotoDay={phone ? show : openDay}
+              onTurn={props.onDate ? turn : undefined}
             />
           </div>
           {phone ? (
             <div className="min-h-0 flex-1 border-t border-border">
-              <EntryList days={[anchor]} today={today} items={items} emptyText={t('plugin.calendar.emptyDay')} onOpen={openItem} onAction={props.onAction} />
+              <EntryList days={[anchor]} today={today} items={items} emptyText={t('plugin.calendar.emptyDay')} onOpen={openItem} onCheck={props.onCheck} onAction={props.onAction} />
             </div>
           ) : null}
-        </div>
+        </Gestures>
       </ScheduleTextContext>
     )
   }
-  const paged = phone && view === 'week' ? phoneDays(anchor, weekStart, hiddenWeekdays) : null
   const days = paged?.days ?? timeGridDays(view, anchor, props.dayCount ?? 1, weekStart, hiddenWeekdays)
-  const step = (day: number) => props.onDate?.(formatLocalDate(day))
   return (
     <ScheduleTextContext value={text}>
-      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
-      <TimeGrid
-        {...shared}
-        days={days}
-        hourHeight={props.hourHeight ?? 48}
-        draft={props.draft ?? null}
-        suggestion={props.suggestion ?? null}
-        newColor={newColor}
-        lanes={props.lanes ?? NO_LANES}
-        secondZone={props.secondTimeZone ?? null}
-        workHours={props.workHours ?? WORK_HOURS}
-        scrollKey={`${view}:${days.length}`}
-        showWeek={view === 'week' && (props.weekNumbers ?? false)}
-        onGotoDay={openDay}
-      />
+      <Gestures {...gestures}>
+        {paged && props.pager !== false ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} onEarlier={() => show(paged.earlier)} onLater={() => show(paged.later)} /> : null}
+        <TimeGrid
+          {...shared}
+          days={days}
+          hourHeight={hourHeight}
+          draft={props.draft ?? null}
+          suggestion={props.suggestion ?? null}
+          newColor={newColor}
+          lanes={props.lanes ?? NO_LANES}
+          secondZone={props.secondTimeZone ?? null}
+          workHours={props.workHours ?? WORK_HOURS}
+          scrollKey={`${view}:${days.length}`}
+          showWeek={view === 'week' && (props.weekNumbers ?? false)}
+          onGotoDay={openDay}
+        />
+      </Gestures>
     </ScheduleTextContext>
   )
 }

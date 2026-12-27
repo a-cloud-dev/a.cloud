@@ -34,6 +34,8 @@ type Props = {
 
 const NONE: readonly BarAction[] = []
 
+const isIcon = (action: BarAction) => action.icon !== undefined
+
 const isCrowded = (row: HTMLElement) => {
   const title = row.querySelector<HTMLElement>('[data-slot="header-title"]')
   const crushed = title !== null && title.scrollWidth - title.clientWidth > ROUNDING && title.clientWidth < TITLE_MIN
@@ -48,7 +50,8 @@ export function BarRow({ of, target, start = NONE, end, content, phone, keepsMai
   const measured = useShrinkToFit(row, phone ? 0 : most, `${content}|${[...start, ...end].map((action) => action.id).join()}`, isCrowded)
   const folded = phone ? most : measured
   const lasting = keepsMain ? main : undefined
-  const leaving = [...end.filter((action) => action !== main).reverse(), ...(main && !lasting ? [main] : [])].slice(0, Math.max(0, folded - untilActions))
+  const others = end.filter((action) => action !== main).reverse()
+  const leaving = [...others.filter(isIcon), ...others.filter((action) => !isIcon(action)), ...(main && !lasting ? [main] : [])].slice(0, Math.max(0, folded - untilActions))
   const hasStart = folded < most
   const away = [...(hasStart ? NONE : start), ...end.filter((action) => leaving.includes(action))]
   const tight = folded === most
