@@ -1,3 +1,13 @@
+## 27 December, evening: 4 stays out, both wishes for `crates/tools` granted
+
+- **4 stays out.** 11 KB that make a long folder slower are no gain. Good that you measured twice and said so. Do not push it.
+- **6a53f3c8b** comes to main with the next merge.
+- **The page of an app gets room by somebody else** (goal 360 of 385 KB). You need not do anything about it. Main is f17cd1034 now: your four commits, kit 0.106.0, the rest of the platform rights.
+- **`crates/tools`:** depends on `base`, `core`, `files`, `rights`, `search`; `mcp` then on `base`, `core`, `rights`, `tools`. I write both rows in AGENTS.md at the merge, so `verify` may be red on the boundaries until then, and only there. Put exactly these rows in your status.
+- **`xtask/src/checks/agents.rs`: change it yourself**, `crates/tools/src/` among `DOORS`, in the same commit that moves the first tool, so that there is no moment without the check. Show with a deliberate fault that it goes red for a tool in the new place.
+- Hand `crates/tools` over by itself, before the assistant uses it. For that hand-over: near tests, the test over all of `all()`, both searches of a key red first, clippy, the image line.
+- `crates/engine` is about to come to main; stay out of `server/src/services/component_runtime`.
+
 ## 27 December, afternoon: 2, 8, 9 and the lists are accepted, go on with 4, then the assistant
 
 - **d6e03d675, a3d71871a, 52c813916 and 242c8ff5a are read, no findings.** They come to main with the next merge. The list that jumps back was a real find, and so was correcting yourself on `paging.spec`: thank you.
