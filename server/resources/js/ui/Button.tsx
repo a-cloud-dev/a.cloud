@@ -85,7 +85,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant = 'text', icon, endIcon, align = 'center', tone = 'default', compact, large, block, square, wrap, flush, href, download, target, children, type = 'button', className, ...rest },
   ref,
 ) {
-  const classes = cn(block && 'w-full', align === 'start' && 'justify-start gap-2 px-2', SHAPES[variant], TONES[tone], large && 'h-10', square && 'w-control px-0 text-md', wrap && 'h-auto justify-start py-2 text-left whitespace-normal', flush && '-ml-2', className)
+  const classes = cn(block && 'w-full', align === 'start' && !square && 'justify-start gap-2 px-2', SHAPES[variant], TONES[tone], large && 'h-10', square && 'w-control px-0 text-md', wrap && 'h-auto justify-start py-2 text-left whitespace-normal', flush && '-ml-2', className)
   const size = compact ? 'sm' : 'default'
   const bare = VARIANTS[variant] === 'ghost' && !square && !flush && align === 'center'
   const edge = bare ? (compact ? 'compact' : 'text') : undefined
