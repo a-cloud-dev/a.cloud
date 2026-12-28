@@ -1930,6 +1930,7 @@ status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/reading.spec.ts::a row of actions stays at the top while a long letter scrolls, on ${width} pixels",
+  "server/resources/e2e-plugins/reading.spec.ts::nothing of the letter is seen above the row that stays, on ${width} pixels",
   "server/resources/e2e-plugins/reading.spec.ts::what finds no room in it goes into the one menu with the three dots",
 ]
 [feature.ui]

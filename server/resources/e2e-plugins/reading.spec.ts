@@ -34,6 +34,25 @@ for (const width of [1200, 375])
     await expect(page.getByText('Done: print')).toBeAttached()
   })
 
+for (const width of [1200, 1000, 375])
+  test(`nothing of the letter is seen above the row that stays, on ${width} pixels`, async ({ page }) => {
+    await start(page, 'long-letter', width, 'A long letter')
+    const row = page.locator('[data-slot="row"]', { has: page.getByRole('button', { name: 'Do archive' }) })
+    await page.getByRole('button', { name: 'Answer' }).scrollIntoViewIfNeeded()
+    const seen = await row.evaluate((element) => {
+      const under = document.querySelector('#main')?.getBoundingClientRect().top ?? 0
+      const { left, right, bottom, top } = element.getBoundingClientRect()
+      const hits: string[] = []
+      for (let y = under + 1; y < bottom; y += 2)
+        for (let x = left + 2; x < right; x += 40) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit?.closest('.ProseMirror')) hits.push(`${x},${y}`)
+        }
+      return { gap: Math.round(top - under), hits }
+    })
+    expect(seen).toEqual({ gap: 0, hits: [] })
+  })
+
 test('what finds no room in it goes into the one menu with the three dots', async ({ page }) => {
   await start(page, 'long-letter', 300, 'A long letter')
   const main = page.locator('[data-slot="page-body"]')
