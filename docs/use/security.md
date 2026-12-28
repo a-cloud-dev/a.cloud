@@ -30,4 +30,4 @@ A new password signs out all your other browsers. Tick **Also disconnect my apps
 
 - **Notices** on this page lists sign-ins from new devices. If you do not know one, change your password.
 - **Sessions** in the menu at the left shows where you are signed in. **End** closes one, **End all other sessions** closes all but this one.
-- Lost a phone or laptop? End its session, and revoke its password under [Connected apps](devices.md#stop-a-device).
+- Lost a phone or laptop? End its session, and revoke its password under [Devices](devices.md#stop-a-device).

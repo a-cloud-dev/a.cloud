@@ -35,15 +35,15 @@ If your a.cloud has the Mail app, mail programs can read and send your mail. The
 
 An app password lets one device in, without knowing your real password.
 
-1. Open your picture, **Manage your account**, **Connected apps**.
+1. Open your picture, **Manage your account**, **Devices**.
 2. Leave **For** at **Everything that syncs**, for files, contacts and calendars. Or choose one app, and the password opens only that one.
 3. Name the device, for example "Laptop", and press **Create**.
 4. Copy the password into the device now. It is shown only once.
 
-![Connected apps: a new app password, and the list of those you have](../images/devices.webp)
+![Devices: a new app password, and the list of those you have](../images/devices.webp)
 
 Make one for each device. Then you can cut off one without touching the others.
 
 ## Stop a device
 
-Under **Connected apps** find the device in **Your app passwords** and press **Revoke**. It is cut off at once. Files it has already downloaded stay on it.
+Under **Devices** find the device in **Your devices and apps** and press **Revoke**. It is cut off at once. Files it has already downloaded stay on it.

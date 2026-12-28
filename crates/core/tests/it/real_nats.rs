@@ -14,7 +14,7 @@ const WAITS: Duration = Duration::from_secs(20);
 const CHANNEL: &str = "acloud_real";
 
 fn setting(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("{name} names the server to try"))
+    std::env::var(name).expect("NATS_ADDRESS and NATS_LOGIN name the server to try")
 }
 
 async fn road(port: u16) -> Result<(u16, JoinHandle<()>)> {
