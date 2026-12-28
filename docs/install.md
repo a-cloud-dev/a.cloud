@@ -13,7 +13,7 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 ### On one machine, to have a look
 
 ```sh
-git clone --depth 1 --branch v0.7.1 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
@@ -35,7 +35,7 @@ Docker takes both images in the version of the files you cloned. `pull` alone ne
 You need Traefik 3 in Docker on the same machine, with an entry point for https and a certificate resolver, and a DNS name that points to the machine.
 
 ```sh
-git clone --depth 1 --branch v0.7.1 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh https://cloud.example.org
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --wait
