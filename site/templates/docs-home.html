@@ -20,14 +20,18 @@
 </div>
 <div class="groups">
 {% for group in part.groups %}
-<div>
+{% if group.is_folded %}<details>
+<summary><h3>{{ group.title }}</h3></summary>
+{% else %}<div>
 <h3>{{ group.title }}</h3>
+{% endif %}
 <ul>
 {% for way in group.pages %}
 <li><a href="{{ way.url }}">{{ way.title }}</a></li>
 {% endfor %}
 </ul>
-</div>
+{% if group.is_folded %}</details>{% else %}</div>{% endif %}
+
 {% endfor %}
 </div>
 </section>

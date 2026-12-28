@@ -3,8 +3,8 @@ repository = "https://github.com/a-cloud-dev/a.cloud"
 
 [sdk]
 repository = "https://github.com/a-cloud-dev/sdk"
-commit = "26803dc4c2578e3e83f29c8fb674222c7172f597"
+commit = "6830f1c6ca1fe3c63fefcd908c81eb5056ae328e"
 
 [plugins]
 repository = "https://github.com/a-cloud-dev/plugins"
-commit = "d5d83b1146dea55f441b3999c6fd4b272c1a639c"
+commit = "ba988b459cb57f94d7affbcaf38c9b510fa90b8b"

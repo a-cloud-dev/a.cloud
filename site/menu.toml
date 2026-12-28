@@ -14,6 +14,30 @@ summary = "Files, sharing and the apps, for everybody who works in a.cloud."
 title = "Every day"
 page = [
   { path = "files", from = "core:docs/use/files.md" },
+  { path = "sharing", from = "core:docs/use/sharing.md" },
+  { path = "search", from = "core:docs/use/search.md" },
+  { path = "notifications", from = "core:docs/use/notifications.md" },
+]
+
+[[part.group]]
+title = "Your account"
+page = [
+  { path = "profile", from = "core:docs/use/profile.md" },
+  { path = "security", from = "core:docs/use/security.md" },
+  { path = "devices", from = "core:docs/use/devices.md" },
+]
+
+[[part.group]]
+title = "The apps"
+page = [
+  { path = "calendar", from = "core:docs/use/calendar.md" },
+  { path = "chat", from = "core:docs/use/chat.md" },
+  { path = "contacts", from = "core:docs/use/contacts.md" },
+  { path = "mail", from = "core:docs/use/mail.md" },
+  { path = "office", from = "core:docs/use/office.md" },
+  { path = "pdf", from = "core:docs/use/pdf.md" },
+  { path = "projects", from = "core:docs/use/projects.md" },
+  { path = "wiki", from = "core:docs/use/wiki.md" },
 ]
 
 [[part]]
@@ -34,6 +58,8 @@ page = [
 [[part.group]]
 title = "Administer"
 page = [
+  { path = "sign-in", from = "core:docs/sign-in.md" },
+  { path = "nextcloud-clients", from = "core:docs/nextcloud-clients.md", title = "Nextcloud clients" },
   { path = "permissions", from = "core:docs/iam.md", title = "Permissions" },
   { path = "search", from = "core:docs/search.md", title = "Search" },
   { path = "app-registry", from = "core:docs/plugin-registry.md" },
@@ -115,28 +141,29 @@ sign = "layers"
 summary = "The papers behind a.cloud, for people who work on it."
 
 [[part.group]]
-title = "The core"
-page = [
-  { path = "files", from = "core:docs/core/files.md" },
-  { path = "interface", from = "core:docs/ui.md" },
-  { path = "home", from = "core:docs/home.md", title = "Start page" },
-  { path = "ci", from = "core:docs/ci.md" },
-]
-
-[[part.group]]
-title = "The platform"
+title = "Begin here"
 page = [
   { path = "architecture", from = "core:docs/platform-2/architecture.md", title = "Architecture" },
   { path = "core-boundary", from = "core:docs/platform-2/core-boundary.md" },
-  { path = "activation", from = "core:docs/platform-component-activation.md" },
   { path = "capabilities", from = "core:docs/platform-2/capabilities.md" },
-  { path = "interfaces", from = "core:docs/platform-2/interfaces/README.md" },
-  { path = "app-pages", from = "core:docs/platform-2/pages.md" },
   { path = "access", from = "core:docs/platform-2/access.md", title = "Access" },
+  { path = "app-pages", from = "core:docs/platform-2/pages.md" },
+  { path = "files", from = "core:docs/core/files.md" },
+  { path = "interface", from = "core:docs/ui.md" },
+  { path = "decisions", from = "core:docs/platform-2/decisions.md", title = "Decisions" },
+]
+
+[[part.group]]
+title = "All other papers"
+is_folded = true
+page = [
+  { path = "activation", from = "core:docs/platform-component-activation.md" },
+  { path = "interfaces", from = "core:docs/platform-2/interfaces/README.md" },
   { path = "fast-calls", from = "core:docs/platform-2/fast-calls.md" },
   { path = "permanent-parts", from = "core:docs/platform-2/service-interface.md", title = "New fields without a new core" },
   { path = "outside", from = "core:docs/platform-2/outside.md", title = "Outside services" },
   { path = "ready-apps", from = "core:docs/platform-2/ready-apps.md" },
   { path = "repositories", from = "core:docs/platform-2/repositories.md" },
-  { path = "decisions", from = "core:docs/platform-2/decisions.md", title = "Decisions" },
+  { path = "home", from = "core:docs/home.md", title = "Start page" },
+  { path = "ci", from = "core:docs/ci.md" },
 ]

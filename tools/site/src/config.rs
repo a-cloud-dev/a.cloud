@@ -54,6 +54,8 @@ pub struct Part {
 #[serde(deny_unknown_fields)]
 pub struct Group {
     pub title: String,
+    #[serde(default)]
+    pub is_folded: bool,
     pub page: Vec<Entry>,
 }
 
@@ -77,11 +79,25 @@ pub struct Beside {
     pub alt: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AllRights {
+    group: Vec<Rights>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rights {
+    pub id: String,
+    pub sign: String,
+    pub of: Vec<String>,
+}
+
 pub struct Config {
     pub settings: Settings,
     pub menu: Menu,
     pub words: toml::Table,
-    pub signs_of_rights: BTreeMap<String, String>,
+    pub rights: Vec<Rights>,
 }
 
 impl Config {
@@ -93,7 +109,7 @@ impl Config {
             settings,
             words,
             menu: read_toml(&site.join("menu.toml"))?,
-            signs_of_rights: read_toml(&site.join("rights.toml"))?,
+            rights: read_toml::<AllRights>(&site.join("rights.toml"))?.group,
         })
     }
 

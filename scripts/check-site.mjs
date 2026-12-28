@@ -9,7 +9,7 @@ const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE
 const site = fileURLToPath(new URL("../target/site", import.meta.url));
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
-const PAGES = ["", "docs/", "docs/use/files/", "docs/run/install/", "docs/build/form/", "docs/build/components/",
+const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/",
   "apps/", "apps/category/productivity/", "apps/calendar/", "apps/mail/", "404.html"];
 const WIDTHS = [320, 375, 768, 1024, 1440, 1920];
 const WIDTHS_FOR_AXE = [375, 1440];

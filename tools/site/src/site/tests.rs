@@ -95,7 +95,7 @@ impl Small {
             ("docs/install.md", "# Install\n\nIt.\n"),
             (
                 "docs/one.md",
-                "# One\n\n[Four](one.md#later) ![A page](page.webp)\n\n## Later\n",
+                "---\napp: notes\n---\n# One\n\n[Four](one.md#later) ![A page](page.webp)\n\n## Later\n",
             ),
             ("sdk/guide/first.md", "# First\n\n[Four](two.md#four)\n"),
             (
@@ -175,11 +175,14 @@ fn a_small_site_is_built_from_the_texts_and_the_apps() {
     assert!(small.page("index.html").contains("--branch v9.8.7"));
     let first = small.page("docs/build/first-app/index.html");
     assert!(first.contains("href=\"/a.cloud/docs/use/four/\""));
+    let one = small.page("docs/use/one/index.html");
+    assert!(one.contains("href=\"/a.cloud/apps/notes/\"") && one.contains("alt=\"A page\""));
     let two = small.page("docs/use/two/index.html");
     assert!(two.contains("id=\"three\"") && !two.contains("End."));
     let app = small.page("apps/notes/index.html");
     assert!(app.contains("Write &lt;it&gt; down."));
-    assert!(app.contains("Keep its own database"));
+    assert!(app.contains("Your data in this app"));
+    assert!(app.contains("Kept on your server, apart from other apps"));
     assert!(small.page("search.json").contains("Write <it> down."));
 }
 
@@ -194,11 +197,17 @@ fn whatever_a_reader_would_stumble_over_stops_the_build() {
             "a heading that is not there",
         ),
         ("docs/one.md", "page.webp", "gone.webp", "gone.webp"),
+        (
+            "docs/one.md",
+            "app: notes",
+            "app: gone",
+            "no app with the name",
+        ),
         ("docs/one.md", "![A page]", "![]", "no text that says it"),
         (
             "docs/one.md",
-            "# One",
-            "---\nmood: good\n---\n# One",
+            "app: notes",
+            "app: notes\nmood: good",
             "mood",
         ),
         (

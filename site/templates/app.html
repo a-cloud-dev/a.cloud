@@ -70,13 +70,18 @@
 <section aria-labelledby="allows">
 <h2 id="allows">{{ t.allows }}</h2>
 <p class="quiet">{{ t.allows_lead }}</p>
-<ul class="rights">
-{% for right in app.rights %}
-<li>{{ signs[right.sign] }}<span><b>{{ right.title }}</b>{{ right.hint }}</span></li>
-{% else %}
-<li>{{ t.allows_nothing }}</li>
+{% for group in app.rights %}
+<details class="may">
+<summary>{{ signs[group.sign] }}<span><b>{{ group.title }}</b>{% for right in group.rights %}{{ right.title }}{% if not loop.last %} · {% endif %}{% endfor %}</span></summary>
+<ul>
+{% for right in group.rights %}
+<li><b>{{ right.title }}</b>{{ right.hint }}{% if right.place %} <small>{{ right.place }}</small>{% endif %}</li>
 {% endfor %}
 </ul>
+</details>
+{% else %}
+<p>{{ t.allows_nothing }}</p>
+{% endfor %}
 </section>
 </div>
 <dl class="facts">

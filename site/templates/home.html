@@ -69,11 +69,11 @@ docker compose -f deploy/compose.yml up -d</code></pre></figure>
 <label class="top"><img src="{{ example.icon.src }}" alt="" width="52" height="52" loading="lazy"><b>{{ example.name }}</b><input type="checkbox" role="switch" checked aria-label="{{ example.name }}"></label>
 <h3>{{ t.allows }}</h3>
 <ul>
-{% for right in example.rights[:6] %}
-<li>{{ signs[right.sign] }}{{ right.title }}</li>
+{% for group in example.rights %}
+<li>{{ signs[group.sign] }}<span><b>{{ group.title }}</b>{% for right in group.rights %}{{ right.title }}{% if not loop.last %} · {% endif %}{% endfor %}</span></li>
 {% endfor %}
 </ul>
-<p class="on"><a href="{{ example.url }}#allows">The whole list, {{ example.rights|length }} entries</a></p>
+<p class="on"><a href="{{ example.url }}#allows">Every line explained</a></p>
 <p class="off">{{ example.name }} may do nothing now. What it stored is kept for when you switch it on again.</p>
 </div>
 <div class="stack">
@@ -129,11 +129,11 @@ docker compose -f deploy/compose.yml up -d</code></pre></figure>
 <section class="small" aria-labelledby="small-title"><div class="wrap">
 <h2 id="small-title">Small enough for the machine you have</h2>
 <ul>
-<li><b>1 GB</b>of memory was all the server had in our test.</li>
-<li><b>15</b>people worked in it at the same time, in Office, PDF and Calendar. No normal request was refused.</li>
-<li><b>0.4 s</b>until the first page of a 200-page PDF is there.</li>
+<li><b>29 MB</b>of memory for a.cloud itself at rest, with seven apps installed.</li>
+<li><b>1.9 s</b>at most from the start until the server answers.</li>
+<li><b>0.4 s</b>from the click until the first page of a PDF with 500 pages is there.</li>
 </ul>
-<p class="note">Measured by us in December 2026 on a development build, with generated files. The database runs beside the server and needs memory of its own. Your numbers depend on your machine.</p>
+<p class="note">Memory and start: version 0.7, 25 December 2026, one machine with 2 processors and 1 GB. The very first start prepares the apps and takes about 19 seconds. PDF: version 0.1 of the app, 23 December 2026, 0.36 to 0.44 s in five runs. All measured by us with generated files. The database runs beside the server and needs memory of its own. Your numbers depend on your machine. <a href="{{ base }}docs/run/install/">More about memory</a></p>
 </div></section>
 </main>
 {% endblock %}

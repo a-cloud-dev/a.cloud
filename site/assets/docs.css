@@ -43,7 +43,14 @@
 .prose .markdown-alert-caution::before{content:"Caution"}
 .prose .markdown-alert-important::before{content:"Important"}
 .prose .markdown-alert-tip::before{content:"Tip"}
-.prose p>img{border:1px solid var(--line);border-radius:14px;margin-block:6px 24px}
+.prose p>img,.prose figure img{border:1px solid var(--line);border-radius:14px}
+.prose p>img{margin-block:6px 24px}
+.prose figure{margin:0 0 28px}
+.prose figcaption{margin-top:10px;color:var(--soft);font-size:14.5px}
+.of-app{display:flex;align-items:center;gap:18px;margin-bottom:28px}
+.of-app>img{width:64px;height:64px;flex:none}
+.of-app h1{margin:0 0 4px}
+.of-app p{margin:0;color:var(--soft)}
 .sample{padding:22px;border-radius:18px;background:light-dark(#fff,#1d1e22);border:1px solid var(--line);box-shadow:0 0 0 7px var(--tint)}
 .prose>.sample{margin-block:8px 34px}
 .anchor{margin-left:.4em;color:var(--sky);text-decoration:none;font-weight:500;opacity:0}
@@ -85,8 +92,9 @@ tr+tr td,thead+tbody td{border-top:1px solid var(--line)}
 .about h2 a:hover{color:var(--link)}
 .about p{margin-top:8px;color:var(--soft);max-width:22em}
 .groups{columns:3 200px;column-gap:36px}
-.groups div{break-inside:avoid;padding-bottom:24px}
+.groups>*{break-inside:avoid;padding-bottom:24px}
 .groups h3{font-size:15px;letter-spacing:0;margin-bottom:6px}
+.groups summary{cursor:pointer;color:var(--link)}.groups summary h3{display:inline;color:inherit}
 .groups a{display:block;padding:4px 0;font-size:16px;line-height:1.4;text-decoration:none}
 .groups a:hover{text-decoration:underline}
 

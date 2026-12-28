@@ -1,20 +1,14 @@
-use acloud_rights::{FREE_INTERFACES, OutgoingRight, capability_sentence, port_capability};
-use serde::Serialize;
+mod groups;
+
+use acloud_rights::{FREE_INTERFACES, OutgoingRight, port_capability};
 
 use super::files::{Hosts, Setup, Translated};
-use super::said;
 use crate::built::Built;
 use crate::config::Config;
-use crate::error::{Error, Result};
+use crate::error::Result;
+pub use groups::Group;
 
 const ALWAYS_ENCRYPTED: &str = "always";
-
-#[derive(Serialize)]
-pub struct Right {
-    pub title: String,
-    pub hint: String,
-    pub sign: String,
-}
 
 struct Asked<'a> {
     capability: String,
@@ -30,7 +24,7 @@ fn asked<'a>(capability: &str, resource: Option<String>, why: Option<&'a Transla
     }
 }
 
-pub fn of(built: &Built, setup: &Setup, config: &Config) -> Result<Vec<Right>> {
+pub fn of(built: &Built, setup: &Setup, config: &Config) -> Result<Vec<Group>> {
     let scopes = built
         .scopes
         .iter()
@@ -50,14 +44,14 @@ pub fn of(built: &Built, setup: &Setup, config: &Config) -> Result<Vec<Right>> {
         asked(capability, Some(name.clone()), Some(&key.why))
     });
     let serves = setup.serves.iter();
-    scopes
+    let all = scopes
         .chain(hosts.map(|host| asked("http", Some(host.clone()), None)))
         .chain(ports)
         .chain(signing)
         .chain(serves.map(|serve| asked("serve", Some(serve.path.clone()), Some(&serve.name))))
         .chain(outgoing(setup))
-        .map(|asked| described(&asked, config))
-        .collect()
+        .collect();
+    groups::grouped(all, config)
 }
 
 fn outgoing(setup: &Setup) -> Vec<Asked<'_>> {
@@ -85,27 +79,4 @@ fn outgoing(setup: &Setup) -> Vec<Asked<'_>> {
         asked(right.capability, right.resource, Some(&section.why))
     });
     connects.chain(lookups).collect()
-}
-
-fn described(asked: &Asked<'_>, config: &Config) -> Result<Right> {
-    let language = &config.settings.language;
-    let sentence = capability_sentence(&asked.capability, asked.resource.as_deref(), language);
-    let sign = config
-        .signs_of_rights
-        .get(&asked.capability)
-        .ok_or_else(|| Error::about("site/rights.toml has no sign for", &asked.capability))?;
-    let hint = match asked.why {
-        Some(why) => format!(
-            "{}. {}: {}.",
-            sentence.hint,
-            config.word("app_says")?,
-            said(why, language)
-        ),
-        None => format!("{}.", sentence.hint),
-    };
-    Ok(Right {
-        title: sentence.title,
-        hint,
-        sign: sign.clone(),
-    })
 }

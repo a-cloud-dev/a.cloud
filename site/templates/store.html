@@ -8,8 +8,8 @@
 <li class="tile">
 <a href="{{ app.url }}" tabindex="-1" aria-hidden="true" class="banner">{{ app.pictures[0].html|safe }}</a>
 <div>
-<img src="{{ app.icon.src }}" alt="" width="48" height="48">
-<h3><a href="{{ app.url }}">{{ app.name }}</a></h3>
+<img src="{{ app.icon.src }}" alt="" width="44" height="44">
+<h2><a href="{{ app.url }}">{{ app.name }}</a></h2>
 <p>{{ app.summary }}</p>
 </div>
 </li>
@@ -36,20 +36,11 @@
 {{ highlight.pictures[0].html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}
 </section>
 {% endif %}
-<div class="shelves">
-{% for shelf in ([category] if category else categories) %}
-<section class="shelf-of-apps{% if not category and shelf.apps|length == 1 %} single{% endif %}"{% if not category %} aria-labelledby="shelf-{{ shelf.id }}"{% endif %}>
-{% if not category %}
-<div class="over"><h2 id="shelf-{{ shelf.id }}">{{ shelf.name }}</h2><a href="{{ shelf.url }}" aria-label="{{ t.see_all }}: {{ shelf.name }}">{{ t.see_all }}</a></div>
-{% endif %}
 <ul class="tiles">
-{% for app in apps if app.category == shelf.id and (category or app.id != highlight.id) %}
+{% for app in apps if not category or app.category == category.id %}
 {{ tile(app) }}
 {% endfor %}
 </ul>
-</section>
-{% endfor %}
-</div>
 </main>
 </div>
 {% endblock %}

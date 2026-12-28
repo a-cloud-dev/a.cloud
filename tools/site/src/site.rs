@@ -18,6 +18,7 @@ const FOLDER: &str = "target/site";
 #[derive(Serialize)]
 struct Group {
     title: String,
+    is_folded: bool,
     pages: Vec<Way>,
 }
 
@@ -67,7 +68,7 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>) -> Result<String>
     };
     output.copy_folder(&root.join("site/assets"), "assets")?;
     site.home(root, &apps)?;
-    site.docs(&docs, &parts)?;
+    site.docs(&docs, &parts, &apps)?;
     site.store(&apps)?;
     site.write("404.html", "lost.html", Value::UNDEFINED)?;
     output.write("search.json", &search::index(&docs, &apps)?)?;
@@ -137,6 +138,7 @@ fn parts(config: &Config, docs: &[Page]) -> Vec<Part> {
             .iter()
             .map(|group| Group {
                 title: group.title.clone(),
+                is_folded: group.is_folded,
                 pages: pages.by_ref().take(group.page.len()).collect(),
             })
             .collect();
@@ -162,13 +164,15 @@ impl Site<'_> {
         self.output.write(path, &html)
     }
 
-    fn docs(&self, docs: &[Page], parts: &[Part]) -> Result<()> {
+    fn docs(&self, docs: &[Page], parts: &[Part], apps: &[App]) -> Result<()> {
         self.write("docs/index.html", "docs-home.html", Value::UNDEFINED)?;
         for part in parts {
             let own: Vec<&Page> = docs.iter().filter(|page| page.part == part.id).collect();
             for (at, page) in own.iter().enumerate() {
                 let before = at.checked_sub(1).and_then(|at| own.get(at));
+                let app = page.app.as_deref().map(|id| self.named(apps, id));
                 let shown = context! {
+                    app => app.transpose()?,
                     page => page,
                     part => part,
                     before => before.map(way),
@@ -202,7 +206,7 @@ impl Site<'_> {
     fn named<'a>(&self, apps: &'a [App], id: &str) -> Result<&'a App> {
         apps.iter()
             .find(|app| app.id == id)
-            .ok_or_else(|| Error::about("site/site.toml names an app that is not there", id))
+            .ok_or_else(|| Error::about("there is no app with the name", id))
     }
 
     fn categories(&self, apps: &[App]) -> Result<Vec<Category>> {

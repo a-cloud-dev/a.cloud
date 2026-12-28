@@ -32,6 +32,7 @@ pub struct Page {
     pub html: String,
     pub marks: Vec<Mark>,
     pub source: String,
+    pub app: Option<String>,
     #[serde(skip)]
     pub found: Vec<Found>,
 }
@@ -97,6 +98,7 @@ impl Reader<'_> {
             html: shown.html,
             marks: shown.marks,
             source: self.sources[&text.source].address_of(&text.file),
+            app: text.front.app.clone(),
             found: shown.found,
         })
     }

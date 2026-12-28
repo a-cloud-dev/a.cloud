@@ -18,17 +18,13 @@ If the Office app is installed, **New** also creates documents, workbooks and pr
 
 ## Find it again
 
-Write a part of the name into **Filter by name**, or narrow the list with **Type**, **People** and **Modified**. The search at the top looks further: into every folder you may open, and into the words of text, PDF and Office files.
+Write a part of the name into **Filter by name**, or narrow the list with **Type**, **People** and **Modified**. **Search in files** at the top finds names in every folder you may open.
+
+You remember a sentence but not the name? The search on the start page also looks [into the files](search.md).
 
 ## Share
 
-Choose a file or a folder and press **Share**.
-
-1. Enter people or groups. **Viewer** can view, **Editor** can edit.
-2. For people without an account, change **General access** from **Restricted** to **Anyone with the link**. They can view, not edit.
-3. If you like, protect the link with a password and give it a day on which it expires.
-
-Who has access stands in the same window. **Remove access** takes it back at once. Your administrator can turn links off for everybody or for some people.
+Choose a file or a folder and press **Share**. You can give it to people and groups here, or make a link for somebody without an account. [Sharing](sharing.md) shows how.
 
 ## Get something back
 

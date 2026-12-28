@@ -1,29 +1,69 @@
-"http" = "globe"
-"inbound" = "ethernet-port"
-"inbound-plain" = "ethernet-port"
-"outbound" = "arrow-up-right"
-"outbound-any" = "arrow-up-right"
-"lookups" = "book-open"
-"serve" = "server"
-"service-identity" = "badge-check"
-"acloud:platform/identity" = "users"
-"acloud:platform/authorization" = "link"
-"acloud:platform/sql" = "database"
-"acloud:platform/config" = "sliders-horizontal"
-"acloud:platform/events" = "bell"
-"acloud:platform/jobs" = "clock"
-"acloud:platform/notifications" = "bell-ring"
-"acloud:platform/directory" = "contact"
-"acloud:platform/search" = "search"
-"acloud:platform/live" = "refresh-cw"
-"acloud:platform/blobs" = "paperclip"
-"acloud:platform/mail-submission" = "send"
-"acloud:platform/secrets" = "key-round"
-"acloud:platform/files" = "folder"
-"acloud:platform/http-client" = "cloud"
-"acloud:platform/assistant-tools" = "bot"
-"acloud:surface" = "pen-tool"
-signing = "pen-tool"
-own-signing = "pen-tool"
-"acloud:platform/webhooks" = "bell"
-"acloud:platform/servers" = "server"
+[[group]]
+id = "data"
+sign = "database"
+of = [
+  "acloud:platform/sql",
+  "acloud:platform/blobs",
+  "acloud:platform/search",
+  "acloud:platform/live",
+  "acloud:platform/config",
+]
+
+[[group]]
+id = "people"
+sign = "users"
+of = [
+  "acloud:platform/identity",
+  "acloud:platform/directory",
+  "acloud:platform/authorization",
+]
+
+[[group]]
+id = "files"
+sign = "folder"
+of = ["acloud:platform/files"]
+
+[[group]]
+id = "messages"
+sign = "bell-ring"
+of = ["acloud:platform/notifications", "acloud:platform/mail-submission"]
+
+[[group]]
+id = "internet"
+sign = "globe"
+of = [
+  "http",
+  "acloud:platform/http-client",
+  "acloud:platform/servers",
+  "acloud:platform/webhooks",
+  "outbound",
+  "outbound-any",
+  "lookups",
+  "inbound",
+  "inbound-plain",
+]
+
+[[group]]
+id = "devices"
+sign = "contact"
+of = ["serve"]
+
+[[group]]
+id = "work"
+sign = "clock"
+of = ["acloud:platform/jobs", "service-identity"]
+
+[[group]]
+id = "others"
+sign = "bot"
+of = ["acloud:platform/events", "acloud:platform/assistant-tools"]
+
+[[group]]
+id = "keys"
+sign = "key-round"
+of = ["acloud:platform/secrets", "signing", "own-signing"]
+
+[[group]]
+id = "view"
+sign = "pen-tool"
+of = ["acloud:surface"]

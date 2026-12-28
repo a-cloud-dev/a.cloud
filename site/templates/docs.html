@@ -26,7 +26,18 @@
 </nav>
 <main id="content" tabindex="-1">
 <article class="prose">
+{% if app %}
+<header class="of-app">
+{{ app.icon.html|safe }}
+<div>
 <h1>{{ page.title }}</h1>
+<p>{{ app.summary }} <a href="{{ app.url }}">{{ t.see_in_store }}</a></p>
+</div>
+</header>
+<figure>{{ app.pictures[0].html|safe }}<figcaption>{{ app.pictures[0].alt }}</figcaption></figure>
+{% else %}
+<h1>{{ page.title }}</h1>
+{% endif %}
 {{ page.html|safe }}
 </article>
 <nav class="turn" aria-label="{{ t.earlier }}, {{ t.later }}">

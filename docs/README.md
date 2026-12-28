@@ -6,11 +6,16 @@
 - [Services](services.md): which containers there are, several servers, database connections.
 - [Database image](database-image.md): the PostgreSQL image and how it tunes itself.
 - [Search embeddings](../deploy/embed.md): the optional service for meaning search.
+- [Nextcloud clients](nextcloud-clients.md): connecting the sync apps and WebDAV programs.
+- [Sign-in providers](sign-in.md): single sign-on with OpenID Connect.
 - [Release notes](releases): what each version changed and its known limits.
 
 ## Use it
 
-- [Files](use/files.md): putting files in, finding, sharing and getting them back.
+- [Files](use/files.md): putting files in, finding them and getting them back.
+- [Sharing](use/sharing.md), [search](use/search.md) and [notifications](use/notifications.md).
+- [Profile](use/profile.md), [safety of the account](use/security.md), [phones and computers](use/devices.md).
+- The apps: [Calendar](use/calendar.md), [Chat](use/chat.md), [Contacts](use/contacts.md), [Mail](use/mail.md), [Office](use/office.md), [PDF](use/pdf.md), [Projects](use/projects.md), [Wiki](use/wiki.md).
 - [Start page](home.md): what Home shows.
 - [Permissions](iam.md): roles, rules and how a decision is made.
 - [Search](search.md): what is searched, who sees what, and the operators.

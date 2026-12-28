@@ -12,7 +12,7 @@ use crate::markup::{self, Piece};
 use crate::output::{Output, Picture};
 use crate::sources::Source;
 use files::{Listing, Package, Setup, Translated};
-pub use rights::Right;
+pub use rights::Group;
 
 const WIDELY_READ: &str = "en";
 
@@ -42,7 +42,7 @@ pub struct App {
     description: String,
     pub version: String,
     releases: Vec<Release>,
-    pub rights: Vec<Right>,
+    pub rights: Vec<Group>,
     needs: Vec<Need>,
     opens: Vec<String>,
     works_with: Vec<String>,

@@ -52,8 +52,9 @@ section{padding-block:clamp(48px,6vw,84px)}
 .top b{flex:1;font-size:20px}
 .card h3{font-size:17.5px;letter-spacing:-.01em}
 .card ul{margin:6px 0 12px}
-.card li{display:flex;align-items:center;gap:13px;padding:8px 0;font-size:16.5px}
-.card li svg{color:var(--link)}
+.card li{display:flex;align-items:center;gap:13px;padding:8px 0;font-size:14px;line-height:1.4;color:var(--soft)}
+.card li b{display:block;color:var(--ink);font-size:16px;font-weight:600}
+.card li svg{flex:none;color:var(--link)}
 .card input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:light-dark(#7b869e,#59647f);position:relative;cursor:pointer}
 .card input::after{content:"";position:absolute;inset:4px auto 4px 4px;width:22px;border-radius:50%;background:#fff}
 .card input:checked{background:var(--blue)}.card input:checked::after{transform:translateX(20px)}
