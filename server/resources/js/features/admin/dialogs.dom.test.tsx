@@ -141,7 +141,8 @@ test('the row menu suspends an account without opening it, but not the own one',
   await press('Suspend account')
   await settle()
 
-  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/users/7'), data: { isDisabled: true, quotaBytes: 2_000_000_000 } })
+  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringMatching(/\/admin\/users\/7\/suspension$/), data: { isSuspended: true } })
+  expect(seen[0]?.data).toStrictEqual({ isSuspended: true })
 })
 
 test('a reset sends only the new password', async () => {

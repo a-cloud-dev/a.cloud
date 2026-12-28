@@ -2,6 +2,7 @@ mod about;
 mod account_devices;
 mod account_export;
 mod account_profile;
+mod account_suspension;
 mod accounts;
 mod admin_health;
 mod admin_users;
