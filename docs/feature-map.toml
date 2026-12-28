@@ -2195,6 +2195,20 @@ route = "/apps/{plugin}"
 control = "Back"
 
 [[feature]]
+id = "plugins.list-pages"
+area = "plugins"
+title = "A long list of an app is shown in pages, turned below it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/leafed.spec.ts::the pages of a list are turned below it, on ${width} pixels",
+  "server/resources/e2e-plugins/leafed.spec.ts::rows chosen on one page stay chosen on the next",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Next page"
+
+[[feature]]
 id = "plugins.surface-content"
 area = "plugins"
 title = "What an app draws itself is as high as its content, up to a limit"
