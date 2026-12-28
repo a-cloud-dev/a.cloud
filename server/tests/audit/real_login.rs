@@ -48,7 +48,7 @@ async fn browser_actions_after_a_real_sign_in_name_the_actor_and_the_object(app:
 
     expect_one(&app, "admin.user.create", admin.user.id, "bob").await;
     expect_one(&app, "admin.group.create", admin.user.id, "staff").await;
-    expect_one(&app, "share.create", admin.user.id, &folder.to_string()).await;
+    expect_one(&app, "share.create", admin.user.id, "docs").await;
 }
 
 async fn expect_one(app: &Application, action: &str, actor: i64, label: &str) {
@@ -87,6 +87,9 @@ async fn a_stateless_ocs_share_is_recorded_once_with_the_basic_login_as_actor(ap
     let found = events(&app, "share.create").await;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].actor_name, "alice");
+    assert_eq!(found[0].object_label, "docs");
+    let with = found[0].details.0.get("with").map(String::as_str);
+    assert_eq!(with, Some("public link"));
 }
 
 #[laravel::test(app = support::app)]

@@ -30,6 +30,8 @@ mod file_ranges;
 mod file_zone;
 mod files;
 mod flow;
+#[cfg(test)]
+mod free_ports;
 #[path = "hardening/main.rs"]
 mod hardening;
 #[path = "support/helpers.rs"]
@@ -53,6 +55,9 @@ mod overlap;
 mod pages;
 mod paging;
 mod places;
+#[cfg(test)]
+#[path = "../../crates/runtime/tests/suite/program.rs"]
+mod program;
 mod read_denied;
 mod registries;
 mod remote_blobs;

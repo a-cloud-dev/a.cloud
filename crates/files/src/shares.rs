@@ -9,6 +9,7 @@ mod ending;
 mod link;
 mod policy;
 mod rows;
+mod told;
 mod write;
 
 pub(crate) use ending::leave;
@@ -16,6 +17,7 @@ pub use ending::{sweep, sweep_all};
 pub use link::{link, unlock_link};
 pub use policy::LinkPolicy;
 use rows::{by_ids, shares};
+pub use told::{Told, name_of, told};
 pub use write::{change, share, unshare};
 
 query!(OF_NODES, "shares/of_nodes.sql");

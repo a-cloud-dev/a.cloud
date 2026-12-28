@@ -83,8 +83,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 
 pub fn program(folder: &Path, script: &str) -> String {
     let path = folder.join("compiler");
-    fs::write(&path, script).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    crate::program::write_program(&path, script);
     path.to_str().unwrap().to_owned()
 }
 

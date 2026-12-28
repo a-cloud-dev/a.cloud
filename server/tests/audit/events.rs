@@ -88,7 +88,7 @@ async fn an_unknown_login_is_recorded_without_storing_what_was_typed(app: Applic
     assert!(!found[0].object_label.contains("hunter2"));
 }
 
-async fn make_folder(app: &Application, owner: &app::support::Account) -> i64 {
+pub async fn make_folder(app: &Application, owner: &app::support::Account) -> i64 {
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud
         .files()

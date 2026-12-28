@@ -1,4 +1,3 @@
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -12,6 +11,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::part_tls::accepting_any_certificate;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
+use crate::free_ports::free_port;
 
 pub const SCANNER: &str = "scanner";
 pub const PATIENCE: Duration = Duration::from_secs(20);
@@ -83,18 +83,6 @@ pub struct Site {
     pub encryption: &'static str,
     more: &'static str,
     files: TempDir,
-}
-
-pub fn free_ports<const COUNT: usize>() -> [u16; COUNT] {
-    let taken = [(); COUNT].map(|()| TcpListener::bind((FIRST, 0)).expect("bind"));
-    taken
-        .each_ref()
-        .map(|taken| taken.local_addr().expect("address").port())
-}
-
-pub fn free_port() -> u16 {
-    let [port] = free_ports();
-    port
 }
 
 pub fn section(port: u16, encryption: &str) -> &'static str {

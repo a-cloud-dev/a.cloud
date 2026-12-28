@@ -1,9 +1,11 @@
 use super::Iam;
+use super::audit::record_rules;
 use super::catalogue::{self, MANAGE};
 use super::model::{Condition, Effect, Principal, Resource, Rule, RuleFields};
 use super::naming::names_plugins;
+use super::store::{insert_rule, remove_rule, replace_rule, set_enabled};
 use crate::{By, Client};
-use acloud_base::{Error, Result};
+use acloud_base::{Error, Result, Tx};
 
 const MAX_ACTIONS: usize = 32;
 
@@ -14,51 +16,62 @@ impl Iam {
     }
 
     pub async fn create_rule(&self, by: &By<'_>, fields: &RuleFields) -> Result<Rule> {
-        let (person, client) = self.manager(by).await?;
-        let fields = self.validate(fields).await?;
-        let rule = self.insert_rule(person, &fields).await?;
+        let mut tx = self.db.begin();
+        let rule = self.add_rule(&mut tx, by, fields).await?;
+        tx.commit().await?;
         self.invalidate();
-        self.record_rule((person, client), "iam.rule.create", &rule)
-            .await;
         Ok(rule)
     }
 
     pub async fn update_rule(&self, by: &By<'_>, id: i64, fields: &RuleFields) -> Result<Rule> {
-        let (person, client) = self.manager(by).await?;
-        let current = self
-            .load_rules()
-            .await?
-            .into_iter()
-            .find(|rule| rule.id == id)
-            .ok_or(Error::NotFound)?;
-        let rule = if current.builtin.is_some() {
-            self.set_enabled(id, fields.enabled).await?
+        self.manager(by).await?;
+        let rules = self.load_rules().await?;
+        let current = rules.into_iter().find(|rule| rule.id == id);
+        let mut tx = self.db.begin();
+        let rule = if current.ok_or(Error::NotFound)?.builtin.is_some() {
+            set_enabled(&mut tx, id, fields.enabled).await?
         } else {
             let fields = self.validate(fields).await?;
-            self.replace_rule(id, &fields).await?
+            replace_rule(&mut tx, id, &fields).await?
         };
+        record_rules(&mut tx, by, "iam.rule.update", &[&rule]).await?;
+        tx.commit().await?;
         self.invalidate();
-        self.record_rule((person, client), "iam.rule.update", &rule)
-            .await;
         Ok(rule)
     }
 
     pub async fn delete_rule(&self, by: &By<'_>, id: i64) -> Result<()> {
-        let (person, client) = self.manager(by).await?;
-        let current = self
-            .load_rules()
-            .await?
-            .into_iter()
-            .find(|rule| rule.id == id)
-            .ok_or(Error::NotFound)?;
-        if current.builtin.is_some() {
-            return Err(Error::Forbidden);
-        }
-        self.remove_rule(id).await?;
+        let mut tx = self.db.begin();
+        self.drop_rules(&mut tx, by, &[id]).await?;
+        tx.commit().await?;
         self.invalidate();
-        self.record_rule((person, client), "iam.rule.delete", &current)
-            .await;
         Ok(())
+    }
+
+    pub async fn add_rule(&self, tx: &mut Tx, by: &By<'_>, fields: &RuleFields) -> Result<Rule> {
+        let (person, _) = self.manager(by).await?;
+        let fields = self.validate(fields).await?;
+        let rule = insert_rule(tx, person, &fields).await?;
+        record_rules(tx, by, "iam.rule.create", &[&rule]).await?;
+        Ok(rule)
+    }
+
+    pub async fn drop_rules(&self, tx: &mut Tx, by: &By<'_>, ids: &[i64]) -> Result<()> {
+        self.manager(by).await?;
+        let rules = self.load_rules().await?;
+        let mut dropped = Vec::with_capacity(ids.len());
+        for id in ids {
+            let rule = rules.iter().find(|rule| rule.id == *id);
+            let rule = rule.ok_or(Error::NotFound)?;
+            if rule.builtin.is_some() {
+                return Err(Error::Forbidden);
+            }
+            dropped.push(rule);
+        }
+        for rule in &dropped {
+            remove_rule(tx, rule.id).await?;
+        }
+        record_rules(tx, by, "iam.rule.delete", &dropped).await
     }
 
     pub async fn manager<'by>(&self, by: &'by By<'_>) -> Result<(i64, &'by Client)> {

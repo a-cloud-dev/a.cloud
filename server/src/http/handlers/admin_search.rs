@@ -9,12 +9,13 @@ use acloud_search::{
 };
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
 use crate::http::Result;
-use crate::support::props::lazy_page;
 use crate::support::{Account, search_views};
+use crate::support::{by, props::lazy_page};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -94,8 +95,10 @@ async fn search_data(cloud: Cloud) -> Result<Value> {
 pub async fn update(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<Embeddings>,
+    input: ValidRequest<Embeddings>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let client = by::client(&arrived);
     let kinds = input.kinds.map(|names| {
         names
             .iter()
@@ -113,7 +116,7 @@ pub async fn update(
     };
     let ctx = Ctx::person(account.user.id, &cloud.iam);
     let mut tx = cloud.base.begin();
-    configure(&mut tx, &ctx, &change).await?;
+    configure(&mut tx, &ctx, (&client.address, &client.agent), &change).await?;
     tx.commit().await?;
 
     Ok(Redirect::back())

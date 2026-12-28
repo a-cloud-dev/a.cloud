@@ -1,7 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use acloud_base::audit::{Event, Outcome, note};
+use acloud_base::audit::{Outcome, record};
 use acloud_base::rights::{Kept, Proof, advance};
 use acloud_base::{Db, Tx, set_settings, settings};
 use acloud_files::shares::LinkPolicy;
@@ -9,7 +9,7 @@ use sqlx::PgPool;
 
 use crate::home::THEME_OF_THE_DEVICE;
 use crate::iam::catalogue::SHARE_LINK;
-use crate::iam::{By, Condition, Effect, Iam, Resource, RuleFields};
+use crate::iam::{By, Condition, Effect, Iam, RuleFields};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -84,6 +84,24 @@ async fn stored_switch(tx: &mut Tx) -> Result<bool> {
     ))
 }
 
+async fn recorded(tx: &mut Tx, by: &By<'_>, action: &str, label: &str) -> Result<()> {
+    let event = by.event(action, Outcome::Ok).about("instance", "", label);
+    record(tx, &[event]).await
+}
+
+fn links_off() -> RuleFields {
+    RuleFields {
+        name: LINKS_OFF_RULE.to_owned(),
+        description: "Set on the Settings page: nobody may create links that anyone with the address can open.".to_owned(),
+        effect: Effect::Deny,
+        actions: vec![SHARE_LINK.to_owned()],
+        principal: None,
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    }
+}
+
 impl InstanceSettings {
     fn of(stored: &HashMap<String, String>) -> Self {
         let links = LinkPolicy::of(stored);
@@ -145,7 +163,7 @@ impl Instance {
     }
 
     pub async fn update(&self, by: &By<'_>, change: &InstanceChange) -> Result<InstanceSettings> {
-        let (actor, _) = self.iam.manager(by).await?;
+        self.iam.manager(by).await?;
         let name = change.name.trim();
         if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
             return Err(Error::invalid("name", "use 1 to 60 characters"));
@@ -171,15 +189,17 @@ impl Instance {
             (NEXTCLOUD_CLIENTS, flag(change.nextcloud_clients)),
         ];
         let mut tx = Db::new(self.db.clone()).begin();
+        self.apply_links_rule(&mut tx, by, change.links_enabled)
+            .await?;
         let was_serving = stored_switch(&mut tx).await?;
         set_settings(&mut tx, &writes).await?;
         if was_serving != change.nextcloud_clients {
             advance(tx.conn().await?).await?;
         }
+        recorded(&mut tx, by, "instance.settings.update", name).await?;
         tx.commit().await?;
         self.nextcloud_clients.forget();
-        self.apply_links_rule(by, change.links_enabled).await?;
-        self.record(actor, "instance.settings.update", name).await;
+        self.iam.invalidate();
         self.read().await
     }
 
@@ -193,35 +213,19 @@ impl Instance {
         Ok(*fresh)
     }
 
-    async fn apply_links_rule(&self, by: &By<'_>, links_enabled: bool) -> Result<()> {
+    async fn apply_links_rule(&self, tx: &mut Tx, by: &By<'_>, links_enabled: bool) -> Result<()> {
         let rules = self.iam.list_rules(by).await?;
         let existing: Vec<i64> = rules
             .iter()
             .filter(|rule| rule.builtin.is_none() && rule.name == LINKS_OFF_RULE)
             .map(|rule| rule.id)
             .collect();
-        if links_enabled {
-            for id in existing {
-                self.iam.delete_rule(by, id).await?;
+        match (links_enabled, existing.is_empty()) {
+            (true, false) => self.iam.drop_rules(tx, by, &existing).await?,
+            (false, true) => {
+                self.iam.add_rule(tx, by, &links_off()).await?;
             }
-            return Ok(());
-        }
-        if existing.is_empty() {
-            self.iam
-                .create_rule(
-                    by,
-                    &RuleFields {
-                        name: LINKS_OFF_RULE.to_owned(),
-                        description: "Set on the Settings page: nobody may create links that anyone with the address can open.".to_owned(),
-                        effect: Effect::Deny,
-                        actions: vec![SHARE_LINK.to_owned()],
-                        principal: None,
-                        scope: None,
-                        condition: Condition::Always,
-                        enabled: true,
-                    },
-                )
-                .await?;
+            _ => {}
         }
         Ok(())
     }
@@ -238,16 +242,15 @@ impl Instance {
         }))
     }
 
-    pub async fn set_logo(&self, actor: i64, mime: &str, bytes: &[u8]) -> Result<()> {
-        self.iam
-            .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
+    pub async fn set_logo(&self, by: &By<'_>, mime: &str, bytes: &[u8]) -> Result<()> {
+        self.iam.manager(by).await?;
         if bytes.is_empty() || bytes.len() > MAX_LOGO_BYTES {
             return Err(Error::invalid(
                 "logo",
                 "the logo must be smaller than 256 KB",
             ));
         }
+        let mut tx = Db::new(self.db.clone()).begin();
         sqlx::query(
             "INSERT INTO instance_logo (id, mime, bytes, updated_at) VALUES (1, $1, $2, $3)
              ON CONFLICT (id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes, updated_at = excluded.updated_at",
@@ -255,43 +258,19 @@ impl Instance {
         .bind(mime)
         .bind(bytes)
         .bind(unix_now())
-        .execute(&self.db)
+        .execute(tx.conn().await?)
         .await?;
-        self.record(actor, "instance.logo.set", "logo").await;
-        Ok(())
+        recorded(&mut tx, by, "instance.logo.set", "logo").await?;
+        tx.commit().await
     }
 
-    pub async fn remove_logo(&self, actor: i64) -> Result<()> {
-        self.iam
-            .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
-            .await?;
+    pub async fn remove_logo(&self, by: &By<'_>) -> Result<()> {
+        self.iam.manager(by).await?;
+        let mut tx = Db::new(self.db.clone()).begin();
         sqlx::query("DELETE FROM instance_logo WHERE id = 1")
-            .execute(&self.db)
+            .execute(tx.conn().await?)
             .await?;
-        self.record(actor, "instance.logo.remove", "logo").await;
-        Ok(())
-    }
-
-    async fn record(&self, actor: i64, action: &str, label: &str) {
-        let name: String = sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
-            .bind(actor)
-            .fetch_optional(&self.db)
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        let event = Event {
-            actor_id: Some(actor),
-            actor_name: name,
-            action: action.to_owned(),
-            outcome: Outcome::Ok,
-            object_type: "instance".to_owned(),
-            object_id: String::new(),
-            object_label: label.to_owned(),
-            ip: String::new(),
-            user_agent: String::new(),
-            details: BTreeMap::new(),
-        };
-        let _ = note(&Db::new(self.db.clone()), event).await;
+        recorded(&mut tx, by, "instance.logo.remove", "logo").await?;
+        tx.commit().await
     }
 }

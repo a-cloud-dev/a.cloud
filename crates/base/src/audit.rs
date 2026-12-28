@@ -118,6 +118,15 @@ impl Event {
     }
 
     #[must_use]
+    pub fn sent_from(self, address: &str, agent: &str) -> Self {
+        Self {
+            ip: address.to_owned(),
+            user_agent: agent.to_owned(),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn with(self, details: BTreeMap<String, String>) -> Self {
         Self { details, ..self }
     }

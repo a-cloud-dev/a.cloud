@@ -141,6 +141,7 @@ pub async fn embeddings(c: &mut PgConnection) -> Result<EmbeddingSettings> {
 pub async fn configure(
     tx: &mut Tx,
     ctx: &Ctx<'_>,
+    (address, agent): (&str, &str),
     change: &EmbeddingChange,
 ) -> Result<EmbeddingSettings> {
     let admin = ctx.require_person()?;
@@ -162,6 +163,7 @@ pub async fn configure(
     set_settings(tx, &writes).await?;
     let event = Event::new(Some(admin), "search.embeddings.configure", Outcome::Ok)
         .about("search", "embeddings", "")
+        .sent_from(address, agent)
         .with(change.details());
     record(tx, &[event]).await?;
     embeddings(tx.conn().await?).await

@@ -1,8 +1,8 @@
-use std::{fs, os::unix::fs::PermissionsExt, path::Path};
+use std::path::Path;
 
 use acloud_runtime::*;
 
-use crate::fixtures;
+use crate::{fixtures, program::write_program};
 
 const COMPILER: &str = env!("CARGO_BIN_EXE_acloud-compile");
 const SOON: std::time::Duration = std::time::Duration::from_secs(20);
@@ -17,8 +17,7 @@ const REFUSED: &[&str] = &[
 
 fn helper(folder: &Path, script: &str) -> String {
     let path = folder.join("helper");
-    fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+    write_program(&path, &format!("#!/bin/sh\n{script}\n"));
     path.to_str().unwrap().to_owned()
 }
 

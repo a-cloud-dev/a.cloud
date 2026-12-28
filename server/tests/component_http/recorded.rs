@@ -219,10 +219,16 @@ async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
         Some("DELETE") => world.app.delete(path),
         _ => world.app.post(path),
     };
+    let is_json = serde_json::from_slice::<Value>(&call.body).is_ok();
+    let kind = if is_json {
+        "application/json"
+    } else {
+        "image/png"
+    };
     let response = request
         .acting_as(&world.admin)
         .header("x-acloud-zone", "admin")
-        .header("content-type", "application/json")
+        .header("content-type", kind)
         .header("accept", "application/json")
         .body(call.body)
         .await;

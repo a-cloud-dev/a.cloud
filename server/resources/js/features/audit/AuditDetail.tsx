@@ -32,8 +32,8 @@ export function AuditDetail({ entry, onClose }: { entry: AuditEventView | null; 
               <h3 className="text-sm font-medium text-muted-foreground">{t('audit.field.more')}</h3>
               <Properties label={t('audit.field.more')}>
                 {more.map(([key, value]) => (
-                  <Property key={key} label={key}>
-                    <span className="break-all">{value}</span>
+                  <Property key={key} label={key === 'with' ? t('audit.field.with') : key}>
+                    <span className="break-all">{key === 'with' && value === 'public link' ? t('audit.publicLink') : value}</span>
                   </Property>
                 ))}
               </Properties>
