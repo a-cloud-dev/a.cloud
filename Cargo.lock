@@ -10,7 +10,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "acloud"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud",
  "acloud-api",
@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-api"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-apps"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-files",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-assistant"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-base"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-catalog"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-api",
  "acloud-apps",
@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-core"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-apps",
  "acloud-base",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-embed"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-search",
@@ -229,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-engine"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-apps",
  "acloud-base",
@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-extract"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-sandbox",
  "hayro-interpret",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-files"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-files",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-mail"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-outbound",
@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-mcp"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-nextcloud"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-apps",
  "acloud-base",
@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-outbound"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "async-trait",
@@ -392,7 +392,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-people"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "async-trait",
@@ -409,7 +409,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-platform"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-apps",
  "acloud-base",
@@ -458,7 +458,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-plugins"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-api",
  "acloud-base",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-render"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-sandbox",
  "flate2",
@@ -503,7 +503,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-rights"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-people",
@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-runtime"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-sandbox",
  "anyhow",
@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-s3"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-files",
@@ -581,7 +581,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-sandbox"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "landlock",
  "rlimit",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-search"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-search",
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-site"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-rights",
  "imagesize",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-sso"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-outbound",
@@ -644,7 +644,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-store"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "blake3",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-tools"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-base",
  "acloud-core",
@@ -10959,7 +10959,7 @@ checksum = "66fee0b777b0f5ac1c69bb06d361268faafa61cd4682ae064a171c16c433e9e4"
 
 [[package]]
 name = "xtask"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "acloud-licences",
  "blake3",
