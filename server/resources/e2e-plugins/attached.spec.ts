@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { enter } from './shell.ts'
+import { enter, painted } from './shell.ts'
 
 const drawing = (colour: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${colour}"/><circle cx="400" cy="250" r="120" fill="white"/></svg>`
 
@@ -96,3 +96,21 @@ test('attached files keep their place while their part arrives', async ({ page }
   await expect(page.getByRole('list', { name: 'Attached files' })).toBeVisible()
   expect(Math.abs((await boxOf(below)).y - before)).toBeLessThanOrEqual(2)
 })
+
+for (const address of ['attached', 'attached?plain'])
+  test(`a picture named elsewhere on the page opens in the same viewer, again after it was closed, on ${address}`, async ({ page }) => {
+    await start(page, address, 1200)
+    const named = page.getByRole('button', { name: 'See the crane' })
+    for (const next of ['Quay in the morning.png', 'Crane.png']) {
+      await named.click()
+      await expect(large(page).getByRole('img', { name: 'Crane.png' })).toBeVisible()
+      await page.keyboard.press('ArrowLeft')
+      await expect(large(page).getByRole('img', { name: 'Quay in the morning.png' })).toBeVisible()
+      if (next === 'Crane.png') await page.keyboard.press('ArrowRight')
+      await expect(large(page).getByRole('img', { name: next })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(large(page)).toHaveCount(0)
+      await expect(page.getByText('Closed', { exact: true })).toBeVisible()
+      await painted(page)
+    }
+  })

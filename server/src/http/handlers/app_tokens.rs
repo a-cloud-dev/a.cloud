@@ -7,8 +7,8 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::{Failure, Result};
-use crate::identity::confirm;
-use crate::services::app_passwords::{targets, view};
+use crate::identity::{confirm, qr};
+use crate::services::app_passwords::{phone_link, targets, view};
 use crate::support::Account;
 use crate::support::language;
 use crate::support::props::lazy_page;
@@ -20,6 +20,8 @@ pub struct NewToken {
     name: String,
     #[validate(max_length(120).message("max_length::max"))]
     app: Option<String>,
+    #[serde(default)]
+    phone: bool,
 }
 
 #[laravel::query]
@@ -38,7 +40,7 @@ pub async fn index(
     Ok(inertia::render(
         "account/Apps",
         lazy_page(
-            &["tokens", "apps", "chosen"],
+            &["tokens", "apps", "chosen", "address"],
             token_data(Cloud::clone(&cloud), account.user.id, wanted.app, language),
         ),
     ))
@@ -57,7 +59,9 @@ async fn token_data(
     let apps = targets(&cloud, &language).await?;
     let chosen = wanted.filter(|wanted| apps.iter().any(|app| app.id == *wanted));
 
-    Ok(json!({ "tokens": tokens, "apps": apps, "chosen": chosen }))
+    let address = laravel::config().app.url.trim_end_matches('/').to_owned();
+
+    Ok(json!({ "tokens": tokens, "apps": apps, "chosen": chosen, "address": address }))
 }
 
 pub async fn store(
@@ -82,9 +86,16 @@ pub async fn store(
         .tokens
         .issue_for(account.user.id, &input.name, app.as_deref())
         .await?;
+    let qr = if input.phone {
+        let link = phone_link(&laravel::config().app.url, &account.user.username, &secret);
+        Some(qr::data_uri(&link).ok_or_else(|| Failure::invalid("name", "qr_code"))?)
+    } else {
+        None
+    };
     let created = CreatedAppToken {
         token: view(&cloud, &token, &language).await?,
         secret,
+        qr,
     };
 
     Ok((StatusCode::CREATED, Json(created)).into_response())

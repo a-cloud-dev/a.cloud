@@ -11,7 +11,6 @@ import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.ts
 import { RemoteList } from './lists.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
-import { sectionButtons } from './planning.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -23,9 +22,10 @@ import { RemoteListItem } from './listItem.tsx'
 import { RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
-import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
+import { AvatarMark, IconMark, MarkView } from './marks.tsx'
 import { HeaderPart } from './header.tsx'
-import { ColumnSection, ListColumnPart } from './listColumn.tsx'
+import { ListColumnPart } from './listColumn.tsx'
+import { RemoteSection } from './section.tsx'
 import { NavItemPart } from './navItem.tsx'
 import { IconButtonPart, NavActionPart, NavSectionPart, PageFrame, TabsPart } from './shell.tsx'
 import { SidePanelPart } from './sidePanel.tsx'
@@ -124,11 +124,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'IconButton':
       return <IconButtonPart session={session} node={node} />
     case 'Section':
-      return (
-        <ColumnSection title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links wrap /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
-          {children}
-        </ColumnSection>
-      )
+      return <RemoteSection session={session} node={node}>{children}</RemoteSection>
     case 'List':
       return (
         <RemoteList session={session} node={node} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />

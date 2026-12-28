@@ -92,7 +92,7 @@ export const enAdminUsers = {
   'admin.invite.email': 'Email address',
   'admin.invite.name': 'Name (optional)',
   'admin.invite.groups': 'Groups',
-  'admin.invite.quota': 'Storage limit in GB (optional)',
+  'admin.invite.quota': 'Storage limit',
   'admin.invite.valid': 'Valid for',
   'admin.invite.days': '{n} days',
   'admin.invite.create': 'Create invitation',

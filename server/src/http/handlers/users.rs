@@ -69,7 +69,7 @@ pub struct NewAccount {
     password: Password,
     #[serde(default)]
     is_admin: bool,
-    #[validate(min_value(0).message("min_value::min"))]
+    #[validate(min_value(1).message("min_value::min"))]
     quota_bytes: Option<i64>,
 }
 
@@ -101,7 +101,7 @@ pub struct AccountChanges {
     is_admin: bool,
     #[serde(default)]
     is_disabled: bool,
-    #[validate(min_value(0).message("min_value::min"))]
+    #[validate(min_value(1).message("min_value::min"))]
     quota_bytes: Option<i64>,
 }
 

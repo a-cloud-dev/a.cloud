@@ -32,6 +32,7 @@ pub struct Release {
     pub id: &'static str,
     pub version: &'static str,
     pub fixture: Fixture,
+    pub needs_cloud: &'static str,
     pub scopes: &'static str,
     pub sections: &'static str,
     pub assets: Vec<(&'static str, Vec<u8>)>,
@@ -42,6 +43,7 @@ pub fn release(id: &'static str, version: &'static str, fixture: Fixture) -> Rel
         id,
         version,
         fixture,
+        needs_cloud: "0.7.0",
         scopes: r#""acloud:platform/config""#,
         sections: "",
         assets: vec![("assets/icon.svg", ICON.to_vec())],
@@ -61,12 +63,13 @@ impl Release {
         let Self {
             id,
             version,
+            needs_cloud,
             scopes,
             ..
         } = self;
         let mut manifest = format!(
             "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\n\
-             entry = \"component.wasm\"\ncategory = \"tools\"\nauthor = \"Unknown Maker\"\n"
+             entry = \"component.wasm\"\ncategory = \"tools\"\nmin_acloud = \"{needs_cloud}\"\nauthor = \"Unknown Maker\"\n"
         );
         for (path, _) in &self.assets {
             if path.ends_with("icon.svg") {
