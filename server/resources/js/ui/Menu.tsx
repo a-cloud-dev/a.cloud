@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
 import { keepMovedFocus, returnFocusInto } from './dom/returnFocus'
 import { useFrameEntered } from './hooks/useFrameEntered'
@@ -201,9 +201,12 @@ type MenuProps = {
   restoreFocus?: boolean
   label?: string
   keepBelow?: number
+  pullChooses?: boolean
 }
 
-export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true, label, keepBelow = 0 }: MenuProps) {
+const refuse = (event: PointerEvent) => event.preventDefault()
+
+export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true, label, keepBelow = 0, pullChooses = true }: MenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const [opening, setOpening] = useState(0)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -236,6 +239,7 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
           side={side}
           sideOffset={4}
           collisionPadding={{ top: keepBelow }}
+          onPointerUpCapture={pullChooses ? undefined : refuse}
           onFocusOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
             if (event.defaultPrevented) return

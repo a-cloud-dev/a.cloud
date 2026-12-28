@@ -51,6 +51,24 @@ test('dragging from a mark moves nothing, and dragging from the title moves the 
   await expect(titles(page)).toHaveText(['Paint the pier', 'Count the ropes', 'Repair the crane'])
 })
 
+test('a pull from a mark over its own menu chooses nothing, a press on an entry does', async ({ page }) => {
+  await open(page, 1200)
+  const mark = row(page, 'Repair the crane').getByRole('button', { name: 'Status: Open, change' })
+  const box = await mark.boundingBox()
+  if (!box) throw new Error('no mark')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  const entry = page.getByRole('menuitemcheckbox', { name: 'Done' })
+  const over = await entry.boundingBox({ timeout: 2000 }).catch(() => null)
+  await page.mouse.move(over ? over.x + over.width / 2 : box.x, over ? over.y + over.height / 2 : box.y + 120, { steps: 12 })
+  await page.mouse.up()
+  await expect(page.getByText('Nothing yet')).toBeVisible()
+  await expect(mark).toBeVisible()
+  if (!(await entry.isVisible())) await mark.click()
+  await entry.click()
+  await expect(row(page, 'Repair the crane').getByRole('button', { name: 'Status: Done, change' })).toBeVisible()
+})
+
 test('a finger has 44 pixels for a mark and the row stays as high', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 740 }, hasTouch: true })
   await open(page, 375)

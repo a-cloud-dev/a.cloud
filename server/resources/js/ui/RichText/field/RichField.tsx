@@ -74,7 +74,7 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
   const t = useT()
   const triggers = useCreated(() => new TriggerStore())
   const engine = useWriting(value, { readOnly: false, label, lang, triggers, ...drawnBy(drawn) })
-  useEffect(() => engine.focus(), [engine])
+  useEffect(() => engine.begin(), [engine])
   const [busy, setBusy] = useState(false)
   const save = async () => {
     const doc = engine.model().doc

@@ -236,6 +236,7 @@
     const byKey = (at) => at instanceof Element || at instanceof KeyboardEvent || (at instanceof MouseEvent && (at.type === 'contextmenu' ? at.button !== 2 : at.detail === 0 && !at.pointerType))
 
     paint(init.theme)
+    addEventListener('pointerdown', (event) => event.isTrusted && !document.hasFocus() && focus(), true)
     addEventListener('keydown', (event) => {
       if (event.defaultPrevented || event.repeat) return
       if (init.coreKeys.includes(event.key) && !event.metaKey && !event.ctrlKey && !isWriting(event)) return tellShell({ t: 'coreKey', key: event.key })

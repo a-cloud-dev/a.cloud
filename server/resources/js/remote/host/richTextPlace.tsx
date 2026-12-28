@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { cn } from '@/ui/shadcn/utils'
@@ -22,6 +23,15 @@ function Empty({ placeholder }: { placeholder: string | undefined }) {
   return <div className="min-h-16 rounded-md border border-input bg-background px-3 py-2 text-base text-subtle">{placeholder ?? t('plugin.rich.placeholder')}</div>
 }
 
+function Short({ label, placeholder, text }: { label: string; placeholder: string | undefined; text: ReactNode }) {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-1 text-[14px]">
+      {placeholder ? null : <span className="text-xs font-medium text-muted-foreground">{label}</span>}
+      <div className="min-h-control rounded-md border border-input bg-background py-1.5 pr-11 pl-3">{text}</div>
+    </div>
+  )
+}
+
 function Bar({ below }: { below: boolean }) {
   return (
     <div className={cn('border-border py-1', below ? 'mt-3 border-t' : 'mb-3 border-b')}>
@@ -36,10 +46,12 @@ export function RichTextPlace({ node: { props, events } }: PartProps<'RichText'>
   const below = props.tools === 'below'
   const saves = !writes && !props.readOnly && !props.session && events.includes('save')
   const text = lines.map((line, at) => <Line key={at} node={line} looks={saves ? SAVED : WRITTEN} />)
+  if (writes && props.variant === 'field' && props.tools === 'marked') return <Short label={props.label} placeholder={props.placeholder} text={lines.length > 0 ? text : <p className="m-0 leading-[1.45] text-subtle">{props.placeholder ?? '\u00a0'}</p>} />
   if (saves && !lines.some((line) => textOf(line).trim())) return <Empty placeholder={props.placeholder} />
   if (saves) return <div aria-busy="true" className="-mx-3 px-3 py-1 text-[14px] whitespace-pre-wrap">{text}</div>
   return (
     <div aria-busy="true" className="text-[14px] whitespace-pre-wrap">
+      {props.readOnly && props.contents && lines.filter((line) => line.type === 'heading').length > 2 ? <div className="mb-4 h-dense md:hidden" /> : null}
       {writes && !below ? <Bar below={false} /> : null}
       <div className={cn(writes && 'min-h-24')}>{text}</div>
       {writes && below ? <Bar below /> : null}

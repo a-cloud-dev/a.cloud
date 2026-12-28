@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/dom/documentLanguage'
 import { useCreated } from '@/ui/hooks/useCreated'
-import { RichField, RichInput, RichText, type PersonHit, type RichTextImage, type Source } from '@/ui/RichText'
+import { ReadingText, RichField, RichInput, RichText, type PersonHit, type RichTextImage, type Source } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
 import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
@@ -95,7 +95,8 @@ function LiveText({ session, node }: Props) {
       </Suspense>
     )
   }
-  return <RichText {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
+  const Text = props.readOnly && props.contents ? ReadingText : RichText
+  return <Text {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
 }
 
 function useSource(session: Session, id: number, events: readonly string[]): Source | undefined {
@@ -154,7 +155,7 @@ function FieldText({ session, node }: Props) {
     change(next)
   }
   if (value !== null && !validateDocument(value).ok) return <Unknown />
-  return <RichInput {...room} key={held.round} source={source} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
+  return <RichInput {...room} quiet={props.tools === 'marked'} key={held.round} source={source} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
 }
 
 export default function RemoteRichText(props: Props) {

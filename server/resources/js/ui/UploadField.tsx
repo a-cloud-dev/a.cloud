@@ -60,8 +60,8 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
       </>
     )
   return (
-    <div role="group" aria-labelledby={labelId} className="flex w-full flex-col items-start gap-2">
-      <span id={labelId} className="text-sm font-medium">{label}</span>
+    <div role="group" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : choose} className="flex w-full flex-col items-start gap-2">
+      {label ? <span id={labelId} className="text-sm font-medium">{label}</span> : null}
       {picker}
       <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={open}>
         {choose}

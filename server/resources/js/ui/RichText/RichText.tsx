@@ -53,7 +53,7 @@ export function SessionText({ session, shared = false, value, onChange, readOnly
     session.listen({ passage: (id) => onPassage?.(id), change: (next) => (readOnly ? onCheck : onChange)?.(next), refuse: (reason) => notifyError(tNow(`rt.${reason}`)) })
   }, [session, onChange, onCheck, onPassage, readOnly])
   useEffect(() => {
-    if (autoFocus) session.rich?.engine.focus()
+    if (autoFocus) session.rich?.engine.begin()
   }, [session, autoFocus])
   if (problem !== null || session.rich === null) {
     return (

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { LINES_TOUCH } from './lineField'
 import { cn } from './shadcn/utils'
 
@@ -42,17 +42,21 @@ export function Stack({ children, gap = 2, columns, aside }: StackProps) {
 
 const FIELDS_SHARE = '[&>[data-slot=people-field]]:flex-1 [&>[data-slot=field]]:min-w-0 [&>[data-slot=field]]:flex-1 [&>[data-slot=field]:has([data-date])]:grow-[1.5] [&>:has(>[data-slot=field])]:min-w-0 [&>:has(>[data-slot=field])]:flex-1 has-[>[data-slot=field]]:[&>button]:self-end has-[>*>[data-slot=field]]:[&>button]:self-end'
 
+const BUTTONS_ON_THE_LINE = 'has-[>[data-line]]:[&>button]:mt-1 has-[>[data-line]]:[&>button]:self-start!'
+
 const FIELDS_ON_TOP = 'has-[>[data-slot=people-field]]:items-start has-[>[data-slot=field]]:items-start has-[>*>[data-slot=field]]:items-start'
 
 const CROSS = { start: 'items-start', center: 'items-center', end: 'items-end' }
 
 const ALIGN = { start: 'justify-start', end: 'justify-end', between: 'justify-between' }
 
-type RowProps = { children: ReactNode; gap?: Gap; align?: keyof typeof ALIGN; cross?: keyof typeof CROSS; wrap?: boolean }
+const STAYS = 'sticky top-0 z-10 w-full border-b border-border bg-background py-1 in-data-[slot=dialog-content]:bg-popover [&>button]:shrink-0'
 
-export function Row({ children, gap = 2, align = 'start', cross, wrap = false }: RowProps) {
+type RowProps = { children: ReactNode; gap?: Gap; align?: keyof typeof ALIGN; cross?: keyof typeof CROSS; wrap?: boolean; stays?: boolean; ref?: Ref<HTMLDivElement> }
+
+export function Row({ children, gap = 2, align = 'start', cross, wrap = false, stays = false, ref }: RowProps) {
   return (
-    <div data-slot="row" className={cn('flex min-w-0', cross ? CROSS[cross] : cn('items-center', FIELDS_ON_TOP), FIELDS_SHARE, align === 'end' ? undefined : LINE_EDGE, align !== 'start' && 'w-full', ALIGN[align], GAP[gap], wrap && 'flex-wrap')}>
+    <div ref={ref} data-slot="row" className={cn('flex min-w-0', cross ? CROSS[cross] : cn('items-center', FIELDS_ON_TOP), FIELDS_SHARE, BUTTONS_ON_THE_LINE, align === 'end' ? undefined : LINE_EDGE, align !== 'start' && 'w-full', ALIGN[align], GAP[gap], wrap && 'flex-wrap', stays && STAYS)}>
       {children}
     </div>
   )
