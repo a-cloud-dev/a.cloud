@@ -125,7 +125,7 @@ jobs:
           overwrite: true
 
   rust:
-    needs: rust-build
+    needs: [rust-build, web]
     runs-on: ${{ vars.SANDBOX_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 40
     strategy:
@@ -147,6 +147,13 @@ jobs:
           name: rust-build
           path: ${{ runner.temp }}
       - run: .github/scripts/unpack-build.sh "$RUNNER_TEMP/rust-build.tar.zst"
+      - &fetch-web
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: ${{ runner.temp }}
+      - &unpack-web
+        run: tar --zstd --extract --file "$RUNNER_TEMP/web.tar.zst"
       - &run-shard
         name: Run this part
         run: target/debug/xtask ci --only "$STEPS" --shard "$SHARD"
@@ -243,13 +250,8 @@ jobs:
           name: server-build
           path: ${{ runner.temp }}
       - run: .github/scripts/unpack-build.sh "$RUNNER_TEMP/server-build.tar.zst"
-      - &fetch-web
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: web
-          path: ${{ runner.temp }}
-      - &unpack-web
-        run: tar --zstd --extract --file "$RUNNER_TEMP/web.tar.zst"
+      - *fetch-web
+      - *unpack-web
       - *install
       - &browser
         name: Install the browser
