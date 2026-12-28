@@ -9,7 +9,8 @@
 
 - a.cloud main c504f2b36, SDK main 4a1f4f6: kit **0.139.0, level 135**. Your numbers stand. Merge both mains first.
 - One mend while reading: in `FoundOptions` Enter that ends a composed sign (Japanese, Chinese) chose an entry. It returns at `isComposing` now, as our other fields do. Keep that in every new field with keys.
-- Order 59 below is next. Then order 60, kit wishes from the apps, each as its own part, numbers from 0.140.0, level 136: (a) a `ListItem` whose title and marks may wrap to a second line; (b) `Select` in a `Row` as wide as its words; (c) in `TimeField` the open list no longer covers the button below while somebody types, as you saw yourself; (d) a WebKit project for the main suite, without the two tests you named, each with its reason.
+- Order 59 below is next. Then order 60, kit wishes from the apps, each as its own part, numbers from 0.140.0, level 136: (a) a `ListItem` whose title and marks may wrap to a second line; (b) `Select` in a `Row` as wide as its words; (c) in `TimeField` the open list no longer covers the button below while somebody types, as you saw yourself; (d) a WebKit project for the main suite, without the two tests you named, each with its reason; (e) after a page of a `List` or `Table` is turned, the view stands at its first row, on a phone it stayed at the lower end (seen in Projects).
+- **When you raise the level:** run `cargo test -p acloud-cli --test pinned_acloud` too. It was red after 135: apps built with the new kit said that a.cloud 0.8.0 is enough. I name 0.8.2 in both repositories now. Write in the status of each part that this test ran.
 
 ## Order 59, 28 December: in WebKit the cursor sometimes does not land in the text
 
