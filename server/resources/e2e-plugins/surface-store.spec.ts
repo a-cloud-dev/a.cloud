@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { enter } from './shell.ts'
-import { act, clear, get, heldIn, keys, openVault, put, steer, vaultOf } from './vault.ts'
+import { act, clear, EMPTY, get, heldIn, keys, openVault, put, steer, vaultOf } from './vault.ts'
 
 test.beforeEach(async ({ page }) => enter(page))
 
@@ -199,4 +199,21 @@ test('a page without a store asks the server nothing and loads no part of it', a
   await openVault(page)
   expect(asked.filter((url) => url.includes('device-stores'))).toEqual([])
   expect((await steer(page, '')).asked).toBe(0)
+})
+
+test('a browser that refuses the key keeps no data and leaves no cookie', async ({ page }) => {
+  await page.addInitScript(() => {
+    const add = IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (this.name === 'stores' && value.key instanceof CryptoKey) {
+        sessionStorage.setItem('refused-key', 'yes')
+        throw new DOMException('Cannot store the key', 'DataCloneError')
+      }
+      return add.call(this, value, key)
+    }
+  })
+  expect(await put(await openVault(page), { secret: [1] })).toEqual({ code: 'unavailable' })
+  expect(await page.evaluate(() => sessionStorage.getItem('refused-key'))).toBe('yes')
+  expect(await heldIn(page)).toEqual(EMPTY)
+  expect((await page.context().cookies()).filter(({ name }) => name.startsWith('acloud_kept_'))).toEqual([])
 })
