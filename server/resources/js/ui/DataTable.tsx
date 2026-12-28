@@ -2,9 +2,8 @@ import { useRef, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { ActionCell, ActionHead } from './ActionCell'
-import { IconButton } from './Button'
+import { Paging, type Pages } from './Paging'
 import { fittingColumns, leastWidth, smallWidth } from './fittingColumns'
 import { useElementSize } from './hooks/useElementSize'
 import { useIsNarrowTable } from './hooks/useMediaQuery'
@@ -28,7 +27,6 @@ export type DataColumn<R> = {
 
 type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; nameOf: (row: R) => string }
 type Choose = (id: string, checked: boolean, ranged: boolean) => void
-type Paging = { range: string; previous?: () => void; next?: () => void }
 
 type Props<R extends { id: string }> = {
   label: string
@@ -41,7 +39,7 @@ type Props<R extends { id: string }> = {
   actions?: (row: R, narrow: boolean) => ReactNode
   narrowActions?: number
   selection?: Selection<R>
-  paging?: Paging
+  paging?: Pages
   entry?: ReactNode
 }
 
@@ -129,17 +127,6 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
   )
 }
 
-function Pages({ range, previous, next }: Paging) {
-  const t = useT()
-  return (
-    <div data-slot="table-paging" className="flex h-row shrink-0 items-center justify-end gap-1 border-t border-border px-2 text-xs text-muted-foreground tabular-nums group-data-round-action/shell:pr-18">
-      <span className="mr-2">{range}</span>
-      <IconButton small icon={ChevronLeftIcon} label={t('plugin.table.previous')} disabled={!previous} onClick={() => previous?.()} />
-      <IconButton small icon={ChevronRightIcon} label={t('plugin.table.next')} disabled={!next} onClick={() => next?.()} />
-    </div>
-  )
-}
-
 const Gap = ({ height, span }: { height: number; span: number }) =>
   height > 0 ? (
     <tr aria-hidden>
@@ -190,7 +177,7 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
         </table>
       </div>
       {entry ? <div className="border-t border-border px-3">{entry}</div> : null}
-      {paging ? <Pages {...paging} /> : null}
+      {paging ? <Paging {...paging} ruled /> : null}
     </div>
   )
 }

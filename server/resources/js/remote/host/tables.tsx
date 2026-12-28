@@ -12,6 +12,7 @@ import { ActionButton, rowActions } from './actions.tsx'
 import { useDraft } from './draft.ts'
 import { chosenWords, ChosenCellView, isChosen, type Choices } from './chosenCell.tsx'
 import { MarkView, Marks, spokenIn } from './marks.tsx'
+import { pagesOf } from './pages.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { TypedCell } from './typedCell.tsx'
@@ -113,17 +114,6 @@ function rowButtons({ session, node: { id, props, events } }: Props, t: ReturnTy
   return actions.map((action) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => press(action.id)} />)
 }
 
-function pagingFor({ session, node }: Props, t: ReturnType<typeof useT>) {
-  const { page } = node.props
-  if (!page) return undefined
-  const on = sends(session, node)
-  return {
-    range: t('plugin.table.range', { from: page.from, to: page.to, total: page.total }),
-    previous: page.from > 1 ? on('page', () => 'previous') : undefined,
-    next: page.to < page.total ? on('page', () => 'next') : undefined,
-  }
-}
-
 export function RemoteTable({ session, node }: Props) {
   const { id, props, events } = node
   const on = sends(session, node)
@@ -160,7 +150,7 @@ export function RemoteTable({ session, node }: Props) {
           ? { selected, onChange: select, nameOf: (line) => nameOf(line, props.columns) }
           : undefined
       }
-      paging={pagingFor({ session, node }, t)}
+      paging={pagesOf(session, node, t)}
       entry={entry}
     />
   )

@@ -19,6 +19,7 @@ import type { AppBlock } from './plugins/appBlocks'
 export type RichTextProps = Room & {
   value: DocNode | null
   onChange?: (value: DocNode | null) => void
+  label?: string
   readOnly?: boolean
   autoFocus?: boolean
   onCheck?: (value: DocNode | null) => void
@@ -39,13 +40,14 @@ const NO_BLOCKS: readonly AppBlock[] = []
 
 type Props = RichTextProps & { session: RichTextSession; shared?: boolean }
 
-export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS, fills, tools }: Props) {
+export function SessionText({ session, shared = false, label, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS, fills, tools }: Props) {
   const t = useT()
   const problem = useSyncExternalStore(session.watch, session.found, session.found)
   useEffect(() => {
     if (!shared) session.receive(value)
   }, [session, shared, value])
   useEffect(() => session.rich?.engine.setReadOnly(readOnly), [session, readOnly])
+  useEffect(() => session.rich?.engine.setLabel(label ?? t('rt.editor')), [session, label, t])
   useEffect(() => session.show(images), [session, images])
   useEffect(() => session.offer(blocks), [session, blocks])
   useEffect(() => session.rich?.setAnchors(passages), [session, passages])

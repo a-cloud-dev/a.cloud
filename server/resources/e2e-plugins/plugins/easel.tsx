@@ -7,6 +7,9 @@ import { Begin } from './begin.tsx'
 import { Outside } from './outside.tsx'
 import { Outbox } from './outbox.tsx'
 import { Comments, Crew, Folds, Harbour, LongLetter } from './reading.tsx'
+import { Grows } from './grows.tsx'
+import { Leafed } from './leafed.tsx'
+import { Labels } from './labels.tsx'
 import { Remarks } from './remarks.tsx'
 import { Report } from './report.tsx'
 import { Epics } from './epics.tsx'
@@ -21,6 +24,7 @@ import { Backlog } from './backlog.tsx'
 import { Comment } from './comment.tsx'
 import { Tasks } from './tasks.tsx'
 import { Lines, Undone } from './undone.tsx'
+import { When } from './when.tsx'
 import { Letters, Write } from './writing.tsx'
 
 type Props = { surface: string; sink: string; core: string }
@@ -242,4 +246,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })
+definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Grows, Leafed, Labels, When, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })

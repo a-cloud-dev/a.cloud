@@ -35,17 +35,20 @@ async function seedBigFolder(page: Page): Promise<string> {
 
 async function scrollTo(page: Page, name: string): Promise<void> {
   await page.mouse.move(700, 500)
-  await expect
-    .poll(
-      async () => {
-        if (await page.evaluate((wanted) => [...document.querySelectorAll('[role=row]')].some((one) => one.textContent.includes(wanted)), name)) return true
-        await page.mouse.wheel(0, 500)
-        return false
-      },
-      { timeout: 90_000, intervals: [30] },
-    )
-    .toBe(true)
-  await expect(row(page, name)).toBeVisible()
+  const way = () =>
+    page.evaluate((wanted) => {
+      const rows = [...document.querySelectorAll('[role=row]')].map((one) => one.textContent)
+      if (rows.some((one) => one.includes(wanted))) return 0
+      const drawn = rows.flatMap((one) => /f\d{5}\.txt/.exec(one)?.[0] ?? [])
+      return (drawn.at(-1) ?? '') > wanted ? -1 : 1
+    }, name)
+  await expect(async () => {
+    const step = await way()
+    await page.mouse.wheel(0, step * 500)
+    expect(step).toBe(0)
+    await row(page, name).scrollIntoViewIfNeeded({ timeout: 1_000 })
+    await expect(row(page, name)).toBeInViewport({ timeout: 1_000 })
+  }).toPass({ timeout: 90_000, intervals: [30] })
 }
 
 test.beforeAll(async ({ browser, cloud }) => {
@@ -151,7 +154,6 @@ test('only the rows in view are drawn, and keyboard, select all and going back r
 
   await page.keyboard.press('Home')
   await scrollTo(page, 'f00300.txt')
-  await row(page, 'f00300.txt').scrollIntoViewIfNeeded()
   await expect(row(page, 'f00300.txt')).toBeInViewport()
   await page.getByRole('link', { name: 'Starred' }).click()
   await expect(page).toHaveURL(/starred/)

@@ -9,7 +9,7 @@ const start = async (page: Page, address = 'report') => {
   await page.setViewportSize({ width: 1200, height: 740 })
   await enter(page)
   await page.goto(`/apps/easel/${address}`)
-  await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toBeVisible()
 }
 
 const paste = (page: Page, what: Pasted = {}) =>
@@ -35,10 +35,10 @@ test('a picture from the clipboard goes to the one part it belongs to', async ({
   await page.getByRole('textbox', { name: 'Search the faults' }).focus()
   await paste(page, { name: 'second.png' })
   await expect(told(page)).toHaveText('Told: area image.png | area second.png')
-  await page.getByRole('textbox', { name: 'Text', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Notes', exact: true }).click()
   await paste(page, { name: 'third.png' })
   await expect(told(page)).toHaveText('Told: area image.png | area second.png | text third.png')
-  await expect(page.getByRole('textbox', { name: 'Text', exact: true }).locator('img:not([class^=ProseMirror])')).toHaveCount(1)
+  await expect(page.getByRole('textbox', { name: 'Notes', exact: true }).locator('img:not([class^=ProseMirror])')).toHaveCount(1)
 })
 
 test('in a dialog a pasted picture goes to the field there', async ({ page }) => {

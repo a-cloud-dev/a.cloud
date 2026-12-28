@@ -2195,6 +2195,66 @@ route = "/apps/{plugin}"
 control = "Back"
 
 [[feature]]
+id = "plugins.list-pages"
+area = "plugins"
+title = "A long list of an app is shown in pages, turned below it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/leafed.spec.ts::the pages of a list are turned below it, on ${width} pixels",
+  "server/resources/e2e-plugins/leafed.spec.ts::rows chosen on one page stay chosen on the next",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Next page"
+
+[[feature]]
+id = "plugins.surface-content"
+area = "plugins"
+title = "What an app draws itself is as high as its content, up to a limit"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/grows.spec.ts::a surface is as high as what it draws, on ${width} pixels",
+  "server/resources/e2e-plugins/grows.spec.ts::it is never higher than it may be and scrolls inside then",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Berths"
+
+[[feature]]
+id = "plugins.moment"
+area = "plugins"
+title = "An app asks when something shall happen: named moments, or a day and a time"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/when.spec.ts::a named moment is one press, any other has a day and a time, on ${width} pixels",
+  "server/resources/e2e-plugins/when.spec.ts::a moment that has passed cannot be chosen",
+  "server/resources/e2e-plugins/when.spec.ts::a page opens it from a key, as a dialog with the same moments",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Send later"
+
+[[feature]]
+id = "plugins.new-choice"
+area = "plugins"
+title = "A field with several choices finds one by its name and makes a new one"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/labels.spec.ts::a label is found or made without leaving the field, on ${width} pixels",
+  "server/resources/e2e-plugins/labels.spec.ts::a name that is there already is not offered as a new one, however it is written",
+  "server/resources/e2e-plugins/labels.spec.ts::choices without new ones open as before",
+  "server/resources/e2e-plugins/labels.spec.ts::the arrows keep the marked entry of a long list in sight",
+  "server/resources/e2e-plugins/labels.spec.ts::Enter that ends a composed sign neither chooses nor makes a label",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Labels"
+
+[[feature]]
 id = "plugins.comments"
 area = "plugins"
 title = "An app shows comments with author, time, marks, a quote, actions and answers"

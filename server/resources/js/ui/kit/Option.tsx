@@ -2,17 +2,17 @@ import type { ReactNode } from 'react'
 import { CheckIcon } from 'lucide-react'
 import { cn } from '../shadcn/utils'
 
-type Props = { id?: string; selected: boolean; active?: boolean; checkable?: boolean; onPick: () => void; onHover?: () => void; children: ReactNode }
+type Props = { id?: string; selected: boolean; active?: boolean; checkable?: boolean; reached?: boolean; onPick: () => void; onHover?: () => void; children: ReactNode }
 
-export function Option({ id, selected, active = false, checkable = false, onPick, onHover, children }: Props) {
+export function Option({ id, selected, active = false, checkable = false, reached = checkable, onPick, onHover, children }: Props) {
   return (
     <div
       id={id}
       data-slot="option"
       role="option"
       aria-selected={selected}
-      tabIndex={checkable ? 0 : -1}
-      onMouseDown={(event) => (checkable ? undefined : event.preventDefault())}
+      tabIndex={reached ? 0 : -1}
+      onMouseDown={(event) => (reached ? undefined : event.preventDefault())}
       onMouseEnter={onHover}
       onClick={onPick}
       onKeyDown={(event) => {
