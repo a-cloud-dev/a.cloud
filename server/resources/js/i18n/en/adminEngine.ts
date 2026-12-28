@@ -117,6 +117,7 @@ export const enAdminEngine = {
   'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
   'admin.engine.cap.platformAssistantTools': 'Offer tools to assistants',
   'admin.engine.cap.surface': 'Draw its own view, which a browser cannot fully keep from contacting other servers',
+  'admin.engine.cap.deviceStore': 'Keep data on the devices of people, encrypted and only until they sign out there',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
   'admin.engine.unsupported': 'Not supported',
   'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',

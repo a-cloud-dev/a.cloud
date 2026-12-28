@@ -40,6 +40,7 @@ const storeOf = (ask) => {
       const pairs = put instanceof Map ? [...put] : Object.entries(put)
       return void (await inTurn('change', { put: pairs.map(pairOf), delete: listOf(gone) }))
     },
+    beforeSignOut: async (sentence) => void (await inTurn('beforeSignOut', sentence)),
     clear: async () => void (await inTurn('clear', null)),
     lock: async (name, work) => {
       const held = await act('lock', name)

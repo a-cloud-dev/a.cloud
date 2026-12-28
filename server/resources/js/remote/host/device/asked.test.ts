@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { DEVICE_MESSAGE_BYTES, DEVICE_NAME_CHARS, DEVICE_STORE_BYTES, DEVICE_STORE_VALUES, DEVICE_VALUE_BYTES } from '../../limits.ts'
-import { askedChange, askedName, askedNames, askedPrefix } from './asked.ts'
+import { DEVICE_MESSAGE_BYTES, DEVICE_NAME_CHARS, DEVICE_SENTENCE_CHARS, DEVICE_STORE_BYTES, DEVICE_STORE_VALUES, DEVICE_VALUE_BYTES } from '../../limits.ts'
+import { askedChange, askedName, askedNames, askedPrefix, askedSentence } from './asked.ts'
 import { usageAfter } from './contents.ts'
 import { StoreRefused } from './refused.ts'
 
@@ -46,4 +46,9 @@ test('a store that is full takes nothing more but still lets go', () => {
   expect(codeOf(() => usageAfter({ bytes: 0, count: DEVICE_STORE_VALUES }, [], [['a', bytes(1)]]))).toBe('full')
   expect(usageAfter(full, [100], [['a', bytes(99)]])).toEqual(full)
   expect(usageAfter({ bytes: DEVICE_STORE_BYTES + 5, count: 3 }, [10], [])).toEqual({ bytes: DEVICE_STORE_BYTES - 5, count: 2 })
+})
+
+test('a sentence before the sign-out is one line of plain text or nothing', () => {
+  for (const sentence of [null, 'Ohne Schlüssel gehen alte Nachrichten verloren.', '<b>bold</b>', 'a'.repeat(DEVICE_SENTENCE_CHARS)]) expect(askedSentence(sentence)).toBe(sentence)
+  for (const sentence of ['', '  ', 'a'.repeat(DEVICE_SENTENCE_CHARS + 1), 'one\ntwo', 'a\u2028b', 'a\u202eb', 'a\u2067b', '\ud800', 7, undefined]) expect(codeOf(() => askedSentence(sentence))).toBe('invalid')
 })

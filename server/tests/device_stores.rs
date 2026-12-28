@@ -1,6 +1,5 @@
 #![expect(clippy::expect_used)]
 use crate::support;
-use acloud_core::Cloud;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -29,8 +28,12 @@ fn mark_in(answer: &Value) -> String {
         .to_owned()
 }
 
+async fn ends_with(app: &Application, by: &TestResponse, marks: &[&str]) -> Value {
+    asked(app, by, marks).await["ended"].clone()
+}
+
 #[laravel::test(app = support::app)]
-async fn a_guest_learns_only_whether_the_marks_they_hold_still_stand(app: Application) {
+async fn a_guest_learns_only_which_of_the_marks_they_hold_were_ended(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let login = signed_in(&app).await;
     let own = asked(&app, &login, &[]).await;
@@ -40,48 +43,53 @@ async fn a_guest_learns_only_whether_the_marks_they_hold_still_stand(app: Applic
 
     let guest = app.get("/login").await;
     let foreign = "f".repeat(64);
-    let seen = asked(&app, &guest, &[&mark, &foreign, "no mark"]).await;
-
+    let marks = [mark.as_str(), &foreign, "no mark"];
+    let seen = asked(&app, &guest, &marks).await;
     assert_eq!(seen["signIn"], Value::Null);
-    assert_eq!(seen["standing"], json!([mark]));
+    assert_eq!(seen["ended"], json!([]));
     assert_eq!(seen["apps"], json!({}));
+
+    app.post("/logout").with_cookies_from(&login).await;
+    assert_eq!(ends_with(&app, &guest, &marks).await, json!([mark]));
 }
 
 #[laravel::test(app = support::app)]
-async fn a_sign_in_that_was_ended_stands_no_longer(app: Application) {
-    let alice = support::member(&app, "alice", false).await;
-    let login = signed_in(&app).await;
-    let mark = mark_in(&asked(&app, &login, &[]).await);
-    let cloud = app.resolve::<Cloud>().await;
-    let ended = cloud.identity.sessions.end_others(alice.user.id, None);
-    ended.await.expect("ended");
-
-    let seen = asked(&app, &login, &[&mark]).await;
-
-    assert_eq!(seen["signIn"], Value::Null);
-    assert_eq!(seen["standing"], json!([]));
-}
-
-#[laravel::test(app = support::app)]
-async fn a_new_password_ends_other_sign_ins_and_not_the_one_that_chose_it(app: Application) {
+async fn ending_the_others_on_the_account_page_says_so_for_them_alone(app: Application) {
     support::member(&app, "alice", false).await;
     let login = signed_in(&app).await;
     let elsewhere = signed_in(&app).await;
     let mark = mark_in(&asked(&app, &login, &[]).await);
     let other = mark_in(&asked(&app, &elsewhere, &[]).await);
-    assert_ne!(mark, other);
+
+    app.delete("/account/sessions")
+        .with_cookies_from(&login)
+        .await;
+
+    let seen = asked(&app, &elsewhere, &[&mark, &other]).await;
+    assert_eq!(seen["signIn"], Value::Null);
+    assert_eq!(seen["ended"], json!([other]));
+}
+
+#[laravel::test(app = support::app)]
+async fn a_new_password_ends_no_store_here_or_elsewhere(app: Application) {
+    support::member(&app, "alice", false).await;
+    let login = signed_in(&app).await;
+    let elsewhere = signed_in(&app).await;
+    let mark = mark_in(&asked(&app, &login, &[]).await);
+    let other = mark_in(&asked(&app, &elsewhere, &[]).await);
 
     let changed = app
         .put("/account/password")
         .with_cookies_from(&login)
         .json(json!({"currentPassword": support::PASSWORD, "newPassword": "another long password"}))
         .await;
-    let seen = asked(&app, &changed, &[&mark, &other]).await;
 
-    assert_eq!(seen["standing"], json!([mark]));
+    let seen = asked(&app, &changed, &[&mark, &other]).await;
     assert_ne!(mark_in(&seen), mark);
-    let guest = app.get("/login").await;
-    assert_eq!(asked(&app, &guest, &[&mark]).await["standing"], json!([]));
+    assert_eq!(seen["ended"], json!([]));
+    let there = asked(&app, &elsewhere, &[&other]).await;
+    assert_eq!(there["signIn"], Value::Null);
+    assert_eq!(there["ended"], json!([]));
 }
 
 #[laravel::test(app = support::app)]

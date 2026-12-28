@@ -2,6 +2,7 @@ use crate::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
 use crate::ports::PORT_CAPABILITIES;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
+pub const DEVICE_STORE_CAPABILITY: &str = "acloud:device-store";
 
 pub(crate) struct Capability {
     pub(crate) name: &'static str,
@@ -21,7 +22,7 @@ const fn declared(
     }
 }
 
-pub(crate) const CAPABILITIES: [Capability; 29] = [
+pub(crate) const CAPABILITIES: [Capability; 30] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -333,6 +334,17 @@ pub(crate) const CAPABILITIES: [Capability; 29] = [
         (
             "Eine eigene Ansicht zeichnen",
             "Sie zeigt und ändert, was du darin öffnest. Ein Browser kann nicht vollständig verhindern, dass so eine Ansicht andere Server kontaktiert",
+        ),
+    ),
+    declared(
+        DEVICE_STORE_CAPABILITY,
+        (
+            "Keep data on the devices of people",
+            "Encrypted in the browser, apart for each person, until they sign out there",
+        ),
+        (
+            "Daten auf den Geräten der Leute behalten",
+            "Verschlüsselt im Browser, für jede Person getrennt, bis sie sich dort abmeldet",
         ),
     ),
 ];

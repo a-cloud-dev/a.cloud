@@ -1,6 +1,6 @@
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
-use acloud_core::identity::{NewLoginSession, SsoClaims, SsoSession, Step, mark_of};
+use acloud_core::identity::{NewLoginSession, SsoClaims, SsoSession, Step};
 use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -11,8 +11,6 @@ use crate::support::Account;
 
 const ASKED_FOR: &str = "url.intended";
 pub const DEVICE_KEY: &str = "device";
-const BEFORE_KEY: &str = "devices_before";
-const MOST_BEFORE: usize = 20;
 pub const ERROR_KEY: &str = "sso_error";
 
 pub struct Arrival {
@@ -85,7 +83,7 @@ pub async fn renew(
 ) -> laravel::Result<()> {
     let renewed = cloud.users.credentials(user_id).await?;
     auth.login(&Account::from(renewed)).await?;
-    bind_anew(session, cloud, arrival, user_id, "session").await?;
+    bind(session, cloud, arrival, user_id, "session", None).await?;
     super::confirm::mark(session);
 
     Ok(())
@@ -181,32 +179,6 @@ pub async fn bind(
         .await?;
     session.put(DEVICE_KEY, token);
     Ok(())
-}
-
-pub async fn bind_anew(
-    session: &Session,
-    cloud: &Cloud,
-    arrival: &Arrival,
-    user_id: i64,
-    method: &str,
-) -> laravel::Result<()> {
-    let mut before = signs_in_before(session, user_id);
-    before.extend(
-        session
-            .get::<String>(DEVICE_KEY)
-            .map(|token| mark_of(&token)),
-    );
-    let from = before.len().saturating_sub(MOST_BEFORE);
-    session.put(BEFORE_KEY, (user_id, &before[from..]));
-    bind(session, cloud, arrival, user_id, method, None).await
-}
-
-pub fn signs_in_before(session: &Session, user_id: i64) -> Vec<String> {
-    session
-        .get::<(i64, Vec<String>)>(BEFORE_KEY)
-        .filter(|(owner, _)| *owner == user_id)
-        .map(|(_, before)| before)
-        .unwrap_or_default()
 }
 
 pub async fn bind_remembered(

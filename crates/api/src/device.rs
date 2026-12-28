@@ -17,6 +17,7 @@ pub struct DeviceStoresRequest {
 pub enum DeviceStoreReach {
     Open,
     Off,
+    Denied,
     Gone,
 }
 
@@ -35,17 +36,13 @@ pub struct DeviceSignIn {
     #[ts(type = "number")]
     pub person: i64,
     pub mark: String,
-    #[ts(type = "number")]
-    pub kept_until: i64,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "api.ts")]
 pub struct DeviceStoresView {
-    #[ts(type = "number")]
-    pub now: i64,
     pub sign_in: Option<DeviceSignIn>,
-    pub standing: Vec<String>,
+    pub ended: Vec<String>,
     pub apps: BTreeMap<String, DeviceStoreApp>,
 }

@@ -6,7 +6,7 @@ test.use({ world: 'device-stores' })
 
 const PARTS = ['stores', 'bound', 'usage', 'values', 'about']
 
-type SignIn = { person: number; mark: string; keptUntil: number }
+type SignIn = { person: number; mark: string }
 
 async function here(page: Page): Promise<SignIn> {
   const answer = await page.request.post('/device-stores', { headers: { 'x-xsrf-token': await xsrf(page) }, data: { signIns: [], apps: [] } })
@@ -14,9 +14,9 @@ async function here(page: Page): Promise<SignIn> {
   return found
 }
 
-const keep = (page: Page, { person, mark, keptUntil }: SignIn) =>
+const keep = (page: Page, { person, mark }: SignIn) =>
   page.evaluate(
-    ({ parts, person, mark, keptUntil }) =>
+    ({ parts, person, mark }) =>
       new Promise<void>((resolve, reject) => {
         const opening = indexedDB.open('acloud-device', 1)
         opening.onupgradeneeded = () => parts.forEach((part) => opening.result.createObjectStore(part))
@@ -24,7 +24,7 @@ const keep = (page: Page, { person, mark, keptUntil }: SignIn) =>
         opening.onsuccess = () => {
           const writing = opening.result.transaction(parts, 'readwrite')
           writing.objectStore('stores').put({ person, app: 'probe', epoch: 'one', installed: 1 }, [person, 'probe'])
-          writing.objectStore('bound').put({ signIn: mark, keptUntil }, [person, 'probe'])
+          writing.objectStore('bound').put({ signIn: mark }, [person, 'probe'])
           writing.objectStore('values').put({ bytes: new ArrayBuffer(8) }, [person, 'probe', 'one', 'a'])
           writing.oncomplete = () => {
             opening.result.close()
@@ -33,7 +33,7 @@ const keep = (page: Page, { person, mark, keptUntil }: SignIn) =>
           }
         }
       }),
-    { parts: PARTS, person, mark, keptUntil },
+    { parts: PARTS, person, mark },
   )
 
 const held = (page: Page) =>

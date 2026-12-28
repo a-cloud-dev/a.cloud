@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{DeviceSignIn, DeviceStoreApp, DeviceStoreReach, DeviceStoresView};
-use acloud_apps::installed_app;
-use acloud_base::secret::unix_now;
+use acloud_apps::device_store;
 use acloud_core::Cloud;
-use acloud_core::identity::{mark_of, stays_listed_until};
+use acloud_core::identity::mark_of;
 use laravel::http::Json;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
@@ -12,10 +11,8 @@ use laravel::validation::ValidRequest;
 use crate::http::Result;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::middleware::inertia::{installed_apps, language_of, resolved_zone};
-use crate::identity::login::{DEVICE_KEY, signs_in_before};
+use crate::identity::login::DEVICE_KEY;
 use crate::support::Account;
-
-const SURFACE: &str = "acloud:surface";
 
 #[laravel::input]
 #[validate(anyone)]
@@ -34,23 +31,14 @@ pub async fn show(
 ) -> Result<Json<DeviceStoresView>> {
     let request = input.request();
     refuse_other_sites(request.headers())?;
-    let now = unix_now();
-    let mut standing = cloud.identity.sessions.standing(&input.sign_ins).await?;
+    let ended = cloud.identity.sessions.ended(&input.sign_ins).await?;
     let mut apps = BTreeMap::new();
     let mut sign_in = None;
     let token = session.get::<String>(DEVICE_KEY);
     if let (Some(account), Some(token)) = (request.user::<Account>().await?, token) {
-        let person = account.user.id;
-        let before = signs_in_before(&session, person);
-        standing.extend(
-            before
-                .into_iter()
-                .filter(|one| input.sign_ins.contains(one)),
-        );
         sign_in = Some(DeviceSignIn {
-            person,
+            person: account.user.id,
             mark: mark_of(&token),
-            kept_until: stays_listed_until(now),
         });
         let zone = resolved_zone(request, &cloud).await?;
         let reader = Some(caller(&account, &zone));
@@ -61,26 +49,22 @@ pub async fn show(
         }
     }
     Ok(Json(DeviceStoresView {
-        now,
         sign_in,
-        standing,
+        ended,
         apps,
     }))
 }
 
 async fn reach_of(cloud: &Cloud, app: &str, is_open: bool) -> Result<DeviceStoreApp> {
-    let found = installed_app(&mut *cloud.connection().await?, app).await?;
-    let holds_the_right = |manifest: &serde_json::Value| {
-        let scopes = manifest["capabilities"]["scopes"].as_array();
-        scopes.is_some_and(|scopes| scopes.iter().any(|scope| scope == SURFACE))
+    let found = device_store(&mut *cloud.connection().await?, app).await?;
+    let reach = match &found {
+        None => DeviceStoreReach::Gone,
+        Some(found) if !found.is_permitted => DeviceStoreReach::Denied,
+        Some(_) if is_open => DeviceStoreReach::Open,
+        Some(_) => DeviceStoreReach::Off,
     };
-    let installed = found
-        .filter(|found| holds_the_right(&found.manifest_json))
-        .map(|found| found.installed_at);
-    let reach = match (installed, is_open) {
-        (None, _) => DeviceStoreReach::Gone,
-        (Some(_), true) => DeviceStoreReach::Open,
-        (Some(_), false) => DeviceStoreReach::Off,
-    };
-    Ok(DeviceStoreApp { reach, installed })
+    Ok(DeviceStoreApp {
+        reach,
+        installed: found.map(|found| found.installed_at),
+    })
 }

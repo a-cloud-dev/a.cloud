@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page } from '@playwright/test'
 import { enter } from './shell.ts'
-import { EMPTY, get, heldIn, keys, openVault, put, signInAs, signOut, steer } from './vault.ts'
+import { EMPTY, get, heldIn, keys, openVault, put, signInAnew, signInAs, signOut, steer } from './vault.ts'
 
 const traces = async (page: Page) => (await page.context().cookies()).filter(({ name }) => name.startsWith('acloud_kept_')).map(({ name }) => name)
 
@@ -103,6 +103,79 @@ test('another person never reaches a store that was kept, and an old tab ends wh
   expect(await get(await openVault(page), ['a'])).toEqual({ value: [[1]] })
 })
 
+test('a store that was kept is closed while nobody is signed in and opens again for its person', async ({ page, context }) => {
+  const beside = await context.newPage()
+  const old = await openVault(beside)
+  await put(old, { a: [1] })
+  await steer(page, 'session=ranOut')
+  await page.goto('/login')
+  await expect(page.getByLabel('Username or email')).toBeVisible()
+  expect(await get(old, ['a'])).toEqual({ code: 'unavailable' })
+  expect((await heldIn(page)).values).toBe(1)
+
+  await signInAs(page, 'anna')
+  await expect.poll(() => get(old, ['a'])).toEqual({ value: [[1]] })
+})
+
+test('ending an old sign-in empties no store that a newer one holds, and ending the newer one does', async ({ page }) => {
+  await put(await openVault(page), { a: [1] })
+  await steer(page, 'session=ranOut')
+  await signInAnew(page, 'anna')
+  await steer(page, 'session=endBefore')
+  await page.goto('/files')
+  await page.waitForLoadState('networkidle')
+  expect((await heldIn(page)).values).toBe(1)
+  expect(await get(await openVault(page), ['a'])).toEqual({ value: [[1]] })
+
+  await steer(page, 'session=ranOut')
+  await signInAnew(page, 'anna')
+  await steer(page, 'session=ended')
+  await page.goto('/login')
+  await expect(page.getByLabel('Username or email')).toBeVisible()
+  expect(await heldIn(page)).toEqual(EMPTY)
+})
+
+test('a store in use stays after years of sign-ins, each of which was ended later', async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-01T08:00:00Z') })
+  await put(await openVault(page), { a: [1] })
+  for (const day of ['2027-02-15', '2027-06-01', '2028-12-24']) {
+    await page.clock.setFixedTime(new Date(`${day}T08:00:00Z`))
+    await steer(page, 'session=ranOut')
+    await signInAnew(page, 'anna')
+    await steer(page, 'session=endBefore')
+    await page.goto('/files')
+    await page.waitForLoadState('networkidle')
+  }
+  expect(await get(await openVault(page), ['a'])).toEqual({ value: [[1]] })
+})
+
+test('a late answer of one tab does not clear a store that another tab began meanwhile', async ({ page, context }) => {
+  await put(await openVault(page), { a: [1] })
+  await steer(page, 'app=easel&is=gone')
+  const late = await context.newPage()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const answered = new Promise<void>((resolve) => {
+    void late.route('**/device-stores', async (route) => {
+      const response = await route.fetch()
+      resolve()
+      await held
+      await route.fulfill({ response })
+    })
+  })
+  await late.goto('/files')
+  await answered
+
+  await steer(page, 'app=easel&is=anew')
+  const vault = await openVault(page)
+  expect(await put(vault, { b: [2] })).toEqual({ value: 'kept' })
+  const settled = late.waitForResponse('**/device-stores')
+  release()
+  await settled
+  await late.waitForTimeout(300)
+  expect(await get(vault, ['a', 'b'])).toEqual({ value: [null, [2]] })
+})
+
 test('a session that was ended elsewhere empties the store when a page opens next', async ({ page }) => {
   await put(await openVault(page), { a: [1] })
   await steer(page, 'session=ended')
@@ -125,6 +198,15 @@ test('an app that is switched off is not reached and one that is removed is empt
   await page.goto('/files')
   await expect.poll(() => heldIn(page)).toEqual(EMPTY)
   await steer(page, 'app=easel&is=anew')
+  expect(await keys(await openVault(page))).toEqual({ value: [] })
+})
+
+test('an app without the right gets no store, and what it kept is emptied', async ({ page }) => {
+  await put(await openVault(page), { a: [1] })
+  await steer(page, 'app=easel&is=denied')
+  expect(await get(await openVault(page), ['a'])).toEqual({ code: 'unavailable' })
+  expect(await heldIn(page)).toEqual(EMPTY)
+  await steer(page, 'app=easel&is=open')
   expect(await keys(await openVault(page))).toEqual({ value: [] })
 })
 

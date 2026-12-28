@@ -4,30 +4,49 @@ import type { Kept } from './database.ts'
 import { admitted } from './opening.ts'
 import { StoreRefused } from './refused.ts'
 import { newKey, seal, unseal } from './sealing.ts'
-import { isOver } from './settling.ts'
+import { isOver, verdictsOn } from './settling.ts'
 
 const MINE = { person: 1, app: 'notes' }
 const keep = async (): Promise<Kept> => ({ ...MINE, epoch: 'e', key: await newKey(), installed: 5 })
-const view = (changes: Partial<DeviceStoresView> = {}): DeviceStoresView => ({ now: 100, signIn: { person: 1, mark: 'here', keptUntil: 900 }, standing: ['mine'], apps: { notes: { reach: 'open', installed: 5 } }, ...changes })
+const view = (changes: Partial<DeviceStoresView> = {}): DeviceStoresView => ({ signIn: { person: 1, mark: 'here' }, ended: [], apps: { notes: { reach: 'open', installed: 5 } }, ...changes })
 const guest = { signIn: null, apps: {} }
 
-test('a store ends with its sign-in and outlives a session that only ran out', async () => {
-  const held = { kept: await keep(), bound: { signIn: 'mine', keptUntil: 500 } }
+test('a store ends only when its sign-in was ended on purpose, never because it is unknown', async () => {
+  const held = { kept: await keep(), bound: { signIn: 'mine' } }
 
   expect(isOver(held, view())).toBe(false)
   expect(isOver(held, view(guest))).toBe(false)
-  expect(isOver(held, view({ ...guest, standing: [] }))).toBe(true)
-  expect(isOver(held, view({ ...guest, standing: [], now: 500 }))).toBe(false)
-  expect(isOver({ kept: held.kept }, view())).toBe(true)
+  expect(isOver({ kept: held.kept }, view(guest))).toBe(false)
+  expect(isOver(held, view({ ...guest, ended: ['mine'] }))).toBe(true)
+  expect(isOver(held, view({ ended: ['another'] }))).toBe(false)
 })
 
-test('a store ends with its app, not when the app is switched off or belongs to another person', async () => {
-  const held = { kept: await keep(), bound: { signIn: 'mine', keptUntil: 500 } }
+test('a store ends with its app and its right, not when the app is switched off or belongs to another person', async () => {
+  const held = { kept: await keep(), bound: { signIn: 'mine' } }
 
   expect(isOver(held, view({ apps: { notes: { reach: 'gone', installed: null } } }))).toBe(true)
+  expect(isOver(held, view({ apps: { notes: { reach: 'denied', installed: 5 } } }))).toBe(true)
   expect(isOver(held, view({ apps: { notes: { reach: 'open', installed: 6 } } }))).toBe(true)
   expect(isOver(held, view({ apps: { notes: { reach: 'off', installed: 5 } } }))).toBe(false)
-  expect(isOver(held, view({ signIn: { person: 2, mark: 'here', keptUntil: 900 }, apps: { notes: { reach: 'gone', installed: null } } }))).toBe(false)
+  expect(isOver(held, view({ signIn: { person: 2, mark: 'here' }, apps: { notes: { reach: 'gone', installed: null } } }))).toBe(false)
+})
+
+test('a store that stays is bound to the sign-in of now, and one of another person is left alone', async () => {
+  const held = { kept: await keep(), bound: { signIn: 'mine' } }
+
+  expect(verdictsOn([held], view())(held)).toBe('bind')
+  expect(verdictsOn([held], view(guest))(held)).toBe('leave')
+  expect(verdictsOn([held], view({ signIn: { person: 2, mark: 'here' } }))(held)).toBe('leave')
+  expect(verdictsOn([held], view({ ended: ['mine'] }))(held)).toBe('clear')
+})
+
+test('a late answer changes no store that became another one meanwhile', async () => {
+  const held = { kept: await keep(), bound: { signIn: 'mine' } }
+  const verdictOn = verdictsOn([held], view({ ended: ['mine'], apps: { notes: { reach: 'gone', installed: null } } }))
+
+  expect(verdictOn({ ...held, bound: { signIn: 'later' } })).toBe('leave')
+  expect(verdictOn({ ...held, kept: { ...held.kept, epoch: 'f' } })).toBe('leave')
+  expect(verdictsOn([], view())(held)).toBe('leave')
 })
 
 test('only the person of the page, for an app they may open, is admitted', () => {
@@ -40,9 +59,10 @@ test('only the person of the page, for an app they may open, is admitted', () =>
   }
   expect(codeOf(view())).toBe(5)
   expect(codeOf(view(guest))).toBe('unavailable')
-  expect(codeOf(view({ signIn: { person: 2, mark: 'here', keptUntil: 900 } }))).toBe('ended')
+  expect(codeOf(view({ signIn: { person: 2, mark: 'here' } }))).toBe('ended')
   expect(codeOf(view({ apps: { notes: { reach: 'gone', installed: null } } }))).toBe('ended')
   expect(codeOf(view({ apps: { notes: { reach: 'off', installed: 5 } } }))).toBe('unavailable')
+  expect(codeOf(view({ apps: { notes: { reach: 'denied', installed: 5 } } }))).toBe('unavailable')
   expect(codeOf(view({ apps: {} }))).toBe('ended')
 })
 

@@ -31,12 +31,16 @@ pub(super) fn code_of(version: &str) -> String {
 }
 
 fn built(version: &str) -> Vec<u8> {
+    built_with(version, "\"acloud:surface\", \"acloud:device-store\"")
+}
+
+pub(super) fn built_with(version: &str, scopes: &str) -> Vec<u8> {
     let words = words();
     package(
         PLUGIN,
         version,
         Fixture::Tail,
-        "[capabilities]\nscopes = [\"acloud:surface\"]\n",
+        &format!("[capabilities]\nscopes = [{scopes}]\n"),
         &[
             ("page/page.json", PAGE.as_bytes()),
             ("page/page.js", code_of(version).as_bytes()),
@@ -55,10 +59,19 @@ fn built(version: &str) -> Vec<u8> {
 pub(super) struct Edition {
     bundle: String,
     assets: String,
+    pub(super) digest: String,
 }
 
 pub(super) async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
-    let built = built(version);
+    take_built(world, shelf, version, built(version)).await
+}
+
+pub(super) async fn take_built(
+    world: &World,
+    shelf: &Shelf,
+    version: &str,
+    built: Vec<u8>,
+) -> Edition {
     let digest = sha256_hex(&built);
     shelf.publish_packages(&[(format!("{PLUGIN}-{version}.acpkg"), built)]);
     world.sync().await;
@@ -75,6 +88,7 @@ pub(super) async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition
     Edition {
         bundle: page.bundle_digest,
         assets: page.assets_digest.expect("the digest of the assets"),
+        digest,
     }
 }
 

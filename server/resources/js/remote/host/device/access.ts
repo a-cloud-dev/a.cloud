@@ -3,10 +3,12 @@ import { admitted, begin, type Owner } from './opening.ts'
 import { StoreRefused } from './refused.ts'
 import type { Place } from './sealing.ts'
 import { settle } from './settling.ts'
+import { triesOf } from './tries.ts'
 
 const refusedBy = (cause: unknown): StoreRefused => (cause instanceof StoreRefused ? cause : new StoreRefused('unavailable', cause instanceof Error ? cause.message : undefined))
 
 export function deviceAccess(owner: Owner) {
+  const tries = triesOf(owner)
   let epoch: string | undefined
   let opened: Promise<string> | undefined
   let ended: StoreRefused | undefined
@@ -18,11 +20,22 @@ export function deviceAccess(owner: Owner) {
     throw refused
   }
 
+  const start = async (anew: boolean): Promise<string> => {
+    if (anew) await tries.begin()
+    const lately = anew ? undefined : tries.refusedLately()
+    if (lately) throw lately
+    askedAt = performance.now()
+    return begin(owner, epoch, anew).catch((cause: unknown) => {
+      const refused = refusedBy(cause)
+      tries.refused(refused)
+      throw refused
+    })
+  }
+
   const open = async (anew: boolean): Promise<Place> => {
     if (ended) throw ended
     if (anew || !opened) {
-      askedAt = performance.now()
-      const opening = begin(owner, epoch, anew)
+      const opening = start(anew)
       opened = opening
       opening.catch(() => {
         if (opened === opening) opened = undefined

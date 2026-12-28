@@ -1,10 +1,11 @@
 import { DEVICE_PATIENCE_MS } from '../../limits.ts'
 import { deviceAccess } from './access.ts'
-import { askedChange, askedName, askedNames, askedPrefix } from './asked.ts'
+import { askedChange, askedName, askedNames, askedPrefix, askedSentence } from './asked.ts'
 import { readNames, readValues, writeChange } from './contents.ts'
 import { deviceLocks } from './locks.ts'
+import { keepSentence } from './sentences.ts'
 
-export type StoreOp = 'get' | 'keys' | 'change' | 'clear' | 'lock' | 'unlock'
+export type StoreOp = 'get' | 'keys' | 'change' | 'clear' | 'lock' | 'unlock' | 'beforeSignOut'
 
 export function openDeviceStore(person: number, app: string) {
   const locks = deviceLocks({ person, app })
@@ -21,6 +22,10 @@ export function openDeviceStore(person: number, app: string) {
     if (op === 'clear') return anew()
     if (op === 'lock') return locks.hold(askedName(data))
     if (op === 'unlock') return locks.release(data)
+    if (op === 'beforeSignOut') {
+      const sentence = askedSentence(data)
+      return within((place) => keepSentence(place, sentence))
+    }
     if (op === 'keys') {
       const prefix = askedPrefix(data)
       return within((place) => readNames(place, prefix))

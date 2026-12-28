@@ -26,7 +26,7 @@ pub use grants::{Given, Grant, clear_grants, give, take_back};
 pub use live::{
     Actor, Entries, FREE_INTERFACES, Hop, PROVIDER_OFF, Rights, SNAPSHOT_READS, Verdict, Who,
 };
-pub use names::SERVICE_IDENTITY_CAPABILITY;
+pub use names::{DEVICE_STORE_CAPABILITY, SERVICE_IDENTITY_CAPABILITY};
 pub use outgoing::{AllowedOutgoing, OutgoingRight, outgoing};
 pub use ports::{
     PORT_CAPABILITIES, PortHolder, is_port_capability, port_capability, port_holder,

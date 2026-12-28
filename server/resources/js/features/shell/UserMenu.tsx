@@ -6,6 +6,7 @@ import { chooseTheme, useThemePreference, type ThemePreference } from '@/ui/them
 import { Avatar, AvatarButton, avatarUrl } from '@/ui/Avatar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { openOverlay } from './overlayState'
+import { signOut } from './signOut'
 import { ContrastIcon, GlobeIcon, InfoIcon, KeyboardIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon, UserCogIcon } from 'lucide-react'
 
 const NAMES: Record<Locale, string> = { en: 'English', de: 'Deutsch' }
@@ -43,7 +44,7 @@ export function useAccountEntries(me: Me, settings?: Settings): MenuEntry[] {
     { id: 'shortcuts', label: t('shell.shortcuts'), icon: KeyboardIcon, shortcut: '?', onSelect: () => openOverlay('help') },
     { id: 'about', label: t('about.title'), icon: InfoIcon, onSelect: () => router.visit('/about') },
     { kind: 'separator', id: 'sep-out' },
-    { id: 'signout', label: t('user.signOut'), icon: LogOutIcon, onSelect: () => router.post('/logout') },
+    { id: 'signout', label: t('user.signOut'), icon: LogOutIcon, onSelect: () => void signOut(me.id) },
   ]
 }
 

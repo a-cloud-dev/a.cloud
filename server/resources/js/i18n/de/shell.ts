@@ -1,5 +1,8 @@
 import type { enShell } from '../en/shell'
 export const deShell: Record<keyof typeof enShell, string> = {
+  'signOut.title': 'In diesem Browser abmelden?',
+  'signOut.body': 'Beim Abmelden wird auch gelöscht, was diese Apps auf diesem Gerät behalten.',
+  'signOut.confirm': 'Trotzdem abmelden',
   'shell.new': 'Neu',
   'shell.search': 'Suchen',
   'shell.palette.title': 'Befehlspalette',

@@ -98,14 +98,15 @@ Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Fi
 
 ### Keeping something on the device
 
-`surface.store` keeps bytes on the device of a person: `get(names)`, `keys(prefix)`, `change({ put, delete })` all or nothing and answered once it is durable (`durability: 'strict'`), `lock(name, work)` for one tab at a time, and `clear()`. A refusal is an error with a `code`: `invalid`, `too-large`, `full`, `emptied`, `unavailable`, `ended`, `damaged`. The frame has no storage; the shell keeps the store in IndexedDB (`acloud-device`), in `server/resources/js/remote/host/device`, loaded at the first call.
+`surface.store` keeps bytes on the device of a person: `get(names)`, `keys(prefix)`, `change({ put, delete })` all or nothing and answered once it is durable (`durability: 'strict'`), `lock(name, work)` for one tab at a time, `clear()`, and `beforeSignOut(sentence)`. A refusal is an error with a `code`: `invalid`, `too-large`, `full`, `emptied`, `unavailable`, `ended`, `damaged`. The frame has no storage; the shell keeps the store in IndexedDB (`acloud-device`), in `server/resources/js/remote/host/device`, loaded at the first call.
 
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Whose store | The shell takes the person from the page the server delivered and the app from the surface it drew. The server confirms both at the first call of a page and again after a minute, when the store is used | No message has a place for a person or an app; more fields than expected are refused |
+| Permission | The author writes `[device]` and `keeps = true` in `plugin.toml`, which becomes the right `acloud:device-store`: "Keep data on the devices of people". The server answers `denied` without it, and the surface hears `unavailable` | Default deny, and the administrator reads it before the installation |
 | Encryption | AES-GCM of WebCrypto, one key for each store that cannot be exported, a fresh random IV for each value; person, app, edition of the store and name are bound to the value | A value copied elsewhere cannot be read, one put under another name or place is `damaged` |
 | Two tabs | Changes of one store happen one after the other under a Web Lock that ends with the page | Two tabs are one device |
-| No waiting inside a transaction | Every transaction places all its requests at once and commits | A tab that hangs cannot hold up a sign-out |
+| Little waiting inside a transaction | A transaction places all its requests at once and commits. Only settling reads and then writes in one, so that a store changed meanwhile is left alone | A tab that hangs cannot hold up a sign-out for longer than five seconds |
 | New or emptied | A cookie for each store (`acloud_kept_<person>_<app>`) says that there was one. A cookie without a store is `emptied`, and only `clear()` begins anew | A store the browser threw away must not look new |
 | No server | The first call of a page needs it, otherwise `unavailable`. Later ones do not | Only the server knows whether the sign-in still counts |
 
@@ -115,25 +116,36 @@ Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Fi
 | Value, one change | 1 MiB, 16 MiB | Each is copied and sealed in memory |
 | Store | 64 MiB, 50,000 values | One app must not use up what the browser gives the whole site |
 | Locks | 32 for each surface | |
+| After a refusal, and between two `clear()` | five seconds for each person and app: the same answer, or a wait | One app must not use up the tries of the others at the server |
+| Sentence before sign-out | 200 characters, one line, no control or direction characters | It stands in a dialog of the shell |
 
-| What ends | What happens |
+A store is emptied only for something said on purpose. Everything else, and everything unknown, closes it until the same person signs in again.
+
+| What happens | The store |
 | --- | --- |
-| Sign-out | All stores of the person, their keys and cookies go in one transaction, after the server confirmed and before the sign-in page. Other tabs hear `ended`. If it takes longer than five seconds the page goes on, and the sign-in page tries again before it is drawn |
-| The tab broke down in the sign-out | The sign-in page asks the server which sign-ins still stand and empties the rest before it is drawn |
-| Session ran out | Kept, for the same person only |
-| Session ended from elsewhere | Emptied when a page opens next |
-| Another person signs in | Has their own store; tabs of the earlier person hear `ended` |
-| App switched off, or not allowed in this network | Not reachable, kept |
-| App removed, or without `acloud:surface` | Not reachable, emptied when a page opens next |
+| Sign-out in this browser | Emptied: all stores of the person, their keys and cookies go in one transaction, after the server confirmed and before the sign-in page. Other tabs hear `ended`. If it takes longer than five seconds the page goes on, and the sign-in page tries again before it is drawn |
+| The person ends this sign-in, or all others, on their account page | Emptied when a page opens next |
+| The account is deleted for good | Emptied when a page opens next. While the account can still be restored: kept |
+| App removed, or its permission withdrawn | Not reachable, emptied when a page opens next |
 | App removed and installed again | Emptied: the moment of the installation differs |
-| App updated, own password changed here | Kept |
+| Session ran out | Kept, closed |
+| Password changed or reset, second factor reset, role changed, account disabled | Kept, closed |
+| Sessions ended by an administrator or by the identity provider | Kept, closed |
+| A backup was restored, or the server does not know the sign-in | Kept, closed |
+| Another person signs in | Kept, closed. They have their own store; tabs of the earlier person hear `ended` |
+| App switched off, or not allowed in this network | Kept, closed |
+| App updated | Kept |
 
-The server tells "ran out" from "ended" by the row in `login_sessions`: a session that ran out leaves it, every ending deletes it. After 30 idle days the row of a session that ran out is deleted too, so a page holds the end of that time and keeps the store then. After a database was restored from a backup, sign-ins made since are missing and look ended.
+The server writes down what was ended on purpose, in the transaction that ends it: `ended_sign_ins` holds a hash of the mark, the person and the time for 400 days and is swept with the other old rows. Every other end of a sign-in is written down too, but counts only once the account is gone for good. At every settling the page binds the stores of the signed-in person to the sign-in of now, in the same transaction, so ending an old one never empties a store in use.
+
+Before a sign-out the shell asks once, for all apps together, with one line of each that gave a sentence and whose store holds something. The shell keeps the sentence, so it is there without a page of the app and no app can hold the question up. "Sign out anyway" works at once. If the question cannot be read or loaded within a second, the sign-out goes on without it.
+
+Left open: a device that opens no page within 400 days of a deliberate end keeps its store, closed. A store bound to a sign-in that was ended before a page could bind it to the new one is emptied. After a change of the own password the stores are bound to the new sign-in when the next page is loaded; ended from elsewhere before that, they are kept. An administrator who ends sessions cannot empty devices yet.
 
 What it does not protect from:
 
 - Whoever controls the unlocked browser profile, an extension with access to the page, or the server that delivers the page can read everything. The key lies beside the values and only cannot be exported by a script.
-- Names, sizes and the existence of a store are not encrypted. The developer tools show them to the next person at this browser.
+- Names, sizes, the sentence before sign-out and the existence of a store are not encrypted. The developer tools show them to the next person at this browser.
 - An old value put back under its own name is not noticed. Deleting does not scrub the disk.
 - When cookies go too (all site data deleted, a private window closed, Safari after seven days without a visit), "emptied" cannot be told from "never used".
 - What an app already read stays in the memory of its frame until the page is closed.

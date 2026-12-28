@@ -2167,13 +2167,31 @@ tests = [
   "server/resources/e2e-plugins/surface-store-ends.spec.ts::a sign-out empties every store of the person before the sign-in page is shown, also for another tab",
   "server/resources/e2e-plugins/surface-store-ends.spec.ts::another person never reaches a store that was kept, and an old tab ends when they come",
   "server/resources/e2e/device-stores.spec.ts::signing out empties what apps kept on this device",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::ending an old sign-in empties no store that a newer one holds, and ending the newer one does",
   "server/resources/e2e/device-stores.spec.ts::a session that ran out keeps it, and one that was ended empties it when a page opens next",
-  "server/tests/device_stores.rs::a_sign_in_that_was_ended_stands_no_longer",
+  "server/resources/e2e/device-store-app.spec.ts::an app whose permission is withdrawn has no store, and a new permission begins anew",
+  "crates/core/tests/it/ended_sign_ins.rs::a_sign_in_that_goes_for_another_reason_is_not_called_ended",
+  "server/tests/component_http/surface_store.rs::a_store_on_a_device_needs_its_right",
   "server/tests/component_http/surface_store.rs::a_store_on_a_device_follows_its_app",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Sign out"
+
+[[feature]]
+id = "plugins.before-sign-out"
+area = "plugins"
+title = "Before a sign-out one question says what apps lose on this device"
+status = "done"
+endpoints = ["POST /logout"]
+tests = [
+  "server/resources/e2e-plugins/surface-store-leaving.spec.ts::one question before the sign-out says what every app wants known, and signs out anyway",
+  "server/resources/e2e-plugins/surface-store-leaving.spec.ts::a sign-out goes on when the question cannot be loaded, and none is asked after an end from elsewhere",
+  "server/resources/e2e/device-store-app.spec.ts::an app asks before the sign-out, and what it kept is gone after it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Sign out anyway"
 
 [[feature]]
 id = "plugins.key-help"

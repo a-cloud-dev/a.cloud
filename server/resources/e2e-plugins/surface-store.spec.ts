@@ -177,7 +177,20 @@ test('without the server a new page gets no store, an open one goes on', async (
   const again = await openVault(page)
   expect(await get(again, ['a'])).toEqual({ code: 'unavailable' })
   await page.unroute('**/device-stores')
-  expect(await get(again, ['a'])).toEqual({ value: [[1]] })
+  await expect.poll(() => get(again, ['a']), { timeout: 10_000 }).toEqual({ value: [[1]] })
+})
+
+test('a surface that is refused or clears again and again asks the server once every few seconds', async ({ page }) => {
+  await steer(page, 'app=easel&is=off')
+  const vault = await openVault(page)
+  const refused = await act(vault, `const codes = new Set(); for (let at = 0; at < 60; at += 1) await store.keys().catch(({ code }) => codes.add(code)); return [...codes]`)
+  expect(refused).toEqual({ value: ['unavailable'] })
+  const { asked } = await steer(page, 'app=easel&is=open')
+  expect(asked).toBeLessThanOrEqual(2)
+
+  await vault.evaluate(`for (let at = 0; at < 60; at += 1) void window.surface.store.clear().catch(() => undefined); 0`)
+  await page.waitForTimeout(3000)
+  expect((await steer(page, '')).asked - asked).toBeLessThanOrEqual(2)
 })
 
 test('a page without a store asks the server nothing and loads no part of it', async ({ page }) => {

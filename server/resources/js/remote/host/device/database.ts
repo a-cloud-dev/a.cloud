@@ -5,7 +5,7 @@ const NAME = 'acloud-device'
 const EDITION = 1
 
 export type Kept = Place & { key: CryptoKey; installed: number }
-export type Bound = { signIn: string; keptUntil: number }
+export type Bound = { signIn: string }
 export type Usage = { bytes: number; count: number }
 type Part = 'stores' | 'bound' | 'usage' | 'values' | 'about'
 export const PARTS: Part[] = ['stores', 'bound', 'usage', 'values', 'about']
@@ -74,6 +74,27 @@ export async function atOnce<Answer>(parts: Part[], mode: IDBTransactionMode, wo
   })
 }
 
+export async function reread<Found extends Record<string, IDBRequest>, Answer>(parts: Part[], read: (part: Parts) => Found, write: (found: Found, part: Parts) => Answer): Promise<Answer> {
+  const transaction = start(await database(), parts, 'readwrite')
+  const part: Parts = (name) => transaction.objectStore(name)
+  return new Promise((resolve, reject) => {
+    transaction.onabort = () => reject(failed(transaction.error))
+    const found = read(part)
+    const last = Object.values(found).at(-1)
+    if (!last) return transaction.abort()
+    last.onsuccess = () => {
+      try {
+        const answer = write(found, part)
+        transaction.oncomplete = () => resolve(answer)
+        transaction.commit()
+      } catch (cause) {
+        transaction.abort()
+        reject(failed(cause instanceof DOMException ? cause : null))
+      }
+    }
+  })
+}
+
 export const after = (key: IDBValidKey[]) => IDBKeyRange.bound(key, [...key, []])
 
 export const storeKey = ({ person, app }: Omit<Place, 'epoch'>) => [person, app]
@@ -81,12 +102,16 @@ export const usageKey = ({ person, app, epoch }: Place) => [person, app, epoch]
 export const valueKey = ({ person, app, epoch }: Place, name: string) => [person, app, epoch, name]
 export const valuesOf = ({ person, app, epoch }: Place) => after([person, app, epoch])
 export const leftKey = (person: number) => ['left', person]
+export const saidKey = ({ person, app, epoch }: Place) => ['said', person, app, epoch]
+export const saidOf = (person: number, ...app: string[]) => after(['said', person, ...app])
 
 export function clearStore(part: Parts, place: Omit<Place, 'epoch'>): void {
   for (const name of OF_A_STORE) part(name).delete(after(storeKey(place)))
+  part('about').delete(saidOf(place.person, place.app))
 }
 
 export function clearPerson(part: Parts, person: number): void {
   for (const name of OF_A_STORE) part(name).delete(after([person]))
+  part('about').delete(saidOf(person))
   part('about').put(crypto.randomUUID(), leftKey(person))
 }

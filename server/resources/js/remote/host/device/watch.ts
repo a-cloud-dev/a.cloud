@@ -1,13 +1,13 @@
 import { http, router } from '@inertiajs/react'
 import { HttpResponseError } from '@inertiajs/core'
 import { DEVICE_SIGN_OUT_MS } from '../../limits.ts'
+import { inTime } from './patience.ts'
 import { mayHoldStores } from './traces.ts'
 
 const SIGN_OUT = '/logout'
 const SIGN_IN_PAGES = 'auth/'
 
-const patiently = (work: Promise<unknown>): Promise<unknown> =>
-  Promise.race([work.catch((cause: unknown) => console.warn('the stores on this device', cause)), new Promise((resolve) => AbortSignal.timeout(DEVICE_SIGN_OUT_MS).addEventListener('abort', resolve))])
+const patiently = (work: Promise<unknown>): Promise<unknown> => inTime(work, DEVICE_SIGN_OUT_MS, undefined)
 
 const settled = () => import('./settling.ts').then(({ settle }) => settle())
 

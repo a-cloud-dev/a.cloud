@@ -214,15 +214,15 @@ export type DeletionMode = "keep" | "user" | "team";
 
 export type DeletionPlanView = { files: number, folders: number, bytes: number, trashedBytes: number, versionBytes: number, links: number, sharedWithOthers: number, appTokens: number, retentionDays: number, };
 
-export type DeviceSignIn = { person: number, mark: string, keptUntil: number, };
+export type DeviceSignIn = { person: number, mark: string, };
 
 export type DeviceStoreApp = { reach: DeviceStoreReach, installed: number | null, };
 
-export type DeviceStoreReach = "open" | "off" | "gone";
+export type DeviceStoreReach = "open" | "off" | "denied" | "gone";
 
 export type DeviceStoresRequest = { signIns: Array<string>, apps: Array<string>, };
 
-export type DeviceStoresView = { now: number, signIn: DeviceSignIn | null, standing: Array<string>, apps: { [key in string]: DeviceStoreApp }, };
+export type DeviceStoresView = { signIn: DeviceSignIn | null, ended: Array<string>, apps: { [key in string]: DeviceStoreApp }, };
 
 export type EnrolledUser = { id: number, username: string, };
 

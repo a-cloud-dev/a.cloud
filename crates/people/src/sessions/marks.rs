@@ -1,27 +1,35 @@
 use acloud_base::Result;
+use acloud_base::secret::unix_now;
 
-use super::{IDLE_LIMIT, LoginSessions, TOUCH_EVERY, hash};
+use super::{LoginSessions, hash};
+
+const REMEMBERED_FOR: i64 = 400 * 86_400;
 
 impl LoginSessions {
-    pub async fn standing(&self, marks: &[String]) -> Result<Vec<String>> {
+    pub async fn ended(&self, marks: &[String]) -> Result<Vec<String>> {
         let digests: Vec<Vec<u8>> = marks.iter().filter_map(|one| digest_of(one)).collect();
-        let found: Vec<Vec<u8>> =
-            sqlx::query_scalar("SELECT token_hash FROM login_sessions WHERE token_hash = ANY($1)")
-                .bind(digests)
-                .fetch_all(&self.db)
-                .await?;
+        let found: Vec<Vec<u8>> = sqlx::query_scalar(
+            "SELECT e.token_hash FROM ended_sign_ins e WHERE e.token_hash = ANY($1)
+               AND (e.is_by_the_person OR NOT EXISTS (SELECT FROM users u WHERE u.id = e.user_id))",
+        )
+        .bind(digests)
+        .fetch_all(&self.db)
+        .await?;
         Ok(found.iter().map(|digest| hex_of(digest)).collect())
+    }
+
+    pub async fn prune_ended(&self) -> Result<u64> {
+        let removed = sqlx::query("DELETE FROM ended_sign_ins WHERE ended_at < $1")
+            .bind(unix_now() - REMEMBERED_FOR)
+            .execute(&self.db)
+            .await?;
+        Ok(removed.rows_affected())
     }
 }
 
 #[must_use]
 pub fn mark_of(token: &str) -> String {
     hex_of(&hash(token))
-}
-
-#[must_use]
-pub fn stays_listed_until(now: i64) -> i64 {
-    now + IDLE_LIMIT - TOUCH_EVERY
 }
 
 fn hex_of(digest: &[u8]) -> String {

@@ -14,6 +14,8 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', cabinet: 'easel', trap: 'trouble', noise: 'trouble' }
 
+const VAULTS = ['Easel', 'Cabinet'].map((name) => ({ id: name.toLowerCase(), name, logo: null, apps: [] }))
+
 const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../js/apps/marks/store.svg', import.meta.url)) }
 
 let data = createPluginData()
@@ -141,7 +143,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const files = Object.fromEntries(id === 'easel' ? [['sample', `/apps/${id}/files/sample`]] : received)
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
-  const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
+  const installedApps = id === 'cabinet' || match[2] === '/vault' ? VAULTS : logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
   return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, development: isDeveloped ? `1.0.0-dev.${edition}` : null, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? (isDeveloped ? { url: '/watch/mock', key: 'development', watches: true } : null), installedApps, files, ...page } }
 }
 

@@ -6,6 +6,7 @@ type Store = {
   keys: (prefix?: string) => Promise<string[]>
   change: (change: { put?: Record<string, Uint8Array> | Map<string, Uint8Array>; delete?: string[] }) => Promise<void>
   clear: () => Promise<void>
+  beforeSignOut: (sentence: string | null) => Promise<void>
   lock: <Answer>(name: string, work: () => Promise<Answer>) => Promise<Answer>
 }
 declare global {
@@ -34,6 +35,7 @@ export const get = (frame: Frame, names: string[]) => said(frame, `return (await
 export const keys = (frame: Frame, prefix = '') => said(frame, `return store.keys(${JSON.stringify(prefix)})`)
 export const clear = (frame: Frame) => said(frame, `await store.clear(); return 'cleared'`)
 export const act = said
+export const saying = (frame: Frame, sentence: string | null) => said(frame, `await store.beforeSignOut(${JSON.stringify(sentence)}); return 'said'`)
 
 export const steer = async (page: Page, query: string): Promise<{ asked: number }> => (await page.request.get(`/__mock/device?${query}`)).json()
 
@@ -59,6 +61,28 @@ export const heldIn = (page: Page): Promise<{ stores: number; values: number; bo
         }
       }),
   )
+
+const boundTo = (page: Page): Promise<string> =>
+  page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('acloud-device')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const reading = request.result.transaction('bound').objectStore('bound').getAll()
+          reading.onsuccess = () => {
+            request.result.close()
+            resolve(JSON.stringify(reading.result))
+          }
+        }
+      }),
+  )
+
+export async function signInAnew(page: Page, username: string): Promise<void> {
+  const before = await boundTo(page)
+  await signInAs(page, username)
+  await expect.poll(() => boundTo(page)).not.toBe(before)
+}
 
 export const EMPTY = { stores: 0, values: 0, bound: 0, usage: 0 }
 

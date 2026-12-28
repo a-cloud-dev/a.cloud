@@ -49,12 +49,13 @@ pub async fn update(
         .map_err(|error| Failure::on_field(error, "newPassword"))?;
     let renewed = cloud.users.credentials(account.user.id).await?;
     auth.login(&Account::from(renewed)).await?;
-    crate::identity::login::bind_anew(
+    crate::identity::login::bind(
         &session,
         &cloud,
         &Arrival::of(input.request()),
         account.user.id,
         "password",
+        None,
     )
     .await?;
     crate::identity::confirm::mark(&session);
