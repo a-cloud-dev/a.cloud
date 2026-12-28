@@ -43,5 +43,5 @@ test('on a phone the actions of a comment are one menu, and after a removal the 
 test('the quoted passage stands at the edge of the text', async ({ page }) => {
   await start(page, 1200)
   const left = (words: string) => page.getByText(words).first().evaluate((element) => element.getBoundingClientRect().left)
-  expect(await left('the north quay')).toBe(await left('The lamp at the end'))
+  await expect.poll(async () => (await left('the north quay')) - (await left('The lamp at the end'))).toBe(0)
 })
