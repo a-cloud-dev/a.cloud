@@ -7,8 +7,10 @@ const PEOPLE: Person[] = [
 ]
 const answer = (query: string) => Promise.resolve({ query, people: PEOPLE.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase())) })
 
-export function Assignee() {
-  const [value, setValue] = useState<Person[]>([])
+const LONG: Person = { id: '9', title: 'Alexandrina Wilhelmine von Hohenstein-Bartenberg', description: 'alexandrina@example.com' }
+
+export function Assignee({ long }: { long: boolean }) {
+  const [value, setValue] = useState<Person[]>(long ? [LONG] : [])
   const { found, onSearch } = useFound(answer)
   return (
     <Page title="Issue">

@@ -1818,6 +1818,8 @@ status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/assignee.spec.ts::one person is chosen in a property on the press, and another takes their place, on ${width} pixels",
+  "server/resources/e2e-plugins/assignee.spec.ts::the person stays on one line while the field has the focus and while one types",
+  "server/resources/js/remote/host/people.dom.test.tsx::escape, leaving with words and a comma after nobody change nothing",
   "server/resources/js/remote/host/people.dom.test.tsx::a new choice takes the place of the old one",
 ]
 [feature.ui]
