@@ -52,12 +52,13 @@ export function TimeField({ label, value, onChange, step = 30, error, disabled, 
             role="combobox"
             autoComplete="off"
             aria-expanded={state.open}
-            aria-controls={listId}
+            aria-controls={state.open ? listId : undefined}
             aria-activedescendant={state.open && active !== null ? `${listId}-${active}` : undefined}
             onClick={() => patch({ open: true })}
-            onChange={(event) => patch({ text: event.target.value, open: true, moved: null })}
+            onChange={(event) => patch({ text: event.target.value, open: false, moved: null })}
             onBlur={commit}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
               const step = vertical(event.key)
               if (step !== 0) {
                 event.preventDefault()
