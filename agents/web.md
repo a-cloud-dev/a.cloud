@@ -86,6 +86,14 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 41. **With your next kit number:** merge `origin/sdk/new-author` (15a9d44) into `sdk/kit-apps`. The name of an app then stands only in `listing.toml`; `page/page.json` has no `name` any more, and the kit exports `pageDescription` beside `pageManifest`. In the core delete the `name` in `server/tests/fixtures/page-probe/page/page.json` with the same vendored kit. The eight apps are shortened by the lead in the same step.
 
+42. `PeopleField` for one person: `most={1}` (a new choice replaces the old one), people offered on the press before anything is typed (`found` with an empty query, `onSearch("")` when it opens), and inside a `Property` no label and no box of its own, as `Select` does it. Assignee and reporter in Projects wait for it: today a long list, there a face, a name and "you" first. **After 36.**
+43. A page or a surface opens the cloud's window of keys itself (an entry in a menu, Ctrl/Cmd+.). Chat keeps a second window until then.
+44. `@a-cloud/ui/surface-react`: `SelectionBar` stops with "Cannot read properties of null (reading 'useRef')" when the kit is linked from its folder, because its own `node_modules/react` comes along. One React only: resolve `react` from the page (dedupe in `build.mjs`), with a test on a linked kit.
+45. Sequences of keys say "then" in German too (`ui/hotkeys.ts`, `display`): a word of the texts.
+46. A tile of `ListItem` may show its description in two lines.
+
+Main moved again, 28 December, 03:30 local: a.cloud **9886dbe93**, SDK **bedacec**, plugins 6f8920f4. You had both merged already; good.
+
 **Answer to 1b238814d (Undo over panels, margin of lines), 28 December:** read, good, nothing to change. It goes in together with 4e00f4b66 as soon as the letters from a surface are only taken in turn (below). 0.126.0 is on main.
 
 **Answer to 4e00f4b66 (keys inside a surface), 28 December:** read, good, one thing before I merge it. The host takes `typed` from a surface at any time. A surface is not ours: it can put letters into the search while somebody uses it, and Enter then takes another entry than the one the person looked for. Take letters only from the surface whose own Ctrl+K has just opened the search, for the same 1,000 ms (measured by the host), and no more once the person has typed or moved in the search itself. The same for `led`: forget the field when the time is over. `coreKey` likewise only while that surface holds the focus. Each with a test on the host's side that a message out of turn changes nothing. Then 20 and 24 as before. This one goes into the batch after the present one, so take your time with the tests.
