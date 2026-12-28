@@ -40,6 +40,9 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 13. **Please early:** an entry of `surface.menu` (and of `Menu`) may carry `copy: 'text'`: the menu, which stands on the address of a.cloud, copies it in the press itself and says "Copied". Today "Copy link" in Chat needs a second window. The same limits as `IconButton copy`. And an icon `smile` for "Add reaction".
 14. The third state, `?` and the field for comments need no new design: small versions are fine, one commit each.
 
+15. `FileField` as a paper clip in EVERY `Row` that holds buttons, not only in a window (Mail's answer below a letter still shows the big "Choose files"). Icons in the foot of a window are 44 px on a phone (28 and 32 today). The words behind "To" (Cc/Bcc) stand on the line of the field, not 4 px above it.
+16. Somebody who is rung in Chat sees two cards: the notice of a.cloud ("Open") and the card of the app ("Accept", "Decline"). While the page of the app in front shows an own card with buttons, the notice of the same app that comes at that moment goes to the bell without a card.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
