@@ -1,3 +1,12 @@
+## 28 December, 11:40 local: order 58, from Projects, for kit 0.134.0 after 57
+
+Read the order in "main moved" below first.
+
+- (a) A pasted file: `FileField`, `DropArea` and `RichText` take files from the clipboard the way they take dropped ones, with the same limits and the same refusals. Somebody who reports a fault makes a picture of the screen and presses Ctrl+V. In a dialog the paste belongs to the dialog, never to the page behind it; text in a field is pasted as before; one paste goes to exactly one part.
+- (b) A mark of a `ListItem` that shows its name when the row has room and only its sign, with the name as a tip and for screen readers, when it has not (`short: 'sign'` or a better name). In an `aligned` list all rows decide together. Measured by the width of the list, not of the window. Projects needs it for epics at 1024 px.
+- (c) `<Attachments as="rows">` directly in a `Form` takes the whole width without a `Stack` around it.
+- (d) A `Chart` line with a single known point shows that point.
+
 ## 28 December, 13:00 local: main moved, 56 and `Comment` accepted
 
 - a.cloud main is edcb3752e and holds all of yours up to c20faf86d; both browser suites were green (349 and 181). SDK main is 6830f1c6c: your 0.132.0, and `cloud_address` for apps. Merge both before the next hand-over.
