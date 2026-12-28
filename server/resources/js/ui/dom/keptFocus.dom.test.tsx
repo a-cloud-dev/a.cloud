@@ -24,6 +24,17 @@ test('when the row one stands in is taken away, the keyboard goes on with the ne
   expect(document.activeElement?.id).toBe('second')
 })
 
+test('when an entry of its menu takes the row away, the keyboard goes on with the next row too', async () => {
+  const menu = document.createElement('div')
+  menu.innerHTML = '<div role="menu" aria-labelledby="first"><div role="menuitem" tabindex="-1" id="entry">Remove</div></div>'
+  document.body.append(menu)
+  at('entry')?.focus()
+  menu.remove()
+  at('first')?.closest('li')?.remove()
+  await settle()
+  expect(document.activeElement?.id).toBe('second')
+})
+
 test('after the last row it goes on with what follows the list', async () => {
   await removeWithFocus('second')
   await removeWithFocus('first')

@@ -1,4 +1,5 @@
 import { later } from '../timers'
+import { openerOf } from './returnFocus'
 
 const APP = '#app'
 const PAGE = 'main'
@@ -10,6 +11,11 @@ type Held = { element: HTMLElement; path: string }
 const isWaiting = (element: HTMLElement): boolean => element.matches(':disabled')
 
 const isReady = (element: HTMLElement): boolean => !element.matches(TYPED) && !isWaiting(element) && (element.checkVisibility?.() ?? true)
+
+const holderOf = (target: EventTarget | null): HTMLElement | null => {
+  const holder = target instanceof Element ? openerOf(target) : null
+  return holder?.closest(APP) ? holder : null
+}
 
 function nearestTo(parent: Node, next: Node | null, end: Element): HTMLElement | undefined {
   let after = next
@@ -33,12 +39,15 @@ function successor(held: Held, records: readonly MutationRecord[], app: Element)
 export function keepFocus(): () => void {
   let held: Held | null = null
   const taken = ({ target }: FocusEvent) => {
-    held = target instanceof HTMLElement && target.closest(APP) ? { element: target, path: location.pathname } : null
+    const element = holderOf(target)
+    held = element && { element, path: location.pathname }
   }
-  const left = ({ target }: FocusEvent) =>
+  const left = ({ target }: FocusEvent) => {
+    const element = holderOf(target)
     void later(() => {
-      if (held?.element === target && held?.element.isConnected && !isWaiting(held.element) && document.activeElement !== target) held = null
+      if (held?.element === element && held?.element.isConnected && !isWaiting(held.element) && holderOf(document.activeElement) !== element) held = null
     }, 0)
+  }
   const observer = new MutationObserver((records) => {
     if (held === null || (held.element.isConnected && isWaiting(held.element))) return
     if (held.element.isConnected) {

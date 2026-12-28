@@ -1,3 +1,4 @@
+export { RemoteBanner } from './covers.tsx'
 export { BoardPart } from './board.tsx'
 export { RemoteCommandPicker } from './commands.tsx'
 export { RemoteDockWindow } from './dock.tsx'

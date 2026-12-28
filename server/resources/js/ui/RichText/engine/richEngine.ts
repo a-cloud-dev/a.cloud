@@ -4,6 +4,7 @@ import { codeHighlight } from '../code/plugin'
 import { loadDocument } from '../model/load'
 import type { DocumentModel, JsonValue } from '../model/wire'
 import { commentPlugin, headingPos, refreshToc, tocPlugin, type CommentAnchor } from '../plugins/anchors'
+import { readingFolds } from '../plugins/folds'
 import { expandToggle, linkNavigation } from '../plugins/links'
 import { TriggerStore, triggerPlugin } from '../plugins/trigger'
 import type { MediaUrl } from '../schema/nodes'
@@ -38,6 +39,7 @@ export function createRichEngine(options: RichOptions): RichEngine | null {
   const anchors: { list: readonly CommentAnchor[] } = { list: [] }
   let ready = false
   const holder: { engine: TextEngine | null } = { engine: null }
+  const isRead = () => holder.engine?.isReadOnly() ?? readOnly
   const view = () => holder.engine?.getView() ?? null
   const scroll = (ordinal: number) => {
     const shown = view()
@@ -65,7 +67,8 @@ export function createRichEngine(options: RichOptions): RichEngine | null {
         (id) => onAnchor?.(id),
       ),
       linkNavigation(options.onNavigate),
-      expandToggle(),
+      expandToggle(isRead),
+      readingFolds(isRead),
       codeHighlight(view),
     ],
   })

@@ -39,7 +39,7 @@ const inBlocks = (fields: FieldsAsked, present: ReadonlySet<string>): Drawn[] =>
 function Facts({ facts, wide }: { facts: readonly FactAsked[]; wide: boolean }) {
   return (
     <div className={cn('min-w-0', wide && 'sm:col-span-2')}>
-      <Properties top>
+      <Properties top fits>
         {facts.map(({ label, value }, at) => (
           <Property key={at} label={label}>
             <span className="min-w-0 wrap-anywhere whitespace-pre-line">{value}</span>

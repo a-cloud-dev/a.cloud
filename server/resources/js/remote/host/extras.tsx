@@ -5,11 +5,11 @@ import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { filesAddress } from './filesAddress.ts'
 import { RemoteCommandPicker, RemoteKeyHelp, RemoteNameField } from './lateParts.ts'
-import { RemoteAccess, RemoteReactions } from './lazyParts.tsx'
+import { RemoteAccess, RemoteAttachments, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = 'Access' | 'Reactions' | 'NameField' | 'KeyHelp' | 'CommandPicker' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
+type Extra = 'Access' | 'Attachments' | 'Reactions' | 'NameField' | 'KeyHelp' | 'CommandPicker' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label, group } = node.props
@@ -28,6 +28,8 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
   switch (node.type) {
     case 'Access':
       return <RemoteAccess session={session} node={node} />
+    case 'Attachments':
+      return <RemoteAttachments session={session} node={node} />
     case 'Reactions':
       return <RemoteReactions session={session} node={node} />
     case 'NameField':
