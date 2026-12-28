@@ -24,7 +24,7 @@ async fn an_account_with_a_limit_of_nothing_is_suspended_and_restored(app: Appli
         .unwrap();
 
     for suspended in [true, false] {
-        app.put(&format!("/admin/users/{}/suspension", bob.user.id))
+        app.put(format!("/admin/users/{}/suspension", bob.user.id))
             .acting_as(&admin)
             .json(serde_json::json!({ "isSuspended": suspended }))
             .await
