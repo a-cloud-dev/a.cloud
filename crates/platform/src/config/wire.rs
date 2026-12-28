@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acloud_apps::settings::SettingValue;
 
 use crate::Settings;
@@ -9,6 +11,7 @@ use crate::convert::{case, optional, string};
 
 calls! { pub(crate) enum ConfigCall {
     reading "get" => Get { name: String },
+    reading "address" => Address {},
 } }
 
 fn shown(value: SettingValue) -> Val {
@@ -21,6 +24,7 @@ fn shown(value: SettingValue) -> Val {
 
 pub(crate) struct Config {
     pub(crate) settings: Settings,
+    pub(crate) public_url: Arc<str>,
 }
 
 #[async_trait]
@@ -32,8 +36,11 @@ impl Capability for Config {
     type Call = ConfigCall;
 
     async fn call(&self, turn: &mut Turn<'_>, call: ConfigCall) -> Answer {
-        let ConfigCall::Get { name } = call;
-        let found = self.settings.get(turn.call, &name).await?;
-        Ok(Some(optional(found.map(shown))))
+        Ok(Some(match call {
+            ConfigCall::Get { name } => {
+                optional(self.settings.get(turn.call, &name).await?.map(shown))
+            }
+            ConfigCall::Address {} => string(self.public_url.as_ref().to_owned()),
+        }))
     }
 }

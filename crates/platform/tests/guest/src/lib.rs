@@ -347,6 +347,7 @@ fn other(step: &[&str]) -> Result<String, String> {
                 None => "none".to_owned(),
             })
             .map_err(errors!(config)),
+        ["address"] => config::address().map_err(errors!(config)),
         ["installed", plugin] => peers::is_installed(plugin)
             .map(|found| found.to_string())
             .map_err(errors!(peers)),

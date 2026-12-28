@@ -135,7 +135,7 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
         ],
     ),
     ("blobs", &["get", "read"]),
-    ("config", &["get"]),
+    ("config", &["address", "get"]),
     (
         "directory",
         &[
