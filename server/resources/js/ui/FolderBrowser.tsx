@@ -10,7 +10,7 @@ import { Skeleton } from './Skeleton'
 import { cn } from './cn'
 import { RowButton } from './kit/RowButton'
 
-export type BrowsedFolder = { id: number; name: string; mime: string; blocked?: boolean }
+type BrowsedFolder = { id: number; name: string; mime: string; blocked?: boolean }
 
 type Props = {
   path: readonly { id: number; name: string }[]

@@ -4979,6 +4979,9 @@ tests = [
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an app made for a newer a.cloud says which one and offers no button",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app opens as before when only its newer version needs a newer a.cloud",
 ]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Notice that the app needs a newer a.cloud"
 
 [[feature]]
 id = "plugins.outdated-app"

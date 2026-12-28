@@ -373,7 +373,7 @@ async fn a_storage_limit_of_nothing_or_less_is_refused(app: Application) {
         let invite = serde_json::json!({"email": "eve@example.org", "quotaBytes": quota});
         for response in [
             app.post("/admin/users").acting_as(&admin).json(new).await,
-            app.put(&format!("/admin/users/{}", admin.user.id))
+            app.put(format!("/admin/users/{}", admin.user.id))
                 .acting_as(&admin)
                 .json(changes)
                 .await,
