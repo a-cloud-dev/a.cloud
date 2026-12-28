@@ -74,6 +74,13 @@ pub struct UpdateUserRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct SuspensionRequest {
+    pub is_suspended: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct ResetPasswordRequest {
     pub password: String,
 }

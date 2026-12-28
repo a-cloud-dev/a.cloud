@@ -36,6 +36,13 @@ pub struct UserGroups {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
+pub struct Suspension {
+    is_suspended: bool,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
 pub struct Import {
     #[validate(required.message("required"), max_length(500000).message("max_length::max"))]
     csv: String,
@@ -192,6 +199,22 @@ pub async fn set_groups(
     let mut tx = cloud.base.begin();
     groups::set_memberships(&mut tx, &by, id, &input.group_ids).await?;
     tx.commit().await?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn suspend(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<Suspension>,
+) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = by::operator(&account, &arrived);
+    cloud
+        .users
+        .set_disabled(&operator.by(&cloud), id, input.is_suspended)
+        .await?;
 
     Ok(Redirect::back())
 }

@@ -60,6 +60,25 @@ impl Users {
         Ok(user)
     }
 
+    pub async fn set_disabled(&self, by: &By<'_>, id: i64, is_disabled: bool) -> Result<()> {
+        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let changed =
+            sqlx::query("UPDATE users SET is_disabled = $2 WHERE id = $1 AND NOT is_team")
+                .bind(id)
+                .bind(is_disabled)
+                .execute(&mut *tx)
+                .await?;
+        if changed.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        require_an_admin(&mut tx).await?;
+        if is_disabled {
+            end_all(&mut tx, id).await?;
+        }
+        commit_rights(tx).await?;
+        Ok(())
+    }
+
     pub async fn set_admin(&self, id: i64, is_admin: bool) -> Result<User> {
         let system = By::System("single sign-on role");
         let (mut tx, _) = system.begin_administering(&self.db).await?;

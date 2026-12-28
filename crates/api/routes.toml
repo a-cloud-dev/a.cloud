@@ -171,6 +171,7 @@ instance = "InstanceInfo"
 "GET /versions/{id}/content" = { output = "the bytes of an older version, as a download; 404 for versions of files the person cannot read", access = "session" }
 "POST /admin/users" = { input = "CreateUserRequest", access = "admin", trail = { action = "admin.user.create", object = "user" } }
 "PUT /admin/users/{id}" = { input = "UpdateUserRequest", access = "admin", trail = { action = "admin.user.update", object = "user" } }
+"PUT /admin/users/{id}/suspension" = { input = "SuspensionRequest", access = "admin", trail = { action = "admin.user.update", object = "user" } }
 "PUT /admin/users/{id}/password" = { input = "ResetPasswordRequest", access = "admin", trail = { action = "admin.user.password_reset", object = "user" } }
 "POST /admin/users/{id}/email-confirmation" = { access = "admin", trail = { action = "admin.user.email_confirm", object = "user" } }
 "DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin", trail = { action = "admin.user.delete", object = "user" } }

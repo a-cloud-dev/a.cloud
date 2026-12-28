@@ -93,6 +93,7 @@ fn administration(route: &mut Router) {
     route.delete("/settings/logo", admin_settings::logo_destroy);
     route.post("/users", users::store);
     route.put("/users/{id}", users::update);
+    route.put("/users/{id}/suspension", admin_users::suspend);
     route.post("/users/{id}/email-confirmation", admin_users::confirm_email);
     route.delete("/users/{id}", users::destroy);
     route.get("/users/{id}/deletion", user_deletions::plan);
