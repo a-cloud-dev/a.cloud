@@ -4,6 +4,8 @@ import type { BottomItem } from './BottomNav'
 
 type Given = { declared?: NavMode; planned?: readonly NavTab[]; suite?: readonly BottomItem[]; wide: boolean; phone: boolean; collapsed: boolean }
 
+export const unreadIn = (items: readonly BottomItem[] = []): number => items.reduce((sum, item) => sum + (item.strong ? (item.count ?? 0) : 0), 0)
+
 export function useSideBar({ declared, planned = [], suite, wide, phone, collapsed }: Given) {
   const { nav, file } = useAppBar()
   const mode = file ? 'none' : nav?.mode ?? declared ?? 'side'

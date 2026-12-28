@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Button } from './Button'
 import { Dialog as Root, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './shadcn/dialog'
+import { giveFocus } from './dom/returnFocus'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
@@ -19,7 +20,7 @@ export type DialogProps = {
   actions?: ReactNode
   width?: number
   fullOnPhone?: boolean
-  focusFirstField?: boolean | (() => void)
+  focusFirstField?: boolean | 'asked' | (() => void)
 }
 
 export function Dialog({ open = true, onClose, title, description, note, cross, children, confirm, actions, width, fullOnPhone, focusFirstField = true }: DialogProps) {
@@ -37,7 +38,8 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
           focus.onOpenAutoFocus(event)
           if (focusFirstField === true) return
           event.preventDefault()
-          if (focusFirstField) focusFirstField()
+          if (typeof focusFirstField === 'function') focusFirstField()
+          else if (focusFirstField && event.target instanceof HTMLElement) giveFocus(event.target)
         }}
         {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader className={cross && 'pr-8'}>

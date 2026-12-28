@@ -55,17 +55,19 @@ function useWatchedLock(hidden: boolean): void {
   }, [hidden])
 }
 
-type Options<T> = { owner: string; items: readonly T[] | undefined; hiddenWaitMs: number; say: (items: T[]) => { title: string; body: string } }
+type Options<T> = { owner: string; items: readonly T[] | undefined; hiddenWaitMs: number; quiet: (item: T) => boolean; isHere: (item: T) => boolean; say: (items: T[]) => { title: string; body: string } }
 
-export function useArrivals<T extends Arrival>({ owner, items, hiddenWaitMs, say }: Options<T>) {
+export function useArrivals<T extends Arrival>({ owner, items, hiddenWaitMs, quiet, isHere, say }: Options<T>) {
   const hidden = useHidden()
   useWatchedLock(hidden)
   const known = useRef<Set<string> | null>(null)
   const [waiting, setWaiting] = useState<readonly string[]>([])
-  const spoken = useRef(say)
+  const heard = useRef({ say, isHere })
   useEffect(() => {
-    spoken.current = say
+    heard.current = { say, isHere }
   })
+  const hushed = (items ?? []).filter((item) => waiting.includes(item.id) && quiet(item)).map((item) => item.id)
+  if (hushed.length > 0) setWaiting(waiting.filter((id) => !hushed.includes(id)))
   useEffect(() => {
     if (!items) return
     const seen = (known.current ??= new Set(items.map((item) => item.id)))
@@ -77,8 +79,12 @@ export function useArrivals<T extends Arrival>({ owner, items, hiddenWaitMs, say
       const mine = await claim(owner, fresh.map((item) => item.id))
       const news = fresh.filter((item) => mine.includes(item.id))
       if (news.length === 0) return
-      if (!hidden) return setWaiting((before) => [...before, ...mine])
-      const said = spoken.current(news)
+      const { say: speak, isHere: standsHere } = heard.current
+      if (!hidden) {
+        const shown = news.filter((item) => !standsHere(item)).map((item) => item.id)
+        return setWaiting((before) => [...before, ...shown])
+      }
+      const said = speak(news)
       showNotification(said.title, said.body)
     }
     return later(() => void show(), hidden ? hiddenWaitMs : 0)

@@ -166,6 +166,8 @@
   margin-bottom: 4px;
 }
 
+.expand > .toc > .tocTitle { display: none; }
+
 .tocItem, .childItem { text-decoration: none; cursor: pointer; font-size: 14px; }
 .tocItem:hover, .childItem:hover { text-decoration: underline; }
 .blockNote { margin-left: 8px; font-size: 12px; color: var(--rt-muted); }

@@ -27,7 +27,7 @@ export function RemoteSelect({ session, node }: PartProps<'Select'>) {
         </>
       ),
     }))
-    return <Combobox label={props.label} value={value} options={options} onChange={change} lead={leadOf(session, current)} disabled={disabled} variant={inProperty ? 'plain' : 'outlined'} labelled={!inProperty} width={props.compact ? SEARCH_WIDTH : '100%'} />
+    return <Combobox label={props.label} value={value} options={options} onChange={change} lead={leadOf(session, current)} disabled={disabled} variant={inProperty ? 'plain' : 'outlined'} labelled={!inProperty && !props.compact} width={props.compact ? SEARCH_WIDTH : '100%'} />
   }
   if (inProperty || props.compact) {
     const options = props.options.map((option) => ({ value: option.value, label: option.label, icon: leadOf(session, option) }))

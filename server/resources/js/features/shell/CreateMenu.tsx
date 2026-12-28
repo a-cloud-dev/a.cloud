@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronDownIcon, PlusIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
@@ -6,6 +7,7 @@ import { useContributedNewEntries } from '@/ui/newEntries'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { RoundAction } from '@/ui/RoundAction'
 import { SplitAction } from '@/ui/SplitAction'
+import { useScrollAway } from '@/ui/useScrollAway'
 
 type Creating = { label: string; primary: AppPrimary | null; entries: readonly MenuEntry[]; all: readonly MenuEntry[] }
 
@@ -37,9 +39,11 @@ export function CreateMenu({ short = false }: { short?: boolean }) {
 
 export function RoundCreate() {
   const { label, primary, entries, all } = useCreating()
+  const [held, setHeld] = useState(false)
+  const { away, show } = useScrollAway()
   if (all.length === 0) return null
   const isOne = primary !== null && entries.length === 0
-  const round = <RoundAction icon={isOne ? primary.icon : PlusIcon} label={isOne ? primary.label : label} disabled={isOne && primary.disabled} onClick={isOne ? primary.run : undefined} className="absolute right-4 bottom-4 z-10" />
+  const round = <RoundAction away={away && !held} onFocus={() => { show(); setHeld(true) }} onBlur={() => setHeld(false)} icon={isOne ? primary.icon : PlusIcon} label={isOne ? primary.label : label} disabled={isOne && primary.disabled} onClick={isOne ? primary.run : undefined} className="absolute right-4 bottom-4 z-10" />
   return isOne ? round : <Menu align="end" entries={all} trigger={round} />
 }
 

@@ -1,3 +1,5 @@
+import { MORE_SIGNS } from './moreSigns'
+
 const LINES = `
 👍|+1 thumbsup|thumbs up, yes, agree, good|Daumen hoch, ja, gut, einverstanden
 ❤️|heart|red heart, love|rotes Herz, Liebe
@@ -193,9 +195,7 @@ const LINES = `
 
 export type Sign = { sign: string; codes: string[]; en: string; de: string }
 
-export const SIGNS: Sign[] = LINES.trim()
-  .split('\n')
-  .map((line) => {
-    const [sign = '', codes = '', en = '', de = ''] = line.split('|')
-    return { sign, codes: codes.split(' '), en, de }
-  })
+export const SIGNS: Sign[] = [...LINES.trim().split('\n'), ...MORE_SIGNS].map((line) => {
+  const [sign = '', codes = '', en = '', de = ''] = line.split('|')
+  return { sign, codes: codes.split(' '), en, de }
+})

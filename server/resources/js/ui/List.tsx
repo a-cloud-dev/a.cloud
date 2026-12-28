@@ -91,7 +91,7 @@ export function Item(props: ItemProps) {
   const fold = phone || props.folded?.always ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
   const hold = useHold(row?.props.draggable ? undefined : onHold)
-  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
+  const classes = cn('flex min-h-row in-data-[slot=dialog-content]:pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" data-row-stop aria-expanded={expanded} aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}

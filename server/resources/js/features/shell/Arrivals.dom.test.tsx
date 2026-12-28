@@ -2,17 +2,18 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { NotificationItem } from '@/types/api'
+import { useCardInFront } from '@/ui/cardsInFront'
 import { Arrivals } from './Arrivals'
 
 const shown = vi.hoisted(() => {
   const props: Record<string, unknown> = {}
   const sent: string[] = []
-  return { props, visit: vi.fn(), sent }
+  return { props, url: '/home', visit: vi.fn(), sent }
 })
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()),
-  usePage: () => ({ props: shown.props, url: '/home' }),
+  usePage: () => ({ props: shown.props, url: shown.url }),
   router: { visit: shown.visit, reload: vi.fn() },
 }))
 
@@ -26,6 +27,7 @@ const asked = vi.fn()
 
 beforeEach(() => {
   localStorage.clear()
+  shown.url = '/home'
   shown.visit.mockClear()
   shown.sent.length = 0
   visibility = 'visible'
@@ -156,4 +158,33 @@ test('with that permission a hidden tab shows it through the system', async () =
   expect(shown.sent).toEqual(['notes: Plan'])
   expect(cards()).toEqual([])
   expect(asked).not.toHaveBeenCalled()
+})
+
+test('what the open page is about goes to the bell without a card', async () => {
+  shown.url = '/apps/notes/2'
+  const answer = await tab([])
+
+  await answer([note(2, 'Plan')])
+  expect(cards()).toEqual([])
+  await answer([note(3, 'Other'), note(2, 'Plan')])
+  expect(cards()).toHaveLength(1)
+  expect(cards()[0]).not.toContain('Plan')
+})
+
+function OwnCard({ of }: { of: string }) {
+  useCardInFront(of)
+  return null
+}
+
+test.each([['notes', 0], ['mail', 1]])('while a card of %s stands in front, that many cards of notes come: %i', async (owner, count) => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(OwnCard, { of: owner })))
+  const answer = await tab([])
+
+  await answer([note(2, 'Plan')])
+  expect(cards()).toHaveLength(count)
+  await act(async () => root.unmount())
+  await answer([note(2, 'Plan')])
+  expect(cards()).toHaveLength(count)
 })
