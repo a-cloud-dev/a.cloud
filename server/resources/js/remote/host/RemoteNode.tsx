@@ -9,7 +9,6 @@ import { RemoteDialog } from './RemoteDialog.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { RemoteList } from './lists.tsx'
-import { RemoteBanner } from './covers.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteTable } from './tables.tsx'
@@ -47,6 +46,7 @@ import {
   RemoteSelectionBar,
   RemoteSurface,
   RibbonPart,
+  RemoteBanner,
 } from './lateParts.ts'
 import { MoreLine } from './MoreLine.tsx'
 import { RemoteNotice } from './notice.tsx'
@@ -280,6 +280,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Surface':
       return <RemoteSurface session={session} node={node} />
     case 'Access':
+    case 'Attachments':
     case 'Reactions':
     case 'NameField':
     case 'KeyHelp':

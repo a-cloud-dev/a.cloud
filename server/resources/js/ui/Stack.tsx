@@ -50,7 +50,7 @@ const CROSS = { start: 'items-start', center: 'items-center', end: 'items-end' }
 
 const ALIGN = { start: 'justify-start', end: 'justify-end', between: 'justify-between' }
 
-const STAYS = 'sticky top-0 z-10 w-full border-b border-border bg-background py-1 in-data-[slot=dialog-content]:bg-popover [&>button]:shrink-0'
+const STAYS = 'sticky top-0 z-10 w-full border-b border-border bg-background py-1 in-data-[slot=dialog-content]:bg-popover [&>button]:shrink-0 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11'
 
 type RowProps = { children: ReactNode; gap?: Gap; align?: keyof typeof ALIGN; cross?: keyof typeof CROSS; wrap?: boolean; stays?: boolean; ref?: Ref<HTMLDivElement> }
 

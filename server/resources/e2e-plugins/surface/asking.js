@@ -84,6 +84,10 @@ export default function asking(surface) {
       },
     }),
   )
+  const COUNTS = { en: ['Pages', 'Words', 'Characters without spaces', 'Paragraphs that are not empty'], de: ['Seiten', 'Wörter', 'Zeichen ohne Leerzeichen', 'Absätze, die nicht leer sind'] }
+  for (const [language, labels] of Object.entries(COUNTS))
+    button(`Count ${language}`, () => surface.dialog({ title: 'Word count', fields: Object.fromEntries(labels.map((label, at) => [`f${at}`, { kind: 'fact', label, value: ['12', '4,210', '21,480', '96'][at] }])) }))
+  button('Origin', () => surface.dialog({ title: 'Where it came from', fields: { from: { kind: 'fact', label: 'The folder the document was in before it was moved here', value: `/Harbour/${'Berths/'.repeat(20)}` } } }))
   button('Astray', () => surface.dialog({ title: 'x', confirm: 'x', fields: { pages: { kind: 'number', label: 'Pages', when: { field: 'gone', is: 1 } } } }))
   button('Long', () => surface.dialog({ title: `Open ${LONG.slice(0, 190)}`, description: LONG, confirm: 'Open', fields: { keep: { kind: 'checkbox', label: LONG.slice(0, 200) } } }))
   button('Same key', () => surface.dialog({ title: 'Page', confirm: 'Apply', tabs: [TABS[1], TABS[1]] }))

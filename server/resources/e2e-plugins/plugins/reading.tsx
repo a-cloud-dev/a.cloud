@@ -7,6 +7,31 @@ const heading = (text: string, level: number): Doc => ({ type: 'heading', attrs:
 const LINES = Array.from({ length: 12 }, (_, at) => words(`Line ${at + 1} of what is known about the harbour and its berths.`))
 const HARBOUR: Doc = { type: 'doc', content: [heading('Berths', 1), ...LINES, heading('North quay', 2), ...LINES, heading('Tides', 1), ...LINES, heading('Office', 1), ...LINES] }
 
+const TOLD: Doc = {
+  type: 'doc',
+  content: [
+    {
+      type: 'expand',
+      attrs: { open: false },
+      content: [
+        { type: 'expandTitle', content: [{ type: 'text', text: 'What the pilots asked, see the ' }, { type: 'text', text: 'crew list', marks: [{ type: 'link', attrs: { href: '/apps/easel/crew' } }] }] },
+        words('They asked for a second lamp.'),
+      ],
+    },
+    { type: 'expand', attrs: { open: true }, content: [{ type: 'expandTitle', content: [{ type: 'text', text: 'What was decided' }] }, words('The lamp is ordered.')] },
+  ],
+}
+
+export function Folds() {
+  const [told, setTold] = useState('nothing')
+  return (
+    <Page title="Minutes">
+      <RichText readOnly label="Minutes" value={TOLD} onCheck={() => setTold('changed')} />
+      <Text>{`Told: ${told}`}</Text>
+    </Page>
+  )
+}
+
 export function LongLetter() {
   const [answers, setAnswers] = useState(false)
   const [done, setDone] = useState('nothing')

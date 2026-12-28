@@ -23,14 +23,14 @@ export function linkNavigation(navigate: (href: string) => void): Plugin {
   })
 }
 
-export function expandToggle(): Plugin {
+export function expandToggle(isRead: () => boolean): Plugin {
   return new Plugin({
     key: new PluginKey('richExpand'),
     props: {
       handleDOMEvents: {
         mousedown: (view, event) => {
           const target = event.target
-          if (!(target instanceof HTMLElement) || target.dataset.expandTitle === undefined || event.offsetX > 26) return false
+          if (isRead() || !(target instanceof HTMLElement) || target.dataset.expandTitle === undefined || event.offsetX > 26) return false
           const inside = view.posAtDOM(target, 0)
           const $pos = view.state.doc.resolve(inside)
           const expand = $pos.node($pos.depth - 1)

@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { ChevronUpIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'lucide-react'
 import { IconButton } from './Button'
+import { fieldAfter } from './dom/nextField'
 import { useBackCloses } from './hooks/useBackCloses'
 import { useSeenArea } from './useSeenArea'
 import { useDockFocus } from './useDockFocus'
@@ -66,7 +67,16 @@ export function DockWindow(props: Props) {
   useSeenArea(frame, !away && phone && !small)
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const own = event.target instanceof Node && event.currentTarget.contains(event.target)
-    if (event.key !== 'Escape' || !own || small || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (!own || small || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && event.target instanceof HTMLElement) {
+      const next = fieldAfter(event.currentTarget, event.target)
+      if (!next) return
+      event.preventDefault()
+      next.focus()
+      if (next instanceof HTMLInputElement) next.select()
+      return
+    }
+    if (event.key !== 'Escape') return
     event.preventDefault()
     onSize(size === 'large' ? 'normal' : 'small')
   }

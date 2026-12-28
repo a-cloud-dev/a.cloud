@@ -2032,6 +2032,83 @@ route = "/apps/{plugin}"
 control = "Menu"
 
 [[feature]]
+id = "plugins.attached-files"
+area = "plugins"
+title = "Attached files are tiles or rows, a picture opens large, and each has its menu"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/attached.spec.ts::attached files are tiles or rows with picture or kind, name and size, on ${width} pixels",
+  "server/resources/e2e-plugins/attached.spec.ts::a picture opens large, the arrows lead to the next one, and escape comes back to the file",
+  "server/resources/e2e-plugins/attached.spec.ts::a picture the page does not have yet appears in the open window once the app has fetched it",
+  "server/resources/e2e-plugins/attached.spec.ts::a file has a menu with download, the entries of the app and remove, and the next file gets the focus",
+  "server/resources/e2e-plugins/attached.spec.ts::where only removing is left a file has a cross, and a press downloads what is no picture",
+  "server/resources/e2e-plugins/attached.spec.ts::attached files keep their place while their part arrives",
+  "server/resources/js/remote/host/attachments.dom.test.tsx::nothing is taken away while it is disabled, and no files are nothing at all",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Attached files"
+
+[[feature]]
+id = "plugins.reading-folds"
+area = "plugins"
+title = "A fold of a text that is read opens anywhere on its title row"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/folds.spec.ts::a press anywhere on the title row of a fold opens and closes it, on ${width} pixels",
+  "server/resources/e2e-plugins/folds.spec.ts::enter and space open and close a fold, which keeps the focus",
+  "server/resources/e2e-plugins/folds.spec.ts::marking words of the title does not turn a fold, neither by dragging nor by a double press",
+  "server/resources/e2e-plugins/folds.spec.ts::a link in the title of a fold leads away",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Minutes"
+
+[[feature]]
+id = "plugins.whole-facts"
+area = "plugins"
+title = "The names of facts in a dialog of a surface are never cut"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/facts.spec.ts::the names of facts in a dialog of a surface stand there whole beside their values, on ${width} pixels",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Word count"
+
+[[feature]]
+id = "plugins.phone-reach"
+area = "plugins"
+title = "On a phone the round button makes way, a toast leaves it free, and what stays is as large as a finger"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outbox.spec.ts::on a phone the round button goes and comes with a list that scrolls in a frame of its own",
+  "server/resources/e2e-plugins/outbox.spec.ts::on a phone a toast stands above the round button",
+  "server/resources/e2e-plugins/outbox.spec.ts::the way back says how much is unread in an app without a strip",
+  "server/resources/e2e-plugins/outbox.spec.ts::the buttons of a row that stays are 44 pixels for a finger",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Write"
+
+[[feature]]
+id = "plugins.writing-tab"
+area = "plugins"
+title = "Tab leads through a writing window from field to field and to send"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outbox.spec.ts::in a writing window tab goes from field to field and to send, and shift and tab reach what lies between",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "To"
+
+[[feature]]
 id = "plugins.dialog-says"
 area = "plugins"
 title = "A window of an app that only says something has one button, Close"
@@ -2183,7 +2260,7 @@ tests = [
   "server/resources/e2e-plugins/letter.spec.ts::${shape}: the last row stands at the foot ${where} and the text fills what is left",
   "server/resources/e2e-plugins/letter.spec.ts::the foot and the tools stay while two hundred lines scroll",
   "server/resources/e2e-plugins/letter.spec.ts::${shape}: the tools are one row, and what finds no room is behind one button",
-  "server/resources/e2e-plugins/letter.spec.ts::Tab goes from the subject into the text, the tools are one stop with arrows inside",
+  "server/resources/e2e-plugins/letter.spec.ts::Tab goes from the subject into the text and on to send, shift and tab to the tools, one stop with arrows inside",
   "server/resources/e2e-plugins/letter.spec.ts::on a phone the tools are closed behind one button",
   "server/resources/e2e-plugins/letter.spec.ts::on a phone the foot stays above the keyboard",
   "server/resources/e2e-plugins/letter.spec.ts::the paper clip is as high as its neighbours and names itself, on ${size.width} pixels",

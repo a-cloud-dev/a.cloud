@@ -1,4 +1,5 @@
 import { Button, Dialog, DockWindow, FileField, Hotkey, IconButton, Menu, Page, RichText, Row, Spacer, Stack, Text, TextField, useShared, useState, type Doc } from '@a-cloud/ui'
+import { Mailing } from './outbox.tsx'
 
 const LATER = [{ id: 'morning', label: 'Tomorrow morning' }, { id: 'monday', label: 'On Monday' }]
 const LINES = 200
@@ -16,6 +17,7 @@ export function Write({ shape }: { shape: string }) {
 
 export function Letters() {
   const [shape, setShape] = useShared<string | null>('writing', null)
+  if (shape === 'mail') return <Mailing />
   return shape === null ? null : <Letter shape={shape} onClose={() => setShape(null)} />
 }
 

@@ -26,6 +26,7 @@ export type SurfaceHandlers = {
   writing: () => void
   left: () => void
   stood: (places: Stood) => void
+  scrolled: (away: boolean) => void
   live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
 }
@@ -118,6 +119,8 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return handlers.left()
       case 'stood':
         return handlers.stood(message.stood)
+      case 'scrolled':
+        return handlers.scrolled(message.away)
       case 'error':
         return fail(message.message)
       case 'ready':

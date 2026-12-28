@@ -1,5 +1,6 @@
 import type { KeyboardEventHandler, ReactNode } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
+import { useReturnFocus } from './hooks/useReturnFocus'
 import { keepOpenOnToast } from './shadcn/toasts'
 
 function focusSurface(event: Event) {
@@ -8,6 +9,11 @@ function focusSurface(event: Event) {
 }
 
 export function FullscreenDialog({ label, onClose, onKeyDown, children }: { label: string; onClose: () => void; onKeyDown?: KeyboardEventHandler; children: ReactNode }) {
+  const focus = useReturnFocus()
+  const enter = (event: Event) => {
+    focus.onOpenAutoFocus(event)
+    focusSurface(event)
+  }
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPrimitive.Portal>
@@ -16,7 +22,8 @@ export function FullscreenDialog({ label, onClose, onKeyDown, children }: { labe
           aria-label={label}
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
-          onOpenAutoFocus={focusSurface}
+          {...focus}
+          onOpenAutoFocus={enter}
           onInteractOutside={keepOpenOnToast}
           className="fixed inset-0 z-1300 flex flex-col overflow-y-auto bg-black text-white outline-none"
         >

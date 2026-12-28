@@ -226,6 +226,14 @@
   }
 }
 
+:root {
+  --toast-room: 88px;
+}
+
+:root:has([data-slot='round-action']) {
+  --toast-room: 144px;
+}
+
 @media print {
   html:has([data-slot='print']),
   body:has(> [data-slot='print']) {

@@ -1,6 +1,7 @@
 import { ensureTemporal } from '@/ui/schedule/temporal'
 import { lazyView } from '@/ui/lazyView'
 import { CalendarPlace } from './calendarPlace.tsx'
+import { AttachmentsPlace } from './attachmentsPlace.tsx'
 import { RichTextPlace } from './richTextPlace.tsx'
 
 const room = (height: string) => <div className={`${height} w-full`} />
@@ -10,6 +11,7 @@ export const RemoteTimeline = lazyView(() => import('./timeline.tsx').then((modu
 export const RemoteGraph = lazyView(() => import('./graph.tsx').then((module) => module.default), room('h-80'))
 export const RemoteAccess = lazyView(() => import('./access.tsx').then((module) => module.default), room('h-32'))
 export const RemoteReactions = lazyView(() => import('./reactions.tsx').then((module) => module.default), room('h-control'))
+export const RemoteAttachments = lazyView(() => import('./attachments.tsx').then((module) => module.default), AttachmentsPlace)
 export const RemoteDiff = lazyView(() => import('./diff.tsx').then((module) => module.RemoteDiff), room('h-6'))
 export const RemoteMonthPicker = lazyView(() => import('./monthPicker.tsx').then((module) => module.default), room('h-60'))
 export const RemoteCalendar = lazyView(() => Promise.all([import('./calendar.tsx'), ensureTemporal()]).then(([module]) => module.default), <CalendarPlace />)
