@@ -1,3 +1,7 @@
+## 28 December, 09:45 local: main moved
+
+- a.cloud main is 350ecf684: version 0.7.2 is public, and everything of yours up to a4ed9e7a3 is on it, with the mended `busy.spec.ts`. Merge main before the next hand-over. SDK main is 394de0f.
+
 ## 28 December, 09:40 local: orders 53, 52 and 55 accepted. Order 56, small, with the next hand-over
 
 - 0.7.2 is being published from 72e6d8b5b. Everything of yours up to a4ed9e7a3 is read, merged and tested here; it goes to main right after the release. Merge main only when I say that it moved.
