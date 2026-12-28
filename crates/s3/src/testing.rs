@@ -8,13 +8,14 @@ use axum::extract::Request;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 
+mod completing;
 mod copying;
 mod reading;
 mod signing;
 
 use crate::S3Config;
 use copying::SOURCE;
-use signing::is_signed;
+use signing::{has_checksum, is_signed};
 
 pub const NAME: &str = "test";
 pub const REGION: &str = "test-1";
@@ -44,6 +45,8 @@ pub enum Flaw {
     PutsRedirect,
     ReadsRedirect,
     EmptyCompletion,
+    SecondPartFailsOnce,
+    CompletionAnswerIsLost,
 }
 
 struct Unfinished {
@@ -62,6 +65,7 @@ struct Held {
     reads: BTreeMap<String, u32>,
     open_reads: usize,
     kept: Vec<String>,
+    failed: u32,
     begun: usize,
 }
 
@@ -174,6 +178,9 @@ impl Bucket {
         if !is_signed(&head, &body) {
             return StatusCode::FORBIDDEN.into_response();
         }
+        if has_checksum(&head) {
+            return StatusCode::NOT_IMPLEMENTED.into_response();
+        }
         let query: BTreeMap<String, String> =
             url::form_urlencoded::parse(head.uri.query().unwrap_or_default().as_bytes())
                 .into_owned()
@@ -192,9 +199,11 @@ impl Bucket {
             },
             (Method::POST, None, None) => {
                 let id = self.begin(&key, "2999-01-01T00:00:00.000Z");
-                format!("<Result><UploadId>{}</UploadId></Result>", escaped(&id)).into_response()
+                let id = escaped(&id);
+                let root = "InitiateMultipartUploadResult";
+                format!("<{root}><UploadId>{id}</UploadId></{root}>").into_response()
             }
-            (Method::POST, Some(id), None) => self.complete(id, &String::from_utf8_lossy(&body)),
+            (Method::POST, Some(id), None) => self.complete(id, &body),
             (Method::PUT, Some(id), Some(number)) if head.headers.contains_key(SOURCE) => {
                 self.copy_part(id, number, &head.headers)
             }
@@ -216,6 +225,12 @@ impl Bucket {
         }
     }
 
+    fn fails_first(&self) -> bool {
+        let mut held = self.held();
+        held.failed += 1;
+        held.failed == 1
+    }
+
     fn delete(&self, key: &str) -> StatusCode {
         let mut held = self.held();
         if held.kept.iter().any(|kept| kept == key) {
@@ -228,6 +243,9 @@ impl Bucket {
     async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {
         if number == 2 && self.flaw == Flaw::SecondPartFails {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        if number == 2 && self.flaw == Flaw::SecondPartFailsOnce && self.fails_first() {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         if number == 2 && self.flaw == Flaw::SecondPartHangs {
             return std::future::pending().await;
@@ -250,48 +268,6 @@ impl Bucket {
         ([("etag", tag)], "").into_response()
     }
 
-    fn complete(&self, id: &str, listed: &str) -> Response {
-        if self.flaw == Flaw::EmptyCompletion {
-            return StatusCode::OK.into_response();
-        }
-        let mut held = self.held();
-        let expected = held.unfinished.get(id).map(|upload| {
-            upload
-                .parts
-                .iter()
-                .map(|(number, body)| {
-                    format!(
-                        "<Part><PartNumber>{number}</PartNumber><ETag>{}</ETag></Part>",
-                        tag(body)
-                    )
-                })
-                .collect::<String>()
-        });
-        let is_too_small = held.unfinished.get(id).is_some_and(|upload| {
-            upload
-                .parts
-                .values()
-                .rev()
-                .skip(1)
-                .any(|body| body.len() < self.smallest_part)
-        });
-        let wanted = expected
-            .map(|parts| format!("<CompleteMultipartUpload>{parts}</CompleteMultipartUpload>"));
-        if self.flaw == Flaw::CompletionFails || is_too_small || wanted.as_deref() != Some(listed) {
-            return "<?xml version=\"1.0\"?><Error><Code>InternalError</Code></Error>"
-                .into_response();
-        }
-        if let Some(upload) = held.unfinished.remove(id) {
-            let parts: Vec<Bytes> = upload.parts.into_values().collect();
-            let mut object = parts.concat();
-            if self.flaw == Flaw::ShortObjects {
-                object.pop();
-            }
-            held.objects.insert(upload.key, object);
-        }
-        "<CompleteMultipartUploadResult/>".into_response()
-    }
-
     fn list(&self, query: &BTreeMap<String, String>) -> Response {
         if self.flaw == Flaw::NoListing {
             return StatusCode::FORBIDDEN.into_response();
@@ -308,7 +284,7 @@ impl Bucket {
         all.sort_unstable();
         let is_cut = all.len() > PAGE;
         all.truncate(PAGE);
-        let mut page = format!("<Result><IsTruncated>{is_cut}</IsTruncated>");
+        let mut page = format!("<ListMultipartUploadsResult><IsTruncated>{is_cut}</IsTruncated>");
         if let Some((key, id, _)) = all.last().filter(|_| is_cut) {
             page.push_str(&format!(
                 "<NextKeyMarker>{}</NextKeyMarker><NextUploadIdMarker>{}</NextUploadIdMarker>",
@@ -323,7 +299,7 @@ impl Bucket {
                 escaped(id)
             ));
         }
-        (page + "</Result>").into_response()
+        (page + "</ListMultipartUploadsResult>").into_response()
     }
 }
 

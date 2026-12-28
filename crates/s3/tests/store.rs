@@ -32,7 +32,7 @@ async fn take(manner: Manner, request: Request) -> Response {
         Manner::Page => "please sign in".into_response(),
         Manner::LongList => {
             let filler = " ".repeat(3 * 1024 * 1024);
-            format!("<Result>{filler}<IsTruncated>false</IsTruncated></Result>").into_response()
+            format!("<ListMultipartUploadsResult>{filler}<IsTruncated>false</IsTruncated></ListMultipartUploadsResult>").into_response()
         }
         Manner::Refusing => StatusCode::FORBIDDEN.into_response(),
         Manner::Silent if is_read => {
@@ -217,5 +217,35 @@ async fn every_body_is_sent_with_its_hash_and_the_stored_size_is_checked() -> an
 
         assert_eq!(parts.finish().await.is_ok(), is_stored);
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_part_that_is_refused_once_is_sent_again_and_stored_once() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::SecondPartFailsOnce);
+    let store = store_at(bucket.serve().await?)?;
+    let file = file_of(1)?;
+
+    let mut parts = store.begin(BLOB).await?;
+    parts.send(file.path()).await?;
+    parts.send(file.path()).await?;
+    parts.finish().await?;
+
+    assert_eq!(bucket.sizes(), [2 * 1024 * 1024]);
+    assert_eq!(bucket.parts(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_object_whose_completion_was_not_answered_counts_as_stored() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::CompletionAnswerIsLost);
+    let store = store_at(bucket.serve().await?)?;
+    let file = file_of(1)?;
+
+    let mut parts = store.begin(BLOB).await?;
+    parts.send(file.path()).await?;
+    parts.finish().await?;
+
+    assert_eq!(bucket.sizes(), [1024 * 1024]);
     Ok(())
 }
