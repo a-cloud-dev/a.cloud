@@ -60,7 +60,12 @@ impl RoomGuard {
 
 impl Resources {
     async fn check_guard(&self, invocation: &Call, kind: &str, guard: &RoomGuard) -> Result<()> {
-        let kinds = declared_kinds(&self.db, &invocation.plugin, &invocation.digest).await?;
+        let kinds = declared_kinds(
+            &mut *self.db.acquire().await?,
+            &invocation.plugin,
+            &invocation.digest,
+        )
+        .await?;
         let guarded = kinds
             .iter()
             .any(|found| found.kind == kind && matches!(found.live, Some(LiveRights::Word(_))));

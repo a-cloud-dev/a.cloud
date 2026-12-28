@@ -185,7 +185,7 @@ impl Audience<'_> {
         subjects: &[Subject],
     ) -> std::result::Result<Option<String>, sqlx::Error> {
         let digest = self.digest.unwrap_or_default();
-        let declared = declared_kinds(db, self.plugin, digest).await?;
+        let declared = declared_kinds(&mut *db.acquire().await?, self.plugin, digest).await?;
         let is_unknown = |kind: &&str| !declared.iter().any(|found| found.kind == *kind);
         let mut kinds = subjects.iter().map(|(kind, _)| kind.as_str());
         Ok(kinds.find(is_unknown).map(str::to_owned))

@@ -1,3 +1,5 @@
+use sqlx::PgConnection;
+
 use super::Resources;
 use crate::lens::{Shows, active_kinds, declared_kinds};
 use crate::{Call, Error, Result};
@@ -51,6 +53,22 @@ impl Declared {
     }
 }
 
+pub(super) async fn declared_on(
+    conn: &mut PgConnection,
+    invocation: &Call,
+    kind: &str,
+) -> Result<Declared> {
+    declared_kinds(conn, &invocation.plugin, &invocation.digest)
+        .await?
+        .into_iter()
+        .find(|found| found.kind == kind)
+        .map(|found| Declared {
+            actions: found.actions,
+            sees: found.sees,
+        })
+        .ok_or_else(|| Error::Invalid("the plugin does not declare this resource kind".into()))
+}
+
 impl Resources {
     pub(super) async fn declared_by(
         &self,
@@ -74,14 +92,6 @@ impl Resources {
     }
 
     pub(super) async fn declared(&self, invocation: &Call, kind: &str) -> Result<Declared> {
-        declared_kinds(&self.db, &invocation.plugin, &invocation.digest)
-            .await?
-            .into_iter()
-            .find(|found| found.kind == kind)
-            .map(|found| Declared {
-                actions: found.actions,
-                sees: found.sees,
-            })
-            .ok_or_else(|| Error::Invalid("the plugin does not declare this resource kind".into()))
+        declared_on(&mut *self.db.acquire().await?, invocation, kind).await
     }
 }

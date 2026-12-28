@@ -1,7 +1,9 @@
-use super::Resources;
 use std::collections::HashSet;
 
-use super::{check_reference, unavailable};
+use sqlx::PgConnection;
+
+use super::declared::declared_on;
+use super::{Resources, check_reference, unavailable};
 use crate::lens::{Granted, PluginLens, Reach};
 use crate::{Call, Error, Result};
 
@@ -106,6 +108,27 @@ fn denied_on<'a>(reaches: &'a [(&String, Reach)], action: &str) -> Option<&'a Ha
     }
 }
 
+async fn accessible_rows(
+    conn: &mut PgConnection,
+    (invocation, user): (&Call, i64),
+    wanted: &Wanted<'_>,
+    denied: Vec<i64>,
+) -> std::result::Result<Vec<Row>, sqlx::Error> {
+    let one_more = i64::try_from(wanted.limit + 1).unwrap_or(i64::MAX);
+    sqlx::query_as(ACCESSIBLE)
+        .bind(&invocation.tenant)
+        .bind(&invocation.plugin)
+        .bind(wanted.kind)
+        .bind(user)
+        .bind(wanted.after)
+        .bind(wanted.action)
+        .bind(denied)
+        .bind(one_more)
+        .bind(wanted.sees)
+        .fetch_all(conn)
+        .await
+}
+
 impl Resources {
     pub async fn accessible(
         &self,
@@ -117,9 +140,10 @@ impl Resources {
     ) -> Result<AccessiblePage> {
         check_page(kind, after, limit)?;
         let user = self.rights.person(invocation).await?;
-        let declared = self.declared(invocation, kind).await?;
+        let mut conn = self.db.acquire().await?;
+        let declared = declared_on(&mut conn, invocation, kind).await?;
         declared.require_known(action)?;
-        let lens = PluginLens::load(&mut *self.db.acquire().await?, user)
+        let lens = PluginLens::load(&mut conn, user)
             .await
             .map_err(unavailable)?;
         let reaches: Vec<(&String, Reach)> = declared
@@ -140,33 +164,10 @@ impl Resources {
         let rows = match (denied_on(&reaches, action), denied_on(&reaches, sees)) {
             (Some(of_action), Some(of_sight)) => {
                 let denied = of_action.union(of_sight).copied().collect();
-                self.accessible_rows(invocation, user, &wanted, denied)
-                    .await?
+                accessible_rows(&mut conn, (invocation, user), &wanted, denied).await?
             }
             _ => Vec::new(),
         };
         Ok(page(rows, limit, &reaches))
-    }
-
-    async fn accessible_rows(
-        &self,
-        invocation: &Call,
-        user: i64,
-        wanted: &Wanted<'_>,
-        denied: Vec<i64>,
-    ) -> std::result::Result<Vec<Row>, sqlx::Error> {
-        let one_more = i64::try_from(wanted.limit + 1).unwrap_or(i64::MAX);
-        sqlx::query_as(ACCESSIBLE)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
-            .bind(wanted.kind)
-            .bind(user)
-            .bind(wanted.after)
-            .bind(wanted.action)
-            .bind(denied)
-            .bind(one_more)
-            .bind(wanted.sees)
-            .fetch_all(&self.db)
-            .await
     }
 }
