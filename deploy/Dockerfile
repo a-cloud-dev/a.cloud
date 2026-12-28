@@ -28,6 +28,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates crates
 COPY server server
+COPY tools tools
 COPY xtask xtask
 COPY vendor vendor
 COPY THIRD-PARTY-LICENCES.txt ./

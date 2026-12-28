@@ -12,6 +12,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates crates
 COPY server server
+COPY tools tools
 COPY xtask xtask
 COPY vendor vendor
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
