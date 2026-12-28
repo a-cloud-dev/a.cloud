@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }} · {{ part.title }} · {{ t.name }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/docs.css">
+{% endblock %}
+{% block body %}
+<div class="under">
+<button type="button" popovertarget="chapters">{{ signs.menu }}{{ part.title }}</button>
+</div>
+<div class="shelf wrap">
+<nav id="chapters" class="side" popover aria-label="{{ t.chapters }}">
+<ul class="parts">
+{% for other in parts %}
+<li><a href="{{ other.url }}"{% if other.id == part.id %} aria-current="true"{% endif %}>{{ signs[other.sign] }}{{ other.title }}</a></li>
+{% endfor %}
+</ul>
+{% for group in part.groups %}
+<h2>{{ group.title }}</h2>
+<ul>
+{% for way in group.pages %}
+<li><a href="{{ way.url }}"{% if way.url == page.url %} aria-current="page"{% endif %}>{{ way.title }}</a></li>
+{% endfor %}
+</ul>
+{% endfor %}
+</nav>
+<main id="content" tabindex="-1">
+<article class="prose">
+<h1>{{ page.title }}</h1>
+{{ page.html|safe }}
+</article>
+<nav class="turn" aria-label="{{ t.earlier }}, {{ t.later }}">
+{% if before %}<a class="earlier" href="{{ before.url }}"><small>{{ t.earlier }}</small>{{ before.title }}</a>{% endif %}
+{% if after %}<a class="later" href="{{ after.url }}"><small>{{ t.later }}</small>{{ after.title }}</a>{% endif %}
+</nav>
+<p class="edit"><a href="{{ page.source }}">{{ signs["git-branch"] }}{{ t.edit }}</a></p>
+</main>
+{% if page.marks|length > 1 %}
+<nav class="contents" aria-labelledby="on-this-page">
+<h2 id="on-this-page">{{ t.contents }}</h2>
+<ul>
+{% for mark in page.marks %}
+<li{% if mark.level > 2 %} class="deeper"{% endif %}><a href="#{{ mark.id }}">{{ mark.text }}</a></li>
+{% endfor %}
+</ul>
+</nav>
+{% endif %}
+</div>
+{% endblock %}

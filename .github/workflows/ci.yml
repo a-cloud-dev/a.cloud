@@ -133,6 +133,12 @@ jobs:
           cache-dependency-path: server/pnpm-lock.yaml
       - run: pnpm --dir server install --frozen-lockfile
       - run: pnpm --dir server exec playwright install --with-deps chromium
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install 1.99 --profile minimal
+          rustup default 1.99
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo xtask site
       - name: Check the public site
         env:
           PLAYWRIGHT_MODULE: ../server/node_modules/@playwright/test/index.mjs

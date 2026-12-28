@@ -1,0 +1,142 @@
+[left_out]
+"core:docs/README.md" = "the index of the folder, the site has its own"
+"core:docs/ROADMAP.md" = "a working list, not a page"
+"core:docs/releases/v0.1.0.md" = "older than what can be installed"
+"core:docs/releases/v0.1.1.md" = "older than what can be installed"
+
+[[part]]
+id = "use"
+title = "Use"
+sign = "compass"
+summary = "Files, sharing and the apps, for everybody who works in a.cloud."
+
+[[part.group]]
+title = "Every day"
+page = [
+  { path = "files", from = "core:docs/use/files.md" },
+]
+
+[[part]]
+id = "run"
+title = "Run"
+sign = "server"
+summary = "Install a.cloud, keep it up to date, save it and bring it back."
+
+[[part.group]]
+title = "Set up"
+page = [
+  { path = "install", from = "core:docs/install.md", title = "Install, update, save and restore" },
+  { path = "services", from = "core:docs/services.md", title = "Services" },
+  { path = "database", from = "core:docs/database-image.md", title = "The database" },
+  { path = "meaning-search", from = "core:deploy/embed.md", title = "Search by meaning" },
+]
+
+[[part.group]]
+title = "Administer"
+page = [
+  { path = "permissions", from = "core:docs/iam.md", title = "Permissions" },
+  { path = "search", from = "core:docs/search.md", title = "Search" },
+  { path = "app-registry", from = "core:docs/plugin-registry.md" },
+]
+
+[[part.group]]
+title = "Release notes"
+page = [
+  { path = "0.7.2", from = "core:docs/releases/0.7.2.md" },
+  { path = "0.7", from = "core:docs/releases/0.7.md" },
+]
+
+[[part]]
+id = "build"
+title = "Build an app"
+sign = "wrench"
+summary = "From the first table to a page in the store, with the SDK for Rust."
+
+[[part.group]]
+title = "Begin"
+page = [
+  { path = "first-app", from = "sdk:guide/README.md", starts = ["Your first plugin"], title = "Your first app" },
+  { path = "own-api", from = "sdk:guide/README.md", starts = ["Your own API"] },
+  { path = "other-apps", from = "sdk:guide/README.md", starts = ["Call another plugin"], title = "Call another app" },
+  { path = "rights", from = "sdk:guide/README.md", starts = ["Rights that come from other things"] },
+  { path = "events", from = "sdk:guide/README.md", starts = ["Events", "Programs that speak WebDAV"] },
+]
+
+[[part.group]]
+title = "Pages"
+page = [
+  { path = "pages", from = "sdk:guide/pages.md", starts = ["Pages"], title = "How pages work" },
+  { path = "form", from = "sdk:guide/pages.md", starts = ["A form"], picture = [{ under = "A form", file = "kit/form.webp", alt = "A form with a day, a time, two choices and a field for notes" }] },
+  { path = "page-files", from = "sdk:guide/pages.md", starts = ["Files"], title = "Files on a page" },
+  { path = "board", from = "sdk:guide/pages.md", starts = ["A board"] },
+  { path = "navigation", from = "sdk:guide/pages.md", starts = ["Navigation"] },
+  { path = "page-search", from = "sdk:guide/pages.md", starts = ["Search"], title = "Search in your app" },
+  { path = "every-screen", from = "sdk:guide/pages.md", starts = ["Dark mode, phones, keyboard", "What is not possible"], title = "Every screen" },
+]
+
+[[part.group]]
+title = "Components"
+page = [
+  { path = "components", from = "sdk:guide/pages.md", starts = ["Building blocks"], title = "All components", picture = [{ under = "Building blocks", file = "kit/rows.webp", alt = "Two lists with a box to tick, a sign, tags and a person on each row" }] },
+  { path = "lists", from = "sdk:guide/pages.md", starts = ["Pictures of files", "Chosen rows", "Cells that are chosen in place", "Marks chosen in place"], title = "Lists and tables" },
+  { path = "comments", from = "sdk:guide/pages.md", starts = ["Comments", "Attached files", "Reactions"], title = "Comments, files and reactions" },
+  { path = "access", from = "sdk:guide/pages.md", starts = ["Who has access"] },
+  { path = "surfaces", from = "sdk:guide/pages.md", starts = ["Surfaces"] },
+  { path = "live-rooms", from = "sdk:guide/pages.md", starts = ["Live rooms"] },
+]
+
+[[part.group]]
+title = "Reach further"
+page = [
+  { path = "files", from = "sdk:guide/files.md" },
+  { path = "opening", from = "sdk:guide/opening.md" },
+  { path = "mail", from = "sdk:guide/mail.md" },
+  { path = "outside", from = "sdk:guide/outside.md" },
+  { path = "service", from = "sdk:guide/service.md" },
+  { path = "paths", from = "sdk:guide/paths.md" },
+  { path = "dav", from = "sdk:guide/dav.md" },
+  { path = "tools", from = "sdk:guide/tools.md" },
+]
+
+[[part.group]]
+title = "Publish"
+page = [
+  { path = "change", from = "sdk:guide/README.md", starts = ["Change what you offer", "When the cloud learns something new"], title = "Change what you offer" },
+  { path = "limits", from = "sdk:guide/README.md", starts = ["Limits"] },
+  { path = "listing", from = "sdk:guide/listing.md", title = "Your page in the store" },
+  { path = "finish", from = "sdk:guide/README.md", starts = ["Finish"] },
+  { path = "licences", from = "sdk:guide/licences.md" },
+]
+
+[[part]]
+id = "inside"
+title = "How it is built"
+sign = "layers"
+summary = "The papers behind a.cloud, for people who work on it."
+
+[[part.group]]
+title = "The core"
+page = [
+  { path = "files", from = "core:docs/core/files.md" },
+  { path = "interface", from = "core:docs/ui.md" },
+  { path = "home", from = "core:docs/home.md", title = "Start page" },
+  { path = "ci", from = "core:docs/ci.md" },
+]
+
+[[part.group]]
+title = "The platform"
+page = [
+  { path = "architecture", from = "core:docs/platform-2/architecture.md", title = "Architecture" },
+  { path = "core-boundary", from = "core:docs/platform-2/core-boundary.md" },
+  { path = "activation", from = "core:docs/platform-component-activation.md" },
+  { path = "capabilities", from = "core:docs/platform-2/capabilities.md" },
+  { path = "interfaces", from = "core:docs/platform-2/interfaces/README.md" },
+  { path = "app-pages", from = "core:docs/platform-2/pages.md" },
+  { path = "access", from = "core:docs/platform-2/access.md", title = "Access" },
+  { path = "fast-calls", from = "core:docs/platform-2/fast-calls.md" },
+  { path = "permanent-parts", from = "core:docs/platform-2/service-interface.md", title = "New fields without a new core" },
+  { path = "outside", from = "core:docs/platform-2/outside.md", title = "Outside services" },
+  { path = "ready-apps", from = "core:docs/platform-2/ready-apps.md" },
+  { path = "repositories", from = "core:docs/platform-2/repositories.md" },
+  { path = "decisions", from = "core:docs/platform-2/decisions.md", title = "Decisions" },
+]

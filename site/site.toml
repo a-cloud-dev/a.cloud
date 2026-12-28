@@ -1,0 +1,52 @@
+base = "/a.cloud/"
+address = "https://a-cloud-dev.github.io"
+language = "en"
+is_store_open = false
+highlight = "calendar"
+allowed_example = "calendar"
+
+[[strip]]
+app = "files"
+picture = "docs/images/files.webp"
+says = "Folders, sharing, versions and trash."
+own = { name = "Files", icon = "site/icons/files.svg" }
+
+[[strip]]
+app = "calendar"
+picture = "week.webp"
+says = "Drag, colour and share your week."
+
+[[strip]]
+app = "office"
+picture = "document.webp"
+says = "Documents, spreadsheets and slides."
+
+[[strip]]
+app = "pdf"
+picture = "edit.webp"
+says = "Read, mark, change and redact."
+
+[[strip]]
+app = "mail"
+picture = "list.png"
+says = "Your mailbox beside your files."
+
+[[strip]]
+app = "chat"
+picture = "chat.webp"
+says = "Chats, teams and polls."
+
+[[strip]]
+app = "projects"
+picture = "board.webp"
+says = "Boards, backlog and planning."
+
+[[strip]]
+app = "wiki"
+picture = "read.webp"
+says = "What your team knows, with comments."
+
+[[strip]]
+app = "contacts"
+picture = "list.webp"
+says = "Everyone you know, on every device."

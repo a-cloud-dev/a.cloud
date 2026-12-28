@@ -154,6 +154,13 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
+        name: "site",
+        groups: &[Group::Pages],
+        program: SELF,
+        args: &["site"],
+        ..STEP
+    },
+    Step {
         name: "pages",
         groups: &[Group::Pages],
         program: "node",
@@ -168,7 +175,7 @@ pub const STEPS: &[Step] = &[
                 "../server/node_modules/@axe-core/playwright/dist/index.mjs",
             ),
         ],
-        needs: INSTALLED,
+        needs: &["web install", "site"],
         tools: &[Tool::Node, Tool::Chromium],
         ..STEP
     },

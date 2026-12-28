@@ -10,6 +10,7 @@
 
 ## Use it
 
+- [Files](use/files.md): putting files in, finding, sharing and getting them back.
 - [Start page](home.md): what Home shows.
 - [Permissions](iam.md): roles, rules and how a decision is made.
 - [Search](search.md): what is searched, who sees what, and the operators.

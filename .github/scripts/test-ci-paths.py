@@ -16,7 +16,8 @@ spec.loader.exec_module(ci)
 
 class PlanTests(unittest.TestCase):
     def test_docs_and_site(self):
-        self.assertEqual(ci.classify(["README.md", "docs/ux-editors.md"]), set())
+        self.assertEqual(ci.classify(["README.md", "CHANGELOG.md"]), set())
+        self.assertEqual(ci.classify(["README.md", "docs/ux-editors.md"]), {"pages"})
         self.assertEqual(ci.classify(["docs/ux-editors.md", "site/catalog/index.html"]), {"pages"})
 
     def test_app_and_site_union(self):

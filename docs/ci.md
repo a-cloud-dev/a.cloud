@@ -34,7 +34,7 @@ cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
 
 Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` chooses:
 
-- **Public Pages:** changes inside `site/` run a Chromium test at the deployed `/a.cloud/` path.
+- **Public Pages:** `cargo xtask site` writes the website to `target/site/a.cloud` from `site/`, `docs/`, the SDK and the apps at the commits in `site/sources.toml`. It fails for dead links, missing pictures and texts in no menu. A Chromium test then looks at it below the deployed `/a.cloud/` path.
 - **Documentation:** ordinary Markdown runs only the policy checks.
 - **App:** app source and test changes run backend tests, the web checks and build, verification and the dependency audit.
 - **Shared and unknown:** lockfiles, dependency manifests, shared libraries, Docker input, workflows and verification tools run everything. Changes in several areas run the union.
@@ -169,7 +169,7 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 release-please keeps a pull request open with the next version and its changelog. Merging it makes the tag and a draft of the release. Then `release.yml` builds the database image and the image, fetches both without a login, installs that version once from nothing, and only then makes the draft public. When one of these steps fails, the release stays a draft that nobody else sees. Run the failed jobs again after mending the cause.
 
-It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README, `docs/install.md` and `site/index.html`. The website itself is published on its own with `pages.yml`. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
+It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website takes the version from `Cargo.toml` and is published on its own with `pages.yml`. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
 
 ## A release by hand
 
