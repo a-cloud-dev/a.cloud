@@ -35,3 +35,22 @@ pub async fn counted(db: &PgPool, person: i64) -> Result<Vec<i64>> {
             .await?,
     )
 }
+
+pub async fn ended(db: &PgPool, person: i64) -> Result<()> {
+    sqlx::query("UPDATE plugin_rewrites SET renewed_at = NULL WHERE person_id = $1")
+        .bind(person)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn held(db: &PgPool) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
+           AND (a.xact_start IS NOT NULL OR EXISTS (
+               SELECT 1 FROM pg_locks l WHERE l.pid = a.pid AND l.locktype = 'advisory'))",
+    )
+    .fetch_one(db)
+    .await?)
+}

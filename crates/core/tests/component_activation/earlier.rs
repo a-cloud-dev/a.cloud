@@ -41,7 +41,7 @@ async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> 
     let found = acloud_apps::pages::bundle(
         &mut *world.cloud.connection().await?,
         (SCOPE, &other),
-        &edition.digest,
+        (&edition.digest, None),
     )
     .await?;
     Ok(found.is_some())

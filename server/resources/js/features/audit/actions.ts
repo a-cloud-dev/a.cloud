@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = [
   'admin.network.refused',
   'admin.network.open',
   'admin.search.backfill',
+  'admin.search.retry',
   'admin.registry.add',
   'admin.registry.move',
   'admin.registry.sync',

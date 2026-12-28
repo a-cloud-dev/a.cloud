@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use acloud_apps::Coding;
 use axum::Extension;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
@@ -13,7 +14,7 @@ use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::Engine;
-use crate::support::{Account, bundle_encodings};
+use crate::support::Account;
 
 const LAUNCHER: &str = include_str!("../../../resources/js/remote/realm/launcher.js");
 
@@ -61,19 +62,22 @@ pub(crate) async fn bundle(
     let digest = file
         .strip_suffix(".js")
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let bytes = runtime
+    let coding = [Coding::Brotli, Coding::Gzip]
+        .into_iter()
+        .find(|coding| accepted(&request, coding.name()));
+    let sent = runtime
         .flight()
         .await
         .map_err(runtime_failure)?
-        .page_bundle(&plugin, &plugin_api::caller(&account, &zone), digest)
+        .page_bundle(
+            &plugin,
+            &plugin_api::caller(&account, &zone),
+            (digest, coding),
+        )
         .await
         .map_err(runtime_failure)?;
-    let kept = bundle_encodings::kept(digest, bytes)
-        .await
-        .map_err(|error| Failure::from(laravel::Error::new(500, error)))?;
-    let (body, coding) = kept.chosen(|coding| accepted(&request, coding));
     let mut response = with_headers(
-        Response::new((StatusCode::OK, body)),
+        Response::new((StatusCode::OK, sent.bytes)),
         &[
             ("content-type", "application/octet-stream"),
             ("content-security-policy", "default-src 'none'; sandbox"),
@@ -83,8 +87,11 @@ pub(crate) async fn bundle(
     )?;
     let headers = response.headers_mut();
     headers.append(header::VARY, HeaderValue::from_static("accept-encoding"));
-    if let Some(coding) = coding {
-        headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static(coding));
+    if let Some(coding) = coding.filter(|_| sent.is_encoded) {
+        headers.insert(
+            header::CONTENT_ENCODING,
+            HeaderValue::from_static(coding.name()),
+        );
     }
     Ok(response)
 }

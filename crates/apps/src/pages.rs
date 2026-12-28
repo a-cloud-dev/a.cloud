@@ -14,6 +14,7 @@ const SURFACE: &str = include_str!("../sql/component_surface.sql");
 const ASSET: &str = include_str!("../sql/component_asset.sql");
 const EARLIER_SURFACE: &str = include_str!("../sql/earlier_surface.sql");
 const EARLIER_ASSET: &str = include_str!("../sql/earlier_asset.sql");
+const BUNDLE: &str = include_str!("../sql/component_bundle.sql");
 const EARLIER_BUNDLE: &str = include_str!("../sql/earlier_bundle.sql");
 
 #[derive(Clone, Copy, Debug)]
@@ -23,10 +24,39 @@ pub struct Edition<'a> {
     pub assets_digest: &'a str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coding {
+    Brotli,
+    Gzip,
+}
+
+impl Coding {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Brotli => "br",
+            Self::Gzip => "gzip",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Bundle {
+    pub plain: Vec<u8>,
+    pub brotli: Option<Vec<u8>>,
+    pub gzip: Option<Vec<u8>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct SentBundle {
+    pub bytes: Vec<u8>,
+    pub is_encoded: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentPage {
     pub manifest: Value,
-    pub bundle: Vec<u8>,
+    pub bundle: Bundle,
     pub bundle_digest: String,
     pub assets_digest: Option<String>,
     pub assets: Vec<StoredAsset>,
@@ -40,13 +70,16 @@ pub(super) async fn store_page(
 ) -> Result<()> {
     sqlx::query(
         "INSERT INTO plugin_component_pages
-         (plugin_id, digest, manifest_json, bundle, bundle_digest, assets_digest)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (plugin_id, digest) DO NOTHING",
+         (plugin_id, digest, manifest_json, bundle, bundle_br, bundle_gzip, bundle_digest,
+          assets_digest)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (plugin_id, digest) DO NOTHING",
     )
     .bind(plugin)
     .bind(digest)
     .bind(&page.manifest)
-    .bind(&page.bundle)
+    .bind(&page.bundle.plain)
+    .bind(&page.bundle.brotli)
+    .bind(&page.bundle.gzip)
     .bind(&page.bundle_digest)
     .bind(&page.assets_digest)
     .execute(&mut *tx)
@@ -152,26 +185,26 @@ pub async fn page(
 pub async fn bundle(
     c: &mut PgConnection,
     running: (&str, &ArtifactRef),
-    bundle_digest: &str,
-) -> Result<Option<Vec<u8>>> {
+    (bundle_digest, coding): (&str, Option<Coding>),
+) -> Result<Option<SentBundle>> {
     let (scope, artifact) = running;
-    let current = sqlx::query_scalar(
-        "SELECT bundle FROM plugin_component_pages
-         WHERE plugin_id = $1 AND digest = $2 AND bundle_digest = $3",
-    )
-    .bind(&artifact.plugin)
-    .bind(&artifact.digest)
-    .bind(bundle_digest)
-    .fetch_optional(&mut *c)
-    .await?;
+    let coding = coding.map(Coding::name);
+    let current = sqlx::query_as(BUNDLE)
+        .bind(&artifact.plugin)
+        .bind(&artifact.digest)
+        .bind(bundle_digest)
+        .bind(coding)
+        .fetch_optional(&mut *c)
+        .await?;
     if current.is_some() {
         return Ok(current);
     }
-    Ok(sqlx::query_scalar(EARLIER_BUNDLE)
+    Ok(sqlx::query_as(EARLIER_BUNDLE)
         .bind(scope)
         .bind(&artifact.plugin)
         .bind(bundle_digest)
         .bind(oldest())
+        .bind(coding)
         .fetch_optional(c)
         .await?)
 }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_apps::{AssetVariant, ComponentPage, StoredAsset};
+use acloud_apps::{AssetVariant, Bundle, ComponentPage, StoredAsset};
 use acloud_plugins::PluginError;
 use acloud_plugins::package::{PackagePage, asset_media_type};
 use bytes::Bytes;
@@ -45,7 +45,10 @@ pub(crate) fn stored_page(
         page: ComponentPage {
             manifest,
             bundle_digest: acloud_plugins::sha256_hex(&page.bundle),
-            bundle: page.bundle.clone(),
+            bundle: Bundle {
+                plain: page.bundle.clone(),
+                ..Bundle::default()
+            },
             assets_digest: (!assets.is_empty())
                 .then(|| acloud_plugins::sha256_hex(listing.as_bytes())),
             assets,

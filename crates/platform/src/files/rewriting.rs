@@ -1,12 +1,18 @@
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use acloud_base::secret::unix_now;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use sqlx::PgPool;
+use tokio::time::{Instant, sleep};
 
 const MOST_BYTES_AN_HOUR: i64 = 10 * 1024 * 1024 * 1024;
 const HOUR: i64 = 60 * 60;
 const MINUTE: i64 = 60;
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
+const PAUSE: Duration = Duration::from_millis(200);
+const MOST_WAITING: usize = 4;
+const MOST_WAITING_FOR_ONE: usize = 2;
 const RENEW_EVERY: Duration = Duration::from_secs(10);
 const FORGOTTEN_AFTER_SECONDS: i64 = 60;
 const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
@@ -37,43 +43,107 @@ fn over_the_limit(full_since: i64, now: i64) -> CapabilityError {
     ))
 }
 
+fn busy() -> CapabilityError {
+    CapabilityError::Limit(
+        "another large file of yours is being saved, try again in a moment".into(),
+    )
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Queue(Arc<Mutex<Vec<i64>>>);
+
+struct Place<'a> {
+    queue: &'a Queue,
+    person: i64,
+}
+
+impl Queue {
+    fn place(&self, person: i64) -> Option<Place<'_>> {
+        let mut waiting = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = waiting.iter().filter(|one| **one == person).count();
+        if waiting.len() >= MOST_WAITING || own >= MOST_WAITING_FOR_ONE {
+            return None;
+        }
+        waiting.push(person);
+        Some(Place {
+            queue: self,
+            person,
+        })
+    }
+}
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        let mut waiting = self.queue.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = waiting.iter().position(|one| *one == self.person) {
+            waiting.swap_remove(at);
+        }
+    }
+}
+
+async fn begun(db: &PgPool, person: i64, bytes: i64) -> CapabilityResult<Option<i64>> {
+    let now = unix_now();
+    let mut tx = db.begin().await?;
+    sqlx::query(ONE_AT_A_TIME)
+        .bind(format!("rewrites|{person}"))
+        .execute(&mut *tx)
+        .await?;
+    let full_since: Option<i64> = sqlx::query_scalar(FULL_SINCE)
+        .bind(person)
+        .bind(now - HOUR)
+        .bind(MOST_BYTES_AN_HOUR - bytes)
+        .fetch_one(&mut *tx)
+        .await?;
+    if let Some(full_since) = full_since {
+        return Err(over_the_limit(full_since, now));
+    }
+    let is_running: bool = sqlx::query_scalar(RUNNING)
+        .bind(person)
+        .bind(now - FORGOTTEN_AFTER_SECONDS)
+        .fetch_one(&mut *tx)
+        .await?;
+    if is_running {
+        tx.rollback().await?;
+        return Ok(None);
+    }
+    let id = sqlx::query_scalar(BEGIN)
+        .bind(person)
+        .bind(bytes)
+        .bind(now)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Some(id))
+}
+
+async fn begun_in_turn(
+    db: &PgPool,
+    queue: &Queue,
+    (person, bytes): (i64, i64),
+) -> CapabilityResult<i64> {
+    if let Some(id) = begun(db, person, bytes).await? {
+        return Ok(id);
+    }
+    let _place = queue.place(person).ok_or_else(busy)?;
+    let until = Instant::now() + LONGEST_WAIT;
+    while Instant::now() < until {
+        sleep(PAUSE).await;
+        if let Some(id) = begun(db, person, bytes).await? {
+            return Ok(id);
+        }
+    }
+    Err(busy())
+}
+
 impl Rewriting {
-    pub(super) async fn begin(db: &PgPool, person: i64, bytes: i64) -> CapabilityResult<Self> {
-        let now = unix_now();
-        let mut tx = db.begin().await?;
-        sqlx::query(ONE_AT_A_TIME)
-            .bind(format!("rewrites|{person}"))
-            .execute(&mut *tx)
-            .await?;
-        let is_running: bool = sqlx::query_scalar(RUNNING)
-            .bind(person)
-            .bind(now - FORGOTTEN_AFTER_SECONDS)
-            .fetch_one(&mut *tx)
-            .await?;
-        if is_running {
-            return Err(CapabilityError::Limit(
-                "another large file of yours is being saved, try again in a moment".into(),
-            ));
-        }
-        let full_since: Option<i64> = sqlx::query_scalar(FULL_SINCE)
-            .bind(person)
-            .bind(now - HOUR)
-            .bind(MOST_BYTES_AN_HOUR - bytes)
-            .fetch_one(&mut *tx)
-            .await?;
-        if let Some(full_since) = full_since {
-            return Err(over_the_limit(full_since, now));
-        }
-        let id = sqlx::query_scalar(BEGIN)
-            .bind(person)
-            .bind(bytes)
-            .bind(now)
-            .fetch_one(&mut *tx)
-            .await?;
-        tx.commit().await?;
+    pub(super) async fn begin(
+        db: &PgPool,
+        queue: &Queue,
+        of: (i64, i64),
+    ) -> CapabilityResult<Self> {
         Ok(Self {
+            id: begun_in_turn(db, queue, of).await?,
             db: db.clone(),
-            id,
             is_open: true,
         })
     }
@@ -87,7 +157,7 @@ impl Rewriting {
 
     async fn stay(&self) -> ! {
         loop {
-            tokio::time::sleep(RENEW_EVERY).await;
+            sleep(RENEW_EVERY).await;
             let renewed = sqlx::query(RENEW).bind(self.id).bind(unix_now());
             if let Err(error) = renewed.execute(&self.db).await {
                 tracing::warn!(%error, "a long save could not be renewed");

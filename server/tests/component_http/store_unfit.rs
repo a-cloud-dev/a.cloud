@@ -1,6 +1,6 @@
 use acloud_apps::{
-    ArtifactRef, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging, Cutover,
-    DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
+    ArtifactRef, Bundle, ComponentArtifact, ComponentInstall, ComponentPage, ComponentStaging,
+    Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, Which, switch,
 };
 use acloud_core::Cloud;
 use acloud_core::iam::By;
@@ -97,7 +97,10 @@ async fn installed_with_a_page(world: &World, digest: &str) {
         .expect("staged");
     let page = ComponentPage {
         manifest: json!({ "name": "Diary", "icon": "folder", "nav": [] }),
-        bundle: b"export {}".to_vec(),
+        bundle: Bundle {
+            plain: b"export {}".to_vec(),
+            ..Bundle::default()
+        },
         bundle_digest: acloud_plugins::sha256_hex(b"export {}"),
         assets_digest: None,
         assets: Vec::new(),

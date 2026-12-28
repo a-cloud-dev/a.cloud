@@ -41,6 +41,12 @@ const BACKLOG: &str =
         count(*) FILTER (WHERE claimed_by IS NULL AND attempts >= $1) AS dead
     FROM search_outbox";
 
+const GIVEN_UP: &str = "SELECT COALESCE(last_error, '') AS reason, count(*) AS count
+    FROM search_outbox WHERE claimed_by IS NULL AND attempts >= $1
+    GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 20";
+const TRY_AGAIN: &str = "UPDATE search_outbox SET attempts = 0, last_error = NULL, run_after = 0
+    WHERE claimed_by IS NULL AND attempts >= $1";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Upsert = 1,
@@ -124,6 +130,24 @@ pub async fn backlog(c: &mut PgConnection) -> Result<Backlog> {
         .bind(MAX_ATTEMPTS)
         .fetch_one(c)
         .await?)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, FromRow)]
+pub struct GivenUp {
+    pub reason: String,
+    pub count: i64,
+}
+
+pub async fn given_up(c: &mut PgConnection) -> Result<Vec<GivenUp>> {
+    Ok(sqlx::query_as(GIVEN_UP)
+        .bind(MAX_ATTEMPTS)
+        .fetch_all(c)
+        .await?)
+}
+
+pub async fn try_again(c: &mut PgConnection) -> Result<u64> {
+    let tried = sqlx::query(TRY_AGAIN).bind(MAX_ATTEMPTS).execute(c).await?;
+    Ok(tried.rows_affected())
 }
 
 pub async fn claim(c: &mut PgConnection, worker: &str, lane: Lane, limit: i64) -> Result<Vec<Job>> {

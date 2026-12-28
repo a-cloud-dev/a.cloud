@@ -34,7 +34,7 @@ pub use index::{Body, Doc, forget, matching, put, update_vectors};
 pub use kind::{Kind, Ref};
 pub use meaning::{DEFAULT_MODEL, EmbeddingChange, EmbeddingSettings, configure, embeddings};
 pub use models::{DIMENSIONS, EmbedKind, Embedder, Reranker};
-pub use outbox::{Backlog, Op, backlog, touch};
+pub use outbox::{Backlog, GivenUp, Op, backlog, given_up, touch, try_again};
 pub use place::{Place, document, locate};
 pub use query::{Among, Mode, Patience, Query};
 pub use search::Search;

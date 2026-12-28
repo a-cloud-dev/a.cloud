@@ -25,6 +25,10 @@ fn words_of(version: &str) -> String {
     format!("[{}\"end\"]", format!("\"{version}\",").repeat(2000))
 }
 
+pub(super) fn code_of(version: &str) -> String {
+    format!("export const page = '{version}'\n").repeat(200)
+}
+
 fn built(version: &str) -> Vec<u8> {
     let words = words();
     package(
@@ -34,7 +38,7 @@ fn built(version: &str) -> Vec<u8> {
         "[capabilities]\nscopes = [\"acloud:surface\"]\n",
         &[
             ("page/page.json", PAGE.as_bytes()),
-            ("page/page.js", format!("code of {version}").as_bytes()),
+            ("page/page.js", code_of(version).as_bytes()),
             ("assets/editor.js", SCRIPT),
             (
                 "assets/later.js",
@@ -47,12 +51,12 @@ fn built(version: &str) -> Vec<u8> {
     )
 }
 
-struct Edition {
+pub(super) struct Edition {
     bundle: String,
     assets: String,
 }
 
-async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
+pub(super) async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     let built = built(version);
     let digest = sha256_hex(&built);
     shelf.publish_packages(&[(format!("{PLUGIN}-{version}.acpkg"), built)]);
@@ -72,7 +76,7 @@ async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition {
     }
 }
 
-async fn installed() -> (World, Shelf, Edition) {
+pub(super) async fn installed() -> (World, Shelf, Edition) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish_packages(&[(format!("{PLUGIN}-0.1.0.acpkg"), built("0.1.0"))]);
@@ -94,7 +98,7 @@ fn document_of(edition: &Edition) -> String {
     format!("/plugin-surface/{PLUGIN}/{}/editor", edition.assets)
 }
 
-fn bundle_of(edition: &Edition) -> String {
+pub(super) fn bundle_of(edition: &Edition) -> String {
     format!("/apps/{PLUGIN}/bundle/{}.js", edition.bundle)
 }
 
