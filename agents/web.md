@@ -12,6 +12,7 @@
 - Mended on the way: `chosenCells.dom.test.tsx` did not wait for the day picker to arrive.
 - **28 December, 06:05:** 47, 48, 49 and the eleven small points read and good; I merge them (09729cd40, SDK 4e389eb) as soon as my run is green. Main will then be ahead by one line of mine in `RichText/field/Suggestions.tsx`: the small field wrote `item.text` as the name of a person, the full field writes the label, so one comment read "@@Jonas Brandt". It writes `item.label` now, `suggestions.dom.test.tsx` holds it for all three fields. Merge main before you hand over 0.130.0. If that step is not ready, hand over nothing half: what is done and green may go first.
 - **28 December, 06:55:** main is a4dc598e6, SDK main 4e389eb: 47, 48, 49 and the small points are in.
+- **51, small:** in a text that is read, a fold (`expand`) opens only at its arrow. A press anywhere on its title row opens and closes it, Enter and Space too, the row says `aria-expanded`; marking words of the title with the mouse does not toggle it, a link in it still leads away. While writing it stays as it is.
 - **50, small:** in a `surface.dialog` with `fact(label, value)` a long label is cut ("Zeichen ohne Leerze…", Word's word count in German). It wraps, or the label takes the room its value does not need; 1440 and 375, both languages.
 - Order from here: 36, 42, 47, the rest of 29 with 32 to 46, then 7, 6, 11 to 14.
 
