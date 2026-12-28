@@ -5,7 +5,11 @@ mod support;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acloud_core::Cloud;
+use acloud_core::iam::By;
+use acloud_core::users::UserUpdate;
 use app::support::Account;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Metadata, Subscriber, span};
@@ -116,4 +120,42 @@ async fn a_visit_that_asks_for_a_part_reads_only_that_part(app: Application) {
         );
     }
     a_file_is_sent_without_what_only_a_page_shows(&app, &admin).await;
+}
+
+async fn signed_in(app: &Application, login: &str) -> TestResponse {
+    let form = app.get("/login").await;
+    app.post("/login")
+        .with_cookies_from(&form)
+        .form([("login", login), ("password", support::PASSWORD)])
+        .await
+}
+
+#[laravel::test(app = support::app)]
+async fn the_person_is_read_together_with_the_sign_in_and_a_disabled_one_is_out_at_once(
+    app: Application,
+) {
+    let mia = support::member(&app, "mia", false).await;
+    support::member(&app, "root", true).await;
+    let session = signed_in(&app, "mia").await;
+
+    let visit = app.get("/account").with_cookies_from(&session);
+    let read = statements_of(async { visit.await.assert_ok().assert_inertia() }).await;
+    assert!(read.contains("login_sessions"), "{read}");
+    assert!(!read.contains("SELECT * FROM users"), "{read}");
+
+    let cloud = app.resolve::<Cloud>().await;
+    let disabled = UserUpdate {
+        display_name: mia.user.display_name.clone(),
+        email: None,
+        is_admin: false,
+        is_disabled: true,
+        quota_bytes: None,
+    };
+    let changed = cloud
+        .users
+        .update(&By::System("test"), mia.user.id, &disabled)
+        .await;
+    assert!(changed.is_ok());
+    let visit = app.get("/account").with_cookies_from(&session).await;
+    visit.assert_redirect_to("/login");
 }

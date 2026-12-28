@@ -11,5 +11,6 @@ mod preview_painter;
 mod relay;
 
 pub use accounts::Accounts;
+pub(crate) use accounts::signed_in;
 pub use cloud::{OWNER_CONNECTION, open, open_with, register, relay_of, send_through_relay};
 pub(crate) use preview_painter::ChildPainter;
