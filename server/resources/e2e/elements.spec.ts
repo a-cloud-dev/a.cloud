@@ -242,10 +242,10 @@ async function movedWhileLoading(page: Page, name: string, width: number, part: 
 
 for (const width of WIDTHS)
   test(`a calendar holds its place while it loads, at ${width}`, async ({ page }) => {
-    expect(await movedWhileLoading(page, 'week', width, /assets\/calendar-[^/]*\.js/, '[data-occ]')).toBe(0)
+    expect(await movedWhileLoading(page, 'week', width, /assets\/calendar-[\w-]{8}\.js/, '[data-occ]')).toBe(0)
   })
 
-for (const name of ['comment', 'description', 'undescribed', 'composer'])
+for (const name of ['comment', 'description', 'undescribed', 'composer', 'letter'])
   for (const width of WIDTHS)
     test(`formatted text holds its place while it loads: ${name} at ${width}`, async ({ page }) => {
       expect(await movedWhileLoading(page, name, width, /richtext[^/]*\.js/i, '.ProseMirror, button')).toBeLessThanOrEqual(2)
