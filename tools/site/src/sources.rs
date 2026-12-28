@@ -7,12 +7,16 @@ use serde::Deserialize;
 use crate::error::{Error, Result, read_toml};
 
 const OWN: &str = "core";
+const FETCH: [&str; 5] = ["fetch", "--quiet", "--depth", "1", "--filter=blob:none"];
+const CHECK_OUT: [&str; 5] = ["checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Named {
     repository: String,
     commit: Option<String>,
+    #[serde(default)]
+    only: Vec<String>,
 }
 
 pub struct Source {
@@ -67,16 +71,17 @@ fn fetched(root: &Path, name: &str, named: &Named) -> Result<PathBuf> {
         return Ok(folder);
     }
     std::fs::create_dir_all(&folder).map_err(|cause| Error::about(folder.display(), cause))?;
-    git(&folder, &["init", "--quiet"])?;
     let address = format!("{}.git", named.repository);
-    git(
-        &folder,
-        &["fetch", "--quiet", "--depth", "1", &address, commit],
-    )?;
-    git(
-        &folder,
-        &["checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"],
-    )?;
+    git(&folder, &["init", "--quiet"])?;
+    git(&folder, &["config", "remote.origin.url", &address])?;
+    let mut only = vec!["sparse-checkout", "set", "--no-cone"];
+    match named.only.as_slice() {
+        [] => only.push("/*"),
+        chosen => only.extend(chosen.iter().map(String::as_str)),
+    }
+    git(&folder, &only)?;
+    git(&folder, &[&FETCH[..], &["origin", commit]].concat())?;
+    git(&folder, &CHECK_OUT)?;
     Ok(folder)
 }
 
@@ -85,6 +90,7 @@ fn git(folder: &Path, arguments: &[&str]) -> Result<String> {
         return Err(Error::new(format!("{} is no folder", folder.display())));
     }
     let answer = Command::new("git")
+        .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_CEILING_DIRECTORIES", folder.parent().unwrap_or(folder))
         .arg("-C")
         .arg(folder)

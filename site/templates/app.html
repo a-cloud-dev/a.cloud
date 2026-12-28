@@ -55,17 +55,20 @@
 </dl>
 </section>
 {% endif %}
+{% set releases = app.releases|rejectattr("version", "eq", "next")|list if is_store_open else app.releases %}
+{% if releases %}
 <section class="news" aria-labelledby="news">
 <h2 id="news">{{ t.whats_new }}</h2>
-{{ release(app.releases[0]) }}
-{% if app.releases|length > 1 %}
+{{ release(releases[0]) }}
+{% if releases|length > 1 %}
 <details><summary>{{ t.older }}</summary>
-{% for one in app.releases[1:] %}
+{% for one in releases[1:] %}
 {{ release(one) }}
 {% endfor %}
 </details>
 {% endif %}
 </section>
+{% endif %}
 </div>
 <section aria-labelledby="allows">
 <h2 id="allows">{{ t.allows }}</h2>

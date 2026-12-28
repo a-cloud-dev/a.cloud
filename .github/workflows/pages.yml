@@ -3,27 +3,30 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**/*.md", "tools/site/**", ".github/workflows/pages.yml"]
+    paths:
+      - site/**
+      - docs/**
+      - deploy/embed.md
+      - tools/site/**
+      - crates/rights/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
+    if: vars.PUBLISH_SITE == 'yes'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
@@ -32,11 +35,21 @@ jobs:
         run: |
           rustup toolchain install 1.99 --profile minimal
           rustup default 1.99
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo xtask site
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: target/site/a.cloud
+
+  deploy:
+    needs: build
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use super::entries;
 use super::front::{self, Front};
+use super::made;
 use crate::config::{Entry, Menu};
 use crate::error::{Error, Result, read};
 use crate::markup::{Heading, headings};
@@ -75,7 +76,10 @@ fn text(from: &str, entries: &[&Entry], sources: &Sources) -> Result<Text> {
     let source: &Source = sources
         .get(name)
         .ok_or_else(|| Error::about("no source is called", name))?;
-    let whole = read(&source.root.join(file))?;
+    let whole = match made::text(sources, name, file)? {
+        Some(made) => made,
+        None => read(&source.root.join(file))?,
+    };
     let (front, body) = front::split(&whole)?;
     let mut text = Text {
         source: name.to_owned(),

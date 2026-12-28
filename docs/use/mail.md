@@ -8,7 +8,7 @@ You have an address here once your administrator has set up a mail domain.
 
 ## Read and answer
 
-A message and its answers stay together as one conversation. Your reply opens beside it, so you can read on while you write.
+Press **Write** for a new message. A message and its answers stay together as one conversation. Your reply opens right below it. To read on elsewhere while you write, choose **Write in a window**.
 
 Nearly everything has a key. Press `?` to see them.
 
@@ -28,7 +28,7 @@ The search looks into messages and the names of attached files. Short forms narr
 
 ## Save typing
 
-The settings hold your **signatures**, **templates** for texts you often write, and the **absence** reply for your holidays.
+The settings hold your **signatures**, **templates** for texts you often write, and the **Absence** reply for your holidays.
 
 ## Move here from another mail program
 

@@ -65,6 +65,7 @@ pub struct Entry {
     pub path: String,
     pub from: String,
     pub title: Option<String>,
+    pub lead: Option<String>,
     #[serde(default)]
     pub starts: Vec<String>,
     #[serde(default)]

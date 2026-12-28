@@ -13,6 +13,10 @@ descriptions = { en = "Notes for everybody." }
 file = "assets/page.webp"
 alt = { en = "A page" }
 [[changelog]]
+version = "next"
+date = "2026-12-20"
+entries = { en = ["Not out yet"] }
+[[changelog]]
 version = "1.0.0"
 date = "2026-12-01"
 entries = { en = ["The first one"] }
@@ -181,7 +185,7 @@ fn a_small_site_is_built_from_the_texts_and_the_apps() {
     assert!(two.contains("id=\"three\"") && !two.contains("End."));
     let app = small.page("apps/notes/index.html");
     assert!(app.contains("Write &lt;it&gt; down."));
-    assert!(app.contains("Your data in this app"));
+    assert!(app.contains("Your data in this app") && app.contains("Not out yet"));
     assert!(app.contains("Kept on your server, apart from other apps"));
     assert!(small.page("search.json").contains("Write <it> down."));
 }
@@ -250,4 +254,5 @@ fn an_open_store_shows_the_way_to_install() {
 
     let app = small.page("apps/notes/index.html");
     assert!(app.contains("How to install") && !app.contains("being prepared"));
+    assert!(app.contains("The first one") && !app.contains("Not out yet"));
 }

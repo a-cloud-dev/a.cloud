@@ -60,8 +60,8 @@ title = "Administer"
 page = [
   { path = "sign-in", from = "core:docs/sign-in.md" },
   { path = "nextcloud-clients", from = "core:docs/nextcloud-clients.md", title = "Nextcloud clients" },
-  { path = "permissions", from = "core:docs/iam.md", title = "Permissions" },
-  { path = "search", from = "core:docs/search.md", title = "Search" },
+  { path = "permissions", from = "core:docs/permissions.md" },
+  { path = "search", from = "core:docs/search-settings.md" },
   { path = "app-registry", from = "core:docs/plugin-registry.md" },
 ]
 
@@ -94,7 +94,7 @@ page = [
   { path = "pages", from = "sdk:guide/pages.md", starts = ["Pages"], title = "How pages work" },
   { path = "form", from = "sdk:guide/pages.md", starts = ["A form"], picture = [{ under = "A form", file = "kit/form.webp", alt = "A form with a day, a time, two choices and a field for notes" }] },
   { path = "page-files", from = "sdk:guide/pages.md", starts = ["Files"], title = "Files on a page" },
-  { path = "board", from = "sdk:guide/pages.md", starts = ["A board"] },
+  { path = "board", from = "sdk:guide/pages.md", starts = ["A board", "A board of cards"], title = "Boards", picture = [{ under = "A board of cards", file = "kit/board.webp", alt = "Three columns with cards that carry a number, a tag and a person" }] },
   { path = "navigation", from = "sdk:guide/pages.md", starts = ["Navigation"] },
   { path = "page-search", from = "sdk:guide/pages.md", starts = ["Search"], title = "Search in your app" },
   { path = "every-screen", from = "sdk:guide/pages.md", starts = ["Dark mode, phones, keyboard", "What is not possible"], title = "Every screen" },
@@ -104,9 +104,14 @@ page = [
 title = "Components"
 page = [
   { path = "components", from = "sdk:guide/pages.md", starts = ["Building blocks"], title = "All components", picture = [{ under = "Building blocks", file = "kit/rows.webp", alt = "Two lists with a box to tick, a sign, tags and a person on each row" }] },
-  { path = "lists", from = "sdk:guide/pages.md", starts = ["Pictures of files", "Chosen rows", "Cells that are chosen in place", "Marks chosen in place"], title = "Lists and tables" },
-  { path = "comments", from = "sdk:guide/pages.md", starts = ["Comments", "Attached files", "Reactions"], title = "Comments, files and reactions" },
-  { path = "access", from = "sdk:guide/pages.md", starts = ["Who has access"] },
+  { path = "lists", from = "sdk:guide/pages.md", starts = ["Pictures of files", "Chosen rows", "Cells that are chosen in place", "Marks chosen in place"], title = "Lists and tables", picture = [{ under = "Cells that are chosen in place", file = "kit/table.webp", alt = "A table of berths with their state and the person responsible" }] },
+  { path = "comments", from = "sdk:guide/pages.md", starts = ["Comments", "Attached files", "Reactions"], title = "Comments, files and reactions", picture = [{ under = "Comments", file = "kit/comments.webp", alt = "A comment with reactions, an answer below it and a field for the next one" }, { under = "Attached files", file = "kit/files.webp", alt = "Three attached files as tiles with name and size" }] },
+  { path = "access", from = "sdk:guide/pages.md", starts = ["Who has access"], picture = [{ under = "Who has access", file = "kit/access.webp", alt = "The owner, a person who can change and a group that can read" }] },
+  { path = "properties", from = "sdk:guide/pages.md", starts = ["Properties and toolbars"], picture = [{ under = "Properties and toolbars", file = "kit/properties.webp", alt = "Status, labels, a day and points of an issue, each with its name" }] },
+  { path = "charts", from = "sdk:guide/pages.md", starts = ["Charts", "A timeline", "A graph"], title = "Charts, timelines and graphs", picture = [{ under = "Charts", file = "kit/chart.webp", alt = "A line of the points left beside the ideal line" }, { under = "A timeline", file = "kit/timeline.webp", alt = "Three bars over months, two of them linked" }, { under = "A graph", file = "kit/graph.webp", alt = "Three states joined by arrows" }] },
+  { path = "rich-text", from = "sdk:guide/pages.md", starts = ["Rich text", "Write together", "Links, comments and blocks in a text", "Pictures in a text"], title = "Rich text", picture = [{ under = "Rich text", file = "kit/text.webp", alt = "A text with a heading and a list, and the tools above it" }] },
+  { path = "frame", from = "sdk:guide/pages.md", starts = ["Stay on the page", "The way back on a phone", "Side bar, header and side panel", "Signs for kinds of files"], title = "Side bar, header and way back" },
+  { path = "actions", from = "sdk:guide/pages.md", starts = ["Choose a file", "Buttons in rows, menus and messages", "Keys and commands"], title = "Buttons, menus and keys" },
   { path = "surfaces", from = "sdk:guide/pages.md", starts = ["Surfaces"] },
   { path = "live-rooms", from = "sdk:guide/pages.md", starts = ["Live rooms"] },
 ]
@@ -134,6 +139,17 @@ page = [
   { path = "licences", from = "sdk:guide/licences.md" },
 ]
 
+[[part.group]]
+title = "Reference"
+page = [
+  { path = "plugin-toml", from = "sdk:crates/acloud-cli/src/declared.rs", title = "plugin.toml" },
+  { path = "wit-data", from = "sdk:wit", starts = ["types", "sql", "transactions", "blobs", "files", "render", "config", "secrets"], title = "Interfaces for data", lead = "What an app can keep and read. The SDK for Rust wraps all of this; the exact form matters if you write in another language or want to know what crosses the border." },
+  { path = "wit-people", from = "sdk:wit", starts = ["identity", "authorization", "directory", "notifications", "mail-submission", "live"], title = "Interfaces for people", lead = "Who is there, what they may do, and how an app reaches them." },
+  { path = "wit-work", from = "sdk:wit", starts = ["events", "jobs", "search", "log", "peers"], title = "Interfaces for work", lead = "What an app does by itself: events, jobs, search and its log." },
+  { path = "wit-outside", from = "sdk:wit", starts = ["http-client", "servers", "webhooks", "assistant-tools"], title = "Interfaces to the outside", lead = "Other servers, services that report, and assistants that call an app." },
+  { path = "wit-parts", from = "sdk:wit", starts = ["acloud:http/handler", "acloud:page/handler", "acloud:serve/handler", "acloud:service/connections", "acloud:shell/contributions"], title = "What an app answers", lead = "The functions a.cloud calls in your app. The SDK writes them from your code." },
+]
+
 [[part]]
 id = "inside"
 title = "How it is built"
@@ -147,7 +163,7 @@ page = [
   { path = "core-boundary", from = "core:docs/platform-2/core-boundary.md" },
   { path = "capabilities", from = "core:docs/platform-2/capabilities.md" },
   { path = "access", from = "core:docs/platform-2/access.md", title = "Access" },
-  { path = "app-pages", from = "core:docs/platform-2/pages.md" },
+  { path = "app-pages", from = "core:docs/platform-2/pages.md", title = "Pages of apps" },
   { path = "files", from = "core:docs/core/files.md" },
   { path = "interface", from = "core:docs/ui.md" },
   { path = "decisions", from = "core:docs/platform-2/decisions.md", title = "Decisions" },
@@ -157,9 +173,11 @@ page = [
 title = "All other papers"
 is_folded = true
 page = [
-  { path = "activation", from = "core:docs/platform-component-activation.md" },
+  { path = "permissions", from = "core:docs/iam.md", title = "How permissions are decided" },
+  { path = "search", from = "core:docs/search.md", title = "How the search works" },
+  { path = "activation", from = "core:docs/platform-component-activation.md", title = "How apps are connected and switched on" },
   { path = "interfaces", from = "core:docs/platform-2/interfaces/README.md" },
-  { path = "fast-calls", from = "core:docs/platform-2/fast-calls.md" },
+  { path = "fast-calls", from = "core:docs/platform-2/fast-calls.md", title = "Fast calls between apps" },
   { path = "permanent-parts", from = "core:docs/platform-2/service-interface.md", title = "New fields without a new core" },
   { path = "outside", from = "core:docs/platform-2/outside.md", title = "Outside services" },
   { path = "ready-apps", from = "core:docs/platform-2/ready-apps.md" },

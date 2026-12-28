@@ -12,7 +12,7 @@ Star the people you need most, and sort others with labels. A contact can have s
 
 ## Bring your contacts along
 
-Open **Import and export** and choose a vCard file, or a table from Google or Outlook. You can take everything out again the same way.
+Open **Import** at the left and choose a vCard file, or a table from Google or Outlook. As soon as you have contacts it is called **Import and export**, and you can take everything out again there.
 
 To have them on your phone, [connect the phone](devices.md#contacts-and-calendars).
 

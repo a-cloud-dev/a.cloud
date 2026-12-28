@@ -10,13 +10,15 @@ import { createSession, type Session } from '@/remote/host/session'
 import { NavSlot } from '@/apps/NavSlot'
 import { SideColumn } from '@/features/shell/SideColumn'
 import { useBarPart } from '@/ui/appBar'
-import { CASES } from './elementCases'
+import { CASES, type Case } from './elementCases'
+import { GUIDE_CASES } from './guideCases'
 
 const params = new URLSearchParams(window.location.search)
 document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light'
 setLocale('en')
 
-const shown = CASES[params.get('case') ?? 'rows'] ?? { children: [], wires: [] }
+const all: Record<string, Case> = { ...GUIDE_CASES, ...CASES }
+const shown = all[params.get('case') ?? 'rows'] ?? { children: [], wires: [] }
 const tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], shown.children], ...shown.wires], roots: [1] }, () => true)
 const real = createSession({ id: 'notes', name: 'Notes', icon: 'note', nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' })
 const subscribe = () => () => true

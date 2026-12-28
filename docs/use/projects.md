@@ -8,14 +8,14 @@ A **project** holds the work of a team. Each piece of work is an **issue**: it h
 
 ## Start
 
-Begin a project from a template. There are templates for software, but also for events, purchases, construction or your own tasks. A template brings its steps and fields; you can change them later.
+Press **Create project** (later the **+** beside **Projects**), give it a name and choose a board. **More templates** has some for software, but also for events, purchases, construction or your own tasks. A template brings its steps and fields; you can change them later.
 
 ## See the work
 
 - The **board** shows issues as cards. Move a card and its state changes.
-- The **backlog** holds what is not planned yet. Teams that work in **sprints** fill them from there.
-- The **list** shows everything as a table.
-- **Reports** show how it is going.
+- With the template **Board with sprints** there is also a **Backlog**. It holds what is not planned yet, and sprints are filled from there.
+- **Issues** shows everything as a table.
+- **Reports**, under **More**, show how it is going.
 
 ## Work on an issue
 

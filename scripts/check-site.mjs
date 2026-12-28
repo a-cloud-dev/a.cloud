@@ -9,7 +9,7 @@ const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE
 const site = fileURLToPath(new URL("../target/site", import.meta.url));
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
-const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/",
+const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/", "docs/build/charts/", "docs/build/plugin-toml/", "docs/build/wit-data/", "docs/run/permissions/",
   "apps/", "apps/category/productivity/", "apps/calendar/", "apps/mail/", "404.html"];
 const WIDTHS = [320, 375, 768, 1024, 1440, 1920];
 const WIDTHS_FOR_AXE = [375, 1440];
@@ -101,11 +101,19 @@ async function buttonsDoTheirWork(browser) {
   await close();
 }
 
+async function sideListShowsWhereYouAre(browser) {
+  const { page, close } = await open(browser, { viewport: { width: 1440, height: 900 } }, "docs/build/wit-people/");
+  assert.ok(await page.locator(".side [aria-current=page]").last().isVisible());
+  assert.ok(await page.locator(".side").evaluate(side => side.scrollTop > 0));
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await close();
+}
+
 async function menusOpenOnAPhone(browser) {
   const viewport = { width: 375, height: 812 };
   const docs = await open(browser, { viewport }, "docs/build/form/");
   await docs.page.locator(".under button").click();
-  assert.ok(await docs.page.getByRole("link", { name: "A board" }).isVisible());
+  assert.ok(await docs.page.getByRole("link", { name: "Boards" }).isVisible());
   await docs.close();
   const app = await open(browser, { viewport }, "apps/calendar/");
   await app.page.getByRole("button", { name: "Menu" }).click();
@@ -121,7 +129,7 @@ async function menusOpenOnAPhone(browser) {
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  const checks = [homeWorksWithoutScripts, searchFindsAPage, buttonsDoTheirWork, menusOpenOnAPhone, everyPageFits];
+  const checks = [homeWorksWithoutScripts, searchFindsAPage, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, everyPageFits];
   for (const check of checks) await check(browser);
 } finally {
   await browser?.close();

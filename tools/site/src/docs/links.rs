@@ -84,14 +84,19 @@ impl Rules for Linker<'_> {
             return Ok(to.to_owned());
         }
         let (file, anchor) = to.split_once('#').unwrap_or((to, ""));
-        let file = beside(&self.text.file, file)?;
-        if let Some(known) = self.places.of(&self.text.source, &file) {
+        let sources = self.reader.sources;
+        let named = file.split_once(':');
+        let (name, file) = match named.filter(|(name, _)| sources.contains_key(*name)) {
+            Some((name, file)) => (name, file.to_owned()),
+            None => (self.text.source.as_str(), beside(&self.text.file, file)?),
+        };
+        if let Some(known) = self.places.of(name, &file) {
             return known
                 .get(anchor)
                 .cloned()
                 .ok_or_else(|| Error::about("a link leads to a heading that is not there", to));
         }
-        let source = &self.reader.sources[&self.text.source];
+        let source = &sources[name];
         if !source.root.join(&file).exists() {
             return Err(Error::about("a link leads nowhere", to));
         }
@@ -139,7 +144,7 @@ impl Rules for Linker<'_> {
     }
 }
 
-fn beside(file: &str, to: &str) -> Result<String> {
+pub(super) fn beside(file: &str, to: &str) -> Result<String> {
     if to.is_empty() {
         return Ok(file.to_owned());
     }

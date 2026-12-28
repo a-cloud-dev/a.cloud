@@ -1,5 +1,6 @@
 mod front;
 mod links;
+mod made;
 mod texts;
 
 use std::collections::BTreeMap;
@@ -33,6 +34,7 @@ pub struct Page {
     pub marks: Vec<Mark>,
     pub source: String,
     pub app: Option<String>,
+    pub lead: Option<String>,
     #[serde(skip)]
     pub found: Vec<Found>,
 }
@@ -88,7 +90,7 @@ impl Reader<'_> {
         let mut linker = Linker::new(self, entry, text, places);
         let shown = markup::page(&pieces, &mut linker)?;
         linker.finish()?;
-        let description = text.front.description.clone();
+        let description = text.front.description.clone().or(entry.lead.clone());
         Ok(Page {
             url: format!("{}docs/{part}/{}/", self.config.settings.base, entry.path),
             path: format!("docs/{part}/{}/", entry.path),
@@ -99,6 +101,7 @@ impl Reader<'_> {
             marks: shown.marks,
             source: self.sources[&text.source].address_of(&text.file),
             app: text.front.app.clone(),
+            lead: entry.lead.clone(),
             found: shown.found,
         })
     }

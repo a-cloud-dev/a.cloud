@@ -67,4 +67,6 @@ document.addEventListener('keydown', (event) => {
   openSearch()
 })
 followContents()
-document.querySelector('.side [aria-current=page]')?.scrollIntoView({ block: 'nearest' })
+const side = document.querySelector('.side')
+const here = side?.querySelector('ul:not(.parts) [aria-current=page]')
+if (here) side.scrollTop += here.getBoundingClientRect().top - side.getBoundingClientRect().top - side.clientHeight / 2

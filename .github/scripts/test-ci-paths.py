@@ -19,6 +19,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(ci.classify(["README.md", "CHANGELOG.md"]), set())
         self.assertEqual(ci.classify(["README.md", "docs/ux-editors.md"]), {"pages"})
         self.assertEqual(ci.classify(["docs/ux-editors.md", "site/catalog/index.html"]), {"pages"})
+        self.assertEqual(ci.classify(["docs/images/share.webp"]), {"pages"})
 
     def test_app_and_site_union(self):
         self.assertEqual(ci.classify(["server/src/http/handlers/calendar.rs"]), {"app"})

@@ -8,11 +8,11 @@ Office opens Word, Excel and PowerPoint files right where they lie, and saves th
 
 ## Start
 
-Open a file in [Files](files.md), or make a new one there with **New**. The start page of Office has templates and the files you had open last.
+Open a file in [Files](files.md), or make a new one there with **New**. The start page of Office has templates and the files you had open last. When you begin there for the first time, Office asks in which folder new files should go, and remembers it.
 
 ## Save
 
-You do not have to. Every change is saved by itself, and the top of the page says so. Earlier versions are kept, so you can go back.
+You do not have to. Every change is saved by itself, and the top of the page says so. Under **⋮** at the top you find **Earlier versions**, so you can go back.
 
 ## Work together
 
@@ -26,4 +26,4 @@ Wrong words get a red wave; a right click offers better ones. This works in Germ
 
 ## Take it out
 
-Print it, or export it as PDF or in another format.
+**File** has **Print** and **Export**, as PDF or in another format.

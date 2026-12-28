@@ -169,7 +169,7 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 release-please keeps a pull request open with the next version and its changelog. Merging it makes the tag and a draft of the release. Then `release.yml` builds the database image and the image, fetches both without a login, installs that version once from nothing, and only then makes the draft public. When one of these steps fails, the release stays a draft that nobody else sees. Run the failed jobs again after mending the cause.
 
-It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website takes the version from `Cargo.toml` and is published on its own with `pages.yml`. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
+It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website takes the version from `Cargo.toml` and is published on its own with `pages.yml`, once the variable `PUBLISH_SITE` of the repository is `yes`. Its first job builds with a token that only reads, its second only publishes the result. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
 
 ## A release by hand
 

@@ -1,5 +1,6 @@
 .shelf{display:grid;grid-template-columns:262px minmax(0,1fr) 208px;gap:0 clamp(28px,4vw,64px);align-items:start}
-.side,.contents{position:sticky;top:64px;max-height:calc(100dvh - 64px);overflow-y:auto;padding-block:30px 40px;scrollbar-width:thin;overscroll-behavior:contain}
+.side,.contents{position:sticky;top:64px;max-height:calc(100dvh - 64px);overflow-y:auto;padding-block:30px 0;scrollbar-width:thin;overscroll-behavior:contain}
+.side::after,.contents::after{content:"";position:sticky;bottom:0;display:block;height:72px;margin-inline:-14px 0;background:linear-gradient(transparent,var(--page) 85%);pointer-events:none}
 .side{inset:auto;display:block;width:auto;height:auto;margin:0 0 0 -14px;padding-inline:14px 6px;border:0;background:none;color:inherit;font-size:15px}
 .side ul{display:grid;gap:1px}
 .side a{display:flex;align-items:center;gap:11px;padding:6px 12px;margin-inline:-12px 0;border-radius:10px;color:var(--soft);text-decoration:none;line-height:1.4}
