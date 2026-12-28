@@ -59,6 +59,7 @@ export const httpApi = {
   suggest: (q: string, signal?: AbortSignal) => call<FileList>('get', withQuery('/files/suggest', { q }), undefined, signal),
   pickable: (q: string, kind: 'file' | 'folder' | 'both', accept: string) => call<FileList>('get', withQuery('/files/suggest', { q, kind, accept }), undefined),
   children: (id: number) => call<FolderView>('get', `/files/folders/${id}/children`),
+  folders: (id: number, after: string | null) => call<FolderView>('get', withQuery(`/files/folders/${id}/children`, { kind: 'folder', after })),
   versions: (id: number) => call<FileVersion[]>('get', `/files/${id}/versions`),
   givenFile: (plugin: string, id: number) => call<FileEntry>('get', `/account/app-files/${plugin}/${id}`),
   renameGivenFile: (plugin: string, id: number, name: string) => call<void>('post', `/account/app-files/${plugin}/${id}/name`, { name }),

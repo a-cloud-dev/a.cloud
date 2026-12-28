@@ -42,6 +42,17 @@ jobs:
           rustup toolchain install 1.99 --profile minimal
           rustup default 1.99
 
+      - name: Refuse a version lower than what this build offers to apps
+        if: ${{ steps.release.outputs.pr != '' }}
+        run: |
+          offers=$(sed -n 's/^pub const OFFERS: &str = "\(.*\)";$/\1/p' crates/plugins/src/offers.rs)
+          version=$(jq -er '.["."]' .release-please-manifest.json)
+          highest=$(printf '%s\n' "$offers" "$version" | sort -V | tail -n 1)
+          if [ -z "$offers" ] || [ "$highest" != "$version" ]; then
+            echo "::error::This release is called $version, but it offers apps what $offers has. Name it $offers with a commit that says 'Release-As: $offers'."
+            exit 1
+          fi
+
       - name: Update workspace lockfiles
         if: ${{ steps.release.outputs.pr != '' }}
         run: |

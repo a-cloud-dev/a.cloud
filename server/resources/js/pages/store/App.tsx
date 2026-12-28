@@ -84,7 +84,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
   const t = useT()
   const isAdmin = usePage().props.me?.isAdmin === true
   const { card } = app
-  const problem = problemOf(card)
+  const problem = problemOf(card, t)
   const trail = [
     { id: 'store', label: t('store.title'), href: '/store' },
     ...(card.category === '' ? [] : [{ id: 'category', label: category(t, card.category).label, href: categoryHref(card.category) }]),
@@ -110,7 +110,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           </div>
         </div>
         <Installations list={installations} about={card.id} />
-        {problem ? <Callout>{t(problem)}</Callout> : null}
+        {problem ? <Callout>{problem}</Callout> : null}
         <AppNeeds id={card.id} name={card.name} needs={card.needs} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">
@@ -123,7 +123,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
         </div>
         <Facts app={app} />
       </div>
-      {app.offer ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}
+      {app.offer && card.needsCloud === null ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}
     </Page>
   )
 }

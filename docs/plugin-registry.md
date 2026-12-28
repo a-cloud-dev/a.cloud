@@ -17,6 +17,7 @@ acloud-plugin publish --to ../registry --url https://plugins.example.com/
 - Run `publish` in the folder of the app, or name it with `--dir`. It checks and builds the app, signs it and writes `index.json`, `index.json.sig` and the files of the version into the folder. `--url` is needed the first time.
 - Serve the folder as it is at that address.
 - Every further `publish` adds a version. A published version never changes. A folder signed with another key is refused.
+- The index says for every app which a.cloud it needs (`minAcloud`). An older a.cloud names that version in the App Store instead of offering the app or its update. The number an a.cloud offers is `OFFERS` in `crates/plugins/src/offers.rs`; it goes up when apps get a new function or a new part of the kit.
 
 To sign on another machine, build one file with `acloud-plugin package` and sign it with `acloud-plugin sign <file>.acpkg`.
 

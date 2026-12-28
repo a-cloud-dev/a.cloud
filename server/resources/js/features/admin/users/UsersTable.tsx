@@ -9,7 +9,8 @@ import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { openRow } from '@/ui/hooks/useListKeys'
 import { StatusChip, Tag } from '@/ui/kit'
 import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
-import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, RotateCcwKeyIcon, Trash2Icon } from 'lucide-react'
+import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, RotateCcwKeyIcon, Trash2Icon, UserCheckIcon, UserXIcon } from 'lucide-react'
+import { toggleSuspension } from './suspension'
 
 type RowAction = 'edit' | 'reset' | 'delete'
 
@@ -17,7 +18,7 @@ const confirmAddress = (user: AdminUser) => router.post(`/admin/users/${user.id}
 
 const open = (user: AdminUser) => router.visit(`/admin/users/${user.id}`)
 
-function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => void }) {
+function Row({ user, self, onAct }: { user: AdminUser; self: boolean; onAct: (kind: RowAction) => void }) {
   const t = useT()
   const format = useFormat()
   const { used, quota } = user.usage
@@ -28,7 +29,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
           <Avatar name={user.displayName} id={user.id} size={28} />
           <div className="min-w-0">
             <p className="truncate text-base">{user.displayName}</p>
-            <p className="truncate text-sm text-muted-foreground">{user.email ?? user.username}</p>
+            {user.email ? <p className="truncate text-sm text-muted-foreground">{user.email}</p> : <p className="truncate text-sm text-muted-foreground md:hidden">{user.username}</p>}
             {user.email && !user.emailConfirmed ? (
               <span className="flex flex-wrap items-center gap-2">
                 <StatusChip label={t('admin.users.emailUnconfirmed')} tone="warning" />
@@ -66,6 +67,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
               { id: 'open', label: t('admin.users.open'), icon: ExternalLinkIcon, onSelect: () => open(user) },
               { id: 'edit', label: t('admin.users.edit'), icon: PencilIcon, onSelect: () => onAct('edit') },
               { id: 'reset', label: t('admin.users.resetPassword'), icon: RotateCcwKeyIcon, onSelect: () => onAct('reset') },
+              ...(self ? [] : [{ id: 'suspend', label: user.isDisabled ? t('admin.user.restore') : t('admin.user.suspend'), icon: user.isDisabled ? UserCheckIcon : UserXIcon, onSelect: () => toggleSuspension(user, t) }]),
               { kind: 'separator', id: 'sep' },
               { id: 'delete', label: t('admin.users.delete'), icon: Trash2Icon, danger: true, onSelect: () => onAct('delete') },
             ]}
@@ -76,7 +78,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
   )
 }
 
-export function UsersTable({ users, onAct }: { users: AdminUser[]; onAct: (user: AdminUser, kind: RowAction) => void }) {
+export function UsersTable({ users, selfId, onAct }: { users: AdminUser[]; selfId?: number; onAct: (user: AdminUser, kind: RowAction) => void }) {
   const t = useT()
   return (
     <Table aria-label={t('admin.users.title')}>
@@ -93,7 +95,7 @@ export function UsersTable({ users, onAct }: { users: AdminUser[]; onAct: (user:
       </TableHeader>
       <TableBody>
         {users.map((user) => (
-          <Row key={user.id} user={user} onAct={(kind) => onAct(user, kind)} />
+          <Row key={user.id} user={user} self={user.id === selfId} onAct={(kind) => onAct(user, kind)} />
         ))}
       </TableBody>
     </Table>

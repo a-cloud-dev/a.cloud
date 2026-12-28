@@ -49,3 +49,22 @@ pub(crate) async fn view(
     };
     Ok(views::token(token, app))
 }
+
+pub fn phone_link(server: &str, username: &str, secret: &str) -> String {
+    let server = server.trim_end_matches('/');
+
+    format!("nc://login/user:{username}&password:{secret}&server:{server}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::phone_link;
+
+    #[test]
+    fn the_code_reads_as_the_nextcloud_server_writes_it() {
+        assert_eq!(
+            phone_link("https://cloud.example.com/", "alice", "Abc123"),
+            "nc://login/user:alice&password:Abc123&server:https://cloud.example.com"
+        );
+    }
+}

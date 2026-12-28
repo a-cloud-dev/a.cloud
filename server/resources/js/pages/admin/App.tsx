@@ -95,7 +95,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
   const tabs = tabsOf(app)
   const active = tabs.find((tab) => tab.id === url.searchParams.get('tab')) ?? tabs[0]
   const id = app.card.id
-  const problem = problemOf(app.card)
+  const problem = problemOf(app.card, t)
   const trail = [
     { id: 'admin', label: t('app.admin'), href: '/admin' },
     { id: 'apps', label: t('store.appsCrumb'), href: '/store?section=installed' },
@@ -108,7 +108,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
-        {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{t(problem)}</Callout> : null}
+        {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{problem}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}

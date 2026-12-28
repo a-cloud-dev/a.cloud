@@ -75,6 +75,7 @@ mod store_settings;
 mod store_signing;
 mod store_slow;
 mod store_switched_off;
+mod store_too_new;
 mod store_unfit;
 mod store_versions;
 mod store_waiting;

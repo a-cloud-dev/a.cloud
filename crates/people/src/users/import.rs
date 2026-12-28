@@ -133,6 +133,7 @@ fn gigabytes(text: &str) -> Option<i64> {
     whole
         .checked_mul(BYTES_PER_GB)?
         .checked_add(part * (BYTES_PER_GB / scale))
+        .filter(|bytes| *bytes > 0)
 }
 
 fn group_ids(known: &[(String, i64)], names: &[String]) -> Vec<i64> {
@@ -271,6 +272,8 @@ mod tests {
         assert_eq!(gigabytes(".5"), Some(500_000_000));
         assert_eq!(gigabytes("1.2345"), None);
         assert_eq!(gigabytes("-1"), None);
+        assert_eq!(gigabytes("0"), None);
+        assert_eq!(gigabytes("0,000"), None);
         assert_eq!(gigabytes("x"), None);
     }
 }

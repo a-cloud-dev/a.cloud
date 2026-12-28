@@ -180,7 +180,7 @@ export type ConnectedAppView = { id: number, name: string, createdAt: number, la
 
 export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, apps: Array<AgentAppInput>, days: number, };
 
-export type CreateAppTokenRequest = { name: string, app: string | null, };
+export type CreateAppTokenRequest = { name: string, app: string | null, phone?: boolean, };
 
 export type CreateFolderRequest = { parentId: number, name: string, };
 
@@ -198,7 +198,7 @@ export type CreateUserRequest = { username: string, displayName: string, email: 
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
 
-export type CreatedAppToken = { token: AppTokenView, secret: string, };
+export type CreatedAppToken = { token: AppTokenView, secret: string, qr: string | null, };
 
 export type CreatedInvitation = { invitation: InvitationView, link: string, };
 
@@ -514,7 +514,7 @@ export type StoreAppState = "available" | "installed" | "update";
 
 export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, };
 
 export type StoreChoice = { interface: string, provider: string, };
 

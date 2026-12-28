@@ -105,6 +105,9 @@ pub struct AppPasswordTarget {
 pub struct CreateAppTokenRequest {
     pub name: String,
     pub app: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub phone: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -113,6 +116,7 @@ pub struct CreateAppTokenRequest {
 pub struct CreatedAppToken {
     pub token: AppTokenView,
     pub secret: String,
+    pub qr: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
