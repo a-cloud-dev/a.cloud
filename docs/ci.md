@@ -165,6 +165,12 @@ gh workflow enable <workflow> --repo a-cloud-dev/<repo>
 
 Run `gh workflow enable` once per workflow that should run again. Then update this document and `README.md`.
 
+## A release
+
+release-please keeps a pull request open with the next version and its changelog. Merging it makes the tag and a draft of the release. Then `release.yml` builds the database image and the image, fetches both without a login, installs that version once from nothing, and only then makes the draft public. When one of these steps fails, the release stays a draft that nobody else sees. Run the failed jobs again after mending the cause.
+
+It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README, `docs/install.md` and `site/index.html`. The website itself is published on its own with `pages.yml`. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
+
 ## A release by hand
 
 While the other workflows are off, a version is published in this order, here with v0.7.2. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.

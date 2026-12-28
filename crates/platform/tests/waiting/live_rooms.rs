@@ -85,6 +85,38 @@ async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
+async fn what_the_last_snapshot_holds_is_forgotten_after_a_day(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir).await?, room("1"));
+    rooms.append(&at, 1, "a", 0, &ops(&["picture"])).await?;
+    assert!(rooms.snapshot(&at, 1, 1, "with the picture").await?);
+    rooms.append(&at, 1, "b", 1, &ops(&["cut"])).await?;
+    assert!(rooms.snapshot(&at, 1, 2, "without it").await?);
+    rooms.append(&at, 1, "c", 2, &ops(&["later"])).await?;
+    let now = acloud_base::secret::unix_now();
+
+    assert_eq!(rooms.forget_outlived(now).await?, 0);
+    assert_eq!(texts(&rooms, &at, 0).await?.len(), 3);
+
+    let (a_day_on, twice) = (now + 24 * 3600 + 5, now + 24 * 3600 + 6);
+    assert_eq!(rooms.forget_outlived(a_day_on).await?, 1);
+    assert_eq!(rooms.forget_outlived(twice).await?, 0);
+
+    assert_eq!(texts(&rooms, &at, 0).await?, ["later"]);
+    let whole = rooms.backlog(&at, None).await?;
+    assert_eq!(whole.version, 3);
+    assert_eq!(whole.snapshot, Some((2, Some("without it".to_owned()))));
+    assert!(!rooms.revert(&at).await?);
+    let counted: (i64, i64, i64, Option<String>) =
+        sqlx::query_as("SELECT log_ops, op_bytes, bytes, previous FROM plugin_live_documents")
+            .fetch_one(&db)
+            .await?;
+    let bytes = i64::try_from("later".len() + "without it".len())?;
+    assert_eq!(counted, (1, 5, bytes, None));
+    Ok(())
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
 async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let (rooms, at) = (rooms(&db, &dir).await?, room("1"));

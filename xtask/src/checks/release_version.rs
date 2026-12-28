@@ -7,6 +7,11 @@ const FILES: [&str; 2] = ["deploy/compose.yml", "deploy/docker-compose.enterpris
 const SETTING: &str = "${ACLOUD_VERSION";
 const MARK: &str = "# x-release-please-version";
 const PROBLEM: &str = "this image does not default to the version of this release";
+const GUIDES: [&str; 3] = ["README.md", "docs/install.md", "site/index.html"];
+const CLONE: &str = "--branch v";
+const START: &str = "x-release-please-start-version";
+const END: &str = "x-release-please-end";
+const OLD: &str = "this command does not fetch the version of this release";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
@@ -29,7 +34,27 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             }
         }
     }
+    guides(repo, &version, &mut findings)?;
     Ok(findings)
+}
+
+fn guides(repo: &Repo, version: &str, findings: &mut Findings) -> Result<()> {
+    let wanted = format!("{CLONE}{version} ");
+    for name in GUIDES {
+        let Some(text) = repo.read(name)? else {
+            continue;
+        };
+        findings.scanned += 1;
+        let mut is_raised = false;
+        for (index, line) in text.lines().enumerate() {
+            is_raised = line.contains(START) || is_raised && !line.contains(END);
+            if line.contains(CLONE) && !(is_raised && line.contains(&wanted)) {
+                let fix = format!("write {wanted}and keep it between {START} and {END}.");
+                findings.add(name, index + 1, OLD, fix);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn version_of(root: &toml::Table) -> Option<String> {
@@ -68,6 +93,25 @@ mod tests {
             "a.cloud:${ACLOUD_VERSION:-1.2.3}",
         ] {
             assert_eq!(lines_found(wrong), [2], "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_guide_fetches_the_version_the_release_raises() {
+        let manifest = "[workspace.package]\nversion = \"1.2.3\"\n";
+        let marked = |version: &str| {
+            format!("<!-- {START} -->\ngit clone --branch v{version} x\n<!-- {END} -->\n")
+        };
+        let outside = marked("1.2.3") + "git clone --branch v1.2.3 x\n";
+        for (text, wrong) in [
+            (marked("1.2.3"), vec![]),
+            (marked("1.2.2"), vec![2]),
+            (outside, vec![4]),
+        ] {
+            let dir = fixture(&[("Cargo.toml", manifest), (GUIDES[0], &text)]);
+            let findings = run(&Repo::new(dir.path())).unwrap();
+            let found = findings.violations.iter().map(|found| found.line);
+            assert_eq!(found.collect::<Vec<_>>(), wrong, "{text}");
         }
     }
 }

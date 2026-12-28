@@ -25,12 +25,16 @@
 
 On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 
+<!-- x-release-please-start-version -->
+
 ```sh
 git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
 ```
+
+<!-- x-release-please-end -->
 
 Open http://localhost:8080 on the same machine. The first page creates the first administrator.
 

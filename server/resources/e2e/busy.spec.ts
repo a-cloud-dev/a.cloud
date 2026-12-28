@@ -25,7 +25,7 @@ test('a click that finds no room keeps the page and offers to try again until it
   await signIn(page)
   await page.goto('/files')
   const { asked, leaves } = await crowd(page, STARRED)
-  const said = page.locator('[data-sonner-toast]').filter({ hasText: 'a.cloud is busy right now.' })
+  const said = page.locator('[data-sonner-toast][data-removed="false"]').filter({ hasText: 'a.cloud is busy right now.' })
   const again = said.getByRole('button', { name: 'Try again' })
   await page.getByRole('link', { name: 'Starred' }).first().click()
   await expect(again).toHaveCount(1)

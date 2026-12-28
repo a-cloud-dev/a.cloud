@@ -1,6 +1,7 @@
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_files::shares::sweep_all;
+use acloud_platform::LiveFeeds;
 
 use crate::support::retention;
 
@@ -26,8 +27,20 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     let finished = unix_now() - SENT_MESSAGE_DAYS * SECONDS_PER_DAY;
     let sent = failed.check("sent messages", forget_messages(cloud, finished).await);
     let extracts = failed.check("text extracts", cloud.search.sweep().await);
+    let rooms = LiveFeeds::new(cloud).rooms;
+    let steps = failed.check(
+        "steps of shared editing",
+        rooms.forget_outlived(unix_now()).await,
+    );
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
-    tracing::info!(shares, sent, extracts, accounts, "unreachable data purged");
+    tracing::info!(
+        shares,
+        sent,
+        extracts,
+        steps,
+        accounts,
+        "unreachable data purged"
+    );
     failed.0
 }
 

@@ -12,6 +12,8 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 
 ### On one machine, to have a look
 
+<!-- x-release-please-start-version -->
+
 ```sh
 git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
@@ -19,6 +21,8 @@ deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
 docker compose -f deploy/compose.yml ps
 ```
+
+<!-- x-release-please-end -->
 
 When `ps` shows both containers as healthy, open http://localhost:8080 on the same machine. The first page creates the first administrator, so open it before you let others in. The command line does the same and asks for the password:
 
@@ -34,6 +38,8 @@ Docker takes both images in the version of the files you cloned. `pull` alone ne
 
 You need Traefik 3 in Docker on the same machine, with an entry point for https and a certificate resolver, and a DNS name that points to the machine.
 
+<!-- x-release-please-start-version -->
+
 ```sh
 git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
@@ -43,6 +49,8 @@ docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml exec acloud \
   /app/acloud user:create admin --admin
 docker network connect acloud-edge <name of the Traefik container>
 ```
+
+<!-- x-release-please-end -->
 
 Give the address without a path and without a slash at the end. Keep the order: `user:create` asks for the password of the first administrator, and only `docker network connect` lets others reach a.cloud. Without an administrator, whoever opens the page first becomes one.
 
