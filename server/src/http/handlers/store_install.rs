@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acloud_api::{StoreChoice, StorePermission, StoreSubscription};
-use acloud_apps::{ComponentEdge, ComponentError};
+use acloud_apps::{ComponentEdge, ComponentError, Install};
 use acloud_base::Error as CoreError;
 use acloud_catalog::{Answer, Offered, PackageError, agreed, fetch, offer, order};
 use acloud_core::Cloud;
@@ -206,15 +206,19 @@ impl Wanted {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
         let person = self.operator.id();
-        let order = order(&self.offered, package, agreed).map_err(failure)?;
+        let Offered { registry, entry } = &self.offered;
+        let is_in_development = plugin_page::is_in_development(&entry.version, &registry.url);
+        let order = Install {
+            is_in_development,
+            ..order(&self.offered, package, agreed).map_err(failure)?
+        };
         let changes = self.runtime.changes(self.operator).await;
         changes
             .map_err(component_views::runtime_failure)?
             .install(order, self.turn_on)
             .await
             .map_err(refused)?;
-        let Offered { registry, entry } = &self.offered;
-        if plugin_page::is_in_development(&entry.version, &registry.url) {
+        if is_in_development {
             tell_open_pages(&self.cloud, person, &entry.id).await;
         }
         Ok(Outcome::Installed)

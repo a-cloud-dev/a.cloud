@@ -259,6 +259,7 @@ impl Core {
         self.parts.end().await;
         self.retiring.close();
         self.retiring.wait().await;
+        self.authority.end_lease().await;
         let core = Arc::into_inner(self).ok_or("component core is still in use")?;
         let runtime = Arc::into_inner(core.runtime).ok_or("component runtime is still in use")?;
         runtime

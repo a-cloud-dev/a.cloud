@@ -34,6 +34,7 @@ const NO_FILES: &[&str] = &[
     "/account/sso/*",
     "/account/start-page",
     "/account/theme",
+    "/account/time-zone",
     "/admin/*",
     "/ai/*",
     "/apps/notifications/*",

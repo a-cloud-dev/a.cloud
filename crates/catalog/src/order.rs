@@ -22,6 +22,7 @@ pub fn order(offered: &Offered, package: Package, agreed: Agreed) -> Result<Inst
             .map_err(|error| PackageError::Refused(error.to_string()))?,
         plugin: manifest.id,
         version: manifest.version,
+        is_in_development: false,
         digest: component.digest,
         authority: component.authority,
         imports,

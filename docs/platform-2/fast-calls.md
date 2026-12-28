@@ -205,6 +205,7 @@ Proof, where no file is named in `crates/core/tests/component_activation/rights.
 | Without a free connection the answer comes after 4 s | `raises.rs`: `without_a_free_connection_the_answer_comes_within_the_promised_time` |
 | A stored change is a success although no node can be asked, and an upload does not wait | `server/tests/settling.rs` |
 | A dead node delays one request by one lease and is then removed | `a_dead_node_delays_the_request_for_one_lease_only` |
+| A server that is stopped signs off before it ends, so the first change after a restart waits for nobody | `a_node_that_ended_its_lease_is_not_waited_for`, `server/tests/binary.rs` |
 | An unreachable database ends in denial | `an_unreachable_database_ends_in_denial` |
 | A node stopped inside a transaction holds no request up | `a_node_stopped_inside_a_transaction_holds_no_request_up` |
 

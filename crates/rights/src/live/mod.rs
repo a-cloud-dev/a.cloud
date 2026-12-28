@@ -40,7 +40,7 @@ pub struct Rights {
     loads: Loads<Snapshot>,
     whole_loads: Loads<Snapshot>,
     database_checks: Arc<AtomicU64>,
-    _lease: Option<Arc<Lease>>,
+    lease: Option<Arc<Lease>>,
 }
 
 impl Rights {
@@ -52,7 +52,7 @@ impl Rights {
             loads: Loads::default(),
             whole_loads: Loads::default(),
             database_checks: Arc::default(),
-            _lease: None,
+            lease: None,
         }
     }
 
@@ -66,7 +66,13 @@ impl Rights {
             loads: self.loads.clone(),
             whole_loads: self.whole_loads.clone(),
             database_checks: Arc::default(),
-            _lease: Some(Arc::new(lease)),
+            lease: Some(Arc::new(lease)),
+        }
+    }
+
+    pub async fn end_lease(&self) {
+        if let Some(lease) = &self.lease {
+            lease.end().await;
         }
     }
 

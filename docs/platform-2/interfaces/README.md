@@ -77,6 +77,10 @@ Built: `mail-submission` in `crates/platform/wit`. It sends through the one mail
 
 `directory.accounts` names the accounts of up to 200 ids, `directory.by-address` finds people by confirmed address or account name. Both answer in the order asked. An unknown person and one the asking person may not see get the same empty answer. A confirmed address wins over an account name that looks like it.
 
+## The time zones of people
+
+`directory.time-zones` gives the zones up to 200 people keep, in the order asked. It is empty for somebody who keeps none, for an unknown id and for somebody the one who asks may not see, and nothing tells the three apart. A signed-in person gets the zones of everybody `lookup` names. A service gets only those of people who own something of its own plugin in its tenant or were given something of it, alone, through a group or as everyone. Nothing is cached.
+
 ## The people in a group
 
 `directory.members` gives them in the order of their ids, up to 200 after a given person, as `find` shows people: nobody who is switched off and no team. A signed-in person reads the groups they are in themselves, an administrator reads all. Everybody else gets `denied`, with the same answer for a group that does not exist, although `find` shows the names of all groups. Only an administrator is told `not-found`. A service has no person: it reads only groups that hold a share on something of its own plugin in its tenant, and gets `denied` for every other, whether it exists or not. What a service reads serves to tell people something and is not shown to others. Nothing is cached, so who left is missing in the next answer. An app that keeps the people itself listens to `group.changed`.

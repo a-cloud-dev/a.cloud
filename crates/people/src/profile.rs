@@ -14,6 +14,14 @@ fn is_time_zone(name: &str) -> bool {
         .is_ok_and(|zone| zone.iana_name() == Some(name))
 }
 
+fn known_time_zone(name: &str) -> Result<&str> {
+    let name = name.trim();
+    if name.len() > 64 || !is_time_zone(name) {
+        return Err(Error::invalid("timeZone", "unknown time zone"));
+    }
+    Ok(name)
+}
+
 const DAY_SECONDS: i64 = 86_400;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,10 +132,10 @@ impl Profiles {
     }
 
     pub async fn set_time_zone(&self, user: i64, zone: &str) -> Result<()> {
-        let zone = zone.trim();
-        if !zone.is_empty() && (zone.len() > 64 || !is_time_zone(zone)) {
-            return Err(Error::invalid("timeZone", "unknown time zone"));
-        }
+        let zone = match zone.trim() {
+            "" => "",
+            named => known_time_zone(named)?,
+        };
         let changed = sqlx::query("UPDATE users SET time_zone = $2 WHERE id = $1 AND NOT is_team")
             .bind(user)
             .bind(zone)
@@ -136,6 +144,17 @@ impl Profiles {
         if changed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        Ok(())
+    }
+
+    pub async fn keep_first_time_zone(&self, user: i64, zone: &str) -> Result<()> {
+        sqlx::query(
+            "UPDATE users SET time_zone = $2 WHERE id = $1 AND time_zone = '' AND NOT is_team",
+        )
+        .bind(user)
+        .bind(known_time_zone(zone)?)
+        .execute(&self.db)
+        .await?;
         Ok(())
     }
 

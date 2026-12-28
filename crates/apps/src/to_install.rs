@@ -10,6 +10,7 @@ use crate::subscriptions::ComponentSubscription;
 pub struct Install {
     pub plugin: String,
     pub version: String,
+    pub is_in_development: bool,
     pub digest: String,
     pub authority: String,
     pub manifest: Value,

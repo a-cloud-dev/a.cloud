@@ -42,6 +42,19 @@ const ACCOUNTS: &str = concat!(
     "SELECT id, username FROM users WHERE id = ANY($1) AND ",
     visible!()
 );
+const TIME_ZONES: &str = concat!(
+    "SELECT id, time_zone FROM users WHERE id = ANY($1) AND time_zone <> '' AND ",
+    visible!()
+);
+const TIME_ZONES_GIVEN: &str = concat!(
+    "SELECT id, time_zone FROM users WHERE id = ANY($1) AND time_zone <> '' AND ",
+    visible!(),
+    " AND (EXISTS (SELECT 1 FROM plugin_resources
+        WHERE owner_id = users.id AND tenant = $2 AND plugin_id = $3)
+    OR EXISTS (SELECT 1 FROM plugin_resource_shares
+        WHERE tenant = $2 AND plugin_id = $3 AND (everyone OR user_id = users.id
+            OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id))))"
+);
 const MEMBERS: &str = concat!(
     "SELECT false, id, display_name FROM group_members JOIN users ON id = user_id
     WHERE group_id = $1 AND user_id > $2 AND ",
@@ -111,6 +124,18 @@ fn require_few(asked: usize) -> CapabilityResult<()> {
     Ok(())
 }
 
+fn ids(people: &[String]) -> Vec<Option<i64>> {
+    people.iter().map(|id| id.parse().ok()).collect()
+}
+
+fn in_order(asked: &[Option<i64>], found: Vec<(i64, String)>) -> Vec<Option<String>> {
+    let known: HashMap<i64, String> = found.into_iter().collect();
+    asked
+        .iter()
+        .map(|id| id.and_then(|id| known.get(&id).cloned()))
+        .collect()
+}
+
 #[derive(Clone)]
 pub struct Directory {
     db: PgPool,
@@ -132,16 +157,32 @@ impl Directory {
     ) -> CapabilityResult<Vec<Option<String>>> {
         self.rights.person(by).await?;
         require_few(people.len())?;
-        let ids: Vec<Option<i64>> = people.iter().map(|id| id.parse().ok()).collect();
-        let found: Vec<(i64, String)> = sqlx::query_as(ACCOUNTS)
+        let ids = ids(people);
+        let found = sqlx::query_as(ACCOUNTS)
             .bind(&ids)
             .fetch_all(&self.db)
             .await?;
-        let names: HashMap<i64, String> = found.into_iter().collect();
-        Ok(ids
-            .iter()
-            .map(|id| id.and_then(|id| names.get(&id).cloned()))
-            .collect())
+        Ok(in_order(&ids, found))
+    }
+
+    pub async fn time_zones(
+        &self,
+        by: &Invocation,
+        people: &[String],
+    ) -> CapabilityResult<Vec<Option<String>>> {
+        let person = self.rights.asking(by).await?;
+        require_few(people.len())?;
+        let ids = ids(people);
+        let found = match person {
+            Some(_) => sqlx::query_as(TIME_ZONES).bind(&ids),
+            None => sqlx::query_as(TIME_ZONES_GIVEN)
+                .bind(&ids)
+                .bind(&by.tenant)
+                .bind(&by.plugin),
+        }
+        .fetch_all(&self.db)
+        .await?;
+        Ok(in_order(&ids, found))
     }
 
     pub async fn by_address(

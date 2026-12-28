@@ -52,6 +52,15 @@ pub async fn open_connections(url: &str) -> Result<i64> {
     .await?)
 }
 
+pub async fn nodes_waited_for(url: &str) -> Result<i64> {
+    let mut asking = PgConnection::connect(url).await?;
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
+            .fetch_one(&mut asking)
+            .await?,
+    )
+}
+
 pub async fn mute_notifications(db: impl PgExecutor<'_>) -> Result<()> {
     sqlx::query(
         r"DO $mute$
