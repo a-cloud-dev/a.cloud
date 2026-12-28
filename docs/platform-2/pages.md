@@ -195,11 +195,7 @@ Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 256 MiB as a
 
 A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
 
-## Still to build on the server
-
-`watch`: see [Live reload](#live-reload).
-
-## Accepted when
+## Targets
 
 - A hostile plugin cannot reach the network, storage, session, other apps or core routes in Chrome, Firefox and Safari's engine.
 - Page code with React is at most 100 KB compressed, the core grows by at most 30 KB.
@@ -207,27 +203,6 @@ A plugin that may change a file of the person can give it a preview picture: `fi
 - A key press is visible within 16 ms at the 95th percentile, a board with 300 cards repaints within 100 ms.
 - No accessibility findings, usable with the keyboard only, back and deep links work.
 - A list with a form takes the author at most 30 lines.
-
-## Measured on 2026-12-22
-
-Production build, mock server instead of the core, Playwright builds on one Mac with 10 cores. Load average in brackets. Median / 95th percentile in ms over 12 runs (120 key presses).
-
-| What | Chromium (load 50-54) | Firefox (load 4-9) | WebKit (load 9-13) |
-| --- | --- | --- | --- |
-| First view, full page load | 153 / 201 | 139 / 142 | 138 / 163 |
-| The same for a core page | 369 / 385 | 371 / 388 | 355 / 640 |
-| First view after a visit in the app | 77 / 152 | 73 / 96 | 66 / 95 |
-| Later view | 12 / 14 | 11 / 27 | 8 / 28 |
-| Key press to next frame, plugin field, p95 | 17 | 5 | 5 |
-| Key press to next frame, core field, p95 | 17 | 4 | 5 |
-| Board with 300 cards, drop with keyboard, p95 | 30 | 33 | 47 |
-| Board with 1,000 cards, drop with keyboard, p95 | 34 | 32 | 40 |
-| Board with 1,000 cards, drop with pointer, p95 | 31 | 32 | 39 |
-| Longest task, 1,000 cards | none over 50 | not measurable | not measurable |
-
-- Core pages take about 310 ms after a visit in the app. The cause is unknown, so the comparison for later views has to be repeated against the real core.
-- Under load 45 Firefox needed 590 ms for the first view of a plugin page and 539 ms for a core page. The slowness came from the machine.
-- A list with a form takes the author 21 lines.
 
 ## Opening files
 

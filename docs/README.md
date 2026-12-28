@@ -1,0 +1,56 @@
+# Documents
+
+## Run it
+
+- [Install](install.md): install, update, back up and restore.
+- [Services](services.md): which containers there are, several servers, database connections.
+- [Database image](database-image.md): the PostgreSQL image and how it tunes itself.
+- [Search embeddings](../deploy/embed.md): the optional service for meaning search.
+- [Release notes](releases): what each version changed and its known limits.
+
+## Use it
+
+- [Start page](home.md): what Home shows.
+- [Permissions](iam.md): roles, rules and how a decision is made.
+- [Search](search.md): what is searched, who sees what, and the operators.
+- [Roadmap](ROADMAP.md): what there is and what comes later.
+- [Nextcloud parity](nextcloud-parity.toml): what is there and missing compared with Nextcloud.
+
+## How it is built
+
+- [Files](core/files.md): the crate behind folders, shares, uploads and content.
+- [Interface](ui.md): the components and rules of the web interface.
+- [Core boundary](platform-2/core-boundary.md): what belongs in the core and what is an app.
+- [Platform architecture](platform-2/architecture.md): how apps run and call each other.
+- [Component binding graph](platform-component-activation.md): installing, activating and revoking apps.
+- [Access to app resources](platform-2/access.md): shares and rights on what apps keep.
+- [Fast calls](platform-2/fast-calls.md): how rights are checked in memory and withdrawn within 4 seconds.
+- [Ready-made apps](platform-2/ready-apps.md): compiling apps once and loading the code safely.
+- [Repositories](platform-2/repositories.md): the core, the SDK, the apps and the registry.
+- [Continuous integration](ci.md): the checks and where they run.
+
+## Extend it
+
+- [Own app registry](plugin-registry.md): publish apps and trust them on a server.
+- [Platform capabilities](platform-2/capabilities.md): what an app may ask the platform for.
+- [Interfaces](platform-2/interfaces/README.md): the WIT contracts and how they behave.
+- [Pages of apps](platform-2/pages.md): pages, surfaces, live rooms and opening files.
+- [Permanent parts](platform-2/service-interface.md): ports, workers, connections to other servers, offered interfaces.
+- [Webhooks and servers](platform-2/outside.md): outside services that report to an app, servers it may call.
+- The guide for writing an app is in [a-cloud-dev/sdk](https://github.com/a-cloud-dev/sdk).
+
+## Records of decisions
+
+- [Platform decisions](platform-2/decisions.md): runtime, broker, placement, vendored code.
+
+## Lists that checks read
+
+- [Feature map](feature-map.toml): every feature and the test that proves it.
+- [Nextcloud compatibility](nextcloud-compat.toml): behaviour that follows the Nextcloud source.
+- [Quality targets](quality-targets.toml): the numbers to meet.
+- [App logic](app-logic.toml): app terms still allowed in the core.
+- [Web hooks](web-hooks.toml): the hooks of the web interface.
+
+## Outside this folder
+
+- [Conformance report](../conformance/REPORT.md) and [phone checklist](../conformance/PHONE_CHECKLIST.md) (German): tests with real Nextcloud clients.

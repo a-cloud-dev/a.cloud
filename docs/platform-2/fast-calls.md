@@ -1,15 +1,6 @@
 # Fast calls between plugins
 
-A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy become cheap. The goals are below; the state table says what was measured.
-
-## Where the time went before
-
-| Step | Before | Problem |
-| --- | --- | --- |
-| Check the right to call | At least two SQL queries per hop | Dominates everything else |
-| Prepare the provider | A fresh store per hop | Repeated for every call of one request |
-| Move values | Every byte of a list becomes a separate value of 32 bytes | Files and large results |
-| Audit | A record per hop | Must not block the call |
+A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy are made cheap. The goals are below; the state table says what was measured.
 
 ## Goals
 
@@ -86,13 +77,13 @@ A benchmark compares a hop with a native function call, a direct component link 
 | A platform call: may this release use this interface or reach this public host, and is the account still enabled | The snapshot. The name of the app's store is kept under the same proof |
 | Rights on a resource, deny rules, group membership, declared kinds, servers entered in an app | The database, on every call |
 
-**What changed for platform calls.** Until 0.7.1 each platform call asked the database, so a grant that was taken away, an app switched off or an account disabled counted with the very next call, on every server. Now they come from the snapshot like the entry and the calls between apps. On a server that hears the notice nothing changes for the administrator: the answer still waits until every server has confirmed. On a server that hears nothing it takes up to 4 s until the next call is refused, also in the middle of a long request. Without a proof the database is asked, and without a database the call is refused: what was last known never counts. A disabled account is now refused at every platform call, before only at those that asked for the person.
+A platform call is answered from the snapshot like the entry and the calls between apps. On a server that hears the notice a withdrawal counts before the administrator is answered; on a server that hears nothing it takes up to 4 s, also in the middle of a long request. Without a proof the database is asked, and without a database the call is refused: what was last known never counts.
 
 **Many calls without a proof share one load.** While the proof is out, entry, calls between apps and platform calls read the whole snapshot from the database. One load runs at a time. It answers only those who asked before it began to read, whoever comes later waits for the next one, so a right taken away before the question is never answered from an older load. It first asks for the revision only: if the last load has the same one, that load still counts, for 3 s at most, so calls one after another cost one question each. Every table and column the snapshot reads raises the revision when it changes, and the 3 s hold the promised 4 s even for a change that would not. A user or generation it does not know is looked up in a whole load, because a new account does not raise the revision. However many ask at once, two loads and one or two connections are enough. A load that takes longer than 4 s has failed. A load that failed refuses everyone who waited for it, and the next question tries again.
 
 The name, language and time zone of a person are read once for each call of an app. Whether the account is disabled is asked every time.
 
-A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database as before.
+A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database.
 
 ## One number: 4 seconds
 
@@ -136,7 +127,7 @@ Measured on 2026-12-25 on a shared Mac, load average 28 to 37, unoptimised build
 
 A part has to be answered 3.75 s after its last good question began, and the next question begins when the last one is answered, one second after its start at the earliest. So **a round may take about 1.8 s**, not 3.75 s, if every part is to be in time again and again. Waiting for a turn counts. Both ways of dividing the rooms take equally long side by side (2.4 and 2.5 s median at load average 39 to 49), so the difference in the table is the busy machine. There even the median reached the 1.8 s and the slowest round took 5.0 s: parts that come last would be too late, their pages would lose the connection and come back. A full server is therefore not proven on such a machine. At load average 70 to 120 a single part took up to 5.2 s. A full server therefore needs a database that is not overloaded like this. An optimised build and more rooms than 8,000 were not measured; more are refused.
 
-A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28. Before, it cost none and could be 30 s old.
+A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28.
 
 ### Every kept thing and the test that shows it gone
 
@@ -171,7 +162,7 @@ Without such a test, because the promise does not hold there:
 | A request that has begun, also a download or an answer of an app | To its end | What it was allowed when it began |
 | An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
 | Database logins of an app (`crates/store/src/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
-| An action the assistant waits to have confirmed (`ai/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
+| An action the assistant waits to have confirmed (`crates/assistant/src/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
 | Keys and addresses of a sign-in provider (`crates/sso`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
 | Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
 
@@ -250,30 +241,9 @@ A consumer and a provider composed into one component and run in one store cost 
 - Fuel and memory are limited per store, so both plugins would share one limit.
 - A trap poisons the whole store, so a provider could take its caller down.
 
-## Start-up cost and pre-initialisation
+## Start-up cost
 
-A provider pays for start-up on the first call of each request: the store, the instance, and whatever the guest itself does before it can answer. The SDK measured about 33,000 of 38,000 fuel for a small request. Parked instances remove it only for the second and later call of one request. Copy-on-write memory images should not change it: they save the host copying data segments, and fuel counts only instructions the guest runs.
-
-Proposal, not implemented. Wasmtime ships Wizer as the crate `wasmtime-wizer`, with component support in the 48 series (`Wizer::instrument_component`, then `snapshot_component`).
-
-1. At install, after the signature of the author's component is verified, the platform instruments it: every core module exports its globals and memories through an extra accessor instance.
-2. It instantiates the instrumented component in the sandbox and calls the export `wizer-initialize`, which the SDK generates.
-3. It reads memories and globals and writes a new component in which they are the initial data. The init export is removed.
-
-Signature and digest: the author signs the original. The platform stores it unchanged and stores the result as a derived artifact with its own digest, linked to the digest of the original and to the Wizer and Wasmtime versions. Approvals, grants and audit keep naming the signed original. The derived digest is only what the loader checks before it runs the bytes. A derived artifact is never accepted from outside, and after an engine update it is built again from the original.
-
-What a plugin may not do while it initialises:
-
-- Call any import. The platform links only functions that trap, so there is no database, network, file, clock or random number, and no identity.
-- Use `table.set`, `table.grow`, `table.fill`, `table.copy`, `table.init`, `elem.drop`, `data.drop`, garbage-collected mutation or reference types. Wizer rejects such a module. It cannot snapshot `v128` globals in components.
-- Keep a resource handle or a stream. Only memories and globals survive.
-- Run without limits: fuel, memory and time are bounded, and a failed initialisation fails the install.
-
-Whatever it computes is the same for every user and tenant, so it must not depend on anything about them. Random seeds taken during initialisation would be the same everywhere: hash seeds and keys have to be drawn on first use. This needs a check in the SDK and a note to authors.
-
-Until then start-up counts against the fuel of the chain. The plugin decides how large it is, and work that is free is work without a limit.
-
-To verify before building it: whether Rust and componentize-js guests pass the validation above, and how much of the 33,000 fuel remains.
+A provider pays for start-up on the first call of each request: the store, the instance, and whatever the guest does before it can answer. The SDK measured about 33,000 of 38,000 fuel for a small request. Parked instances remove it only for the second and later call of one request. Start-up counts against the fuel of the chain. Initialising an artifact once at installation is not built.
 
 ## The regression check
 
@@ -290,26 +260,20 @@ A ratio more than 20 % above its recorded reference fails, after three attempts.
 
 ## State
 
-Release build, 10 cores, load average 16 to 29 from other work, so single values are noisy. Medians of three runs. "Before" is one run at load average 20.
+Release build, 10 cores, load average 16 to 29 from other work, so single values are noisy. Medians of three runs.
 
-| Case | Goal | Before | Now | Verdict |
-| --- | --- | --- | --- | --- |
-| Small value, first hop in a request | 15 µs | 13 to 15 µs | 10 to 17 µs | Met in two of three runs |
-| Small value, provider already used | 2 µs | 12 to 13 µs | 3.6 to 5.4 µs | **Missed** |
-| 100 records, repeated | none | 64 to 67 µs | 46 to 66 µs | One value per field, as before |
-| 1 MiB of bytes, repeated | 2 × two plain copies (50 to 125 µs) | 82 to 128 ms | 55 to 67 µs | Met |
-| 1 MiB of bytes, first | the same | 85 to 126 ms | 263 to 319 µs | **Missed** |
-| SQL queries for the right to call | 0 | at least 2 | 0 | Met for entry and hop |
-| Rights check, against PostgreSQL | none | 276 to 371 µs, 2 ms at p99 | 0.6 µs | Measured in `acloud-core`, not through the broker |
-| Revocation effective everywhere | before the request returns | not guaranteed | 7 to 8 ms, 4 s with a silent node | Met for HTTP requests |
-| Regression of more than 20 % fails the local check | yes | no check | check runs and passes | **Open: references not calibrated** |
+| Case | Goal | Measured | Verdict |
+| --- | --- | --- | --- |
+| Small value, first hop in a request | 15 µs | 10 to 17 µs | Met in two of three runs |
+| Small value, provider already used | 2 µs | 3.6 to 5.4 µs | **Missed** |
+| 100 records, repeated | none | 46 to 66 µs | One value per field |
+| 1 MiB of bytes, repeated | 2 × two plain copies (50 to 125 µs) | 55 to 67 µs | Met |
+| 1 MiB of bytes, first | the same | 263 to 319 µs | **Missed** |
+| SQL queries for the right to call | 0 | 0 | Met for entry and hop |
+| Rights check, against PostgreSQL | none | 0.6 µs | Measured in `acloud-core`, not through the broker |
+| Revocation effective everywhere | before the request returns | 7 to 8 ms, 4 s with a silent node | Met for HTTP requests |
+| Regression of more than 20 % fails the local check | yes | check runs and passes | **Open: references not calibrated** |
 
 For comparison, a direct component link takes 0.04 µs for a small repeated call.
 
-| Part | State |
-| --- | --- |
-| Rights in memory with revision and lease | Implemented |
-| Provider instance per request | Implemented |
-| Block copy of lists | Bytes and text only |
-| Separate budgets for plugin and platform calls | Implemented. `platform_call_benchmark` is faulty: it times the setup with the calls and prints 0 |
-| Pre-initialisation at install | Proposal |
+Blocks are copied for bytes and text only. `platform_call_benchmark` is faulty: it times the setup with the calls and prints 0.

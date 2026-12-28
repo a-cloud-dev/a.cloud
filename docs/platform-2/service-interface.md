@@ -1,6 +1,6 @@
 # A new field without a change to the core
 
-Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). The SDK has it since 0.87.0. Connections to other servers and lookups of names exist too (below). Work without a visitor exists as `#[worker]`. Not built yet: other numbers for the limits.
+Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `crates/engine/src/parts` (which part runs, with which rights). The SDK has it. Connections to other servers and lookups of names exist too (below). Work without a visitor exists as `#[worker]`. Not built yet: other numbers for the limits.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
@@ -109,7 +109,7 @@ mod scanners {
 
 **Fair shares.** Strangers get at most three quarters of an app's places; the rest is for signed-in people and the addresses they signed in from. The permanent part computes at most half of each second, and all parts of all apps together at most half of the cores, at least one; beyond that they are slowed, not ended. A part that computed less than a twentieth of a second in the current second does not wait for the shared bound.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports or workers and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, does not open, and the health page says so. The ports of the server itself (its own and those of mail) are refused in the install dialog (**exists**).
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports or workers and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, does not open, and the health page says so. The ports of the server itself are refused in the install dialog (**exists**).
 
 **Behind a proxy.** A proxy or load balancer that passes TCP on hides the address of the client: all clients then look like one, share the 20 places of one address and lie in the zone of the proxy. Publish the ports of plugins directly. The PROXY protocol is not supported; if it comes, then only from addresses an administrator entered as proxies.
 
@@ -138,7 +138,7 @@ A connection has said who it is after `sign_in`, or when the plugin calls `ident
 
 ### Whose rights
 
-A line server with sign-in, complete. It is the example of the guide of the SDK 0.87.0 ("A part that keeps running"), tested there word for word.
+A line server with sign-in, complete. It is the example of the guide of the SDK ("A part that keeps running").
 
 ```rust
 use acloud::prelude::*;
@@ -222,9 +222,9 @@ why = { en = "Finds the server of a recipient", de = "Findet den Server eines Em
 
 ### How a second node hears of a switch
 
-Checked in the code on 2026-12-23. Today a node finds out about a new version when somebody calls: `Flight::lease` compares the active number before every call. A quiet part would never find out, so it needs a notice of its own.
+A node checks the active version before every call. A part that gets no call would never find out, so it has a notice of its own.
 
-Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts is woken when that revision changes. Then it compares what runs with what should run and asks about every open connection again (**exists**).
+Every node follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts is woken when that revision changes. Then it compares what runs with what should run and asks about every open connection again (**exists**).
 
 | What the node hears | What it does |
 | --- | --- |
@@ -238,33 +238,9 @@ Two versions side by side:
 
 - After the switch is saved, a node that has not confirmed it may run steps of the old version for at most 3 s, normally under half a second. The administrator's request waits for the confirmation.
 - The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
-- Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
+- Both are true for every function of a plugin, not only for the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
 
 Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 4 s, without a call (**exists**).
-
-### Better than today
-
-- **IMAP** learns of an app password withdrawn in the web app only after up to 60 s, because the mail server is a process of its own and counts withdrawals only in itself. In the new form the server closes the connection within 4 s.
-- **Matrix sync** checks the device once when a request begins. If the device is signed out while the request waits, that request may still bring news. In the new form everything that is sent after a wait goes through a step, and the step asks again.
-
-### Measurement before building
-
-Measured on 2026-12-23 on the Mac described under Cost, with a trial program and not with the code of the server. The machine was shared; its load average stands beside the numbers.
-
-| Question | Good enough | Server holds the connections | Sandbox holds the sockets |
-| --- | --- | --- | --- |
-| Start until the first answer | under 1 s | 48 ms | 82 ms |
-| Memory at rest, per further part | under 10 MB | 0.1 MB, the first 26 MB once | not measured |
-| 500 quiet connections | under 50 MB | 2.4 MB | not measured |
-| New connections, eight at a time | over 1,000 per second | 28,000 | not measured |
-| Message of 64 bytes, median | under 100 µs | 24 µs | 45 µs |
-| 200 busy connections | no loss | 174,000 messages per second | broke off twice |
-| Endless loop in one part | neighbour at most twice as slow, off within 1 s | 36 µs instead of 34 µs | not measured |
-| Memory eaten without end | only this part ends, back within 1 s | ended after 12 to 32 ms, back within 1 ms | not measured |
-
-Load 11 to 13, for the endless loop 15 to 16. Therefore the server holds the connections. Not measured: Linux, several parts looping at once, 200 connections with real database steps, a message of 50 MiB in pieces.
-
-The trials for mail passed: looking up MX, TXT and PTR records, one IMAP session with switching to encryption, signing in and waiting for news, and sending to a local test server with encryption.
 
 ### Where the sandbox does not carry it
 
@@ -272,7 +248,7 @@ The trials for mail passed: looking up MX, TXT and PTR records, one IMAP session
 - A Rust server built on tokio does not run as it is. Its author keeps the protocol code and writes the connections with the SDK.
 - Lookup of DNS records is missing in the sandbox; the server does it for the part.
 
-A native program beside the sandbox was designed and measured (see Cost). It is not built unless mail fails in the sandbox. It would then be open to every author, with a second trust for the authority that no setting goes around.
+The server holds the connections, not the sandbox: in a trial this was faster, and the other way broke off under 200 busy connections. A native program beside the sandbox is not built.
 
 ## What the core learns from the manifest (**exists**)
 
@@ -296,7 +272,6 @@ text = { en = "Learn when mail changes", de = "..." }
 - The text of an event is a table of languages, also for events without an interface. English is required.
 - The consent for a consumer shows these texts with the name of the provider, and "Only reads" when `changes` is empty. It describes the whole interface, not only the functions the consumer imports. `personal` feeds the warning about personal data together with internet access.
 - An approval holds for both digests. An update that turns a reading function into a changing one, adds one or starts to show personal data is asked again. The audit entry of an approval names the functions, `personal` and the provider that was replaced.
-- `capabilities.rs`, `PLATFORM_EVENTS`, two SQL files, `engine.ts`, `adminEngine.ts` and `permissions.ts` lose their mail, chat, calls and collection entries together with each field (not built).
 
 ## Versions and several providers
 
@@ -315,43 +290,8 @@ What remains open to a bad plugin: it can use everything in its own field, and i
 
 ## Time
 
-Every point in time in an interface is a `moment`: microseconds since 1970 in UTC as `s64`, one named type in the shared types. The general interfaces change to it, and each field uses it from its first version. `xtask` refuses a bare integer field whose name says a time (`at`, `*-at`, `since`, `start`, `end`). Not built.
+Planned, not built: every point in time in an interface is one named type `moment`, microseconds since 1970 in UTC as `s64`.
 
 ## Cost
 
-Measured on 2026-12-23 on an Apple M4 with 10 cores and macOS, release build, one call at a time, load average about 7 of 10. Two rounds of 500 requests with 20 calls each; the worse round is shown. Time in µs for one call from a sandboxed app, median and 95th percentile.
-
-| Answer | Host call, first | Host call, repeated | Sandboxed provider, first | Sandboxed provider, repeated | Socket pair, first | Socket pair, repeated |
-| --- | --- | --- | --- | --- | --- | --- |
-| One number | 2.8 / 3.7 | 0.6 / 0.9 | 11.1 / 12.8 | 2.0 / 2.3 | 25.6 / 31.2 | 21.1 / 25.6 |
-| 100 messages | 40.5 / 45.7 | 36.8 / 37.5 | 64.6 / 71.5 | 53.6 / 57.8 | 109.5 / 123.0 | 105.1 / 117.8 |
-
-"First" is the first call of a request, "repeated" every later one. The limit for the small call was 100 µs.
-
-Not covered: the rights check against the database, for which the program used a fixed answer; the database behind the provider; answers larger than 100 short messages, where `postcard` and copying grow with the size; many calls at once and a busy machine; Linux, where the server runs. The socket path is the native program that is not built. It was measured behind a platform interface with a simple child process.
-
-Two consequences for apps: calls to mail count against 256 calls to plugins per request, no longer against 10,000 to the platform, and they are refused while a transaction is open. Apps read in batches and call after `save()`.
-
-## Borderline files
-
-| Part | Decision |
-| --- | --- |
-| Mail rules, vacation, signature | Provider: they act at delivery and submission |
-| Threads | Provider: part of the mailbox state |
-| Chat bell | Provider decides who, `notifications` delivers |
-| Free times | Calendar provider |
-| Notes on the home page | Core: they are about backup and the system |
-
-## Proof
-
-1. The stock of goods above as the example field in the SDK: tables, an event, a permanent part with a port, a webhook, and a second plugin with a page that uses it. It is installed on an unchanged server.
-2. Tests: a crash, an endless loop, a full memory, a slow reader, a withdrawn app password on a quiet connection, an update with open connections, and the two-node test above.
-3. `xtask` refuses names of fields in the core, the platform crate and the web part.
-
-## Order
-
-1. Manifest, consent, admission, audit, typed failures.
-2. The server's own database role: it has no rights on the schemas of plugins. Only installing, migrating and backup use the strong role (**exists**, `capabilities.md`).
-3. Measurement and the two trials for mail (**done**).
-4. The permanent part with ports and `sign_in`; offered blobs; the example field.
-5. Mail, then chat, calendar, contacts. Each step deletes the old way in the same commit.
+Calls to another app count against 256 calls to plugins per request, not against 10,000 to the platform, and they are refused while a transaction is open. Apps read in batches and call after `save()`.
