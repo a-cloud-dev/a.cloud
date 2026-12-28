@@ -4,6 +4,9 @@ import type { Frame } from './types'
 const round = (value: number) => Math.round(value * 10) / 10
 const point = (x: number, y: number) => `${round(x)},${round(y)}`
 
+const isKnown = (values: Values, at: number) => (values[at] ?? null) !== null
+export const alone = (values: Values, frame: Frame): number[] => frame.xs.flatMap((_, at) => (isKnown(values, at) && !isKnown(values, at - 1) && !isKnown(values, at + 1) ? [at] : []))
+
 export function linePath(values: Values, frame: Frame, step = false): string {
   let drawing = false
   let path = ''
@@ -14,8 +17,7 @@ export function linePath(values: Values, frame: Frame, step = false): string {
       continue
     }
     const next = point(frame.xs[at] ?? 0, frame.y(value))
-    const alone = !drawing && (values[at + 1] ?? null) === null
-    path += drawing && step ? `H${round(frame.xs[at] ?? 0)}V${round(frame.y(value))}` : `${drawing ? 'L' : 'M'}${next}${alone ? 'h0.01' : ''}`
+    path += drawing && step ? `H${round(frame.xs[at] ?? 0)}V${round(frame.y(value))}` : `${drawing ? 'L' : 'M'}${next}`
     drawing = true
   }
   return path

@@ -1,5 +1,6 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode } from 'react'
 import { TextSelection } from 'prosemirror-state'
+import { pastedFiles } from '../../filePaste'
 import { FilePicker } from '../../FilePicker'
 import { cn } from '../../cn'
 import { notifyError } from '../../dom/snackbar'
@@ -74,9 +75,16 @@ export function RichEditor({ rich, editable, notice, sources = {}, feed, compact
     const { from, to } = engine.getState().selection
     engine.exec(insertPageLink(saved.url, saved.name, { from, to }))
   }
-  const upload = (files: FileList) => {
-    const file = files[0]
-    if (file) insertFile(file).catch(() => notifyError(tNow('rt.attach.failed')))
+  const insertAll = async (files: readonly File[]) => {
+    for (const file of files) await insertFile(file)
+  }
+  const upload = (files: readonly File[]) => void insertAll(files).catch(() => notifyError(tNow('rt.attach.failed')))
+  const paste = (event: ClipboardEvent) => {
+    const files = pastedFiles(event.nativeEvent)
+    if (files.length === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    upload(files)
   }
   const closeDialog = () => {
     setDialog(null)
@@ -92,7 +100,7 @@ export function RichEditor({ rich, editable, notice, sources = {}, feed, compact
   }
   return (
     <div data-typing-area={editable || undefined} className={cn(styles.root, 'flex flex-col', compact && styles.compact, fills && cn(styles.fills, 'grow'))}>
-      <div className={cn('relative', fills && 'flex grow flex-col')}>
+      <div onPasteCapture={editable && attach ? paste : undefined} className={cn('relative', fills && 'flex grow flex-col')}>
         <Surface engine={engine} className={cn(fills && 'flex grow flex-col')} />
         {editable ? <TableControls engine={engine} /> : null}
       </div>
@@ -103,7 +111,7 @@ export function RichEditor({ rich, editable, notice, sources = {}, feed, compact
         </ToolsFrame>
       ) : null}
       {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
-      {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
+      {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={(files) => upload([...files].slice(0, 1))} /> : null}
       {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} blocks={blocks} /> : null}
       <Dialogs open={dialog} engine={engine} link={state.link} sources={sources} onClose={closeDialog} />
     </div>

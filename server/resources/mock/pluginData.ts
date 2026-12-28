@@ -79,6 +79,8 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/attached') return { view: 'Attached', data: { plain: query.has('plain'), late: query.has('late') }, files: attachedFiles(query.has('late')) }
   if (id === 'easel' && (route === '/outbox' || route === '/outbox/opened')) return { view: 'Outbox', data: { opened: route !== '/outbox' } }
   if (id === 'easel' && route === '/folds') return { view: 'Folds', data: {} }
+  if (id === 'easel' && route === '/report') return { view: 'Report', data: { bare: query.has('bare') } }
+  if (id === 'easel' && route === '/epics') return { view: 'Epics', data: {} }
   if (id === 'easel' && route === '/sprints') return { view: 'Sprints', data: {} }
   if (id === 'easel' && route === '/remarks') return { view: 'Remarks', data: {} }
   if (id === 'easel' && route === '/crew') return { view: 'Crew', data: { beside: query.has('beside') } }
