@@ -24,6 +24,7 @@ pub mod testing;
 mod text;
 mod texts;
 mod vectors;
+mod wording;
 mod work;
 
 pub use answer::{
@@ -40,4 +41,5 @@ pub use query::{Among, Mode, Patience, Query};
 pub use search::Search;
 pub use source::{Source, Sources};
 pub use text::storable;
+pub use wording::Wording;
 pub use work::Report;

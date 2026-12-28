@@ -1,9 +1,11 @@
-use crate::{FoundEntry, SearchEntry};
+use crate::{FoundEntry, FoundPage, SearchEntry, Sifted};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
 use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
-use crate::convert::{field, list, malformed, optional_text, record, string, subjects, text};
+use crate::convert::{
+    field, list, malformed, optional, optional_text, record, string, subjects, text,
+};
 
 fn entry(value: &Val) -> Result<SearchEntry, Fault> {
     let changed_at = match field(value, "changed-at")? {
@@ -45,6 +47,22 @@ fn hit(found: FoundEntry) -> Val {
     ])
 }
 
+fn page(found: FoundPage) -> Val {
+    let hits = found.hits.into_iter().map(hit).collect();
+    record(vec![
+        ("hits", Val::List(hits)),
+        ("next", optional(found.next.map(string))),
+    ])
+}
+
+fn sifted(found: Sifted) -> Val {
+    let ids = |ids: Vec<String>| Val::List(ids.into_iter().map(string).collect());
+    record(vec![
+        ("matching", ids(found.matching)),
+        ("not-matching", ids(found.not_matching)),
+    ])
+}
+
 impl Wire for Vec<SearchEntry> {
     fn read(value: &Val) -> Result<Self, Fault> {
         entries(value)
@@ -55,6 +73,13 @@ calls! { pub(crate) enum SearchCall {
     "put" => Put { wanted: Vec<SearchEntry> },
     "remove" => Remove { ids: Vec<String> },
     reading "find" => Find { query: String, about: Option<(String, String)>, limit: u32 },
+    reading "newest" => Newest {
+        query: String,
+        about: Option<(String, String)>,
+        after: Option<String>,
+        limit: u32
+    },
+    reading "sift" => Sift { query: String, ids: Vec<String> },
 } }
 
 pub(crate) struct Search;
@@ -84,6 +109,22 @@ impl Capability for Search {
             } => {
                 let hits = turn.transaction.find(&query, about, limit as usize).await?;
                 Ok(Some(Val::List(hits.into_iter().map(hit).collect())))
+            }
+            SearchCall::Newest {
+                query,
+                about,
+                after,
+                limit,
+            } => {
+                let after = after.as_deref();
+                let newest = turn
+                    .transaction
+                    .newest(&query, about, after, limit as usize);
+                Ok(Some(page(newest.await?)))
+            }
+            SearchCall::Sift { query, ids } => {
+                let found = turn.transaction.sift(&query, &ids).await?;
+                Ok(Some(sifted(found)))
             }
         }
     }

@@ -1,6 +1,6 @@
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 
-use crate::{Chip, Kind};
+use crate::{Chip, Kind, Wording};
 
 const DAY: i64 = 86_400;
 const MAX_TOKENS: usize = 40;
@@ -9,6 +9,7 @@ const MAX_VALUES: usize = 8;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Parsed {
     pub text: String,
+    pub wording: Wording,
     pub people: Vec<String>,
     pub kinds: Vec<Kind>,
     pub after: Option<i64>,
@@ -17,17 +18,7 @@ pub struct Parsed {
     pub chips: Vec<Chip>,
 }
 
-impl Parsed {
-    pub fn words(&self) -> String {
-        self.text
-            .split_whitespace()
-            .filter(|word| !word.starts_with('-') && !word.starts_with('"'))
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-}
-
-fn tokens(input: &str) -> Vec<String> {
+pub fn tokens(input: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
     let mut quoted = false;
@@ -188,6 +179,7 @@ pub fn parse(input: &str, now: i64) -> Parsed {
         index += 1;
     }
     out.text = plain.join(" ");
+    out.wording = Wording::of(&out.text);
     out
 }
 

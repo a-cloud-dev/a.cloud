@@ -70,7 +70,7 @@ impl Search {
             hits = self.hits(&asking, &scope, found, &mut late).await?;
         }
         if query.mode == Mode::Full
-            && let Some(ranked) = self.rerank(&parsed.words(), &hits).await
+            && let Some(ranked) = self.rerank(&parsed.wording.names, &hits).await
         {
             hits = ranked;
             outcome.is_reranked = true;
@@ -100,6 +100,7 @@ impl Search {
             within: within.map(|text| format!("%{}%", escape_like(&text.to_lowercase()))),
             closed_kinds: closed.iter().map(|(kind, _)| kind.code()).collect(),
             closed_paths: closed.iter().map(|(_, path)| path.clone()).collect(),
+            unwanted: parsed.wording.unwanted.clone(),
             ..Scope::default()
         };
         let mut judge = self.judge(&mut c, asking.ctx, late);
@@ -150,7 +151,7 @@ impl Search {
         let mut marked = HashMap::new();
         if asking.query.mode == Mode::Full {
             let chunks: Vec<i64> = left.iter().filter_map(|one| one.chunk_id).collect();
-            marked = snippets(judge.c, &chunks, &asking.parsed.text).await?;
+            marked = snippets(judge.c, &chunks, &asking.parsed.wording.text).await?;
         }
         let indexed = left.into_iter().filter_map(|one| {
             let row = rows.remove(&one.doc_id)?;
@@ -183,10 +184,10 @@ async fn named(judge: &mut Judge<'_>, asking: &Asking<'_>, scope: &Scope) -> Vec
     if !scope.is_unfiltered() {
         return hits;
     }
-    let words = asking.parsed.words();
+    let wording = &asking.parsed.wording;
     for kind in scope.kinds.iter().filter_map(|code| Kind::from_code(*code)) {
-        let named = judge.named(kind, &words).await;
-        let is_open = |hit: &Hit| asking.among.is_open(kind, &hit.path);
+        let named = judge.named(kind, &wording.names).await;
+        let is_open = |hit: &Hit| wording.fits(&hit.title) && asking.among.is_open(kind, &hit.path);
         hits.extend(named.into_iter().filter(is_open));
     }
     hits

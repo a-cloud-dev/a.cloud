@@ -1,15 +1,16 @@
-use acloud_search::matching;
+use acloud_search::{Wording, matching};
 use serde_json::Value;
 use sqlx::PgPool;
 
-use crate::SearchIndex;
 use crate::notifications::subjects;
-use crate::search::indexing::MICROS;
+use crate::secrets::Vault;
 use acloud_core::sources::apps::{readable_of, subject_pairs, visible_entries};
-use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Result as CapabilityResult, Rights,
+};
 
 const FIND: &str = include_str!("../../sql/find_entries.sql");
-const MAX_QUERY_CHARS: usize = 200;
+pub(super) const MAX_QUERY_CHARS: usize = 200;
 const MAX_HITS: usize = 50;
 const UNSEEN_ROOM: usize = 50;
 const MAX_BATCHES: usize = 20;
@@ -25,13 +26,13 @@ pub struct FoundEntry {
 }
 
 #[derive(sqlx::FromRow)]
-struct Row {
+pub(super) struct Row {
     id: i64,
     entry_id: String,
     about: Value,
     title: String,
     path: String,
-    modified_at: i64,
+    changed_at: i64,
     snippet: String,
 }
 
@@ -44,19 +45,23 @@ impl From<Row> for FoundEntry {
             title: row.title,
             snippet: row.snippet,
             path: format!("/{in_app}"),
-            changed_at: row.modified_at.saturating_mul(MICROS),
+            changed_at: row.changed_at,
         }
     }
 }
 
-fn unavailable<E>(_: E) -> CapabilityError {
+pub(super) fn unavailable<E>(_: E) -> CapabilityError {
     CapabilityError::Unavailable
+}
+
+pub(super) fn shortened(query: &str) -> String {
+    query.chars().take(MAX_QUERY_CHARS).collect()
 }
 
 struct Sought<'a> {
     by: &'a Invocation,
     user: i64,
-    query: String,
+    wording: Wording,
     prefix: String,
     readable: Vec<i64>,
     about: Option<Value>,
@@ -70,11 +75,13 @@ impl Sought<'_> {
             .bind(&self.by.tenant)
             .bind(&self.by.plugin)
             .bind(&self.readable)
-            .bind(&self.query)
+            .bind(&self.wording.text)
             .bind(&self.prefix)
             .bind(&self.about)
             .bind(count(self.batch))
             .bind(count(passed))
+            .bind(&self.wording.phrases)
+            .bind(&self.wording.unwanted)
             .fetch_all(db)
             .await?)
     }
@@ -99,7 +106,22 @@ impl Sought<'_> {
     }
 }
 
-impl SearchIndex {
+#[derive(Clone)]
+pub struct Finding {
+    pub(super) db: PgPool,
+    pub(super) rights: Rights,
+    pub(super) vault: Vault,
+}
+
+impl Finding {
+    pub(crate) fn new(rights: Rights, vault: Vault) -> Self {
+        Self {
+            db: rights.db().clone(),
+            rights,
+            vault,
+        }
+    }
+
     pub(crate) async fn find(
         &self,
         by: &Invocation,
@@ -108,8 +130,8 @@ impl SearchIndex {
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
         let user = self.rights.person(by).await?;
-        let query: String = query.chars().take(MAX_QUERY_CHARS).collect();
-        let prefix = matching(&query);
+        let wording = Wording::of(&shortened(query));
+        let prefix = matching(&wording.names);
         if prefix.is_empty() {
             return Ok(Vec::new());
         }
@@ -121,7 +143,7 @@ impl SearchIndex {
         let sought = Sought {
             by,
             user,
-            query,
+            wording,
             prefix,
             readable,
             about: about.map(|one| subjects(&[one])),
