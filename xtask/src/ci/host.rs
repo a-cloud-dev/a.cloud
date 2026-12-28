@@ -71,7 +71,7 @@ impl Host {
             return Vec::new();
         }
         if self.desktop_vm {
-            vec!["--", "--skip", STALL_TEST]
+            vec!["--skip", STALL_TEST]
         } else {
             Vec::new()
         }

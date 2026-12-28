@@ -127,20 +127,14 @@ class WorkflowShellTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(set(path.read_text().splitlines()), {f"{group}=true" for group in ci.GROUPS})
 
-    def test_required_summary_handles_skips_and_failures(self):
-        environment = {
-            "PLAN_RESULT": "success", "POLICY_RESULT": "success",
-            "PAGES_SELECTED": "true", "PAGES_RESULT": "success",
-            "APP_SELECTED": "false", "APP_RESULT": "skipped",
-        }
-        passed = self.shell("status=0", environment)
-        self.assertEqual(passed.returncode, 0, passed.stderr)
-        for override in [
-            {"PAGES_RESULT": "failure"}, {"PAGES_RESULT": "skipped"}, {"PAGES_RESULT": "cancelled"},
-            {"APP_SELECTED": ""}, {"PLAN_RESULT": "failure"}, {"POLICY_RESULT": "failure"},
-        ]:
-            with self.subTest(override=override):
-                self.assertEqual(self.shell("status=0", {**environment, **override}).returncode, 1)
+    def test_required_summary_accepts_nothing_but_success(self):
+        first_line = 'echo "plan: $PLAN, tests: $TESTS"'
+        green = {"PLAN": "success", "TESTS": "success"}
+        self.assertEqual(self.shell(first_line, green).returncode, 0)
+        for name in green:
+            for result in ["failure", "cancelled", "skipped", ""]:
+                with self.subTest(name=name, result=result):
+                    self.assertEqual(self.shell(first_line, {**green, name: result}).returncode, 1)
 
 
 if __name__ == "__main__":
