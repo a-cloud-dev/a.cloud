@@ -143,6 +143,7 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
     message: (type: string, data: Json) => post({ t: 'message', type, data }),
     focus: () => post({ t: 'focus' }),
     stayed: () => post({ t: 'stayed' }),
+    foot: (px: number) => post({ t: 'foot', px }),
     close,
   }
 }

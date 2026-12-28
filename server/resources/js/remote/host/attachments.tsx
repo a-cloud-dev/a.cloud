@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { DownloadIcon } from 'lucide-react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { triggerDownload } from '@/http/download'
@@ -9,6 +8,7 @@ import type { MenuEntry } from '@/ui/Menu'
 import { menuEntries } from './actions.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
+import { useOpened } from './useOpened.ts'
 import { useCopy } from './useCopy.ts'
 
 type Attached = PropsOf<'Attachments'>['files'][number]
@@ -19,18 +19,14 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
   const format = useFormat()
   const addresses = usePageFiles(session)
   const copy = useCopy(session)
-  const [shown, setShown] = useState<string | null>(null)
   const on = sends(session, node)
   const open = on('open', (id: string) => id)
+  const { shown, show, close } = useOpened(node.props.open, open, on('close', () => null))
   const remove = disabled ? undefined : on('remove', (id: string) => id)
   const choose = on('choose', (id: string, file: string) => ({ id, file }))
   const pictures = files.filter((file) => file.picture !== undefined)
   const index = pictures.findIndex((file) => file.id === shown)
 
-  const show = (id: string) => {
-    setShown(id)
-    open?.(id)
-  }
   const savesOf = ({ file, name }: Attached) => {
     const address = fileAddress(addresses, file)
     return address === undefined ? undefined : () => triggerDownload(address, name)
@@ -62,7 +58,7 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
   return (
     <>
       <AttachedFiles label={label} rows={as === 'rows'} files={files.map(drawn)} />
-      {index < 0 ? null : <Lightbox label={label ?? session.plugin.name} index={index} pictures={pictures.map((file) => ({ src: fileAddress(addresses, file.picture), alt: file.name, name: file.name, onDownload: savesOf(file) }))} onIndex={(at) => show(pictures[at]?.id ?? '')} onClose={() => setShown(null)} />}
+      {index < 0 ? null : <Lightbox label={label ?? session.plugin.name} index={index} pictures={pictures.map((file) => ({ src: fileAddress(addresses, file.picture), alt: file.name, name: file.name, onDownload: savesOf(file) }))} onIndex={(at) => show(pictures[at]?.id ?? '')} onClose={close} />}
     </>
   )
 }

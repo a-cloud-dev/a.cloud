@@ -4,7 +4,7 @@ import type { Me } from '@/types/api'
 import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
-import { Badged } from '@/ui/NavBadge'
+import { CountBeside } from '@/ui/NavBadge'
 import { BarRow, type InRoom } from '@/ui/fileBar/BarRow'
 import { createFileState, type OpenPage } from '@/ui/fileBar/state'
 import { useAppBar } from '@/ui/appBar'
@@ -41,6 +41,8 @@ function Bar({ app, me, phone, unread = 0, menu, search, rest, children }: Props
   const { page, passed, filled } = useAppBar()
   const [empty] = useState(() => ({ state: createFileState(), press: () => undefined }))
   const title = page?.title ?? passed
+  const back = page?.back
+  const { icon, spoken } = back && unread > 0 && app.uncounted ? { icon: app.uncounted, spoken: undefined } : app
   const bare = phone && (title !== null || !filled)
   return (
     <BarRow
@@ -53,9 +55,9 @@ function Bar({ app, me, phone, unread = 0, menu, search, rest, children }: Props
       keepsMain
       lead={({ short }) => (
         <>
-          {page?.back ? <Badged count={unread} inside><IconButton icon={ArrowLeftIcon} label={nameOf(page.back.label, unread)} tipAlign="start" onClick={page.back.go} /></Badged> : menu}
-          {page?.back ? null : <InstanceMark />}
-          {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} short={short} />}
+          {back ? <CountBeside count={unread}><IconButton icon={ArrowLeftIcon} label={nameOf(back.label, unread)} tipAlign="start" onClick={back.go} /></CountBeside> : menu}
+          {back ? null : <InstanceMark />}
+          {bare ? <span role="img" aria-label={spoken ?? app.label} className="inline-flex shrink-0">{icon}</span> : <Brand icon={icon} name={app.label} spoken={spoken} href={app.href} short={short} />}
         </>
       )}
       name={() =>
