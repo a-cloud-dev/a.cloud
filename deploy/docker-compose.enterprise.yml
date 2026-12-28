@@ -15,6 +15,7 @@ x-acloud-env: &acloud-env
   PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
   SOURCE_URL:
   DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
+  READ_APP_STORE: ${READ_APP_STORE:-true}
   BLOB_BACKEND: s3
   S3_ENDPOINT: http://garage:3900
   S3_BUCKET: ${S3_BUCKET:-acloud-blobs}
