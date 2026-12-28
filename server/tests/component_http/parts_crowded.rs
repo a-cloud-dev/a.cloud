@@ -1,5 +1,5 @@
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::part_client::{Client, FIRST, Site, free_port, section};
+use crate::component_http::part_client::{Client, FIRST, Site, free_ports, section};
 use crate::component_http::store_world::Release;
 
 const PLACES: usize = 32;
@@ -7,8 +7,10 @@ const PLACES: usize = 32;
 #[tokio::test(flavor = "multi_thread")]
 async fn an_app_is_installed_while_all_places_are_taken_and_waits_for_one() {
     let site = Site::open("none").await;
-    let others: Vec<(&'static str, u16)> = (1..=PLACES)
-        .map(|number| (&*format!("scanner-{number}").leak(), free_port()))
+    let others: Vec<(&'static str, u16)> = free_ports::<PLACES>()
+        .into_iter()
+        .zip(1..)
+        .map(|(port, number)| (&*format!("scanner-{number}").leak(), port))
         .collect();
     let releases: Vec<Release> = others
         .iter()
