@@ -22,7 +22,7 @@ docker compose -p acloud-enterprise -f deploy/docker-compose.enterprise.yml up -
 
 And in this setup:
 
-- `EVENT_BUS_URL` names the NATS server: `nats://` or `tls://`, with a login if it needs one (`nats://name:password@host:4222`). After a lost connection a.cloud connects again by itself and brings every server up to date. `NATS_ADDRESS=host:4222 NATS_LOGIN=name:password cargo test -p acloud-core --lib nats -- --ignored` tries it against a real server; it passed with NATS 2.11.
+- `EVENT_BUS_URL` names the NATS server: `nats://` or `tls://`, with a login if it needs one (`nats://name:password@host:4222`). After a lost connection a.cloud connects again by itself and brings every server up to date. `NATS_ADDRESS=host:4222 NATS_LOGIN=name:password cargo test -p acloud-core --test it real_nats -- --ignored` tries it against a real server; it passed with NATS 2.11.
 - Create the bucket (`S3_BUCKET`, else `acloud-blobs`) yourself before the first upload.
 - a.cloud talks to S3 with `aws-sdk-s3` itself, because the storage of the framework sends a file only whole in parts of 8 MiB, cannot copy in parts and cannot list unfinished uploads.
 - It uses only the endpoint and keys set here, no proxy and no credentials from the machine. A request that fails is sent up to three times in all, but nothing waits longer than 60 seconds without a byte moving. Checksum headers that some other S3 servers refuse are not sent; each body is signed with its SHA-256 instead.

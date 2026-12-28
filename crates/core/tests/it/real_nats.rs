@@ -1,10 +1,14 @@
 use std::time::Duration;
 
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-use super::super::*;
+use acloud_core::events::{EventBus, EventEnvelope};
+use sqlx::PgPool;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 const WAITS: Duration = Duration::from_secs(20);
 const CHANNEL: &str = "acloud_real";
@@ -33,7 +37,10 @@ async fn road(port: u16) -> Result<(u16, JoinHandle<()>)> {
 
 fn bus(pool: &PgPool, login: &str, port: u16) -> Result<EventBus> {
     let address = format!("nats://{login}@127.0.0.1:{port}");
-    EventBus::from_url(&EventBus::postgres(pool.clone()), Some(&address))
+    Ok(EventBus::from_url(
+        &EventBus::postgres(pool.clone()),
+        Some(&address),
+    )?)
 }
 
 async fn heard(events: &mut mpsc::Receiver<EventEnvelope>, wanted: &str) {

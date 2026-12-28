@@ -5,7 +5,7 @@ use crate::report::Findings;
 use crate::sources::test_code::{cfg_test_ranges, is_test_path};
 
 const GUARD: &str = "crates/outbound/";
-const MAY_DIAL: [(&str, &str); 7] = [
+const MAY_DIAL: [(&str, &str); 6] = [
     ("crates/s3/", "the bucket the operator configured"),
     (
         "server/src/console/healthcheck.rs",
@@ -14,10 +14,6 @@ const MAY_DIAL: [(&str, &str); 7] = [
     (
         "server/src/support/health.rs",
         "asks the services the operator configured",
-    ),
-    (
-        "crates/core/src/events.rs",
-        "the event bus the operator configured",
     ),
     (
         "crates/core/src/testing/",

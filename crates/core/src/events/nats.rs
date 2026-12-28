@@ -156,9 +156,6 @@ fn noticed(event: &Event, gaps: &broadcast::Sender<()>) {
 }
 
 #[cfg(test)]
-mod real;
-
-#[cfg(test)]
 mod tests {
     use super::*;
 
