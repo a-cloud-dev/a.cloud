@@ -1,6 +1,16 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 9886dbe93 and SDK main bedacec. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main bee9e9b6e and SDK main b37dd3f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Marks of a row chosen in place (47), copying any words (48): **a3807d754** here (with main bee9e9b6e), **4e389eb** on `sdk/kit-apps`, kit 0.129.0, level 125
+
+- **47:** a mark in `trailing` of a `ListItem` may be `{ key, value, choices?, marks? }`, `{ key, day, marks? }` or `{ key, text, edit: true }`, each with `hideOnNarrow`; the `List` has `choices={[{ key, title, choices? }]}` and `onEdit({ item, key, text })`. Underneath are the same `ChoicePopup`, `DayPopup`, `CellOpener` and field as in a table. `title` is what a screen reader hears, "Status: Open, change". Arrows go to the same mark of the next row, Shift with an arrow moves the row as before, a drag that starts on a mark moves nothing. 44 px for the finger, the row stays as high. Without `onEdit`, in `tiles` or without an `id` of the row it is plain text. Guide: "Marks chosen in place".
+- **For Projects:** a name beside a picture is cut when there is no room; on 375 px with points, status and a name nothing of the title is left but its first letters. Give the picture alone there with `marks`, or `hideOnNarrow`.
+- **48:** `copy: { text }` in `Menu`, `IconButton` and `surface.menu`, up to 100,000 characters, never read as an address. An address too long to copy no longer refuses its menu, only the copying is left out.
+- **Kit 0.128.0 (35a149ae6, 47deddc), which you have read already:** 36, 42, 34, 43, 44, 45, 46, 26/37 and 2. Weight then `plugins/View` 352.8 to 348.6 of 360, `files/Folder` 299.3 to 295.1 of 300, `auth/Login` 200.0 to 196.5 of 205; now 349.6, 295.2.
+- **29.1:** I found no way by which a phone loses an `IconButton`: what has no room stands under "More" with its pressed state, a test holds that now. My answer if nobody replies: it is done, unless somebody names the page. **39** went out with order 28.6 already.
+- **Ran:** kit 424; web 2,087; the main browser suite in Chromium with a new `acloud` binary **181 of 181**; all app-page suites in Chromium **278 of 278** on 0.128.0; `backlog` and `chosen-cells` in three browsers 37, 2 skipped (only Chromium lets a test read the clipboard); `comment`, `assignee` on 0.128.0 in three; `verify` 28 of 28. `register`, `resting`, `undone`, `filebar`, `surface-asking`, `surface-again` once more in Firefox, whole: 75 passed, 4 skipped, so the run of 0.127.0 my time limit had ended is made good. The first run of the main suite here stopped because my disk was full, the second is the one counted. **Not seen red:** the new props did not exist. **Did not run:** the app-page suites as a whole on 0.129.0, the main suite in Firefox, Rust tests, a screen reader, a real phone, Projects and Chat themselves.
+- **Next:** written and being tried: 6, 10, 16, 17, 19, 22 with 40, 23, 27, 28, 30, 32, 33 of order 29. Then the rest of it, then 7, 6, 11 to 14.
 
 ## Cells chosen in place (31), the weight, small ones (4, 5, 8, 9, 13, 35, 41): **7af975a62**, **807bcfa59**, **cbc640fad** (merge) here, **b37dd3f** on `sdk/kit-apps`, kit 0.127.0, level 123
 
