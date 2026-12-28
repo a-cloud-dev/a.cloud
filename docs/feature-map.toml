@@ -2260,7 +2260,7 @@ tests = [
   "server/resources/e2e-plugins/letter.spec.ts::${shape}: the last row stands at the foot ${where} and the text fills what is left",
   "server/resources/e2e-plugins/letter.spec.ts::the foot and the tools stay while two hundred lines scroll",
   "server/resources/e2e-plugins/letter.spec.ts::${shape}: the tools are one row, and what finds no room is behind one button",
-  "server/resources/e2e-plugins/letter.spec.ts::Tab goes from the subject into the text, the tools are one stop with arrows inside",
+  "server/resources/e2e-plugins/letter.spec.ts::Tab goes from the subject into the text and on to send, shift and tab to the tools, one stop with arrows inside",
   "server/resources/e2e-plugins/letter.spec.ts::on a phone the tools are closed behind one button",
   "server/resources/e2e-plugins/letter.spec.ts::on a phone the foot stays above the keyboard",
   "server/resources/e2e-plugins/letter.spec.ts::the paper clip is as high as its neighbours and names itself, on ${size.width} pixels",

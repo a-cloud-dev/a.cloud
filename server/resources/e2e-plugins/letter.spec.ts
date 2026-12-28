@@ -74,7 +74,7 @@ for (const shape of ['plain', 'field', 'below'])
     await expect(text(page).locator('[data-checked], input[type="checkbox"], [data-check], li')).not.toHaveCount(0)
   })
 
-test('Tab goes from the subject into the text, the tools are one stop with arrows inside', async ({ page }) => {
+test('Tab goes from the subject into the text and on to send, shift and tab to the tools, one stop with arrows inside', async ({ page }) => {
   await write(page, 'plain', DESK)
   await letter(page).getByRole('textbox', { name: 'To' }).focus()
   await page.keyboard.press('Tab')
@@ -82,6 +82,8 @@ test('Tab goes from the subject into the text, the tools are one stop with arrow
   await page.keyboard.press('Tab')
   await expect(text(page)).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(send(page)).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
   const first = await focused(page)
   expect(await tools(page).evaluate((one) => one.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('ArrowRight')

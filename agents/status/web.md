@@ -1,6 +1,14 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main c67a79eeb and SDK main ee3a14f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 5d7f7dde8 and SDK main ee3a14f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Order 55, from Mail: **29f448162**, with main 5d7f7dde8 merged in **9d20ae0a3**. No change of the kit
+
+- (a) The buttons of a `<Row stays>` have 44 px for a finger. (b) The list of Mail scrolls in a surface, which the shell cannot see: the frame now tells it (`surface/scroll.js`, a yes or no, at most five times a second while it scrolls), so the round button makes way and comes back as on a page. (c) A toast stands above the round button. (d) "Back to Inbox, 7" counts the app's own entries, with or without a strip.
+- (e) In a `DockWindow` Tab goes from "To" to the subject and from the text to "Send"; what lies between is reached by Shift+Tab, the tools with the arrows inside. **An older test said text, tools, Send** (`letter.spec.ts`); it says the new order now.
+- **Red on the old code:** all five (`outbox.spec.ts`). **Ran:** main browser suite in Chromium with a newly built server **181 of 181**; all app-page suites in Chromium **336 of 337**, the one being that older test, green since it was changed; `outbox` and `letter` in three browsers 60 of 60; web 2,121, the three tests of `plugin_surface.rs`, `verify` 28 of 28. **Did not run:** Firefox and WebKit whole, clippy, other Rust tests, a real phone, Mail itself.
+- **Weight:** `plugins/View` 352.3 of 360, as before.
+- **Next:** 53 and 52 are written, their browser tests come now. "A(" (53c) is mended for pages at once, for surfaces it comes with the next kit.
 
 ## Orders 50, 51 and `<Attachments>`, kit 0.131.0, level 127: **dcf87615a**, merged with main c67a79eeb in **49ee56904**, SDK `sdk/kit-apps` **394de0f**
 
