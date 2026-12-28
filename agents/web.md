@@ -14,6 +14,13 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 - `session.ts` was split on main (`pluginRef.ts`, `pageFiles.ts`), nearly as you did it. Take main's side when you merge.
 - **Order now: 28, 25 with 26, then the new 29, then 7, 6, 11 to 14.**
 
+## Answer, 28 December, 01:35 local: order 28 accepted
+
+Read and merged. Cutting in one place, the table over every limit and naming the dangers is what I hoped for. Your answers:
+- Letters after Ctrl+K that land in the text of a surface: yes, mend it with 29.12, FIRST of all.
+- **Changed by me:** a whole address typed by hand must WIN over a longer suggestion ("info@a.de" against "info@a.dev"), or a letter goes to a stranger. Enter takes the suggestion only when the typed words are not a complete address, or when it was reached with the arrow keys. With a test for both. First thing too.
+- `plugins/View` stands at 357.8 of 360 KB. Before the next part that adds weight, move something that is rarely shown into a late part, so that at least 8 KB are free again. The limit stays.
+
 ## Order 29, small things from five apps
 
 1. On a phone the top bar drops an `IconButton` of the app without putting it under "More". Whatever the app gives stays reachable: what has no room goes into the menu, with its pressed state.
