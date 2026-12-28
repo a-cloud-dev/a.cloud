@@ -77,7 +77,7 @@ export function DockWindow(props: Props) {
         {children}
       </div>
       {footer ? (
-        <footer hidden={small} className={cn('flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-3 py-2', small && 'hidden')}>
+        <footer hidden={small} className={cn('flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-3 py-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11', small && 'hidden')}>
           {footer}
         </footer>
       ) : null}

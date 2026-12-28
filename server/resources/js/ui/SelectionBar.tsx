@@ -7,6 +7,7 @@ import { Frame } from './Box'
 import { Button, IconButton } from './Button'
 import { useShrinkToFit } from './hooks/useShrinkToFit'
 import { Menu, type MenuEntry } from './Menu'
+import { scrollerOf } from './dom/showPlace'
 import { cn } from './shadcn/utils'
 import { TOP_SLOT, useSlot } from './slot'
 
@@ -22,13 +23,6 @@ type Props = {
 }
 
 const NONE: readonly MenuEntry[] = []
-const SCROLLS = /auto|scroll/
-
-function scrollerOf(element: HTMLElement): HTMLElement | null {
-  const above = element.parentElement
-  return above === null || SCROLLS.test(getComputedStyle(above).overflowY) ? above : scrollerOf(above)
-}
-
 const STICKY = 'sticky top-0 z-20 bg-background'
 
 export function SelectionBar({ resting, over = false, ...props }: Props & { resting?: ReactNode; over?: boolean }) {

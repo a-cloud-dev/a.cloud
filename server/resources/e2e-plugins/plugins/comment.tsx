@@ -3,7 +3,7 @@ import { Page, RichText, Text, useFound, useState, type Doc } from '@a-cloud/ui'
 type Asked = { kind: 'mention' | 'issue'; query: string }
 
 const PEOPLE = ['Lea Berg', 'Leon Falk', 'Pia Nord'].map((name, at) => ({ id: at + 1, label: name, text: name }))
-const answer = ({ kind, query }: Asked) => Promise.resolve({ kind, query, hits: kind === 'mention' ? PEOPLE.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase())) : [] })
+export const answer = ({ kind, query }: Asked) => Promise.resolve({ kind, query, hits: kind === 'mention' ? PEOPLE.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase())) : [] })
 
 export function Comment() {
   const [value, setValue] = useState<Doc | null>(null)

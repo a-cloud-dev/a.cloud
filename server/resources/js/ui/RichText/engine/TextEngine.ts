@@ -4,6 +4,7 @@ import type { Node as PmNode } from 'prosemirror-model'
 import { EditorState, type Command, type Plugin, type Transaction } from 'prosemirror-state'
 import { CellSelection, tableEditing } from 'prosemirror-tables'
 import { EditorView } from 'prosemirror-view'
+import { showPlace } from '../../dom/showPlace'
 import { frame } from '../../timers'
 import type { LoadedDocument } from '../model/load'
 import { serializeDocument } from '../model/serialize'
@@ -170,6 +171,11 @@ export class TextEngine {
 
   focus(): void {
     if (this.view && !this.view.hasFocus()) this.view.focus()
+  }
+
+  begin(): void {
+    this.focus()
+    if (this.view) showPlace(this.view.dom)
   }
 
   exec(command: Command): boolean {

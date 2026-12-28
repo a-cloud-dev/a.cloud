@@ -1,3 +1,4 @@
+export { ReadingText } from './ReadingText'
 export { RichText } from './RichText'
 export type { RichTextImage } from './document/images'
 export type { DocNode } from './model/wire'

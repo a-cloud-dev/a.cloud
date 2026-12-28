@@ -20,27 +20,34 @@ export function From({ name }: { name: string }) {
 }
 
 export function HeaderPart({ session, node, children = [] }: PartProps<'AppHeader'>) {
-  const fill = use(Filled)
+  const isFilled = use(Filled)
+  const phone = useIsPhone()
+  const oneLine = node.props.tabs === 'beside'
+  const fill = isFilled && (phone || !oneLine)
   const isOwn = use(OwnHeading)
   const { title, colour } = node.props
   const parts = node.children.map((child, index) => ({ node: typeof child === 'number' ? session.node(child) : undefined, element: children[index] }))
-  const { start, end } = barredOf(session, node, { phone: useIsPhone(), fill })
+  const { start, end } = barredOf(session, node, { phone, fill: isFilled })
   const barred = new Set<TreeNode>([...start, ...end])
   const left = parts.filter((part) => part.node === undefined || !barred.has(part.node))
   const isSeen = left.some((part) => part.node !== undefined && !UNSEEN.has(part.node.type))
   const hasRow = isSeen || (!fill && !isOwn)
-  const elements = left.filter((part) => hasRow || part.node?.type !== 'Spacer').map((part) => part.element)
-  if (!fill && !isOwn)
-    return (
-      <PageHead title={title} leading={colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE} /> : undefined}>
+  const isPicture = (part: (typeof left)[number]) => oneLine && part.node?.type === 'Avatar'
+  const pictures = left.filter(isPicture).map((part) => part.element)
+  const elements = left.filter((part) => !isPicture(part) && (hasRow || part.node?.type !== 'Spacer')).map((part) => part.element)
+  if (!fill && !isOwn) {
+    const head = (
+      <PageHead title={title} oneLine={oneLine} leading={pictures.length > 0 ? <span className="flex shrink-0 items-center -space-x-1">{pictures}</span> : colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE} /> : undefined}>
         <From name={session.plugin.name} />
         {elements}
       </PageHead>
     )
+    return isFilled ? <div className="shrink-0 px-4 pt-3 md:px-6">{head}</div> : head
+  }
   return (
     <>
       {isOwn ? null : <PageHeading title={title} />}
-      {isSeen ? <div data-slot="page-head" className={cn('flex shrink-0 flex-wrap items-center gap-2', fill ? 'px-4 pt-3 md:px-6' : 'pb-3')}>{elements}</div> : elements}
+      {isSeen ? <div data-slot="page-head" className={cn('flex shrink-0 flex-wrap items-center gap-2', fill ? 'px-4 pt-3 md:px-6' : 'pb-3', oneLine && '[&>[data-slot=tabs]]:w-full')}>{elements}</div> : elements}
     </>
   )
 }

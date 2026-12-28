@@ -2,7 +2,8 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { formClass, Row, Spacer, Stack } from '@/ui/Stack'
+import { formClass, Spacer, Stack } from '@/ui/Stack'
+import { RowPart } from './row.tsx'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { footed } from './footed.tsx'
@@ -142,9 +143,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       )
     case 'Row':
       return (
-        <Row gap={node.props.gap} align={node.props.align} cross={node.props.cross} wrap={node.props.wrap}>
+        <RowPart session={session} node={node}>
           {children}
-        </Row>
+        </RowPart>
       )
     case 'Text':
       return (

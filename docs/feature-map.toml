@@ -1923,6 +1923,114 @@ route = "/apps/{plugin}"
 control = "Views"
 
 [[feature]]
+id = "plugins.staying-row"
+area = "plugins"
+title = "A row of actions stays at the top while a long letter scrolls"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::a row of actions stays at the top while a long letter scrolls, on ${width} pixels",
+  "server/resources/e2e-plugins/reading.spec.ts::what finds no room in it goes into the one menu with the three dots",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "More"
+
+[[feature]]
+id = "plugins.text-in-view"
+area = "plugins"
+title = "A text that opens ready to type comes into view"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::a text that opens below the edge ready to type comes into view, on ${width} pixels",
+  "server/resources/e2e-plugins/reading.spec.ts::it leaves somebody alone who scrolls just then",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Your answer"
+
+[[feature]]
+id = "plugins.clip-in-rows"
+area = "plugins"
+title = "Files are a paper clip beside buttons"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::files are a paper clip beside buttons, their names stand below, and the words behind a field stand on its line",
+  "server/resources/e2e-plugins/reading.spec.ts::the buttons in the foot of a window are 44 pixels for a finger",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Choose files"
+
+[[feature]]
+id = "plugins.contents-beside"
+area = "plugins"
+title = "The headings of a long text stand beside it and say where one reads"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::the headings stand ${isBeside ? 'beside' : 'closed above'} the text of ${address} on ${width} pixels and lead to them",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Contents"
+
+[[feature]]
+id = "plugins.short-text"
+area = "plugins"
+title = "A comment is one line that shows its tools over marked text"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::a comment shows its tools over marked text or after a press, and finds people",
+  "server/resources/e2e-plugins/reading.spec.ts::a comment stands at its height before its part has arrived",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Formatting"
+
+[[feature]]
+id = "plugins.one-line-head"
+area = "plugins"
+title = "Pictures, title, tabs and tools of a page stand on one line"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/reading.spec.ts::a page has pictures, title, tabs and tools on one line, and on a phone the tabs on their own",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Views"
+
+[[feature]]
+id = "plugins.undo-by-keys"
+area = "plugins"
+title = "Undo is reached with the keyboard while a window is open"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/undone.spec.ts::undo is reached with alt and t while a ${shape} holds the keys, and the focus comes back",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Undo"
+
+[[feature]]
+id = "plugins.first-click"
+area = "plugins"
+title = "The first click into a surface opens its menu"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-asking.spec.ts::the first click into a surface opens its menu, also where the app keeps the mouse button to itself",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu"
+
+[[feature]]
 id = "plugins.dialog-says"
 area = "plugins"
 title = "A window of an app that only says something has one button, Close"

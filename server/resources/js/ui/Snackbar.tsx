@@ -1,4 +1,5 @@
 import { useEffect, useState, type FocusEvent } from 'react'
+import { ToastKeys } from './ToastKeys'
 import { later } from './timers'
 import type { Toaster } from './shadcn/sonner'
 
@@ -31,8 +32,8 @@ function useToaster(): { Toaster: typeof Toaster } | null {
 export function SnackbarHost() {
   const late = useToaster()
   return (
-    <div className="contents" onFocusCapture={onlyKeyboardFindsItsWayBack}>
+    <ToastKeys onFocusCapture={onlyKeyboardFindsItsWayBack}>
       {late ? <late.Toaster position="bottom-left" mobileOffset={{ bottom: 88 }} /> : null}
-    </div>
+    </ToastKeys>
   )
 }

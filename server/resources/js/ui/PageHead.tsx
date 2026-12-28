@@ -3,15 +3,16 @@ import { useBarPart } from './appBar'
 import { usePassed } from './hooks/usePassed'
 import { cn } from './shadcn/utils'
 
-type Props = { title: string; leading?: ReactNode; actions?: ReactNode; children?: ReactNode }
+type Props = { title: string; leading?: ReactNode; actions?: ReactNode; oneLine?: boolean; children?: ReactNode }
 
 const TABS_BELOW = '[&>[data-slot=tabs]]:order-last [&>[data-slot=tabs]]:w-full'
+const TABS_BESIDE = 'max-md:[&>[data-slot=tabs]]:order-last max-md:[&>[data-slot=tabs]]:w-full md:flex-nowrap md:[&>*]:shrink-0 md:[&>[data-slot=tabs]]:shrink md:[&>[data-slot=page-title]]:shrink'
 
-export function PageHead({ title, leading, actions, children }: Props) {
+export function PageHead({ title, leading, actions, oneLine = false, children }: Props) {
   const ref = useRef<HTMLHeadingElement>(null)
   useBarPart('passed', usePassed(ref) ? title : null)
   return (
-    <header data-slot="page-head" className={cn('flex min-h-control flex-wrap items-center gap-x-3 gap-y-2 pb-4', TABS_BELOW)}>
+    <header data-slot="page-head" className={cn('flex min-h-control flex-wrap items-center gap-x-3 gap-y-2 pb-4', oneLine ? TABS_BESIDE : TABS_BELOW)}>
       {leading}
       <PageTitle ref={ref} className="min-w-0 truncate">{title}</PageTitle>
       {children}

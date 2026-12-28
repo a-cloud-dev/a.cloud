@@ -86,7 +86,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   return (
     <>
       <PageGuard session={session} unsaved={node.props.unsaved} />
-      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} fill={fill} title={fill && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
+      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} fill={fill} title={fill && (phone || headNode?.props.tabs !== 'beside') && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
       <OwnHeading value={isOwn}>
         <OpenedWith value={openedWith}>
         <div className="flex h-full min-h-0">

@@ -284,3 +284,11 @@ test('an entry copies the link of an address in the press itself', async ({ page
   await expect(answered(page)).toHaveText('"link"')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http.*\/letters\/7$/)
 })
+
+test('the first click into a surface opens its menu, also where the app keeps the mouse button to itself', async ({ page }) => {
+  await ready(page)
+  await press(page, 'Menu').evaluate((button) => button.addEventListener('mousedown', (event) => event.preventDefault()))
+  await page.getByRole('button', { name: 'Search' }).first().focus()
+  await press(page, 'Menu').click()
+  await expect(menu(page)).toBeVisible()
+})
