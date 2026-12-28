@@ -4,12 +4,13 @@ use acloud_api::AdminOpenerView;
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin};
 use acloud_catalog::manifest_of;
 use acloud_core::Cloud;
-use acloud_platform::{DefaultFor, FileOpeners};
+use acloud_platform::{DefaultFor, FileOpeners, Whose};
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 
 use crate::http::handlers::plugin_choices::refused;
 use crate::http::{Failure, Result};
-use crate::support::Account;
+use crate::support::{Account, by};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -57,8 +58,10 @@ pub(crate) async fn set(
     Authenticated(operator): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<DefaultForAllInput>,
+    input: ValidRequest<DefaultForAllInput>,
 ) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let by = by::person(&cloud, operator.user.id, by::client(&arrived));
     let not_found = || Failure::from(laravel::abort(404));
     let record = acloud_apps::installed_app(&mut *cloud.connection().await?, &id)
         .await?
@@ -68,9 +71,8 @@ pub(crate) async fn set(
     }
     let wanted = DefaultFor {
         tenant: DEFAULT_COMPONENT_SCOPE,
-        person: None,
+        whose: Whose::Everyone(&by),
         extension: &input.extension,
-        by: operator.user.id,
     };
     let openers = FileOpeners::new(cloud.db.clone());
     match input.is_default {

@@ -1,6 +1,7 @@
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
+use acloud_people::{Administrator, By};
 use acloud_rights::{Result as CapabilityResult, audit};
 
 const DEFAULTS: &str = "SELECT extension, plugin_id, person_id IS NULL AS is_for_all
@@ -21,12 +22,36 @@ pub struct OpenDefault {
     pub is_for_all: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
+pub enum Whose<'a> {
+    Person(i64),
+    Everyone(&'a By<'a>),
+}
+
+impl<'a> Whose<'a> {
+    const fn person(self) -> Option<i64> {
+        match self {
+            Self::Person(id) => Some(id),
+            Self::Everyone(_) => None,
+        }
+    }
+
+    async fn allowed(
+        self,
+        tx: &mut PgConnection,
+    ) -> acloud_base::Result<Option<Administrator<'a>>> {
+        match self {
+            Self::Person(_) => Ok(None),
+            Self::Everyone(by) => by.administering(tx).await.map(Some),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct DefaultFor<'a> {
     pub tenant: &'a str,
-    pub person: Option<i64>,
+    pub whose: Whose<'a>,
     pub extension: &'a str,
-    pub by: i64,
 }
 
 #[derive(Clone)]
@@ -57,14 +82,15 @@ impl FileOpeners {
 
     pub async fn set(&self, wanted: DefaultFor<'_>, plugin: &str) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        let administrator = wanted.whose.allowed(&mut tx).await?;
         sqlx::query(SET)
             .bind(wanted.tenant)
-            .bind(wanted.person)
+            .bind(wanted.whose.person())
             .bind(wanted.extension)
             .bind(plugin)
             .execute(&mut *tx)
             .await?;
-        record(&mut tx, wanted, plugin, true).await?;
+        record(&mut tx, administrator, (plugin, wanted.extension), true).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -75,14 +101,21 @@ impl FileOpeners {
         only_of: Option<&str>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        let administrator = wanted.whose.allowed(&mut tx).await?;
         sqlx::query(UNSET)
             .bind(wanted.tenant)
-            .bind(wanted.person)
+            .bind(wanted.whose.person())
             .bind(wanted.extension)
             .bind(only_of)
             .execute(&mut *tx)
             .await?;
-        record(&mut tx, wanted, only_of.unwrap_or_default(), false).await?;
+        record(
+            &mut tx,
+            administrator,
+            (only_of.unwrap_or_default(), wanted.extension),
+            false,
+        )
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -90,15 +123,15 @@ impl FileOpeners {
 
 async fn record(
     tx: &mut PgConnection,
-    wanted: DefaultFor<'_>,
-    plugin: &str,
+    administrator: Option<Administrator<'_>>,
+    (plugin, extension): (&str, &str),
     is_set: bool,
 ) -> CapabilityResult<()> {
-    if wanted.person.is_some() {
+    let Some(administrator) = administrator else {
         return Ok(());
-    }
-    let what = json!({ "extension": wanted.extension, "default": is_set });
+    };
+    let what = json!({ "extension": extension, "default": is_set });
     let action = "component.open_default";
-    audit::record(tx, Some(wanted.by), action, plugin, what).await?;
+    audit::record_by(tx, administrator, action, plugin, what).await?;
     Ok(())
 }

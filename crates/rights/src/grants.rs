@@ -1,10 +1,10 @@
 use acloud_base::Result;
-use acloud_base::audit::{Event, Outcome, append, text_details};
 use acloud_base::secret::unix_now;
-use acloud_people::{Administrator, By};
+use acloud_people::By;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use crate::audit::record_by;
 use crate::ports::{PortHolder, is_port_capability, reserve_port, taken_back_with};
 use crate::refusals::{Refusal, remember};
 use crate::sentences::is_known_capability;
@@ -90,7 +90,7 @@ pub async fn give(
     .rows_affected()
         != 0;
     if added || is_no_longer_refused {
-        record(
+        record_by(
             tx,
             administrator,
             "component.grant",
@@ -128,7 +128,7 @@ pub async fn take_back(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) ->
     if !others.is_empty() {
         details["alsoTakenBack"] = others.join(", ").into();
     }
-    record(
+    record_by(
         tx,
         administrator,
         "component.revoke_grant",
@@ -158,7 +158,7 @@ pub async fn clear_grants(
         return Ok(());
     }
     let details = json!({"scope": scope, "capabilities": removed.join(", ")});
-    record(tx, administrator, "component.replace_grants", app, details).await
+    record_by(tx, administrator, "component.replace_grants", app, details).await
 }
 
 pub(crate) async fn lock_scope(tx: &mut PgConnection, scope: &str) -> Result<()> {
@@ -167,17 +167,4 @@ pub(crate) async fn lock_scope(tx: &mut PgConnection, scope: &str) -> Result<()>
         .execute(tx)
         .await?;
     Ok(())
-}
-
-pub(crate) async fn record(
-    tx: &mut PgConnection,
-    by: Administrator,
-    action: &str,
-    app: &str,
-    details: Value,
-) -> Result<()> {
-    let event = Event::new(by.id(), action, Outcome::Ok)
-        .about("component", app, app)
-        .with(text_details(details));
-    append(tx, &[event]).await
 }

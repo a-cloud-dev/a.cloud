@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::backup::AppKey;
-use acloud_platform::DefaultFor;
+use acloud_platform::{DefaultFor, Whose};
 use acloud_store::{Limits, Mode, Stores};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
@@ -147,9 +147,8 @@ async fn a_write_that_arrives_after_the_removal_is_refused() {
     env.remove(NOTES).await;
     let late = DefaultFor {
         tenant: "main",
-        person: Some(env.ada),
+        whose: Whose::Person(env.ada),
         extension: "txt",
-        by: env.ada,
     };
 
     let written = FileOpeners::new(env.cloud.db.clone())

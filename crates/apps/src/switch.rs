@@ -4,7 +4,6 @@ use sqlx::PgConnection;
 
 use acloud_base::{Db, Tx};
 
-use super::audit::record;
 use super::check_scope;
 use super::earlier::keep_replaced;
 use super::error::ComponentError;
@@ -16,6 +15,7 @@ use super::held::Held;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
 use super::subscriptions::{ComponentSubscription, subscriptions};
+use acloud_rights::audit::record_by;
 use acloud_rights::refusals;
 
 const REVOKE_EDGES: &str = include_str!("../sql/revoke_component_edges.sql");
@@ -52,7 +52,7 @@ pub(super) struct Switch<'a> {
     pub(super) artifacts: &'a [ArtifactRef],
     pub(super) restored: Option<(i64, &'a Graph)>,
     pub(super) cutover: Cutover,
-    pub(super) by: Administrator,
+    pub(super) by: Administrator<'a>,
 }
 
 pub async fn plan_switch(
@@ -199,7 +199,7 @@ async fn point_at(
     tx: &mut PgConnection,
     generation: &Generation,
     cutover: Cutover,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> acloud_base::Result<()> {
     let scope = generation.scope.as_str();
     let number = generation.generation;
@@ -212,7 +212,7 @@ async fn point_at(
             .rows_affected();
         if revoked != 0 {
             let details = json!({"generation": number, "edges": revoked});
-            record(tx, by, "component.revoke_edge", scope, details).await?;
+            record_by(tx, by, "component.revoke_edge", scope, details).await?;
         }
     }
     sqlx::query(
@@ -238,5 +238,5 @@ async fn point_at(
         ),
         None => ("component.activate", json!({"generation": number})),
     };
-    record(tx, by, action, scope, details).await
+    record_by(tx, by, action, scope, details).await
 }

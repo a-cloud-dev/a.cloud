@@ -2,7 +2,7 @@ use acloud_base::notices::forget_app;
 use acloud_base::{Db, Tx};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_rights::audit::record;
+use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_store::Stores;
 use serde_json::json;
@@ -66,14 +66,14 @@ pub async fn purge_app(
     stores.close(app).await;
     let mut tx = Db::new(cloud.owner.clone()).begin();
     let c = tx.conn().await?;
-    let operator = by.administering(c).await?;
+    let administrator = by.administering(c).await?;
     acloud_store::lock_app(c, app).await?;
     require_left(c, app).await?;
     forget_capabilities(&mut tx, app, by).await?;
     acloud_apps::forget(&mut tx, app, by).await?;
     acloud_store::forget(&mut tx, app).await?;
     let c = tx.conn().await?;
-    record(c, operator.id(), "component.purge_data", app, json!({})).await?;
+    record_by(c, administrator, "component.purge_data", app, json!({})).await?;
     tx.commit().await?;
     Ok(())
 }

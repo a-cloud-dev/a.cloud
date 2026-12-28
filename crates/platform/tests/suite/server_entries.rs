@@ -32,11 +32,11 @@ fn entering(
     env: &Env,
     server: ApprovedServer,
 ) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
-    let (capabilities, ada) = (env.capabilities.clone(), env.ada);
+    let (capabilities, cloud, ada) = (env.capabilities.clone(), env.cloud.clone(), env.ada);
     tokio::spawn(async move {
         capabilities
             .servers
-            .approve((MAIN, NOTES), &server, ada)
+            .approve((MAIN, NOTES), &server, &cloud.by(ada))
             .await
     })
 }
@@ -56,11 +56,11 @@ async fn allowing_a_server_removed_meanwhile_brings_nothing_back() {
     approve(&env, &server("requests", OWN, 443)).await;
     let mut removal = hold_server(&env.cloud.db, NOTES, OWN).await.unwrap();
 
-    let (capabilities, ada) = (env.capabilities.clone(), env.ada);
+    let (capabilities, cloud, ada) = (env.capabilities.clone(), env.cloud.clone(), env.ada);
     let allowing = tokio::spawn(async move {
         capabilities
             .servers
-            .allow_in_network((MAIN, NOTES), (OWN, 443), ada)
+            .allow_in_network((MAIN, NOTES), (OWN, 443), &cloud.by(ada))
             .await
     });
     a_moment().await;
@@ -135,7 +135,7 @@ async fn the_audit_keeps_a_fingerprint_of_the_authority_and_not_the_authority() 
     approve(&env, &entered).await;
     env.capabilities
         .servers
-        .allow_in_network((MAIN, NOTES), (OWN, 443), env.ada)
+        .allow_in_network((MAIN, NOTES), (OWN, 443), &env.cloud.by(env.ada))
         .await
         .unwrap();
 
@@ -178,7 +178,11 @@ async fn a_secret_is_bound_to_the_host_and_the_port_of_its_server() {
     let sent = get(&env, &web.url(OWN, "/"), &["authorization=bearer:key"]).await;
     env.capabilities
         .servers
-        .remove((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
+        .remove(
+            (MAIN, NOTES),
+            (OWN, i32::from(web.port)),
+            &env.cloud.by(env.ada),
+        )
         .await
         .unwrap();
     let forgotten = step(&env, &["secret-is-set", "key"]).await;

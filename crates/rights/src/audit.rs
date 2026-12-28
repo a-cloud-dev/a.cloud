@@ -1,4 +1,5 @@
 use acloud_base::audit::{Event, Outcome, append, text_details};
+use acloud_people::Administrator;
 use serde_json::Value;
 use sqlx::PgConnection;
 
@@ -9,7 +10,27 @@ pub async fn record(
     plugin: &str,
     details: Value,
 ) -> acloud_base::Result<()> {
-    let event = Event::new(actor, action, Outcome::Ok)
+    let event = Event::new(actor, action, Outcome::Ok);
+    of_app(tx, event, plugin, details).await
+}
+
+pub async fn record_by(
+    tx: &mut PgConnection,
+    by: Administrator<'_>,
+    action: &str,
+    plugin: &str,
+    details: Value,
+) -> acloud_base::Result<()> {
+    of_app(tx, by.event(action), plugin, details).await
+}
+
+async fn of_app(
+    tx: &mut PgConnection,
+    event: Event,
+    plugin: &str,
+    details: Value,
+) -> acloud_base::Result<()> {
+    let event = event
         .about("component", plugin, plugin)
         .with(text_details(details));
     append(tx, &[event]).await

@@ -6,7 +6,8 @@ use acloud_base::Result;
 use acloud_people::By;
 use serde_json::json;
 
-use crate::grants::{lock_scope, record};
+use crate::audit::record_by;
+use crate::grants::lock_scope;
 use crate::ports::{is_port_capability, port_capability};
 
 const LOAD: &str =
@@ -136,5 +137,5 @@ pub async fn decide_event(
         "scope": scope, "source": choice.source, "name": choice.name,
         "consumer_digest": choice.consumer_digest,
     });
-    record(tx, administrator, action, choice.consumer, details).await
+    record_by(tx, administrator, action, choice.consumer, details).await
 }

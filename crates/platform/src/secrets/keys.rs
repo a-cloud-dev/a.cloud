@@ -13,8 +13,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::signing::declared_key;
 use super::{Vault, checked};
 use crate::allowance::{Allowance, Spent};
-use crate::config::require_operator;
-use acloud_rights::audit::record;
+use acloud_people::By;
+use acloud_rights::audit::{record, record_by};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const PUBLIC: &str = "SELECT public FROM plugin_keys
@@ -212,10 +212,10 @@ impl OwnKeys {
     pub async fn delete(
         &self,
         (tenant, plugin, name): (&str, &str, &str),
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         let deleted = sqlx::query(DELETE)
             .bind(tenant)
             .bind(plugin)
@@ -226,14 +226,7 @@ impl OwnKeys {
             return Err(CapabilityError::NotFound);
         }
         let details = json!({ "tenant": tenant, "name": name });
-        record(
-            &mut tx,
-            Some(operator),
-            "component.key_delete",
-            plugin,
-            details,
-        )
-        .await?;
+        record_by(&mut tx, by, "component.key_delete", plugin, details).await?;
         tx.commit().await?;
         Ok(())
     }

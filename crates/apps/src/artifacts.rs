@@ -9,12 +9,12 @@ use acloud_base::Result;
 use acloud_base::secret::unix_now;
 use acloud_files::blobs::hold;
 
-use super::audit::record;
 use super::claims::add_claims;
 use super::error::ComponentError;
 use super::model::is_registry_key;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
+use acloud_rights::audit::record_by;
 
 #[derive(Clone, Copy)]
 pub struct ComponentArtifact<'a> {
@@ -103,7 +103,7 @@ pub async fn stage(
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> std::result::Result<Option<Returned>, ComponentError> {
     check_interfaces(staging)?;
     check_webhooks(staging)?;
@@ -127,7 +127,7 @@ pub(super) async fn stage_on(
         "digest": artifact.digest,
         "authority": artifact.authority,
     });
-    record(tx, by, "component.stage", artifact.plugin_id, details).await?;
+    record_by(tx, by, "component.stage", artifact.plugin_id, details).await?;
     Ok(Some(returned))
 }
 
@@ -135,7 +135,7 @@ pub(super) async fn set_desired_on(
     tx: &mut PgConnection,
     plugin: &str,
     desired: bool,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<bool> {
     let found: Option<bool> = sqlx::query_scalar(
         "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR NO KEY UPDATE",
@@ -157,7 +157,7 @@ pub(super) async fn set_desired_on(
         } else {
             "component.disable"
         };
-        record(tx, by, action, plugin, json!({})).await?;
+        record_by(tx, by, action, plugin, json!({})).await?;
     }
     Ok(was_enabled != desired)
 }
@@ -166,7 +166,7 @@ async fn change_trust(
     tx: &mut PgConnection,
     authority: &str,
     trusted: bool,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<()> {
     let changed = sqlx::query(
         "INSERT INTO plugin_component_authorities (id, trusted) VALUES ($1, $2)
@@ -186,7 +186,7 @@ async fn change_trust(
         } else {
             "component.distrust"
         };
-        record(tx, by, action, authority, json!({})).await?;
+        record_by(tx, by, action, authority, json!({})).await?;
     }
     Ok(())
 }
@@ -194,7 +194,7 @@ async fn change_trust(
 async fn insert_identity(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<bool> {
     let artifact = staging.artifact;
     sqlx::query(

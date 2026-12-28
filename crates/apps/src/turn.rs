@@ -5,11 +5,11 @@ use sqlx::PgConnection;
 use acloud_base::Tx;
 
 use super::artifacts::set_desired_on;
-use super::audit::record;
 use super::error::ComponentError;
 use super::generations::{ScopeState, load_graph, lock_scope};
 use super::resolve::{ArtifactRef, Graph};
 use super::switch::{Cutover, Switch, apply};
+use acloud_rights::audit::record_by;
 
 const SERVING: &str = include_str!("../sql/component_serving_scopes.sql");
 
@@ -59,7 +59,7 @@ pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), Com
         reactivate(connection, found, &remaining, by).await?;
     }
     remove(connection, plugin).await?;
-    record(connection, by, "component.uninstall", plugin, json!({})).await?;
+    record_by(connection, by, "component.uninstall", plugin, json!({})).await?;
     Ok(())
 }
 
@@ -87,7 +87,7 @@ async fn reactivate(
     tx: &mut PgConnection,
     served: Served,
     artifacts: &[ArtifactRef],
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<(), ComponentError> {
     let Served { scope, state, .. } = served;
     let switch = Switch {

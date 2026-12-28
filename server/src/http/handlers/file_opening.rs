@@ -5,7 +5,7 @@ use acloud_apps::{
 use acloud_core::Cloud;
 use acloud_files::blobs::BlobStream;
 use acloud_files::{Clash, Entry, To};
-use acloud_platform::{DefaultFor, FileGrant, FileOpeners, Giving};
+use acloud_platform::{DefaultFor, FileGrant, FileOpeners, Giving, Whose};
 use acloud_plugins::OpensSection;
 use acloud_runtime::Caller;
 use axum::Extension;
@@ -74,9 +74,8 @@ impl Person<'_> {
     fn default_for<'a>(&'a self, extension: &'a str) -> DefaultFor<'a> {
         DefaultFor {
             tenant: self.caller.tenant.as_str(),
-            person: Some(self.account.user.id),
+            whose: Whose::Person(self.account.user.id),
             extension,
-            by: self.account.user.id,
         }
     }
 

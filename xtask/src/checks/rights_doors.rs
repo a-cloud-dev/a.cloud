@@ -16,7 +16,7 @@ const APPS_ONLY: [&str; 7] = [
     "take_back",
 ];
 const MAY_NAME_THEM: [&str; 2] = ["crates/apps/", "crates/rights/"];
-const ASKS_WHO: [&str; 3] = ["By", "Ctx", "Call"];
+const ASKS_WHO: [&str; 4] = ["Administrator", "By", "Ctx", "Call"];
 const WITHOUT_BY: [(&str, &str); 2] = [
     (
         "hop",
@@ -54,7 +54,7 @@ fn writes_say_who(repo: &Repo, findings: &mut Findings) -> Result<()> {
                     file,
                     function.start,
                     format!("{} writes without saying who does it", function.name),
-                    "take &By, a Ctx or the app's Call, or add it to WITHOUT_BY in xtask with its reason.",
+                    "take &By, an Administrator, a Ctx or the app's Call, or add it to WITHOUT_BY in xtask with its reason.",
                 );
             }
         }
