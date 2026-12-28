@@ -73,7 +73,7 @@ export function ChosenCellView({ session, cell, choices: shared, title, commit, 
       ) : choices.length >= SEARCHED_FROM ? (
         <ChoicePopup label={title} trigger={trigger} value={value} choices={listed} onChoose={choose} />
       ) : (
-        <Menu label={title} trigger={trigger} entries={listed.map((each) => ({ id: each.value, label: each.label, text: each.text, checked: each.value === value, onSelect: () => choose(each.value) }))} />
+        <Menu label={title} trigger={trigger} pullChooses={false} entries={listed.map((each) => ({ id: each.value, label: each.label, text: each.text, checked: each.value === value, onSelect: () => choose(each.value) }))} />
       )}
     </span>
   )
