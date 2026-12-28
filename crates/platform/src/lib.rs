@@ -53,7 +53,7 @@ pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter,
+    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter, Whose,
 };
 pub use host::{Host, Outside};
 pub use live::{
@@ -215,6 +215,7 @@ impl Platform {
             }),
             Box::new(config::wire::Config {
                 settings: capabilities.settings.clone(),
+                public_url: capabilities.webhooks.public_url.clone(),
             }),
             Box::new(webhooks::wire::Webhooks {
                 webhooks: capabilities.webhooks.clone(),

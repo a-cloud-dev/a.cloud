@@ -45,6 +45,7 @@ mod parts_work;
 mod platform;
 mod preparing;
 mod recorded;
+mod registry_index;
 mod rules;
 mod sdk;
 mod sdk_part;

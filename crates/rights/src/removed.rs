@@ -2,8 +2,8 @@ use acloud_people::By;
 use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::audit::record_by;
 use crate::error::{Error, Result};
-use crate::grants::record;
 use crate::resources::FORGET;
 
 const INSTALLED: &str = "SELECT EXISTS (SELECT 1 FROM plugins WHERE id = $1)";
@@ -19,6 +19,6 @@ pub async fn forget_app(tx: &mut PgConnection, app: &str, by: &By<'_>) -> Result
     }
     let gone = sqlx::query(FORGET).bind(app).execute(&mut *tx).await?;
     let details = json!({"resources": gone.rows_affected()});
-    record(tx, administrator, "component.forget_access", app, details).await?;
+    record_by(tx, administrator, "component.forget_access", app, details).await?;
     Ok(())
 }

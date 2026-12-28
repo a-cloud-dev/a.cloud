@@ -80,6 +80,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/attached') return { view: 'Attached', data: { plain: query.has('plain'), late: query.has('late') }, files: attachedFiles(query.has('late')) }
   if (id === 'easel' && (route === '/outbox' || route === '/outbox/opened')) return { view: 'Outbox', data: { opened: route !== '/outbox' } }
   if (id === 'easel' && route === '/folds') return { view: 'Folds', data: {} }
+  if (id === 'easel' && route === '/remarks') return { view: 'Remarks', data: {} }
   if (id === 'easel' && route === '/crew') return { view: 'Crew', data: { beside: query.has('beside') } }
   if (id === 'easel' && route === '/backlog') return { view: 'Backlog', data: {} }
   if (id === 'easel' && (route === '/small' || route === '/small/opened')) return { view: 'Small', data: { opened: route !== '/small' } }

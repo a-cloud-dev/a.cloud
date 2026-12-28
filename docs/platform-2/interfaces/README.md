@@ -1,10 +1,19 @@
-# Interfaces of the services
+# Interfaces and their rules
 
-Status: contract fixed for version 1.0.0. The built interfaces are in `crates/platform/wit`. These files replace the table in [services.md](../services.md) as soon as a service is built and move to `crates/platform/wit`.
+The contracts are WIT files:
+
+| Package | Where |
+| --- | --- |
+| `acloud:platform` | `crates/platform/wit` |
+| `acloud:http`, `acloud:serve` | `crates/api/wit` |
+| `acloud:service` | `crates/runtime/wit` |
+| `acloud:page`, `acloud:shell` | `page.wit` and `shell.wit` in this folder |
+
+This page says how they behave. [capabilities](../capabilities.md) says what each one is for.
 
 ## Rules for every interface
 
-- All interfaces share `types.error`. `denied`, `not-found` and `unavailable` carry no text, so they tell a plugin nothing about other people's data. The five existing interfaces change to it in one step.
+- All interfaces share `types.error`. `denied`, `not-found` and `unavailable` carry no text, so they tell a plugin nothing about other people's data.
 - Ids are opaque text, times are microseconds since 1970 in UTC, structured values are JSON text checked against a size limit.
 - Lists are pages with `after` and `limit`, never everything.
 - Nothing names the acting person, the plugin or the tenant. The platform knows them from the call; a plugin cannot claim them.
@@ -34,12 +43,9 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 | `acloud:page` | `input` and `props` are JSON. `only` names the props an Inertia partial reload asks for. The platform makes the Inertia answer, a plugin never writes its headers. `invalid` names fields with their message, the field `""` is the form as a whole. `done` answers without loading anything again, `data` returns a value to the caller |
 | Files on a page | `visit.files` are finished uploads; the bytes never pass through the plugin. A component names a file by its `key` in `page.files`; the platform serves it to this viewer only, with safe headers and for a limited time A file of the page is either a blob of the plugin or a Drive entry (`source.file`). The Drive entry is shown in its newest content; every request checks the choice, the viewer's own right and that the plugin still holds `files`, supports ranges and sends the same headers as a blob, `thumbnail` with the core thumbnail. Nothing is copied into the plugin's storage |
 | `watch` | The platform checks the right to `about` once more and loads only the props in `only` again. Changes in quick succession become one reload |
-| Visitors without an account | Only on routes the manifest names as public and an administrator approved. `identity` answers `anonymous`, `visitor` is a random id the platform keeps per browser session. Rate limits count per visitor |
 | `about` in `search` and `notifications` | A list. The reader must be allowed to see every subject in it, otherwise titles of restricted pages would leak. An empty list is `invalid` |
 | `directory.lookup` | Names for ids that are already known, at most 200. Unknown and invisible ones are missing in the answer |
 | `acloud:shell` | Optional exports: a number for the navigation and entries for the home page. The platform asks all plugins at once with a short time limit. Links such as entries of the New menu or for a person stand in the manifest |
-| `render` | Runs in the sandboxed office child of the core. `content` is the document of the component `RichText` |
-| Uploads and downloads over HTTP | `acloud:http` changes in place, since nothing is deployed: a request above 256 KiB arrives as a blob, an answer can be the id of a blob |
 
 ## Ports to protocols
 
@@ -51,11 +57,10 @@ A port is stable only after its second user.
 - `mail-submission.send` can carry data out of the organisation. It works only for a signed in person and is limited.
 - The core publishes events and `live` changes with subjects of its own, such as `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
-## Additions to interfaces that exist
+## More rules
 
-- `authorization`: a resource can name a parent. Who may share the parent manages its children. `everyone` can be granted a right.
-- `transactions`: `begin`, `commit` and `rollback` move out of `sql` into an interface of their own that needs no grant, because events, jobs and notifications belong to the transaction too.
-- `identity`: the kind of actor `anonymous`.
+- `authorization`: `everyone` can be granted a right.
+- `transactions`: an interface of its own that needs no grant, because events, jobs and notifications belong to the transaction too.
 - `search`: `find` searches the plugin's own entries for the person in the call, by word and by the start of a title, and returns only what that person may see. There is no full-text search of PostgreSQL in `sql`.
 - `events`: the platform itself publishes `person.removed` and `group.removed`, and `group.changed` when someone joins or leaves a group or is switched off or on. Several changes that wait together arrive once.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
@@ -64,7 +69,7 @@ A port is stable only after its second user.
 
 ## Sending mail
 
-Built: `mail-submission` in `crates/platform/wit`. It sends through the one mail server that the administrator enters under Outgoing mail. The cloud has no mailboxes and receives nothing.
+`mail-submission` sends through the one mail server that the administrator enters under Outgoing mail. The cloud has no mailboxes and receives nothing.
 
 - Only the signed in person. A call without a person is `denied`.
 - Every message comes from the sender address of the server, with the name of the person. Answers go to the confirmed address of the person. `identities` is empty and `send` is `unavailable` while no server is set up; without a confirmed address there is no identity either.

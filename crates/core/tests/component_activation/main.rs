@@ -20,6 +20,7 @@ mod rooms_load;
 mod shared_load;
 mod storage;
 mod switched_off;
+mod who_did;
 mod who_may;
 
 use acloud_core::testing::{counted as statements, releases as support};

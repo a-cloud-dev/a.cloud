@@ -6,11 +6,11 @@ use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
+use acloud_rights::audit::record_by;
 use acloud_rights::{EventChoice, decide_event, refusals};
 
 const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
@@ -133,7 +133,7 @@ pub(super) async fn change_on(
     tx: &mut PgConnection,
     scope: &str,
     subscription: &ComponentSubscription,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<bool, ComponentError> {
     if !write(tx, scope, subscription).await? {
         return Ok(false);
@@ -147,7 +147,7 @@ pub(super) async fn change_on(
         "scope": scope, "source": subscription.source, "name": subscription.name,
         "consumer_digest": subscription.consumer_digest,
     });
-    record(tx, by, action, &subscription.consumer, details).await?;
+    record_by(tx, by, action, &subscription.consumer, details).await?;
     Ok(true)
 }
 
@@ -156,7 +156,7 @@ pub(super) async fn replace_on(
     scope: &str,
     installed: &ArtifactRef,
     wanted: &[ComponentSubscription],
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<(), ComponentError> {
     let held = subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
     let is_wanted = |one: &ComponentSubscription| {

@@ -704,7 +704,7 @@ area = "admin"
 title = "Append-only audit log of sign-ins, security changes, app passwords, shares and administrator actions, searchable, with retention"
 status = "done"
 endpoints = ["GET /admin/audit", "PUT /admin/audit/settings"]
-tests = ["server/tests/audit/shares.rs::the_trail_of_a_share_names_the_file_and_who_received_it", "server/tests/audit/events.rs::a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed", "server/tests/component_http/recorded.rs::every_excused_change_leaves_the_row_of_the_core", "crates/platform/tests/suite/server_entries.rs::the_audit_names_the_server_another_one_took_the_place_of", "server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
+tests = ["server/tests/audit/shares.rs::the_trail_of_a_share_names_the_file_and_who_received_it", "server/tests/audit/events.rs::a_refused_form_and_a_guest_led_to_the_sign_in_are_recorded_as_failed", "server/tests/component_http/recorded.rs::every_excused_change_leaves_the_row_of_the_core", "crates/core/tests/component_activation/who_did.rs::what_an_administrator_does_with_apps_is_recorded_with_where_it_came_from", "crates/platform/tests/suite/server_entries.rs::the_audit_names_the_server_another_one_took_the_place_of", "server/tests/audit/events.rs::sign_ins_and_failures_are_recorded_with_address_time_and_actor", "server/tests/audit/events.rs::shares_links_app_passwords_and_admin_actions_are_recorded", "server/tests/audit/events.rs::only_administrators_search_the_log_and_set_the_retention", "crates/core/tests/it/audit.rs::the_log_is_append_only_even_for_the_application_connection", "crates/core/tests/it/audit.rs::secrets_never_reach_the_log_and_long_values_are_cut"]
 [feature.ui]
 route = "/admin/audit"
 control = "Audit log table"
@@ -1403,20 +1403,6 @@ route = "/apps/{plugin}"
 control = "Everything that saves with a visit"
 
 [[feature]]
-id = "plugins.cli"
-area = "plugins"
-title = "acloud-plugin CLI: keygen, build, verify and publish signed component packages"
-status = "done"
-endpoints = []
-tests = [
-  "crates/plugins/src/sdk.rs::a_folder_is_packed_signed_and_listed",
-  "crates/plugins/tests/component_admission.rs::a_package_of_the_old_host_is_refused_with_its_reason",
-]
-[feature.ui]
-route = "/admin/store"
-control = "Plugin store: registries that publish the packages"
-
-[[feature]]
 id = "files.sweep-unreachable"
 area = "files"
 title = "The storage sweep removes expired shares and the reshares made from them, sent messages after 30 days, stale text extracts, and erases deleted accounts when the shown period ends"
@@ -2108,6 +2094,22 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Contents"
+
+[[feature]]
+id = "plugins.comments"
+area = "plugins"
+title = "An app shows comments with author, time, marks, a quote, actions and answers"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/remarks.spec.ts::answers stand one step to the right and answers to them no further, on ${width} pixels",
+  "server/resources/e2e-plugins/remarks.spec.ts::the actions of a comment show under the pointer, and only its own",
+  "server/resources/e2e-plugins/remarks.spec.ts::on a phone the actions of a comment are one menu, and after a removal the keyboard goes on",
+  "server/resources/e2e-plugins/remarks.spec.ts::the quoted passage stands at the edge of the text",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Actions"
 
 [[feature]]
 id = "plugins.phone-reach"
@@ -3503,6 +3505,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/features/store/refusal.test.ts::is said in plain words for what was refused, with the words of the server as details",
+  "crates/plugins/tests/component_admission.rs::a_package_of_the_old_host_is_refused_with_its_reason",
 ]
 [feature.ui]
 route = "/store"

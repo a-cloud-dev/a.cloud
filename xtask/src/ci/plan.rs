@@ -72,7 +72,7 @@ pub fn runs_in_container(step: &Step) -> bool {
     if [BROWSER_SERVER, BROWSER_FIXTURES].contains(&step.name) {
         return false;
     }
-    step.program == "cargo" || ["plugin cli dependencies", "verify"].contains(&step.name)
+    step.program == "cargo" || step.name == "verify"
 }
 
 pub fn all() -> impl Iterator<Item = &'static Step> {

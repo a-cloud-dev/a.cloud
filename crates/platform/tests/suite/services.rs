@@ -104,6 +104,13 @@ async fn shares_are_written_only_for_the_calling_plugins_resources() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_app_learns_the_address_of_the_cloud_without_a_slash_at_the_end() {
+    let env = Env::new().await;
+
+    assert_eq!(env.notes(&[&["address"]]).await, ["ok:https://cloud.test"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn settings_are_declared_typed_and_written_by_operators_only() {
     let env = Env::new().await;
     assert_eq!(
@@ -115,17 +122,23 @@ async fn settings_are_declared_typed_and_written_by_operators_only() {
         async move {
             capabilities
                 .settings
-                .write(SCOPE, NOTES, &[("limit".to_owned(), Some(value))], user)
+                .write(SCOPE, NOTES, &[("limit".to_owned(), Some(value))], &user)
                 .await
         }
     };
-    assert!(write(SettingValue::Integer(9), env.bob).await.is_err());
     assert!(
-        write(SettingValue::Text("9".into()), env.ada)
+        write(SettingValue::Integer(9), env.cloud.by(env.bob))
             .await
             .is_err()
     );
-    write(SettingValue::Integer(9), env.ada).await.unwrap();
+    assert!(
+        write(SettingValue::Text("9".into()), env.cloud.by(env.ada))
+            .await
+            .is_err()
+    );
+    write(SettingValue::Integer(9), env.cloud.by(env.ada))
+        .await
+        .unwrap();
 
     let lines = env.notes(&[&["get", "limit"], &["get", "secret"]]).await;
     let secret = env.notes(&[&["get", "token"]]).await;

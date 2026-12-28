@@ -7,7 +7,8 @@ use sqlx::{PgConnection, PgPool};
 
 use acloud_apps::settings::{SettingChange, SettingValue};
 use acloud_base::secret::unix_now;
-use acloud_rights::audit::record;
+use acloud_people::{Administrator, By};
+use acloud_rights::audit::record_by;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const DECLARATIONS_HELD: usize = 256;
@@ -124,12 +125,12 @@ impl Settings {
         scope: &str,
         plugin: &str,
         changes: &[SettingChange],
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         for (name, value) in changes {
-            write_one(&mut tx, (scope, plugin, name), value.as_ref(), operator).await?;
+            write_one(&mut tx, (scope, plugin, name), value.as_ref(), by).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -140,7 +141,7 @@ async fn write_one(
     connection: &mut PgConnection,
     (scope, plugin, name): (&str, &str, &str),
     value: Option<&SettingValue>,
-    operator: i64,
+    by: Administrator<'_>,
 ) -> CapabilityResult<()> {
     let kinds = declared_kinds(connection, plugin, name).await?;
     for kind in &kinds {
@@ -151,33 +152,13 @@ async fn write_one(
             if !kinds.iter().any(|kind| value.fits(kind)) {
                 return Err(CapabilityError::Invalid("wrong type".into()));
             }
-            store(connection, scope, plugin, name, value.json(), operator).await?;
+            store(connection, scope, plugin, name, value.json(), by.id()).await?;
         }
         None => remove(connection, scope, plugin, name).await?,
     }
     let details = serde_json::json!({"scope": scope, "name": name});
-    record(
-        connection,
-        Some(operator),
-        "component.configure",
-        plugin,
-        details,
-    )
-    .await?;
+    record_by(connection, by, "component.configure", plugin, details).await?;
     Ok(())
-}
-
-pub(crate) async fn require_operator(
-    connection: &mut PgConnection,
-    user: i64,
-) -> CapabilityResult<()> {
-    let operator: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM users WHERE id = $1 AND is_admin AND NOT is_disabled FOR SHARE",
-    )
-    .bind(user)
-    .fetch_optional(connection)
-    .await?;
-    operator.map(drop).ok_or(CapabilityError::Denied)
 }
 
 async fn declared_kinds(
@@ -207,7 +188,7 @@ async fn store(
     plugin: &str,
     name: &str,
     value: Value,
-    operator: i64,
+    operator: Option<i64>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO plugin_component_settings

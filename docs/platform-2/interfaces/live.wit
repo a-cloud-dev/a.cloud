@@ -1,7 +1,0 @@
-package acloud:platform@1.0.0;
-
-interface live {
-    use types.{error, subject};
-
-    changed: func(about: subject) -> result<_, error>;
-}

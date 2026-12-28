@@ -36,7 +36,7 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 - **Public Pages:** changes inside `site/` run a Chromium test at the deployed `/a.cloud/` path.
 - **Documentation:** ordinary Markdown runs only the policy checks.
-- **App:** app source and test changes run the plugin CLI checks, backend tests, the web checks and build, verification and the dependency audit.
+- **App:** app source and test changes run backend tests, the web checks and build, verification and the dependency audit.
 - **Shared and unknown:** lockfiles, dependency manifests, shared libraries, Docker input, workflows and verification tools run everything. Changes in several areas run the union.
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
@@ -102,7 +102,7 @@ It listens on `127.0.0.1:5499` (user and database `acloud`, trust authentication
 cargo xtask ci --linux --changed origin/main --title "fix(ci): run checks locally"
 ```
 
-With `--linux` the Rust checks (deny, plugin CLI, format, clippy, tests and verify) run in a Linux container instead of natively, never both. Web checks stay on the host. Use it on macOS for merge evidence. Their results appear as `linux: <step>`, their logs under `target/ci/linux/`.
+With `--linux` the Rust checks (deny, format, clippy, tests and verify) run in a Linux container instead of natively, never both. Web checks stay on the host. Use it on macOS for merge evidence. Their results appear as `linux: <step>`, their logs under `target/ci/linux/`.
 
 The Docker engine is the one the `docker` command talks to; choose another with the `DOCKER_HOST` environment variable. The sandbox tests are only covered when its kernel has Landlock, which Docker Desktop's does not. On macOS use a Colima VM of its own, with no host directory mounted:
 

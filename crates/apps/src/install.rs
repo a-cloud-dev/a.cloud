@@ -224,7 +224,7 @@ async fn stays_on(
 async fn admit(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<Returned, ComponentError> {
     let artifact = staging.artifact;
     let staged_by: Option<String> = sqlx::query_scalar(
@@ -273,7 +273,7 @@ async fn store_parts(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &Refusals,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     if let Some(page) = install.page {

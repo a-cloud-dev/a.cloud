@@ -1,32 +1,43 @@
-# Publishing a signed plugin registry
+# Your own app registry
 
-A plugin registry is a static HTTPS directory serving signed `.acpkg` archives alongside `index.json` and `index.json.sig` (detached hex-encoded Ed25519 signature).
+A registry is a folder of signed files that any static web server can serve. An administrator adds its address and its public key. Then its apps appear in the App Store of that server.
 
-The [official catalog](https://github.com/a-cloud-dev/registry) is hosted and maintained separately from a.cloud. The application contains the consumer, trust checks and CLI, not a local mirror. The index contract used by this release is implemented in [the registry client](../crates/plugins/src/registry.rs). For the command line tool, see [plugins](../plugins/README.md).
+The official catalog is [a-cloud-dev/registry](https://github.com/a-cloud-dev/registry). How to write an app is in the guide of the SDK, [a-cloud-dev/sdk](https://github.com/a-cloud-dev/sdk).
 
-## Build and Publish
+## Publish
 
-```bash
-cargo plugin keygen --out ./registry-keys
+The tool is `acloud-plugin` of the SDK.
 
-mkdir -p ./dist/packages
-cargo plugin build /path/to/your/plugin \
-  --out ./dist/packages/your-plugin-1.0.0.acpkg \
-  --key ./registry-keys/signing.key
-
-cargo plugin publish ./dist/packages \
-  --out ./dist/index.json \
-  --base-url "https://plugins.example.com/packages" \
-  --name "Corporate Plugins" \
-  --key ./registry-keys/signing.key
+```sh
+acloud-plugin keys
+acloud-plugin publish --to ../registry --url https://plugins.example.com/
 ```
 
-## Trust in a.cloud Admin Store
+- `keys` creates your key pair once and prints the public key. The private key stays in your settings folder. Keep it out of every repository.
+- Run `publish` in the folder of the app, or name it with `--dir`. It checks and builds the app, signs it and writes `index.json`, `index.json.sig` and the files of the version into the folder. `--url` is needed the first time.
+- Serve the folder as it is at that address.
+- Every further `publish` adds a version. A published version never changes. A folder signed with another key is refused.
 
-1. Open `/admin/store` from the `admin` or `vpn` network zone.
-2. Add the registry URL (`https://plugins.example.com/index.json`) and paste the 64-char hex Ed25519 public key from `registry-keys/public.key`.
-3. Every install verifies SHA-256 and the Ed25519 signature of the package before its component is stored and compiled. Packages in the old WebAssembly and HTTP formats are refused.
+To sign on another machine, build one file with `acloud-plugin package` and sign it with `acloud-plugin sign <file>.acpkg`.
 
-A registry that moved is added again with its name, its new address and the same key. It keeps its trust and whether it is switched on, and offers nothing until the new address has answered. A name that belongs to another key is refused.
+To try a registry on your own machine:
 
-No package is installed without a valid Ed25519 signature. A registry without a public key cannot be added, synced or installed from.
+```sh
+acloud-plugin publish --to ../published --url http://127.0.0.1:8099/
+python3 -m http.server --bind 127.0.0.1 --directory ../published 8099
+```
+
+## Trust it on a server
+
+An administrator, under **Administration**, **Advanced**, page **Plugin store**:
+
+1. Tab **Registries**, **Add registry**: a name, the address of `index.json` and the public key. Compare the key with the one the publisher gave you over another way.
+2. **Sync** reads the index.
+3. Tab **Plugin engine**, **Trusted sources**: turn on **Trust components from** this registry. Until then nothing from it can be installed.
+4. Install its apps in the **App Store**.
+
+Turning the trust off stops the apps from this registry at once.
+
+When a registry moves, add it again with the same name, the new address and the same key. Trust stays. The same name with another key is refused.
+
+The server checks the signature of the index, and the digest and signature of every package. An address that an administrator enters may be in a private network and may use plain HTTP. Files that the index points to on another host must be public.

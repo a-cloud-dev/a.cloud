@@ -80,9 +80,9 @@ impl Changes {
         let (plugin, settings) = (plugin.to_owned(), settings.to_vec());
         self.made(|changes| async move {
             let host = &changes.flight.core.services.capabilities;
-            let actor = changes.operator.id();
+            let by = changes.operator.by(&changes.flight.core.cloud);
             host.settings
-                .write(DEFAULT_COMPONENT_SCOPE, &plugin, &settings, actor)
+                .write(DEFAULT_COMPONENT_SCOPE, &plugin, &settings, &by)
                 .await
         })
         .await
@@ -98,9 +98,8 @@ impl Changes {
         self.made(|changes| async move {
             let host = &changes.flight.core.services.capabilities;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str(), name.as_str());
-            host.secrets
-                .administer(at, new.as_ref(), changes.operator.id())
-                .await
+            let by = changes.operator.by(&changes.flight.core.cloud);
+            host.secrets.administer(at, new.as_ref(), &by).await
         })
         .await
     }
@@ -114,7 +113,8 @@ impl Changes {
         self.made(|changes| async move {
             let host = &changes.flight.core.services.capabilities;
             let key = (tenant.as_str(), plugin.as_str(), name.as_str());
-            host.keys.delete(key, changes.operator.id()).await
+            let by = changes.operator.by(&changes.flight.core.cloud);
+            host.keys.delete(key, &by).await
         })
         .await
     }
@@ -138,9 +138,8 @@ impl Changes {
         self.made(|changes| async move {
             let host = &changes.flight.core.services.capabilities;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
-            host.servers
-                .approve(at, &server, changes.operator.id())
-                .await
+            let by = changes.operator.by(&changes.flight.core.cloud);
+            host.servers.approve(at, &server, &by).await
         })
         .await
     }
@@ -154,8 +153,8 @@ impl Changes {
         self.made(|changes| async move {
             let servers = &changes.flight.core.services.capabilities.servers;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
-            let actor = changes.operator.id();
-            servers.allow_in_network(at, (&host, port), actor).await
+            let by = changes.operator.by(&changes.flight.core.cloud);
+            servers.allow_in_network(at, (&host, port), &by).await
         })
         .await
     }
@@ -169,8 +168,8 @@ impl Changes {
         self.made(|changes| async move {
             let servers = &changes.flight.core.services.capabilities.servers;
             let at = (DEFAULT_COMPONENT_SCOPE, plugin.as_str());
-            let actor = changes.operator.id();
-            servers.remove(at, (&host, port), actor).await
+            let by = changes.operator.by(&changes.flight.core.cloud);
+            servers.remove(at, (&host, port), &by).await
         })
         .await
     }

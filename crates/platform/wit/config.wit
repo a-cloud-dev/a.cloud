@@ -10,4 +10,5 @@ interface config {
     }
 
     get: func(name: string) -> result<option<value>, error>;
+    address: func() -> result<string, error>;
 }

@@ -34,7 +34,7 @@ pub fn without_painter(vault: Arc<dyn SecretVault>) -> Outside {
     Outside {
         vault,
         painter: Arc::new(Nothing),
-        public_url: String::new(),
+        public_url: "https://cloud.test/".to_owned(),
     }
 }
 

@@ -6,7 +6,7 @@
 
 **Reading takes a connection, writing takes a `Tx`.** `db.connection()` gives the first, `db.begin()` the second. Several writes in one `Tx` happen together or not at all, with their activity and notices. A `Tx` takes its connection only at the first statement. The first write waits for its turn at the account before that, so a hundred uploads into one account occupy one connection. Therefore look things up first and give the connection back, then `begin`. A test with a pool of one connection finds a writing function that waits while it holds one.
 
-**`Ctx` says who acts.** A person, an agent acting for a person, or a public link, the `Gate`, and which locks the caller may pass: those of the person, or only the tokens a WebDAV client sent. A function without `Ctx` decides nothing about rights; its caller has. Agents never administer, not even those of an administrator: `crates/mcp` and `server/src/ai` may only build `Ctx::agent`, which `cargo xtask verify` checks (`agents`). What somebody confirms in the page himself gets the `Ctx` of the person from the handler.
+**`Ctx` says who acts.** A person, an agent acting for a person, or a public link, the `Gate`, and which locks the caller may pass: those of the person, or only the tokens a WebDAV client sent. A function without `Ctx` decides nothing about rights; its caller has. Agents never administer, not even those of an administrator: the crates an agent acts through (`crates/assistant`, `crates/mcp`, `crates/tools`) may only build `Ctx::agent`, which `cargo xtask verify` checks (`agents`). What somebody confirms in the page himself gets the `Ctx` of the person from the handler.
 
 **`Gate` answers for rights.** Files computes from ownership and shares what somebody holds. The gate returns a `Lens`: for each of the 32 combinations of the five rights, what the rules of the administrator leave of it. The lens goes into the statement, so a page is cut after hidden files are gone. Files asks for it in every call and never keeps it; the gate answers from the rules it holds under the proof of the rights revision, so a rule counts everywhere after 4 seconds at most. Asked for an action, the gate gives a `Verdict`. A refusal by a rule carries a `Refusal`; whoever refuses hands it to `Gate::refused`, which queues it for the audit trail without waiting.
 
@@ -46,7 +46,7 @@ Every account that owns files has a home, its topmost folder. `homes::open` make
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.
 
-The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets`, `plugin_blobs` and `plugin_artwork`, to keep every blob apps still name. This is a debt until apps have their own crate and answer that themselves.
+The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets`, `plugin_blobs` and `plugin_artwork`, to keep every blob apps still name. These tables belong to apps.
 
 ## Content
 

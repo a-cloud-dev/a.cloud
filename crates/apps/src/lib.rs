@@ -1,7 +1,6 @@
 mod artifacts;
 pub mod artwork;
 mod assets;
-mod audit;
 mod claims;
 mod earlier;
 mod error;

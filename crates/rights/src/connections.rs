@@ -3,7 +3,8 @@ use acloud_people::By;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use crate::grants::{lock_scope, record};
+use crate::audit::record_by;
+use crate::grants::lock_scope;
 use crate::refusals::{Refusal, remember};
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
@@ -143,7 +144,7 @@ pub async fn connect(
         details["replaces"] = json!(replaced.join(", "));
     }
     let action = "component.approve";
-    record(tx, administrator, action, wanted.consumer, details).await?;
+    record_by(tx, administrator, action, wanted.consumer, details).await?;
     Ok(outcome)
 }
 
@@ -161,7 +162,7 @@ pub async fn disconnect(
     }
     let details = unwanted.details(tx).await?;
     let action = "component.revoke_approval";
-    record(tx, administrator, action, unwanted.consumer, details).await?;
+    record_by(tx, administrator, action, unwanted.consumer, details).await?;
     Ok(is_removed)
 }
 
@@ -183,7 +184,7 @@ pub async fn clear_connections(
         return Ok(());
     }
     let details = json!({"scope": scope, "interfaces": removed.join(", ")});
-    record(
+    record_by(
         tx,
         administrator,
         "component.replace_approvals",

@@ -1,12 +1,12 @@
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use acloud_plugins::sdk::build_signed_registry_index;
 use acloud_plugins::sign_bytes;
 use ed25519_dalek::SigningKey;
 use image::{DynamicImage, Rgb, RgbImage};
 
 use crate::component_http::fixtures::Fixture;
+use crate::component_http::registry_index::registry_index;
 use crate::component_http::store_world::{ICON, Release, release};
 
 const ACCENTS: [[u8; 3]; 4] = [[26, 115, 232], [24, 128, 56], [227, 116, 0], [147, 52, 230]];
@@ -79,8 +79,7 @@ pub(super) fn write_registry(releases: &[Release]) {
 
 pub(super) fn write_index(directory: &Path, base: &str, packages: &[PathBuf]) {
     let signer = SigningKey::from_bytes(&[42; 32]);
-    let (_, index, _) =
-        build_signed_registry_index("Fixtures", base, packages, &signer).expect("signed index");
+    let index = registry_index(base, packages, &signer);
     let signature = sign_bytes(index.as_bytes(), &signer);
     for (name, content) in [
         ("index.json.sig", signature),

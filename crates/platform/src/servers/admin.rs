@@ -2,9 +2,9 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres};
 
 use super::{ApprovedServer, Servers};
-use crate::config::require_operator;
 use acloud_base::rights::commit_rights;
-use acloud_rights::audit::record;
+use acloud_people::{Administrator, By};
+use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
@@ -131,7 +131,7 @@ async fn note_approval(
     tx: &mut sqlx::Transaction<'_, Postgres>,
     (tenant, plugin): (&str, &str),
     (server, replaced): (&ApprovedServer, Option<String>),
-    operator: i64,
+    by: Administrator<'_>,
 ) -> CapabilityResult<()> {
     let authority = server
         .ca
@@ -139,14 +139,7 @@ async fn note_approval(
         .map(|ca| blake3::hash(ca.as_bytes()).to_hex().to_string());
     let details = json!({ "scope": tenant, "host": server.host, "port": server.port,
         "need": server.need, "inNetwork": server.in_network, "authority": authority, "replaced": replaced });
-    record(
-        tx,
-        Some(operator),
-        "component.server.approve",
-        plugin,
-        details,
-    )
-    .await?;
+    record_by(tx, by, "component.server.approve", plugin, details).await?;
     Ok(())
 }
 
@@ -166,12 +159,12 @@ impl Servers {
         &self,
         (tenant, plugin): (&str, &str),
         server: &ApprovedServer,
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
         acloud_store::lock_app(&mut tx, plugin).await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
         let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
         let own = format!("{}:{}", server.host, server.port);
@@ -199,7 +192,7 @@ impl Servers {
         if kept.len() > MAX_ENTRIES {
             return Err(CapabilityError::Limit("64 servers at most".into()));
         }
-        note_approval(&mut tx, (tenant, plugin), (server, replaced), operator).await?;
+        note_approval(&mut tx, (tenant, plugin), (server, replaced), by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -208,11 +201,11 @@ impl Servers {
         &self,
         (tenant, plugin): (&str, &str),
         (host, port): (&str, i32),
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
         acloud_store::lock_app(&mut tx, plugin).await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)
             .bind(plugin)
@@ -222,7 +215,7 @@ impl Servers {
             .await?;
         let server =
             allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
-        note_approval(&mut tx, (tenant, plugin), (&server, None), operator).await?;
+        note_approval(&mut tx, (tenant, plugin), (&server, None), by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -231,11 +224,11 @@ impl Servers {
         &self,
         (tenant, plugin): (&str, &str),
         (host, port): (&str, i32),
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
         acloud_store::lock_app(&mut tx, plugin).await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         sqlx::query(FORGET)
             .bind(tenant)
             .bind(plugin)
@@ -249,14 +242,7 @@ impl Servers {
             .execute(&mut *tx)
             .await?;
         let details = json!({ "scope": tenant, "host": host, "port": port });
-        record(
-            &mut tx,
-            Some(operator),
-            "component.server.remove",
-            plugin,
-            details,
-        )
-        .await?;
+        record_by(&mut tx, by, "component.server.remove", plugin, details).await?;
         commit_rights(tx).await?;
         Ok(())
     }
