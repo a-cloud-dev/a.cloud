@@ -41,8 +41,9 @@ export function exactEntry(text: string, people: readonly PersonEntry[]): Person
   return people.find((person) => [person.id, person.title, person.description].some((word) => same(word, text)))
 }
 
-export function added(people: readonly PersonEntry[], more: readonly PersonEntry[]): { people: PersonEntry[]; left: string[] } {
+export function added(people: readonly PersonEntry[], more: readonly PersonEntry[], most = MOST_ENTRIES): { people: PersonEntry[]; left: string[] } {
   const fresh = more.reduce<PersonEntry[]>((found, entry) => ([...people, ...found].some((held) => isSameEntry(held, entry)) ? found : [...found, entry]), [])
-  const room = Math.max(0, MOST_ENTRIES - people.length)
+  if (most === 1 && fresh.length > 0) return { people: fresh.slice(-1), left: [] }
+  const room = Math.max(0, Math.min(most, MOST_ENTRIES) - people.length)
   return { people: [...people, ...fresh.slice(0, room)], left: fresh.slice(room).map((entry) => entry.title) }
 }

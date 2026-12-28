@@ -27,6 +27,7 @@ beforeEach(async () => {
   await act(async () => {
     setLocale('de')
     root.render(<SnackbarHost />)
+    await import('@/ui/shadcn/sonner')
   })
 })
 

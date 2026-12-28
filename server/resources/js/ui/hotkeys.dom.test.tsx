@@ -1,7 +1,8 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from './hotkeys'
+import { loadLocale, setLocale } from '@/i18n'
+import { display, useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from './hotkeys'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -111,4 +112,12 @@ describe('keys of the shell and of pages', () => {
     await act(async () => vi.advanceTimersByTime(HELD_MS))
     expect(goTo).toHaveBeenCalledTimes(2)
   })
+})
+
+test('two keys one after the other are joined in the language of the person', async () => {
+  expect(display('g f', false)).toBe('G then F')
+  setLocale('de')
+  await loadLocale('de')
+  expect(display('g f', false)).toBe('G dann F')
+  setLocale('en')
 })

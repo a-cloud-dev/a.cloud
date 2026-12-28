@@ -200,31 +200,21 @@ for (const width of [320, 375]) {
     await expect(page.getByRole('menuitem', { name: 'Share' })).toHaveCount(0)
   })
 
-  for (const way of ['touch', 'keyboard'])
-    test(`at ${width} px a menu inside More stays on the screen and leads back by ${way}`, async ({ page }) => {
-      const choose = async (name: string, key: string) => {
-        const entry = page.getByRole('menuitem', { name, exact: true })
-        if (way === 'touch') return entry.click()
-        await entry.focus()
-        await page.keyboard.press(key)
-      }
-      await page.setViewportSize({ width, height: 800 })
-      await page.goto(LETTER)
-      await expect(letter(page)).toBeFocused()
-      await bar(page).getByRole('button', { name: 'More', exact: true }).click()
-      await choose('More for this letter', 'ArrowRight')
-      const menu = page.getByRole('menu')
-      await expect(menu).toHaveCount(1)
-      await expect(menu).toBeInViewport({ ratio: 1 })
-      for (const entry of [page.getByRole('menuitemcheckbox', { name: 'Ruler' }), page.getByRole('menuitem', { name: 'Clear the letter' })]) await expect(entry).toBeInViewport({ ratio: 1 })
-      await expect(page.getByRole('menuitem', { name: 'More for this letter' })).toBeFocused()
-      await choose('More for this letter', 'ArrowLeft')
-      await expect(page.getByRole('menuitem', { name: 'Print' })).toBeVisible()
-      await expect(page.getByRole('menuitem', { name: 'More for this letter' })).toBeFocused()
-      await choose('More for this letter', 'Enter')
-      await page.getByRole('menuitemcheckbox', { name: 'Ruler' }).click()
-      await expect(menu).toHaveCount(0)
-    })
+  test(`at ${width} px the entries of the app's own menu stand in More without a step between, what is dangerous last`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(LETTER)
+    await expect(letter(page)).toBeFocused()
+    await bar(page).getByRole('button', { name: 'More', exact: true }).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toHaveCount(1)
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('menuitem', { name: 'More for this letter' })).toHaveCount(0)
+    const place = async (role: 'menuitem' | 'menuitemcheckbox', name: string) => (await page.getByRole(role, { name }).boundingBox())?.y ?? 0
+    expect(await place('menuitemcheckbox', 'Ruler')).toBeGreaterThan(await place('menuitem', 'Print'))
+    expect(await place('menuitem', 'Clear the letter')).toBeGreaterThan(await place('menuitemcheckbox', 'Ruler'))
+    await page.getByRole('menuitemcheckbox', { name: 'Ruler' }).click()
+    await expect(menu).toHaveCount(0)
+  })
 }
 
 test('a count stays inside the bar, and the main button has its word where there is room', async ({ page }) => {

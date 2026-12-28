@@ -53,7 +53,7 @@ const fields = v.pipe(v.record(key, v.variant('kind', [field, fact, section])), 
 const tabs = v.pipe(v.array(v.strictObject({ title: word, fields })), v.minLength(1), v.maxLength(MOST_TABS))
 const menu = v.strictObject({ t: v.literal('menu'), id, clicked: v.boolean(), anchor, keyboard: v.boolean(), label: word, entries: v.pipe(v.array(entry), v.minLength(1), v.maxLength(MOST_ENTRIES)) })
 const emoji = v.strictObject({ t: v.literal('emoji'), id, clicked: v.boolean(), anchor, keyboard: v.boolean() })
-const dialogHead = { t: v.literal('dialog'), id, clicked: v.boolean(), title: word, description: v.optional(long), confirm: word, danger: flag, columns: v.optional(v.literal(2)), error: v.optional(long), errors: v.optional(v.record(key, word)) }
+const dialogHead = { t: v.literal('dialog'), id, clicked: v.boolean(), title: word, description: v.optional(long), confirm: v.optional(word), danger: flag, columns: v.optional(v.literal(2)), error: v.optional(long), errors: v.optional(v.record(key, word)) }
 const dialog = v.union([v.strictObject({ ...dialogHead, fields, tabs: v.optional(v.undefined()) }), v.strictObject({ ...dialogHead, tabs, fields: v.optional(v.undefined()) })])
 
 const MOST_PLACES = 20

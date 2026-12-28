@@ -4,11 +4,10 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
-import { Dot } from '@/ui/kit/Dot'
-import type { Signal } from '@/ui/theme/signal'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { MenuButton } from '@/ui/MenuButton'
+import { MenuDot } from '@/ui/MenuDot'
 import { shownKeys } from '@/ui/fileBar/entries'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
@@ -17,14 +16,6 @@ import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
 
 type MenuItem = PropsOf<'Menu'>['items'][number]
-
-function MenuDot({ signal, label }: { signal: Signal; label?: string }) {
-  return (
-    <span data-slot="menu-dot" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'} className="grid size-4 place-items-center">
-      <Dot signal={signal} />
-    </span>
-  )
-}
 
 const leadOf = ({ icon, signal, signalLabel }: MenuItem) => (signal ? <MenuDot signal={signal} label={signalLabel} /> : icon && PLUGIN_ICON_GLYPHS[icon])
 

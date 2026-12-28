@@ -14,6 +14,7 @@ type Props = {
   picture?: (person: PersonEntry) => string | undefined
   onRemove: (at: number) => void
   onEdit: (at: number) => void
+  onPress?: () => void
   focusChip: (at: number) => void
 }
 
@@ -46,7 +47,7 @@ function chipKeys(at: number, { onRemove, onEdit, focusChip }: Props) {
 
 function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntry }) {
   const t = useT()
-  const { disabled, picture, onRemove, onEdit, nodesRef } = props
+  const { disabled, picture, onRemove, onEdit, onPress, nodesRef } = props
   const name = person.invalid ? t('plugin.people.invalid', { name: spoken(person) }) : spoken(person)
   return (
     <li className={cn(CHIP, 'h-6 max-w-full gap-1 border border-transparent bg-muted pl-0.5 text-foreground focus-within:border-ring focus-within:bg-selected pointer-coarse:h-8', person.invalid && 'border-destructive text-destructive')}>
@@ -62,7 +63,7 @@ function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntr
         disabled={disabled}
         onDoubleClick={() => onEdit(at)}
         onKeyDown={chipKeys(at, props)}
-        onClick={(event) => event.currentTarget.focus()}
+        onClick={onPress ?? ((event) => event.currentTarget.focus())}
         className="flex h-full min-w-0 items-center gap-1 rounded-sm px-0.5 outline-none"
       >
         {person.invalid ? <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden /> : <Avatar name={person.title} size={16} src={picture?.(person)} />}

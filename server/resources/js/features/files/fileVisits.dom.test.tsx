@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { FileEntry } from '@/types/api'
+import { toast } from 'sonner'
+import { speakThrough } from '@/ui/dom/snackbar'
 import { moveEntries, trashEntries } from './fileVisits'
 
 const { visit, failed } = vi.hoisted(() => ({ visit: vi.fn(), failed: vi.fn() }))
@@ -10,6 +12,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: failed, dismis
 const entry = (id: number, name: string): FileEntry => ({ id, name, isDir: false, size: 1, mime: 'text/plain', etag: 'e', modifiedAt: 0, createdAt: 0, trashedAt: null, modifiedBy: null, place: null, owner: { id: 1, username: 'ada', displayName: 'Ada' }, canEdit: true, canDelete: true, canShare: true, isShared: false, isMount: false, isStarred: false, hasThumbnail: false })
 
 beforeEach(() => {
+  speakThrough(toast)
   visit.mockClear()
   failed.mockClear()
 })

@@ -40,3 +40,12 @@ describe('the picture of a file', () => {
     expect(sent).toEqual([['action', 'pin']])
   })
 })
+
+test.each([
+  [undefined, 'truncate'],
+  [2, 'line-clamp-2'],
+])('the description of a tile takes the lines asked for, %s', async (lines, look) => {
+  await draw(list({ tiles: true }, { description: 'What the harbour asked for in June and what came of it', lines }, []))
+
+  expect([...document.querySelectorAll('span')].find((one) => one.children.length === 0 && one.textContent?.startsWith('What the harbour'))?.className).toContain(look)
+})

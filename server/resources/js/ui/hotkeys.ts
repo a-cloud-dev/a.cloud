@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
+import { tNow } from '@/i18n'
 import { createStore, useStore } from '@/store'
 import { later } from './timers'
 
@@ -128,12 +129,9 @@ function shownKey(part: string, mac: boolean): string {
   return part.length === 1 || FUNCTION_KEY.test(part) ? part.toUpperCase() : part
 }
 
-export function display(keys: string, mac: boolean): string {
-  return keys
-    .split(' ')
-    .map((chord) => (chord === '+' ? chord : chord.split('+').map((part) => shownKey(part, mac)).join(mac ? '' : '+')))
-    .join(' then ')
-}
+const shownChord = (chord: string, mac: boolean) => (chord === '+' ? chord : chord.split('+').map((part) => shownKey(part, mac)).join(mac ? '' : '+'))
+
+export const display = (keys: string, mac: boolean): string => keys.split(' ').map((chord) => shownChord(chord, mac)).reduce((first, second) => `${first} ${tNow('shell.hotkeys.then')} ${second}`)
 
 export function useRegisterHotkeys(keys: readonly Hotkey[]): void {
   useEffect(() => {

@@ -14,15 +14,17 @@ export type PeopleState = {
   found?: Found
   onSearch?: (query: string) => void
   suggestedOnly?: boolean
+  most?: number
 }
 
 type PeopleRefs = { input: RefObject<HTMLInputElement | null>; chips: RefObject<(HTMLElement | null)[]> }
 
-export function usePeople({ value, onChange, found, onSearch, suggestedOnly = false }: PeopleState, refs: PeopleRefs) {
+export function usePeople({ value, onChange, found, onSearch, suggestedOnly = false, most }: PeopleState, refs: PeopleRefs) {
   const t = useT()
   const [text, setText] = useState('')
   const [said, say] = useState('')
   const suggestions = useSuggestions(text, found, value)
+  const isOne = most === 1
   const search = useDebouncedCallback((query: string) => (query === '' ? undefined : onSearch?.(query)), SEARCH_MS)
 
   const focusChip = (at: number) => (refs.chips.current[at] ?? refs.input.current)?.focus()
@@ -34,16 +36,26 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   }
   const entryOf = (typed: string) => exactEntry(typed, suggestions.matching) ?? typedEntry(typed, suggestedOnly)
   const take = (entries: readonly PersonEntry[], rest = '', from: readonly PersonEntry[] = value) => {
-    const next = added(from, entries)
+    const next = added(from, entries, most)
     type([...next.left, rest].filter(Boolean).join(', '))
-    if (next.people.length === from.length && from === value) return
+    const fresh = next.people.filter((person) => !from.includes(person))
+    if (fresh.length === 0 && from === value) return
     onChange(next.people)
-    say(next.people.length > from.length ? t('plugin.people.added', { name: next.people.slice(from.length).map((person) => person.title).join(', ') }) : '')
+    say(fresh.length > 0 ? t('plugin.people.added', { name: fresh.map((person) => person.title).join(', ') }) : '')
   }
   const commit = (chosen?: PersonEntry) => {
     const typed = text.trim()
     if (chosen) take([chosen])
-    else if (typed !== '') take([entryOf(typed)])
+    else if (typed !== '') {
+      const entry = entryOf(typed)
+      if (isOne && entry.invalid) type('')
+      else take([entry])
+    }
+  }
+  const offer = () => {
+    if (!isOne || text.trim() !== '') return
+    suggestions.offer()
+    onSearch?.('')
   }
   const remove = (at: number) => {
     const gone = value[at]
@@ -62,7 +74,10 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   }
   const change = (next: string) => {
     const { done, rest } = splitEntries(next)
-    if (done.length === 0) type(next)
+    if (done.length === 0) {
+      type(next)
+      if (next.trim() === '') offer()
+    }
     else take(done.map(entryOf), rest)
   }
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -71,11 +86,12 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
     event.preventDefault()
     take(allEntries(`${text},${pasted}`).map(entryOf))
   }
-  const keys = { commit, remove, edit, focusChip, suggestions, text, chosen: value.length }
-  return { text, said, suggestions, change, paste, commit, remove, edit, focusChip, keyDown: (event: KeyboardEvent<HTMLInputElement>) => inputKeys(event, keys) }
+  const keys = { offer, commit, remove, edit, focusChip, suggestions, text, chosen: value.length }
+  return { text, said, suggestions, change, paste, commit, offer, remove, edit, focusChip, keyDown: (event: KeyboardEvent<HTMLInputElement>) => inputKeys(event, keys) }
 }
 
 type Keys = {
+  offer: () => void
   commit: (chosen?: PersonEntry) => void
   remove: (at: number) => void
   focusChip: (at: number) => void
@@ -84,9 +100,10 @@ type Keys = {
   chosen: number
 }
 
-function arrowsAndEscape(event: KeyboardEvent<HTMLInputElement>, { suggestions }: Keys): boolean {
+function arrowsAndEscape(event: KeyboardEvent<HTMLInputElement>, { suggestions, offer, text }: Keys): boolean {
   const step = vertical(event.key)
   if (step !== 0) {
+    if (suggestions.shown.length === 0 && text === '') offer()
     if (suggestions.matching.length === 0) return false
     suggestions.step(step)
   } else if (event.key === 'Escape' && suggestions.shown.length > 0) {
@@ -103,7 +120,7 @@ function inputKeys(event: KeyboardEvent<HTMLInputElement>, keys: Keys) {
   const field = event.currentTarget
   const atStart = field.selectionStart === 0 && field.selectionEnd === 0
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commit()
-  else if ((event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) && text.trim() !== '') {
+  else if ((event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) && (text.trim() !== '' || suggestions.isWalked)) {
     event.preventDefault()
     commit(event.key === 'Tab' && !suggestions.isWalked && mayBeAddress(text) ? undefined : suggestions.highlighted)
   } else if (event.key === 'Backspace' && text === '' && chosen > 0) {
