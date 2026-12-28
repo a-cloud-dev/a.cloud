@@ -84,7 +84,7 @@ impl World {
         assert_eq!(blake3::hash(&whole.bytes), blake3::hash(content));
         let last = content.len() - 1;
         for (first, end) in [(0, 0), (PART - 3, PART + 3), (last, last), (0, last)] {
-            let request = Request::get(&path).header("range", &format!("bytes={first}-{end}"));
+            let request = Request::get(&path).header("range", format!("bytes={first}-{end}"));
             let part = self.asked(request, Vec::new()).await?;
             ensure!(part.status == 206, "{first}-{end}: {}", part.status);
             assert!(part.bytes == content[first..=end], "{first}-{end}");

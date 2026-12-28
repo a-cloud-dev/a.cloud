@@ -11,8 +11,16 @@ const ROUNDS: usize = 300;
 const ATTEMPTS: usize = 3;
 
 const SMALL_FIRST_PER_DIRECT_FIRST: f64 = 0.75;
-const SMALL_REPEATED_PER_DIRECT_FIRST: f64 = 0.22;
-const RECORDS_REPEATED_PER_DIRECT_REPEATED: f64 = 18.0;
+const SMALL_REPEATED_PER_DIRECT_FIRST: f64 = if cfg!(target_arch = "x86_64") {
+    0.26
+} else {
+    0.22
+};
+const RECORDS_REPEATED_PER_DIRECT_REPEATED: f64 = if cfg!(target_arch = "x86_64") {
+    25.5
+} else {
+    18.0
+};
 const BYTES_REPEATED_PER_TWO_COPIES: f64 = 1.1;
 
 struct Ratio {

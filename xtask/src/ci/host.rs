@@ -4,12 +4,7 @@ use crate::ci::plan::{Group, Step};
 use crate::ci::schedule::{Outcome, Status};
 
 const LANDLOCK_PROBE: &str = "import ctypes;print(ctypes.CDLL(None).syscall(444, None, 0, 1))";
-const STALL_TEST: &str = "stalled_transfers_neither_exhaust_threads_nor_memory";
 const MACOS_GAPS: &[(&str, &str)] = &[
-    (
-        "large stall test",
-        "never on macOS: it exhausts the network buffers",
-    ),
     (
         "landlock confinement",
         "macOS has none; test steps ran sandboxed children unconfined (ACLOUD_ALLOW_UNCONFINED=1)",
@@ -24,7 +19,6 @@ const MACOS_GAPS: &[(&str, &str)] = &[
 pub struct Host {
     pub linux: bool,
     pub landlock: bool,
-    pub desktop_vm: bool,
     pub container: bool,
 }
 
@@ -40,11 +34,9 @@ impl Host {
         let probe = linux
             .then(|| env.output_line("python3", &["-c", LANDLOCK_PROBE]))
             .flatten();
-        let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
         Self {
             linux,
             landlock: has_landlock(probe.as_deref()),
-            desktop_vm: release.contains("linuxkit"),
             container: env.get(MARKER_VARIABLE).is_some(),
         }
     }
@@ -66,17 +58,6 @@ impl Host {
         (step.runs_sandboxed_children && !self.landlock).then_some((ALLOW_UNCONFINED, "1"))
     }
 
-    pub fn test_filters(&self, step: &Step) -> Vec<&'static str> {
-        if step.program != "cargo" || !step.runs_sandboxed_children || !self.linux {
-            return Vec::new();
-        }
-        if self.desktop_vm {
-            vec!["--skip", STALL_TEST]
-        } else {
-            Vec::new()
-        }
-    }
-
     pub fn gaps(&self, groups: &[Group]) -> Vec<Outcome> {
         if !groups.contains(&Group::App) {
             return Vec::new();
@@ -84,19 +65,11 @@ impl Host {
         let mut gaps: Vec<(&str, &str)> = Vec::new();
         if !self.linux {
             gaps.extend_from_slice(MACOS_GAPS);
-        } else {
-            if !self.landlock {
-                gaps.push((
-                    "landlock confinement",
-                    "this kernel offers no Landlock; sandboxed children ran unconfined and the confinement tests fail",
-                ));
-            }
-            if self.desktop_vm {
-                gaps.push((
-                    "large stall test",
-                    "never in the Docker Desktop VM: it exhausts the network buffers",
-                ));
-            }
+        } else if !self.landlock {
+            gaps.push((
+                "landlock confinement",
+                "this kernel offers no Landlock; sandboxed children ran unconfined and the confinement tests fail",
+            ));
         }
         gaps.into_iter()
             .map(|(name, why)| Outcome::without_run(name, Status::NotCovered, why))

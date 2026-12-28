@@ -4,19 +4,16 @@ use crate::ci::plan::STEP;
 const MAC: Host = Host {
     linux: false,
     landlock: false,
-    desktop_vm: false,
     container: false,
 };
 const LINUX: Host = Host {
     linux: true,
     landlock: true,
-    desktop_vm: false,
     container: false,
 };
-const DOCKER_DESKTOP: Host = Host {
+const WITHOUT_LANDLOCK: Host = Host {
     linux: true,
     landlock: false,
-    desktop_vm: true,
     container: true,
 };
 
@@ -39,30 +36,24 @@ fn only_a_positive_abi_counts_as_landlock() {
 fn children_run_unconfined_only_without_landlock_and_only_where_a_step_needs_it() {
     let opt_out = Some(("ACLOUD_ALLOW_UNCONFINED", "1"));
     assert_eq!(MAC.opt_out(&sandboxed()), opt_out);
-    assert_eq!(DOCKER_DESKTOP.opt_out(&sandboxed()), opt_out);
+    assert_eq!(WITHOUT_LANDLOCK.opt_out(&sandboxed()), opt_out);
     assert_eq!(LINUX.opt_out(&sandboxed()), None);
     assert_eq!(MAC.opt_out(&STEP), None);
 }
 
 #[test]
-fn a_linux_host_with_landlock_runs_every_test_and_reports_no_gap() {
-    assert!(LINUX.test_filters(&sandboxed()).is_empty());
+fn a_linux_host_with_landlock_reports_no_gap() {
     assert!(LINUX.gaps(&[Group::App]).is_empty());
 }
 
 #[test]
-fn the_desktop_vm_skips_only_the_stall_test_and_names_both_gaps() {
-    assert_eq!(
-        DOCKER_DESKTOP.test_filters(&sandboxed()),
-        ["--skip", STALL_TEST]
-    );
-    assert!(DOCKER_DESKTOP.test_filters(&STEP).is_empty());
-    let names: Vec<String> = DOCKER_DESKTOP
+fn a_linux_host_without_landlock_names_the_gap() {
+    let names: Vec<String> = WITHOUT_LANDLOCK
         .gaps(&[Group::App])
         .into_iter()
         .map(|o| o.name)
         .collect();
-    assert_eq!(names, ["landlock confinement", "large stall test"]);
+    assert_eq!(names, ["landlock confinement"]);
 }
 
 #[test]
@@ -74,7 +65,7 @@ fn linux_only_steps_say_why_they_cannot_run() {
     assert_eq!(LINUX.unavailable(&tex), None);
     assert!(MAC.unavailable(&tex).unwrap().contains("Linux"));
     assert!(
-        DOCKER_DESKTOP
+        WITHOUT_LANDLOCK
             .unavailable(&tex)
             .unwrap()
             .contains("Landlock")

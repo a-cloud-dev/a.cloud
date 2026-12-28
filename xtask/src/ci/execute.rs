@@ -46,10 +46,6 @@ fn spawn(env: &Env, host: Host, step: &Step, shard: Option<Shard>, log: &mut Fil
         command.arg("--root").arg(&env.root);
     }
     let part::Extra { options, filters } = part::extra(env, step, shard, log)?;
-    let filters: Vec<String> = filters
-        .into_iter()
-        .chain(host.test_filters(step).into_iter().map(str::to_owned))
-        .collect();
     command.args(&options);
     if !filters.is_empty() {
         command.arg("--").args(&filters);

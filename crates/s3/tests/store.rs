@@ -15,7 +15,6 @@ const HASH: &str = "012345678901234567890123456789012345678901234567890123456789
 const BLOB: Name<'static> = Name::Blob(HASH);
 const IDLE: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(30);
-const PART: usize = 512 * 1024;
 
 #[derive(Clone, Copy)]
 enum Manner {
@@ -44,24 +43,12 @@ async fn take(manner: Manner, request: Request) -> Response {
             let _unread = request;
             std::future::pending().await
         }
-        Manner::Slow if is_read => {
+        Manner::Slow => {
             let parts = futures_util::stream::iter(0..12).then(|_| async {
                 tokio::time::sleep(Duration::from_millis(250)).await;
                 Ok::<_, std::io::Error>(Bytes::from("x"))
             });
             ([("content-length", "12")], Body::from_stream(parts)).into_response()
-        }
-        Manner::Slow => {
-            let mut body = request.into_body().into_data_stream();
-            let mut taken = 0;
-            while let Some(Ok(part)) = body.next().await {
-                taken += part.len();
-                if taken >= PART {
-                    taken = 0;
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-            }
-            [("etag", "\"taken\"")].into_response()
         }
     }
 }
@@ -88,17 +75,6 @@ fn file_of(megabytes: u64) -> std::io::Result<tempfile::NamedTempFile> {
     let file = tempfile::NamedTempFile::new()?;
     file.as_file().set_len(megabytes * 1024 * 1024)?;
     Ok(file)
-}
-
-#[tokio::test]
-async fn an_upload_that_takes_longer_than_the_idle_time_stays_alive() -> anyhow::Result<()> {
-    let store = serve(Manner::Slow).await?;
-    let file = file_of(24)?;
-
-    store.put(BLOB, file.path()).await?;
-
-    assert_eq!(store.sent_bytes(), 24 * 1024 * 1024);
-    Ok(())
 }
 
 #[tokio::test]

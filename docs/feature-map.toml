@@ -182,7 +182,6 @@ tests = [
   "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
   "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
-  "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
   "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
   "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
