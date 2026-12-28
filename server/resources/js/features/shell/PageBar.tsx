@@ -53,7 +53,7 @@ function Bar({ app, me, phone, unread = 0, menu, search, rest, children }: Props
       keepsMain
       lead={({ short }) => (
         <>
-          {page?.back ? <Badged count={unread}><IconButton icon={ArrowLeftIcon} label={nameOf(page.back.label, unread)} tipAlign="start" onClick={page.back.go} /></Badged> : menu}
+          {page?.back ? <Badged count={unread} inside><IconButton icon={ArrowLeftIcon} label={nameOf(page.back.label, unread)} tipAlign="start" onClick={page.back.go} /></Badged> : menu}
           {page?.back ? null : <InstanceMark />}
           {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} short={short} />}
         </>

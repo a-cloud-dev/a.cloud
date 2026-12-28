@@ -5,10 +5,10 @@ import { AVATAR_SIGNALS, AVATAR_BG, signalOf } from './theme/signal'
 import { cn } from './shadcn/utils'
 
 export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  const first = parts[0]?.[0] ?? '?'
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : ''
-  return `${first}${last}`.toUpperCase()
+  const letters = (text: string) => text.split(/\s+/).flatMap((word) => word.match(/[\p{L}\p{N}]/u)?.[0] ?? [])
+  const outside = letters(name.replace(/\([^)]*\)?|\[[^\]]*\]?/g, ' '))
+  const found = outside.length > 0 ? outside : letters(name)
+  return `${found[0] ?? '?'}${found.length > 1 ? found.at(-1) : ''}`.toUpperCase()
 }
 
 type Props = { name: string; id?: number; size?: number; label?: string; src?: string | null; color?: string; square?: boolean }

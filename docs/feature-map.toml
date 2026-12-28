@@ -2080,6 +2080,20 @@ route = "/apps/{plugin}"
 control = "Word count"
 
 [[feature]]
+id = "plugins.narrow-head"
+area = "plugins"
+title = "The head of a page fits the place it has: the name stays, tabs without room go into more, and the number at the way back stands inside the bar"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/head.spec.ts::the number at the way back stands wholly inside the bar on a phone",
+  "server/resources/e2e-plugins/head.spec.ts::in a narrow place beside a list the name stays whole, and tabs without room go into more, on ${width} pixels",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "More"
+
+[[feature]]
 id = "plugins.phone-reach"
 area = "plugins"
 title = "On a phone the round button makes way, a toast leaves it free, and what stays is as large as a finger"

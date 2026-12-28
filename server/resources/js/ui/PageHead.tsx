@@ -6,12 +6,12 @@ import { cn } from './shadcn/utils'
 type Props = { title: string; leading?: ReactNode; actions?: ReactNode; oneLine?: boolean; children?: ReactNode }
 
 const TABS_BELOW = '[&>[data-slot=tabs]]:order-last [&>[data-slot=tabs]]:w-full'
-const TABS_BESIDE = 'max-md:[&>[data-slot=tabs]]:order-last max-md:[&>[data-slot=tabs]]:w-full md:flex-nowrap md:[&>*]:shrink-0 md:[&>[data-slot=tabs]]:shrink md:[&>[data-slot=page-title]]:shrink'
+const TABS_BESIDE = '@max-md/head:[&>[data-slot=tabs]]:order-last @max-md/head:[&>[data-slot=tabs]]:w-full @md/head:flex-nowrap @md/head:[&>*]:shrink-0 @md/head:[&>[data-slot=tabs]]:shrink @md/head:[&>[data-slot=page-title]]:shrink'
 
 export function PageHead({ title, leading, actions, oneLine = false, children }: Props) {
   const ref = useRef<HTMLHeadingElement>(null)
   useBarPart('passed', usePassed(ref) ? title : null)
-  return (
+  const head = (
     <header data-slot="page-head" className={cn('flex min-h-control flex-wrap items-center gap-x-3 gap-y-2 pb-4', oneLine ? TABS_BESIDE : TABS_BELOW)}>
       {leading}
       <PageTitle ref={ref} className="min-w-0 truncate">{title}</PageTitle>
@@ -19,6 +19,7 @@ export function PageHead({ title, leading, actions, oneLine = false, children }:
       {actions ? <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div> : null}
     </header>
   )
+  return oneLine ? <div className="@container/head shrink-0">{head}</div> : head
 }
 
 type TitleProps = {

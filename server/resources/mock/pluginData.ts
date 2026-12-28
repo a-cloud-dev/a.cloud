@@ -74,12 +74,12 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/undone') return { view: 'Undone', data: { shape: query.get('shape') ?? 'panel' } }
   if (id === 'easel' && (route === '/assignee' || route === '/assignee/long')) return { view: 'Assignee', data: { long: route !== '/assignee' } }
   if (id === 'easel' && route === '/long-letter') return { view: 'LongLetter', data: {} }
-  if (id === 'easel' && route === '/harbour') return { view: 'Harbour', data: { readable: query.has('readable') } }
+  if (id === 'easel' && route === '/harbour') return { view: 'Harbour', data: { readable: query.has('readable'), deep: query.has('deep') } }
   if (id === 'easel' && route === '/comments') return { view: 'Comments', data: {} }
   if (id === 'easel' && route === '/attached') return { view: 'Attached', data: { plain: query.has('plain'), late: query.has('late') }, files: attachedFiles(query.has('late')) }
   if (id === 'easel' && (route === '/outbox' || route === '/outbox/opened')) return { view: 'Outbox', data: { opened: route !== '/outbox' } }
   if (id === 'easel' && route === '/folds') return { view: 'Folds', data: {} }
-  if (id === 'easel' && route === '/crew') return { view: 'Crew', data: {} }
+  if (id === 'easel' && route === '/crew') return { view: 'Crew', data: { beside: query.has('beside') } }
   if (id === 'easel' && route === '/backlog') return { view: 'Backlog', data: {} }
   if (id === 'easel' && (route === '/small' || route === '/small/opened')) return { view: 'Small', data: { opened: route !== '/small' } }
   if (id === 'easel' && route === '/comment') return { view: 'Comment', data: {} }

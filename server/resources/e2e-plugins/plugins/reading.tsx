@@ -1,11 +1,25 @@
-import { AppHeader, Avatar, Button, FileField, IconButton, Menu, Page, PeopleField, RichText, Row, Spacer, Stack, Surface, Tabs, Text, useFound, useState, type Doc, type Person } from '@a-cloud/ui'
+import { AppHeader, Avatar, Button, FileField, IconButton, List, ListColumn, ListItem, Menu, Page, PeopleField, RichText, Row, Spacer, Stack, Surface, Tabs, Text, useFound, useState, type Doc, type Person } from '@a-cloud/ui'
 import { answer } from './comment.tsx'
 
 const TOOLS = ['archive', 'trash', 'bell', 'star', 'people', 'link', 'settings', 'comment'] as const
 const words = (text: string): Doc => ({ type: 'paragraph', content: [{ type: 'text', text }] })
-const heading = (text: string, level: number): Doc => ({ type: 'heading', attrs: { id: text.replace(' ', '-').toLowerCase(), level }, content: [{ type: 'text', text }] })
+const heading = (text: string, level: number): Doc => ({ type: 'heading', attrs: { id: text.replaceAll(' ', '-').toLowerCase(), level }, content: [{ type: 'text', text }] })
 const LINES = Array.from({ length: 12 }, (_, at) => words(`Line ${at + 1} of what is known about the harbour and its berths.`))
 const HARBOUR: Doc = { type: 'doc', content: [heading('Berths', 1), ...LINES, heading('North quay', 2), ...LINES, heading('Tides', 1), ...LINES, heading('Office', 1), ...LINES] }
+
+const cell = (id: string, ...content: Doc[]): Doc => ({ type: 'tableCell', attrs: { id, colspan: 1, rowspan: 1 }, content })
+const DEEP: Doc = {
+  type: 'doc',
+  content: [
+    heading('Berths', 1),
+    { type: 'panel', attrs: { id: 'p1', kind: 'info' }, content: [heading('In a panel', 2), words('Ask at the office.')] },
+    { type: 'table', attrs: { id: 't1' }, content: [{ type: 'tableRow', attrs: { id: 'r1' }, content: [cell('c1', heading('In a cell', 2)), cell('c2', words('Two berths.'))] }] },
+    { type: 'expand', attrs: { open: false }, content: [{ type: 'expandTitle', content: [{ type: 'text', text: 'What the pilots asked' }] }, heading('In a closed fold', 2), ...LINES] },
+    heading('Harbour regulations and their consequences for visitors', 1),
+    ...LINES,
+    ...Array.from({ length: 40 }, (_, at) => [heading(`Quay ${at + 1}`, 1), ...LINES.slice(0, 6)]).flat(),
+  ],
+}
 
 const TOLD: Doc = {
   type: 'doc',
@@ -68,10 +82,10 @@ export function LongLetter() {
   )
 }
 
-export function Harbour({ readable }: { readable: boolean }) {
+export function Harbour({ readable, deep }: { readable: boolean; deep: boolean }) {
   return (
-    <Page title="Harbour" width={readable ? 'readable' : 'full'}>
-      <RichText readOnly label="Harbour" value={HARBOUR} contents="beside" />
+    <Page title="Harbour" width={readable || deep ? 'readable' : 'full'}>
+      <RichText readOnly label="Harbour" value={deep ? DEEP : HARBOUR} contents="beside" />
     </Page>
   )
 }
@@ -87,14 +101,23 @@ export function Comments() {
   )
 }
 
-export function Crew() {
+const MORE_VIEWS = ['Decisions', 'Pictures and films', 'Members of it'].map((label) => ({ id: label, label }))
+
+export function Crew({ beside }: { beside: boolean }) {
   const [tab, setTab] = useState('talk')
   return (
     <Page title="Crew" fill>
+      {beside ? (
+        <ListColumn label="Chats" open>
+          <List label="Chats">
+            <ListItem title="Harbour crew" to="/crew" />
+          </List>
+        </ListColumn>
+      ) : null}
       <AppHeader title="Harbour crew" tabs="beside" back="Chats" onBack={() => undefined}>
         <Avatar name="Lea Berg" />
         <Avatar name="Leon Falk" />
-        <Tabs label="Views" items={[{ id: 'talk', label: 'Chat' }, { id: 'files', label: 'Files' }, { id: 'notes', label: 'Notes' }]} active={tab} onChange={setTab} />
+        <Tabs label="Views" items={[{ id: 'talk', label: 'Chat' }, { id: 'files', label: 'Files' }, { id: 'notes', label: 'Notes' }, ...(beside ? MORE_VIEWS : [])]} active={tab} onChange={setTab} />
         <Spacer />
         <IconButton icon="people" label="Members" count={4} onPress={() => undefined} />
         <IconButton icon="search" label="Search here" onPress={() => undefined} />

@@ -6,7 +6,7 @@ import { PageHead } from '@/ui/PageHead'
 import { Avatar } from '@/ui/Avatar'
 import { cn } from '@/ui/cn'
 import { PageHeading } from '@/ui/PageHeading'
-import { Filled, NamedByFrame, OwnHeading } from './named.ts'
+import { Filled, NamedByFrame, OwnHeading, TabsBeside } from './named.ts'
 import { barredOf } from './pageActions.ts'
 import type { PartProps } from './part.ts'
 
@@ -39,15 +39,15 @@ export function HeaderPart({ session, node, children = [] }: PartProps<'AppHeade
     const head = (
       <PageHead title={title} oneLine={oneLine} leading={pictures.length > 0 ? <span className="flex shrink-0 items-center -space-x-1">{pictures}</span> : colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE} /> : undefined}>
         <From name={session.plugin.name} />
-        {elements}
+        <TabsBeside value={oneLine}>{elements}</TabsBeside>
       </PageHead>
     )
     return isFilled ? <div className="shrink-0 px-4 pt-3 md:px-6">{head}</div> : head
   }
   return (
-    <>
+    <TabsBeside value={oneLine}>
       {isOwn ? null : <PageHeading title={title} />}
-      {isSeen ? <div data-slot="page-head" className={cn('flex shrink-0 flex-wrap items-center gap-2', fill ? 'px-4 pt-3 md:px-6' : 'pb-3', oneLine && '[&>[data-slot=tabs]]:w-full')}>{elements}</div> : elements}
-    </>
+      {isSeen ? <div data-slot="page-head" className={cn('@container/head flex shrink-0 flex-wrap items-center gap-2', fill ? 'px-4 pt-3 md:px-6' : 'pb-3', oneLine && '[&>[data-slot=tabs]]:w-full')}>{elements}</div> : elements}
+    </TabsBeside>
   )
 }

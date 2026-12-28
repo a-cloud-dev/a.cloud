@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from 'react'
+import { use, createContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Head, router } from '@inertiajs/react'
 import { PlusIcon } from 'lucide-react'
@@ -6,7 +6,7 @@ import type { TreeNode } from '@a-cloud/ui/check'
 import { cn } from '@/ui/cn'
 import { IconButton, IconLink } from '@/ui/Button'
 import { targetOf } from '@/ui/dom/outside'
-import { linkOf } from './linkOf.ts'
+import { followLink, linkOf } from './linkOf.ts'
 import { useAppBar, useBarPart, useAppNav, useAppPrimary, useAppSettings } from '@/ui/appBar'
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
@@ -14,6 +14,7 @@ import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { NAV_SLOT, useSlot } from '@/ui/slot'
 import { NavSection } from '@/ui/kit/NavSection'
+import { FoldingTabs } from '@/ui/FoldingTabs'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
@@ -21,7 +22,7 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useChoices } from './actions.tsx'
 import { sends, type NodeOf, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
-import { Filled, OwnHeading } from './named.ts'
+import { Filled, OwnHeading, TabsBeside } from './named.ts'
 import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { useCopy } from './useCopy.ts'
@@ -122,12 +123,18 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
 
 export function TabsPart({ session, node }: PartProps<'Tabs'>) {
   const { label, items, active } = node.props
+  const isBeside = use(TabsBeside)
   const links = items.flatMap((item) => {
     const href = item.to === undefined ? null : session.link(item.to)
     return href === null ? [] : [{ id: item.id, label: item.label, href }]
   })
-  if (links.length === items.length) return <TabLinks label={label} tabs={links} active={active ?? null} />
-  return <Tabs label={label} value={active ?? ''} tabs={items} divided={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
+  const change = (id: string) => void session.emit(node.id, 'change', id)
+  if (links.length === items.length) {
+    const drawn = (tabs: readonly (typeof links)[number][]) => <TabLinks label={label} tabs={tabs} active={active ?? null} />
+    return isBeside ? <FoldingTabs tabs={links} active={active} onChoose={({ href }) => followLink(session, href)}>{drawn}</FoldingTabs> : drawn(links)
+  }
+  const drawn = (tabs: readonly (typeof items)[number][]) => <Tabs label={label} value={active ?? ''} tabs={tabs} divided={false} onChange={change} />
+  return isBeside ? <FoldingTabs tabs={items} active={active} onChoose={({ id }) => change(id)}>{drawn}</FoldingTabs> : drawn(items)
 }
 
 export function NavSectionPart({ session, node, children }: PartProps<'NavSection'>) {
