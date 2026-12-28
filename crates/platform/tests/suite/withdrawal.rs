@@ -58,7 +58,11 @@ async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
         Withdrawal::Entry => env
             .capabilities
             .servers
-            .remove((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
+            .remove(
+                (MAIN, NOTES),
+                (OWN, i32::from(port)),
+                &env.cloud.by(env.ada),
+            )
             .await
             .unwrap(),
         Withdrawal::App => turn(other, NOTES, false).await.unwrap(),

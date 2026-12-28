@@ -17,7 +17,7 @@ type Tried = Vec<(&'static str, Result<(), ComponentError>)>;
 
 const CONFIG: &str = "acloud:platform/config";
 
-async fn administrator(world: &World, name: &str) -> TestResult<i64> {
+pub async fn administrator(world: &World, name: &str) -> TestResult<i64> {
     let created = world.cloud.users.create(
         &acloud_core::iam::By::System("test"),
         NewUser {
@@ -262,7 +262,7 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         .collect()
 }
 
-async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
+pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
     let mut tried = trying_installs(world, chain, by).await?;
     tried.extend(trying_generations(world, chain, by).await?);
     tried.extend(trying_switches(world, by).await);
@@ -279,7 +279,7 @@ fn let_through(tried: Tried) -> Vec<&'static str> {
         .collect()
 }
 
-fn client() -> Client {
+pub fn client() -> Client {
     Client {
         address: "192.0.2.7".to_owned(),
         agent: "test".to_owned(),
@@ -344,9 +344,10 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
     let chain = chain(&world).await?;
     world.activate(&chain.all()).await?;
     let (ann, ben) = (
-        administrator(&world, "ann").await?,
+        world.cloud.by(administrator(&world, "ann").await?),
         administrator(&world, "ben").await?,
     );
+    let by_ben = world.cloud.by(ben);
     for round in 0..20 {
         let is_admin = round % 2 == 0;
         let withdrawn = sqlx::query("UPDATE users SET is_admin = $2 WHERE id = $1")
@@ -359,9 +360,9 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
             Change::Connect(&chain.query)
         };
         let (first, second, connected, third) = tokio::join!(
-            turned(&world, is_admin, ann),
-            turned(&world, !is_admin, ben),
-            permitted(&world, change, ben),
+            turned(&world, is_admin, &ann),
+            turned(&world, !is_admin, &by_ben),
+            permitted(&world, change, &by_ben),
             withdrawn,
         );
         first?;
@@ -379,14 +380,18 @@ async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgP
     Ok(())
 }
 
-async fn turned(world: &World, is_on: bool, person: i64) -> Result<(), ComponentError> {
+pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
     let mut tx = world.cloud.base.begin();
-    turn(&mut tx, "base", is_on, &world.cloud.by(person)).await?;
+    turn(&mut tx, "base", is_on, by).await?;
     Ok(tx.commit().await?)
 }
 
-async fn permitted(world: &World, change: Change<'_>, person: i64) -> Result<(), ComponentError> {
+pub async fn permitted(
+    world: &World,
+    change: Change<'_>,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
     let mut tx = world.cloud.base.begin();
-    acloud_apps::permit(&mut tx, SCOPE, change, &world.cloud.by(person)).await?;
+    acloud_apps::permit(&mut tx, SCOPE, change, by).await?;
     Ok(tx.commit().await?)
 }

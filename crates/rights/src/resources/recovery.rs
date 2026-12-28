@@ -5,10 +5,10 @@ use super::managed::Managed;
 use super::members::NewShare;
 use super::{Grantee, Resource};
 use crate::AppRights;
-use crate::audit::record;
+use crate::audit::record_by;
 use acloud_base::{Error, Result};
-use acloud_people::By;
 use acloud_people::rules::Principal;
+use acloud_people::{Administrator, By};
 
 const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared
     FROM plugin_resources WHERE number = $1 FOR UPDATE";
@@ -67,7 +67,7 @@ async fn require_somebody_else(
 }
 
 async fn appoint(
-    mut tx: Transaction<'_, Postgres>,
+    (mut tx, administrator): (Transaction<'_, Postgres>, Administrator<'_>),
     found: &Unmanaged,
     share: NewShare<'_>,
 ) -> Result<()> {
@@ -92,9 +92,9 @@ async fn appoint(
     let (user, group, _) = share.grantee.columns();
     let details = json!({"tenant": found.tenant, "kind": found.resource.kind,
         "id": found.resource.id, "user": user, "group": group});
-    record(
+    record_by(
         &mut tx,
-        Some(share.user),
+        administrator,
         "iam.plugin_resource.manager",
         &found.resource.owner,
         details,
@@ -117,7 +117,7 @@ impl AppRights {
             Principal::Group(id) => Grantee::Group(id),
         };
         let kinds = self.plugin_kinds().await?;
-        let (mut tx, _) = by.begin_administering(&self.db).await?;
+        let (mut tx, administrator) = by.begin_administering(&self.db).await?;
         let found = lock_unmanaged(&mut tx, number).await?;
         require_somebody_else(&mut tx, actor, grantee).await?;
         let actions = kinds
@@ -132,6 +132,6 @@ impl AppRights {
             actions: &actions,
             user: actor,
         };
-        appoint(tx, &found, share).await
+        appoint((tx, administrator), &found, share).await
     }
 }

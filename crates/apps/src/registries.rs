@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_base::Tx;
-use acloud_base::audit::{Event, Outcome, append};
+use acloud_base::audit::append;
 use acloud_people::{Administrator, By};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -56,7 +56,7 @@ pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<
 async fn relocate(
     c: &mut PgConnection,
     wanted: &PluginRegistry,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> Result<PluginRegistry> {
     let moved: Option<Moved> = sqlx::query_as(MOVE)
         .bind(&wanted.id)
@@ -66,7 +66,8 @@ async fn relocate(
         .await?;
     let Moved { moved_from, source } =
         moved.ok_or_else(|| Error::AlreadyExists(wanted.name.clone()))?;
-    let event = Event::new(by.id(), "admin.registry.move", Outcome::Ok)
+    let event = by
+        .event("admin.registry.move")
         .about("registry", &source.id, &source.name)
         .with(BTreeMap::from([
             ("from".to_owned(), without_secrets(&moved_from)),

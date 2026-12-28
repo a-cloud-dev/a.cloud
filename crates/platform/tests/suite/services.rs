@@ -115,17 +115,23 @@ async fn settings_are_declared_typed_and_written_by_operators_only() {
         async move {
             capabilities
                 .settings
-                .write(SCOPE, NOTES, &[("limit".to_owned(), Some(value))], user)
+                .write(SCOPE, NOTES, &[("limit".to_owned(), Some(value))], &user)
                 .await
         }
     };
-    assert!(write(SettingValue::Integer(9), env.bob).await.is_err());
     assert!(
-        write(SettingValue::Text("9".into()), env.ada)
+        write(SettingValue::Integer(9), env.cloud.by(env.bob))
             .await
             .is_err()
     );
-    write(SettingValue::Integer(9), env.ada).await.unwrap();
+    assert!(
+        write(SettingValue::Text("9".into()), env.cloud.by(env.ada))
+            .await
+            .is_err()
+    );
+    write(SettingValue::Integer(9), env.cloud.by(env.ada))
+        .await
+        .unwrap();
 
     let lines = env.notes(&[&["get", "limit"], &["get", "secret"]]).await;
     let secret = env.notes(&[&["get", "token"]]).await;

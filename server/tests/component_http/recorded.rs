@@ -12,6 +12,7 @@ use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
 
 const PLUGIN: &str = "gallery";
+const BROWSER: &str = "A browser of mine";
 const HOST: &str = "tracker.example.org";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const SECTIONS: &str = "[[opens]]\nextensions = [\"docx\"]\npath = \"/open/{file}\"\nwrite = true\n\
@@ -228,6 +229,7 @@ async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
     let response = request
         .acting_as(&world.admin)
         .header("x-acloud-zone", "admin")
+        .header("user-agent", BROWSER)
         .header("content-type", kind)
         .header("accept", "application/json")
         .body(call.body)
@@ -240,6 +242,7 @@ async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
     assert_eq!(actions, expected.as_slice(), "{}", call.route);
     let row = written.remove(0);
     assert_eq!(row.actor_id, Some(world.admin.user.id));
+    assert_eq!(row.user_agent, BROWSER, "{}", call.route);
     (row, call.route.to_owned())
 }
 

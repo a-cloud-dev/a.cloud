@@ -237,7 +237,7 @@ pub(super) async fn insert_generation(
     tx: &mut PgConnection,
     generation: &Generation,
     candidates: &Candidates,
-    by: Administrator,
+    by: Administrator<'_>,
 ) -> acloud_base::Result<()> {
     sqlx::query(
         "INSERT INTO plugin_component_generations

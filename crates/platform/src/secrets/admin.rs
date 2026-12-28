@@ -6,8 +6,8 @@ use sqlx::PgConnection;
 
 use super::signing::long_enough;
 use super::{Secrets, checked_value};
-use crate::config::require_operator;
-use acloud_rights::audit::record;
+use acloud_people::By;
+use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
@@ -56,7 +56,7 @@ impl Secrets {
         &self,
         (tenant, plugin, name): (&str, &str, &str),
         new: Option<&NewSecret>,
-        operator: i64,
+        by: &By<'_>,
     ) -> CapabilityResult<()> {
         let sealed = match new {
             Some(new) if new.host.is_empty() => {
@@ -70,7 +70,7 @@ impl Secrets {
             None => None,
         };
         let mut tx = self.db.begin().await?;
-        require_operator(&mut tx, operator).await?;
+        let by = by.administering(&mut tx).await?;
         let (action, host) = match sealed {
             Some((sealed, host)) => {
                 require_declared(&mut tx, (tenant, plugin, name), host).await?;
@@ -95,7 +95,7 @@ impl Secrets {
             }
         };
         let details = json!({ "scope": tenant, "name": name, "host": host });
-        record(&mut tx, Some(operator), action, plugin, details).await?;
+        record_by(&mut tx, by, action, plugin, details).await?;
         tx.commit().await?;
         Ok(())
     }
