@@ -141,9 +141,9 @@ pub async fn fill_readable(db: &PgPool, plugin: &str, owner: i64, count: i32) ->
     .execute(db)
     .await?;
     sqlx::query(
-        "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about)
+        "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about, changed_at)
          SELECT 'main', $1, 'many' || n,
-             jsonb_build_array(jsonb_build_object('kind', 'page', 'id', 'many' || n))
+             jsonb_build_array(jsonb_build_object('kind', 'page', 'id', 'many' || n)), n
          FROM generate_series(1, $2) AS n",
     )
     .bind(plugin)
@@ -151,6 +151,72 @@ pub async fn fill_readable(db: &PgPool, plugin: &str, owner: i64, count: i32) ->
     .execute(db)
     .await?;
     analyze(db).await
+}
+
+const FINDABLE_THINGS: &str = "INSERT INTO plugin_resources
+        (tenant, plugin_id, kind, resource_id, owner_id, created_at)
+    SELECT 'main', $1, 'page', 'mail' || n, CASE WHEN n % 100 = 7 THEN $3 ELSE $2 END, 0
+    FROM generate_series(1, $4) AS n";
+const FINDABLE_ENTRIES: &str = "INSERT INTO plugin_search_entries
+        (tenant, plugin_id, entry_id, about, changed_at)
+    SELECT 'main', $1, 'mail' || n,
+        jsonb_build_array(jsonb_build_object('kind', 'page', 'id', 'mail' || n)),
+        (n::bigint * 7919 % $2) * 1000000
+    FROM generate_series(1, $2) AS n";
+const FINDABLE_DOCS: &str = "INSERT INTO search_doc
+        (kind, ref_id, title, path, modified_at, locators, title_tsv, indexed_at)
+    SELECT 9, e.id, 'Conversation ' || e.id, '/apps/' || $1 || '/' || e.entry_id,
+        e.changed_at / 1000000, ARRAY[(9::bigint << 56) | e.id],
+        to_tsvector('search_simple', 'Conversation ' || e.id), 0
+    FROM plugin_search_entries e WHERE e.plugin_id = $1 AND e.entry_id LIKE 'mail%'";
+const FINDABLE_TEXTS: &str = "INSERT INTO search_chunk
+        (doc_id, kind, seq, lang, body, tsv, locators, hash)
+    SELECT d.id, 9, 0, 'english', one.body, to_tsvector('search_english', one.body), d.locators, 'h'
+    FROM search_doc d JOIN plugin_search_entries e ON d.kind = 9 AND e.id = d.ref_id
+    CROSS JOIN LATERAL (SELECT substr(e.entry_id, 5)::int AS n) AS number
+    CROSS JOIN LATERAL (
+        SELECT string_agg('word' || (n * k * 31 % (20 + k * k)), ' ')
+            || CASE WHEN n % 3 = 0 THEN ' spring' ELSE '' END
+            || CASE WHEN n % 10 = 0 THEN ' harbour' ELSE '' END
+            || CASE WHEN n % ($2 / 10) = 0 THEN ' otter' ELSE '' END AS body
+        FROM generate_series(1, 120) AS k
+    ) AS one
+    WHERE e.plugin_id = $1 AND e.entry_id LIKE 'mail%'";
+
+pub async fn fill_findable(
+    db: &PgPool,
+    plugin: &str,
+    (most, few): (i64, i64),
+    count: i32,
+) -> Result<()> {
+    let mut db = db.acquire().await?;
+    sqlx::query("SET statement_timeout = 0")
+        .execute(&mut *db)
+        .await?;
+    sqlx::query(FINDABLE_THINGS)
+        .bind(plugin)
+        .bind(most)
+        .bind(few)
+        .bind(count)
+        .execute(&mut *db)
+        .await?;
+    sqlx::query(FINDABLE_ENTRIES)
+        .bind(plugin)
+        .bind(count)
+        .execute(&mut *db)
+        .await?;
+    sqlx::query(FINDABLE_DOCS)
+        .bind(plugin)
+        .execute(&mut *db)
+        .await?;
+    sqlx::query(FINDABLE_TEXTS)
+        .bind(plugin)
+        .bind(count)
+        .execute(&mut *db)
+        .await?;
+    sqlx::query("VACUUM ANALYZE").execute(&mut *db).await?;
+    db.close().await?;
+    Ok(())
 }
 
 pub async fn rows_touched_by_readable(db: &PgPool, user: i64) -> Result<(u64, usize)> {

@@ -8,7 +8,7 @@ use sqlx::{PgPool, Postgres};
 use crate::live::LiveDocuments;
 use crate::secrets::Vault;
 use crate::{
-    AppBlobs, Directory, Drive, FileAccess, FileGifts, Notices, OutgoingMail, OwnKeys,
+    AppBlobs, Directory, Drive, FileAccess, FileGifts, Finding, Notices, OutgoingMail, OwnKeys,
     PreviewPainter, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks, WorkQueue,
 };
 use acloud_core::Cloud;
@@ -36,6 +36,7 @@ pub struct Host {
     pub drive: Drive,
     pub gifts: FileGifts,
     pub search: SearchIndex,
+    pub finding: Finding,
     pub notices: Notices,
     pub settings: Settings,
     pub servers: Servers,
@@ -64,7 +65,8 @@ impl Host {
             drive: Drive::new(files.clone(), uploads.clone(), outside.painter),
             uploads,
             gifts: FileGifts::new(db.clone(), cloud.iam.clone()),
-            search: SearchIndex::new(rights.clone()),
+            search: SearchIndex::new(db.clone()),
+            finding: Finding::new(rights.clone(), vault.clone()),
             notices: Notices::new(files.clone(), rights.clone()),
             files,
             settings: Settings::new(db.clone()),

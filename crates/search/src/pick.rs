@@ -22,6 +22,7 @@ pub struct Scope {
     pub within: Option<String>,
     pub closed_kinds: Vec<i16>,
     pub closed_paths: Vec<String>,
+    pub unwanted: Option<String>,
 }
 
 #[derive(Clone, Debug, FromRow)]
@@ -100,7 +101,8 @@ impl Scope {
             .bind(&self.within)
             .bind(&self.closed_kinds)
             .bind(&self.closed_paths)
-            .bind(passed);
+            .bind(passed)
+            .bind(&self.unwanted);
         lane.words
             .iter()
             .fold(asked, |asked, word| asked.bind(word))

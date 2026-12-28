@@ -138,7 +138,7 @@ impl Counted {
             .await;
         response.assert_ok();
         let cloud = self.world.app.resolve::<Cloud>().await;
-        SearchIndex::new(cloud.known_rights.clone())
+        SearchIndex::new(cloud.db.clone())
             .take_in(DEFAULT_COMPONENT_SCOPE)
             .await
             .expect("the entries of the app");

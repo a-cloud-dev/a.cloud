@@ -76,13 +76,17 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
 }
 
 fn entry(id: &str, page: &str, title: &str) -> search::Entry {
+    changed(id, page, title, 1_700_000_000)
+}
+
+fn changed(id: &str, page: &str, title: &str, second: i64) -> search::Entry {
     search::Entry {
         id: id.to_owned(),
         about: page.split('+').map(named).collect(),
         title: title.to_owned(),
         text: format!("{title} body"),
         path: format!("/pages/{page}"),
-        changed_at: 1_700_000_000_000_000,
+        changed_at: second * 1_000_000,
     }
 }
 
@@ -92,6 +96,12 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["index", id, page, title] => search::put(&[entry(id, page, title)])
             .map(done)
             .map_err(errors!(search)),
+        ["index-at", second, id, page, title] => {
+            let second = second.parse().unwrap_or_default();
+            search::put(&[changed(id, page, title, second)])
+                .map(done)
+                .map_err(errors!(search))
+        }
         ["changed", page] => live::changed(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
@@ -99,6 +109,11 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["mine", owner, kind, id] => mine(owner, kind, id),
         ["seek", query, limit] => find(query, None, limit),
         ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),
+        ["newest", query, after, limit] => newest(query, None, after, limit),
+        ["newest", query, after, limit, page] => {
+            newest(query, Some(subject("page", page)), after, limit)
+        }
+        ["sift", query, ids @ ..] => sift(query, ids),
         ["read-live", page] => live::read(&subject("page", page))
             .map(|found| {
                 let text = found.snapshot.unwrap_or_default();
@@ -265,6 +280,37 @@ fn find(query: &str, about: Option<types::Subject>, limit: &str) -> Result<Strin
     search::find(query, about.as_ref(), limit.parse().unwrap_or_default())
         .map(|hits| hits.into_iter().map(shown).collect::<Vec<_>>().join(";"))
         .map_err(errors!(search))
+}
+
+fn newest(
+    query: &str,
+    about: Option<types::Subject>,
+    after: &str,
+    limit: &str,
+) -> Result<String, String> {
+    let after = Some(after).filter(|after| !after.is_empty());
+    let limit = limit.parse().unwrap_or_default();
+    let page = search::newest(query, about.as_ref(), after, limit).map_err(errors!(search))?;
+    let shown = |hit: search::Hit| {
+        let second = hit.changed_at / 1_000_000;
+        format!("{} {} [{}] {second}", hit.id, hit.title, hit.snippet)
+    };
+    let hits: Vec<_> = page.hits.into_iter().map(shown).collect();
+    Ok(format!("{}|{}", hits.join(";"), page.next.unwrap_or_default()))
+}
+
+fn sift(query: &str, ids: &[&str]) -> Result<String, String> {
+    let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+    let found = search::sift(query, &ids).map_err(errors!(search))?;
+    let shown = |mut ids: Vec<String>| {
+        ids.sort();
+        ids.join(",")
+    };
+    Ok(format!(
+        "{}|{}",
+        shown(found.matching),
+        shown(found.not_matching)
+    ))
 }
 
 fn mine(owner: &str, kind: &str, id: &str) -> Result<String, String> {

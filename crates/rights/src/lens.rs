@@ -4,7 +4,7 @@ use sqlx::types::Json;
 pub use crate::declared::{
     KindsOf, LiveRights, PluginKind, Shown, active_kinds, declared_kinds, kind_of, kinds_of,
 };
-pub use crate::reach::{PluginRules, Reach};
+pub use crate::reach::{Opened, PluginRules, Reach};
 use acloud_base::Result;
 use acloud_people::rules::{
     Kind, Resource, Rule, Source, Step, Target, Verdict, action_id, applies_to, apply_rules, step,

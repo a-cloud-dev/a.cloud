@@ -21,10 +21,29 @@ interface search {
         changed-at: s64,
     }
 
+    record hit-page {
+        hits: list<hit>,
+        next: option<string>,
+    }
+
+    record sifted {
+        matching: list<string>,
+        not-matching: list<string>,
+    }
+
     put: func(entries: list<entry>) -> result<_, error>;
     remove: func(ids: list<string>) -> result<_, error>;
     /// The plugin's own entries the person in this call may see, best first. At most 50.
     find: func(query: string, about: option<subject>, limit: u32) -> result<list<hit>, error>;
+    /// The same entries as `find`, all of them, the last changed first. `next` continues after
+    /// this page. At most 100. A page can hold fewer hits than `limit`, even none, and still
+    /// have a `next`: only a page without `next` is the last.
+    newest: func(query: string, about: option<subject>, after: option<string>, limit: u32) -> result<hit-page, error>;
+    /// Tells of these entries which match the query, as `find` matches, and which do not. At
+    /// most 100 ids, more is an error. An id in neither list is not known: no such entry, one
+    /// not taken into the search yet, or one the person may not see. Never take it for one that
+    /// does not match. A query without a word to look for is an error.
+    sift: func(query: string, ids: list<string>) -> result<sifted, error>;
 }
 
 interface search-source {
