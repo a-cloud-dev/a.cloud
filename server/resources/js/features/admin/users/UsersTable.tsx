@@ -67,7 +67,7 @@ function Row({ user, self, onAct }: { user: AdminUser; self: boolean; onAct: (ki
               { id: 'open', label: t('admin.users.open'), icon: ExternalLinkIcon, onSelect: () => open(user) },
               { id: 'edit', label: t('admin.users.edit'), icon: PencilIcon, onSelect: () => onAct('edit') },
               { id: 'reset', label: t('admin.users.resetPassword'), icon: RotateCcwKeyIcon, onSelect: () => onAct('reset') },
-              ...(self ? [] : [{ id: 'suspend', label: user.isDisabled ? t('admin.user.restore') : t('admin.user.suspend'), icon: user.isDisabled ? UserCheckIcon : UserXIcon, onSelect: () => toggleSuspension(user) }]),
+              ...(self ? [] : [{ id: 'suspend', label: user.isDisabled ? t('admin.user.restore') : t('admin.user.suspend'), icon: user.isDisabled ? UserCheckIcon : UserXIcon, onSelect: () => toggleSuspension(user, t) }]),
               { kind: 'separator', id: 'sep' },
               { id: 'delete', label: t('admin.users.delete'), icon: Trash2Icon, danger: true, onSelect: () => onAct('delete') },
             ]}

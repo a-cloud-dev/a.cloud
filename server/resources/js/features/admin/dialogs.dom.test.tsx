@@ -103,6 +103,33 @@ test('storage is a quick choice, a number with a unit or no limit', async () => 
   })).toMatchObject({ quotaBytes: 2_000_000_000_000 })
 })
 
+test('an amount that is no storage size is said at the field and never sent as no limit', async () => {
+  for (const amount of ['0', '-5', 'abc', '5 GB', '0,000']) {
+    const seen = answerWith(() => answerErrors({}))
+    await openUser({ kind: 'edit', user: ANNA })
+    await type('Storage limit', amount)
+
+    expect(errorAt('Storage limit')).toBe('Enter a number above 0, or leave the field empty')
+    expect(document.querySelector<HTMLInputElement>('input[name="quota"]')?.value).toBe('0')
+    await send()
+    expect(seen).toEqual([])
+    await press('Cancel')
+    await settle()
+  }
+})
+
+test('an empty amount means no limit and a comma is a decimal point', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await openUser({ kind: 'edit', user: ANNA })
+  await type('Storage limit', '1,5')
+  await send()
+  expect(seen.at(-1)?.data).toMatchObject({ quotaBytes: 1_500_000_000 })
+  await openUser({ kind: 'edit', user: ANNA })
+  await type('Storage limit', '')
+  await send()
+  expect(seen.at(-1)?.data).toMatchObject({ quotaBytes: null })
+})
+
 test('the row menu suspends an account without opening it, but not the own one', async () => {
   const seen = answerWith(() => answerErrors({}))
   await draw(<UsersTable selfId={1} users={[ANNA, { ...ANNA, id: 1, displayName: 'Ada Admin', username: 'admin' }]} onAct={() => undefined} />)

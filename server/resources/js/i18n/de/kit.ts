@@ -9,5 +9,6 @@ export const deKit: Record<keyof typeof enKit, string> = {
   'folders.none': 'Hier gibt es keine Ordner',
   'folders.open': '{name} öffnen',
   'size.unlimited': 'Ohne Grenze',
+  'size.invalid': 'Gib eine Zahl über 0 ein oder lass das Feld leer',
   'size.unit': 'Einheit',
 }

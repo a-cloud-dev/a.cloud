@@ -28,7 +28,7 @@ pub struct NewInvite {
     display_name: Option<String>,
     #[serde(default)]
     group_ids: Vec<i64>,
-    #[validate(min_value(0).message("min_value::min"))]
+    #[validate(min_value(1).message("min_value::min"))]
     quota_bytes: Option<i64>,
     #[serde(default = "week")]
     valid_days: i64,

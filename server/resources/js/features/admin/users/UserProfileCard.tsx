@@ -51,7 +51,7 @@ export function UserProfileCard({ user, self, onAct }: Props) {
         </Button>
         {self ? null : (
           <>
-            <Button variant="outlined" icon={user.isDisabled ? UserCheckIcon : UserXIcon} onClick={() => toggleSuspension(user)}>
+            <Button variant="outlined" icon={user.isDisabled ? UserCheckIcon : UserXIcon} onClick={() => toggleSuspension(user, t)}>
               {user.isDisabled ? t('admin.user.restore') : t('admin.user.suspend')}
             </Button>
             <Button variant="danger" icon={Trash2Icon} onClick={() => onAct('delete')}>

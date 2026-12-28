@@ -11,6 +11,10 @@ const QUICK = [
   [1, 'TB'],
 ] as const
 
+const AMOUNT = '(?=.*[1-9])(\\d+([.,]\\d*)?|[.,]\\d+)'
+const WRITTEN = new RegExp(`^${AMOUNT}$`)
+const REFUSED = 0
+
 type Unit = keyof typeof UNITS
 type State = { bytes: number | null; amount: string; unit: Unit }
 
@@ -21,8 +25,10 @@ function stateOf(bytes: number | null): State {
 }
 
 function bytesOf(amount: string, unit: Unit): number | null {
-  const parsed = Number(amount)
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * UNITS[unit]) : null
+  const written = amount.trim()
+  if (written === '') return null
+  const bytes = WRITTEN.test(written) ? Math.round(Number(written.replace(',', '.')) * UNITS[unit]) : REFUSED
+  return Number.isSafeInteger(bytes) ? bytes : REFUSED
 }
 
 type Props = { name: string; label: string; defaultValue?: number | null; error?: string | null }
@@ -39,13 +45,11 @@ export function SizeField({ name, label, defaultValue = null, error }: Props) {
       <div className="flex items-start gap-2">
         <TextField
           label={label}
-          type="number"
           inputMode="decimal"
-          min="0.01"
-          step="any"
+          pattern={`\\s*${AMOUNT}\\s*`}
           placeholder={t('size.unlimited')}
           value={state.amount}
-          error={error}
+          error={state.bytes === REFUSED ? t('size.invalid') : error}
           onChange={(event) => enter(event.target.value, state.unit)}
         />
         <div className="w-24 shrink-0">
