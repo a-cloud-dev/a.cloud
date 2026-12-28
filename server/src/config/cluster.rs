@@ -145,9 +145,11 @@ impl ClusterConfig {
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
-            && !url.starts_with("nats://")
+            && !["nats://", "tls://"]
+                .iter()
+                .any(|scheme| url.starts_with(scheme))
         {
-            problems.push("EVENT_BUS_URL must start with nats://".to_owned());
+            problems.push("EVENT_BUS_URL must start with nats:// or tls://".to_owned());
         }
         problems
     }
