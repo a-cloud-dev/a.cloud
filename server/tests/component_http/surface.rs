@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
 use acloud_plugins::{build_acpkg, sha256_hex, sign_bytes, verify_component_package};
 use ed25519_dalek::SigningKey;
@@ -63,13 +64,14 @@ pub(super) async fn take(world: &World, shelf: &Shelf, version: &str) -> Edition
     world.sync().await;
     world.take_offer(PLUGIN).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    let page = acloud_apps::pages::page(
-        &mut cloud.connection().await.expect("a connection"),
-        PLUGIN,
-        &digest,
-    )
-    .await;
-    let page = page.expect("read the page").expect("a page");
+    let mut c = cloud.connection().await.expect("a connection");
+    let active = acloud_apps::standing(&mut c, DEFAULT_COMPONENT_SCOPE).await;
+    let active = active.expect("the standing").active.expect("an app");
+    let opened =
+        acloud_apps::pages::opened(&mut c, (DEFAULT_COMPONENT_SCOPE, active), PLUGIN).await;
+    let opened = opened.expect("read the page").expect("the app");
+    assert_eq!(opened.digest, digest);
+    let page = opened.page.expect("a page");
     Edition {
         bundle: page.bundle_digest,
         assets: page.assets_digest.expect("the digest of the assets"),

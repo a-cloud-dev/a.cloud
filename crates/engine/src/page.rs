@@ -1,4 +1,4 @@
-use acloud_apps::{ArtifactRef, Coding, ComponentPageRef, LivePage, SentBundle};
+use acloud_apps::{ArtifactRef, Coding, ComponentPageRef, LivePage, Opened, SentBundle};
 use acloud_core::capabilities::authorization::room_rights_from;
 use acloud_core::capabilities::{HeldRoom, HeldStream, RoomRights, RoomStanding};
 use acloud_core::identity::SessionKey;
@@ -38,7 +38,12 @@ impl Core {
         plugin: &str,
         caller: &Caller,
     ) -> Result<(String, ComponentPageRef), Failure> {
-        let digest = self.digest_of(lease, plugin, caller).await?;
+        let running = (caller.scope.as_str(), lease.serving.number);
+        let opened = {
+            let mut c = self.cloud.connection().await?;
+            acloud_apps::pages::opened(&mut c, running, plugin).await?
+        };
+        let Opened { digest, page } = opened.ok_or(Failure::NoEndpoint)?;
         let entry = EntryRequest {
             caller: caller.clone(),
             generation: lease.serving.id.clone(),
@@ -51,10 +56,7 @@ impl Core {
             .authorize_entry(&entry)
             .await
             .map_err(denied)?;
-        let page = acloud_apps::pages::page(&mut *self.cloud.connection().await?, plugin, &digest)
-            .await?
-            .ok_or(Failure::NoEndpoint)?;
-        Ok((digest, page))
+        Ok((digest, page.ok_or(Failure::NoEndpoint)?))
     }
 }
 
