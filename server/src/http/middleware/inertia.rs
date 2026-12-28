@@ -37,8 +37,13 @@ impl inertia::Middleware for HandleInertiaRequests {
         let cloud = Cloud::clone(&resolved);
         let signed_in = account.as_ref().map(|account| account.user.id);
         let language = language_of(request);
-        if let Some(user_id) = signed_in.filter(|_| states_a_language(request)) {
-            cloud.profiles.remember_language(user_id, language).await?;
+        let told_another =
+            |account: &&Account| states_a_language(request) && account.user.language != language;
+        if let Some(account) = account.as_ref().filter(told_another) {
+            cloud
+                .profiles
+                .remember_language(account.user.id, language)
+                .await?;
         }
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);

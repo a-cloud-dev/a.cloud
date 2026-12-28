@@ -7,7 +7,8 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
     let counted = Counted::with_the_app().await;
     let path = format!("/apps/{PLUGIN}/one");
 
-    let visit = counted.count(&path, &[], "found").await;
+    let language = [("accept-language", "de")];
+    let visit = counted.count(&path, &language, "found").await;
 
     visit.within(&bounds(&[
         ("other", 8),

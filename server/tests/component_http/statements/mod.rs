@@ -13,6 +13,7 @@ use serde_json::json;
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::{Database, World};
+use crate::support;
 
 mod crowded;
 mod files;
@@ -104,6 +105,7 @@ impl Counted {
     ) -> Counts {
         tokio::time::sleep(UNTIL_THE_CLOCK_KNOWS_EVERY_CHANGE).await;
         self.get(account, path, headers).await;
+        let account = &support::as_stored(&self.world.app, account).await;
         tokio::time::sleep(LONGER_THAN_EVERY_CACHE).await;
         self.proxy.quiet().await;
         self.proxy.take();
