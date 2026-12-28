@@ -22,6 +22,7 @@ import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
+import { useCopy } from './useCopy.ts'
 import { surfaceKeys } from './surfaceKeys.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
@@ -92,7 +93,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const [ready, setReady] = useState(false)
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
-  const asking = useSurfaceAsking(shown, session.plugin.name)
+  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session))
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const open = (frame: Window, element: HTMLIFrameElement) => {

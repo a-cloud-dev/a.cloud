@@ -40,15 +40,19 @@ export function Stack({ children, gap = 2, columns, aside }: StackProps) {
   )
 }
 
-const FIELDS_SHARE = '[&>[data-slot=people-field]]:flex-1 has-[>[data-slot=people-field]]:items-start [&>[data-slot=field]]:min-w-0 [&>[data-slot=field]]:flex-1 [&>[data-slot=field]:has([data-date])]:grow-[1.5] [&>:has(>[data-slot=field])]:min-w-0 [&>:has(>[data-slot=field])]:flex-1 has-[>[data-slot=field]]:items-start has-[>*>[data-slot=field]]:items-start has-[>[data-slot=field]]:[&>button]:self-end has-[>*>[data-slot=field]]:[&>button]:self-end'
+const FIELDS_SHARE = '[&>[data-slot=people-field]]:flex-1 [&>[data-slot=field]]:min-w-0 [&>[data-slot=field]]:flex-1 [&>[data-slot=field]:has([data-date])]:grow-[1.5] [&>:has(>[data-slot=field])]:min-w-0 [&>:has(>[data-slot=field])]:flex-1 has-[>[data-slot=field]]:[&>button]:self-end has-[>*>[data-slot=field]]:[&>button]:self-end'
+
+const FIELDS_ON_TOP = 'has-[>[data-slot=people-field]]:items-start has-[>[data-slot=field]]:items-start has-[>*>[data-slot=field]]:items-start'
+
+const CROSS = { start: 'items-start', center: 'items-center', end: 'items-end' }
 
 const ALIGN = { start: 'justify-start', end: 'justify-end', between: 'justify-between' }
 
-type RowProps = { children: ReactNode; gap?: Gap; align?: keyof typeof ALIGN; wrap?: boolean }
+type RowProps = { children: ReactNode; gap?: Gap; align?: keyof typeof ALIGN; cross?: keyof typeof CROSS; wrap?: boolean }
 
-export function Row({ children, gap = 2, align = 'start', wrap = false }: RowProps) {
+export function Row({ children, gap = 2, align = 'start', cross, wrap = false }: RowProps) {
   return (
-    <div data-slot="row" className={cn('flex min-w-0 items-center', FIELDS_SHARE, align === 'end' ? undefined : LINE_EDGE, align !== 'start' && 'w-full', ALIGN[align], GAP[gap], wrap && 'flex-wrap')}>
+    <div data-slot="row" className={cn('flex min-w-0', cross ? CROSS[cross] : cn('items-center', FIELDS_ON_TOP), FIELDS_SHARE, align === 'end' ? undefined : LINE_EDGE, align !== 'start' && 'w-full', ALIGN[align], GAP[gap], wrap && 'flex-wrap')}>
       {children}
     </div>
   )

@@ -1,5 +1,4 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
-import type { Mark } from '@a-cloud/ui/marks'
 import { useT } from '@/i18n'
 import { CommitInput } from '@/ui/CommitInput'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
@@ -13,7 +12,8 @@ import { Text } from '@/ui/Text'
 import { EllipsisVerticalIcon } from 'lucide-react'
 import { ActionButton, rowActions } from './actions.tsx'
 import { useDraft, useSent } from './draft.ts'
-import { isSaid, MarkView, Marks, textsOf } from './marks.tsx'
+import { chosenWords, ChosenCellView, isChosen, type Choices } from './chosenCell.tsx'
+import { MarkView, Marks, spokenIn } from './marks.tsx'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
@@ -21,25 +21,19 @@ type Props = PartProps<'Table'>
 type Line = PropsOf<'Table'>['rows'][number]
 type Cell = Line['cells'][number]
 
-const words = (cell: Cell | undefined): string => {
+const words = (cell: Cell | undefined, choices?: Choices): string => {
   if (cell === undefined) return ''
   if (typeof cell === 'string') return cell
+  if (isChosen(cell)) return chosenWords(cell, choices)
   if ('below' in cell || 'edit' in cell) return cell.text
-  if (Array.isArray(cell)) return spoken(cell)
-  if (cell.kind === 'text') return cell.text
-  if (cell.kind === 'date') return String(cell.value)
-  return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
+  return Array.isArray(cell) ? spokenIn(cell) : spokenIn([cell])
 }
 
-const spoken = (marks: readonly Mark[]): string =>
-  marks
-    .filter((mark) => mark.kind !== 'avatar' || !isSaid(mark.name ?? mark.label, textsOf(marks)))
-    .map((mark) => words(mark))
-    .join(' ')
+const nameOf = (line: Line, columns: PropsOf<'Table'>['columns']): string => words(line.cells[0], columns[0]?.choices)
 
-type Typed = { label: string; end: boolean; commit?: (text: string) => number }
+type Typed = { title: string; choices: Choices; label: string; end: boolean; commit?: (text: string) => number }
 
-function TypedCell({ session, text, label, end, commit }: Typed & { session: Session; text: string; commit: (text: string) => number }) {
+function TypedCell({ session, text, label, end, commit }: Pick<Typed, 'label' | 'end'> & { session: Session; text: string; commit: (text: string) => number }) {
   const [value, change] = useSent(session, text, commit, 'committed')
   return (
     <span className="-mx-2.25 block">
@@ -50,7 +44,8 @@ function TypedCell({ session, text, label, end, commit }: Typed & { session: Ses
 
 function CellView({ session, cell, links, typed }: { session: Session; cell: Cell | undefined; links: boolean; typed: Typed }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
-  if ('edit' in cell) return typed.commit ? <TypedCell session={session} text={cell.text} {...typed} commit={typed.commit} /> : cell.text
+  if (isChosen(cell)) return <ChosenCellView session={session} cell={cell} {...typed} />
+  if ('edit' in cell) return typed.commit ? <TypedCell session={session} text={cell.text} label={typed.label} end={typed.end} commit={typed.commit} /> : cell.text
   if ('below' in cell)
     return (
       <Stack gap={0}>
@@ -68,7 +63,7 @@ function CellView({ session, cell, links, typed }: { session: Session; cell: Cel
   )
 }
 
-const isEditing = (cell: Cell | undefined, events: readonly string[]) => typeof cell === 'object' && 'edit' in cell && events.includes('edit')
+const isEditing = (cell: Cell | undefined, events: readonly string[]) => typeof cell === 'object' && ('edit' in cell || isChosen(cell)) && events.includes('edit')
 
 function columnsFor({ session, node: { id, props, events } }: Props): DataColumn<Line>[] {
   const sorts = events.includes('sort')
@@ -88,14 +83,16 @@ function columnsFor({ session, node: { id, props, events } }: Props): DataColumn
             }
           : undefined,
       own: (line) => isEditing(line.cells[at], events),
-      figures: column.align === 'end' && props.rows.some((line) => isEditing(line.cells[at], events)),
+      figures: column.align === 'end' && props.rows.some((line) => !isChosen(line.cells[at]) && isEditing(line.cells[at], events)),
       cell: (line, pressable) => (
         <CellView
           session={session}
           cell={line.cells[at]}
           links={!pressable}
           typed={{
-            label: `${column.title}, ${words(line.cells[0])}`,
+            title: column.title,
+            choices: column.choices,
+            label: `${column.title}, ${nameOf(line, props.columns)}`,
             end: column.align === 'end',
             commit: events.includes('edit') ? (text) => session.emit(id, 'edit', { row: line.id, column: column.key, text }) : undefined,
           }}
@@ -105,10 +102,10 @@ function columnsFor({ session, node: { id, props, events } }: Props): DataColumn
   })
 }
 
-function rowButtons({ session, node: { id, events } }: Props, t: ReturnType<typeof useT>, line: Line, narrow: boolean) {
+function rowButtons({ session, node: { id, props, events } }: Props, t: ReturnType<typeof useT>, line: Line, narrow: boolean) {
   const actions = line.actions ?? []
   const press = (action: string) => void session.emit(id, 'action', { row: line.id, action })
-  const fold = rowActions({ label: t('plugin.row.actions', { title: words(line.cells[0]) }), actions, listens: events.includes('action'), send: press })
+  const fold = rowActions({ label: t('plugin.row.actions', { title: nameOf(line, props.columns) }), actions, listens: events.includes('action'), send: press })
   if (fold.folded && (narrow || fold.folded.always))
     return (
       <>
@@ -163,7 +160,7 @@ export function RemoteTable({ session, node }: Props) {
       narrowActions={1 + Math.max(0, ...props.rows.map((line) => line.actions?.filter((action) => action.pressed).length ?? 0))}
       selection={
         props.selectable
-          ? { selected, onChange: select, nameOf: (line) => words(line.cells[0]) }
+          ? { selected, onChange: select, nameOf: (line) => nameOf(line, props.columns) }
           : undefined
       }
       paging={pagingFor({ session, node }, t)}

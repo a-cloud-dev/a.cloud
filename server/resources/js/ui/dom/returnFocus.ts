@@ -4,10 +4,15 @@ const FALLBACK = 'main'
 const openers = new WeakMap<Element, HTMLElement>()
 const withoutOpener = new WeakSet<Element>()
 
+export function giveFocus(element: HTMLElement): void {
+  if (element instanceof HTMLIFrameElement) element.contentWindow?.focus()
+  if (document.activeElement !== element) element.focus()
+}
+
 export function returnFocusInto(holder: HTMLElement | null): void {
   if (document.activeElement !== document.body) return
   const target = holder?.matches(FOCUSABLE) ? holder : holder?.querySelector<HTMLElement>(FOCUSABLE)
-  target?.focus()
+  if (target) giveFocus(target)
 }
 
 export function keepMovedFocus(event: Event): void {

@@ -41,7 +41,12 @@ export function BoardPart({ session, node }: PartProps<'Board'>) {
             ) : null}
             <span className={card.struck ? 'font-medium wrap-anywhere text-muted-foreground line-through' : 'font-medium wrap-anywhere text-card-foreground'}>{card.title}</span>
           </span>
-          {card.marks ? <span className="flex min-h-5 flex-wrap items-center gap-1">{marks(card.marks)}</span> : null}
+          {card.marks ? (
+            <span data-slot="card-marks" className="flex min-h-5 items-center gap-2">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{marks(card.marks.filter((mark) => !mark.end))}</span>
+              <span className="flex shrink-0 items-center gap-1 empty:hidden">{marks(card.marks.filter((mark) => mark.end))}</span>
+            </span>
+          ) : null}
           {card.meta ? <span className="text-xs text-muted-foreground">{card.meta}</span> : null}
         </>
       )}

@@ -67,6 +67,20 @@ test('a press elsewhere closes the menu, one menu at a time, never outside the w
   expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0)
 })
 
+test('of two surfaces side by side the one that is clicked gets its menu, also after the cloud gave the other one the focus', async ({ page }) => {
+  await ready(page)
+  await press(page, 'Menu').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(answered(page)).toHaveText('"edit"')
+  await expect(press(page, 'Menu')).toBeFocused()
+
+  const other = page.frameLocator('iframe[title="Other drawing"]')
+  await other.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(menu(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(other.locator('output')).toHaveText('null')
+})
+
 test('nothing opens while a dialog of the cloud is open', async ({ page }) => {
   await ready(page)
   await press(page, 'Later').click()
@@ -258,4 +272,15 @@ test.describe('with a finger', () => {
     await expect(row).not.toHaveAttribute('data-held')
     await expect(menu(page)).toBeHidden()
   })
+})
+
+test('an entry copies the link of an address in the press itself', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await ready(page)
+  await press(page, 'Menu').click()
+  await page.getByRole('menuitem', { name: 'Copy link' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  await expect(answered(page)).toHaveText('"link"')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http.*\/letters\/7$/)
 })

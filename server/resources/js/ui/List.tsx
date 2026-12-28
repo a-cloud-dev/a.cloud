@@ -42,6 +42,7 @@ type ItemProps = Content & {
   folded?: { label: string; entries: readonly MenuEntry[]; always?: boolean }
   check?: ReactNode
   below?: ReactNode
+  expanded?: boolean
   ends?: ReactNode
   endsWide?: boolean
   oneLine?: boolean
@@ -81,7 +82,7 @@ function Body({ icon, leading, title, description, meta, unread, single }: Extra
 }
 
 export function Item(props: ItemProps) {
-  const { href, download, onClick, onHold, roomy = false, trailing, actions, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
+  const { href, download, onClick, onHold, roomy = false, trailing, actions, below, expanded, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
   const stacks = Boolean(ends) && !oneLine && !endsWide
   const single = oneLine || Boolean(ends)
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} />
@@ -92,7 +93,7 @@ export function Item(props: ItemProps) {
   const hold = useHold(row?.props.draggable ? undefined : onHold)
   const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
-    <button type="button" data-row-stop aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
+    <button type="button" data-row-stop aria-expanded={expanded} aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
     </button>
   ) : href !== undefined && download ? (
@@ -104,7 +105,7 @@ export function Item(props: ItemProps) {
       {inner}
     </OutsideLink>
   ) : href !== undefined ? (
-    <Link href={href} data-row-stop aria-current={selected ? 'true' : undefined} className={classes}>
+    <Link href={href} data-row-stop aria-expanded={expanded} aria-current={selected ? 'true' : undefined} className={classes}>
       {inner}
     </Link>
   ) : (

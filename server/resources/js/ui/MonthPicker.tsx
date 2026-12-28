@@ -10,7 +10,7 @@ import { makeFormatter } from './schedule/format'
 import { daysFrom } from './schedule/range'
 import { addMonthsToDay, dayOfIso, formatLocalDate, isoWeekNumber, monthStartDay, startOfWeekDay, ymdOfDay } from './schedule/time'
 
-type Props = { label: string; value: string | null; min?: string; weekStart?: number; weekNumbers?: boolean; onChange?: (date: string) => void }
+type Props = { label: string; value: string | null; min?: string; weekStart?: number; weekNumbers?: boolean; takesFocus?: boolean; onChange?: (date: string) => void }
 
 const WEEKS = 6
 
@@ -28,7 +28,7 @@ function reached(key: string, day: number, weekStart: number): number | null {
   return null
 }
 
-export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = false, onChange }: Props) {
+export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = false, takesFocus = false, onChange }: Props) {
   const t = useT()
   const fmt = makeFormatter(useLocale(), 'UTC')
   const today = todayAt(useNow())
@@ -36,7 +36,7 @@ export function MonthPicker({ label, value, min, weekStart = 1, weekNumbers = fa
   const least = min === undefined ? Number.NEGATIVE_INFINITY : dayOfIso(min)
   const [turned, turn] = useState<{ value: string | null; day: number } | null>(null)
   const at = Math.max(turned?.value === value ? turned.day : (picked ?? today), least)
-  const wanted = useRef<number | null>(null)
+  const wanted = useRef<number | null>(takesFocus ? at : null)
   const first = startOfWeekDay(monthStartDay(at), weekStart)
   const month = ymdOfDay(at).month
   const step = (months: number) => turn({ value, day: Math.max(addMonthsToDay(at, months), least) })
