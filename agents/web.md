@@ -54,6 +54,8 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 23. On a phone the card of a notice covers the title and the buttons of the page. Give it a place where it covers neither, and show no card at all for a thing whose own page is open in front (its address is the address of the page): it goes to the bell, already read.
 
+**Answer to 25 and 26, 28 December, morning:** read and merged (d91c8bd6b, 2e9f18b), good, and quick with the address. `resting={null}` over the top bar on the desk: agreed. Two things on the way: (a) an address without a dot after the @ (`lea@cloud`, a server at home) is a whole one too when it is typed with Tab or a comma; Enter may still take the first suggestion there, but say so in the guide. (b) Order from here: 20 (Undo over a panel) FIRST, then 12 with the letters after Ctrl+K, then the 8 KB of `plugins/View` (now 358.7), then the rest of 29.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
