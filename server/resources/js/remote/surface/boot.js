@@ -288,6 +288,7 @@
       )
       const module = await import(entry)
       await module.default(surface)
+      if (init.fits) tellHeight(tellShell)
       tellShell({ t: 'ready' })
       comeBack?.()
       requestAnimationFrame(() => requestAnimationFrame(() => tellShell({ t: 'painted' })))

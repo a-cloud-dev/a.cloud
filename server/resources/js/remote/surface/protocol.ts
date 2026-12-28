@@ -3,7 +3,7 @@ import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 
-export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[]; coreKeys: string[]; stood?: Stood }
+export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[]; coreKeys: string[]; fits?: boolean; stood?: Stood }
 
 const json: v.GenericSchema<Json> = v.lazy(() => v.union([v.null(), v.boolean(), v.number(), v.string(), v.array(json), v.record(v.string(), json)]))
 const bounded = v.pipe(json, v.check((value) => JSON.stringify(value).length <= DATA_CHARS, 'too much data'))
@@ -76,6 +76,7 @@ const message = v.variant('t', [
   v.strictObject({ t: v.literal('writing') }),
   v.strictObject({ t: v.literal('left') }),
   v.strictObject({ t: v.literal('stood'), stood }),
+  v.strictObject({ t: v.literal('height'), height: v.pipe(v.number(), v.safeInteger(), v.minValue(0)) }),
   v.strictObject({ t: v.literal('scrolled'), away: v.boolean() }),
   v.strictObject({ t: v.literal('error'), message: v.pipe(v.string(), v.maxLength(2000)) }),
   v.strictObject({ t: v.literal('send'), type: name, data: bounded }),

@@ -2192,6 +2192,20 @@ route = "/apps/{plugin}"
 control = "Back"
 
 [[feature]]
+id = "plugins.surface-content"
+area = "plugins"
+title = "What an app draws itself is as high as its content, up to a limit"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/grows.spec.ts::a surface is as high as what it draws, on ${width} pixels",
+  "server/resources/e2e-plugins/grows.spec.ts::it is never higher than it may be and scrolls inside then",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Berths"
+
+[[feature]]
 id = "plugins.moment"
 area = "plugins"
 title = "An app asks when something shall happen: named moments, or a day and a time"
