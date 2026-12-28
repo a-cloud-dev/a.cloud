@@ -3,7 +3,8 @@ import '@/ui/dom/csp'
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
 import type { Page, SharedPageProps } from '@inertiajs/core'
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
-import { loadAdministration, loadLocale, loadTrouble, tNow } from '@/i18n'
+import { loadLocale, loadTexts, tNow } from '@/i18n'
+import { textsOf } from '@/i18n/partsOfPage'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
@@ -29,12 +30,10 @@ const ONCE_DRAWN_MS = 1000
 const STANDS_ALONE = /^(auth|public)\/|^(About|Error)$/
 
 const resolvePage = onceLoaded(async (name) => {
-  const administers = name.startsWith('admin/') || isAddressUnder('/admin')
   const [page, suite] = await Promise.all([
     resolvePageComponent(`./pages/${name}.tsx`, pages),
     STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
-    administers ? loadAdministration() : undefined,
-    name === 'Error' ? loadTrouble() : undefined,
+    loadTexts([...textsOf(name), ...(isAddressUnder('/admin') ? textsOf('admin/') : [])]),
     name === 'plugins/View' ? prepareApp() : undefined,
   ])
   page.default.layout ??= suite?.default

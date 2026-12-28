@@ -1,3 +1,5 @@
-import { loadAdministration, loadTrouble } from './index'
+import { loadTexts } from './index'
 
-await Promise.all([loadTrouble('en'), loadTrouble('de'), loadAdministration('en'), loadAdministration('de')])
+const EVERY_PART = ['account', 'administration', 'store', 'trouble'] as const
+
+await Promise.all([loadTexts(EVERY_PART, 'en'), loadTexts(EVERY_PART, 'de')])

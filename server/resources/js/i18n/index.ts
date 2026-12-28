@@ -11,11 +11,23 @@ export { toApiTime, toDate } from './format'
 
 type Params = Record<string, string | number>
 type Catalogue = Partial<Record<MessageKey, string>>
-type Part = 'base' | 'administration' | 'trouble'
+export type Part = 'base' | 'account' | 'administration' | 'store' | 'trouble'
 
 const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
-  en: { base: () => import('./en/base').then((m) => m.en), administration: () => import('./en/administration').then((m) => m.en), trouble: () => import('./en/trouble').then((m) => m.en) },
-  de: { base: () => import('./de/base').then((m) => m.de), administration: () => import('./de/administration').then((m) => m.de), trouble: () => import('./de/trouble').then((m) => m.de) },
+  en: {
+    base: () => import('./en/base').then((m) => m.en),
+    account: () => import('./en/account').then((m) => m.en),
+    administration: () => import('./en/administration').then((m) => m.en),
+    store: () => import('./en/store').then((m) => m.en),
+    trouble: () => import('./en/trouble').then((m) => m.en),
+  },
+  de: {
+    base: () => import('./de/base').then((m) => m.de),
+    account: () => import('./de/account').then((m) => m.de),
+    administration: () => import('./de/administration').then((m) => m.de),
+    store: () => import('./de/store').then((m) => m.de),
+    trouble: () => import('./de/trouble').then((m) => m.de),
+  },
 }
 
 const catalogues: Partial<Record<Locale, Catalogue>> = {}
@@ -39,13 +51,8 @@ export function loadLocale(locale: Locale): Promise<void> {
   return load
 }
 
-export function loadAdministration(locale: Locale = getLocale()): Promise<void> {
-  needed.add('administration')
-  return loadLocale(locale)
-}
-
-export function loadTrouble(locale: Locale = getLocale()): Promise<void> {
-  needed.add('trouble')
+export function loadTexts(parts: readonly Part[], locale: Locale = getLocale()): Promise<void> {
+  for (const part of parts) needed.add(part)
   return loadLocale(locale)
 }
 
