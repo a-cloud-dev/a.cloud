@@ -1,18 +1,6 @@
 name: pages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - site/**
-      - docs/**
-      - deploy/embed.md
-      - tools/site/**
-      - crates/rights/**
-      - Cargo.lock
-      - .github/workflows/pages.yml
-  schedule:
-    - cron: "17 4 * * *"
   workflow_call:
   workflow_dispatch:
 
