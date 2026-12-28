@@ -2,6 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "include-component-in-tag": false,
   "include-v-in-tag": true,
+  "draft": true,
+  "force-tag-creation": true,
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
   "changelog-sections": [
@@ -30,6 +32,9 @@
           "path": "server/package.json",
           "jsonpath": "$.version"
         },
+        { "type": "generic", "path": "README.md" },
+        { "type": "generic", "path": "docs/install.md" },
+        { "type": "generic", "path": "site/index.html" },
         { "type": "generic", "path": "deploy/compose.yml" },
         { "type": "generic", "path": "deploy/docker-compose.enterprise.yml" }
       ]

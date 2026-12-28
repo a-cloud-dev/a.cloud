@@ -73,3 +73,50 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+  trial:
+    needs: [release, image]
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      RELEASE: ${{ needs.release.outputs.tag_name }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          ref: refs/tags/${{ env.RELEASE }}
+          persist-credentials: false
+      - name: Both images can be fetched without a login, for both architectures
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          for image in "${IMAGE,,}" "${IMAGE,,}-db"; do
+            docker manifest inspect "$image:${RELEASE#v}" > "$RUNNER_TEMP/image.json"
+            for architecture in amd64 arm64; do
+              jq -e --arg wanted "$architecture" 'any(.manifests[]; .platform.architecture == $wanted)' "$RUNNER_TEMP/image.json"
+            done
+          done
+      - name: A fresh installation starts and offers the first account
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          deploy/setup.sh http://localhost:8080
+          docker compose -f deploy/compose.yml up -d --wait --wait-timeout 300
+          curl --fail --silent --show-error --location --output /dev/null http://localhost:8080/setup
+
+  publish:
+    needs: [release, trial]
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The draft becomes public
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE: ${{ needs.release.outputs.tag_name }}
+        run: gh release edit "$RELEASE" --repo "$GITHUB_REPOSITORY" --draft=false --latest
