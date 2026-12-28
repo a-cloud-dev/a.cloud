@@ -3,6 +3,7 @@ import { SIGNED_OUT, expect, test } from './fixtures'
 import { signIn } from './helpers'
 
 test.use({ storageState: SIGNED_OUT })
+test.skip(({ browserName }) => browserName === 'webkit', "The virtual passkey supplied by Playwright does not produce a valid WebKit assertion.")
 
 async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Account of/ }).click()

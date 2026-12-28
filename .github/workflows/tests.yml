@@ -233,7 +233,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        browser: [chromium, firefox, webkit]
         shard: [1/3, 2/3, 3/3]
     env:
       STEPS: browser suite ${{ matrix.browser }}

@@ -201,6 +201,26 @@ pub const STEPS: &[Step] = &[
         ..MAIN_SUITE
     },
     Step {
+        name: "browser suite webkit",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--project=webkit",
+            "--output=test-results/webkit",
+        ],
+        tools: &[
+            Tool::Node,
+            Tool::Pnpm,
+            Tool::Webkit,
+            Tool::Database,
+            Tool::WasmTarget,
+        ],
+        ..MAIN_SUITE
+    },
+    Step {
         name: "app pages chromium",
         args: &[
             "--dir",
