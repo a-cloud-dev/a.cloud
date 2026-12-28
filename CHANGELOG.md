@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+An update for everyone on 0.7.1, see [what is new](docs/releases/0.7.2.md).
+
 ## 0.7.1
 
 The first public version of 0.7, see [what is new](docs/releases/0.7.md). 0.7.0 was never published: with it an app could read wrong characters from the answer of another app.
