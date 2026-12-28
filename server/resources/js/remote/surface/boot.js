@@ -112,7 +112,7 @@
   const run = async (port, init) => {
     const tellShell = port.postMessage.bind(port)
     tellShell({ t: 'started' })
-    tellWriting(tellShell)
+    ;[tellWriting, tellScrolling].forEach((start) => start(tellShell))
     const comeBack = init.stood && keepStanding(init.stood, tellShell)
     const root = document.documentElement
     const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set(), stayed: new Set() }

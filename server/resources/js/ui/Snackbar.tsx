@@ -33,7 +33,7 @@ export function SnackbarHost() {
   const late = useToaster()
   return (
     <ToastKeys onFocusCapture={onlyKeyboardFindsItsWayBack}>
-      {late ? <late.Toaster position="bottom-left" mobileOffset={{ bottom: 88 }} /> : null}
+      {late ? <late.Toaster position="bottom-left" mobileOffset={{ bottom: 'var(--toast-room)' }} /> : null}
     </ToastKeys>
   )
 }

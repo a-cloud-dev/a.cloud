@@ -2080,6 +2080,35 @@ route = "/apps/{plugin}"
 control = "Word count"
 
 [[feature]]
+id = "plugins.phone-reach"
+area = "plugins"
+title = "On a phone the round button makes way, a toast leaves it free, and what stays is as large as a finger"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outbox.spec.ts::on a phone the round button goes and comes with a list that scrolls in a frame of its own",
+  "server/resources/e2e-plugins/outbox.spec.ts::on a phone a toast stands above the round button",
+  "server/resources/e2e-plugins/outbox.spec.ts::the way back says how much is unread in an app without a strip",
+  "server/resources/e2e-plugins/outbox.spec.ts::the buttons of a row that stays are 44 pixels for a finger",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Write"
+
+[[feature]]
+id = "plugins.writing-tab"
+area = "plugins"
+title = "Tab leads through a writing window from field to field and to send"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outbox.spec.ts::in a writing window tab goes from field to field and to send, and shift and tab reach what lies between",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "To"
+
+[[feature]]
 id = "plugins.dialog-says"
 area = "plugins"
 title = "A window of an app that only says something has one button, Close"

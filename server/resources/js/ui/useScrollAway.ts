@@ -6,6 +6,10 @@ const DOWN = 2
 
 const isAtEnd = (box: Element) => box.scrollTop + box.clientHeight >= box.scrollHeight - 1
 
+const heard = new Set<(away: boolean) => void>()
+
+export const scrolledInFrame = (away: boolean): void => heard.forEach((hear) => hear(away))
+
 export function useScrollAway(): { away: boolean; show: () => void } {
   const [away, setAway] = useState(false)
   useEffect(() => {
@@ -21,9 +25,11 @@ export function useScrollAway(): { away: boolean; show: () => void } {
       else if (box.scrollTop > before + DOWN) setAway(true)
       if (isAtEnd(box)) cancel = later(() => setAway(false), REST_MS)
     }
+    heard.add(setAway)
     document.addEventListener('scroll', read, { capture: true, passive: true })
     return () => {
       cancel()
+      heard.delete(setAway)
       document.removeEventListener('scroll', read, { capture: true })
     }
   }, [])

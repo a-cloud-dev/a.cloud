@@ -11,6 +11,7 @@ import { whenStayed } from '@/ui/dom/stayed'
 import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
 import { coreKeys, globalKeys } from '@/ui/hotkeys'
+import { scrolledInFrame } from '@/ui/useScrollAway'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -69,6 +70,7 @@ function handlers({ session, id, fail, started, rooms, reach, ask, writing, answ
     writing: writing.wrote,
     left: writing.left,
     stood: (places) => stands(session, current(session, id)?.name, places),
+    scrolled: scrolledInFrame,
     started: answered,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
