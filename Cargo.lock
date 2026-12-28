@@ -568,10 +568,13 @@ dependencies = [
  "http-body-util",
  "percent-encoding",
  "quick-xml",
+ "rcgen",
+ "rustls",
  "serde",
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "url",
 ]

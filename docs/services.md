@@ -10,9 +10,11 @@ One repository, one version, one release. A service that faces hostile input or 
 
 ## Several servers: a trial, not for real data
 
-`deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** files in S3 (`BLOB_BACKEND=s3`) have only been tried against a stand-in, never with a real S3 service.
+`deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** the servers of this file have not been tried together, and its S3 server keeps every file once, on one disk.
 
-Against the stand-in, search inside files, previews, the download of several files as a zip, backup and restore work. Downloads, zips, backups and the text of plain files are read straight from the store. Previews and the text of PDF and office files need the file on the disk of the server, so a.cloud fetches it and keeps the copy in `/data/copies`. It keeps up to `S3_COPY_BYTES` of them, here 32 MB, a quarter of the smallest `/data`. A single file larger than that is still fetched whole and removed right after use, so it needs that much free room in `/data`: one that does not fit gets no preview and no search of its text.
+Files in S3 (`BLOB_BACKEND=s3`) are proved with one server of Garage 2.6.0, tried on 28 December 2026. Files go in whole and in parts and come back byte for byte, also in ranges. A lost answer, a wrong key and a wrong bucket do no harm, and unfinished uploads are removed. One a.cloud took files of 47 MB, served them, and left nothing in the bucket after they were deleted. Amazon S3, MinIO and Ceph have not been tried, nor a Garage of several servers, larger files or a long run.
+
+Against a stand-in only, search inside files, previews, the download of several files as a zip, backup and restore work. Downloads, zips, backups and the text of plain files are read straight from the store. Previews and the text of PDF and office files need the file on the disk of the server, so a.cloud fetches it and keeps the copy in `/data/copies`. It keeps up to `S3_COPY_BYTES` of them, here 32 MB, a quarter of the smallest `/data`. A single file larger than that is still fetched whole and removed right after use, so it needs that much free room in `/data`: one that does not fit gets no preview and no search of its text.
 
 Start it with a project name of its own. Otherwise the name in the `deploy/.env` of `setup.sh` counts, and it takes over the containers of `deploy/compose.yml`:
 
@@ -22,10 +24,11 @@ docker compose -p acloud-enterprise -f deploy/docker-compose.enterprise.yml up -
 
 And in this setup:
 
-- Create the bucket (`S3_BUCKET`, else `acloud-blobs`) yourself before the first upload.
+- The S3 server is one [Garage](https://garagehq.deuxfleurs.fr), which creates its key and its bucket (`S3_BUCKET`, else `acloud-blobs`) at the first start and keeps everything in one volume on this machine, without a second copy.
 - a.cloud talks to S3 with `aws-sdk-s3` itself, because the storage of the framework sends a file only whole in parts of 8 MiB, cannot copy in parts and cannot list unfinished uploads.
 - It uses only the endpoint and keys set here, no proxy and no credentials from the machine. A request that fails is sent up to three times in all, but nothing waits longer than 60 seconds without a byte moving. Checksum headers that some other S3 servers refuse are not sent; each body is signed with its SHA-256 instead.
-- Add `S3_ACCESS_KEY` and `S3_SECRET_KEY` to the `deploy/.env` that `setup.sh` wrote, and `TRUSTED_PROXIES` with the address of your reverse proxy.
+- With `https://` in `S3_ENDPOINT`, a certificate the machine does not trust is refused. For a certificate of your own, let `SSL_CERT_FILE` name a file with the authorities to trust.
+- Add three secrets to the `deploy/.env` that `setup.sh` wrote: `S3_ACCESS_KEY` (`GK` and the output of `openssl rand -hex 12`), `S3_SECRET_KEY` and `GARAGE_RPC_SECRET` (each `openssl rand -hex 32`). Add also `TRUSTED_PROXIES` with the address of your reverse proxy.
 - A file passes through `/data` of the server that receives it in parts of 64 MB, larger ones only above 156 GB. `S3_PART_BYTES` sets the size, 5 MB at least; here it is 8 MB.
 - Not all uploads get a part at once. If `S3_PARTS_AT_ONCE` is not set, as many parts fit as half of the free room in `/data` holds at the start, between 4 and 256. Here it is 8, and 16 on the internal server. One person has at most a quarter of them; the others wait, nobody is refused. A file that ends within a sixty-fourth of a part does not wait.
 - A file has at most 10,000 parts, and parts grow up to the share of one person. So a file can have about 214 GB on the internal server here and 136 GB on the public one, and at least 625 GB with parts of 64 MB.
@@ -36,6 +39,21 @@ And in this setup:
 For real use take `deploy/compose.yml`.
 
 Both web servers listen on `127.0.0.1` only: the one for the open network on port 8080, so stop `deploy/compose.yml` first or change its `HTTP_PORT`, the internal one on 8443. Put your reverse proxy before them, or give `PUBLIC_HTTP_BIND` and `VPN_HTTP_BIND` the address of the network each of them belongs to. The private network is not the protection.
+
+### Tests against a real S3 server
+
+They are ignored without one. With an address and keys in the environment they write below a prefix of their own and remove it again. With Garage:
+
+```sh
+export S3_ENDPOINT=http://localhost:13900 S3_BUCKET=acloud-real S3_REGION=us-east-1
+export S3_ACCESS_KEY=GK$(openssl rand -hex 12) S3_SECRET_KEY=$(openssl rand -hex 32) GARAGE_RPC_SECRET=$(openssl rand -hex 32)
+docker compose -f crates/s3/tests/garage/compose.yml up -d --wait
+cargo test -p acloud-s3 --test wire -- --include-ignored
+cargo test -p acloud --test suite -- --include-ignored s3_real
+docker compose -f crates/s3/tests/garage/compose.yml down -v
+```
+
+The second one starts the server and needs `DATABASE_URL`. For another S3 server set only the five `S3_` variables; the bucket must exist. `a_bucket_in_the_host_name_serves_the_same` fails on a server that takes the bucket only in the path; a.cloud does so unless `S3_FORCE_PATH_STYLE` is `false`.
 
 ## Connections to the database
 

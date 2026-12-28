@@ -20,7 +20,7 @@ use aws_sdk_s3::config::{
     BehaviorVersion, Config, Credentials, Region, RequestChecksumCalculation,
     ResponseChecksumValidation, StalledStreamProtectionConfig,
 };
-use aws_sdk_s3::error::DisplayErrorContext;
+use aws_sdk_s3::error::{DisplayErrorContext, ProvideErrorMetadata};
 use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
@@ -31,7 +31,6 @@ use asking::{Answer, Progress, Refusal, Sent};
 
 const BLOCK_BYTES: usize = 64 * 1024;
 const ATTEMPTS: u32 = 3;
-const NOT_FOUND: u16 = 404;
 const RANGE_NOT_SATISFIABLE: u16 = 416;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -123,7 +122,7 @@ impl S3BlobStore {
     async fn ask<T, E, F>(&self, send: impl FnOnce(Progress) -> F) -> Answer<T>
     where
         F: Future<Output = Sent<T, E>>,
-        E: std::error::Error + 'static,
+        E: ProvideErrorMetadata + std::error::Error + 'static,
     {
         asking::ask(send, &self.sent, self.idle).await
     }
@@ -139,11 +138,11 @@ impl S3BlobStore {
             .await
             .map_err(|_| unreadable("the store stayed silent"))?;
         answered.map(Some).or_else(|error| {
-            let status = error.raw_response().map(|answer| answer.status().as_u16());
-            match status {
-                Some(NOT_FOUND) => Err(Error::NotFound),
-                Some(RANGE_NOT_SATISFIABLE) => Ok(None),
-                _ => Err(unreadable(&DisplayErrorContext(&error).to_string())),
+            let refusal = Refusal::from(error);
+            match (refusal.code.as_deref(), refusal.status) {
+                (Some("NoSuchKey"), _) => Err(Error::NotFound),
+                (_, Some(RANGE_NOT_SATISFIABLE)) => Ok(None),
+                _ => Err(unreadable(&refusal.reason)),
             }
         })
     }
@@ -203,11 +202,12 @@ impl S3BlobStore {
     async fn remove<T, E, F>(&self, send: impl FnOnce(Progress) -> F) -> Result<()>
     where
         F: Future<Output = Sent<T, E>>,
-        E: std::error::Error + 'static,
+        E: ProvideErrorMetadata + std::error::Error + 'static,
     {
         match self.ask(send).await {
-            Err(refusal) if refusal.status != Some(NOT_FOUND) => Err(refusal.into()),
-            _ => Ok(()),
+            Ok(_) => Ok(()),
+            Err(refusal) if refusal.is_missing_object() => Ok(()),
+            Err(refusal) => Err(refusal.into()),
         }
     }
 }
@@ -232,7 +232,10 @@ impl RemoteBlobs for S3BlobStore {
     fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
             let (first, last) = (range.start, range.end.saturating_sub(1));
-            let Some(object) = self.get(name, Some(format!("bytes={first}-{last}"))).await? else {
+            let Some(object) = self
+                .get(name, Some(format!("bytes={first}-{last}")))
+                .await?
+            else {
                 return Ok(Box::pin(futures_util::stream::empty()) as BlobStream);
             };
             let given = object.content_range.as_deref().unwrap_or_default();

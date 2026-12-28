@@ -44,7 +44,9 @@ impl S3BlobStore {
                 let (Some(key), Some(id), Some(begun)) =
                     (upload.key(), upload.upload_id(), upload.initiated())
                 else {
-                    return Err(not_stored("an unfinished upload lacks its key, id or start"));
+                    return Err(not_stored(
+                        "an unfinished upload lacks its key, id or start",
+                    ));
                 };
                 if before.is_none_or(|before| *begun < before) {
                     aborted += u64::from(self.abort_parts(key, id).await.is_ok());

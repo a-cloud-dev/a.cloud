@@ -12,7 +12,7 @@ use aws_sdk_s3::config::interceptors::{
     BeforeTransmitInterceptorContextMut,
 };
 use aws_sdk_s3::config::{ConfigBag, Intercept, RuntimeComponents};
-use aws_sdk_s3::error::{BoxError, DisplayErrorContext, SdkError};
+use aws_sdk_s3::error::{BoxError, DisplayErrorContext, ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::{ByteStream, SdkBody};
 use bytes::Bytes;
 use http_body::{Body, Frame, SizeHint};
@@ -28,7 +28,27 @@ pub(crate) type Sent<T, E> = Result<T, SdkError<E>>;
 #[derive(Debug)]
 pub(crate) struct Refusal {
     pub status: Option<u16>,
+    pub code: Option<String>,
     pub reason: String,
+}
+
+impl Refusal {
+    pub(crate) fn is_missing_object(&self) -> bool {
+        matches!(self.code.as_deref(), Some("NoSuchKey" | "NoSuchUpload"))
+    }
+}
+
+impl<E> From<SdkError<E>> for Refusal
+where
+    E: ProvideErrorMetadata + std::error::Error + 'static,
+{
+    fn from(error: SdkError<E>) -> Self {
+        Self {
+            status: error.raw_response().map(|answer| answer.status().as_u16()),
+            code: error.code().map(str::to_owned),
+            reason: DisplayErrorContext(&error).to_string(),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -54,7 +74,7 @@ pub(crate) async fn ask<T, E, F>(
 ) -> Answer<T>
 where
     F: Future<Output = Sent<T, E>>,
-    E: std::error::Error + 'static,
+    E: ProvideErrorMetadata + std::error::Error + 'static,
 {
     let (moved, mut moving) = watch::channel(());
     let progress = Progress {
@@ -66,13 +86,11 @@ where
     tokio::pin!(answer);
     loop {
         tokio::select! {
-            answered = &mut answer => return answered.map_err(|error| Refusal {
-                status: error.raw_response().map(|response| response.status().as_u16()),
-                reason: DisplayErrorContext(&error).to_string(),
-            }),
+            answered = &mut answer => return answered.map_err(Refusal::from),
             still = timeout(idle, moving.changed()) => if still.is_err() {
                 return Err(Refusal {
                     status: None,
+                    code: None,
                     reason: "the store stayed silent".to_owned(),
                 });
             },
