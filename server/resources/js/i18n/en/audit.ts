@@ -43,6 +43,8 @@ export const enAudit = {
   'audit.field.device': 'Device',
   'audit.field.result': 'Result',
   'audit.field.more': 'More details',
+  'audit.field.with': 'Shared with',
+  'audit.publicLink': 'Public link',
   'audit.action.auth.login': 'Signed in',
   'audit.sentence.auth.login': '{actor} signed in',
   'audit.action.login.pending': 'Sign-in waiting for second step',

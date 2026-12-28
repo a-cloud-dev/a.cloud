@@ -43,6 +43,8 @@ export const deAudit = {
   'audit.field.device': 'Gerät',
   'audit.field.result': 'Ergebnis',
   'audit.field.more': 'Weitere Angaben',
+  'audit.field.with': 'Geteilt mit',
+  'audit.publicLink': 'Öffentlicher Link',
   'audit.action.auth.login': 'Angemeldet',
   'audit.sentence.auth.login': '{actor} hat sich angemeldet',
   'audit.action.login.pending': 'Anmeldung wartet auf zweiten Schritt',

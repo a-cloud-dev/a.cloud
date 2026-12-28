@@ -7,6 +7,7 @@ use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use crate::http::errors::{Noted, Refused};
 use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
+use crate::identity::shared::shared;
 use crate::identity::trail::{self, Matched};
 use crate::support::{Account, groups_of};
 
@@ -40,7 +41,11 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     let account: Option<Account> = request.user().await.ok().flatten();
     let basic_login = basic_credentials(&request).map(|(login, _)| login);
     let cloud = laravel::resolve::<Cloud>().await?;
-    let label = label_of(&cloud, &matched, &request).await;
+    let shared = shared(&cloud, &matched, &request).await;
+    let label = match shared.name {
+        Some(name) => name,
+        None => label_of(&cloud, &matched, &request).await,
+    };
     let response = next.run(request).await;
     let was_refused = response.extensions().get::<Refused>().is_some();
     let outcome = if was_refused || response.status().as_u16() >= 400 {
@@ -61,6 +66,7 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
         .map(|login| ("claimedLogin", login))
         .into_iter()
         .chain(noted.map(|noted| (noted.key, noted.value.as_str())))
+        .chain(shared.receiver.as_deref().map(|with| ("with", with)))
         .collect();
     record(
         &cloud,

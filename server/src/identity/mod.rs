@@ -3,6 +3,7 @@ pub mod challenge;
 pub mod confirm;
 pub mod guard;
 pub mod login;
+pub mod shared;
 pub mod steps;
 pub mod totp;
 pub mod trail;

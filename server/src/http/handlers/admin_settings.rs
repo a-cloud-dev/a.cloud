@@ -88,9 +88,10 @@ pub async fn update(
 pub async fn logo_store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    body: Body,
+    arrived: Request,
 ) -> Result<StatusCode> {
-    let bytes = to_bytes(body, LOGO_UPLOAD_LIMIT)
+    let client = by::client(&arrived);
+    let bytes = to_bytes(arrived.into_http().into_body(), LOGO_UPLOAD_LIMIT)
         .await
         .map_err(|_| Failure::invalid("logo", "too_large"))?;
     let png = tokio::task::spawn_blocking(move || acloud_render::logo(&bytes))
@@ -99,7 +100,11 @@ pub async fn logo_store(
         .map_err(|error| Error::invalid("logo", error.to_string()))?;
     cloud
         .instance
-        .set_logo(account.user.id, "image/png", &png)
+        .set_logo(
+            &by::person(&cloud, account.user.id, client),
+            "image/png",
+            &png,
+        )
         .await?;
 
     Ok(StatusCode::NO_CONTENT)
@@ -108,8 +113,10 @@ pub async fn logo_store(
 pub async fn logo_destroy(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
+    arrived: Request,
 ) -> Result<Redirect> {
-    cloud.instance.remove_logo(account.user.id).await?;
+    let by = by::person(&cloud, account.user.id, by::client(&arrived));
+    cloud.instance.remove_logo(&by).await?;
 
     Ok(Redirect::back())
 }
