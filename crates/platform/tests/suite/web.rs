@@ -19,6 +19,8 @@ pub const OWN: &str = "tracker.example.test";
 pub const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 pub const PRIVATE: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
 
+const MOST_HELD: Duration = Duration::from_secs(20);
+
 #[derive(Default)]
 pub struct Names(Mutex<HashMap<String, Vec<Vec<IpAddr>>>>);
 
@@ -195,12 +197,26 @@ async fn drip(mut stream: TlsStream<TcpStream>) {
     let _ = stream.shutdown().await;
 }
 
-async fn held(mut stream: TlsStream<TcpStream>) {
+async fn another_ended(dropped: &AtomicUsize) {
+    while dropped.load(Ordering::SeqCst) == 0 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+async fn held(mut stream: TlsStream<TcpStream>, dropped: &AtomicUsize) {
     let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2001\r\n\r\n";
     let _ = stream.write_all(head.as_bytes()).await;
     let _ = stream.write_all(&[b'x'; 2000]).await;
     let _ = stream.flush().await;
-    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut rest = [0u8; 1];
+    tokio::select! {
+        _ = stream.read(&mut rest) => {
+            dropped.fetch_add(1, Ordering::SeqCst);
+            return;
+        }
+        () = another_ended(dropped) => {}
+        () = tokio::time::sleep(MOST_HELD) => {}
+    }
     let _ = stream.write_all(b"x").await;
     let _ = stream.shutdown().await;
 }
@@ -228,7 +244,7 @@ async fn serve(
     match target.as_str() {
         "/stay" => return stay(stream, &dropped).await,
         "/drip" => return drip(stream).await,
-        "/held" => return held(stream).await,
+        "/held" => return held(stream, &dropped).await,
         _ => {}
     }
     let answer = match target.split_once('?') {
