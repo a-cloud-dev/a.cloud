@@ -59,6 +59,12 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
                 .map(|found| each(found, |name| name))
                 .map_err(errors!(directory))
         }
+        ["time-zones", asked @ ..] => {
+            let asked: Vec<_> = asked.iter().map(|one| (*one).to_owned()).collect();
+            directory::time_zones(&asked)
+                .map(|found| each(found, |zone| zone))
+                .map_err(errors!(directory))
+        }
         ["by-address", asked @ ..] => {
             let asked: Vec<_> = asked.iter().map(|one| (*one).to_owned()).collect();
             directory::by_address(&asked)

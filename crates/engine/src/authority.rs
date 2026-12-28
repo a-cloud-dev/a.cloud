@@ -18,6 +18,10 @@ impl CoreAuthority {
             rights: cloud.rights(),
         }
     }
+
+    pub(super) async fn end_lease(&self) {
+        self.rights.end_lease().await;
+    }
 }
 
 #[async_trait]

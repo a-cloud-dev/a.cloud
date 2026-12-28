@@ -132,8 +132,13 @@ export function SurfaceDialog({ asked, app, answer }: Props) {
   const t = useT()
   const locale = useLocale()
   const form = useRef<HTMLFormElement>(null)
+  const begin = () => {
+    const first = firstKeyOf(asked, shownKeys(asked, valueOf(asked, {}, locale)))
+    if (first !== undefined) return focusOn(form.current, first)
+    form.current?.querySelector<HTMLElement>(asked.danger ? 'button:not([type="submit"])' : 'button[type="submit"]')?.focus()
+  }
   return (
-    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} focusFirstField={() => focusOn(form.current, firstKeyOf(asked, shownKeys(asked, valueOf(asked, {}, locale))))} onClose={() => answer(null)}>
+    <Dialog title={asked.title} description={asked.description} note={t('plugin.from', { name: app })} focusFirstField={begin} onClose={() => answer(null)}>
       <AskedForm asked={asked} answer={answer} form={form} />
     </Dialog>
   )

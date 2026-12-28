@@ -17,6 +17,8 @@ mod delegation;
 #[cfg(test)]
 mod directory;
 #[cfg(test)]
+mod directory_zones;
+#[cfg(test)]
 mod dkim;
 #[cfg(test)]
 mod drive;

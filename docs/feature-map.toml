@@ -1207,6 +1207,17 @@ route = "/account"
 control = "Basic info"
 
 [[feature]]
+id = "account.first-time-zone"
+area = "account"
+title = "Until you choose a time zone, the one of your browser is kept with your first page, so that apps know what today is"
+status = "done"
+endpoints = ["PUT /account/time-zone"]
+tests = ["server/tests/account_profile.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
+[feature.ui]
+route = "/account"
+control = "Time zone"
+
+[[feature]]
 id = "account.notifications"
 area = "account"
 title = "Choose which apps may notify you; switched-off apps stay out of the bell, security notices always show"
@@ -4219,6 +4230,20 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}/{path}"
 control = "A control that needs another app is not shown while that app is missing"
+
+[[feature]]
+id = "platform.directory-time-zones"
+area = "platform"
+title = "Apps get the time zones of people by their ids, without a person only of those who own or were given something of the app"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/directory_zones.rs::time_zones_come_in_the_order_asked_and_are_empty_when_none_is_kept",
+  "crates/platform/tests/suite/directory_zones.rs::a_service_gets_only_the_zones_of_people_who_hold_something_of_its_plugin",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Reminders of an app come on the day it is for the person"
 
 [[feature]]
 id = "plugins.group-members"

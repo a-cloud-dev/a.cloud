@@ -88,3 +88,17 @@ test.each([
 
   expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual(['Document'])
 })
+
+test('the sign of the narrow side bar stands in the middle of its button', async () => {
+  await act(async () =>
+    root.render(
+      <>
+        <Contributor />
+        <SideCreate strip />
+      </>,
+    ),
+  )
+  const look = document.querySelector('button')?.className.split(' ') ?? []
+  expect(look).toContain('justify-center')
+  expect(look).not.toContain('justify-start')
+})

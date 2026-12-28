@@ -104,6 +104,7 @@ pub async fn install_component(
         manifest: serde_json::to_value(&manifest).map_err(|e| e.to_string())?,
         plugin: manifest.id,
         version: manifest.version,
+        is_in_development: false,
         digest: component.digest,
         authority: component.authority,
         imports,

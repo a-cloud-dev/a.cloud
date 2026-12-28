@@ -52,6 +52,7 @@ async fn the_compiled_binary_serves_the_whole_product_from_an_empty_database() {
     healthcheck_succeeds(&server);
     the_sweep_runs_inside_the_server(&server);
     terminates_cleanly(&mut server);
+    no_change_of_rights_waits_for_it(&server).await;
 }
 
 async fn login_flow_ends_in_a_webdav_put(server: &mut Running) {
@@ -176,6 +177,18 @@ fn terminates_cleanly(server: &mut Running) {
         assert!(Instant::now() < deadline, "the server ignored SIGTERM");
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+async fn no_change_of_rights_waits_for_it(stopped: &Running) {
+    let database = stopped
+        .environment
+        .iter()
+        .find_map(|(name, url)| (*name == "DATABASE_URL").then_some(url))
+        .expect("the database of the server");
+    let waited_for = acloud_core::testing::rights::nodes_waited_for(database)
+        .await
+        .expect("nodes");
+    assert_eq!(waited_for, 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]

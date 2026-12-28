@@ -172,6 +172,7 @@ fn account(route: &mut Router) {
     route.delete("/account/apps/{id}", app_tokens::destroy);
     route.put("/account/password", account_passwords::update);
     route.put("/account/profile", account_profile::update);
+    route.put("/account/time-zone", account_profile::keep_first_time_zone);
     route.post("/account/avatar", account_profile::avatar_store);
     route.delete("/account/avatar", account_profile::avatar_destroy);
     route.get("/avatars/{id}", account_profile::avatar_show);

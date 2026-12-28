@@ -3,6 +3,8 @@ use laravel::testing::prelude::*;
 use crate::component_http::surface::{Edition, bundle_of, code_of, installed, take};
 use crate::component_http::world::World;
 
+const IN_DEVELOPMENT: &str = "0.2.0-dev.1766786400000";
+
 async fn sent(world: &World, edition: &Edition, accepts: &str) -> (Option<String>, String) {
     let answer = world
         .app
@@ -35,4 +37,16 @@ async fn the_page_of_every_reachable_version_is_sent_as_the_browser_takes_it() {
             assert_eq!(sent(&world, edition, accepts).await, (coding, body));
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_edition_in_development_is_sent_plain_and_the_published_one_before_it_is_not() {
+    let (world, shelf, published) = installed().await;
+    let in_development = take(&world, &shelf, IN_DEVELOPMENT).await;
+
+    let (coding, body) = sent(&world, &in_development, "gzip, br").await;
+    assert_eq!(coding, None);
+    assert_eq!(body, code_of(IN_DEVELOPMENT));
+    let (coding, _) = sent(&world, &published, "gzip, br").await;
+    assert_eq!(coding.as_deref(), Some("br"));
 }

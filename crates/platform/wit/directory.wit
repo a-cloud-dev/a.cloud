@@ -22,6 +22,7 @@ interface directory {
     find: func(text: string, limit: u32) -> result<list<party>, error>;
     lookup: func(parties: list<party-ref>) -> result<list<party>, error>;
     accounts: func(people: list<string>) -> result<list<option<string>>, error>;
+    time-zones: func(people: list<string>) -> result<list<option<string>>, error>;
     by-address: func(addresses: list<string>) -> result<list<option<party>>, error>;
     members: func(group: string, after: option<string>, limit: u32) -> result<list<party>, error>;
 }
