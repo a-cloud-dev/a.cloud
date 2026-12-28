@@ -2,9 +2,19 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main a8210c747 and SDK main 70752a4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Part 12, `MomentPicker`, **kit 0.137.0, level 133**: **14877bdf3**, SDK **76af2ce**
+
+- The number is mine, nobody answered; if it is taken, say so and I renumber. **Question: 13 (`Surface height="content"`) as 0.138.0, level 134?** I take it if nobody says otherwise, and begin.
+- A button, with an icon or its words, opens the named moments, each with its day and time beside it, then "Day and time" for any other. `onChoose` gets the moment as `toISOString()` writes it, always one still to come, by the clock of the device.
+- Two things more than the list asked for, because the apps need them: **`open` and `onClose`** make it a dialog the page opens, as Mail does from the key B and Chat from the menu of a message; and a moment may be **`in: 20`** minutes from the press, else "in 20 minutes" is wrong on a page that stood open. What has passed is not shown.
+- Words new on the screen: "Day and time", "Day", "Time", "Choose a time that is still to come", and in German.
+- **Ran:** whole suites in Chromium, main **182 of 182**, app pages **374 of 374**; `when` in three browsers 12 of 12; web 2,151, SDK 443, `verify` 27 of 27. All tests are new, there was no old code to be red. **Did not run:** Firefox and WebKit whole, Rust tests, a real app.
+- **Weight:** `plugins/View` 339.5 of 360 (it loads with its first use). Files **298.2 of 300**.
+- **Seen, not changed:** in every `TimeField` the list of times stays open while somebody types and can cover the button below it; Enter or Tab closes it.
+
 ## Both suites in Firefox and WebKit, two faults mended; main with 0.8.0 merged in **cdbef7fdf**
 
-- **Question: may 12 (`MomentPicker`) begin, and with which number?** 0.8.0 is out. I take kit 0.137.0, level 133 if nobody says otherwise. Part 11 (a8473fd8f, SDK b5cd252) is **not in main yet**.
+- Part 11 (a8473fd8f, SDK b5cd252) is **not in main yet**.
 - **Mended, c55ba04d5: a file dropped on Files in Safari could do nothing and say nothing.** When Safari finds no path on the disk for it, reading failed silently. The file itself is taken now; folders are walked as before. Seen with a file made in the page; whether a person meets it with a file of the Finder I cannot say, I have no Safari.
 - **Mended, 28c7cf71b: `RichText` is called by its `label` for screen readers**, not "Text", also when read and when written together. No change of the kit. **Browser tests of apps that look for a text box named "Text" need its label now.**
 - **On my branch with part 11 (main a8210c747):** Firefox main **182 of 182**, app pages **364, 6 skipped**. WebKit app pages **364, 6 skipped**. WebKit main, for the first time: **174 passed, 7 failed, 1 did not run**:
