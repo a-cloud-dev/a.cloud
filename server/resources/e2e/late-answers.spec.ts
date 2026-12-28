@@ -50,7 +50,7 @@ test.describe('freshly signed in', () => {
     await signIn(page, person.login, person.password)
     await page.goto('/account/apps')
     for (const name of ['Phone', 'Tablet']) {
-      await page.getByLabel('Device').fill(name)
+      await page.getByLabel('Name of the app or device').fill(name)
       await page.getByRole('button', { name: 'Create' }).click()
       await expect(page.getByRole('button', { name: `Revoke ${name}` })).toBeVisible()
     }

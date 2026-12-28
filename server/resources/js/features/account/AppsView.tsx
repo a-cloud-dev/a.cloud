@@ -15,9 +15,12 @@ import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/dom/snackbar'
 import { closes } from '@/ui/closes'
 import { AccountPage } from './AccountPage'
+import { PhoneCard } from './PhoneCard'
 import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
 
-export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; apps: AppPasswordTarget[]; chosen: string | null }) {
+type Props = { tokens: AppTokenView[]; apps: AppPasswordTarget[]; chosen: string | null; address: string }
+
+export function AppsView({ tokens, apps, chosen, address }: Props) {
   const t = useT()
   const format = useFormat()
   const [revoking, setRevoking] = useState<AppTokenView | null>(null)
@@ -37,6 +40,7 @@ export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; app
   const typed = () => (error ? reset() : undefined)
   return (
     <AccountPage title={t('account.apps.title')} lead={t('account.apps.lead')}>
+      <PhoneCard address={address} />
       <Card title={t('account.apps.new')} description={t('account.apps.newBody')}>
         <form
           onSubmit={(event) => {
@@ -57,7 +61,7 @@ export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; app
               <p className="mt-1 text-xs text-muted-foreground">{t(app ? 'account.apps.forAppHint' : 'account.apps.forSyncHint')}</p>
             </div>
           ) : null}
-          <FieldRow action={<Button type="submit" variant="filled" disabled={busy || name.trim() === ''}>
+          <FieldRow action={<Button type="submit" variant="outlined" disabled={busy || name.trim() === ''}>
             {t('account.apps.create')}
           </Button>}>
 <TextField label={t('account.apps.name')} value={name} onChange={(event) => { setName(event.target.value); typed() }} error={error} helper={t('account.apps.nameHint')} />

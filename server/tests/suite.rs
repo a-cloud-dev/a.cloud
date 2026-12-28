@@ -1,4 +1,5 @@
 mod about;
+mod account_devices;
 mod account_export;
 mod account_profile;
 mod accounts;

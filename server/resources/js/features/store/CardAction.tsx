@@ -1,14 +1,15 @@
 import type { StoreCardView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useT, type Translator } from '@/i18n'
 import { Button } from '@/ui/Button'
 
 export function appHref(id: string): string {
   return `/store/apps/${encodeURIComponent(id)}`
 }
 
-export function problemOf(card: StoreCardView) {
-  if (card.cannotStart) return 'store.cannotStart'
-  return card.needsUpdate ? 'store.needsUpdate' : null
+export function problemOf(card: StoreCardView, t: Translator): string | null {
+  if (card.cannotStart) return t('store.cannotStart')
+  if (card.needsCloud !== null && (card.state === 'available' || card.needsUpdate)) return t('store.needsCloud', { version: card.needsCloud })
+  return card.needsUpdate ? t('store.needsUpdate') : null
 }
 
 export function CardAction({ card, primary = false }: { card: StoreCardView; primary?: boolean }) {
@@ -20,6 +21,7 @@ export function CardAction({ card, primary = false }: { card: StoreCardView; pri
       </Button>
     ) : null
   }
+  if (card.needsCloud !== null) return null
   const label = t(card.state === 'installed' ? 'store.tryAgain' : card.state === 'update' ? 'store.update' : 'store.install')
   return (
     <Button variant={primary ? 'filled' : 'outlined'} href={`${appHref(card.id)}?install=true`} aria-label={`${label}: ${card.name}`}>

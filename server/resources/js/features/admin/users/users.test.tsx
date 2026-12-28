@@ -23,6 +23,14 @@ test('the users table opens a person and offers the row actions', () => {
   for (const text of ['Ann Weber', 'ann@example.org', 'Member', 'Active', 'Actions for Ann Weber']) expect(html).toContain(text)
 })
 
+test('the user name stands once, with or without an address', () => {
+  const times = (html: string) => html.split('>ann<').length - 1
+  expect(times(renderToStaticMarkup(<UsersTable users={[ANN]} onAct={() => undefined} />))).toBe(1)
+  const bare = renderToStaticMarkup(<UsersTable users={[{ ...ANN, email: null }]} onAct={() => undefined} />)
+  expect(bare).toContain('<p class="truncate text-sm text-muted-foreground md:hidden">ann</p>')
+  expect(times(bare)).toBe(2)
+})
+
 test('only an unconfirmed address is marked and offers to confirm it', () => {
   const confirmed = renderToStaticMarkup(<UsersTable users={[ANN]} onAct={() => undefined} />)
   expect(confirmed).not.toContain('Confirm address')
