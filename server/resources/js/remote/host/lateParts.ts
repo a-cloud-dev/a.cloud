@@ -4,6 +4,7 @@ import { lateFile } from './lateFile.ts'
 type Names = ReadonlySet<string>
 const named = (...types: TreeNode['type'][]): Names => new Set(types)
 
+const comments = lateFile(() => import('./comment.tsx'))
 const open = lateFile(() => import('./openParts.ts'))
 const pickers = lateFile(() => import('./pickers.tsx'))
 const popups = lateFile(() => import('./cellPopups.ts'))
@@ -11,6 +12,7 @@ const rare = lateFile(() => import('./rareParts.ts'))
 const tables = lateFile(() => import('./tables.tsx'))
 
 const FILES = [
+  { file: comments, names: named('Comment') },
   { file: open, names: named('FileBar', 'Surface') },
   { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MultiSelectField', 'TimeField') },
   { file: rare, names: named('Banner', 'Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'KeyHelp', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
@@ -19,6 +21,8 @@ const FILES = [
 
 export const FileBarPart = open.part((parts) => parts.FileBarPart)
 export const RemoteSurface = open.part((parts) => parts.RemoteSurface)
+
+export const RemoteComment = comments.part((parts) => parts.RemoteComment)
 
 export const RemotePicker = pickers.part((parts) => parts.RemotePicker)
 
@@ -41,7 +45,7 @@ export const RemoteTable = tables.part((parts) => parts.RemoteTable)
 
 export async function prepareLateParts(): Promise<void> {
   await open.prepare()
-  await Promise.all([rare.prepare(), pickers.prepare(), popups.prepare(), tables.prepare()])
+  await Promise.all([comments.prepare(), rare.prepare(), pickers.prepare(), popups.prepare(), tables.prepare()])
 }
 
 export function lateFor(types: readonly string[]): Promise<unknown> | undefined {
