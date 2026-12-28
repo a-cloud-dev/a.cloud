@@ -34,10 +34,14 @@ export function isInFront(frame: Element): boolean {
   return [...document.querySelectorAll('[role="dialog"]:not([data-slot="dock-window"])')].every((dialog) => dialog.contains(frame))
 }
 
-function takeFocus(frame: HTMLIFrameElement): boolean {
+function takeFocus(frame: HTMLIFrameElement, automatic = false): boolean {
   const active = document.activeElement
   if (!isInFront(frame)) return false
   if (isTyped(active) && (moved > acted || !frame.closest(SCOPE)?.contains(active))) return false
+  if (automatic && frame.contentWindow) {
+    frame.contentWindow.focus()
+    return document.activeElement === frame
+  }
   giveFocus(frame)
   return true
 }
@@ -52,7 +56,7 @@ const isTakenElsewhere = (frame: Element): boolean =>
   (isTyped(document.activeElement) && typed > acted) || [...document.querySelectorAll(LAYERS)].some((layer) => !layer.contains(frame))
 
 export function offerFocus(frame: HTMLIFrameElement, focused: () => void, tries = TRIES): void {
-  if (!isTakenElsewhere(frame) && takeFocus(frame)) focused()
+  if (!isTakenElsewhere(frame) && takeFocus(frame, true)) focused()
   else if (tries > 0) later(() => offerFocus(frame, focused, tries - 1), SETTLING_MS)
 }
 
