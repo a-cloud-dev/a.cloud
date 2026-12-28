@@ -1,6 +1,6 @@
 use semver::Version;
 
-pub const OFFERS: &str = "0.8.0";
+pub const OFFERS: &str = "0.8.2";
 
 pub fn is_beyond(needed: &str) -> bool {
     match (Version::parse(needed), Version::parse(OFFERS)) {
