@@ -34,6 +34,7 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
         style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }}
         {...focus}
+        onEscapeKeyDown={(event) => (event.target instanceof Element && event.target.closest('[data-slot=name-field]') ? event.preventDefault() : undefined)}
         onOpenAutoFocus={(event) => {
           focus.onOpenAutoFocus(event)
           if (focusFirstField === true) return

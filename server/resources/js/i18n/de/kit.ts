@@ -1,0 +1,11 @@
+import type { enKit } from '../en/kit'
+
+export const deKit: Record<keyof typeof enKit, string> = {
+  'folders.path': 'Ordnerpfad',
+  'folders.list': 'Ordner',
+  'folders.new': 'Neuer Ordner',
+  'folders.name': 'Name des Ordners',
+  'folders.untitled': 'Unbenannter Ordner',
+  'folders.none': 'Hier gibt es keine Ordner',
+  'folders.open': '{name} öffnen',
+}
