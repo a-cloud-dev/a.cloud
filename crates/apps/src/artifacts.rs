@@ -9,8 +9,10 @@ use acloud_base::Result;
 use acloud_base::secret::unix_now;
 use acloud_files::blobs::hold;
 
+use super::DEFAULT_COMPONENT_SCOPE;
 use super::claims::add_claims;
 use super::error::ComponentError;
+use super::generations::lock_scope;
 use super::model::is_registry_key;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
@@ -95,6 +97,7 @@ pub async fn stage(
 ) -> std::result::Result<Returned, ComponentError> {
     let c = tx.conn().await?;
     let by = by.administering(c).await?;
+    lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
     stage_on(c, staging, by)
         .await?
         .ok_or(ComponentError::AdmissionRefused)

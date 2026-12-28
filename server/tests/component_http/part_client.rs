@@ -179,6 +179,16 @@ impl Site {
         client.expect("the port opens")
     }
 
+    pub async fn shuts_within(&self, host: &str, patience: Duration) -> bool {
+        tokio::time::timeout(patience, async {
+            while !self.is_shut(host).await {
+                tokio::time::sleep(LOOK).await;
+            }
+        })
+        .await
+        .is_ok()
+    }
+
     pub async fn is_shut(&self, host: &str) -> bool {
         TcpStream::connect((host, self.port)).await.is_err()
     }

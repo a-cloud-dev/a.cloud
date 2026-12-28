@@ -18,7 +18,8 @@ async fn are_gone(site: &Site, clients: &mut [Client; 2]) {
         other.is_closed_within(WITHDRAWN)
     );
     assert!(one && other, "{one} {other}");
-    assert!(site.is_shut(FIRST).await && site.is_shut(SECOND).await);
+    assert!(site.shuts_within(FIRST, WITHDRAWN).await);
+    assert!(site.shuts_within(SECOND, WITHDRAWN).await);
 }
 
 #[tokio::test(flavor = "multi_thread")]
