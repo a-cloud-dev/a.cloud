@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { createStore, useStore } from '@/store'
 import { later } from './timers'
 
-export type Hotkey = { id: string; keys: string; label: string; group: string; run: (() => void) | null; global?: boolean }
+export type Hotkey = { id: string; keys: string; label: string; group: string; run: (() => void) | null; global?: boolean; core?: boolean }
 
 const HOLDS_LETTERS = '[data-typing-area], [role="combobox"], [role="listbox"], [role="menu"]'
 
@@ -51,6 +51,21 @@ export function globalKeys(): string[] {
 
 export function runGlobalKey(key: string): void {
   registry.get().find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run?.()
+}
+
+export function coreKeys(): string[] {
+  const parts = registry.get().flatMap(({ keys, core }) => (core && !keys.includes('mod+') ? keys.split(' ') : []))
+  return [...new Set(parts)]
+}
+
+let begun = { key: '', at: 0 }
+
+export function runCoreKey(key: string): void {
+  const isSecond = performance.now() - begun.at <= SEQUENCE_MS
+  const wanted = [`${begun.key} ${key}`, key].slice(isSecond ? 0 : 1)
+  begun = { key, at: performance.now() }
+  const found = wanted.flatMap((keys) => registry.get().filter((hotkey) => hotkey.core && hotkey.keys === keys))
+  found[0]?.run?.()
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'shiftKey'>>

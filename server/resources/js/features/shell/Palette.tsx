@@ -5,6 +5,7 @@ import { useLauncher } from '@/apps/launcher'
 import { call } from '@/http/client'
 import { withQuery } from '@/http/url'
 import { useT } from '@/i18n'
+import { useStore } from '@/store'
 import { CommandPalette, type PaletteGroup, type PaletteItem } from '@/ui/CommandPalette'
 import { shownKeys } from '@/ui/fileBar/entries'
 import { createFileState, useFileValues, type OpenFile } from '@/ui/fileBar/state'
@@ -15,6 +16,7 @@ import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { Incomplete, KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openOverlay, useOverlay } from './overlayState'
+import { sought } from '@/ui/typedAhead'
 import { useRecent } from '@/ui/recentItems'
 import { HistoryIcon, SearchIcon, SparklesIcon, TextSearchIcon } from 'lucide-react'
 
@@ -50,7 +52,7 @@ export function Palette() {
   const t = useT()
   const { props } = usePage()
   const open = useOverlay() === 'palette'
-  const [query, setQuery] = useState('')
+  const query = useStore(sought)
   const recent = useRecent()
   const launcher = useLauncher()
   const assistantOpen = useAssistantOpen()
@@ -99,7 +101,7 @@ export function Palette() {
       onOpenChange={(next) => {
         openOverlay(next ? 'palette' : null)
         if (next) return
-        setQuery('')
+        sought.set('')
         setLongFor(null)
         file?.focus()
       }}
@@ -107,7 +109,7 @@ export function Palette() {
       placeholder={inFile.placeholder ?? t('shell.palette.placeholder')}
       empty={t('shell.palette.empty')}
       query={query}
-      onQueryChange={setQuery}
+      onQueryChange={sought.set}
       groups={groups}
       footer={<Incomplete answer={found} state={state} longer={{ onClick: () => setLongFor(text) }} />}
     />

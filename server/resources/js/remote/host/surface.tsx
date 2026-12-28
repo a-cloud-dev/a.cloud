@@ -10,7 +10,8 @@ import { beforeUnload } from '@/ui/dom/beforeUnload'
 import { whenStayed } from '@/ui/dom/stayed'
 import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
-import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
+import { coreKeys, globalKeys, runCoreKey, runGlobalKey } from '@/ui/hotkeys'
+import { typeAhead } from '@/ui/typedAhead'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -64,6 +65,8 @@ function handlers({ session, id, fail, started, rooms, reach, ask, writing, answ
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
     shortcut: (key) => session.byFrame(() => runGlobalKey(key)),
+    coreKey: (key) => session.byFrame(() => runCoreKey(key)),
+    typed: typeAhead,
     writing: writing.wrote,
     left: writing.left,
     stood: (places) => stands(session, current(session, id)?.name, places),
@@ -108,7 +111,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
       host.current = opened
       const deliver = (type: string, data: Json, isPressed: boolean) => {
         if (isPressed) asking.allow()

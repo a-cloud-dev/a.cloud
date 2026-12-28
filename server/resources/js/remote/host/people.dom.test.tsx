@@ -88,6 +88,17 @@ describe('a field for people', () => {
     expect(view.changes().at(-1)).toEqual([{ id: 'info@a.de', title: 'info@a.de', typed: true }])
   })
 
+  test('an address of a server at home counts as whole for tab, and enter takes the suggestion', async () => {
+    const longer = { id: 'c-9', title: 'Lea', description: 'lea@cloud.example' }
+    const view = await field({ found: { query: 'lea@cloud', people: [longer] } })
+    await view.write('lea@cloud')
+    await view.key('Tab')
+    expect(view.changes().at(-1)).toEqual([{ id: 'lea@cloud', title: 'lea@cloud', typed: true }])
+    await view.write('lea@cloud')
+    await view.key('Enter')
+    expect(view.changes().at(-1)).toContainEqual(longer)
+  })
+
   test('the arrows reach the longer address, and enter takes it then', async () => {
     const longer = { id: 'c-9', title: 'Info', description: 'info@a.dev' }
     const view = await field({ found: { query: 'info@a.de', people: [longer] } })

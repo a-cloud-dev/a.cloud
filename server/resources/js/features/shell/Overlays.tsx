@@ -14,17 +14,23 @@ import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
 import { type OpenApp, reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
+import { LettersKept } from '@/ui/LettersKept'
 import { useRecordRecent } from '@/ui/recentItems'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { readyView } from '@/ui/readyView'
 import { whenIdle } from '@/ui/timers'
 
-const palette = readyView(() => import('./Palette').then((m) => m.Palette))
+const palette = readyView(() => import('./Palette').then((m) => m.Palette), <PaletteComing />)
 const HotkeyHelp = lazy(() => import('@/ui/HotkeyHelp').then((m) => ({ default: m.HotkeyHelp })))
 
 const POLL_MS = 60_000
 const READY_MS = 3000
 const GO_KEYS: Record<string, string> = { home: 'g h', files: 'g f' }
+
+function PaletteComing() {
+  const t = useT()
+  return <LettersKept label={t('shell.palette.title')} onClose={() => openOverlay(null)} />
+}
 
 function Polling() {
   usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
@@ -50,12 +56,12 @@ export function Overlays() {
       .filter((app) => accessStateFor(props.access, app.id).allowed)
       .flatMap((app) => {
       const keys = GO_KEYS[app.id]
-      return keys ? [{ id: `go.${app.id}`, keys, label: t('shell.hotkeys.go', { app: t(app.label) }), group: navigation, run: () => router.visit(app.home) }] : []
+      return keys ? [{ id: `go.${app.id}`, keys, label: t('shell.hotkeys.go', { app: t(app.label) }), group: navigation, core: true, run: () => router.visit(app.home) }] : []
     })
     return [
-      { id: 'palette', keys: 'mod+k', label: t('shell.hotkeys.palette'), group: general, global: true, run: openSearch },
-      ...(props.aiEnabled === true ? [{ id: 'ai', keys: 'g a', label: t('shell.hotkeys.ai'), group: general, run: () => setAssistantOpen(!assistantOpen) }] : []),
-      { id: 'help', keys: '?', label: t('shell.hotkeys.help'), group: general, run: () => openOverlay('help') },
+      { id: 'palette', keys: 'mod+k', label: t('shell.hotkeys.palette'), group: general, global: true, core: true, run: openSearch },
+      ...(props.aiEnabled === true ? [{ id: 'ai', keys: 'g a', label: t('shell.hotkeys.ai'), group: general, core: true, run: () => setAssistantOpen(!assistantOpen) }] : []),
+      { id: 'help', keys: '?', label: t('shell.hotkeys.help'), group: general, core: true, run: () => openOverlay('help') },
       ...jumps,
     ]
   })()

@@ -1,6 +1,7 @@
 ;(() => {
   const { entry, assets } = document.currentScript.dataset
   const LATE_FOCUS_MS = 1000
+  const HOLDS_LETTERS_MS = 1000
   const TOLD_AGAIN_MS = 1000
   const TELLS_STANDING_MS = 100
   const SETTLES_MS = 1500
@@ -12,6 +13,8 @@
   const PRESSED = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].map((type) => `input[type="${type}"]`)
   const CONTROL = ['a[href]', 'button', 'select', 'summary', ...PRESSED].join()
   const FIELD = 'input, textarea, [contenteditable]'
+  const SEARCH_KEY = 'k'
+  const HOLDS_LETTERS = `${['input', 'textarea', 'select'].map((name) => `${name}:not(${PRESSED.join()})`).join()}, [role="textbox"], [data-typing-area], [data-typing-area] *, [role="combobox"], [role="combobox"] *, [role="listbox"], [role="listbox"] *, [role="menu"], [role="menu"] *`
   const apply = Reflect.apply
   const getter = (type, name) => (type ? Object.getOwnPropertyDescriptor(type.prototype, name)?.get : undefined)
   const dataOf = getter(MessageEvent, 'data')
@@ -49,6 +52,25 @@
     WRITTEN.forEach((name) => addEventListener(name, wrote, true))
     addEventListener('keydown', pressed, true)
     addEventListener('focusout', left, true)
+  }
+
+  const holdLetters = (tellShell) => {
+    const over = new AbortController()
+    const { signal } = over
+    const pressed = (event) => {
+      if (event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.key.length === 1) tellShell({ t: 'typed', letter: event.key })
+    }
+    addEventListener('keydown', pressed, { capture: true, signal })
+    addEventListener('blur', () => over.abort(), { signal })
+    setTimeout(() => over.abort(), HOLDS_LETTERS_MS)
+  }
+
+  const isWriting = (event) => {
+    const [target] = event.composedPath()
+    return event.isComposing || (target instanceof HTMLElement && (target.isContentEditable || target.matches(HOLDS_LETTERS)))
   }
 
   const keepStanding = (stood, tellShell) => {
@@ -215,11 +237,14 @@
 
     paint(init.theme)
     addEventListener('keydown', (event) => {
-      if (event.defaultPrevented || event.repeat || !(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (event.defaultPrevented || event.repeat) return
+      if (init.coreKeys.includes(event.key) && !event.metaKey && !event.ctrlKey && !isWriting(event)) return tellShell({ t: 'coreKey', key: event.key })
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
       const key = event.key.toLowerCase()
       if (!init.shortcuts.includes(key)) return
       event.preventDefault()
       tellShell({ t: 'shortcut', key, meta: event.metaKey, ctrl: event.ctrlKey })
+      if (key === SEARCH_KEY) holdLetters(tellShell)
     })
 
     const surface = Object.freeze({

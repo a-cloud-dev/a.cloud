@@ -10,6 +10,8 @@ function opened() {
     send: vi.fn<SurfaceHandlers['send']>(),
     ask: vi.fn<SurfaceHandlers['ask']>(async () => 'edit'),
     shortcut: vi.fn<SurfaceHandlers['shortcut']>(),
+    coreKey: vi.fn<SurfaceHandlers['coreKey']>(),
+    typed: vi.fn<SurfaceHandlers['typed']>(),
     read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
     fontList: vi.fn<SurfaceHandlers['fontList']>(async () => []),

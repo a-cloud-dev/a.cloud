@@ -1760,6 +1760,21 @@ route = "/apps/{plugin}"
 control = "Long press on a row on a phone"
 
 [[feature]]
+id = "plugins.keys-inside"
+area = "plugins"
+title = "The keys of a.cloud work from inside a drawing of an app too, and letters typed right after Ctrl+K reach the search"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-keys.spec.ts::letters right after Ctrl+K reach the search and not the text of a surface, however late the search comes",
+  "server/resources/e2e-plugins/surface-keys.spec.ts::the question mark in a surface shows the keys, and gives the keyboard back",
+  "server/resources/e2e-plugins/surface-keys.spec.ts::while writing in a surface the keys of the page are letters",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "?, Ctrl+K and G then F inside a surface"
+
+[[feature]]
 id = "plugins.outside-content"
 area = "plugins"
 title = "Content from outside that is over a limit never stops a page of an app: texts are cut, links left out, long lists show their first ones"

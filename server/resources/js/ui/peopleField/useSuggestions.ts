@@ -22,6 +22,7 @@ export function useSuggestions(text: string, found: Found | undefined, chosen: r
     shown,
     active,
     matching,
+    isWalked: state.walked !== null,
     highlighted: shown[active],
     reset: () => set({ open: true, walked: null }),
     close: () => set({ open: false, walked: null }),

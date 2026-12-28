@@ -13,6 +13,8 @@ export type SurfaceHandlers = {
   send: (type: string, data: Json) => void
   ask: (asked: MenuAsked | EmojiAsked | DialogAsked) => Promise<unknown>
   shortcut: (key: string) => void
+  coreKey: (key: string) => void
+  typed: (letter: string) => void
   read: (name: string) => Promise<ArrayBuffer>
   upload: (name: string, blob: Blob) => Promise<string>
   fontList: () => Promise<FontEntry[]>
@@ -86,6 +88,10 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return answer(message.id, () => handlers.ask(message))
       case 'shortcut':
         return handlers.shortcut(message.key)
+      case 'coreKey':
+        return handlers.coreKey(message.key)
+      case 'typed':
+        return handlers.typed(message.letter)
       case 'read':
         return answer(message.id, () => handlers.read(message.name))
       case 'fontList':

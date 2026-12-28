@@ -1,4 +1,4 @@
-import type { ReactNode, ReactElement } from 'react'
+import { useRef, type ReactNode, type ReactElement } from 'react'
 import { IconButton } from './Button'
 import { glyph, type LucideIcon } from './Icon'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './shadcn/command'
@@ -25,13 +25,20 @@ type Props = {
 
 export function CommandPalette({ open, onOpenChange, title, placeholder, empty, query, onQueryChange, groups, busy, footer, closeOnPick = true }: Props) {
   const focus = useReturnFocus()
+  const input = useRef<HTMLInputElement>(null)
+  const begin = (event: Event) => {
+    focus.onOpenAutoFocus(event)
+    event.preventDefault()
+    input.current?.focus()
+    input.current?.setSelectionRange(query.length, query.length)
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined} {...focus}>
+      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined} {...focus} onOpenAutoFocus={begin}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{placeholder}</DialogDescription>
         <Command label={title} shouldFilter={false} loop>
-          <CommandInput value={query} onValueChange={onQueryChange} placeholder={placeholder} aria-busy={busy} />
+          <CommandInput ref={input} value={query} onValueChange={onQueryChange} placeholder={placeholder} aria-busy={busy} />
           <CommandList>
             {busy ? null : <CommandEmpty>{empty}</CommandEmpty>}
             {groups.map((group) => (

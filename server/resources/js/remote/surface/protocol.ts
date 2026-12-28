@@ -3,7 +3,7 @@ import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 
-export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[]; stood?: Stood }
+export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[]; coreKeys: string[]; stood?: Stood }
 
 const json: v.GenericSchema<Json> = v.lazy(() => v.union([v.null(), v.boolean(), v.number(), v.string(), v.array(json), v.record(v.string(), json)]))
 const bounded = v.pipe(json, v.check((value) => JSON.stringify(value).length <= DATA_CHARS, 'too much data'))
@@ -79,6 +79,8 @@ const message = v.variant('t', [
   v.strictObject({ t: v.literal('error'), message: v.pipe(v.string(), v.maxLength(2000)) }),
   v.strictObject({ t: v.literal('send'), type: name, data: bounded }),
   v.strictObject({ t: v.literal('shortcut'), key: name, meta: v.boolean(), ctrl: v.boolean() }),
+  v.strictObject({ t: v.literal('coreKey'), key: v.pipe(v.string(), v.length(1)) }),
+  v.strictObject({ t: v.literal('typed'), letter: v.pipe(v.string(), v.length(1)) }),
   v.strictObject({ t: v.literal('read'), id, name }),
   v.strictObject({ t: v.literal('fontList'), id }),
   v.strictObject({ t: v.literal('font'), id, family: name, weight: fontWeight, style: v.picklist(['normal', 'italic']), text: v.nullable(v.pipe(v.string(), v.maxLength(10_000))) }),

@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useT } from '@/i18n'
+import { mayBeAddress } from '../firstOffered'
 import { vertical } from '../keys'
 import { useDebouncedCallback } from '../hooks/debounce'
 import { added, allEntries, exactEntry, splitEntries, typedEntry, type PersonEntry } from './entries'
@@ -104,7 +105,7 @@ function inputKeys(event: KeyboardEvent<HTMLInputElement>, keys: Keys) {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commit()
   else if ((event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) && text.trim() !== '') {
     event.preventDefault()
-    commit(suggestions.highlighted)
+    commit(event.key === 'Tab' && !suggestions.isWalked && mayBeAddress(text) ? undefined : suggestions.highlighted)
   } else if (event.key === 'Backspace' && text === '' && chosen > 0) {
     event.preventDefault()
     remove(chosen - 1)
