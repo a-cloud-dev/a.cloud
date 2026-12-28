@@ -15,6 +15,7 @@ import { scrolledInFrame } from '@/ui/useScrollAway'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
+import { watchFootRoom } from '@/ui/footRoom'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
@@ -118,7 +119,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
         if (isPressed) asking.allow()
         opened.message(type, data)
       }
-      release.current.push(session.surface(id, deliver, reach.focus), watchSurfaceTheme(opened.theme), whenStayed(opened.stayed), opened.close)
+      release.current.push(session.surface(id, deliver, reach.focus), watchSurfaceTheme(opened.theme), ...(props.height === 'fill' ? [watchFootRoom(element, opened.foot)] : []), whenStayed(opened.stayed), opened.close)
     })
   }
 

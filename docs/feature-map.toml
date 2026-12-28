@@ -2024,6 +2024,7 @@ title = "Attached files are tiles or rows, a picture opens large, and each has i
 status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
+  "server/resources/e2e-plugins/attached.spec.ts::a picture named elsewhere on the page opens in the same viewer, again after it was closed, on ${address}",
   "server/resources/e2e-plugins/attached.spec.ts::attached files are tiles or rows with picture or kind, name and size, on ${width} pixels",
   "server/resources/e2e-plugins/attached.spec.ts::a picture opens large, the arrows lead to the next one, and escape comes back to the file",
   "server/resources/e2e-plugins/attached.spec.ts::a picture the page does not have yet appears in the open window once the app has fetched it",
@@ -2094,6 +2095,47 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Contents"
+
+[[feature]]
+id = "plugins.fold-section"
+area = "plugins"
+title = "A section of an app opens and closes with its title row and says in short what it holds"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::the whole title row of a section opens and closes it, with the keyboard too, and its buttons stay buttons",
+  "server/resources/e2e-plugins/sprints.spec.ts::a folded section is 44 pixels for a finger, and what it says in short is cut",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Section"
+
+[[feature]]
+id = "plugins.surface-foot"
+area = "plugins"
+title = "A surface is as low as one line, and its last row can be scrolled above the round button"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::a surface may be as low as one line",
+  "server/resources/e2e-plugins/sprints.spec.ts::the last row of a list in a frame can be scrolled above the round button, and the surface is told nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.one-counter"
+area = "plugins"
+title = "On a phone the number of unread stands once beside the arrow back"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::with 7 at the arrow back an app with ${counted} has one counter, which covers neither the arrow nor the sign",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Back"
 
 [[feature]]
 id = "plugins.comments"

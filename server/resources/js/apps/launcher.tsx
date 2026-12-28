@@ -16,7 +16,7 @@ function withCount(entries: LauncherApp[], count: number | undefined, spoken: (a
   const [first, ...rest] = entries
   if (!first || !count) return entries
   const badged = (icon: ReactElement) => <Badged count={count}>{icon}</Badged>
-  return [{ ...first, spoken: spoken(first.label, count), icon: badged(<>{first.icon}</>), mark: (size) => badged(first.mark(size)) }, ...rest]
+  return [{ ...first, spoken: spoken(first.label, count), uncounted: first.icon, icon: badged(<>{first.icon}</>), mark: (size) => badged(first.mark(size)) }, ...rest]
 }
 
 export function useLauncher() {
