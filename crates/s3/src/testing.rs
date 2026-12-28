@@ -5,6 +5,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 
@@ -176,11 +177,8 @@ impl Bucket {
         if head.uri.path() == SIGN_IN {
             return "please sign in".into_response();
         }
-        if !is_signed(&head, &body) {
-            return StatusCode::FORBIDDEN.into_response();
-        }
-        if has_checksum(&head) {
-            return StatusCode::NOT_IMPLEMENTED.into_response();
+        if let Some(status) = refused(&head, &body) {
+            return status.into_response();
         }
         let query: BTreeMap<String, String> =
             url::form_urlencoded::parse(head.uri.query().unwrap_or_default().as_bytes())
@@ -326,6 +324,13 @@ pub async fn serve(router: Router) -> std::io::Result<String> {
     let address = listener.local_addr()?;
     tokio::spawn(async move { axum::serve(listener, router).await });
     Ok(format!("http://{address}"))
+}
+
+fn refused(head: &Parts, body: &[u8]) -> Option<StatusCode> {
+    if !is_signed(head, body) {
+        return Some(StatusCode::FORBIDDEN);
+    }
+    has_checksum(head).then_some(StatusCode::NOT_IMPLEMENTED)
 }
 
 fn missing(what: &str) -> Response {
