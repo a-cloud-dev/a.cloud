@@ -2,9 +2,16 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main a8210c747 and SDK main 70752a4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Part 11, `MultiSelectField onCreate`, **kit 0.136.0, level 132**: **a8473fd8f**, SDK **b5cd252**; three tests of main mended in **a75134c0d**
+
+- With `onCreate` a field above the options finds one by its name; a name that is not there is offered as "Create". Arrows and Enter without leaving the field, a long list keeps the marked entry in sight. A name that is there, however written, is not offered again. Without `onCreate` nothing changes.
+- **Whole suites in Chromium with a new server, on main a8210c747:** main **180 of 182**, app pages **369 of 370**. The three red ones were tests behind main's new words, not faults: the arrow "Contracts öffnen" beside the folder, "Storage limit" without "in GB", and the page behind "Devices". Mended and green alone: `german-flows` and `quota` 5 of 5, `measure` 7 of 7. The whole suites were not run again for that.
+- `labels` in three browsers 15 of 15, web 2,149, SDK 441, `verify` 27 of 27. **Red first:** the arrows in a long list; the rest had no old code. **Did not run:** Rust tests, a real app.
+- **Weight:** `plugins/View` 339.4 of 360, Files 297.9 of 300.
+- **Next:** no change of kit or host. Both whole suites in Firefox, the app pages in WebKit too (the main suite has no WebKit project), then the label of `RichText`.
+
 ## Order 58, **kit 0.135.0, level 131**: **39764be49**, SDK **18bd713**; both mains merged in **1e3b61e0e** and SDK **3def4c5**
 
-- **Question: which number does part 11 get** (`MultiSelectField onCreate`)? It is written and green near the change; I take **0.137.0, level 133** if nobody says otherwise.
 - (a) **Pasted files.** One paste goes to one part: the one the person is in, else a `FileField` of the same form, else the `DropArea`, else the first `FileField`. In a dialog or window only what is in it; if nothing there takes files, nothing happens. Words stay words in a field, also when a picture comes with them (cells of a sheet). `FileField` refuses what `accept` does not name, only for pasted files. `RichText` takes them with `onUpload` and its own limits; it never took *dropped* files, that stays: they go to the `DropArea`.
 - (b) **`signOnNarrow`** on a `chip`, `tag` or `avatar` of a `ListItem`: below 768 px of list width only icon, dot or face, with the name as tip and for screen readers. The width of the list decides, not whether a title is cut, so all rows agree. At 1024 px with the side bar the signs show, at 1440 the names. Aligned columns are measured again when the width changes; before they were not.
 - (c) `Attachments` in a `Form` are as wide as the form. (d) A line, and an area with one day, draws a lone point 6 px wide.
