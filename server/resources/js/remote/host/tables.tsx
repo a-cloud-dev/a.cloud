@@ -1,21 +1,20 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
-import { CommitInput } from '@/ui/CommitInput'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
-import { focusCellInColumn } from '@/ui/dom/focusCell'
 import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { EllipsisVerticalIcon } from 'lucide-react'
 import { ActionButton, rowActions } from './actions.tsx'
-import { useDraft, useSent } from './draft.ts'
+import { useDraft } from './draft.ts'
 import { chosenWords, ChosenCellView, isChosen, type Choices } from './chosenCell.tsx'
 import { MarkView, Marks, spokenIn } from './marks.tsx'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
+import { TypedCell } from './typedCell.tsx'
 
 type Props = PartProps<'Table'>
 type Line = PropsOf<'Table'>['rows'][number]
@@ -33,19 +32,17 @@ const nameOf = (line: Line, columns: PropsOf<'Table'>['columns']): string => wor
 
 type Typed = { title: string; choices: Choices; label: string; end: boolean; commit?: (text: string) => number }
 
-function TypedCell({ session, text, label, end, commit }: Pick<Typed, 'label' | 'end'> & { session: Session; text: string; commit: (text: string) => number }) {
-  const [value, change] = useSent(session, text, commit, 'committed')
-  return (
-    <span className="-mx-2.25 block">
-      <CommitInput label={label} value={value} onCommit={change} onEnter={focusCellInColumn} align={end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" />
-    </span>
-  )
-}
-
 function CellView({ session, cell, links, typed }: { session: Session; cell: Cell | undefined; links: boolean; typed: Typed }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
   if (isChosen(cell)) return <ChosenCellView session={session} cell={cell} {...typed} />
-  if ('edit' in cell) return typed.commit ? <TypedCell session={session} text={cell.text} label={typed.label} end={typed.end} commit={typed.commit} /> : cell.text
+  if ('edit' in cell)
+    return typed.commit ? (
+      <span className="-mx-2.25 block">
+        <TypedCell session={session} text={cell.text} label={typed.label} end={typed.end} commit={typed.commit} />
+      </span>
+    ) : (
+      cell.text
+    )
   if ('below' in cell)
     return (
       <Stack gap={0}>

@@ -1,4 +1,4 @@
-import { DATA_CHARS, toldKeys } from '@a-cloud/ui/contract'
+import { COPIED_CHARS, DATA_CHARS, toldKeys } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import type { SurfaceFont, SurfaceTheme } from '@/ui/dom/surfaceEnvironment'
@@ -22,7 +22,7 @@ const flag = v.optional(v.boolean())
 const length = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(10_000))
 const coordinate = v.pipe(v.number(), v.finite())
 const anchor = v.strictObject({ x: coordinate, y: coordinate, width: coordinate, height: coordinate })
-const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag, keys: v.optional(toldKeys), copy: v.optional(v.pipe(v.string(), v.maxLength(ADDRESS_CHARS))) })
+const entry = v.strictObject({ id: name, label: word, icon: v.optional(word), danger: flag, checked: flag, disabled: flag, separator: flag, keys: v.optional(toldKeys), copy: v.optional(v.union([v.pipe(v.string(), v.maxLength(ADDRESS_CHARS)), v.strictObject({ text: v.pipe(v.string(), v.maxLength(COPIED_CHARS)) })])) })
 const choice = v.union([word, v.number(), v.boolean()])
 const when = v.optional(v.strictObject({ field: key, is: v.union([choice, v.pipe(v.array(choice), v.minLength(1), v.maxLength(200))]) }))
 const field = v.pipe(

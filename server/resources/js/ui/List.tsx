@@ -57,7 +57,7 @@ const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opa
 
 const ONE_LINE = 'truncate'
 const PHONE_LINES = 'truncate max-md:line-clamp-2 max-md:whitespace-normal'
-const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-hidden pr-3 whitespace-nowrap'
+const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-x-clip pr-3 whitespace-nowrap'
 const BESIDE = 'flex min-w-0 grow basis-0 items-center'
 const BELOW = '@max-lg/row:flex-col @max-lg/row:items-stretch @max-lg/row:pb-2'
 const ABOVE_QUESTION = 'basis-1/2'

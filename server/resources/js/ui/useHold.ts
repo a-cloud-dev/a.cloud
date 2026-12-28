@@ -19,7 +19,7 @@ export function useHold(held: (() => void) | undefined) {
     onPointerDown: (event: PointerEvent) => {
       end()
       isHeld.current = false
-      if (!event.isPrimary || event.pointerType === 'mouse') return
+      if (!event.isPrimary || event.pointerType === 'mouse' || (event.target instanceof Element && event.target.closest('[data-row-mark]'))) return
       const stop = later(() => {
         isHeld.current = true
         held()

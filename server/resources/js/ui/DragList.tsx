@@ -85,6 +85,7 @@ export function DragList({ group, listKey, label, add, items, selection, onMove,
   }
   const press = (event: KeyboardEvent<HTMLElement>, item: string) => {
     const step = STEPS[event.key]
+    if (event.target instanceof HTMLInputElement || !(event.target instanceof Node && event.currentTarget.contains(event.target))) return
     if (!step || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || !onMove) return
     event.preventDefault()
     send((moving) => stepMove(listsOf(group), moving, step), item)

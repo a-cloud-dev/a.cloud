@@ -3,7 +3,9 @@ import { copyLink, copyText } from '@/ui/dom/clipboard'
 import { notify, notifyError } from '@/ui/dom/snackbar'
 import type { Session } from './session.ts'
 
-export function useCopy(session: Session): (given: string) => Promise<void> {
+export type Copied = string | { text: string }
+
+export function useCopy(session: Session): (given: Copied) => Promise<void> {
   const t = useT()
   const copyAddress = async (address: string) => {
     const path = session.link(address)
@@ -14,5 +16,5 @@ export function useCopy(session: Session): (given: string) => Promise<void> {
     if (await copyText(value)) notify(t('plugin.value.copied'))
     else notifyError(t('plugin.value.failed'))
   }
-  return (given) => (given.startsWith('/') ? copyAddress(given) : copyValue(given))
+  return (given) => (typeof given === 'object' ? copyValue(given.text) : given.startsWith('/') ? copyAddress(given) : copyValue(given))
 }

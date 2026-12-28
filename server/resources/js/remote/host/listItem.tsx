@@ -10,6 +10,7 @@ import { CopyButton } from './copy.tsx'
 import { useDraft } from './draft.ts'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
+import { RowMark } from './rowMark.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
 import { pressOf } from './press.ts'
@@ -28,7 +29,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
   const href = source ?? linkOf(session, node.props.to) ?? undefined
   const onPress = pressOf(session, node)
   const pressable = href !== undefined || onPress !== undefined
-  const marks = node.props.trailing?.length ? <Marks session={session} marks={node.props.trailing} links /> : undefined
+  const marks = node.props.trailing?.length ? <Marks session={session} marks={node.props.trailing} own={(mark) => <RowMark session={session} mark={mark} item={node.props.id} name={node.props.title} />} links /> : undefined
   const send = (action: string) => void session.emit(node.id, 'action', action)
   const actions = rowActions({ label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], listens: node.events.includes('action'), send })
   const phone = useIsPhone()

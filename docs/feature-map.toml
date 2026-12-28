@@ -1825,6 +1825,35 @@ route = "/apps/{plugin}"
 control = "Assignee"
 
 [[feature]]
+id = "plugins.row-marks"
+area = "plugins"
+title = "Marks of a row in a list of an app are chosen or typed where they stand: status, person, day, points"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/backlog.spec.ts::marks of a row are chosen where they stand and neither open nor move it, on ${width} pixels",
+  "server/resources/e2e-plugins/backlog.spec.ts::dragging from a mark moves nothing, and dragging from the title moves the row",
+  "server/resources/e2e-plugins/backlog.spec.ts::a finger has 44 pixels for a mark and the row stays as high",
+  "server/resources/js/remote/host/rowMarks.dom.test.tsx::a mark is chosen from what the list offers, and the row is told with its key",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Status: Open, change"
+
+[[feature]]
+id = "plugins.copy-words"
+area = "plugins"
+title = "A menu entry or button of an app copies a long text as it stands"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/backlog.spec.ts::a long text that begins like an address is copied as it stands",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Copy text"
+
+[[feature]]
 id = "plugins.dialog-says"
 area = "plugins"
 title = "A window of an app that only says something has one button, Close"

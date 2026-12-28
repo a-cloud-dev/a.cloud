@@ -9,6 +9,7 @@ export function CellOpener({ className, onKeyDown, ...props }: ComponentProps<'b
       data-cell-opener
       onKeyDown={(event) => {
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return onKeyDown?.(event)
+        if (event.shiftKey && event.currentTarget.closest('[data-row-mark]')) return
         event.preventDefault()
         if (event.currentTarget.dataset.state !== 'open') focusCellInColumn(event.currentTarget, event.key === 'ArrowUp')
       }}
