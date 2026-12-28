@@ -2087,6 +2087,7 @@ tests = [
   "server/resources/js/ui/pluginIcons.test.tsx::a surface draws every icon as the page does under the same name",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface gets the menu of the cloud, at the pointer",
   "server/resources/e2e-plugins/surface-asking.spec.ts::the menu works from the keyboard and gives the focus back",
+  "server/resources/e2e-plugins/surface-asking.spec.ts::of two surfaces side by side the one that is clicked gets its menu, also after the cloud gave the other one the focus",
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",

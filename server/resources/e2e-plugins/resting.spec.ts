@@ -54,7 +54,7 @@ test('with nothing at rest the bar lies over the top bar, and that comes back', 
   })
   expect(await isReached()).toBe(false)
   await bar(page).getByRole('button', { name: 'Clear selection' }).click()
-  expect(await isReached()).toBe(true)
+  await expect.poll(isReached).toBe(true)
 })
 
 test('the picture of a person has 40 pixels in a row on a phone, and the row at least 52', async ({ page }) => {

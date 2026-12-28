@@ -1,5 +1,6 @@
 import { isOutside } from '@a-cloud/ui/outside'
 import { later } from '../timers'
+import { giveFocus } from './returnFocus'
 
 const TYPED = 'input, textarea, select, [contenteditable="true"]'
 const SCOPE = '[role="dialog"], [data-slot="page"]'
@@ -37,7 +38,7 @@ function takeFocus(frame: HTMLIFrameElement): boolean {
   const active = document.activeElement
   if (!isInFront(frame)) return false
   if (isTyped(active) && (moved > acted || !frame.closest(SCOPE)?.contains(active))) return false
-  frame.focus()
+  giveFocus(frame)
   return true
 }
 
