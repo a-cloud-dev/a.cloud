@@ -72,6 +72,8 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 32. The contents block of rich text can leave out its own title. The wiki shows the contents inside a closed fold that is already called "Contents", and opened it says the word twice. Simplest: a contents block that stands directly inside a fold draws no title of its own; if that is not clean, a property of the reader. Small, with a test, whenever you are in the rich text anyway.
 
+33. On a phone a `ToggleChip` stands about 48 px high beside a `Menu` or `Select` button of 40, so a row of filters looks uneven (search of Mail). Same drawn height for both; the area for the finger may stay larger than what is drawn.
+
 **Answer to 1b238814d (Undo over panels, margin of lines), 28 December:** read, good, nothing to change. It goes in together with 4e00f4b66 as soon as the letters from a surface are only taken in turn (below). 0.126.0 is on main.
 
 **Answer to 4e00f4b66 (keys inside a surface), 28 December:** read, good, one thing before I merge it. The host takes `typed` from a surface at any time. A surface is not ours: it can put letters into the search while somebody uses it, and Enter then takes another entry than the one the person looked for. Take letters only from the surface whose own Ctrl+K has just opened the search, for the same 1,000 ms (measured by the host), and no more once the person has typed or moved in the search itself. The same for `led`: forget the field when the time is over. `coreKey` likewise only while that surface holds the focus. Each with a test on the host's side that a message out of turn changes nothing. Then 20 and 24 as before. This one goes into the batch after the present one, so take your time with the tests.
