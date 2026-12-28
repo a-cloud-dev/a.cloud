@@ -47,6 +47,7 @@ export const enFiles = {
   'files.copy.title.other': 'Copy {n} items',
   'files.transfer.move': 'Move to {folder}',
   'files.transfer.copy': 'Copy to {folder}',
+  'files.transfer.readOnly': 'You may not add anything to “{folder}”',
   'files.purge.title.one': 'Delete 1 item forever?',
   'files.purge.title.other': 'Delete {n} items forever?',
   'files.purge.body': 'You cannot undo this.',

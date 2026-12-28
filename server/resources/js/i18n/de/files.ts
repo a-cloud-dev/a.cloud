@@ -49,6 +49,7 @@ export const deFiles: Record<keyof typeof enFiles, string> = {
   'files.copy.title.other': '{n} Elemente kopieren',
   'files.transfer.move': 'Nach {folder} verschieben',
   'files.transfer.copy': 'Nach {folder} kopieren',
+  'files.transfer.readOnly': 'In „{folder}“ darfst du nichts ablegen',
   'files.purge.title.one': '1 Element endgültig löschen?',
   'files.purge.title.other': '{n} Elemente endgültig löschen?',
   'files.purge.body': 'Das kannst du nicht rückgängig machen.',

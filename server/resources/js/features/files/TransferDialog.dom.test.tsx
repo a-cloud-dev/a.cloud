@@ -16,23 +16,27 @@ const YEAR = { id: 3, name: '2026' }
 const OLD = { id: 4, name: 'Old' }
 
 let created: string[] = []
+let renamed: string | null = null
+let closedToMe: number[] = []
 
 function view(id: number): FolderView {
   const crumbs = id === ROOT.id ? [ROOT] : id === PROJECT.id ? [ROOT, PROJECT] : id === YEAR.id ? [ROOT, PROJECT, YEAR] : [ROOT, PROJECT, { id, name: created[id - 100] ?? '' }]
   const inside = id === ROOT.id ? [PROJECT] : id === PROJECT.id ? [YEAR, OLD, ...created.map((name, index) => ({ id: 100 + index, name }))] : []
-  return { folder: entry(id, crumbs.at(-1)?.name ?? '', true), crumbs, entries: inside.map((one) => entry(one.id, one.name, true)), total: inside.length, next: null }
+  return { folder: entry(id, crumbs.at(-1)?.name ?? '', true), crumbs, entries: inside.map((one) => ({ ...entry(one.id, one.name, true), canEdit: !closedToMe.includes(one.id) })), total: inside.length, next: null }
 }
 
 beforeEach(() => {
   startPage()
   created = []
+  renamed = null
+  closedToMe = []
 })
 
 async function open(mode: TransferMode, entries: FileEntry[] = [entry(9, 'notes.txt')]) {
   const seen = answerWith((request) => {
     const folder = /\/files\/folders\/(\d+)\/children/.exec(request.url)
     if (folder) return { status: 200, data: JSON.stringify(view(Number(folder[1]))) }
-    if (request.url.endsWith('/files/folders')) created = [...created, JSON.parse(JSON.stringify(request.data)).name]
+    if (request.url.endsWith('/files/folders')) created = [...created, renamed ?? JSON.parse(JSON.stringify(request.data)).name]
     return answerErrors({})
   })
   await draw(<TransferDialog entries={entries} mode={mode} startId={PROJECT.id} onClose={() => undefined} />)
@@ -63,15 +67,50 @@ test('where one is stands as a path, and the target is named and closed where th
   expect(labels.indexOf('Cancel')).toBeLessThan(labels.indexOf('Move to Project'))
 })
 
-test('one press chooses a folder, a second or the arrow opens it, and it becomes the target', async () => {
+const click = (on: Element, detail = 1) => act(async () => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })))
+const marked = () => [...document.querySelectorAll('[aria-current="true"]')].map((one) => one.textContent)
+
+test('one press marks a folder as the target, and confirming puts the thing into it', async () => {
+  const seen = await open('move')
+
+  await click(control('2026'))
+  expect(marked()).toEqual(['2026'])
+  expect(path()).toEqual(['My files', 'Project'])
+  await press('Move to 2026')
+  await settle()
+
+  expect(seen.at(-1)?.data).toMatchObject({ action: 'move', parentId: YEAR.id })
+})
+
+test('a second press or the empty room takes the mark away', async () => {
+  await open('move')
+
+  await click(control('2026'))
+  await click(control('2026'))
+  expect(marked()).toEqual([])
+  expect(confirm('Move to Project')).toBe(false)
+
+  await click(control('2026'))
+  await click(document.querySelector('[data-slot="folder-room"]') ?? document.body)
+  expect(marked()).toEqual([])
+})
+
+test('a marked folder one may not write to closes the button and says why', async () => {
+  closedToMe = [YEAR.id]
+  await open('move')
+
+  await click(control('2026'))
+
+  expect(confirm('Move to 2026')).toBe(false)
+  expect(document.querySelector('[data-slot="dialog-reason"]')).toBeTruthy()
+})
+
+test('a folder opened by two presses or the arrow becomes the target', async () => {
   const seen = await open('move')
   const row = () => control('2026')
 
-  await act(async () => void row().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })))
-  expect(row().getAttribute('aria-current')).toBe('true')
-  expect(path()).toEqual(['My files', 'Project'])
-
-  await act(async () => void row().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })))
+  await click(row())
+  await click(row(), 2)
   await settle()
   expect(path()).toEqual(['My files', 'Project', '2026'])
 
@@ -95,7 +134,8 @@ test('a copy may stay in its own folder', async () => {
   expect(confirm('Copy to Project')).toBe(true)
 })
 
-test('a new folder is made where one stands and opened', async () => {
+test.each([['Invoices'], ['Invoices (1)']])('a new folder is made where one stands and opened as %s', async (stored) => {
+  renamed = stored
   await open('move')
 
   await press('New folder')
@@ -104,6 +144,6 @@ test('a new folder is made where one stands and opened', async () => {
   await settle()
   await settle()
 
-  expect(path()).toEqual(['My files', 'Project', 'Invoices'])
-  expect(confirm('Move to Invoices')).toBe(true)
+  expect(path()).toEqual(['My files', 'Project', stored])
+  expect(confirm(`Move to ${stored}`)).toBe(true)
 })
