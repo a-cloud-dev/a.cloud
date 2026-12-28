@@ -27,6 +27,8 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 9. `ListItem` (and `Checkbox`): `checked: 'some'`, the third state for "only a part of the chosen has it"; a press makes it `true`, the next one `false`. Said to a screen reader as mixed.
 10. On a phone a `Dialog` does not put the focus into its first field by itself, or the keyboard covers half of it: only a field that asks for it with `autoFocus`. Rows of a `List` are 44 px high there.
 
+11. `RichText variant="field"` takes `found`/people for "@" and `tools="marked"`: no row of tools until text is marked or "Aa" is pressed. For comments (Wiki, Projects) and messages (Chat): one component for writing something short in every app.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
