@@ -1775,6 +1775,33 @@ route = "/apps/{plugin}"
 control = "?, Ctrl+K and G then F inside a surface"
 
 [[feature]]
+id = "plugins.undo-over-panel"
+area = "plugins"
+title = "Undo in a message works over an open panel, dialog, search and menu, which stay open"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/undone.spec.ts::undo works while a ${shape} is open, which stays",
+  "server/resources/e2e-plugins/undone.spec.ts::undo works over the search and the menu of a.cloud on a phone",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Undo in the message at the lower edge"
+
+[[feature]]
+id = "plugins.lines-margin"
+area = "plugins"
+title = "On a page that fills the window, fields in the shape of a line keep the margin of the page"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/undone.spec.ts::lines of fields keep the margin of a filled page at ${width} pixels, and the surface has none",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "To, Name and Subject above the text of a new message"
+
+[[feature]]
 id = "plugins.outside-content"
 area = "plugins"
 title = "Content from outside that is over a limit never stops a page of an app: texts are cut, links left out, long lists show their first ones"

@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import { Dialog as SheetPrimitive } from 'radix-ui'
+import { keepOpenOnToast } from './toasts'
 import { cn } from './utils'
 
 export function Sheet(props: ComponentProps<typeof SheetPrimitive.Root>) {
@@ -23,6 +24,7 @@ export function SheetContent({ className, side = 'left', ...props }: ComponentPr
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn('fixed z-1300 flex flex-col bg-sidebar shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out', SIDES[side], className)}
+        onInteractOutside={keepOpenOnToast}
         {...props}
       />
     </SheetPrimitive.Portal>

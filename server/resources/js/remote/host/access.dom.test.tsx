@@ -88,12 +88,13 @@ test('escape closes the suggestions only, an arrow brings them back', async () =
 
 test('a new person starts with the role the app names, or with the first of the list', async () => {
   const { sent, update } = await draw([wire({ first: 'write', found: { query: 'le', people: [lea] } })])
+  const given = () => sent.filter(([name]) => name === 'add').at(-1)
   await typeIn(field(), 'le')
   await click(document.querySelector('[role="option"] button'))
-  expect(sent.at(-1)).toEqual(['add', { id: 'user:3', role: 'write' }])
+  expect(given()).toEqual(['add', { id: 'user:3', role: 'write' }])
   await update(wire({ first: 'gone', found: { query: 'le', people: [lea] } }))
   await click(document.querySelector('[role="option"] button'))
-  expect(sent.at(-1)).toEqual(['add', { id: 'user:3', role: 'read' }])
+  expect(given()).toEqual(['add', { id: 'user:3', role: 'read' }])
 })
 
 test('an answer to other words offers nobody', async () => {

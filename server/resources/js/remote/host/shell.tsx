@@ -30,7 +30,7 @@ import { useInPlace } from './inPlace.ts'
 import { PageActions } from './pageActions.ts'
 import { From } from './header.tsx'
 import { PageSearch } from './pageSearch.tsx'
-import { LINES_TOUCH } from '@/ui/lineField'
+import { LINES_INSET, LINES_TOUCH } from '@/ui/lineField'
 import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 
 export const OpenedWith = createContext<ReadonlyArray<number | string>>([])
@@ -72,7 +72,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
         <Head title={tab} />
         {header.length > 0 ? header : fileBar.length > 0 || isOwn ? null : <PageHeading title={node.props.title} />}
-        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', !inFlow.some((child) => scrollsItself(session.node(child))) && ROUND_ACTION_ROOM)}>
+        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', LINES_INSET, !inFlow.some((child) => scrollsItself(session.node(child))) && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
       </div>

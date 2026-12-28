@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useT } from '@/i18n'
+import { keepOpenOnToast } from './toasts'
 import { cn } from './utils'
 
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -20,6 +21,7 @@ export function DialogContent({ className, children, cross, ...props }: Componen
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn('fixed top-1/2 left-1/2 z-1300 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-background p-5 wrap-break-word text-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=closed]:animate-out sm:max-w-lg', className)}
+        onInteractOutside={keepOpenOnToast}
         {...props}
       >
         {children}

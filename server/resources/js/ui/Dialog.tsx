@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Button } from './Button'
 import { Dialog as Root, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './shadcn/dialog'
-import { keepOpenOnToast } from './shadcn/toasts'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
@@ -32,7 +31,7 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
       <DialogContent
         cross={cross}
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
-        style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }} onInteractOutside={keepOpenOnToast}
+        style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }}
         {...focus}
         onOpenAutoFocus={(event) => {
           focus.onOpenAutoFocus(event)
