@@ -99,15 +99,20 @@ fn bench_command(args: &Args, out: &mut impl Write) -> Result<bool> {
     )
 }
 
+fn root_and_rest(given: &[String]) -> (PathBuf, &[String]) {
+    match given {
+        [flag, root, rest @ ..] if flag == "--root" => (PathBuf::from(root), rest),
+        rest => (default_root(), rest),
+    }
+}
+
 fn linux_command(rest: &[String]) -> Result<bool> {
-    let (root, command) = match rest {
-        [flag, root, command @ ..] if flag == "--root" => (PathBuf::from(root), command),
-        command => (default_root(), command),
-    };
+    let (root, command) = root_and_rest(rest);
     ci::container::run(&ci::env::Env::new(&root), command)
 }
 
 fn site_command(rest: &[String]) -> Result<bool> {
+    let (root, rest) = root_and_rest(rest);
     let status = std::process::Command::new("cargo")
         .args([
             "run",
@@ -118,7 +123,7 @@ fn site_command(rest: &[String]) -> Result<bool> {
             "--",
         ])
         .args(rest)
-        .current_dir(default_root())
+        .current_dir(root)
         .status()
         .map_err(|cause| Error::new(format!("cargo does not start: {cause}")))?;
     Ok(status.success())
@@ -207,6 +212,17 @@ mod tests {
 
         assert_eq!(found.as_deref(), Some(checkout));
         assert_eq!(checkout_around(&std::env::temp_dir()), None);
+    }
+
+    #[test]
+    fn a_root_in_front_is_taken_off_what_is_handed_on() {
+        let given = strings(&["--root", "/checkout", "--offline"]);
+
+        let (root, rest) = root_and_rest(&given);
+
+        assert_eq!(root, Path::new("/checkout"));
+        assert_eq!(rest, ["--offline"]);
+        assert_eq!(root_and_rest(&given[2..]).1, ["--offline"]);
     }
 
     #[test]
