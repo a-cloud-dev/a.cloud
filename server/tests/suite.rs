@@ -21,6 +21,7 @@ mod component_http;
 mod compression;
 mod csp;
 mod deploy;
+mod device_stores;
 mod file_actions;
 mod file_activity;
 mod file_comments;

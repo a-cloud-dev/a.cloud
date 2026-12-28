@@ -6,6 +6,7 @@ mod agents;
 mod ai;
 mod components;
 mod deletion;
+mod device;
 mod error;
 mod files;
 mod health;
@@ -65,6 +66,9 @@ pub use components::{
     ComponentSubscriptionView, ComponentVersionView,
 };
 pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView};
+pub use device::{
+    DeviceSignIn, DeviceStoreApp, DeviceStoreReach, DeviceStoresRequest, DeviceStoresView,
+};
 pub use error::ApiError;
 pub use files::{
     CreateFolderRequest, Crumb, EntryPage, FileActivity, FileComment, FileEntry, FileList,

@@ -1,0 +1,43 @@
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::component_http::surface::{PLUGIN, installed, take};
+use crate::component_http::world::World;
+use crate::support::PASSWORD;
+
+async fn reach_of(world: &World, login: &TestResponse) -> serde_json::Value {
+    let request = world.app.post("/device-stores").with_cookies_from(login);
+    let answer = request
+        .header("x-acloud-zone", "admin")
+        .json(json!({ "signIns": [], "apps": [PLUGIN] }))
+        .await;
+    answer.assert_ok();
+    let answer: serde_json::Value = serde_json::from_str(&answer.text()).expect("the answer");
+    answer["apps"][PLUGIN].clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_on_a_device_follows_its_app() {
+    let (world, shelf, _first) = installed().await;
+    let form = [("login", "component-member"), ("password", PASSWORD)];
+    let login = &world.app.post("/login").form(form).await;
+    let open = reach_of(&world, login).await;
+    assert_eq!(open["reach"], "open");
+    take(&world, &shelf, "0.2.0").await;
+    assert_eq!(reach_of(&world, login).await, open);
+
+    let desired = format!("/admin/plugins/{PLUGIN}/component-desired");
+    let off = json!({ "enabled": false });
+    let (code, body) = world.admin_send("PUT", &desired, off).await;
+    assert_eq!(code, 302, "{body}");
+    let seen = reach_of(&world, login).await;
+    assert_eq!(seen["reach"], "off");
+    assert_eq!(seen["installed"], open["installed"]);
+
+    let remove = format!("/admin/apps/{PLUGIN}");
+    let (code, body) = world.admin_send("DELETE", &remove, json!({})).await;
+    assert_eq!(code, 302, "{body}");
+    let gone = json!({ "reach": "gone", "installed": null });
+    assert_eq!(reach_of(&world, login).await, gone);
+}

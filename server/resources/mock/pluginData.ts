@@ -68,6 +68,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
   }
+  if (id === 'cabinet' || (id === 'easel' && route === '/vault')) return { view: 'Easel', data: { surface: 'vault', sink: '', core: '' } }
   if (id === 'easel' && route === '/letter') return { view: 'Letter', data: { quiet: query.has('quiet') } }
   if (id === 'easel' && route === '/chosen') return { view: 'Chosen', data: { crowded: query.has('crowded') } }
   if (id === 'easel' && route === '/resting') return { view: 'Resting', data: { shape: query.get('shape') ?? 'tabs', filled: query.has('filled') } }
@@ -97,7 +98,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/styles') return { view: 'Styles', data: {} }
   if (id === 'easel' && route === '/sheet') return { view: 'Sheet', data: {} }
   if (id === 'easel' && route.startsWith('/year/')) return { view: 'Year', data: { year: Number(route.slice('/year/'.length)) } }
-  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : route === '/looks' ? 'Looks' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : route === '/asking' ? 'asking' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
+  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : route === '/looks' ? 'Looks' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : route === '/asking' ? 'asking' : query.has('vault') ? 'vault' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
   if (id === 'trap') return { view: 'Trap', data: {} }
   if (id === 'noise') return { view: 'Noise', data: {} }
   if (id === 'unknown') return { view: 'Unknown', data: {} }

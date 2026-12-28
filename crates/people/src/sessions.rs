@@ -8,6 +8,10 @@ use acloud_base::rights::commit_rights;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
 
+mod marks;
+
+pub use marks::{mark_of, stays_listed_until};
+
 const TOKEN_LENGTH: usize = 48;
 const TOUCH_EVERY: i64 = 60;
 const MAX_TEXT: usize = 300;

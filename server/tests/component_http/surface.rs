@@ -13,7 +13,7 @@ use crate::component_http::store_gallery::write_index;
 use crate::component_http::store_world::{Shelf, confirming};
 use crate::component_http::world::{World, package};
 
-const PLUGIN: &str = "surface-probe";
+pub(super) const PLUGIN: &str = "surface-probe";
 const PAGE: &str = r#"{"name":"Surface probe","icon":"note","nav":[],"surfaces":{"editor":{"script":"editor.js"}}}"#;
 const SCRIPT: &[u8] = b"export default () => undefined\n";
 const ENGINE: &[u8] = b"\0asm\x01\0\0\0";

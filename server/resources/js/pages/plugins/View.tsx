@@ -3,6 +3,7 @@ import type { Json } from '@a-cloud/ui/protocol'
 import { CannotRun, GettingReady, Unopened } from '@/features/plugins/light'
 import { useStoredLocale } from '@/i18n/locale'
 import { NamedByFrame } from '@/remote/host/named'
+import { Owner } from '@/remote/host/owner'
 import { RemoteView } from '@/remote/host/RemoteView'
 import type { PluginRef } from '@/remote/host/session'
 import { usePluginPage } from '@/remote/host/usePluginPage'
@@ -23,11 +24,13 @@ export default function View(props: Props) {
 
 function Installed({ plugin, view, data, files, watching }: Shown) {
   usePluginPage({ plugin, files, watching })
-  const { errors } = usePage().props
+  const { errors, me } = usePage().props
   const locale = useStoredLocale()
   return (
     <NamedByFrame value>
-      <RemoteView key={`${plugin.id}:${view}`} plugin={plugin} shown={{ view, data, errors, locale, files }} />
+      <Owner value={me?.id}>
+        <RemoteView key={`${plugin.id}:${view}`} plugin={plugin} shown={{ view, data, errors, locale, files }} />
+      </Owner>
     </NamedByFrame>
   )
 }

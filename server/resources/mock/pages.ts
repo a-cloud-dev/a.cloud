@@ -1,6 +1,6 @@
 import { rootEntries, rootFolder } from './store.ts'
 
-export type Session = { id: string; userId: number | null; errors: Record<string, string> }
+export type Session = { id: string; userId: number | null; signIn?: string | null; errors: Record<string, string> }
 export type PageResult = { component: string; props: Record<string, unknown> } | { redirect: string } | { status: number; message: string }
 
 const SECURITY = { hasPassword: true, twoFactorPolicy: 'optional', mustEnroll: false, totpEnabled: true, recoveryRemaining: 8, passkeys: [{ id: 1, name: 'Laptop', createdAt: 1_760_000_000, lastUsedAt: 1_765_000_000 }], notices: [], identities: [], linkable: [] }

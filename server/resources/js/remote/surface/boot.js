@@ -211,12 +211,11 @@
         if (heard.message.size === 0) return void (held.length < 100 && held.push(message))
         tell('message', message)
       },
-      reply: ({ id, value, error }) => {
+      reply: ({ id, value, error, code }) => {
         const answer = waiting.get(id)
-        waiting.delete(id)
-        if (!answer) return
-        if (error === undefined) answer.resolve(value)
-        else answer.reject(new Error(error))
+        if (!waiting.delete(id)) return
+        if (error === undefined) return answer.resolve(value)
+        answer.reject(code === undefined ? new Error(error) : Object.assign(new Error(error), { code }))
       },
     }
     port.onmessage = (event) => {
@@ -278,6 +277,7 @@
       upload: (name, blob) => ask({ t: 'upload', name, blob }),
       print: () => print(),
       live: Object.freeze({ join }),
+      store: storeOf(ask),
     })
 
     try {

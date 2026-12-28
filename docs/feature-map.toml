@@ -2153,6 +2153,27 @@ route = "/apps/{plugin}"
 control = "Close"
 
 [[feature]]
+id = "plugins.device-store"
+area = "plugins"
+title = "An app keeps sealed data on the device, apart for each person and app, until the person signs out"
+status = "done"
+endpoints = ["POST /device-stores"]
+tests = [
+  "server/resources/e2e-plugins/surface-store.spec.ts::a store keeps bytes over a reload and names several at once",
+  "server/resources/e2e-plugins/surface-store.spec.ts::a surface that names another person or app in a message learns nothing",
+  "server/resources/e2e-plugins/surface-store.spec.ts::a store the browser has thrown away says so and never looks new",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::a sign-out empties every store of the person before the sign-in page is shown, also for another tab",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::another person never reaches a store that was kept, and an old tab ends when they come",
+  "server/resources/e2e/device-stores.spec.ts::signing out empties what apps kept on this device",
+  "server/resources/e2e/device-stores.spec.ts::a session that ran out keeps it, and one that was ended empties it when a page opens next",
+  "server/tests/device_stores.rs::a_sign_in_that_was_ended_stands_no_longer",
+  "server/tests/component_http/surface_store.rs::a_store_on_a_device_follows_its_app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Sign out"
+
+[[feature]]
 id = "plugins.key-help"
 area = "plugins"
 title = "An app opens the window of keys itself"

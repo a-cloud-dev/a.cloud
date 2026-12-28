@@ -9,6 +9,7 @@ import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { watchSignIn } from '@/remote/host/signInEnded'
+import { settledBefore, watchDevice } from '@/remote/host/device/watch'
 import { prepareApp, WindowHost } from '@/remote/host/light'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
@@ -79,6 +80,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 tellServer(getLocale())
 
 watchSignIn()
+watchDevice()
 watchBack()
 keepFocus()
 keepScroll()
@@ -86,7 +88,7 @@ sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
-    resolve: resolvePage,
+    resolve: (name) => settledBefore(name)?.then(() => resolvePage(name)) ?? resolvePage(name),
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
       return (

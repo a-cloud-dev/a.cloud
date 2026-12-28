@@ -34,6 +34,7 @@ pub mod agent_tokens;
 pub mod ai;
 pub mod app_tokens;
 pub mod confirmations;
+pub mod device_stores;
 pub mod file_actions;
 pub mod file_activity;
 pub mod file_archive;

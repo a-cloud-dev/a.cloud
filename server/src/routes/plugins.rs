@@ -3,10 +3,11 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    file_opening, plugin_api, plugin_choices, plugin_drive, plugin_file_actions, plugin_files,
-    plugin_live, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
+    device_stores, file_opening, plugin_api, plugin_choices, plugin_drive, plugin_file_actions,
+    plugin_files, plugin_live, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
 };
 
+const MAX_DEVICE_STORES_BODY: usize = 64 * 1024;
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
@@ -19,6 +20,12 @@ pub fn stateless(route: &mut Router) {
 
 pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);
+    route
+        .post("/device-stores", device_stores::show)
+        .middleware((
+            LimitBody::bytes(MAX_DEVICE_STORES_BODY),
+            Throttle::per_minute(300).bucket("device-stores"),
+        ));
 }
 
 fn pages(route: &mut Router) {

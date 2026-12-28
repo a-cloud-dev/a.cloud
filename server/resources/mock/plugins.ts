@@ -12,7 +12,7 @@ import { createPluginData, pluginAction, pluginData, pluginTotal } from './plugi
 
 const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', import.meta.url))
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
-const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
+const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', cabinet: 'easel', trap: 'trouble', noise: 'trouble' }
 
 const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../js/apps/marks/store.svg', import.meta.url)) }
 

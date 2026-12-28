@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { colour, number, section, text } from '@a-cloud/ui/surface'
-import { MESSAGES_PER_SECOND, SURFACE_HELD_MESSAGES } from '../limits.ts'
+import { MESSAGES_PER_SECOND, SURFACE_CALLS_AT_ONCE, SURFACE_HELD_MESSAGES } from '../limits.ts'
+import { StoreRefused } from '../host/device/refused.ts'
 import { createSurfaceRoutes } from '../host/surfaceRoutes.ts'
 import { createSurfaceHost, type SurfaceHandlers } from './host.ts'
 
@@ -25,6 +26,7 @@ function opened() {
     left: vi.fn<SurfaceHandlers['left']>(),
     stood: vi.fn<SurfaceHandlers['stood']>(),
     scrolled: vi.fn<SurfaceHandlers['scrolled']>(),
+    store: vi.fn<SurfaceHandlers['store']>(async () => null),
     fail: vi.fn<SurfaceHandlers['fail']>(),
   }
   const replies: unknown[] = []
@@ -44,6 +46,20 @@ describe('a surface host', () => {
     await vi.waitFor(() => expect(replies).toHaveLength(2))
     expect(handlers.send).toHaveBeenCalledWith('said', { words: 'hello' })
     expect(replies).toContainEqual({ t: 'reply', id: 2, value: 'u1' })
+    expect(handlers.fail).not.toHaveBeenCalled()
+  })
+
+  test('says the code of a refusal of the store and never counts a wait for a lock', async () => {
+    const { frame, handlers, replies } = opened()
+    handlers.store.mockImplementation((op) => (op === 'lock' ? new Promise(() => undefined) : op === 'get' ? Promise.resolve([null, { bytes: new ArrayBuffer(1) }]) : Promise.reject(new StoreRefused('full'))))
+
+    for (let id = 1; id <= SURFACE_CALLS_AT_ONCE + 1; id += 1) frame.postMessage({ t: 'store', id, op: 'lock', data: `l${id}` })
+    frame.postMessage({ t: 'store', id: 20, op: 'change', data: { person: 2 } })
+    frame.postMessage({ t: 'store', id: 21, op: 'get', data: ['a', 'b'] })
+
+    await vi.waitFor(() => expect(replies).toHaveLength(2))
+    expect(replies).toContainEqual({ t: 'reply', id: 20, error: 'the store is full', code: 'full' })
+    expect(replies).toContainEqual({ t: 'reply', id: 21, value: [null, { bytes: new ArrayBuffer(1) }] })
     expect(handlers.fail).not.toHaveBeenCalled()
   })
 
