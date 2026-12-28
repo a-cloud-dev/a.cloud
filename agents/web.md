@@ -48,6 +48,10 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 19. `Select` with `compact` and `search` together hides its label like `compact` alone does (the label stays for a screen reader). Read in the source by the agent of Projects, not seen.
 
+20. **A fault, before the rest of 29:** on a phone, Undo in a toast cannot be pressed while a `SidePanel` is open. The toast is seen above the panel, but the element under the finger is a plain div directly below the body, and what was deleted stays deleted. Seen in the comments of the wiki at 375 px. Undo stands in for the question "really delete?" everywhere, so it has to work over panels, sheets and dialogs. Test with a real tap over each of them.
+21. `RichText` read only: `contents="beside"`, the headings beside the text when there is room, marking where one reads, a closed entry at the top when there is not. From three headings on. An app can neither scroll to a heading nor learn the position.
+22. The search for signs finds nothing for "squid" or "octopus": check the search words in English and German against the whole list.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
