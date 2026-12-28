@@ -14,6 +14,7 @@ import { Marks } from './marks.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { FilePlaceMark } from './place.tsx'
 import { pressOf } from './press.ts'
+import { RowMark } from './rowMark.tsx'
 import { fileAddress } from './session.ts'
 
 export const Tiled = createContext(false)
@@ -24,8 +25,8 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
   const source = fileAddress(usePageFiles(session), node.props.file)
   const cover = leading.find(isCover)
   const marks = leading.filter((mark) => !isCover(mark))
-  const place = trailing.find((mark) => mark.kind === 'place')
-  const ends = trailing.filter((mark) => mark.kind !== 'place')
+  const place = trailing.find((mark) => 'kind' in mark && mark.kind === 'place')
+  const ends = trailing.filter((mark) => !('kind' in mark) || mark.kind !== 'place')
   const listens = node.events.includes('action')
   const entries = actions.map((action) => ({
     id: action.id,
@@ -54,10 +55,10 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
               {description || ends.length > 0 ? (
                 <span className="flex min-w-0 items-center gap-2">
                   {description ? <span className={node.props.lines === 2 ? 'line-clamp-2 wrap-anywhere whitespace-normal' : 'truncate'}>{description}</span> : null}
-                  {ends.length > 0 ? <Marks session={session} marks={ends} links={false} beside={title} /> : null}
+                  {ends.length > 0 ? <Marks session={session} marks={ends} own={(mark) => <RowMark session={session} mark={mark} name={title} readOnly />} links={false} beside={title} /> : null}
                 </span>
               ) : null}
-              {place ? <FilePlaceMark session={session} file={place.file} /> : null}
+              {place && 'file' in place ? <FilePlaceMark session={session} file={place.file} /> : null}
             </span>
           ) : undefined
         }

@@ -1,84 +1,14 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import { later } from '@/ui/timers'
+import { andre, anna, EVENTS, field, ole } from './peopleTesting.dom.tsx'
 import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
 
 Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } })
 
 afterEach(cleanup)
 
-const anna = { id: 'c-1', title: 'Anna Berg', description: 'anna@example.com' }
-const andre = { id: 'c-2', title: 'André Sommer', description: 'andre@example.com' }
-const ole = { id: 'c-3', title: 'Ole', description: 'ole@example.com' }
-const EVENTS = ['change', 'search']
-
-const field = async (props: object = {}) => {
-  const view = await draw([[2, 'PeopleField', { label: 'Guests', value: [], ...props }, EVENTS, []]])
-  const input = () => view.container.querySelector<HTMLInputElement>('input[role="combobox"]')
-  const key = async (name: string, more: KeyboardEventInit = {}) => {
-    const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more })
-    await act(async () => void document.activeElement?.dispatchEvent(event))
-    return event
-  }
-  const write = (text: string) => typeIn(input(), text)
-  const changes = () => view.sent.filter(([name]) => name === 'change').map(([, detail]) => detail)
-  const chips = () => [...view.container.querySelectorAll<HTMLElement>('[data-chip]')]
-  const options = () => [...document.querySelectorAll('[role="option"]')]
-  return { ...view, input, key, write, changes, chips, options }
-}
-
 const suggested = { found: { query: 'an', people: [anna, andre] } }
-
-describe('a field for one person', () => {
-  const one = { most: 1, value: [ole], found: { query: '', people: [anna, andre] } }
-
-  test('offers people on the press, before anything is typed, and asks for them', async () => {
-    const view = await field(one)
-    expect(view.options()).toEqual([])
-
-    await click(view.input())
-
-    expect(view.sent).toEqual([['search', '']])
-    expect(view.options().map((option) => option.textContent)).toEqual(['Anna Berganna@example.com', 'André Sommerandre@example.com'])
-  })
-
-  test('a new choice takes the place of the old one', async () => {
-    const view = await field(one)
-    await click(view.chips()[0])
-    await click(view.options()[1])
-
-    expect(view.changes()).toEqual([[andre]])
-    expect(view.chips().map((chip) => chip.textContent)).toEqual(['André Sommer'])
-    expect(view.options()).toEqual([])
-  })
-
-  test('the arrows open it and walk, enter takes, and enter alone takes nobody', async () => {
-    const view = await field(one)
-    await act(async () => view.input()?.focus())
-    await view.key('ArrowDown')
-    await view.key('Enter')
-    expect(view.changes()).toEqual([])
-    await view.key('ArrowDown')
-    await view.key('Enter')
-
-    expect(view.changes()).toEqual([[anna]])
-  })
-
-  test('words that are nobody leave the person who is there', async () => {
-    const view = await field({ ...one, suggestedOnly: true })
-    await view.write('zz')
-    await act(async () => view.input()?.blur())
-
-    expect(view.changes()).toEqual([])
-    expect(view.input()?.value).toBe('')
-  })
-
-  test('stands in a property without a label or a box of its own', async () => {
-    const view = await draw([[2, 'Property', { label: 'Assignee' }, [], [3]], [3, 'PeopleField', { label: 'Assignee', most: 1, value: [anna] }, EVENTS, []]])
-
-    expect(view.container.querySelector('label')?.className).toBe('sr-only')
-  })
-})
 
 test('a field for several offers nobody before something is typed', async () => {
   const view = await field({ found: { query: '', people: [anna] } })

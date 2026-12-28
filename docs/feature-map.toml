@@ -1818,11 +1818,109 @@ status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/assignee.spec.ts::one person is chosen in a property on the press, and another takes their place, on ${width} pixels",
-  "server/resources/js/remote/host/people.dom.test.tsx::a new choice takes the place of the old one",
+  "server/resources/e2e-plugins/assignee.spec.ts::the person stays on one line while the field has the focus and while one types",
+  "server/resources/js/remote/host/person.dom.test.tsx::escape, leaving with words and a comma after nobody change nothing",
+  "server/resources/js/remote/host/person.dom.test.tsx::a new choice takes the place of the old one",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Assignee"
+
+[[feature]]
+id = "plugins.row-marks"
+area = "plugins"
+title = "Marks of a row in a list of an app are chosen or typed where they stand: status, person, day, points"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/backlog.spec.ts::marks of a row are chosen where they stand and neither open nor move it, on ${width} pixels",
+  "server/resources/e2e-plugins/backlog.spec.ts::dragging from a mark moves nothing, and dragging from the title moves the row",
+  "server/resources/e2e-plugins/backlog.spec.ts::a finger has 44 pixels for a mark and the row stays as high",
+  "server/resources/js/remote/host/rowMarks.dom.test.tsx::a mark is chosen from what the list offers, and the row is told with its key",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Status: Open, change"
+
+[[feature]]
+id = "plugins.copy-words"
+area = "plugins"
+title = "A menu entry or button of an app copies a long text as it stands"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/backlog.spec.ts::a long text that begins like an address is copied as it stands",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Copy text"
+
+[[feature]]
+id = "plugins.round-away"
+area = "plugins"
+title = "On a phone the round button makes room while one scrolls down"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/small.spec.ts::on a phone the round button goes while scrolling down and comes back with the first bit up",
+  "server/resources/js/features/shell/roundAway.dom.test.tsx::it comes back when scrolling rests at the end",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Write"
+
+[[feature]]
+id = "plugins.one-open-thing"
+area = "plugins"
+title = "On a phone one open thing has the whole height, and the way back says how much is unread"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/small.spec.ts::on a phone one open thing has no bar below, and the way back says how much is unread",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Back to Talks, 7"
+
+[[feature]]
+id = "plugins.quiet-dialog"
+area = "plugins"
+title = "On a phone a window opens the keyboard only when its field asks for it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/small.spec.ts::on a phone a dialog does not open the keyboard by itself, and its rows are 44 pixels high",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Rename"
+
+[[feature]]
+id = "plugins.quiet-news"
+area = "plugins"
+title = "What the open page shows already comes to the bell without a card, and a card covers no title on a phone"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::what the open page is about goes to the bell without a card",
+  "server/resources/e2e-plugins/small.spec.ts::on a phone a card covers neither the title of the page nor the bar below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notifications"
+
+[[feature]]
+id = "plugins.tab-in-sight"
+area = "plugins"
+title = "The chosen tab is always wholly in sight"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/small.spec.ts::the chosen tab is wholly in sight at the start, after a change and at another width, from ${width} pixels",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Views"
 
 [[feature]]
 id = "plugins.dialog-says"

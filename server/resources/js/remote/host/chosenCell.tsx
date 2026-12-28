@@ -20,6 +20,7 @@ export type Choices = PropsOf<'Table'>['columns'][number]['choices']
 type Choice = NonNullable<Choices>[number]
 
 const SEARCHED_FROM = 10
+const FINGER_ROOM = 'relative px-1 pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:h-11 pointer-coarse:after:w-full pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-1/2'
 const SAYS_ITS_NAME = ['chip', 'tag', 'text']
 
 export const isChosen = (cell: Cell | undefined): cell is ChosenCell => typeof cell === 'object' && !('kind' in cell) && ('value' in cell || 'day' in cell)
@@ -39,9 +40,9 @@ function ChoiceFace({ session, choice }: { session: Session; choice: Choice }) {
   )
 }
 
-type Props = { session: Session; cell: ChosenCell; choices: Choices; title: string; commit?: (text: string) => number }
+type Props = { session: Session; cell: ChosenCell; choices: Choices; title: string; commit?: (text: string) => number; inRow?: boolean }
 
-export function ChosenCellView({ session, cell, choices: shared, title, commit }: Props) {
+export function ChosenCellView({ session, cell, choices: shared, title, commit, inRow = false }: Props) {
   const t = useT()
   const locale = useStoredLocale()
   const [value, change] = useSent(session, valueOf(cell), (text: string) => commit?.(text) ?? null, 'choice')
@@ -63,10 +64,10 @@ export function ChosenCellView({ session, cell, choices: shared, title, commit }
   const words = isDay && !(cell.marks && isAsSent) ? value && formatMoment(value, 'date', locale) : isAsSent ? chosenWords(cell, choices) : choice?.label
   const label = t('plugin.table.change', { column: title, value: words || t('plugin.table.empty') })
   const choose = (next: string) => (next === value ? undefined : change(next))
-  const trigger = <CellOpener aria-label={label}>{face}</CellOpener>
+  const trigger = <CellOpener aria-label={label} className={inRow ? FINGER_ROOM : undefined}>{face}</CellOpener>
   const listed = choices.map((each) => ({ value: each.value, text: each.label, label: <ChoiceFace session={session} choice={each} /> }))
   return (
-    <span className="-mx-2 block">
+    <span className={inRow ? 'flex min-w-0 grow' : '-mx-2 block'}>
       {isDay ? (
         <DayPopup label={title} trigger={trigger} value={value === '' ? null : value} onChoose={(day: string | null) => choose(day ?? '')} />
       ) : choices.length >= SEARCHED_FROM ? (

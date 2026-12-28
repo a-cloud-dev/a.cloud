@@ -57,7 +57,7 @@ const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opa
 
 const ONE_LINE = 'truncate'
 const PHONE_LINES = 'truncate max-md:line-clamp-2 max-md:whitespace-normal'
-const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-hidden pr-3 whitespace-nowrap'
+const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-x-clip pr-3 whitespace-nowrap'
 const BESIDE = 'flex min-w-0 grow basis-0 items-center'
 const BELOW = '@max-lg/row:flex-col @max-lg/row:items-stretch @max-lg/row:pb-2'
 const ABOVE_QUESTION = 'basis-1/2'
@@ -91,7 +91,7 @@ export function Item(props: ItemProps) {
   const fold = phone || props.folded?.always ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
   const hold = useHold(row?.props.draggable ? undefined : onHold)
-  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
+  const classes = cn('flex min-h-row in-data-[slot=dialog-content]:pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" data-row-stop aria-expanded={expanded} aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}

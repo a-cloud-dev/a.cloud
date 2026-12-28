@@ -85,9 +85,16 @@ pub struct Site {
     files: TempDir,
 }
 
+pub fn free_ports<const COUNT: usize>() -> [u16; COUNT] {
+    let taken = [(); COUNT].map(|()| TcpListener::bind((FIRST, 0)).expect("bind"));
+    taken
+        .each_ref()
+        .map(|taken| taken.local_addr().expect("address").port())
+}
+
 pub fn free_port() -> u16 {
-    let taken = TcpListener::bind((FIRST, 0)).expect("bind");
-    taken.local_addr().expect("address").port()
+    let [port] = free_ports();
+    port
 }
 
 pub fn section(port: u16, encryption: &str) -> &'static str {

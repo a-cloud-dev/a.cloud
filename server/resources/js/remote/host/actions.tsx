@@ -13,7 +13,7 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
-import { useCopy } from './useCopy.ts'
+import { useCopy, type Copied } from './useCopy.ts'
 
 type MenuItem = PropsOf<'Menu'>['items'][number]
 
@@ -26,7 +26,7 @@ export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item
   ])
 }
 
-export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
+export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: Copied) => Promise<void>) {
   return (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
     if (item.file) return events.includes('file') ? session.picks.ask({ ...item.file, node: id, label: item.label, tell: (files) => session.emit(id, 'file', { id: item.id, files }) }) : undefined

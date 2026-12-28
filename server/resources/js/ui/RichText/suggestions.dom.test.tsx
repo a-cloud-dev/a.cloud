@@ -17,7 +17,7 @@ beforeEach(() => void focused.mockClear())
 
 const people = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Ann' }]
 const source: Source = {
-  people: async () => people.map(({ id, name }) => ({ id: `u${id}`, label: name, text: name, userId: id })),
+  people: async () => people.map(({ id, name }) => ({ id: `u${id}`, label: name, text: `@${name}`, userId: id })),
   issues: async () => [],
 }
 
@@ -40,7 +40,7 @@ async function open(element: ReactElement) {
     await settle()
   }
   const blocks = () => (engine.model().doc.content ?? []).map((block) => block.type)
-  const mentioned = () => JSON.stringify(engine.model().doc).match(/"userId":\d+/g) ?? []
+  const mentioned = () => JSON.stringify(engine.model().doc).match(/"userId":\d+,"label":"[^"]*"/g) ?? []
   return { write, press, blocks, mentioned }
 }
 
@@ -73,7 +73,7 @@ describe.each([['the small field', field], ['the field of a form', input], ['the
     await editor.press('ArrowDown')
     await editor.press('Tab')
 
-    expect(editor.mentioned()).toEqual(['"userId":2'])
+    expect(editor.mentioned()).toEqual(['"userId":2,"label":"Ann"'])
     expect(options()).toEqual([])
   })
 

@@ -4,6 +4,7 @@ import type { Me } from '@/types/api'
 import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
+import { Badged } from '@/ui/NavBadge'
 import { BarRow, type InRoom } from '@/ui/fileBar/BarRow'
 import { createFileState, type OpenPage } from '@/ui/fileBar/state'
 import { useAppBar } from '@/ui/appBar'
@@ -14,9 +15,10 @@ import { Brand } from './Brand'
 import { InstanceMark } from './InstanceMark'
 import { openSearch } from './openSearch'
 
-type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings?: { label: string; open: () => void }; menu: ReactNode; search?: ReactNode; children: InRoom }
+type Props = { app: SwitcherApp; apps: readonly SwitcherApp[]; me: Me | null; phone: boolean; settings?: { label: string; open: () => void }; unread?: number; menu: ReactNode; search?: ReactNode; children: InRoom }
 
 const SQUARE_SIZE = 20
+const nameOf = (label: string, unread: number) => (unread > 0 ? `${label}, ${unread}` : label)
 const NOTHING: OpenPage['end'] = []
 
 export function PageBar({ me, ...props }: Props) {
@@ -34,7 +36,7 @@ function PhoneBar({ me, ...props }: Props & { me: Me }) {
   )
 }
 
-function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: ReturnType<typeof useBarRest>['rest'] }) {
+function Bar({ app, me, phone, unread = 0, menu, search, rest, children }: Props & { rest: ReturnType<typeof useBarRest>['rest'] }) {
   const t = useT()
   const { page, passed, filled } = useAppBar()
   const [empty] = useState(() => ({ state: createFileState(), press: () => undefined }))
@@ -51,7 +53,7 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
       keepsMain
       lead={({ short }) => (
         <>
-          {page?.back ? <IconButton icon={ArrowLeftIcon} label={page.back.label} tipAlign="start" onClick={page.back.go} /> : menu}
+          {page?.back ? <Badged count={unread}><IconButton icon={ArrowLeftIcon} label={nameOf(page.back.label, unread)} tipAlign="start" onClick={page.back.go} /></Badged> : menu}
           {page?.back ? null : <InstanceMark />}
           {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} short={short} />}
         </>

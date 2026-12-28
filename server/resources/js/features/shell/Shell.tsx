@@ -13,7 +13,7 @@ import { NavSection } from '@/ui/kit/NavSection'
 import { NavAction, NavItem } from '@/ui/NavItem'
 import type { NavMode, NavTab } from '@/ui/appBar'
 import { SideColumn } from './SideColumn'
-import { useSideBar } from './useSideBar'
+import { unreadIn, useSideBar } from './useSideBar'
 import { AppSwitcher, type SwitcherApp } from './AppSwitcher'
 import { BottomNav, type BottomItem } from './BottomNav'
 import { SkipLink, TopBar } from './Header'
@@ -83,6 +83,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             me={me}
             phone={phone}
             settings={given}
+            unread={phone && page?.back ? unreadIn(bar.bottom) : 0}
             search={search}
             menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : here))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
           >
@@ -125,9 +126,9 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         )}
         <PageMain>{children}</PageMain>
         {me ? <Assistant /> : null}
-        {round && !typing ? <RoundCreate /> : null}
+        {round && !typing ? <RoundCreate key={url} /> : null}
       </div>
-      {phone && bar.bottom && !file ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}
+      {phone && bar.bottom && !file && !page?.back ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}
       {me ? <Overlays /> : null}
       {contribute}
     </div>

@@ -95,18 +95,23 @@ const shown = (wanted: (button: HTMLButtonElement) => boolean | undefined): Prom
     }),
   )
 
+const focusIsBackOn = (button: () => Element | null | undefined) => act(() => vi.waitFor(() => expect(document.activeElement).toBe(button())))
+
 test('a day is picked, and can be taken away', async () => {
   const { sent } = await draw([table({ cells: [{ day: '2027-01-09' }, { day: null }] })])
 
   await click(opener('Status: empty, change'))
   expect([...document.querySelectorAll('button')].some((each) => each.textContent === 'No day')).toBe(false)
   await press(document.activeElement ?? document.body, 'Escape')
+  await focusIsBackOn(() => opener('Status: empty, change'))
 
-  const named = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Status: "]')][0]
+  const ofFirstRow = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Status: "]')
+  const named = ofFirstRow()
   expect(named?.textContent).toContain('9')
   await click(named)
   await click(await shown((each) => each.getAttribute('aria-label')?.includes('January 12')))
-  await click([...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Status: "]')][0])
+  await focusIsBackOn(ofFirstRow)
+  await click(ofFirstRow())
   await click(await shown((each) => each.textContent === 'No day'))
 
   expect(sent).toEqual([

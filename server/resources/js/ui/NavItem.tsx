@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 import { isValidElement, use, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
+import { useLocale } from '@/i18n'
 import { Icon, type LucideIcon } from './Icon'
 import { cn } from './shadcn/utils'
 import { listCount } from './NavBadge'
@@ -49,6 +50,7 @@ export function NavAction({ icon, label, active = false, children, ...rest }: Ac
 
 export function NavItem({ href, onPress, pressed, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, strong = false, trailing, sign, indent = 0 }: Props) {
   const name = useNavName(label, count, strong)
+  const locale = useLocale()
   if (use(InStrip)) return <StripItem href={href} onPress={onPress} pressed={pressed} icon={icon} label={label} active={active} count={count} strong={strong} trailing={trailing} sign={sign} />
   return (
     <div data-slot="nav-item" className="group/nav relative">
@@ -64,7 +66,7 @@ export function NavItem({ href, onPress, pressed, icon, label, active, filledWhe
       >
         {isValidElement(icon) ? icon : <Icon icon={icon} filled={active && filledWhenActive} size={16} />}
         <span className={cn('flex-1 truncate', strong && 'font-semibold text-foreground')}>{label}</span>
-        {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{listCount(count)}</span> : null}
+        {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{listCount(count, locale)}</span> : null}
         {!count && strong ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : null}
       </NavTarget>
       {sign ? <div className={cn('absolute top-1/2 -translate-y-1/2', trailing ? 'right-8' : 'right-0.5')}>{sign}</div> : null}

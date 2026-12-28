@@ -50,7 +50,7 @@ export function Suggestions({ engine, store, source }: Props) {
     run(engine)
   }
   const insert = (item: Pick, range: Trigger) => {
-    if (item.userId !== undefined) engine.exec(insertMention(item.userId, item.text || item.label, range))
+    if (item.userId !== undefined) engine.exec(insertMention(item.userId, item.label, range))
     else if (item.href !== undefined) engine.exec(insertPageLink(item.href, item.label, range))
     else instead(range, () => engine.exec(insertText(`${item.text} `)))
   }

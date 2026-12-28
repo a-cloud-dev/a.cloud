@@ -12,6 +12,7 @@ import { TileList } from '@/ui/TileList'
 import { movedRows, type ListMove } from '@/ui/listMove'
 import { useDraft } from './draft.ts'
 import { Tiled } from './tileItem.tsx'
+import { RowEditing } from './rowMark.tsx'
 import { useMoves } from './useMoves.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
@@ -57,10 +58,13 @@ export function RemoteList({ session, node, draw }: Props) {
   const held = shown.map((row) => (nodeOf(session, row)?.type === 'ListItem' ? draw(row) : <li key={row}>{draw(row)}</li>))
   const holderRef = useRef<HTMLDivElement>(null)
   useEvenEnds(holderRef, props.aligned === true && !phone)
+  const editing = { choices: props.choices, edit: listens('edit') ? (item: string, key: string, text: string) => session.emit(id, 'edit', { item, key, text }) : undefined }
   const holding = (content: ReactNode) => (
-    <div ref={holderRef} className="contents">
-      {content}
-    </div>
+    <RowEditing value={editing}>
+      <div ref={holderRef} className="contents">
+        {content}
+      </div>
+    </RowEditing>
   )
   if (props.loading && held.length === 0) return <Skeleton rows={WAITING_ROWS} label={props.label ?? t('common.loading')} />
   if (props.tiles || (!listens('move') && !listens('add') && !props.selectable)) {
@@ -68,9 +72,11 @@ export function RemoteList({ session, node, draw }: Props) {
     if (props.tiles)
       return (
         <Tiled value>
-          <TileList label={props.label} line={props.tiles === 'row'}>
-            {held}
-          </TileList>
+          <RowEditing value={{ choices: props.choices }}>
+            <TileList label={props.label} line={props.tiles === 'row'}>
+              {held}
+            </TileList>
+          </RowEditing>
         </Tiled>
       )
     return holding(<List label={props.label}>{held}</List>)

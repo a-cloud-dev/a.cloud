@@ -7,6 +7,7 @@ import { EmojiPicker, prepareEmoji } from '@/ui/EmojiPicker'
 import { Menu } from '@/ui/Menu'
 import { readyView } from '@/ui/readyView'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
+import type { Copied } from './useCopy.ts'
 import type { DialogAsked, EmojiAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
 import { fieldsTwice } from './askedTabs.ts'
@@ -77,7 +78,7 @@ function useStartAtFirst(wanted: boolean) {
   useEffect(() => (wanted ? nextFrame(() => document.querySelector<HTMLElement>(FIRST_ITEM)?.focus()) : undefined), [wanted])
 }
 
-type Copy = (given: string) => Promise<void>
+type Copy = (given: Copied) => Promise<void>
 type AnchoredProps<Asked> = { asked: Asked; box: Box; answer: (value: string | null) => void }
 
 const placed = (style: Omit<Box, 'ceiling'>) => <span aria-hidden className="pointer-events-none fixed" style={style} />

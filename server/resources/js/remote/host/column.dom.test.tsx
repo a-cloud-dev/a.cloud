@@ -38,6 +38,13 @@ describe('a column for the list of an app', () => {
     expect(sent).toEqual([['action', 'new']])
   })
 
+  test('has no title line of its own when a surface fills it, only a name for a screen reader', async () => {
+    phone(false)
+    await draw([[2, 'ListColumn', { label: 'Rooms' }, [], [3]], [3, 'Surface', { name: 'list', label: 'Rooms', height: 'fill' }, [], []], [5, 'Text', {}, [], ['x']]], {}, { title: 'Chat' }, [2, 5])
+    expect(column()?.querySelector('header')).toBeNull()
+    expect(column()?.querySelector('h2')?.className).toBe('sr-only')
+  })
+
   test('is all a phone shows until something is open', async () => {
     phone(true)
     await page(false)

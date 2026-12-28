@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import type { LeadMark, Mark, TrailMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
@@ -14,6 +14,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Row } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { usePageFiles } from './part.ts'
+import type { ChosenMark } from './rowMark.tsx'
 import { Cover, isCover } from './cover.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { linkOf } from './linkOf.ts'
@@ -61,7 +62,9 @@ export function AvatarMark({ session, name, label, colour, square, showName, fil
   )
 }
 
-const textsOf = (marks: readonly (Mark | LeadMark | TrailMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
+type Drawn = Mark | LeadMark | TrailMark | ChosenMark
+
+const textsOf = (marks: readonly Drawn[]): string[] => marks.flatMap((mark) => ('kind' in mark && mark.kind === 'text' ? [mark.text] : []))
 
 const isSaid = (name: string | undefined, texts: readonly string[]): boolean => name !== undefined && texts.some((text) => text.includes(name))
 
@@ -135,15 +138,15 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
   }
 }
 
-type MarksProps = { session: Session; marks: readonly (Mark | LeadMark | TrailMark)[]; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean; touch?: boolean }
+type MarksProps = { session: Session; marks: readonly Drawn[]; own?: (mark: ChosenMark) => ReactNode; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean; touch?: boolean }
 
-export function Marks({ session, marks, links, truncate, cell, wrap, beside, touch }: MarksProps) {
+export function Marks({ session, marks, own, links, truncate, cell, wrap, beside, touch }: MarksProps) {
   const texts = [...(beside === undefined ? [] : [beside]), ...textsOf(marks)]
   return (
     <Row gap={2} wrap={wrap}>
       {marks.map((mark, index) => {
-        if (isCover(mark)) return <Cover key={index} session={session} mark={mark} title={beside ?? ''} />
-        const shown = mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} touch={touch} />
+        if ('kind' in mark && isCover(mark)) return <Cover key={index} session={session} mark={mark} title={beside ?? ''} />
+        const shown = !('kind' in mark) ? <Fragment key={mark.key}>{own?.(mark)}</Fragment> : mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} touch={touch} />
         return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
           <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
             {shown}

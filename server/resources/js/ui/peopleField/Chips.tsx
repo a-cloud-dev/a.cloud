@@ -50,7 +50,7 @@ function Chip({ at, person, ...props }: Props & { at: number; person: PersonEntr
   const { disabled, picture, onRemove, onEdit, onPress, nodesRef } = props
   const name = person.invalid ? t('plugin.people.invalid', { name: spoken(person) }) : spoken(person)
   return (
-    <li className={cn(CHIP, 'h-6 max-w-full gap-1 border border-transparent bg-muted pl-0.5 text-foreground focus-within:border-ring focus-within:bg-selected pointer-coarse:h-8', person.invalid && 'border-destructive text-destructive')}>
+    <li className={cn(CHIP, 'h-6 min-w-0 max-w-full gap-1 border border-transparent bg-muted pl-0.5 text-foreground focus-within:border-ring focus-within:bg-selected pointer-coarse:h-8', person.invalid && 'border-destructive text-destructive')}>
       <button
         type="button"
         tabIndex={-1}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTabInSight } from './hooks/useTabInSight'
 import { FADES_ON, useScrollReach } from './hooks/useScrollReach'
 import { Tabs as Root, TabsList, TabsTrigger } from './shadcn/tabs'
 import { cn } from './shadcn/utils'
@@ -23,6 +24,7 @@ const HEIGHTS = { dense: 'h-dense', row: 'h-row px-2', toolbar: 'h-toolbar px-2'
 
 export function Tabs({ value, tabs, onChange, label, height = 'row', divided = true, stretch = false, fill = false, leading, renderTab, children }: Props) {
   const { ref, reach } = useScrollReach<HTMLDivElement>(tabs.length)
+  useTabInSight(ref, `${value} ${JSON.stringify(tabs)}`)
   return (
     <Root value={value} onValueChange={onChange} className={cn('min-w-0 gap-0', fill && 'min-h-0 flex-1', height === 'fill' && 'h-full')}>
       <TabsList ref={ref} aria-label={label} className={cn('shrink-0', HEIGHTS[height], divided && 'border-b border-border', reach.forward && FADES_ON)}>

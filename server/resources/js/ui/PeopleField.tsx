@@ -48,29 +48,25 @@ export function PeopleField(props: PeopleFieldProps) {
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const people = usePeople(props, { input, chips })
   const { shown, active } = people.suggestions
+  const isOne = most === 1
+  const isHeld = isOne && value.length > 0
   const open = shown.length > 0
   const message = error ?? hint
-  const begin = () => {
-    input.current?.focus()
-    people.offer()
-  }
   const leave = (event: FocusEvent) => {
-    if (event.currentTarget.contains(event.relatedTarget)) return
-    people.commit()
-    people.suggestions.close()
+    if (!event.currentTarget.contains(event.relatedTarget)) people.leave()
   }
   const press = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
-    begin()
+    people.begin()
   }
   return (
     <div data-slot="people-field" data-line={line || undefined} onBlur={leave} className={cn('w-full min-w-0', line ? lineClass : 'flex flex-col gap-1', line && error && 'border-destructive')}>
       <label htmlFor={id} className={plain ? 'sr-only' : line ? lineLabelClass : 'text-xs font-medium text-muted-foreground'}>
         {label}
       </label>
-      <div ref={setAnchor} onMouseDown={press} className={line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, plain && PLAIN, error && 'border-destructive')}>
-        <Chips people={value} nodesRef={chips} disabled={disabled} label={label} picture={picture} onRemove={people.remove} onEdit={people.edit} onPress={most === 1 ? begin : undefined} focusChip={people.focusChip} />
+      <div ref={setAnchor} onMouseDown={press} className={cn(line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, plain && PLAIN, error && 'border-destructive'), isHeld && 'flex-nowrap')}>
+        <Chips people={value} nodesRef={chips} disabled={disabled} label={label} picture={picture} onRemove={people.remove} onEdit={people.edit} onPress={isOne ? people.begin : undefined} focusChip={people.focusChip} />
         <input
           ref={input}
           id={id}
@@ -92,7 +88,7 @@ export function PeopleField(props: PeopleFieldProps) {
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={cn('h-6 min-w-16 flex-1 bg-transparent outline-none placeholder:text-subtle pointer-coarse:h-8', (!line || value.length > 0) && 'px-2')}
+          className={cn('h-6 flex-1 bg-transparent outline-none placeholder:text-subtle pointer-coarse:h-8', isHeld ? cn('min-w-0 focus:min-w-12', people.text !== '' && 'focus:min-w-1/2') : 'min-w-16', (!line || value.length > 0) && 'px-2')}
         />
       </div>
       {message ? (

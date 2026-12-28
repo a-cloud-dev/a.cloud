@@ -1,4 +1,5 @@
 import { useT } from '@/i18n'
+import { useCardInFront } from '@/ui/cardsInFront'
 import { Notice } from '@/ui/Notice'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { AvatarMark } from './marks.tsx'
@@ -7,6 +8,7 @@ import { sends, type PartProps } from './part.ts'
 
 export function RemoteNotice({ session, node }: PartProps<'Notice'>) {
   const { props } = node
+  useCardInFront(props.actions?.length ? session.plugin.id : null)
   const on = sends(session, node)
   const act = (id: string) => {
     const to = props.actions?.find((action) => action.id === id)?.to

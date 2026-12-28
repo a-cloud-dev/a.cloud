@@ -36,7 +36,7 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   }
   const entryOf = (typed: string) => exactEntry(typed, suggestions.matching) ?? typedEntry(typed, suggestedOnly)
   const take = (entries: readonly PersonEntry[], rest = '', from: readonly PersonEntry[] = value) => {
-    const next = added(from, entries, most)
+    const next = added(from, isOne ? entries.filter((entry) => !entry.invalid) : entries, most)
     type([...next.left, rest].filter(Boolean).join(', '))
     const fresh = next.people.filter((person) => !from.includes(person))
     if (fresh.length === 0 && from === value) return
@@ -46,16 +46,22 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   const commit = (chosen?: PersonEntry) => {
     const typed = text.trim()
     if (chosen) take([chosen])
-    else if (typed !== '') {
-      const entry = entryOf(typed)
-      if (isOne && entry.invalid) type('')
-      else take([entry])
-    }
+    else if (typed !== '') take([entryOf(typed)])
+  }
+  const leave = () => {
+    if (isOne && value.length > 0) {
+      if (text !== '') type('')
+    } else commit()
+    suggestions.close()
   }
   const offer = () => {
     if (!isOne || text.trim() !== '') return
     suggestions.offer()
     onSearch?.('')
+  }
+  const begin = () => {
+    refs.input.current?.focus()
+    offer()
   }
   const remove = (at: number) => {
     const gone = value[at]
@@ -66,6 +72,7 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   const edit = (at: number) => {
     const held = value[at]
     if (!held) return
+    if (isOne) return begin()
     const typed = text.trim()
     const others = value.filter((_, index) => index !== at)
     onChange(typed === '' ? others : added(others, [entryOf(typed)]).people)
@@ -86,8 +93,8 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
     event.preventDefault()
     take(allEntries(`${text},${pasted}`).map(entryOf))
   }
-  const keys = { offer, commit, remove, edit, focusChip, suggestions, text, chosen: value.length }
-  return { text, said, suggestions, change, paste, commit, offer, remove, edit, focusChip, keyDown: (event: KeyboardEvent<HTMLInputElement>) => inputKeys(event, keys) }
+  const keys = { offer, commit, remove, edit, focusChip, suggestions, text, isOne, chosen: value.length }
+  return { text, said, suggestions, change, paste, begin, commit, leave, offer, remove, edit, focusChip, keyDown: (event: KeyboardEvent<HTMLInputElement>) => inputKeys(event, keys) }
 }
 
 type Keys = {
@@ -97,6 +104,7 @@ type Keys = {
   focusChip: (at: number) => void
   suggestions: ReturnType<typeof useSuggestions>
   text: string
+  isOne: boolean
   chosen: number
 }
 
@@ -116,7 +124,7 @@ function arrowsAndEscape(event: KeyboardEvent<HTMLInputElement>, { suggestions, 
 
 function inputKeys(event: KeyboardEvent<HTMLInputElement>, keys: Keys) {
   if (event.nativeEvent.isComposing || arrowsAndEscape(event, keys)) return
-  const { commit, remove, focusChip, suggestions, text, chosen } = keys
+  const { commit, remove, focusChip, suggestions, text, isOne, chosen } = keys
   const field = event.currentTarget
   const atStart = field.selectionStart === 0 && field.selectionEnd === 0
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commit()
@@ -125,7 +133,7 @@ function inputKeys(event: KeyboardEvent<HTMLInputElement>, keys: Keys) {
     commit(event.key === 'Tab' && !suggestions.isWalked && mayBeAddress(text) ? undefined : suggestions.highlighted)
   } else if (event.key === 'Backspace' && text === '' && chosen > 0) {
     event.preventDefault()
-    remove(chosen - 1)
+    if (!(isOne && event.repeat)) remove(chosen - 1)
   } else if (event.key === 'ArrowLeft' && atStart && chosen > 0) {
     event.preventDefault()
     focusChip(chosen - 1)

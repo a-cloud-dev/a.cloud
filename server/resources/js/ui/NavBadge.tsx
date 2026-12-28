@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react'
+import type { Locale } from '@/i18n'
 import { cn } from './shadcn/utils'
 
 const MOST_SHOWN = 99
 const MOST_IN_FULL = 9999
-const short = new Intl.NumberFormat('en', { notation: 'compact' })
 
-export const listCount = (count: number): string => (count > MOST_IN_FULL ? short.format(count) : String(count))
-
+export const listCount = (count: number, locale: Locale): string => new Intl.NumberFormat(locale, count > MOST_IN_FULL ? { notation: 'compact' } : undefined).format(count)
 export function NavBadge({ count, strong }: { count?: number | null; strong?: boolean }) {
   if (count) {
     return (

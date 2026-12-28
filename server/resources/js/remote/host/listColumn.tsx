@@ -8,6 +8,7 @@ import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
 import { useInPlace } from './inPlace.ts'
 import type { NodeOf, PartProps } from './part.ts'
+import { Filled } from './named.ts'
 import { Reader } from './reader.ts'
 import type { Session } from './session.ts'
 
@@ -52,9 +53,12 @@ export function ColumnFrame({ node, column, children }: { node: Column | undefin
 export function ListColumnPart({ session, node, children }: PartProps<'ListColumn'>) {
   const phone = useIsPhone()
   const reader = use(Reader)
+  const [first] = node.children
+  const sole = node.children.length === 1 && typeof first === 'number' ? session.node(first) : undefined
+  const bare = sole?.type === 'Surface' && sole.props.height === 'fill'
   return (
-    <ListColumn label={node.props.label} storageKey={`plugin-column:${session.plugin.id}`} actions={sectionButtons(session, node.id, node.props.actions, node.events)} full={phone} hidden={phone && node.props.open === true}>
-      <Folds value={`acloud.fold.${reader}.${session.plugin.id}`}>{children}</Folds>
+    <ListColumn label={node.props.label} storageKey={`plugin-column:${session.plugin.id}`} actions={sectionButtons(session, node.id, node.props.actions, node.events)} full={phone} hidden={phone && node.props.open === true} bare={bare}>
+      <Folds value={`acloud.fold.${reader}.${session.plugin.id}`}><Filled value={bare}>{children}</Filled></Folds>
     </ListColumn>
   )
 }

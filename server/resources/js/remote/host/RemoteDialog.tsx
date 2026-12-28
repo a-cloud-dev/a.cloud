@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
 import { Dialog } from '@/ui/Dialog'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { LINES_TOUCH } from '@/ui/lineField'
 import { onlySays } from './onlySays.ts'
 import { sends, useTree, type PartProps } from './part.ts'
@@ -10,6 +11,7 @@ import { sends, useTree, type PartProps } from './part.ts'
 export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   const t = useT()
   const { props } = node
+  const phone = useIsPhone()
   const [dismissed, setDismissed] = useState<number | null>(null)
   const form = useId()
   const saysOnly = onlySays(useTree(session), node.children)
@@ -32,6 +34,7 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   const held = confirm ? <form id={form} noValidate onSubmit={submit} className={body}>{children}</form> : <div className={body}>{children}</div>
   return (
     <Dialog
+      focusFirstField={phone && !saysOnly && !isEmpty ? 'asked' : true}
       open={props.open && (dismissed === null || session.sequence() > dismissed)}
       onClose={close}
       title={props.title}
