@@ -5,18 +5,23 @@ type Names = ReadonlySet<string>
 const named = (...types: TreeNode['type'][]): Names => new Set(types)
 
 const open = lateFile(() => import('./openParts.ts'))
+const pickers = lateFile(() => import('./pickers.tsx'))
 const rare = lateFile(() => import('./rareParts.ts'))
 
 const FILES = [
   { file: open, names: named('FileBar', 'Surface') },
-  { file: rare, names: named('Board', 'CommandPicker', 'FileActions', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
+  { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MultiSelectField', 'TimeField') },
+  { file: rare, names: named('Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
 ]
 
 export const FileBarPart = open.part((parts) => parts.FileBarPart)
 export const RemoteSurface = open.part((parts) => parts.RemoteSurface)
 
+export const RemotePicker = pickers.part((parts) => parts.RemotePicker)
+
 export const BoardPart = rare.part((parts) => parts.BoardPart)
 export const RemoteCommandPicker = rare.part((parts) => parts.RemoteCommandPicker)
+export const RemoteDockWindow = rare.part((parts) => parts.RemoteDockWindow)
 export const RemoteFileActions = rare.part((parts) => parts.RemoteFileActions)
 export const RemoteFilePicker = rare.part((parts) => parts.RemoteFilePicker)
 export const RemoteNameField = rare.part((parts) => parts.RemoteNameField)
@@ -26,7 +31,7 @@ export const RibbonPart = rare.part((parts) => parts.RibbonPart)
 
 export async function prepareLateParts(): Promise<void> {
   await open.prepare()
-  await rare.prepare()
+  await Promise.all([rare.prepare(), pickers.prepare()])
 }
 
 export function lateFor(types: readonly string[]): Promise<unknown> | undefined {

@@ -5,7 +5,6 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { formClass, Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
-import { RemoteDockWindow } from './dock.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { RemoteList } from './lists.tsx'
@@ -13,7 +12,7 @@ import { RemoteBanner } from './covers.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteTable } from './tables.tsx'
-import { RemoteColourField, sectionButtons } from './planning.tsx'
+import { sectionButtons } from './planning.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -22,7 +21,7 @@ import { RemoteExtra } from './extras.tsx'
 import { linkOf } from './linkOf.ts'
 import { CopyButton } from './copy.tsx'
 import { RemoteListItem } from './listItem.tsx'
-import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
+import { RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
@@ -40,9 +39,11 @@ import {
   BoardPart,
   FileBarPart,
   RemoteCommandPicker,
+  RemoteDockWindow,
   RemoteFileActions,
   RemoteFilePicker,
   RemotePeopleField,
+  RemotePicker,
   RemoteSelectionBar,
   RemoteSurface,
   RibbonPart,
@@ -169,11 +170,12 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Select':
       return <RemoteSelect session={session} node={node} />
     case 'MultiSelectField':
-      return <RemoteMultiSelect session={session} node={node} />
     case 'TimeField':
-      return <RemoteTimeField session={session} node={node} />
     case 'DateField':
-      return <RemoteDateField session={session} node={node} />
+    case 'ColourField':
+    case 'FileField':
+    case 'DropArea':
+      return <RemotePicker session={session} node={node} />
     case 'Properties':
       return <Properties label={node.props.label}>{children}</Properties>
     case 'Property':
@@ -257,8 +259,6 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {children}
         </Callout>
       )
-    case 'ColourField':
-      return <RemoteColourField session={session} node={node} />
     case 'Chart':
     case 'Calendar':
     case 'Graph':
@@ -284,13 +284,11 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Access':
     case 'Reactions':
     case 'NameField':
-    case 'FileField':
     case 'Image':
     case 'FileLink':
     case 'WhenVisible':
     case 'Hotkey':
     case 'Popover':
-    case 'DropArea':
       return (
         <RemoteExtra session={session} node={node}>
           {children}

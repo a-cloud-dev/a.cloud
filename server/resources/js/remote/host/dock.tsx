@@ -1,12 +1,10 @@
-import { createContext, use, useState } from 'react'
+import { use, useState } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '@/ui/shadcn/utils'
 import { DockWindow, type DockSize } from '@/ui/DockWindow'
 import { windowFoot } from './footed.tsx'
 import { sends, type PartProps } from './part.ts'
-import { WindowBody, WindowFoot } from './windowRoom.ts'
-
-export const Away = createContext(false)
+import { Away, WindowBody, WindowFoot } from './windowRoom.ts'
 
 function useSize(asked: DockSize | undefined): [DockSize, (size: DockSize) => void] {
   const [picked, pick] = useState<{ over: DockSize | undefined; size: DockSize } | null>(null)

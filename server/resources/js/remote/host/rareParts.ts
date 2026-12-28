@@ -1,5 +1,6 @@
 export { BoardPart } from './board.tsx'
 export { RemoteCommandPicker } from './commands.tsx'
+export { RemoteDockWindow } from './dock.tsx'
 export { RemoteFileActions } from './fileActions.tsx'
 export { RemoteFilePicker } from './files.tsx'
 export { RemoteNameField } from './names.tsx'

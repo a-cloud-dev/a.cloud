@@ -1,19 +1,15 @@
-import { use, type ReactNode } from 'react'
-import { uploadForPlugin } from '@/http/pluginCall'
+import type { ReactNode } from 'react'
 import { Button } from '@/ui/Button'
 import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
-import { UploadField } from '@/ui/UploadField'
-import { DropArea } from '@/ui/DropArea'
 import { filesAddress } from './filesAddress.ts'
 import { RemoteNameField } from './lateParts.ts'
 import { RemoteAccess, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
-import { WindowFoot } from './windowRoom.ts'
 
-type Extra = 'Access' | 'Reactions' | 'NameField' | 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
+type Extra = 'Access' | 'Reactions' | 'NameField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label, group } = node.props
@@ -25,7 +21,6 @@ function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
 
 export function RemoteExtra({ session, node, children }: PartProps<Extra>): ReactNode {
   const files = usePageFiles(session)
-  const foot = use(WindowFoot)
   const emit = (name: string, detail: Parameters<Session['emit']>[2]) => {
     if (node.events.includes(name)) session.emit(node.id, name, detail)
   }
@@ -37,29 +32,6 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
       return <RemoteReactions session={session} node={node} />
     case 'NameField':
       return <RemoteNameField session={session} node={node} />
-    case 'DropArea':
-      return (
-        <DropArea
-          label={node.props.label}
-          accept={node.props.accept}
-          disabled={node.props.disabled || !node.events.includes('drop')}
-          upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
-          onDrop={(files) => emit('drop', files)}
-        />
-      )
-    case 'FileField':
-      return (
-        <UploadField
-          foot={foot}
-          label={node.props.label}
-          accept={node.props.accept}
-          multiple={node.props.multiple}
-          disabled={node.props.disabled}
-          error={node.props.error}
-          upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
-          onChange={(files) => emit('change', files)}
-        />
-      )
     case 'Image': {
       const source = fileAddress(files, node.props.file)
       return source ? <img src={source} alt={node.props.alt} loading="lazy" className="max-w-full self-start rounded-md" /> : null
