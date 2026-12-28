@@ -52,6 +52,8 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 21. `RichText` read only: `contents="beside"`, the headings beside the text when there is room, marking where one reads, a closed entry at the top when there is not. From three headings on. An app can neither scroll to a heading nor learn the position.
 22. The search for signs finds nothing for "squid" or "octopus": check the search words in English and German against the whole list.
 
+23. On a phone the card of a notice covers the title and the buttons of the page. Give it a place where it covers neither, and show no card at all for a thing whose own page is open in front (its address is the address of the page): it goes to the bell, already read.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
