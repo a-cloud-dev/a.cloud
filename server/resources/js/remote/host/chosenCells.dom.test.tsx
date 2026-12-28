@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { afterEach, beforeAll, expect, test } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { prepareLateParts } from './lateParts.ts'
 import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
@@ -86,6 +86,15 @@ test('many choices have a search', async () => {
   expect(sent).toEqual([['edit', { row: 'a', column: 'state', text: 'p11' }]])
 })
 
+const shown = (wanted: (button: HTMLButtonElement) => boolean | undefined): Promise<HTMLButtonElement> =>
+  act(() =>
+    vi.waitFor(() => {
+      const found = [...document.querySelectorAll('button')].find(wanted)
+      if (!found) throw new Error('not shown yet')
+      return found
+    }),
+  )
+
 test('a day is picked, and can be taken away', async () => {
   const { sent } = await draw([table({ cells: [{ day: '2027-01-09' }, { day: null }] })])
 
@@ -96,9 +105,9 @@ test('a day is picked, and can be taken away', async () => {
   const named = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Status: "]')][0]
   expect(named?.textContent).toContain('9')
   await click(named)
-  await click([...document.querySelectorAll('button')].find((each) => each.getAttribute('aria-label')?.includes('January 12')))
+  await click(await shown((each) => each.getAttribute('aria-label')?.includes('January 12')))
   await click([...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Status: "]')][0])
-  await click([...document.querySelectorAll('button')].find((each) => each.textContent === 'No day'))
+  await click(await shown((each) => each.textContent === 'No day'))
 
   expect(sent).toEqual([
     ['edit', { row: 'a', column: 'state', text: '2027-01-12' }],
