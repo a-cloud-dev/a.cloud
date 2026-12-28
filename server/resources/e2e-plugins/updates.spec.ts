@@ -9,6 +9,16 @@ const editor = (page: Page) => page.locator('.ProseMirror')
 
 const update = (page: Page) => page.request.post('/__mock/plugins/update')
 
+const editions = async (page: Page) => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
+
+async function reloadAgainIfTheQuestionWasWithdrawn(page: Page, words: string): Promise<void> {
+  await page.evaluate(() => Object.assign(window, { isBefore: true }))
+  if (await page.reload({ timeout: 10_000 }).then(() => true, () => false)) return
+  expect(await page.evaluate(() => 'isBefore' in window)).toBe(true)
+  await expect(editor(page)).toHaveText(words)
+  await page.reload()
+}
+
 async function writeAround(page: Page): Promise<void> {
   await page.goto('/apps/showcase/draft')
   await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
@@ -55,11 +65,12 @@ test('letters still on their way are in the text when somebody reloads before th
   await page.keyboard.type(' again', { delay: 30 })
 
   await update(page)
-  await page.reload()
+  await reloadAgainIfTheQuestionWasWithdrawn(page, 'Pier 4 opens again at noon')
 
   await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
   await page.request.post('/__mock/rooms/slow?')
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+  expect(await editions(page)).toBe(2)
   await page.waitForTimeout(500)
   await page.reload()
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
@@ -77,23 +88,21 @@ test('a text that cannot be opened again after an update says so', async ({ page
 })
 
 test('a page takes the update as soon as nothing on it is unsaved any more', async ({ page }) => {
-  const editions = async () => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
   await page.goto('/apps/showcase/answer')
   await page.getByLabel('Your answer').fill('Yes, at eight')
-  expect(await editions()).toBe(1)
+  expect(await editions(page)).toBe(1)
 
   await update(page)
   await page.getByRole('button', { name: 'Send' }).click()
 
   await expect(page.getByText('Sent Yes, at eight')).toBeVisible()
-  await expect.poll(editions).toBe(2)
+  await expect.poll(() => editions(page)).toBe(2)
   await page.getByLabel('Your answer').fill('And bring the oars')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('Sent Yes, at eight, And bring the oars')).toBeVisible()
 })
 
 test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
-  const editions = async () => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
   const words = 'Pier 4 is'
   await page.goto('/apps/showcase/echo')
   const note = page.getByLabel('Note', { exact: true })
@@ -106,9 +115,9 @@ test('whoever writes in a plain field keeps the cursor and every letter, and the
   await expect(note).toBeFocused()
   await page.keyboard.type(' open', { delay: 40 })
   await expect(note).toHaveValue(`${words} open`)
-  expect(await editions()).toBe(1)
+  expect(await editions(page)).toBe(1)
 
   await note.blur()
-  await expect.poll(editions).toBe(2)
+  await expect.poll(() => editions(page)).toBe(2)
   await expect(note).toHaveValue(`${words} open`)
 })
