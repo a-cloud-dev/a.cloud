@@ -46,6 +46,8 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 17. `ListColumn` without its own title line when a `Surface` fills it (Chat's list beside Search and New message has its own head), named for a screen reader only.
 18. A click into a surface that has not had the focus yet counts as a click also when the app calls `preventDefault` on mousedown: Chat's first click on a tool opened no menu. If the browser gives no safe way, one line in the guide.
 
+19. `Select` with `compact` and `search` together hides its label like `compact` alone does (the label stays for a screen reader). Read in the source by the agent of Projects, not seen.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
