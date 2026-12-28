@@ -215,6 +215,7 @@ impl Platform {
             }),
             Box::new(config::wire::Config {
                 settings: capabilities.settings.clone(),
+                public_url: capabilities.webhooks.public_url.clone(),
             }),
             Box::new(webhooks::wire::Webhooks {
                 webhooks: capabilities.webhooks.clone(),

@@ -104,6 +104,13 @@ async fn shares_are_written_only_for_the_calling_plugins_resources() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_app_learns_the_address_of_the_cloud_without_a_slash_at_the_end() {
+    let env = Env::new().await;
+
+    assert_eq!(env.notes(&[&["address"]]).await, ["ok:https://cloud.test"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn settings_are_declared_typed_and_written_by_operators_only() {
     let env = Env::new().await;
     assert_eq!(
