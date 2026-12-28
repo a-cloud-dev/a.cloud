@@ -174,3 +174,17 @@ describe('files of a page', () => {
     expect(container.querySelector('a')?.className).toContain('self-start')
   })
 })
+
+test('turning a page returns the table to its first row', async () => {
+  const rows = (from: number) => table({ page: { from, to: from + 2, total: 40 } }, ['page'])
+  const { container, update } = await draw([rows(1)])
+  const scroll = container.querySelector('[data-slot="data-table"] > div')
+  if (!(scroll instanceof HTMLElement)) throw new Error('no table')
+  scroll.scrollIntoView = vi.fn()
+  scroll.scrollTop = 120
+  await update(rows(1))
+  expect(scroll.scrollTop).toBe(120)
+  await update(rows(4))
+  expect(scroll.scrollTop).toBe(0)
+  expect(scroll.scrollIntoView).toHaveBeenCalledOnce()
+})

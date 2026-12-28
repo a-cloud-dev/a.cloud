@@ -5186,3 +5186,25 @@ tests = [
 [feature.ui]
 route = "/home"
 control = "Number at the app's icon"
+
+[[feature]]
+id = "plugins.wrap-fit"
+area = "plugins"
+title = "Apps can wrap a row title and its marks and size a select to its text"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/small.dom.test.tsx::a row can wrap its title and marks and a select can fit its text"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem and Select"
+
+[[feature]]
+id = "plugins.page-start"
+area = "plugins"
+title = "Changing pages takes a list or table back to its first row"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/tables.dom.test.tsx::turning a page returns the table to its first row", "server/resources/js/remote/host/small.dom.test.tsx::turning a list page reveals the start of the new list"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Paging"

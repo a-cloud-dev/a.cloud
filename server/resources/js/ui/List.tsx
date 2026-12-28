@@ -46,6 +46,7 @@ type ItemProps = Content & {
   ends?: ReactNode
   endsWide?: boolean
   oneLine?: boolean
+  wrap?: boolean
   unread?: boolean
   selected?: boolean
   className?: string
@@ -65,14 +66,14 @@ const WIDE_ONLY = '@max-lg/row:hidden'
 const SECOND_LINE = '@max-lg/row:h-6 @max-lg/row:max-w-full @max-lg/row:pr-0'
 const AS_HIGH_AS_OTHERS = '@max-lg/row:[[data-slot=list]:has([data-slot=item-ends])_&]:min-h-16'
 
-function Body({ icon, leading, title, description, meta, unread, single }: Extract<Content, { title: ReactNode }> & { unread?: boolean; single?: boolean }) {
+function Body({ icon, leading, title, description, meta, unread, single, wrap }: Extract<Content, { title: ReactNode }> & { unread?: boolean; single?: boolean; wrap?: boolean }) {
   return (
     <>
       {icon ? <Icon icon={icon} size={18} className="shrink-0 text-muted-foreground" /> : null}
       {leading ? <span data-lead className="inline-flex shrink-0">{leading}</span> : null}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <span data-slot="item-text" className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
-          <span data-slot="item-title" className={cn('text-sm text-foreground', single ? ONE_LINE : PHONE_LINES, (unread || description) && 'font-medium', unread && 'font-bold')}>{title}</span>
+          <span data-slot="item-title" className={cn('text-sm text-foreground', wrap ? 'line-clamp-2 wrap-anywhere whitespace-normal' : single ? ONE_LINE : PHONE_LINES, (unread || description) && 'font-medium', unread && 'font-bold')}>{title}</span>
           {description ? <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{description}</span> : null}
         </span>
         {meta ? <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{meta}</span> : null}
@@ -85,7 +86,7 @@ export function Item(props: ItemProps) {
   const { href, download, onClick, onHold, roomy = false, trailing, actions, below, expanded, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
   const stacks = Boolean(ends) && !oneLine && !endsWide
   const single = oneLine || Boolean(ends)
-  const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} />
+  const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} wrap={props.wrap && !oneLine} />
   const pressable = href !== undefined || onClick !== undefined
   const phone = useIsPhone()
   const fold = phone || props.folded?.always ? props.folded : undefined
@@ -118,7 +119,7 @@ export function Item(props: ItemProps) {
       {ends ? (
         <span className={cn(BESIDE, below && ABOVE_QUESTION, stacks && BELOW)}>
           <span className={cn('flex grow items-stretch', oneLine ? 'min-w-24' : 'min-w-40', stacks && '@max-lg/row:min-w-0')}>{main}</span>
-          <span data-slot={endsWide ? 'item-ends-wide' : 'item-ends'} className={cn(ENDS, endsWide && WIDE_ONLY, stacks && SECOND_LINE, stacks && (props.leading ? '@max-lg/row:pl-[calc(var(--lead,1rem)+1.5rem)]' : '@max-lg/row:pl-3'))}>{ends}</span>
+          <span data-slot={endsWide ? 'item-ends-wide' : 'item-ends'} className={cn(ENDS, endsWide && WIDE_ONLY, stacks && SECOND_LINE, stacks && props.wrap && '@max-lg/row:h-auto', stacks && (props.leading ? '@max-lg/row:pl-[calc(var(--lead,1rem)+1.5rem)]' : '@max-lg/row:pl-3'))}>{ends}</span>
         </span>
       ) : main}
       <span className="ml-auto flex min-h-row max-w-full min-w-0 items-center empty:hidden">

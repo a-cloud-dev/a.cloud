@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ActionCell, ActionHead } from './ActionCell'
-import { Paging, type Pages } from './Paging'
+import { Paging, usePageStart, type Pages } from './Paging'
 import { fittingColumns, leastWidth, smallWidth } from './fittingColumns'
 import { useElementSize } from './hooks/useElementSize'
 import { useIsNarrowTable } from './hooks/useMediaQuery'
@@ -137,7 +137,7 @@ const Gap = ({ height, span }: { height: number; span: number }) =>
 export function DataTable<R extends { id: string }>(props: Props<R>) {
   'use no memo'
   const { label, rows, actions, selection, paging, entry } = props
-  const scroll = useRef<HTMLDivElement>(null)
+  const scroll = usePageStart(paging?.from)
   const narrow = useIsNarrowTable()
   const actionsWidth = narrow ? NARROW_PAD + NARROW_SLOT * (props.narrowActions ?? 1) : WIDTH.actions
   const extra = (selection ? WIDTH.choose : 0) + (actions ? actionsWidth : 0)

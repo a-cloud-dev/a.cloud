@@ -77,6 +77,7 @@ export function TextField({ label, error, helper, trailing, filled, line = false
 type SelectChange = (event: { target: { value: string } }) => void
 
 type SelectFieldProps = {
+  fit?: boolean
   label: string
   children: ReactNode
   value?: string | number
@@ -100,7 +101,7 @@ function choicesOf(children: ReactNode): Choice[] {
   })
 }
 
-export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, mixed, error, helper, onChange }: SelectFieldProps) {
+export function SelectField({ fit, label, children, value, defaultValue, name, disabled, hideLabel, mixed, error, helper, onChange }: SelectFieldProps) {
   const choices = choicesOf(children)
   const [picked, setOwn] = useState<string | null>(null)
   const own = picked ?? (defaultValue === undefined ? (choices[0]?.value ?? '') : String(defaultValue))
@@ -111,7 +112,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
   const note = error ?? helper
   const shown = choices.find((choice) => choice.value === current)
   return (
-    <div data-slot="field" className="flex w-full flex-col gap-1">
+    <div data-slot="field" data-fit={fit || undefined} className={cn("flex flex-col gap-1", fit ? "w-fit max-w-full" : "w-full")}>
       <span id={labelId} className={hideLabel ? 'sr-only' : labelClass}>
         {label}
       </span>

@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, test } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { prepareLateParts } from './lateParts.ts'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
@@ -47,4 +47,25 @@ test('a mark of a card stands at the end of its line', async () => {
 
   expect(front?.textContent).toBe('quay')
   expect(end?.querySelector('[aria-label="Pia Nord"]')).not.toBeNull()
+})
+
+test('a row can wrap its title and marks and a select can fit its text', async () => {
+  const { container } = await draw([
+    [2, 'Row', {}, [], [3, 4]],
+    [3, 'ListItem', { title: 'Meeting', wrap: true, trailing: [{ kind: 'chip', label: 'Today' }] }, [], []],
+    [4, 'Select', { label: 'Day', value: 'a', fit: true, options: [{ label: 'Today', value: 'a' }] }, ['change'], []],
+  ])
+  expect(container.querySelector('[data-slot="item-title"]')?.classList.contains('line-clamp-2')).toBe(true)
+  expect(container.querySelector('[data-ends] [data-slot="row"]')?.classList.contains('flex-wrap')).toBe(true)
+  expect(container.querySelector('[data-slot="field"]')?.hasAttribute('data-fit')).toBe(true)
+})
+
+test('turning a list page reveals the start of the new list', async () => {
+  const list = (from: number): import('@a-cloud/ui/protocol').WireNode => [2, 'List', { page: { from, to: from, total: 3 } }, ['page'], [3]]
+  const { container, update } = await draw([list(1), [3, 'ListItem', { title: 'Entry' }, [], []]])
+  const start = container.querySelector('[data-slot="paging"]')?.parentElement
+  if (!start) throw new Error('no list')
+  start.scrollIntoView = vi.fn()
+  await update(list(2))
+  expect(start.scrollIntoView).toHaveBeenCalledOnce()
 })

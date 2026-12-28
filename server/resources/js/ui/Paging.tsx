@@ -1,9 +1,10 @@
+import { useLayoutEffect, useRef } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { IconButton } from './Button'
 import { cn } from './cn'
 
-export type Pages = { range: string; previous?: () => void; next?: () => void }
+export type Pages = { from?: number; range: string; previous?: () => void; next?: () => void }
 
 export function Paging({ range, previous, next, ruled = false }: Pages & { ruled?: boolean }) {
   const t = useT()
@@ -14,4 +15,17 @@ export function Paging({ range, previous, next, ruled = false }: Pages & { ruled
       <IconButton small icon={ChevronRightIcon} label={t('plugin.table.next')} disabled={!next} onClick={() => next?.()} />
     </div>
   )
+}
+
+export function usePageStart(from?: number) {
+  const start = useRef<HTMLDivElement>(null)
+  const previous = useRef(from)
+  useLayoutEffect(() => {
+    if (previous.current !== undefined && from !== undefined && previous.current !== from && start.current) {
+      start.current.scrollTop = 0
+      start.current.scrollIntoView({ block: 'start', inline: 'nearest' })
+    }
+    previous.current = from
+  }, [from])
+  return start
 }
