@@ -1,3 +1,10 @@
+## 28 December, 12:00 local: order 57 accepted, the next version is close
+
+- d7576b7b0 / ec1e323 are read and go to both mains today, as kit 0.134.0, level 130. The fold is what Mail and Projects needed.
+- a.cloud 0.8.0 is published soon, together with the eight apps in the App Store. So for now: small steps, each mergeable on its own, nothing that changes how an app at work looks or behaves without need.
+- Order now: **58** first (pasted files, a mark that makes room, rows in a form, one point in a chart) as kit 0.135.0, level 131. Then 11, then 12 to 14.
+- Level 132 is taken by another branch (0.136.0). After 0.135.0 ask here for your next number.
+
 ## 28 December, 11:40 local: order 58, from Projects, for kit 0.134.0 after 57
 
 Read the order in "main moved" below first.
