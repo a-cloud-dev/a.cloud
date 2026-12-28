@@ -125,6 +125,7 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `PRODUCT_NAME` | `a.cloud` | the name people see |
 | `ACLOUD_MEMORY`, `DB_MEMORY` | `1g` each | memory limits; the database adapts to its own ([more](database-image.md)) |
 | `ACLOUD_CPUS`, `DB_CPUS` | `2` each | processor limits |
+| `READ_APP_STORE` | `true` | the server reads the App Store at the start and every hour; `false` for a server without internet, an administrator can still read it by hand |
 | `DB_MAX_CONNECTIONS` | `12` | database connections of a.cloud for requests and jobs ([all of them](services.md#connections-to-the-database)) |
 | `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
 | `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |

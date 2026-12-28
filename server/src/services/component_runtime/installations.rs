@@ -49,11 +49,14 @@ impl Job {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Installations(Arc<Mutex<HashMap<String, Job>>>);
+pub(crate) struct Installations {
+    jobs: Arc<Mutex<HashMap<String, Job>>>,
+    one_at_a_time: Arc<tokio::sync::Mutex<()>>,
+}
 
 impl Installations {
     fn jobs(&self) -> MutexGuard<'_, HashMap<String, Job>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn join_or_start(
@@ -81,7 +84,9 @@ impl Installations {
             make_room(&mut jobs)?;
         }
         let (done, running) = watch::channel(None);
+        let one_at_a_time = Arc::clone(&self.one_at_a_time);
         drop(task::spawn(async move {
+            let _turn = one_at_a_time.lock().await;
             done.send_replace(Some(work.await));
         }));
         let kept = running.clone();

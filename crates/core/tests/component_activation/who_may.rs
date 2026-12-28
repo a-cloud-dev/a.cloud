@@ -11,6 +11,7 @@ use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
+use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
 
 type Tried = Vec<(&'static str, Result<(), ComponentError>)>;
@@ -202,8 +203,8 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
     tried
 }
 
-async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
-    let source = PluginRegistry {
+fn source() -> PluginRegistry {
+    PluginRegistry {
         id: "source".to_owned(),
         name: "Source".to_owned(),
         url: "https://plugins.example.test/index.json".to_owned(),
@@ -213,7 +214,11 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         cached_index_json: json!({}),
         synced_at: None,
         sync_error: String::new(),
-    };
+    }
+}
+
+async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
+    let source = source();
     let results = [
         (
             "add",
@@ -227,6 +232,13 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
             "record_sync",
             committed(&world.cloud, async |tx| {
                 acloud_apps::registries::record_sync(tx, &source, "", by).await
+            })
+            .await,
+        ),
+        (
+            "still_current",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::registries::still_current(tx, &source, by).await
             })
             .await,
         ),
@@ -284,20 +296,6 @@ pub fn client() -> Client {
         address: "192.0.2.7".to_owned(),
         agent: "test".to_owned(),
     }
-}
-
-async fn state(world: &World) -> TestResult<String> {
-    Ok(sqlx::query_scalar(
-        "SELECT concat_ws(' ',
-             (SELECT string_agg(id || enabled, ',' ORDER BY id) FROM plugins),
-             (SELECT revision || '/' || active_generation FROM plugin_component_scopes WHERE scope = $1),
-             (SELECT count(*) FROM plugin_component_authorities),
-             (SELECT count(*) FROM plugin_component_refusals),
-             (SELECT count(*) FROM plugin_registries))",
-    )
-    .bind(SCOPE)
-    .fetch_one(&world.db)
-    .await?)
 }
 
 #[sqlx::test]

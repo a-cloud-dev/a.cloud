@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acloud_api::{StoreChoice, StorePermission, StoreSubscription};
 use acloud_apps::{ComponentEdge, ComponentError, Install};
 use acloud_base::Error as CoreError;
-use acloud_catalog::{Answer, Offered, PackageError, agreed, fetch, offer, order};
+use acloud_catalog::{Answer, Arrival, Offered, PackageError, agreed, fetch, offer, order};
 use acloud_core::Cloud;
 use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::HeaderMap;
@@ -147,6 +147,7 @@ pub(crate) async fn install(
 ) -> Result<Response> {
     let (input, arrived) = input.into_parts();
     let operator = by::operator(&account, &arrived);
+    let arrival = Arrival::read(&cloud.base).await?;
     let found = load_for(&cloud, &runtime, &headers).await?;
     let app = found
         .apps
@@ -173,6 +174,7 @@ pub(crate) async fn install(
         offered,
         language: found.language,
         turn_on: input.turn_on,
+        arrival,
         answer: answer(input),
         operator,
     };
@@ -189,6 +191,7 @@ struct Wanted {
     offered: Offered,
     language: String,
     turn_on: bool,
+    arrival: Arrival,
     answer: Answer,
     operator: Operator,
 }
@@ -198,11 +201,13 @@ impl Wanted {
         let at = at(&self.cloud, &self.client);
         let by = self.operator.by(&self.cloud);
         let package = fetch(&at, &self.offered).await.map_err(failure)?;
+        let now = Arrival::read(&self.cloud.base).await?;
         let current = offer(&at, &by, &self.offered, &package, &self.language).await?;
         if let Some(reason) = &current.blocked {
             return Err(Failure::invalid("plugin", reason.clone()));
         }
-        let Some(agreed) = agreed(&current, self.answer) else {
+        let answer = self.arrival.carried_to(&now, self.answer);
+        let Some(agreed) = agreed(&current, answer) else {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
         let person = self.operator.id();

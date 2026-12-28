@@ -133,6 +133,18 @@ pub async fn keep_index(
     Ok(())
 }
 
+pub async fn still_current(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
+    let c = tx.conn().await?;
+    by.administering(c).await?;
+    sqlx::query("UPDATE plugin_registries SET synced_at = $3 WHERE id = $1 AND url = $2")
+        .bind(&source.id)
+        .bind(&source.url)
+        .bind(unix_now())
+        .execute(&mut *c)
+        .await?;
+    Ok(())
+}
+
 fn require_key(candidate: &str) -> Result<()> {
     if is_registry_key(candidate) {
         Ok(())
