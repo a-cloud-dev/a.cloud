@@ -138,7 +138,14 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
     ("config", &["get"]),
     (
         "directory",
-        &["accounts", "by-address", "find", "lookup", "members"],
+        &[
+            "accounts",
+            "by-address",
+            "find",
+            "lookup",
+            "members",
+            "time-zones",
+        ],
     ),
     ("files", &["get", "children", "granted", "open"]),
     ("identity", &["caller", "current", "lookup"]),

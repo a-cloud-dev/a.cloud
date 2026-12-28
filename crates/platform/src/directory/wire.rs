@@ -49,6 +49,7 @@ calls! { pub(crate) enum DirectoryCall {
     reading "lookup" => Lookup { asked: Vec<PartyRef> },
     reading "members" => Members { group: String, after: Option<String>, limit: u32 },
     reading "accounts" => Accounts { people: Vec<String> },
+    reading "time-zones" => TimeZones { people: Vec<String> },
     reading "by-address" => ByAddress { addresses: Vec<String> },
 } }
 
@@ -81,6 +82,9 @@ impl Capability for Directory {
             }
             DirectoryCall::Accounts { people } => {
                 each(self.directory.accounts(by, &people).await?, string)
+            }
+            DirectoryCall::TimeZones { people } => {
+                each(self.directory.time_zones(by, &people).await?, string)
             }
             DirectoryCall::ByAddress { addresses } => {
                 each(self.directory.by_address(by, &addresses).await?, party)
