@@ -42,6 +42,6 @@ export function RemoteTextField({ session, node }: PartProps<'TextField'>) {
 
 export function RemoteCheckbox({ session, node }: PartProps<'Checkbox'>) {
   const { id, props, events } = node
-  const [checked, change] = useDraft(session, id, props.checked, events.includes('change'))
-  return <Checkbox label={props.label} checked={checked} disabled={props.disabled} onChange={(event) => change(event.currentTarget.checked)} />
+  const [checked, change] = useDraft<boolean | 'some'>(session, id, props.checked, events.includes('change'))
+  return <Checkbox label={props.label} checked={checked === true} mixed={checked === 'some'} disabled={props.disabled} onChange={(event) => change(event.currentTarget.checked)} />
 }

@@ -9,11 +9,11 @@ import { WrittenHere } from '@/ui/hooks/useWritten'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
-import { Away } from './dock.tsx'
 import { answered, asked, drop, forget, heard, keptWindow, unsavedIn, useHeld, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
 import { useTree } from './part.ts'
 import { RemoteNode } from './RemoteNode.tsx'
+import { Away } from './windowRoom.ts'
 import { wordsOf } from './words.ts'
 
 const CHECK_MS = 30_000

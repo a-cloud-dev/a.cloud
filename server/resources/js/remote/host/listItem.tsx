@@ -15,13 +15,15 @@ import { fileAddress } from './session.ts'
 import { pressOf } from './press.ts'
 import { Tiled, TileItem } from './tileItem.tsx'
 
+type Ticked = boolean | 'some'
+
 export function RemoteListItem(props: PartProps<'ListItem'>) {
   return use(Tiled) ? <TileItem {...props} /> : <RowItem {...props} />
 }
 
 function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>) {
   const t = useT()
-  const [checked, check] = useDraft(session, node.id, node.props.checked ?? false, node.events.includes('check'), 'check')
+  const [checked, check] = useDraft<Ticked>(session, node.id, node.props.checked ?? false, node.events.includes('check'), 'check')
   const source = fileAddress(usePageFiles(session), node.props.file)
   const href = source ?? linkOf(session, node.props.to) ?? undefined
   const onPress = pressOf(session, node)
@@ -44,6 +46,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
       endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
       below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}
+      expanded={node.props.expanded}
       oneLine={node.props.oneLine}
       trailing={
         actions.kept || node.props.copy ? (
@@ -53,7 +56,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
           </>
         ) : undefined
       }
-      check={node.props.checked === undefined ? undefined : <RowCheck checked={checked} disabled={!node.events.includes('check')} onChange={check} label={node.props.title} />}
+      check={node.props.checked === undefined ? undefined : <RowCheck checked={checked === 'some' ? 'indeterminate' : checked} disabled={!node.events.includes('check')} onChange={check} label={node.props.title} />}
       actions={actions.revealed}
       folded={actions.folded}
       selected={node.props.selected}

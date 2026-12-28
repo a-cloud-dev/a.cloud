@@ -7,6 +7,7 @@ import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 const twice: DialogAsked = { t: 'dialog', id: 1, clicked: true, title: 'Page', confirm: 'Apply', tabs: [{ title: 'Paper', fields: { top: { kind: 'text', label: 'Top' } } }, { title: 'Margins', fields: { top: { kind: 'text', label: 'Top' } } }] }
 let clicks = true
 let time = 1000
+const copy = vi.fn(async () => undefined)
 const reach = { clickArrived: async () => clicks }
 
 beforeEach(() => {
@@ -21,7 +22,7 @@ async function surface() {
   const asking: { ask?: Ask } = {}
   function Surface() {
     const frame = useRef<HTMLIFrameElement>(null)
-    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel')
+    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy)
     return (
       <>
         <iframe ref={frame} title="Drawing" />
@@ -68,6 +69,22 @@ test('an entry of a menu shows the key that does the same', async () => {
     await act(async () => undefined)
     expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => [item.textContent, item.querySelector('kbd')?.textContent])).toEqual([['ReplyR', 'R'], ['CopyCtrl+C', 'Ctrl+C'], ['Pin', undefined]])
   })
+})
+
+test('an entry with something to copy copies it in the press and still answers', async () => {
+  const ask = await surface()
+
+  const answered = ask({ t: 'menu', id: 1, clicked: true, anchor: { x: 1, y: 1, width: 0, height: 0 }, keyboard: false, label: 'Message', entries: [{ id: 'link', label: 'Copy link', copy: '/letters/7' }] })
+  const entry = await vi.waitFor(async () => {
+    await act(async () => undefined)
+    const found = document.querySelector<HTMLElement>('[role="menuitem"]')
+    if (!found) throw new Error('no entry')
+    return found
+  })
+  await act(async () => entry.click())
+
+  expect(copy).toHaveBeenCalledExactlyOnceWith('/letters/7')
+  await expect(answered).resolves.toBe('link')
 })
 
 const name: DialogAsked = { t: 'dialog', id: 1, clicked: false, title: 'Name', confirm: 'Save', fields: { name: { kind: 'text', label: 'Name' } } }

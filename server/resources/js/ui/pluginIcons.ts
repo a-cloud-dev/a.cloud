@@ -19,6 +19,8 @@ import {
   CloudOffIcon,
   CombineIcon,
   ScanTextIcon,
+  SmilePlusIcon,
+  BellOffIcon,
   UndoDotIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
@@ -188,6 +190,8 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   restore: UndoDotIcon,
   combine: CombineIcon,
   recognise: ScanTextIcon,
+  smile: SmilePlusIcon,
+  muted: BellOffIcon,
   ...DRAWN_ICONS,
 }
 

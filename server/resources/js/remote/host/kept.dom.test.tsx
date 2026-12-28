@@ -1,10 +1,11 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { Button, DockWindow, Page, Text, useShared, useVisit } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
 import { guestMessage } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
+import { prepareLateParts } from './lateParts.ts'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 import { PluginWindows } from './windows.tsx'
@@ -35,6 +36,8 @@ vi.mock('@inertiajs/react', async (original) => ({
 }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+beforeAll(prepareLateParts)
 
 function Kitchen() {
   const [, setRunning] = useShared('running', false)

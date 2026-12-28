@@ -1756,6 +1756,48 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows, in the place of tabs or chips"
 
 [[feature]]
+id = "plugins.cells-in-place"
+area = "plugins"
+title = "Status, priority, a person or a day in a table of an app is chosen where it stands, and the row stays closed"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/chosen-cells.spec.ts::a status is chosen where it stands, among 200 rows, and the row stays closed",
+  "server/resources/e2e-plugins/chosen-cells.spec.ts::a day is picked and taken away",
+  "server/resources/e2e-plugins/chosen-cells.spec.ts::everything works from the keyboard",
+  "server/resources/js/remote/host/chosenCells.dom.test.tsx::many choices have a search",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Status in a row of a table"
+
+[[feature]]
+id = "plugins.menu-copies"
+area = "plugins"
+title = "An entry of the menu of a drawing copies a text or a link in the press itself"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/surface-asking.spec.ts::an entry copies the link of an address in the press itself",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Copy link in the menu of a drawing"
+
+[[feature]]
+id = "plugins.partly-ticked"
+area = "plugins"
+title = "A box of an app shows that only a part of what it stands for is ticked"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/small.dom.test.tsx::a tick for a part of the chosen is said as mixed, and a press makes it true, the next one false: %s",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Box before a row"
+
+[[feature]]
 id = "plugins.row-hold"
 area = "plugins"
 title = "On a phone a long press on a row of an app starts choosing, and the picture of a person has 40 pixels"
