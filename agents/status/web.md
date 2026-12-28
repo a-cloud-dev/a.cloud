@@ -1,6 +1,14 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 5d7f7dde8 and SDK main ee3a14f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 287c5c3d5 and SDK main ee3a14f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Orders 53 and 52: **7efd573ed** and **93c29c7eb**, main 287c5c3d5 merged in **dae1a77f8**. No change of the kit
+
+- **53** (a) The number at the way back stands wholly inside the bar. (b) `tabs="beside"` goes by the width of the head: beside a list at 800 and 1000 the name is whole, tabs without room are in "More", the chosen one always stands in the row. (c) Only letters and digits make initials, brackets do not count; "Ada O'Berg (Harbour)" is AO. **In surfaces (Chat's own rows) that comes with kit 0.132.0**, the next step.
+- **52** (a) The headings stand beside from 200 px of room on, 1440 with the side bar open included, and long ones wrap; nothing is cut, so no tip is needed. (b) Headings in panels, table cells, quotes and folds are in the list as they are read; a press opens the folds around one. A text of ours has no columns or quotes as parts of their own, so panel, cell and fold are what is tested. (c) 44 px for a finger. (d) A long list follows its marked entry, the page stays.
+- **Not changed:** the table of contents an author puts *into* a text still takes the outer headings only.
+- **Red on the old code:** all seven (`head.spec.ts`, `contents.spec.ts`), each for its own reason. **Ran:** main browser suite in Chromium with a new server **181 of 181**, all app-page suites in Chromium **344 of 344**, the specs concerned in three browsers 108 of 108 (before the badge moved 4 px), web 2,129, `verify` 28 of 28. **Did not run:** Firefox and WebKit whole, Rust tests (no Rust changed), a real phone, Chat and Wiki themselves.
+- **Weight:** `plugins/View` 353.0 of 360 (352.3 before). The table goes into a late part next, before `<Comment>`.
 
 ## Order 55, from Mail: **29f448162**, with main 5d7f7dde8 merged in **9d20ae0a3**. No change of the kit
 
