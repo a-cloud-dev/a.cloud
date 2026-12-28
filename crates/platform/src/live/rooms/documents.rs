@@ -10,6 +10,7 @@ use acloud_base::{Error, Result};
 const KEEP_PREVIOUS_SECONDS: i64 = 24 * 3600;
 const MAX_STORED_BYTES: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_BATCH_NAME: usize = 64;
+const MAX_FORGOTTEN_AT_ONCE: i64 = 1000;
 
 const ENSURE: &str = "INSERT INTO plugin_live_documents (tenant, plugin_id, kind, resource_id)
     SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM plugin_live_documents
@@ -56,7 +57,7 @@ const SETTLE: &str = "WITH gone AS (
         DELETE FROM plugin_live_ops o USING plugin_live_documents d
         WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4
           AND o.tenant = $1 AND o.plugin_id = $2 AND o.kind = $3 AND o.resource_id = $4
-          AND o.seq <= d.previous_version
+          AND o.seq <= coalesce(d.previous_version, d.snapshot_version)
         RETURNING octet_length(o.data) AS size
     ), freed AS (
         SELECT coalesce(sum(size), 0)::bigint AS bytes FROM gone
@@ -78,6 +79,12 @@ const REVERT: &str = "UPDATE plugin_live_documents SET
     previous = NULL, previous_version = NULL, previous_by = NULL, previous_until = NULL
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
       AND previous_until > $5";
+const OUTLIVED: &str = "SELECT tenant, plugin_id AS plugin, kind, resource_id AS id
+    FROM plugin_live_documents WHERE previous_until <= $1 LIMIT $2";
+const FORGET_PREVIOUS: &str = "UPDATE plugin_live_documents SET
+    previous = NULL, previous_version = NULL, previous_by = NULL, previous_until = NULL
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
+      AND previous_until <= $5";
 const CLEAR: &str = "UPDATE plugin_live_documents SET
     version = version + 1, snapshot_version = version + 1, snapshot = NULL, snapshot_by = NULL,
     previous = NULL, previous_version = NULL, previous_by = NULL, previous_until = NULL,
@@ -327,6 +334,28 @@ impl LiveRooms {
         tx.commit().await?;
         self.announce(room, RoomEvent::Reverted).await?;
         Ok(true)
+    }
+
+    pub async fn forget_outlived(&self, now: i64) -> Result<u64> {
+        let outlived: Vec<Room> = sqlx::query_as(OUTLIVED)
+            .bind(now)
+            .bind(MAX_FORGOTTEN_AT_ONCE)
+            .fetch_all(&self.db)
+            .await?;
+        let mut forgotten = 0;
+        for room in outlived {
+            let mut tx = self.db.begin().await?;
+            let done = at!(sqlx::query(FORGET_PREVIOUS), room)
+                .bind(now)
+                .execute(&mut *tx)
+                .await?;
+            if done.rows_affected() == 1 {
+                at!(sqlx::query(SETTLE), room).execute(&mut *tx).await?;
+                forgotten += 1;
+            }
+            tx.commit().await?;
+        }
+        Ok(forgotten)
     }
 
     pub async fn clear(&self, room: &Room) -> Result<()> {

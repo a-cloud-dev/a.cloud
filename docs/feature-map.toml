@@ -3143,6 +3143,7 @@ tests = [
   "crates/platform/tests/waiting/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
   "crates/platform/tests/waiting/live_rooms.rs::typing_costs_the_same_in_a_full_store",
   "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
+  "crates/platform/tests/waiting/live_rooms.rs::what_the_last_snapshot_holds_is_forgotten_after_a_day",
   "crates/platform/tests/waiting/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
   "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
 ]

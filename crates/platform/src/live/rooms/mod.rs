@@ -32,7 +32,7 @@ const MAX_OF_STREAM: i64 = 32;
 const MAX_OF_PERSON: i64 = 256;
 const WAITING: usize = 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Room {
     pub tenant: String,
     pub plugin: String,
