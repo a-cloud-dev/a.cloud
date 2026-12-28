@@ -14,6 +14,7 @@ export function surfaceReach({ frame, focused, fileUrl }: Reached) {
       const shown = frame()
       return shown !== null && (await whenClickedIn(shown))
     },
+    isFocused: () => frame() !== null && document.activeElement === frame(),
     focus: () => {
       const shown = frame()
       if (shown) focusFrame(shown, focused)

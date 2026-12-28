@@ -10,8 +10,7 @@ import { beforeUnload } from '@/ui/dom/beforeUnload'
 import { whenStayed } from '@/ui/dom/stayed'
 import { shownAddress } from '@/ui/dom/openTab'
 import { reloadPage } from '@/ui/dom/reloadPage'
-import { coreKeys, globalKeys, runCoreKey, runGlobalKey } from '@/ui/hotkeys'
-import { typeAhead } from '@/ui/typedAhead'
+import { coreKeys, globalKeys } from '@/ui/hotkeys'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -23,6 +22,7 @@ import { Filled } from './named.ts'
 import { holdsWork } from './renewal.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
+import { surfaceKeys } from './surfaceKeys.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
@@ -64,9 +64,7 @@ function handlers({ session, id, fail, started, rooms, reach, ask, writing, answ
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
-    shortcut: (key) => session.byFrame(() => runGlobalKey(key)),
-    coreKey: (key) => session.byFrame(() => runCoreKey(key)),
-    typed: typeAhead,
+    ...surfaceKeys(session, reach.isFocused),
     writing: writing.wrote,
     left: writing.left,
     stood: (places) => stands(session, current(session, id)?.name, places),
