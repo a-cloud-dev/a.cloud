@@ -800,3 +800,8 @@ behaviour = "A file a rule forbids to read stays listed with its etag and G in o
 upstream = "files_accesscontrol:lib/CacheWrapper.php (listed, READ taken from the permissions); apps/dav/lib/Connector/Sabre/File.php (get answers 404 when not readable); desktop:src/libsync/discovery.cpp and propagatedownload.cpp"
 test = "crates/nextcloud/tests/dav :: read_denied::a_file_nobody_may_read_stays_listed_and_answers_403"
 differs = "Upstream leaves out G and answers 404; the desktop client then removes the local copy (CSYNC_INSTRUCTION_REMOVE without CanRead, 404 taken as deleted). A rule may hold for a while only, so a.cloud keeps G and answers 403, which the client reports as an error of that file"
+
+[[server]]
+behaviour = "The code for connecting a phone is nc://login/user:..&password:..&server:.. with an app password; the values are written as they are, which the names and passwords here allow"
+upstream = "server apps/settings/src/sections/authtokens/components/AuthTokenSetupDialog.vue (qrUrl); android app/src/main/java/com/owncloud/android/authentication/loginurl/LoginDataUrlParser.kt; NextcloudKit Sources/NextcloudKitUI/Features/QRCodeParsing.swift"
+test = "server/src/services/app_passwords.rs :: the_code_reads_as_the_nextcloud_server_writes_it"

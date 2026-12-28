@@ -180,7 +180,7 @@ export type ConnectedAppView = { id: number, name: string, createdAt: number, la
 
 export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, apps: Array<AgentAppInput>, days: number, };
 
-export type CreateAppTokenRequest = { name: string, app: string | null, };
+export type CreateAppTokenRequest = { name: string, app: string | null, phone?: boolean, };
 
 export type CreateFolderRequest = { parentId: number, name: string, };
 
@@ -198,7 +198,7 @@ export type CreateUserRequest = { username: string, displayName: string, email: 
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
 
-export type CreatedAppToken = { token: AppTokenView, secret: string, };
+export type CreatedAppToken = { token: AppTokenView, secret: string, qr: string | null, };
 
 export type CreatedInvitation = { invitation: InvitationView, link: string, };
 

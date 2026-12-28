@@ -363,3 +363,27 @@ async fn a_second_sign_in_keeps_the_session_that_changed_the_password(app: Appli
     assert_signed_in(&app, &changed).await;
     assert_signed_in(&app, &phone).await;
 }
+
+#[laravel::test(app = support::app)]
+async fn a_storage_limit_of_nothing_or_less_is_refused(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    for quota in [0, -5] {
+        let new = serde_json::json!({"username": "bob", "displayName": "Bob", "password": support::PASSWORD, "quotaBytes": quota});
+        let changes = serde_json::json!({"displayName": "Root", "quotaBytes": quota});
+        let invite = serde_json::json!({"email": "eve@example.org", "quotaBytes": quota});
+        for response in [
+            app.post("/admin/users").acting_as(&admin).json(new).await,
+            app.put(&format!("/admin/users/{}", admin.user.id))
+                .acting_as(&admin)
+                .json(changes)
+                .await,
+            app.post("/admin/invitations")
+                .acting_as(&admin)
+                .json(invite)
+                .await,
+        ] {
+            response.assert_status(422);
+            assert_eq!(response.json()["field"], "quotaBytes");
+        }
+    }
+}

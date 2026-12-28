@@ -3,7 +3,8 @@ import type { AdminUser, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { FormDialog, type FormFields } from '@/ui/FormDialog'
-import { quotaToBytes, quotaToGb, type UserDialog } from './adminDialogState'
+import { SizeField } from '@/ui/SizeField'
+import { quotaOf, type UserDialog } from './adminDialogState'
 import { DeleteUserDialog } from './DeleteUserDialog'
 
 type Props = { dialog: UserDialog; users: AdminUser[]; teams: TeamFolderView[]; onClose: () => void }
@@ -14,7 +15,7 @@ const detailsOf = (data: FormFields) => ({
   displayName: textOf(data.displayName),
   email: textOf(data.email) || null,
   isAdmin: data.isAdmin !== undefined,
-  quotaBytes: quotaToBytes(data.quota),
+  quotaBytes: quotaOf(data.quota),
 })
 
 function Password({ label, error, autoFocus }: { label: string; error: string | null; autoFocus?: boolean }) {
@@ -46,7 +47,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
               <TextField name="username" label={t('auth.setup.username')} error={error('username')} autoComplete="off" required />
               <TextField name="email" type="email" label={t('admin.users.email')} error={error('email')} autoComplete="off" />
               <Password label={t('auth.password')} error={error('password')} />
-              <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" error={error('quotaBytes')} />
+              <SizeField name="quota" label={t('admin.users.quota')} error={error('quotaBytes')} />
               <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
             </>
           )}
@@ -69,7 +70,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
             <>
               <TextField name="displayName" label={t('auth.setup.displayName')} defaultValue={user.displayName} error={error('displayName')} autoFocus required />
               <TextField name="email" type="email" label={t('admin.users.email')} defaultValue={user.email ?? ''} error={error('email')} />
-              <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" defaultValue={quotaToGb(user.usage.quota)} error={error('quotaBytes')} />
+              <SizeField name="quota" label={t('admin.users.quota')} defaultValue={user.usage.quota} error={error('quotaBytes')} />
               <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} defaultChecked={user.isAdmin} />
               <Checkbox name="isDisabled" label={t('admin.users.suspendAccount')} defaultChecked={user.isDisabled} />
             </>

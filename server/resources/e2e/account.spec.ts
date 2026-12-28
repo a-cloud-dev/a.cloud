@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, person }) => {
 test('app passwords: the secret is shown once and can be revoked', async ({ page }) => {
   await page.goto('/account/apps')
   const name = unique('Laptop')
-  await page.getByLabel('Device').fill(name)
+  await page.getByLabel('Name of the app or device').fill(name)
   await page.getByRole('button', { name: 'Create' }).click()
   const secret = page.getByRole('textbox', { name: 'Your new app password' })
   await expect(secret).toHaveValue(/\S{10,}/)
@@ -22,6 +22,13 @@ test('app passwords: the secret is shown once and can be revoked', async ({ page
   await page.getByRole('button', { name: `Revoke ${name}` }).click()
   await page.getByRole('group', { name: new RegExp(name) }).getByRole('button', { name: 'Revoke' }).click()
   await expect(page.getByText(name)).toHaveCount(0)
+})
+
+test('a phone is connected with a code to scan', async ({ page }) => {
+  await page.goto('/account/apps')
+  await page.getByRole('button', { name: 'Show the code' }).click()
+  await expect(page.getByRole('img', { name: 'QR code that signs your phone in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Revoke Phone' })).toBeVisible()
 })
 
 test('password change validates and succeeds', async ({ page, person }) => {
@@ -92,11 +99,11 @@ test('a page whose sign-in was ended on another device leads to the sign-in and 
   await expect(page).toHaveURL(/\/account\/security$/)
 
   await page.goto('/account/apps')
-  await page.getByLabel('Device').fill('Laptop')
+  await page.getByLabel('Name of the app or device').fill('Laptop')
   await endAllOthers()
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'You are signed out.' })).toBeVisible()
-  await expect(page.getByLabel('Device')).toHaveValue('Laptop')
+  await expect(page.getByLabel('Name of the app or device')).toHaveValue('Laptop')
   await signInOnANewTab(page, person)
   await page.getByRole('button', { name: 'Create' }).click()
   await expect(page.getByText('Something went wrong')).toHaveCount(0)
