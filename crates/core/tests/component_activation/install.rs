@@ -272,3 +272,26 @@ async fn an_install_refuses_an_interface_named_twice(db: PgPool) -> TestResult {
     assert_eq!(traces(&world).await?, 0);
     Ok(())
 }
+
+#[sqlx::test]
+async fn an_app_put_in_place_meanwhile_does_not_break_the_look_ahead(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    world.trust("publisher", true).await?;
+    let package = Package {
+        imports: Vec::new(),
+        ..Package::build(&world, "1.0.0").await?
+    };
+    let install = package.install(&[], &[], 0);
+    let by = By::System("test");
+    let mut other = world.cloud.base.begin();
+    drop(acloud_apps::stage(&mut other, &install.staging, &by).await?);
+
+    let (planned, put) = tokio::join!(acloud_apps::plan(&world.cloud.base, &install, &by), async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        other.commit().await
+    });
+
+    put?;
+    assert_eq!(planned?.graph.order, [package.reference()]);
+    Ok(())
+}
