@@ -1,23 +1,23 @@
 [calendar]
-version = "3.9.1"
+version = "3.10.0"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/directory", "acloud:platform/events", "acloud:platform/files", "acloud:platform/http-client", "acloud:platform/identity", "acloud:platform/jobs", "acloud:platform/live", "acloud:platform/mail-submission", "acloud:platform/notifications", "acloud:platform/servers", "acloud:platform/sql"]
 ports = []
 works_with = ["contacts"]
 
 [chat]
-version = "0.3.7"
+version = "0.3.8"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/config", "acloud:platform/directory", "acloud:platform/http-client", "acloud:platform/identity", "acloud:platform/jobs", "acloud:platform/live", "acloud:platform/notifications", "acloud:platform/secrets", "acloud:platform/servers", "acloud:platform/sql", "acloud:surface"]
 ports = []
 works_with = ["calendar"]
 
 [contacts]
-version = "0.3.7"
+version = "0.3.8"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/directory", "acloud:platform/identity", "acloud:platform/live", "acloud:platform/sql", "acloud:surface"]
 ports = []
 works_with = []
 
 [mail]
-version = "0.8.11"
+version = "0.8.12"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/config", "acloud:platform/directory", "acloud:platform/files", "acloud:platform/identity", "acloud:platform/jobs", "acloud:platform/live", "acloud:platform/notifications", "acloud:platform/search", "acloud:platform/sql", "acloud:surface"]
 works_with = ["calendar", "contacts"]
 
@@ -42,25 +42,25 @@ port = 465
 encryption = "always"
 
 [office]
-version = "0.5.5"
+version = "0.5.6"
 scopes = ["acloud:platform/blobs", "acloud:platform/files", "acloud:platform/identity", "acloud:platform/sql", "acloud:surface"]
 ports = []
 works_with = []
 
 [pdf]
-version = "0.3.2"
+version = "0.3.3"
 scopes = ["acloud:platform/blobs", "acloud:platform/files", "acloud:platform/identity", "acloud:platform/sql", "acloud:surface"]
 ports = []
 works_with = []
 
 [projects]
-version = "3.7.0"
+version = "3.8.0"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/directory", "acloud:platform/events", "acloud:platform/files", "acloud:platform/http-client", "acloud:platform/identity", "acloud:platform/jobs", "acloud:platform/live", "acloud:platform/notifications", "acloud:platform/search", "acloud:platform/secrets", "acloud:platform/servers", "acloud:platform/sql", "acloud:platform/webhooks", "acloud:surface", "acloud:platform/assistant-tools"]
 ports = []
 works_with = []
 
 [wiki]
-version = "0.3.2"
+version = "0.3.3"
 scopes = ["acloud:platform/authorization", "acloud:platform/blobs", "acloud:platform/directory", "acloud:platform/identity", "acloud:platform/jobs", "acloud:platform/live", "acloud:platform/notifications", "acloud:platform/search", "acloud:platform/sql", "acloud:platform/assistant-tools"]
 ports = []
 works_with = []
