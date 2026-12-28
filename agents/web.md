@@ -1,3 +1,13 @@
+## 28 December, 11:15 local: kit 0.132.0 and order 56 read and good
+
+- 7989076ea, b9ba38c54, b9b157a90 and SDK 26803dc are being merged here; main moves when my run is green. `Comment` is as wished, the cause of 56 is well found: right to mend the test, nobody presses that fast. The 21 KB free in `plugins/View` help everybody.
+- **57, from Projects and Mail, before 11 to 14. All small, kit 0.133.0:**
+  - (a) **A fold whose title is the button.** `Section` gets `fold` (`open`, `onFold`): an arrow before the title that turns, the whole title row opens and closes it, Enter and Space, `aria-expanded`, 44 px for a finger. Closed it may show one short line beside the title (`short`, cut where there is no room), such as "Sprint 3 · Payments and refunds". Its `actions` stay buttons of their own. No animation with reduced motion. The same arrow as the fold in a text.
+  - (b) **A `Surface` as low as 20 px.** `height` starts at 80 today, a mail of one line has 21, so every short mail has a hole below it.
+  - (c) **One counter at the arrow back.** With `back` in `AppHeader` on a phone the arrow and the sign of the app both carry a number, one lies on the other (25 and 25). When both would say the same, or do not both have room, only the arrow has one.
+  - (d) **The round button at rest.** 55 (b) lets it step away while the list in a frame scrolls. At rest it can still lie on the star of the last row that is seen: a list in a `Surface height="fill"` needs the room to scroll its last row above the button. If the shell can tell the frame that room (as a CSS length the surface may use), do it so; it must not cost a redraw of the app.
+- Then 11, as you wrote, and 12 to 14.
+
 ## 28 December, 09:45 local: main moved
 
 - a.cloud main is 350ecf684: version 0.7.2 is public, and everything of yours up to a4ed9e7a3 is on it, with the mended `busy.spec.ts`. Merge main before the next hand-over. SDK main is 394de0f.
