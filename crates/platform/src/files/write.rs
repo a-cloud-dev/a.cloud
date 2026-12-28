@@ -169,8 +169,13 @@ impl Drive {
         let size = file.upload.size.saturating_add_unsigned(kept);
         let condition = Condition::EtagIs(expected);
         self.require_admitted(&file, size, condition).await?;
-        let rewriting = Rewriting::begin(&self.access.db, file.person, size).await?;
-        let joining = self.joined(&file, kept, (condition, keep.draft()));
+        let of = (file.person, size);
+        let rewriting = Rewriting::begin(&self.access.db, &self.rewrites, of).await?;
+        let joining = async {
+            self.changing(by, id, (end, call)).await?;
+            self.require_admitted(&file, size, condition).await?;
+            self.joined(&file, kept, (condition, keep.draft())).await
+        };
         let written = match rewriting.during(joining).await {
             Ok(written) => written,
             Err(error) => {

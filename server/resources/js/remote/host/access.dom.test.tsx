@@ -43,6 +43,16 @@ test('a search waits for a pause, offers whoever is not in the list yet and adds
   expect(field()).toHaveProperty('value', '')
 })
 
+test('a new person starts with the role the app names, or with the first of the list', async () => {
+  const { sent, update } = await draw([wire({ first: 'write', found: { query: 'le', people: [lea] } })])
+  await typeIn(field(), 'le')
+  await click(document.querySelector('[role="option"] button'))
+  expect(sent.at(-1)).toEqual(['add', { id: 'user:3', role: 'write' }])
+  await update(wire({ first: 'gone', found: { query: 'le', people: [lea] } }))
+  await click(document.querySelector('[role="option"] button'))
+  expect(sent.at(-1)).toEqual(['add', { id: 'user:3', role: 'read' }])
+})
+
 test('an answer to other words offers nobody', async () => {
   await draw([wire({ found: { query: 'le', people: [lea] } })])
   await typeIn(field(), 'pet')

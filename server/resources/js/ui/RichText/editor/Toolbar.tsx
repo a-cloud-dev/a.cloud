@@ -4,7 +4,8 @@ import { Select, ToolbarButton } from '../../kit'
 import { insertTable } from '../commands/insert'
 import { NORMAL, TEXT_STYLES, setStyle } from '../commands/styles'
 import type { TextEngine } from '../engine/TextEngine'
-import { ListTools, MarkTool, Tool, useToolbar } from '../Tools'
+import { ToolRow } from '../ToolRow'
+import { listItems, markItems, useToolbar } from '../Tools'
 import { useT, type MessageKey } from '@/i18n'
 import { offered, runItem, type SlashActions } from './slash'
 
@@ -20,27 +21,33 @@ export function Toolbar({ engine, actions, onLink }: Props) {
   const insert: MenuEntry[] = offered(actions)
     .filter((item) => !item.id.startsWith('h'))
     .map((item) => ({ id: item.id, label: t(item.label), icon: item.icon, description: t(item.hint), onSelect: () => runItem(engine, item, actions) }))
+  const inserting = t('rt.insertMenu')
   return (
-    <div role="toolbar" aria-label={t('rt.toolbar')} className="flex flex-wrap items-center gap-0.5">
-      <Tool icon={Undo2Icon} label={t('rt.undo')} shortcut="Ctrl+Z" disabled={!state.canUndo} onClick={() => void engine.undo()} />
-      <Tool icon={Redo2Icon} label={t('rt.redo')} shortcut="Ctrl+Y" disabled={!state.canRedo} onClick={() => void engine.redo()} />
-      <Select
-        label={t('rt.style')}
-        value={current.id}
-        options={styleOptions}
-        width={120}
-        onChange={(id) => {
-          const style = TEXT_STYLES.find((entry) => entry.id === id)
-          if (style) engine.exec(setStyle(style, engine.resolver))
-        }}
-      />
-      <MarkTool engine={engine} mark="bold" shortcut="Ctrl+B" />
-      <MarkTool engine={engine} mark="italic" shortcut="Ctrl+I" />
-      <MarkTool engine={engine} mark="underline" shortcut="Ctrl+U" />
-      <Tool icon={LinkIcon} label={t('rt.link')} shortcut="Ctrl+K" pressed={state.link !== null} onClick={onLink} />
-      <ListTools engine={engine} />
-      <Tool icon={SheetIcon} label={t('rt.slash.table')} onClick={() => void engine.exec(insertTable(3, 3, 460))} />
-      <Menu restoreFocus={false} trigger={<ToolbarButton icon={PlusIcon} label={t('rt.insertMenu')} text={t('rt.insertMenu')} menu />} entries={insert} />
-    </div>
+    <ToolRow
+      items={[
+        { id: 'undo', icon: Undo2Icon, label: t('rt.undo'), shortcut: 'Ctrl+Z', disabled: !state.canUndo, onClick: () => void engine.undo() },
+        { id: 'redo', icon: Redo2Icon, label: t('rt.redo'), shortcut: 'Ctrl+Y', disabled: !state.canRedo, onClick: () => void engine.redo() },
+        {
+          id: 'style',
+          shown: (
+            <Select
+              label={t('rt.style')}
+              value={current.id}
+              options={styleOptions}
+              width={120}
+              onChange={(id) => {
+                const style = TEXT_STYLES.find((entry) => entry.id === id)
+                if (style) engine.exec(setStyle(style, engine.resolver))
+              }}
+            />
+          ),
+        },
+        ...markItems(engine, t, { bold: 'Ctrl+B', italic: 'Ctrl+I', underline: 'Ctrl+U' }, ['bold', 'italic', 'underline']),
+        { id: 'link', icon: LinkIcon, label: t('rt.link'), shortcut: 'Ctrl+K', pressed: state.link !== null, onClick: onLink },
+        ...listItems(engine, t),
+        { id: 'table', icon: SheetIcon, label: t('rt.slash.table'), onClick: () => void engine.exec(insertTable(3, 3, 460)) },
+        { id: 'insert', shown: <Menu restoreFocus={false} trigger={<ToolbarButton icon={PlusIcon} label={inserting} text={inserting} menu />} entries={insert} />, entry: { id: 'insert', icon: PlusIcon, label: inserting, submenu: insert } },
+      ]}
+    />
   )
 }

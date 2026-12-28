@@ -4,8 +4,10 @@ import { Shared } from './access.tsx'
 import { Answered } from './reactions.tsx'
 import { Begin } from './begin.tsx'
 import { Recent } from './recent.tsx'
+import { Register } from './register.tsx'
 import { Staying } from './staying.tsx'
 import { Both, Chosen } from './chosenRows.tsx'
+import { Letters, Write } from './writing.tsx'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -82,6 +84,15 @@ function Tea() {
       <Seconds />
       <Surface name="editor" label="Notes on the tea" height={240} data={{ title: 'The tea', ...running }} files={{ sample: 'sample' }} />
     </DockWindow>
+  )
+}
+
+function Windows() {
+  return (
+    <>
+      <Tea />
+      <Letters />
+    </>
   )
 }
 
@@ -217,4 +228,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Answered, Begin, Recent, Staying, Timer, Letter, Styles, Sheet, Year }, windows: Tea })
+definePlugin({ views: { Easel, Whole, Looks, Chosen, Both, Shared, Answered, Begin, Recent, Register, Staying, Timer, Letter, Styles, Sheet, Write, Year }, windows: Windows })

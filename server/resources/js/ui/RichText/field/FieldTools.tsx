@@ -4,9 +4,10 @@ import { useT } from '@/i18n'
 import { NameField } from '../../NameField'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
+import { ToolsFrame, type Room } from '../ToolsFrame'
 import { CompactToolbar } from './CompactToolbar'
 
-export function FieldTools({ engine, history = true }: { engine: TextEngine; history?: boolean }) {
+export function FieldTools({ engine, history = true, ...room }: Room & { engine: TextEngine; history?: boolean }) {
   const t = useT()
   const [linking, setLinking] = useState(false)
   const leave = () => {
@@ -18,13 +19,13 @@ export function FieldTools({ engine, history = true }: { engine: TextEngine; his
     leave()
   }
   return (
-    <>
+    <ToolsFrame {...room}>
       <CompactToolbar engine={engine} history={history} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
       {linking ? (
-        <div className="flex border-b border-border px-2 py-1">
+        <div className="flex border-t border-border px-2 py-1">
           <NameField icon={LinkIcon} label={t('rt.link.url')} initial="https://" selectTo={0} onSave={link} onCancel={leave} />
         </div>
       ) : null}
-    </>
+    </ToolsFrame>
   )
 }

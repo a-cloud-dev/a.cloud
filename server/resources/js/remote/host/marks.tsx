@@ -69,7 +69,7 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   if (href === null) return content
   const Anchor = isOutside(href) ? OutsideLink : Link
   return (
-    <Anchor href={href} className="inline-flex min-w-0 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
+    <Anchor href={href} className="inline-flex max-w-full min-w-0 rounded-sm no-underline outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring/40">
       {content}
     </Anchor>
   )

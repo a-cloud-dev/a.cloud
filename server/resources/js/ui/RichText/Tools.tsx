@@ -9,9 +9,13 @@ import type { TextEngine } from './engine/TextEngine'
 
 type ToolProps = { icon: LucideIcon; label: string; shortcut?: string; pressed?: boolean; disabled?: boolean; onClick: () => void }
 
-export function Tool(props: ToolProps) {
-  return <ToolbarButton {...props} onMouseDown={(event) => event.preventDefault()} />
+export type ToolItem = ToolProps & { id: string }
+
+export function Tool({ icon, label, shortcut, pressed, disabled, onClick }: ToolProps) {
+  return <ToolbarButton icon={icon} label={label} shortcut={shortcut} pressed={pressed} disabled={disabled} onClick={onClick} onMouseDown={(event) => event.preventDefault()} />
 }
+
+type Translate = ReturnType<typeof useT>
 
 export const useToolbar = (engine: TextEngine) => useSyncExternalStore(engine.subscribe, engine.getToolbar, engine.getToolbar)
 
@@ -22,6 +26,11 @@ const MARKS: Record<Mark, { icon: LucideIcon; label: MessageKey }> = {
   italic: { icon: ItalicIcon, label: 'rt.italic' },
   underline: { icon: UnderlineIcon, label: 'rt.underline' },
   strike: { icon: StrikethroughIcon, label: 'rt.strike' },
+}
+
+export function markItems(engine: TextEngine, t: Translate, shortcuts: Partial<Record<Mark, string>>, marks: readonly Mark[]): ToolItem[] {
+  const state = engine.getToolbar()
+  return marks.map((mark) => ({ id: mark, icon: MARKS[mark].icon, label: t(MARKS[mark].label), shortcut: shortcuts[mark], pressed: state[mark], onClick: () => void engine.exec(toggle(mark)) }))
 }
 
 export function MarkTool({ engine, mark, shortcut }: { engine: TextEngine; mark: Mark; shortcut?: string }) {
@@ -36,8 +45,7 @@ const LISTS: readonly { kind: ListKind; icon: LucideIcon; label: MessageKey }[] 
   { kind: 'check', icon: ListChecksIcon, label: 'rt.slash.todo' },
 ]
 
-export function ListTools({ engine }: { engine: TextEngine }) {
-  const t = useT()
-  const { list } = useToolbar(engine)
-  return LISTS.map(({ kind, icon, label }) => <Tool key={kind} icon={icon} label={t(label)} pressed={list === kind} onClick={() => void engine.exec(toggleList(kind))} />)
+export function listItems(engine: TextEngine, t: Translate): ToolItem[] {
+  const { list } = engine.getToolbar()
+  return LISTS.map(({ kind, icon, label }) => ({ id: `list-${kind}`, icon, label: t(label), pressed: list === kind, onClick: () => void engine.exec(toggleList(kind)) }))
 }

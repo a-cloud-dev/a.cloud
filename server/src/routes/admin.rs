@@ -167,6 +167,7 @@ fn administration_system(route: &mut Router) {
     route.delete("/security/users/{id}/tokens", admin_security::revoke_tokens);
     route.put("/search/settings", admin_search::update);
     route.post("/search/backfill", admin_search::backfill);
+    route.post("/search/retry", admin_search::retry);
 }
 
 fn key_routes(route: &mut Router) {

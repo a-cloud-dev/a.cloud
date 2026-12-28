@@ -183,3 +183,32 @@ async fn a_notice_of_an_app_tells_its_person_to_count_again(db: PgPool) {
     let told = tokio::time::timeout(std::time::Duration::from_secs(5), told).await;
     assert!(told.is_ok_and(|one| one.is_ok()));
 }
+
+const MANY_NOTICES: &str = "INSERT INTO suite_notifications
+    (user_id, app, kind, title, created_at, plugin_tenant, plugin_about)
+    SELECT 1, 'projects', 'note', 'one of many', i, 'default',
+        jsonb_build_array(jsonb_build_object('kind', 'projects.issue', 'id', i::text))
+    FROM generate_series(1, 20000) i";
+const WITHDRAWAL: &str = "EXPLAIN DELETE FROM suite_notifications
+    WHERE app = 'projects' AND plugin_tenant = 'default'
+      AND plugin_about @> jsonb_build_array('{\"kind\": \"projects.issue\", \"id\": \"7\"}'::jsonb)";
+
+#[sqlx::test]
+async fn a_withdrawn_notice_is_found_by_what_it_is_about(db: PgPool) {
+    let mut c = db.acquire().await.unwrap();
+    for statement in [
+        "SET session_replication_role = replica",
+        MANY_NOTICES,
+        "ANALYZE suite_notifications",
+    ] {
+        sqlx::query(statement).execute(&mut *c).await.unwrap();
+    }
+
+    let plan: Vec<String> = sqlx::query_scalar(WITHDRAWAL)
+        .fetch_all(&mut *c)
+        .await
+        .unwrap();
+
+    let plan = plan.join("\n");
+    assert!(plan.contains("suite_notifications_about"), "{plan}");
+}

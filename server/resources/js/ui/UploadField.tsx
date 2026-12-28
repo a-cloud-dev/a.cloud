@@ -1,10 +1,10 @@
 import { useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useT } from '@/i18n'
-import { UploadIcon } from 'lucide-react'
-import { Button } from './Button'
+import { PaperclipIcon, UploadIcon } from 'lucide-react'
+import { Button, IconButton } from './Button'
 import { UploadRows } from './UploadRows'
 import { isPending, uploadedOf, useFieldUploads, type Upload, type UploadItem, type Uploaded } from './useFieldUploads'
-
 
 type Props = {
   label: string
@@ -12,11 +12,12 @@ type Props = {
   multiple?: boolean
   disabled?: boolean
   error?: string
+  foot?: { rowsAt: HTMLElement | null } | null
   upload: Upload
   onChange: (files: Uploaded[]) => void
 }
 
-export function UploadField({ label, accept, multiple = false, disabled, error, upload, onChange }: Props) {
+export function UploadField({ label, accept, multiple = false, disabled, error, foot, upload, onChange }: Props) {
   const labelId = useId()
   const input = useRef<HTMLInputElement>(null)
   const tell = (now: readonly UploadItem[]) => {
@@ -27,27 +28,45 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
     if (now.some((item) => item.id !== undefined)) tell(now)
   })
 
+  const choose = t(multiple ? 'plugin.upload.chooseMany' : 'plugin.upload.choose')
+  const open = () => input.current?.click()
+  const picker = (
+    <input
+      ref={input}
+      type="file"
+      hidden
+      tabIndex={-1}
+      accept={accept}
+      multiple={multiple}
+      onChange={(event) => {
+        const picked = [...(event.target.files ?? [])]
+        event.target.value = ''
+        picked.forEach((file) => add(file, { replace: !multiple }))
+      }}
+    />
+  )
+  const chosen = (
+    <>
+      <UploadRows items={items} remove={(key) => tell(remove(key))} />
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+    </>
+  )
+  if (foot)
+    return (
+      <>
+        {picker}
+        <IconButton icon={PaperclipIcon} label={label || choose} disabled={disabled} onClick={open} />
+        {foot.rowsAt ? createPortal(chosen, foot.rowsAt) : null}
+      </>
+    )
   return (
     <div role="group" aria-labelledby={labelId} className="flex w-full flex-col items-start gap-2">
       <span id={labelId} className="text-sm font-medium">{label}</span>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        tabIndex={-1}
-        accept={accept}
-        multiple={multiple}
-        onChange={(event) => {
-          const picked = [...(event.target.files ?? [])]
-          event.target.value = ''
-          picked.forEach((file) => add(file, { replace: !multiple }))
-        }}
-      />
-      <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={() => input.current?.click()}>
-        {t(multiple ? 'plugin.upload.chooseMany' : 'plugin.upload.choose')}
+      {picker}
+      <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={open}>
+        {choose}
       </Button>
-      <UploadRows items={items} remove={(key) => tell(remove(key))} />
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+      {chosen}
     </div>
   )
 }

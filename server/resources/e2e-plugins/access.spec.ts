@@ -27,6 +27,38 @@ for (const width of [1100, 390]) {
   })
 }
 
+test('the field of a list of people takes the keyboard when it is to, also when it arrives after the dialog', async ({ page }) => {
+  let release: () => void = () => undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/access-[^/]*\.js/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/apps/easel/shared')
+  const dialog = page.getByRole('dialog', { name: 'Share the harbour' })
+  await expect(dialog).toBeVisible()
+  release()
+  await expect(dialog.getByRole('combobox', { name: 'Add people or groups' })).toBeFocused()
+})
+
+test('a long label runs over the role, and the dialog keeps its height', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.context().addCookies([{ name: 'acloud.locale', value: 'de', url: baseURL ?? '' }])
+  await page.evaluate(() => localStorage.setItem('acloud.locale', 'de'))
+  await page.goto('/apps/easel/shared')
+  const dialog = page.getByRole('dialog', { name: 'Share the harbour' })
+  const label = dialog.getByText('Personen oder Gruppen hinzufügen')
+  const field = dialog.getByRole('combobox')
+  await expect(label).toBeVisible()
+  const before = [await label.boundingBox(), await field.boundingBox()].map((box) => box?.height)
+  await field.fill('x')
+  await expect(dialog.getByRole('button', { name: 'Can read' }).first()).toBeVisible()
+  expect([await label.boundingBox(), await field.boundingBox()].map((box) => box?.height)).toEqual(before)
+  expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
+})
+
 test('a list without roles says who has access while nobody is named', async ({ page }) => {
   await page.goto('/apps/easel/shared')
   await expect(page.getByRole('dialog', { name: 'Share the harbour' })).toBeVisible()

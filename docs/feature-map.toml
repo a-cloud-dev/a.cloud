@@ -1242,10 +1242,10 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue and outgoing messages with plain explanations and a fix for each problem"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue and outgoing messages with plain explanations and a fix for each problem; search jobs that were given up are counted by reason and can be tried again"
 status = "done"
-endpoints = ["GET /admin/health"]
-tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
+endpoints = ["GET /admin/health", "POST /admin/search/retry"]
+tests = ["server/tests/admin_health.rs::given_up_search_jobs_are_told_by_reason_without_names", "server/tests/admin_health.rs::only_administrators_try_given_up_search_jobs_again_and_it_is_recorded", "crates/core/tests/search/outbox.rs::given_up_jobs_are_counted_by_reason_and_get_their_tries_again", "server/resources/js/features/admin/health/HealthView.dom.test.tsx::says why search gave up and tries again on a click", "server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"
@@ -1731,6 +1731,41 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.writing-window"
+area = "plugins"
+title = "The window for writing of an app keeps its last row at the foot, fills with the text, and has its tools in one row"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/letter.spec.ts::${shape}: the last row stands at the foot ${where} and the text fills what is left",
+  "server/resources/e2e-plugins/letter.spec.ts::the foot and the tools stay while two hundred lines scroll",
+  "server/resources/e2e-plugins/letter.spec.ts::${shape}: the tools are one row, and what finds no room is behind one button",
+  "server/resources/e2e-plugins/letter.spec.ts::Tab goes from the subject into the text, the tools are one stop with arrows inside",
+  "server/resources/e2e-plugins/letter.spec.ts::on a phone the tools are closed behind one button",
+  "server/resources/e2e-plugins/letter.spec.ts::on a phone the foot stays above the keyboard",
+  "server/resources/e2e-plugins/letter.spec.ts::the paper clip is as high as its neighbours and names itself, on ${size.width} pixels",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Docked window of an app"
+
+[[feature]]
+id = "plugins.table-room"
+area = "plugins"
+title = "A table of an app keeps as many columns in view as fit, and its pages stay clear of the round action on a phone"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/register.spec.ts::a column that takes the room with less keeps the last one in view, and the wide one its width",
+  "server/resources/e2e-plugins/register.spec.ts::a link in a cell is underlined under the pointer and with the keyboard only",
+  "server/resources/e2e-plugins/register.spec.ts::the pages of a table stay clear of the round action, ${shape}",
+]
+
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"
+
+[[feature]]
 id = "plugins.access"
 area = "plugins"
 title = "An app shares a thing of its own with people and groups the way Files does: find, add with a role, change, take away"
@@ -1739,6 +1774,7 @@ endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/access.spec.ts::an app shares with people and groups as Files does, on ${width} pixels",
   "server/resources/e2e-plugins/access.spec.ts::a list without roles says who has access while nobody is named",
+  "server/resources/e2e-plugins/access.spec.ts::the field of a list of people takes the keyboard when it is to, also when it arrives after the dialog",
   "server/resources/js/remote/host/access.dom.test.tsx::a search waits for a pause, offers whoever is not in the list yet and adds with the first role",
   "server/resources/js/remote/host/access.dom.test.tsx::whoever may not share sees the roles and changes nothing",
 ]
@@ -2616,7 +2652,11 @@ tests = [
   "crates/platform/tests/suite/drive_limits.rs::ten_gigabytes_an_hour_are_counted_for_a_person_over_all_servers",
   "crates/platform/tests/suite/drive_limits.rs::what_was_written_an_hour_ago_counts_no_more",
   "crates/platform/tests/suite/drive_limits.rs::a_save_that_fails_is_not_counted",
-  "crates/platform/tests/suite/drive_limits.rs::a_person_has_one_large_file_put_together_at_a_time",
+  "crates/platform/tests/suite/drive_limits.rs::a_second_large_file_waits_for_the_first",
+  "crates/platform/tests/suite/drive_limits.rs::of_two_saves_of_the_same_content_the_later_one_is_a_conflict",
+  "crates/platform/tests/suite/drive_limits.rs::a_save_waits_ten_seconds_at_most",
+  "crates/platform/tests/suite/drive_limits.rs::waiting_holds_neither_a_connection_nor_a_lock_and_few_wait_at_once",
+  "crates/platform/tests/suite/drive_limits.rs::a_right_that_ends_while_a_save_waits_ends_the_save",
   "crates/platform/tests/suite/drive_limits.rs::a_save_of_a_server_that_died_holds_nobody_up_for_long",
   "crates/core/tests/it/grown_blobs.rs::a_start_and_an_end_become_one_content_on_disk_and_in_remote_storage",
   "crates/core/tests/it/grown_blobs.rs::a_start_longer_than_its_content_never_becomes_a_file",

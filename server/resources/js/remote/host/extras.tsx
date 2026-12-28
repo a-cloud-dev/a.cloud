@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { useRegisterHotkeys } from '@/ui/hotkeys'
@@ -11,6 +11,7 @@ import { RemoteNameField } from './lateParts.ts'
 import { RemoteAccess, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
+import { WindowFoot } from './windowRoom.ts'
 
 type Extra = 'Access' | 'Reactions' | 'NameField' | 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
@@ -24,6 +25,7 @@ function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
 
 export function RemoteExtra({ session, node, children }: PartProps<Extra>): ReactNode {
   const files = usePageFiles(session)
+  const foot = use(WindowFoot)
   const emit = (name: string, detail: Parameters<Session['emit']>[2]) => {
     if (node.events.includes(name)) session.emit(node.id, name, detail)
   }
@@ -48,6 +50,7 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
     case 'FileField':
       return (
         <UploadField
+          foot={foot}
           label={node.props.label}
           accept={node.props.accept}
           multiple={node.props.multiple}

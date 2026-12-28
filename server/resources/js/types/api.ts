@@ -458,6 +458,8 @@ export type SearchEmbeddingSettings = { enabled: boolean, remote: boolean, endpo
 
 export type SearchFacets = { kinds: Array<SearchKindCount>, people: Array<SearchPersonCount>, dates: Array<SearchDateCount>, };
 
+export type SearchGivenUp = { reason: string, count: number, };
+
 export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: number, approximate: boolean, };
 
 export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, };

@@ -177,6 +177,8 @@ export const enAudit = {
   'audit.sentence.admin.network.open': '{actor} lifted every restriction by network zone',
   'audit.action.admin.search.backfill': 'Started indexing for search',
   'audit.sentence.admin.search.backfill': '{actor} started indexing for search',
+  'audit.action.admin.search.retry': 'Retried the search jobs that had been given up',
+  'audit.sentence.admin.search.retry': '{actor} let search try again what it had given up on',
   'audit.action.admin.team_folder.create': 'Created a team folder',
   'audit.sentence.admin.team_folder.create': '{actor} created the team folder “{object}”',
   'audit.action.admin.team_folder.update': 'Changed a team folder',

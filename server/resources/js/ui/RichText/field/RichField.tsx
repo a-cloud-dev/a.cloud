@@ -90,7 +90,7 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
     <div data-typing-area className="contents">
       <Frame
         tone="selected"
-        className="relative bg-background"
+        className="relative flex flex-col bg-background"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !event.defaultPrevented) onDone()
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -99,10 +99,10 @@ function Editing({ value, label, lang, source, onDone, onSave, drawn }: { value:
           }
         }}
       >
-        <FieldTools engine={engine} />
         <div className="scroll-thin max-h-105 min-h-18 overflow-y-auto px-3 py-2">
           <Surface engine={engine} className={SURFACE} />
         </div>
+        <FieldTools engine={engine} />
         {source ? <Suggestions engine={engine} store={triggers} source={source} /> : null}
         <div className="flex items-center gap-2 px-2 pb-2">
           <Button variant="filled" compact onClick={() => void save()} disabled={busy}>{t('common.save')}</Button>

@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@a-cloud/ui':
-        specifier: file:vendor/a-cloud-ui-0.122.0.tgz
-        version: file:vendor/a-cloud-ui-0.122.0.tgz(typescript@5.9.3)
+        specifier: file:vendor/a-cloud-ui-0.124.0.tgz
+        version: file:vendor/a-cloud-ui-0.124.0.tgz(typescript@5.9.3)
       '@fontsource-variable/caveat':
         specifier: ^5.3.1
         version: 5.3.1
@@ -261,9 +261,9 @@ importers:
 
 packages:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.122.0.tgz':
-    resolution: {integrity: sha512-EsRaQirY1KWb4/GH7uRABHtuBhdf+RpXuWMp5ailyzKvOGzIs/OS80QlH2vT+UToefDDWRG7a3G8l4ZgVwBSFA==, tarball: file:vendor/a-cloud-ui-0.122.0.tgz}
-    version: 0.122.0
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.124.0.tgz':
+    resolution: {integrity: sha512-yltdoIs2Pb9I+msWCosH4MWGuZ2UoOAmlzHXnyfuE3HGc1FbaWtIo8yf0F+8xt2OhQ1zcxLUDR6+jEJnYLwzLA==, tarball: file:vendor/a-cloud-ui-0.124.0.tgz}
+    version: 0.124.0
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -2939,7 +2939,7 @@ packages:
 
 snapshots:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.122.0.tgz(typescript@5.9.3)':
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.124.0.tgz(typescript@5.9.3)':
     dependencies:
       esbuild: 0.27.2
       react: 19.3.1

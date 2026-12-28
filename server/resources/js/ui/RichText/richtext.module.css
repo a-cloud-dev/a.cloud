@@ -23,6 +23,8 @@
   line-height: 1.55;
 }
 
+.fills :global(.ProseMirror) { flex: 1 0 auto; }
+
 .field.field {
   color-scheme: inherit;
   --doc-ink: var(--foreground);
