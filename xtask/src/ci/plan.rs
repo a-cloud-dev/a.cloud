@@ -24,6 +24,13 @@ impl Group {
 pub enum Lane {
     Root,
     Deny,
+    AppPages,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Split {
+    Tests,
+    Browser,
 }
 
 #[derive(Debug)]
@@ -38,6 +45,7 @@ pub struct Step {
     pub after: &'static [&'static str],
     pub tools: &'static [Tool],
     pub file: Option<&'static str>,
+    pub split: Option<Split>,
     pub linux_only: bool,
     pub runs_sandboxed_children: bool,
 }
@@ -53,6 +61,7 @@ pub const STEP: Step = Step {
     after: &[],
     tools: &[],
     file: None,
+    split: None,
     linux_only: false,
     runs_sandboxed_children: false,
 };
@@ -139,7 +148,8 @@ mod tests {
             "web build",
             "browser server",
             "browser fixtures",
-            "browser suite",
+            "browser suite chromium",
+            "app pages webkit",
             "pages",
             "pr title",
         ] {
@@ -151,16 +161,22 @@ mod tests {
     }
 
     #[test]
-    fn an_app_change_runs_the_whole_browser_suite_in_both_browsers() {
-        let suite = select(&[Group::App])
-            .into_iter()
-            .find(|step| step.name == "browser suite")
-            .unwrap();
-        assert_eq!(
-            suite.args,
-            ["--dir", "server", "exec", "playwright", "test"]
-        );
-        assert!(suite.tools.contains(&Tool::Chromium) && suite.tools.contains(&Tool::Firefox));
+    fn an_app_change_runs_both_browser_suites_with_the_browser_each_step_names() {
+        let app = names(&[Group::App]);
+        let expected = [
+            ("browser suite chromium", Tool::Chromium),
+            ("browser suite firefox", Tool::Firefox),
+            ("app pages chromium", Tool::Chromium),
+            ("app pages firefox", Tool::Firefox),
+            ("app pages webkit", Tool::Webkit),
+        ];
+        for (name, browser) in expected {
+            assert!(app.contains(&name), "{name}");
+            let step = all().find(|step| step.name == name).unwrap();
+            let project = name.rsplit(' ').next().unwrap();
+            assert!(step.args.contains(&format!("--project={project}").as_str()));
+            assert!(step.tools.contains(&browser), "{name}");
+        }
     }
 
     #[test]

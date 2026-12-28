@@ -4,6 +4,7 @@ pub mod db;
 pub mod env;
 mod execute;
 mod host;
+mod part;
 mod plan;
 mod report;
 mod rust_steps;
@@ -15,6 +16,7 @@ mod web_steps;
 use crate::error::{Error, Result};
 use env::Env;
 use host::Host;
+use part::Shard;
 use plan::{Group, Step};
 use schedule::{Event, Outcome};
 use std::io::Write;
@@ -28,6 +30,8 @@ pub struct Options {
     pub title: Option<String>,
     pub jobs: Option<String>,
     pub linux: bool,
+    pub only: Option<String>,
+    pub shard: Option<String>,
 }
 
 fn job_count(value: Option<&str>) -> Result<usize> {
@@ -109,6 +113,7 @@ fn run_steps(
     steps: &[&'static Step],
     jobs: usize,
     delegated: bool,
+    shard: Option<Shard>,
     out: &mut impl Write,
 ) -> Result<Vec<Outcome>> {
     if delegated {
@@ -118,7 +123,7 @@ fn run_steps(
     let mut outcomes = schedule::run(
         steps,
         jobs,
-        &|step| execute::execute(env, host, step),
+        &|step| execute::execute(env, host, step, shard),
         |event| announce(event, out),
     )?;
     if delegated {
@@ -130,6 +135,7 @@ fn run_steps(
 pub fn run(root: &Path, options: &Options, out: &mut impl Write) -> Result<bool> {
     let started = Instant::now();
     let jobs = job_count(options.jobs.as_deref())?;
+    let shard = options.shard.as_deref().map(Shard::parse).transpose()?;
     let mut env = Env::new(root);
     let logs = root.join(execute::LOG_DIR);
     std::fs::create_dir_all(&logs).map_err(|e| Error::io(&logs, &e))?;
@@ -148,7 +154,7 @@ pub fn run(root: &Path, options: &Options, out: &mut impl Write) -> Result<bool>
     }
     let names: Vec<&str> = groups.iter().map(|g| g.name()).collect();
     writeln!(out, "selected: {} ({})", names.join(", "), selection.reason)?;
-    let mut steps = plan::select(&groups);
+    let mut steps = part::only(plan::select(&groups), options.only.as_deref(), shard)?;
     if options.linux {
         steps = containerised(host, steps);
         env.set(container::GROUPS_VARIABLE, &names.join(","));
@@ -156,7 +162,7 @@ pub fn run(root: &Path, options: &Options, out: &mut impl Write) -> Result<bool>
     let delegated = steps.iter().any(|step| step.name == plan::LINUX_STEP.name);
     prepare_database(&mut env, &steps, out)?;
     let container_source = delegated.then(|| container::snapshot(&env).ok()).flatten();
-    let mut outcomes = run_steps(&env, host, &steps, jobs, delegated, out)?;
+    let mut outcomes = run_steps(&env, host, &steps, jobs, delegated, shard, out)?;
     if !options.linux || host.container {
         outcomes.extend(host.gaps(&groups));
     }

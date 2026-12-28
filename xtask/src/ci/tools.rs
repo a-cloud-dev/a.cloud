@@ -20,6 +20,7 @@ pub enum Tool {
     WasmTarget,
     Chromium,
     Firefox,
+    Webkit,
     Database,
     Docker,
 }
@@ -46,6 +47,7 @@ pub fn install_hint(tool: Tool, state: &Path) -> String {
         Tool::WasmTarget => format!("rustup target add {WASM_TARGET}"),
         Tool::Chromium => "pnpm --dir server exec playwright install chromium".to_owned(),
         Tool::Firefox => "pnpm --dir server exec playwright install firefox".to_owned(),
+        Tool::Webkit => "pnpm --dir server exec playwright install webkit".to_owned(),
         Tool::Docker => {
             "start a Docker engine and point DOCKER_HOST at it, see docs/ci.md".to_owned()
         }
@@ -100,6 +102,7 @@ fn present(env: &Env, tool: Tool) -> bool {
         }),
         Tool::Chromium => has_browser(env, "E2E_CHROMIUM", "chromium"),
         Tool::Firefox => has_browser(env, "E2E_FIREFOX", "firefox"),
+        Tool::Webkit => has_browser(env, "E2E_WEBKIT", "webkit"),
         Tool::Docker => line("docker", &["version", "--format", "{{.Server.Version}}"]).is_some(),
         Tool::Database => env
             .get("DATABASE_URL")

@@ -1,5 +1,6 @@
 use crate::ci::env::Env;
 use crate::ci::host::Host;
+use crate::ci::part::{self, Shard};
 use crate::ci::plan::{SELF, Step};
 use crate::ci::schedule::{Outcome, Status};
 use crate::ci::{checks, tools};
@@ -28,7 +29,7 @@ fn skip_reason(env: &Env, host: Host, step: &Step) -> Option<String> {
     None
 }
 
-fn spawn(env: &Env, host: Host, step: &Step, log: &mut File) -> Result<bool> {
+fn spawn(env: &Env, host: Host, step: &Step, shard: Option<Shard>, log: &mut File) -> Result<bool> {
     if let Some(problem) = tools::missing(env, step.tools) {
         writeln!(log, "{problem}")?;
         return Err(Error::new(problem));
@@ -44,13 +45,21 @@ fn spawn(env: &Env, host: Host, step: &Step, log: &mut File) -> Result<bool> {
     if step.program == SELF {
         command.arg("--root").arg(&env.root);
     }
-    let filters = host.test_filters(step);
-    command.args(&filters);
+    let part::Extra { options, filters } = part::extra(env, step, shard, log)?;
+    let filters: Vec<String> = filters
+        .into_iter()
+        .chain(host.test_filters(step).into_iter().map(str::to_owned))
+        .collect();
+    command.args(&options);
+    if !filters.is_empty() {
+        command.arg("--").args(&filters);
+    }
     writeln!(
         log,
-        "$ {} {} {}",
+        "$ {} {} {} {}",
         step.program,
         step.args.join(" "),
+        options.join(" "),
         filters.join(" ")
     )?;
     let opt_out = host.opt_out(step);
@@ -71,7 +80,7 @@ fn spawn(env: &Env, host: Host, step: &Step, log: &mut File) -> Result<bool> {
     Ok(status.success())
 }
 
-pub fn execute(env: &Env, host: Host, step: &Step) -> Outcome {
+pub fn execute(env: &Env, host: Host, step: &Step, shard: Option<Shard>) -> Outcome {
     if let Some(reason) = skip_reason(env, host, step) {
         return Outcome::without_run(step.name, Status::NotCovered, reason);
     }
@@ -79,7 +88,7 @@ pub fn execute(env: &Env, host: Host, step: &Step) -> Outcome {
     let started = Instant::now();
     let result = File::create(env.root.join(&relative))
         .map_err(Error::from)
-        .and_then(|mut log| spawn(env, host, step, &mut log));
+        .and_then(|mut log| spawn(env, host, step, shard, &mut log));
     let (status, detail) = match result {
         Ok(true) => (Status::Passed, None),
         Ok(false) => (Status::Failed, None),
@@ -104,7 +113,7 @@ mod tests {
     fn run(step: &Step) -> (tempfile::TempDir, Outcome) {
         let dir = fixture(&[("target/ci/.keep", "")]);
         let env = Env::new(dir.path());
-        let outcome = execute(&env, Host::detect(&env), step);
+        let outcome = execute(&env, Host::detect(&env), step, None);
         (dir, outcome)
     }
 
@@ -140,7 +149,7 @@ mod tests {
         let dir = fixture(&[("target/ci/.keep", "")]);
         let mut env = Env::new(dir.path());
         env.set("DATABASE_URL", "postgres://a@127.0.0.1:1/a");
-        let outcome = execute(&env, Host::detect(&env), &step);
+        let outcome = execute(&env, Host::detect(&env), &step, None);
         assert_eq!(outcome.status, Status::Failed);
         assert!(
             outcome
