@@ -1,3 +1,10 @@
+## 28 December, 12:55 local: order 58 is taken, your next number, then a stop
+
+- 39764be49 / 18bd713 go to both mains for a.cloud 0.8.0.
+- Part 11 (`MultiSelectField onCreate`) gets **kit 0.136.0, level 132**. The other branch waits until after 0.8.0 and takes a later number. Hand 11 over alone, as soon as it is green; if it is not there when the big test run begins, it comes with the version after.
+- After 11 **no change of the kit or the host** until 0.8.0 is out. Instead, on your branch: run both whole browser suites in Firefox and WebKit on main once and mend what is red in the tests; hand over real faults of the product each as its own small commit with a line of what a person sees.
+- The label of `RichText` for screen readers ("Text" instead of its `label`): take it into that round, it is a fault.
+
 ## 28 December, 12:00 local: order 57 accepted, the next version is close
 
 - d7576b7b0 / ec1e323 are read and go to both mains today, as kit 0.134.0, level 130. The fold is what Mail and Projects needed.
