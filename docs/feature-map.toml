@@ -1798,6 +1798,74 @@ route = "/apps/{plugin}"
 control = "Box before a row"
 
 [[feature]]
+id = "plugins.people-in-a-comment"
+area = "plugins"
+title = "After @ a small text field of an app offers people, as the large one does"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/comment.spec.ts::people are offered after @ in a small text field, on ${width} pixels",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "@ in a comment"
+
+[[feature]]
+id = "plugins.one-person"
+area = "plugins"
+title = "A field of an app holds one person: a press offers people, another choice takes their place"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/assignee.spec.ts::one person is chosen in a property on the press, and another takes their place, on ${width} pixels",
+  "server/resources/js/remote/host/people.dom.test.tsx::a new choice takes the place of the old one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Assignee"
+
+[[feature]]
+id = "plugins.dialog-says"
+area = "plugins"
+title = "A window of an app that only says something has one button, Close"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/surfaceDialogSays.dom.test.tsx::the dialog of a surface that only says something has one button, Close, and answers null, with Enter too",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::that only says something can be closed with a button",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Close"
+
+[[feature]]
+id = "plugins.key-help"
+area = "plugins"
+title = "An app opens the window of keys itself"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::the window of keys opens and closes at the word of the app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Keyboard shortcuts"
+
+[[feature]]
+id = "plugins.bar-menus"
+area = "plugins"
+title = "The menu of an app stands in More without a step between, and an entry with entries opens them"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/header.dom.test.tsx::on a phone everything of the app is in the one menu: its own menu without a step between, what is dangerous last",
+  "server/resources/js/remote/host/header.dom.test.tsx::an entry with entries of its own opens them on %s",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "More"
+
+[[feature]]
 id = "plugins.row-hold"
 area = "plugins"
 title = "On a phone a long press on a row of an app starts choosing, and the picture of a person has 40 pixels"
@@ -4522,7 +4590,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/ui/menuDialog.dom.test.tsx::on a phone a menu inside a menu takes its place and leads back by %s",
-  "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px a menu inside More stays on the screen and leads back by ${way}",
+  "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px the entries of the app's own menu stand in More without a step between, what is dangerous last",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

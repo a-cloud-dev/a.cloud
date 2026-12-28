@@ -18,6 +18,32 @@ const enter = async (field: Element | null | undefined) => {
   await act(async () => field.form?.requestSubmit())
 }
 
+const says = (child: WireNode): WireNode[] => [[2, 'Dialog', { open: true, title: 'Word count' }, ['close'], [3]], child]
+
+describe('a dialog of an app without a button of its own', () => {
+  test('that only says something can be closed with a button', async () => {
+    const view = await draw(says([3, 'Text', {}, [], ['1,204 words']]))
+    expect(buttons().map((one) => one.textContent)).toEqual(['Close'])
+
+    await click(button('Close'))
+    expect(view.sent).toEqual([['close', null]])
+    expect(dialog()).toBeNull()
+  })
+
+  test('leaves the buttons to the app when something in it can be pressed', async () => {
+    await draw(says([3, 'Button', {}, ['press'], ['Done']]))
+    expect(buttons().map((one) => one.textContent)).toEqual(['Done'])
+  })
+})
+
+test('the window of keys opens and closes at the word of the app', async () => {
+  const view = await draw([[2, 'KeyHelp', { open: true }, ['close'], []]])
+  expect(dialog()?.textContent).toContain('Keyboard shortcuts')
+
+  await click(buttons().at(-1))
+  expect(view.sent).toEqual([['close', null]])
+})
+
 describe('a dialog of an app that asks', () => {
   test('has the button it names and Cancel in the words of a.cloud', async () => {
     const view = await draw([asking({ label: 'Delete for good', danger: true })])

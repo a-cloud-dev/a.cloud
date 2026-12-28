@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import type { FileBarPlainAction, FileBarPlainCommand, FileBarStatus, FileBarValue, FileType } from '@a-cloud/ui/filebar'
+import type { FileBarPlainAction, FileBarPlainCommand, FileBarPlainItem, FileBarStatus, FileBarValue, FileType } from '@a-cloud/ui/filebar'
 import { createStore, useStore } from '@/store'
+import type { Signal } from '../theme/signal'
 
 type Told = { title: string; status?: FileBarStatus; values?: Record<string, FileBarValue> }
 type Heading = { title: string; status?: FileBarStatus }
@@ -28,7 +29,8 @@ export function createFileState(first: Told = { title: '' }) {
 
 type FileState = ReturnType<typeof createFileState>
 
-export type BarAction = Omit<FileBarPlainAction, 'icon'> & { icon?: FileBarPlainAction['icon']; href?: string; target?: string; fills?: boolean; variant?: 'filled' | 'outlined' | 'danger' | 'text' }
+export type BarItem = FileBarPlainItem & { items?: BarItem[]; signal?: Signal; signalLabel?: string }
+export type BarAction = Omit<FileBarPlainAction, 'icon' | 'items'> & { items?: BarItem[]; icon?: FileBarPlainAction['icon']; href?: string; target?: string; fills?: boolean; variant?: 'filled' | 'outlined' | 'danger' | 'text' }
 export type BarTarget = { state: FileState; press: (id: string) => void }
 
 export type OpenFile = BarTarget & {

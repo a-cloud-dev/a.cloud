@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/dom/documentLanguage'
 import { useCreated } from '@/ui/hooks/useCreated'
-import { RichField, RichInput, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
+import { RichField, RichInput, RichText, type PersonHit, type RichTextImage, type Source } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
 import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
@@ -98,6 +98,18 @@ function LiveText({ session, node }: Props) {
   return <RichText {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
 }
 
+function useSource(session: Session, id: number, events: readonly string[]): Source | undefined {
+  const search = useCreated(() => createSearch(session, id))
+  const pages = usePageLinks(session, id, events)
+  const people = events.includes('search')
+  if (!people && !pages) return undefined
+  return {
+    people: async (query) => (people ? (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text, userId: hit.id })) : []),
+    issues: async (query) => (people ? (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })) : []),
+    pages: pages ? async (query) => (await pages(query)).map(({ href, title }) => ({ id: href, label: title, text: '', href })) : undefined,
+  }
+}
+
 function Unknown() {
   const t = useT()
   return (
@@ -111,18 +123,8 @@ function SavedText({ session, node }: Props) {
   const { id, props, events } = node
   const files = usePageFiles(session)
   const [value, save] = useDraft(session, id, props.value, true, 'save', 'committed')
-  const search = useCreated(() => createSearch(session, id))
-  const pages = usePageLinks(session, id, events)
+  const source = useSource(session, id, events)
   if (value !== null && !validateDocument(value).ok) return <Unknown />
-  const people = events.includes('search')
-  const source =
-    people || pages
-      ? {
-          people: async (query: string) => (people ? (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text, userId: hit.id })) : []),
-          issues: async (query: string) => (people ? (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })) : []),
-          pages: pages ? async (query: string) => (await pages(query)).map(({ href, title }) => ({ id: href, label: title, text: '', href })) : undefined,
-        }
-      : undefined
   return (
     <RichField
       value={value}
@@ -141,7 +143,8 @@ function SavedText({ session, node }: Props) {
 }
 
 function FieldText({ session, node }: Props) {
-  const { id, props } = node
+  const { id, props, events } = node
+  const source = useSource(session, id, events)
   const room = useRoom(node)
   const [value, change] = useDraft(session, id, props.value, true, 'change', 'typed')
   const [held, setHeld] = useState({ value, round: 0 })
@@ -151,7 +154,7 @@ function FieldText({ session, node }: Props) {
     change(next)
   }
   if (value !== null && !validateDocument(value).ok) return <Unknown />
-  return <RichInput {...room} key={held.round} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
+  return <RichInput {...room} key={held.round} source={source} media={embeddedOnly} value={value} label={props.label} placeholder={props.placeholder} lang={documentLanguage()} autoFocus={props.autoFocus} onChange={write} />
 }
 
 export default function RemoteRichText(props: Props) {

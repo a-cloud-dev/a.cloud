@@ -1,20 +1,27 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useT } from '@/i18n'
+import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
 import { Dialog } from '@/ui/Dialog'
 import { LINES_TOUCH } from '@/ui/lineField'
-import { sends, type PartProps } from './part.ts'
+import { onlySays } from './onlySays.ts'
+import { sends, useTree, type PartProps } from './part.ts'
 
 export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   const t = useT()
   const { props } = node
   const [dismissed, setDismissed] = useState<number | null>(null)
   const form = useId()
+  const saysOnly = onlySays(useTree(session), node.children)
   const { confirm } = props
   const body = cn('flex min-w-0 flex-col gap-3', LINES_TOUCH)
   const isEmpty = node.children.length === 0
   const run = () => {
     if (!confirm?.disabled && session.uploads.count() === 0) sends(session, node)('confirm')?.()
+  }
+  const close = () => {
+    sends(session, node)('close')?.()
+    setDismissed(session.sequence())
   }
   const submit = (event: FormEvent) => {
     if (event.target !== event.currentTarget) return
@@ -26,13 +33,11 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   return (
     <Dialog
       open={props.open && (dismissed === null || session.sequence() > dismissed)}
-      onClose={() => {
-        sends(session, node)('close')?.()
-        setDismissed(session.sequence())
-      }}
+      onClose={close}
       title={props.title}
       description={props.description}
       note={t('plugin.from', { name: session.plugin.name })}
+      actions={props.confirm || !saysOnly ? undefined : <Button variant="filled" onClick={close}>{t('common.close')}</Button>}
       confirm={confirm && { ...confirm, ...(isEmpty ? { run } : { form }) }}
     >
       {isEmpty ? null : held}

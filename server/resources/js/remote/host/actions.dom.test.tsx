@@ -1,10 +1,12 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { toast } from 'sonner'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { speakThrough } from '@/ui/dom/snackbar'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
+beforeEach(() => void speakThrough(toast))
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -115,7 +117,10 @@ describe('actions of a plugin page', () => {
 
   test('the message that follows a pressed Undo stays to be read', async () => {
     const host = createRoot(globalThis.document.body.appendChild(globalThis.document.createElement('div')))
-    await act(async () => host.render(<SnackbarHost />))
+    await act(async () => {
+      host.render(<SnackbarHost />)
+      await import('@/ui/shadcn/sonner')
+    })
     const shown = async () => {
       await act(async () => void (await new Promise((over) => setTimeout(over, 300))))
       return [...globalThis.document.querySelectorAll('[data-sonner-toast]:not([data-removed="true"])')].map((entry) => entry.querySelector('[data-title]')?.textContent)

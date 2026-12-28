@@ -1,8 +1,11 @@
-import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { useEffect } from 'react'
+import { toast, Toaster as Sonner, type ToasterProps } from 'sonner'
+import { speakThrough } from '../dom/snackbar'
 import { useResolvedTheme } from '../theme'
 
 export function Toaster(props: ToasterProps) {
   const theme = useResolvedTheme()
+  useEffect(() => speakThrough(toast), [])
   return (
     <Sonner
       theme={theme}

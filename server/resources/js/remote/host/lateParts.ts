@@ -12,7 +12,7 @@ const rare = lateFile(() => import('./rareParts.ts'))
 const FILES = [
   { file: open, names: named('FileBar', 'Surface') },
   { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MultiSelectField', 'TimeField') },
-  { file: rare, names: named('Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
+  { file: rare, names: named('Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'KeyHelp', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
 ]
 
 export const FileBarPart = open.part((parts) => parts.FileBarPart)
@@ -28,6 +28,7 @@ export const RemoteCommandPicker = rare.part((parts) => parts.RemoteCommandPicke
 export const RemoteDockWindow = rare.part((parts) => parts.RemoteDockWindow)
 export const RemoteFileActions = rare.part((parts) => parts.RemoteFileActions)
 export const RemoteFilePicker = rare.part((parts) => parts.RemoteFilePicker)
+export const RemoteKeyHelp = rare.part((parts) => parts.RemoteKeyHelp)
 export const RemoteNameField = rare.part((parts) => parts.RemoteNameField)
 export const RemotePeopleField = rare.part((parts) => parts.RemotePeopleField)
 export const RemoteSelectionBar = rare.part((parts) => parts.RemoteSelectionBar)

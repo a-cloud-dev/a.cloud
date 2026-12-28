@@ -38,7 +38,6 @@ import { PartBoundary } from './PartBoundary.tsx'
 import {
   BoardPart,
   FileBarPart,
-  RemoteCommandPicker,
   RemoteDockWindow,
   RemoteFileActions,
   RemoteFilePicker,
@@ -235,8 +234,6 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteToast session={session} node={node} />
     case 'Notice':
       return <RemoteNotice session={session} node={node} />
-    case 'CommandPicker':
-      return <RemoteCommandPicker session={session} node={node} />
     case 'RichText':
       return <RichTextPart session={session} node={node} />
     case 'Board':
@@ -284,6 +281,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Access':
     case 'Reactions':
     case 'NameField':
+    case 'KeyHelp':
+    case 'CommandPicker':
     case 'Image':
     case 'FileLink':
     case 'WhenVisible':

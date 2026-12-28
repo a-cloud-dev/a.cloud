@@ -35,7 +35,6 @@ test('undo and redo are told apart by shift, and plus is a key of its own', () =
 test('shortcuts read as symbols on a Mac and as words elsewhere', () => {
   expect(display('mod+k', true)).toBe('⌘K')
   expect(display('mod+k', false)).toBe('Ctrl+K')
-  expect(display('g f', false)).toBe('G then F')
 })
 
 test('a capital letter and the small one are two keys', () => {

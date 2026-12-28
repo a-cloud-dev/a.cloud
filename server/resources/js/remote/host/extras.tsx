@@ -4,12 +4,12 @@ import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { filesAddress } from './filesAddress.ts'
-import { RemoteNameField } from './lateParts.ts'
+import { RemoteCommandPicker, RemoteKeyHelp, RemoteNameField } from './lateParts.ts'
 import { RemoteAccess, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = 'Access' | 'Reactions' | 'NameField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
+type Extra = 'Access' | 'Reactions' | 'NameField' | 'KeyHelp' | 'CommandPicker' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label, group } = node.props
@@ -32,6 +32,10 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
       return <RemoteReactions session={session} node={node} />
     case 'NameField':
       return <RemoteNameField session={session} node={node} />
+    case 'KeyHelp':
+      return <RemoteKeyHelp session={session} node={node} />
+    case 'CommandPicker':
+      return <RemoteCommandPicker session={session} node={node} />
     case 'Image': {
       const source = fileAddress(files, node.props.file)
       return source ? <img src={source} alt={node.props.alt} loading="lazy" className="max-w-full self-start rounded-md" /> : null
