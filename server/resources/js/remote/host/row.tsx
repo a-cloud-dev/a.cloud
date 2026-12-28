@@ -6,13 +6,14 @@ import { foldedEntries } from '@/ui/fileBar/entries'
 import { useShrinkToFit } from '@/ui/hooks/useShrinkToFit'
 import { Menu } from '@/ui/Menu'
 import { Row } from '@/ui/Stack'
+import { StayingRow } from '@/ui/StayingRow'
 import { isBarred, useTold } from './pageActions.ts'
 import type { PartProps } from './part.ts'
 import { WindowFoot } from './windowRoom.ts'
 
 const BUTTONS: ReadonlySet<string> = new Set(['Button', 'IconButton', 'Menu'])
 
-function StayingRow({ session, node, children = [] }: PartProps<'Row'>) {
+function FoldingRow({ session, node, children = [] }: PartProps<'Row'>) {
   const t = useT()
   const tell = useTold(session)
   const row = useRef<HTMLDivElement>(null)
@@ -28,9 +29,9 @@ function StayingRow({ session, node, children = [] }: PartProps<'Row'>) {
     <Menu key="more" align="end" trigger={<IconButton icon={MoreVerticalIcon} label={t('shell.nav.more')} />} entries={foldedEntries(away.map(({ action }) => action), values, (id) => run.get(id)?.())} />
   )
   return (
-    <Row ref={row} gap={node.props.gap} align={node.props.align} cross={node.props.cross} stays>
+    <StayingRow ref={row} gap={node.props.gap} align={node.props.align} cross={node.props.cross}>
       {children.flatMap((child, at) => (away[0]?.at === at ? [more] : away.some((action) => action.at === at) ? [] : [child]))}
-    </Row>
+    </StayingRow>
   )
 }
 
@@ -39,7 +40,7 @@ export function RowPart(props: PartProps<'Row'>) {
   const { gap, align, cross, wrap, stays } = node.props
   const foot = use(WindowFoot)
   const [rowsAt, setRowsAt] = useState<HTMLElement | null>(null)
-  if (stays) return <StayingRow {...props} />
+  if (stays) return <FoldingRow {...props} />
   const row = (
     <Row gap={gap} align={align} cross={cross} wrap={wrap}>
       {children}

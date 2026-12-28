@@ -34,6 +34,25 @@ for (const width of [1200, 375])
     await expect(page.getByText('Done: print')).toBeAttached()
   })
 
+for (const width of [1200, 1000, 375])
+  test(`nothing of the letter is seen above the row that stays, on ${width} pixels`, async ({ page }) => {
+    await start(page, 'long-letter', width, 'A long letter')
+    const row = page.locator('[data-slot="row"]', { has: page.getByRole('button', { name: 'Do archive' }) })
+    await page.getByRole('button', { name: 'Answer' }).scrollIntoViewIfNeeded()
+    const seen = await row.evaluate((element) => {
+      const under = document.querySelector('#main')?.getBoundingClientRect().top ?? 0
+      const { left, right, bottom, top } = element.getBoundingClientRect()
+      const hits: string[] = []
+      for (let y = under + 1; y < bottom; y += 2)
+        for (let x = left + 2; x < right; x += 40) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit?.closest('.ProseMirror')) hits.push(`${x},${y}`)
+        }
+      return { gap: Math.round(top - under), hits }
+    })
+    expect(seen).toEqual({ gap: 0, hits: [] })
+  })
+
 test('what finds no room in it goes into the one menu with the three dots', async ({ page }) => {
   await start(page, 'long-letter', 300, 'A long letter')
   const main = page.locator('[data-slot="page-body"]')
@@ -77,7 +96,7 @@ test('files are a paper clip beside buttons, their names stand below, and the wo
   const clip = page.getByRole('button', { name: 'Choose files' })
   const send = page.getByRole('button', { name: 'Send' })
   expect((await boxOf(clip)).width).toBe(32)
-  expect(await middle(clip)).toBe(await middle(send))
+  await expect.poll(async () => (await middle(clip)) - (await middle(send))).toBe(0)
   await page.locator('input[type="file"]').setInputFiles({ name: 'quay.txt', mimeType: 'text/plain', buffer: Buffer.from('quay') })
   await expect(page.getByText('quay.txt').first()).toBeVisible()
   expect((await boxOf(page.getByText('quay.txt').last())).y).toBeGreaterThan((await boxOf(send)).y + 30)
