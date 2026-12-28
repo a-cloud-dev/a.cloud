@@ -1207,6 +1207,17 @@ route = "/account"
 control = "Basic info"
 
 [[feature]]
+id = "account.first-time-zone"
+area = "account"
+title = "Until you choose a time zone, the one of your browser is kept with your first page, so that apps know what today is"
+status = "done"
+endpoints = ["PUT /account/time-zone"]
+tests = ["server/tests/account_profile.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
+[feature.ui]
+route = "/account"
+control = "Time zone"
+
+[[feature]]
 id = "account.notifications"
 area = "account"
 title = "Choose which apps may notify you; switched-off apps stay out of the bell, security notices always show"

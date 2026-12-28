@@ -39,6 +39,14 @@ pub struct ProfileInput {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
+pub struct FirstTimeZoneInput {
+    #[validate(required.message("required"))]
+    time_zone: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
 pub struct DeleteInput {
     #[serde(default)]
     password: Option<Password>,
@@ -64,6 +72,19 @@ pub async fn update(
         .await?;
 
     Ok(Redirect::back())
+}
+
+pub async fn keep_first_time_zone(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<FirstTimeZoneInput>,
+) -> Result<StatusCode> {
+    cloud
+        .profiles
+        .keep_first_time_zone(account.user.id, &input.time_zone)
+        .await?;
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn avatar_store(

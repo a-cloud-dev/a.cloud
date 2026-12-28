@@ -236,7 +236,7 @@ async fn deleting_your_account_needs_the_password_keeps_the_data_for_the_grace_p
     );
 }
 
-async fn language_of(cloud: &Cloud, user: i64) -> Option<String> {
+async fn seen_by_apps(cloud: &Cloud, user: i64) -> identity::Actor {
     let invocation = Invocation {
         scope: "default".to_owned(),
         generation: 1,
@@ -246,7 +246,7 @@ async fn language_of(cloud: &Cloud, user: i64) -> Option<String> {
         principal: Principal::User(user),
     };
     let actor = identity::actor(&cloud.known_rights, &invocation, &mut None).await;
-    actor.expect("the actor").language
+    actor.expect("the actor")
 }
 
 #[laravel::test(app = support::app)]
@@ -267,8 +267,43 @@ async fn the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them(app: A
             }
         }
         request.await.assert_ok();
-        assert_eq!(language_of(&cloud, mia.user.id).await.as_deref(), kept);
+        let actor = seen_by_apps(&cloud, mia.user.id).await;
+        assert_eq!(actor.language.as_deref(), kept);
     }
+}
+
+#[laravel::test(app = support::app)]
+async fn the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once(
+    app: Application,
+) {
+    let mia = support::member(&app, "mia", false).await;
+    let ben = support::member(&app, "ben", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let tell = |zone: &str| {
+        app.put("/account/time-zone")
+            .acting_as(&mia)
+            .json(json!({ "timeZone": zone }))
+    };
+
+    for unknown in ["Mars/Olympus", ""] {
+        rejected(&tell(unknown).await, "timeZone");
+        assert_eq!(seen_by_apps(&cloud, mia.user.id).await.time_zone, None);
+    }
+    for (told, kept) in [
+        ("Europe/Berlin", "Europe/Berlin"),
+        ("Asia/Tokyo", "Europe/Berlin"),
+    ] {
+        tell(told).await.assert_no_content();
+        let actor = seen_by_apps(&cloud, mia.user.id).await;
+        assert_eq!(actor.time_zone.as_deref(), Some(kept));
+    }
+    app.get("/account")
+        .acting_as(&mia)
+        .await
+        .assert_inertia()
+        .equals("profile.timeZone", "Europe/Berlin")
+        .equals("me.timeZone", "Europe/Berlin");
+    assert_eq!(seen_by_apps(&cloud, ben.user.id).await.time_zone, None);
 }
 
 fn confirmed_now() -> serde_json::Value {

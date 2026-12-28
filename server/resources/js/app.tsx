@@ -20,9 +20,11 @@ import { keepScroll } from '@/ui/dom/keptScroll'
 import { sayPages } from '@/ui/dom/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
+import { whenIdle } from '@/ui/timers'
 
 const pages = import.meta.glob<{ default: ResolvedComponent }>(['./pages/**/*.tsx', '!./pages/**/*.test.tsx'])
 
+const ONCE_DRAWN_MS = 1000
 const STANDS_ALONE = /^(auth|public)\/|^(About|Error)$/
 
 const resolvePage = onceLoaded(async (name) => {
@@ -45,6 +47,8 @@ let documentHasMedia = false
 router.on('navigate', (event) => {
   current = event.detail.page
   underway.clear()
+  const person = current.props.me?.timeZone === '' && !STANDS_ALONE.test(current.component) ? String(current.props.me.id) : null
+  if (person !== null) whenIdle(() => void import('@/http/firstTimeZone').then((zone) => zone.tellFirstTimeZone(person)), ONCE_DRAWN_MS)
 })
 
 router.on('httpException', (event) => {

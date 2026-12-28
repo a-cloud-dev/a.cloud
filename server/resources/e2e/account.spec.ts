@@ -120,3 +120,24 @@ test('a form sent after the sign-in ended says so, keeps what was typed and is s
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'saved' })).toBeVisible()
 })
+
+test.describe('in another time zone', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' })
+
+  test('the time zone of the browser is kept once and stays as chosen by hand', async ({ page }) => {
+    const told: string[] = []
+    page.on('request', (request) => void (request.url().endsWith('/account/time-zone') && told.push(request.method())))
+    await page.goto('/account')
+    const zone = page.getByRole('button', { name: /^Time zone/ })
+    await expect(zone).toContainText('Asia/Tokyo')
+    told.length = 0
+    await zone.click()
+    await page.getByRole('menuitem', { name: 'Europe/Berlin' }).click()
+    await page.getByRole('button', { name: 'Save' }).first().click()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
+    await page.goto('/files')
+    await page.goto('/account')
+    await expect(zone).toContainText('Europe/Berlin')
+    expect(told).toEqual([])
+  })
+})
