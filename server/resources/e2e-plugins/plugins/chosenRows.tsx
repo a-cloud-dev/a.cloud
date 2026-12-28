@@ -1,4 +1,4 @@
-import { AppHeader, Button, IconButton, List, ListItem, Menu, Page, Popover, SearchField, SelectionBar, Surface, Text, useState } from '@a-cloud/ui'
+import { AppHeader, Button, IconButton, List, ListItem, Menu, Page, Popover, SearchField, Row, SelectionBar, Surface, Tabs, Text, ToggleChip, useState } from '@a-cloud/ui'
 
 const ALL = Array.from({ length: 40 }, (_, at) => String(at + 1))
 const LABELS = [{ id: 'harbour', label: 'Harbour' }, { id: 'ropes', label: 'Ropes' }]
@@ -35,6 +35,46 @@ export function Chosen({ crowded }: { crowded: boolean }) {
           <ListItem key={id} id={id} title={`Letter ${id}`} description="From the harbour master" />
         ))}
       </List>
+    </Page>
+  )
+}
+
+const SHAPES = {
+  tabs: <Tabs label="Kind" items={[{ id: 'all', label: 'All' }, { id: 'new', label: 'New' }]} active="all" onSelect={() => undefined} />,
+  chips: (
+    <Row gap="small" wrap>
+      {['Unread', 'With a file', 'From the harbour', 'This week', 'Starred'].map((label) => (
+        <ToggleChip key={label} label={label} pressed={false} onChange={() => undefined} />
+      ))}
+    </Row>
+  ),
+  nothing: null,
+}
+
+export function Resting({ shape, filled }: { shape: keyof typeof SHAPES; filled: boolean }) {
+  const [chosen, setChosen] = useState<string[]>([])
+  const [opened, setOpened] = useState('nothing')
+  return (
+    <Page title="Letters" fill={filled}>
+      <AppHeader title="Letters" />
+      <SelectionBar count={chosen.length} total={ALL.length} onAll={() => setChosen(ALL)} onClear={() => setChosen([])} resting={SHAPES[shape]}>
+        <IconButton icon="archive" label="Archive" onPress={() => setOpened(`archive ${chosen.length}`)} />
+        <Button variant="danger" onPress={() => undefined}>Report spam</Button>
+      </SelectionBar>
+      <List label="Letters" selectable selected={chosen} onSelect={setChosen}>
+        {ALL.map((id) => (
+          <ListItem
+            key={id}
+            id={id}
+            title={`Letter ${id}`}
+            description="From the harbour master"
+            leading={[{ kind: 'avatar', name: 'Lea Berg', size: 'medium' }]}
+            onPress={() => setOpened(`letter ${id}`)}
+            onHold={() => setChosen([...chosen, id])}
+          />
+        ))}
+      </List>
+      <Text tone="muted">{`Last opened: ${opened}`}</Text>
     </Page>
   )
 }

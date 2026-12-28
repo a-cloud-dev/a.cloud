@@ -9,6 +9,8 @@ import { useIsPhone } from './hooks/useMediaQuery'
 import { Menu, type MenuEntry } from './Menu'
 import { Icon, type LucideIcon } from './Icon'
 import { useListRow } from './listRows'
+import { HELD_BY_FINGER } from './drag'
+import { useHold } from './useHold'
 import { useRowKeys } from './useRowKeys'
 import { cn } from './shadcn/utils'
 
@@ -33,6 +35,8 @@ type ItemProps = Content & {
   href?: string
   download?: boolean
   onClick?: () => void
+  onHold?: () => void
+  roomy?: boolean
   trailing?: ReactNode
   actions?: ReactNode
   folded?: { label: string; entries: readonly MenuEntry[]; always?: boolean }
@@ -77,7 +81,7 @@ function Body({ icon, leading, title, description, meta, unread, single }: Extra
 }
 
 export function Item(props: ItemProps) {
-  const { href, download, onClick, trailing, actions, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
+  const { href, download, onClick, onHold, roomy = false, trailing, actions, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
   const stacks = Boolean(ends) && !oneLine && !endsWide
   const single = oneLine || Boolean(ends)
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} />
@@ -85,7 +89,8 @@ export function Item(props: ItemProps) {
   const phone = useIsPhone()
   const fold = phone || props.folded?.always ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
-  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
+  const hold = useHold(row?.props.draggable ? undefined : onHold)
+  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" data-row-stop aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
@@ -106,7 +111,7 @@ export function Item(props: ItemProps) {
     <div className={classes}>{inner}</div>
   )
   return (
-    <li data-slot="item" {...row?.props} className={cn('group/item flex min-w-0 flex-wrap items-center outline-none', (ends !== undefined || oneLine) && '@container/row', 'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
+    <li data-slot="item" {...row?.props} {...hold} className={cn(hold && HELD_BY_FINGER, 'group/item flex min-w-0 flex-wrap items-center outline-none', (ends !== undefined || oneLine) && '@container/row', 'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
       {row?.check}
       {props.check ? <span className="flex shrink-0 pl-3">{props.check}</span> : null}
       {ends ? (

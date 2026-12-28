@@ -7,7 +7,7 @@ import { Outside } from './outside.tsx'
 import { Recent } from './recent.tsx'
 import { Register } from './register.tsx'
 import { Staying } from './staying.tsx'
-import { Both, Chosen } from './chosenRows.tsx'
+import { Both, Chosen, Resting, Resting } from './chosenRows.tsx'
 import { Letters, Write } from './writing.tsx'
 
 type Props = { surface: string; sink: string; core: string }

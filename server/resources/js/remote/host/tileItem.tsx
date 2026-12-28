@@ -5,10 +5,13 @@ import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Tile } from '@/ui/Tile'
+import { cn } from '@/ui/cn'
+import { HELD_BY_FINGER } from '@/ui/drag'
+import { useHold } from '@/ui/useHold'
 import { Cover, isCover } from './cover.tsx'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
-import { usePageFiles, type PartProps } from './part.ts'
+import { sends, usePageFiles, type PartProps } from './part.ts'
 import { FilePlaceMark } from './place.tsx'
 import { pressOf } from './press.ts'
 import { fileAddress } from './session.ts'
@@ -33,8 +36,9 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
     disabled: action.disabled || !listens,
     onSelect: () => session.emit(node.id, 'action', action.id),
   }))
+  const hold = useHold(sends(session, node)('hold'))
   return (
-    <li data-slot="tile-item" title={title} className="relative grid min-w-0">
+    <li data-slot="tile-item" title={title} {...hold} className={cn('relative grid min-w-0', hold && HELD_BY_FINGER)}>
       <Tile
         flush
         titleLines={2}

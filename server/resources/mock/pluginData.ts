@@ -68,6 +68,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   }
   if (id === 'easel' && route === '/letter') return { view: 'Letter', data: { quiet: query.has('quiet') } }
   if (id === 'easel' && route === '/chosen') return { view: 'Chosen', data: { crowded: query.has('crowded') } }
+  if (id === 'easel' && route === '/resting') return { view: 'Resting', data: { shape: query.get('shape') ?? 'tabs', filled: query.has('filled') } }
   if (id === 'easel' && route === '/both') return { view: 'Both', data: {} }
   if (id === 'easel' && route === '/answered') return { view: 'Answered', data: {} }
   if (id === 'easel' && route === '/begin') return { view: 'Begin', data: {} }

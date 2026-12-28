@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
 import { useT } from '@/i18n'
+import { useAppBar } from '@/ui/appBar'
+import { slotTarget, TOP_SLOT } from '@/ui/slot'
+
+const topSlot = slotTarget(TOP_SLOT)
 
 export function SkipLink() {
   const t = useT()
@@ -11,9 +15,13 @@ export function SkipLink() {
 }
 
 export function TopBar({ children, busy }: { children: ReactNode; busy?: boolean }) {
+  const { covered } = useAppBar()
   return (
     <header data-tw className="relative flex h-toolbar shrink-0 items-center gap-1 border-b border-border bg-sidebar pr-3 pl-2 sm:gap-2">
-      {children}
+      <div inert={covered} className="contents">
+        {children}
+      </div>
+      <div ref={topSlot} className="absolute inset-0 z-20 flex items-center bg-background px-2 empty:hidden" />
       {busy ? (
         <span role="progressbar" className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
           <span className="block h-full w-2/5 animate-progress bg-primary" />
