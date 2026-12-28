@@ -89,6 +89,7 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (asked.confirm === undefined) return answer(null)
     const read = fields.map(([key, field]) => ({ key, ...readField(field, draftFor(key, field), isTouched(key), locale) }))
     const wrong = new Map(read.flatMap((one): [string, string][] => ('fault' in one ? [[one.key, t(`field.invalid.${one.fault.reason}`, { limit: one.fault.limit ?? '' })]] : [])))
     if (wrong.size > 0) {
@@ -119,9 +120,9 @@ function AskedForm({ asked, answer, form }: Omit<Props, 'app'> & { form: RefObje
         ))}
       </div>
       <DialogActions>
-        <Button onClick={() => answer(null)}>{t('common.cancel')}</Button>
+        {asked.confirm === undefined ? null : <Button onClick={() => answer(null)}>{t('common.cancel')}</Button>}
         <Button type="submit" variant={asked.danger ? 'danger' : 'filled'}>
-          {asked.confirm}
+          {asked.confirm ?? t('common.close')}
         </Button>
       </DialogActions>
     </form>

@@ -29,6 +29,65 @@ const field = async (props: object = {}) => {
 
 const suggested = { found: { query: 'an', people: [anna, andre] } }
 
+describe('a field for one person', () => {
+  const one = { most: 1, value: [ole], found: { query: '', people: [anna, andre] } }
+
+  test('offers people on the press, before anything is typed, and asks for them', async () => {
+    const view = await field(one)
+    expect(view.options()).toEqual([])
+
+    await click(view.input())
+
+    expect(view.sent).toEqual([['search', '']])
+    expect(view.options().map((option) => option.textContent)).toEqual(['Anna Berganna@example.com', 'André Sommerandre@example.com'])
+  })
+
+  test('a new choice takes the place of the old one', async () => {
+    const view = await field(one)
+    await click(view.chips()[0])
+    await click(view.options()[1])
+
+    expect(view.changes()).toEqual([[andre]])
+    expect(view.chips().map((chip) => chip.textContent)).toEqual(['André Sommer'])
+    expect(view.options()).toEqual([])
+  })
+
+  test('the arrows open it and walk, enter takes, and enter alone takes nobody', async () => {
+    const view = await field(one)
+    await act(async () => view.input()?.focus())
+    await view.key('ArrowDown')
+    await view.key('Enter')
+    expect(view.changes()).toEqual([])
+    await view.key('ArrowDown')
+    await view.key('Enter')
+
+    expect(view.changes()).toEqual([[anna]])
+  })
+
+  test('words that are nobody leave the person who is there', async () => {
+    const view = await field({ ...one, suggestedOnly: true })
+    await view.write('zz')
+    await act(async () => view.input()?.blur())
+
+    expect(view.changes()).toEqual([])
+    expect(view.input()?.value).toBe('')
+  })
+
+  test('stands in a property without a label or a box of its own', async () => {
+    const view = await draw([[2, 'Property', { label: 'Assignee' }, [], [3]], [3, 'PeopleField', { label: 'Assignee', most: 1, value: [anna] }, EVENTS, []]])
+
+    expect(view.container.querySelector('label')?.className).toBe('sr-only')
+  })
+})
+
+test('a field for several offers nobody before something is typed', async () => {
+  const view = await field({ found: { query: '', people: [anna] } })
+  await click(view.input())
+
+  expect(view.sent).toEqual([])
+  expect(view.options()).toEqual([])
+})
+
 describe('a field for people', () => {
   test('what is typed is searched for after a moment', async () => {
     const view = await field()

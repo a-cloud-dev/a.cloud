@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
 import type { FileBarValue } from '@a-cloud/ui/filebar'
 import type { TreeNode } from '@a-cloud/ui/check'
-import { createFileState, type BarAction, type OpenPage } from '@/ui/fileBar/state'
+import type { PropsOf } from '@a-cloud/ui/contract'
+import { createFileState, type BarAction, type BarItem, type OpenPage } from '@/ui/fileBar/state'
 import { useAppPage } from '@/ui/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { targetOf } from '@/ui/dom/outside'
@@ -12,6 +13,7 @@ import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
 
 type Barred = Extract<TreeNode, { type: 'Button' | 'IconButton' | 'Menu' }>
+type Item = PropsOf<'Menu'>['items'][number]
 type Header = Extract<TreeNode, { type: 'AppHeader' }>
 type Told = { action: BarAction; values: [string, FileBarValue][]; run: Map<string, () => void> }
 
@@ -34,11 +36,13 @@ export function useTold(session: Session) {
     if (node.type === 'Menu') {
       const { label, icon, items } = node.props
       const named = (item: string) => `${id}:${item}`
+      const every = items.flatMap((item) => [item, ...(item.items ?? [])])
+      const still = ({ label, icon, danger, separator, keys, signal, signalLabel, ...item }: Item): BarItem => ({ id: named(item.id), label, icon, danger, separator, keys, signal, signalLabel, items: item.items?.map(still) })
       const choose = chooseItem(session, node.id, node.events, copy)
       return {
-        action: { id, label, icon, variant: 'outlined', items: items.map((item) => ({ id: named(item.id), label: item.label, icon: item.icon, danger: item.danger, separator: item.separator })) },
-        values: items.map((item) => [named(item.id), value(item.disabled, item.checked)]),
-        run: new Map(items.map((item) => [named(item.id), () => choose(item)])),
+        action: { id, label, icon, variant: 'outlined', items: items.map(still) },
+        values: every.map((item) => [named(item.id), value(item.disabled, item.checked)]),
+        run: new Map(every.map((item) => [named(item.id), () => choose(item)])),
       }
     }
     const href = linkOf(session, node.props.to)

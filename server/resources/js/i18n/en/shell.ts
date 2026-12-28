@@ -35,6 +35,7 @@ export const enShell = {
   'search.page.first': 'First page',
   'search.page.semantic': 'Includes results by meaning',
   'shell.hotkeys.title': 'Keyboard shortcuts',
+  'shell.hotkeys.then': 'then',
   'shell.hotkeys.general': 'General',
   'shell.hotkeys.navigation': 'Navigation',
   'shell.hotkeys.palette': 'Open the command palette',

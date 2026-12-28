@@ -18,10 +18,12 @@ type PeopleFieldProps = PeopleState & {
   disabled?: boolean
   autoFocus?: boolean
   line?: boolean
+  plain?: boolean
   picture?: (person: PersonEntry) => string | undefined
 }
 
 const BOX = 'flex min-h-control w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1 py-0.5 text-base text-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground'
+const PLAIN = 'border-transparent bg-transparent hover:bg-accent focus-within:bg-background focus-within:hover:bg-background in-data-[slot=property-value]:-ml-2.75'
 
 function Suggestion({ person, picture }: { person: PersonEntry; picture: PeopleFieldProps['picture'] }) {
   return (
@@ -36,7 +38,7 @@ function Suggestion({ person, picture }: { person: PersonEntry; picture: PeopleF
 }
 
 export function PeopleField(props: PeopleFieldProps) {
-  const { label, value, placeholder, hint, error, disabled = false, autoFocus, line = false, picture } = props
+  const { label, value, placeholder, hint, error, disabled = false, autoFocus, line = false, plain = false, most, picture } = props
   const t = useT()
   const id = useId()
   const listId = `${id}-list`
@@ -48,6 +50,10 @@ export function PeopleField(props: PeopleFieldProps) {
   const { shown, active } = people.suggestions
   const open = shown.length > 0
   const message = error ?? hint
+  const begin = () => {
+    input.current?.focus()
+    people.offer()
+  }
   const leave = (event: FocusEvent) => {
     if (event.currentTarget.contains(event.relatedTarget)) return
     people.commit()
@@ -56,15 +62,15 @@ export function PeopleField(props: PeopleFieldProps) {
   const press = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
-    input.current?.focus()
+    begin()
   }
   return (
     <div data-slot="people-field" data-line={line || undefined} onBlur={leave} className={cn('w-full min-w-0', line ? lineClass : 'flex flex-col gap-1', line && error && 'border-destructive')}>
-      <label htmlFor={id} className={line ? lineLabelClass : 'text-xs font-medium text-muted-foreground'}>
+      <label htmlFor={id} className={plain ? 'sr-only' : line ? lineLabelClass : 'text-xs font-medium text-muted-foreground'}>
         {label}
       </label>
-      <div ref={setAnchor} onMouseDown={press} className={line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, error && 'border-destructive')}>
-        <Chips people={value} nodesRef={chips} disabled={disabled} label={label} picture={picture} onRemove={people.remove} onEdit={people.edit} focusChip={people.focusChip} />
+      <div ref={setAnchor} onMouseDown={press} className={line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, plain && PLAIN, error && 'border-destructive')}>
+        <Chips people={value} nodesRef={chips} disabled={disabled} label={label} picture={picture} onRemove={people.remove} onEdit={people.edit} onPress={most === 1 ? begin : undefined} focusChip={people.focusChip} />
         <input
           ref={input}
           id={id}
@@ -73,6 +79,7 @@ export function PeopleField(props: PeopleFieldProps) {
           autoFocus={autoFocus}
           placeholder={value.length === 0 ? placeholder : undefined}
           onChange={(event) => people.change(event.target.value)}
+          onClick={people.offer}
           onKeyDown={people.keyDown}
           onPaste={people.paste}
           role="combobox"

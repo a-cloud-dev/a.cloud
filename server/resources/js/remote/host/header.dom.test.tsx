@@ -131,3 +131,52 @@ test('what does not fit goes into a menu by itself, and the main button stays', 
   await click([...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent === 'Print'))
   expect(sent.at(-1)).toEqual(['choose', 'print'])
 })
+
+const crowded: WireNode[] = [
+  [2, 'AppHeader', { title: 'Letter' }, [], [3, 4, 5, 6]],
+  [3, 'Spacer', {}, [], []],
+  [4, 'IconButton', { icon: 'star', label: 'Star', pressed: true }, ['press'], []],
+  [
+    5,
+    'Menu',
+    {
+      label: 'More of this letter',
+      icon: 'more',
+      items: [
+        { id: 'delete', label: 'Delete', danger: true },
+        { id: 'move', label: 'Move', items: [{ id: 'work', label: 'Work' }] },
+        { id: 'print', label: 'Print', keys: 'p', separator: true },
+      ],
+    },
+    ['choose'],
+    [],
+  ],
+  [6, 'IconButton', { icon: 'reply', label: 'Reply' }, ['press'], []],
+]
+const rows = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"], [role="separator"]')]
+const row = (name: string) => rows().find((one) => one.textContent?.startsWith(name))
+
+test('on a phone everything of the app is in the one menu: its own menu without a step between, what is dangerous last', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  const { sent } = await draw(crowded, {}, {})
+  await openMore()
+
+  expect(rows().map((one) => one.textContent)).toEqual(['Star', '', 'Move', '', 'PrintP', 'Reply', '', 'Delete'])
+  expect(row('Star')?.getAttribute('aria-checked')).toBe('true')
+  await click(row('Delete'))
+  expect(sent).toEqual([['choose', 'delete']])
+})
+
+test.each([
+  ['a wide screen', false],
+  ['a phone', true],
+])('an entry with entries of its own opens them on %s', async (_, matches) => {
+  vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  const { sent } = await draw(crowded, {}, {})
+  if (matches) await openMore()
+  else await act(async () => void document.querySelector('[aria-label="More of this letter"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+  await click(row('Move'))
+  await click(row('Work'))
+
+  expect(sent).toEqual([['choose', 'work']])
+})

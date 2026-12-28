@@ -36,6 +36,7 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'search.page.first': 'Erste Seite',
   'search.page.semantic': 'Enthält Treffer nach Bedeutung',
   'shell.hotkeys.title': 'Tastenkürzel',
+  'shell.hotkeys.then': 'dann',
   'shell.hotkeys.general': 'Allgemein',
   'shell.hotkeys.navigation': 'Navigation',
   'shell.hotkeys.palette': 'Befehlspalette öffnen',

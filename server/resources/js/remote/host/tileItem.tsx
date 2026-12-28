@@ -53,7 +53,7 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
             <span className="grid min-w-0 gap-0.5">
               {description || ends.length > 0 ? (
                 <span className="flex min-w-0 items-center gap-2">
-                  {description ? <span className="truncate">{description}</span> : null}
+                  {description ? <span className={node.props.lines === 2 ? 'line-clamp-2 wrap-anywhere whitespace-normal' : 'truncate'}>{description}</span> : null}
                   {ends.length > 0 ? <Marks session={session} marks={ends} links={false} beside={title} /> : null}
                 </span>
               ) : null}
