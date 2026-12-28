@@ -43,6 +43,9 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 15. `FileField` as a paper clip in EVERY `Row` that holds buttons, not only in a window (Mail's answer below a letter still shows the big "Choose files"). Icons in the foot of a window are 44 px on a phone (28 and 32 today). The words behind "To" (Cc/Bcc) stand on the line of the field, not 4 px above it.
 16. Somebody who is rung in Chat sees two cards: the notice of a.cloud ("Open") and the card of the app ("Accept", "Decline"). While the page of the app in front shows an own card with buttons, the notice of the same app that comes at that moment goes to the bell without a card.
 
+17. `ListColumn` without its own title line when a `Surface` fills it (Chat's list beside Search and New message has its own head), named for a screen reader only.
+18. A click into a surface that has not had the focus yet counts as a click also when the app calls `preventDefault` on mousedown: Chat's first click on a tool opened no menu. If the browser gives no safe way, one line in the guide.
+
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
 Found twice in one night: a mail with a subject of more than 500 characters, and a contact with an address of 500 letters, stopped the WHOLE page of the app ("This app page stopped"). Any sender can do that to a reader. Every app would have to know every limit; that is the platform's work.
