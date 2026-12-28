@@ -15,7 +15,7 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
@@ -41,7 +41,7 @@ You need Traefik 3 in Docker on the same machine, with an entry point for https 
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh https://cloud.example.org
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --wait
