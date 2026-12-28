@@ -172,6 +172,9 @@ impl Core {
     }
 
     async fn compressed(&self, mut app: Install) -> Result<Install, Failure> {
+        if app.is_in_development {
+            return Ok(app);
+        }
         let Some(page) = app.page.take() else {
             return Ok(app);
         };

@@ -99,6 +99,7 @@ impl Earlier {
         Ok(Install {
             plugin: row.plugin,
             version: row.version,
+            is_in_development: false,
             digest: row.digest,
             authority: row.authority,
             manifest: row.manifest,
