@@ -1,6 +1,7 @@
 use acloud_api::ProfileView;
 use acloud_core::Cloud;
 use acloud_core::users::User;
+use acloud_people::profile::avatar_version;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
@@ -27,8 +28,8 @@ pub async fn show(
 async fn profile_data(cloud: Cloud, person: User) -> Result<Value> {
     let user = person.id;
     let profile = ProfileView {
-        time_zone: cloud.profiles.time_zone(user).await?,
-        avatar_version: cloud.profiles.avatar_version(user).await?,
+        time_zone: person.time_zone.clone(),
+        avatar_version: avatar_version(&mut *cloud.base.connection().await?, user).await?,
         delete_with_password: deletes_by_password(&cloud, &person).await?,
         can_edit_identity: cloud.identity.links.list(user).await?.is_empty(),
     };

@@ -2,19 +2,25 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, ServedTable};
+use acloud_assistant::settings;
+use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_files::usage;
+use acloud_people::profile::avatar_version;
 use acloud_runtime::Caller;
 use laravel::http::Method;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::config::{CloudConfig, ClusterConfig};
+use crate::http::Result;
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::Engine;
 use crate::services::opening;
-use crate::support::props::kept;
-use crate::support::{Account, drive, notification_feed, plugin_page, views};
+use crate::support::props::{kept, lazy_page};
+use crate::support::{Account, notification_feed, plugin_page, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
 
@@ -31,17 +37,21 @@ impl inertia::Middleware for HandleInertiaRequests {
         let cloud = Cloud::clone(&resolved);
         let signed_in = account.as_ref().map(|account| account.user.id);
         let language = language_of(request);
-        if let Some(user_id) = signed_in.filter(|_| states_a_language(request)) {
-            cloud.profiles.remember_language(user_id, language).await?;
+        let told_another =
+            |account: &&Account| states_a_language(request) && account.user.language != language;
+        if let Some(account) = account.as_ref().filter(told_another) {
+            cloud
+                .profiles
+                .remember_language(account.user.id, language)
+                .await?;
         }
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let ai_enabled = acloud_assistant::settings::load(&cloud).await.enabled;
         let password_min_length = acloud_base::passwords::minimum_length();
         let me = me_prop(&cloud, account);
 
-        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, passwordMinLength => password_min_length, me => me };
+        let mut shared = props! { product, access => access, passwordMinLength => password_min_length, me => me };
         if request.header("x-inertia").is_none() {
             shared = shared.with("language", language);
         }
@@ -83,14 +93,13 @@ fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
         let Some(account) = account else {
             return Ok(None);
         };
-        let user_id = account.user.id;
-        let (usage, zone, avatar) = tokio::try_join!(
-            drive::usage_of(&cloud, user_id),
-            cloud.profiles.time_zone(user_id),
-            cloud.profiles.avatar_version(user_id),
-        )?;
+        let user = account.user;
+        let mut c = cloud.base.connection().await?;
+        let mut used = usage(&mut c, &[user.id]).await?;
+        let used = used.remove(&user.id).ok_or(Error::NotFound)?;
+        let avatar = avatar_version(&mut c, user.id).await?;
 
-        Ok(Some(views::me(&account.user, usage, zone, avatar)))
+        Ok(Some(views::me(&user, used, avatar)))
     })
 }
 
@@ -102,28 +111,32 @@ fn notifications_prop(person: &Person) -> Option<inertia::Prop> {
     Some(feed.once_as(format!("notifications:{user_id}:{language}")))
 }
 
-async fn remembered(request: &Request, person: Person, shared: Props) -> laravel::Result<Props> {
+async fn remembered(
+    request: &Request,
+    person: Person,
+    mut shared: Props,
+) -> laravel::Result<Props> {
     let listed = Arc::new(opening::AppList::new());
     let files = shows_files(request.path());
     let Some(user_id) = person.id else {
         let cloud = person.cloud;
-        return Ok(shared.with(
-            "instance",
-            inertia::lazy(async move || instance_info(&cloud).await),
-        ));
+        shared.extend(lazy_page(&["instance", "aiEnabled"], async move {
+            start_data(&cloud, None).await
+        }));
+        return Ok(shared);
     };
     if !shows_a_whole_page(request) {
         return Ok(on_request(person, user_id, &listed, files, shared));
     }
-    let (instance, apps, preferences) = tokio::try_join!(
-        instance_info(&person.cloud),
+    let (start, apps) = tokio::try_join!(
+        start_of(&person.cloud, Some(user_id)),
         app_list(&person, &listed),
-        preferences_of(&person.cloud, user_id),
     )?;
     let mut shared = shared
-        .with("instance", kept("instance", instance)?)
+        .with("aiEnabled", start.has_ai)
+        .with("instance", kept("instance", start.instance)?)
         .with("installedApps", kept("installedApps", apps)?)
-        .with("preferences", kept("preferences", preferences)?);
+        .with("preferences", kept("preferences", start.preferences)?);
     if files {
         let openers = openers_of(&person, user_id, &listed).await?;
         shared = shared.with("openers", kept("openers", openers)?);
@@ -138,22 +151,16 @@ fn on_request(
     files: bool,
     shared: Props,
 ) -> Props {
-    let (for_instance, for_apps, for_preferences) =
-        (person.cloud.clone(), person.clone(), person.cloud.clone());
+    let (cloud, for_apps) = (person.cloud.clone(), person.clone());
     let apps_listed = Arc::clone(listed);
-    let mut shared = shared
-        .with(
-            "instance",
-            inertia::lazy(async move || instance_info(&for_instance).await),
-        )
-        .with(
-            "installedApps",
-            inertia::lazy(async move || app_list(&for_apps, &apps_listed).await),
-        )
-        .with(
-            "preferences",
-            inertia::lazy(async move || preferences_of(&for_preferences, user_id).await),
-        );
+    let mut shared = shared.with(
+        "installedApps",
+        inertia::lazy(async move || app_list(&for_apps, &apps_listed).await),
+    );
+    shared.extend(lazy_page(
+        &["instance", "aiEnabled", "preferences"],
+        async move { start_data(&cloud, Some(user_id)).await },
+    ));
     if files {
         let listed = Arc::clone(listed);
         shared = shared.with(
@@ -192,10 +199,32 @@ async fn openers_of(
     .await
 }
 
-async fn preferences_of(cloud: &Cloud, user_id: i64) -> laravel::Result<acloud_api::Preferences> {
-    Ok(acloud_api::Preferences {
-        theme: cloud.home.theme(user_id).await?,
+struct Start {
+    instance: acloud_api::InstanceInfo,
+    preferences: acloud_api::Preferences,
+    has_ai: bool,
+}
+
+async fn start_of(cloud: &Cloud, person: Option<i64>) -> laravel::Result<Start> {
+    let found = cloud.instance.start(person, settings::SETTINGS_KEY).await?;
+    Ok(Start {
+        instance: acloud_api::InstanceInfo {
+            name: found.instance.name,
+            language: found.instance.language,
+            logo_version: found.instance.logo_version,
+        },
+        preferences: acloud_api::Preferences { theme: found.theme },
+        has_ai: settings::read(found.setting.as_deref()).enabled,
     })
+}
+
+async fn start_data(cloud: &Cloud, person: Option<i64>) -> Result<Value> {
+    let start = start_of(cloud, person).await?;
+    Ok(json!({
+        "instance": start.instance,
+        "aiEnabled": start.has_ai,
+        "preferences": start.preferences,
+    }))
 }
 
 fn badges_prop(request: &Request, person: &Person) -> Option<inertia::Prop> {
@@ -305,18 +334,4 @@ pub(crate) async fn installed_apps(
         }
     }
     Ok(apps)
-}
-
-async fn instance_info(cloud: &Cloud) -> laravel::Result<acloud_api::InstanceInfo> {
-    let found = cloud
-        .instance
-        .read()
-        .await
-        .map_err(|error| laravel::Error::new(500, error))?;
-
-    Ok(acloud_api::InstanceInfo {
-        name: found.name,
-        language: found.language,
-        logo_version: found.logo_version,
-    })
 }

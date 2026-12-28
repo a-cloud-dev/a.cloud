@@ -2,10 +2,30 @@ use std::sync::Arc;
 
 use acloud_base::Error;
 use acloud_core::Cloud;
-use laravel::auth::{Authenticatable, UserProvider};
+use acloud_core::users::Credentials;
+use laravel::auth::{Auth, Authenticatable, UserProvider};
 use laravel::hash::PasswordHash;
 
 use crate::support::Account;
+
+tokio::task_local! {
+    static READ_WITH_THE_SESSION: Option<Credentials>;
+}
+
+pub async fn signed_in(
+    auth: &Auth<Account>,
+    read: Option<Credentials>,
+) -> laravel::Result<Option<Account>> {
+    READ_WITH_THE_SESSION.scope(read, auth.user()).await
+}
+
+fn read_with_the_session(id: i64) -> Option<Credentials> {
+    let is_the_person = |read: &&Credentials| read.user.id == id && !read.user.is_disabled;
+    READ_WITH_THE_SESSION
+        .try_with(|read| read.as_ref().filter(is_the_person).cloned())
+        .ok()
+        .flatten()
+}
 
 pub struct Accounts {
     cloud: Arc<Cloud>,
@@ -21,6 +41,9 @@ impl UserProvider for Accounts {
     type User = Account;
 
     async fn find(&self, id: &i64) -> laravel::Result<Option<Account>> {
+        if let Some(read) = read_with_the_session(*id) {
+            return Ok(Some(read.into()));
+        }
         match self.cloud.users.credentials(*id).await {
             Ok(credentials) => Ok(Some(credentials.into())),
             Err(Error::NotFound) => Ok(None),

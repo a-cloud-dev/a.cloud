@@ -80,6 +80,12 @@ pub async fn member(app: &Application, username: &str, is_admin: bool) -> Accoun
     )
 }
 
+pub async fn as_stored(app: &Application, account: &Account) -> Account {
+    let cloud = app.resolve::<Cloud>().await;
+    let stored = cloud.users.credentials(account.user.id).await;
+    stored.expect("the account").into()
+}
+
 pub fn basic(login: &str, secret: &str) -> String {
     use base64::Engine;
 

@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use sqlx::PgConnection;
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
 
 use acloud_base::Result;
 
@@ -10,6 +11,7 @@ use super::assets::{AssetVariant, LiveAsset, StoredAsset, store_assets};
 use super::earlier::oldest;
 use super::resolve::ArtifactRef;
 
+const OPENED: &str = include_str!("../sql/opened_page.sql");
 const SURFACE: &str = include_str!("../sql/component_surface.sql");
 const ASSET: &str = include_str!("../sql/component_asset.sql");
 const EARLIER_SURFACE: &str = include_str!("../sql/earlier_surface.sql");
@@ -96,6 +98,12 @@ pub struct ComponentPageRef {
     pub release: String,
     pub installed_by: Option<i64>,
     pub source: Option<String>,
+    pub logo_digest: Option<String>,
+}
+
+pub struct Opened {
+    pub digest: String,
+    pub page: Option<ComponentPageRef>,
 }
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
@@ -162,24 +170,28 @@ pub async fn list(c: &mut PgConnection, scope: &str) -> Result<Vec<LivePage>> {
     .await?)
 }
 
-pub async fn page(
+pub async fn opened(
     c: &mut PgConnection,
+    (scope, generation): (&str, i64),
     plugin: &str,
-    digest: &str,
-) -> Result<Option<ComponentPageRef>> {
-    Ok(sqlx::query_as(
-        "SELECT p.manifest_json, p.bundle_digest, p.assets_digest, a.version AS release,
-             i.installed_by, r.url AS source
-         FROM plugin_component_pages p
-         JOIN plugin_component_artifacts a USING (plugin_id, digest)
-         LEFT JOIN plugins i ON (i.id, i.version) = (a.plugin_id, a.version)
-         LEFT JOIN plugin_registries r ON r.id = i.source_registry_id
-         WHERE p.plugin_id = $1 AND p.digest = $2",
-    )
-    .bind(plugin)
-    .bind(digest)
-    .fetch_optional(c)
-    .await?)
+) -> Result<Option<Opened>> {
+    let found: Option<PgRow> = sqlx::query(OPENED)
+        .bind(scope)
+        .bind(generation)
+        .bind(plugin)
+        .bind(INSTALLED_ARTWORK)
+        .fetch_optional(c)
+        .await?;
+    let Some(row) = found else {
+        return Ok(None);
+    };
+    let has_page = row.try_get::<Option<Value>, _>("manifest_json")?.is_some();
+    Ok(Some(Opened {
+        digest: row.try_get("digest")?,
+        page: has_page
+            .then(|| ComponentPageRef::from_row(&row))
+            .transpose()?,
+    }))
 }
 
 pub async fn bundle(

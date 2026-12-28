@@ -51,7 +51,7 @@ pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::digest_of;
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use pages::{
-    Bundle, Coding, ComponentPage, ComponentPageRef, LivePage, SentBundle, page_versions,
+    Bundle, Coding, ComponentPage, ComponentPageRef, LivePage, Opened, SentBundle, page_versions,
 };
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};

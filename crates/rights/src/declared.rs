@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 use crate::lens::Shows;
 
@@ -119,11 +119,11 @@ impl Shown<'_> {
 }
 
 pub async fn declared_kinds(
-    db: &PgPool,
+    conn: &mut PgConnection,
     plugin: &str,
     digest: &str,
 ) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
-    let mut found = kinds_of(&mut *db.acquire().await?, &[(plugin, digest)]).await?;
+    let mut found = kinds_of(conn, &[(plugin, digest)]).await?;
     Ok(found
         .remove(&(plugin.to_owned(), digest.to_owned()))
         .unwrap_or_default())

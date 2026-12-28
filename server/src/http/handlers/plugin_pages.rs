@@ -117,7 +117,6 @@ async fn visit(
     if is_new {
         request.only.clear();
     }
-    let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let drawn = now_millis();
     let answer = flight
         .handle_page(plugin, caller.clone(), request)
@@ -140,7 +139,6 @@ async fn visit(
             plugin,
             page,
             person,
-            logo,
             plugin_page::language(
                 header(&headers, "cookie"),
                 header(&headers, "accept-language"),

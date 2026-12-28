@@ -8,6 +8,7 @@ use acloud_base::notices::Notice;
 use acloud_core::Cloud;
 use acloud_core::testing::notices::tell;
 use acloud_rights::{Call as Invocation, Principal, identity};
+use app::support::Account;
 use laravel::testing::prelude::*;
 
 fn rejected(response: &laravel::testing::TestResponse, field: &str) {
@@ -113,7 +114,7 @@ async fn the_profile_keeps_name_email_and_time_zone_and_refuses_unknown_zones(ap
         .await
         .assert_redirect();
     app.get("/account")
-        .acting_as(&mia)
+        .acting_as(&support::as_stored(&app, &mia).await)
         .await
         .assert_inertia()
         .component("account/Profile")
@@ -272,6 +273,15 @@ async fn the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them(app: A
     }
 }
 
+async fn shows_the_zone(app: &Application, person: &Account, zone: &str) {
+    app.get("/account")
+        .acting_as(&support::as_stored(app, person).await)
+        .await
+        .assert_inertia()
+        .equals("profile.timeZone", zone)
+        .equals("me.timeZone", zone);
+}
+
 #[laravel::test(app = support::app)]
 async fn the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once(
     app: Application,
@@ -297,12 +307,7 @@ async fn the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_
         let actor = seen_by_apps(&cloud, mia.user.id).await;
         assert_eq!(actor.time_zone.as_deref(), Some(kept));
     }
-    app.get("/account")
-        .acting_as(&mia)
-        .await
-        .assert_inertia()
-        .equals("profile.timeZone", "Europe/Berlin")
-        .equals("me.timeZone", "Europe/Berlin");
+    shows_the_zone(&app, &mia, "Europe/Berlin").await;
     assert_eq!(seen_by_apps(&cloud, ben.user.id).await.time_zone, None);
 }
 

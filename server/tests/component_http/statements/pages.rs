@@ -7,12 +7,13 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
     let counted = Counted::with_the_app().await;
     let path = format!("/apps/{PLUGIN}/one");
 
-    let visit = counted.count(&path, &[], "found").await;
+    let language = [("accept-language", "de")];
+    let visit = counted.count(&path, &language, "found").await;
 
     visit.within(&bounds(&[
-        ("other", 10),
-        ("person", 4),
-        ("ping", 16),
+        ("other", 3),
+        ("person", 3),
+        ("ping", 6),
         ("session", 1),
     ]));
 }
@@ -26,10 +27,10 @@ async fn a_page_with_many_platform_calls_stays_within_its_statements() {
     let visit = counted.count(&path, &[], "found").await;
 
     visit.within(&bounds(&[
-        ("other", 16),
+        ("other", 9),
         ("own", 16),
-        ("person", 5),
-        ("ping", 47),
+        ("person", 4),
+        ("ping", 32),
         ("rules", 4),
         ("session", 1),
         ("transaction", 2),
@@ -44,9 +45,9 @@ async fn one_plugin_call_stays_within_its_statements() {
     let call = counted.call(&path, "component-member").await;
 
     call.within(&bounds(&[
-        ("other", 5),
+        ("other", 2),
         ("person", 2),
-        ("ping", 9),
+        ("ping", 5),
         ("session", 1),
     ]));
 }

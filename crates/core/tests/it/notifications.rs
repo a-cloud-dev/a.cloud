@@ -4,17 +4,22 @@ use acloud_core::testing::notices::{tell, unread};
 use crate::common::*;
 use sqlx::PgPool;
 
+async fn theme(w: &World, person: i64) -> String {
+    let start = w.cloud.instance.start(Some(person), "").await;
+    start.unwrap().theme
+}
+
 #[sqlx::test]
 async fn the_theme_is_kept_per_person_and_checked(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
 
-    assert_eq!(w.cloud.home.theme(ann).await.unwrap(), "system");
+    assert_eq!(theme(&w, ann).await, "system");
     w.cloud.home.set_theme(ann, "dark").await.unwrap();
     w.cloud.home.set_theme(ann, "light").await.unwrap();
-    assert_eq!(w.cloud.home.theme(ann).await.unwrap(), "light");
-    assert_eq!(w.cloud.home.theme(ben).await.unwrap(), "system");
+    assert_eq!(theme(&w, ann).await, "light");
+    assert_eq!(theme(&w, ben).await, "system");
     assert!(w.cloud.home.set_theme(ann, "neon").await.is_err());
 }
 

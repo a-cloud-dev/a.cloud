@@ -2,6 +2,8 @@ mod notes;
 mod preferences;
 mod waiting;
 
+pub(crate) use preferences::THEME_OF_THE_DEVICE;
+
 use std::collections::BTreeMap;
 use std::time::Duration;
 

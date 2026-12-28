@@ -36,6 +36,7 @@ impl Guest for Measured {
             "given" => given(),
             "many" => many(),
             "work" => work(),
+            "until-refused" => until_refused(),
             _ => return Answer::NotFound,
         };
         match done {
@@ -147,6 +148,11 @@ fn many() -> Result<String, String> {
     }
     said(transactions::commit())?;
     Ok(MANY.to_string())
+}
+
+fn until_refused() -> Result<String, String> {
+    while authorization::accessible("item", "edit", None, 1).is_ok() {}
+    Ok("\"refused\"".to_owned())
 }
 
 fn work() -> Result<String, String> {

@@ -7,6 +7,7 @@ use acloud_base::{Db, Tx, set_settings, settings};
 use acloud_files::shares::LinkPolicy;
 use sqlx::PgPool;
 
+use crate::home::THEME_OF_THE_DEVICE;
 use crate::iam::catalogue::SHARE_LINK;
 use crate::iam::{By, Condition, Effect, Iam, Resource, RuleFields};
 use crate::secret::unix_now;
@@ -23,8 +24,10 @@ const LANGUAGE: &str = "instance.language";
 const START_PAGE: &str = "instance.start_page";
 const NEXTCLOUD_CLIENTS: &str = "instance.nextcloud_clients";
 const LOGO: &str = "logo.version";
+const THEME: &str = "person.theme";
 const READ: &str = "SELECT key, value FROM settings WHERE key = ANY($1)
-    UNION ALL SELECT $2, updated_at::text FROM instance_logo WHERE id = 1";
+    UNION ALL SELECT $2, updated_at::text FROM instance_logo WHERE id = 1
+    UNION ALL SELECT $3, value FROM user_preferences WHERE user_id = $4 AND key = 'theme'";
 
 #[derive(Clone)]
 pub struct Instance {
@@ -43,6 +46,13 @@ pub struct InstanceSettings {
     pub link_password_required: bool,
     pub nextcloud_clients: bool,
     pub logo_version: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Start {
+    pub instance: InstanceSettings,
+    pub theme: String,
+    pub setting: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +84,24 @@ async fn stored_switch(tx: &mut Tx) -> Result<bool> {
     ))
 }
 
+impl InstanceSettings {
+    fn of(stored: &HashMap<String, String>) -> Self {
+        let links = LinkPolicy::of(stored);
+        let kept = |key: &str| stored.get(key).map(String::as_str);
+        let value = |key: &str, default: &str| kept(key).unwrap_or(default).to_owned();
+        Self {
+            name: value(NAME, "a.cloud"),
+            language: value(LANGUAGE, "en"),
+            start_page: value(START_PAGE, "home"),
+            links_enabled: links.is_on,
+            link_expiry_days: links.days.unwrap_or(0),
+            link_password_required: links.needs_password,
+            nextcloud_clients: serves_nextcloud(kept(NEXTCLOUD_CLIENTS)),
+            logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
+        }
+    }
+}
+
 impl Instance {
     pub(crate) fn new(db: PgPool, iam: Iam, proof: Proof) -> Self {
         Self {
@@ -84,7 +112,12 @@ impl Instance {
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {
+        Ok(self.start(None, NAME).await?.instance)
+    }
+
+    pub async fn start(&self, person: Option<i64>, setting: &str) -> Result<Start> {
         let keys = [
+            setting,
             NAME,
             LANGUAGE,
             START_PAGE,
@@ -96,21 +129,18 @@ impl Instance {
         let stored: Vec<(String, String)> = sqlx::query_as(READ)
             .bind(&keys[..])
             .bind(LOGO)
+            .bind(THEME)
+            .bind(person)
             .fetch_all(&self.db)
             .await?;
         let stored: HashMap<String, String> = stored.into_iter().collect();
-        let links = LinkPolicy::of(&stored);
-        let kept = |key: &str| stored.get(key).map(String::as_str);
-        let value = |key: &str, default: &str| kept(key).unwrap_or(default).to_owned();
-        Ok(InstanceSettings {
-            name: value(NAME, "a.cloud"),
-            language: value(LANGUAGE, "en"),
-            start_page: value(START_PAGE, "home"),
-            links_enabled: links.is_on,
-            link_expiry_days: links.days.unwrap_or(0),
-            link_password_required: links.needs_password,
-            nextcloud_clients: serves_nextcloud(kept(NEXTCLOUD_CLIENTS)),
-            logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
+        Ok(Start {
+            instance: InstanceSettings::of(&stored),
+            theme: stored
+                .get(THEME)
+                .map_or(THEME_OF_THE_DEVICE, String::as_str)
+                .to_owned(),
+            setting: stored.get(setting).cloned(),
         })
     }
 

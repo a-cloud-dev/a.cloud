@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZoneDatabase;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use std::time::Duration;
 
@@ -79,6 +79,15 @@ pub struct Avatar {
     pub version: i64,
 }
 
+pub async fn avatar_version(c: &mut PgConnection, user: i64) -> Result<Option<i64>> {
+    Ok(
+        sqlx::query_scalar("SELECT updated_at FROM user_avatars WHERE user_id = $1")
+            .bind(user)
+            .fetch_optional(c)
+            .await?,
+    )
+}
+
 impl Profiles {
     pub fn new(db: PgPool) -> Self {
         Self {
@@ -115,7 +124,7 @@ impl Profiles {
         .await?)
     }
 
-    pub async fn time_zone(&self, user: i64) -> Result<String> {
+    async fn time_zone(&self, user: i64) -> Result<String> {
         Ok(
             sqlx::query_scalar("SELECT time_zone FROM users WHERE id = $1")
                 .bind(user)
@@ -214,15 +223,6 @@ impl Profiles {
                 .fetch_optional(&self.db)
                 .await?;
         Ok(found.map(|(png, version)| Avatar { png, version }))
-    }
-
-    pub async fn avatar_version(&self, user: i64) -> Result<Option<i64>> {
-        Ok(
-            sqlx::query_scalar("SELECT updated_at FROM user_avatars WHERE user_id = $1")
-                .bind(user)
-                .fetch_optional(&self.db)
-                .await?,
-        )
     }
 
     pub async fn set_avatar(&self, user: i64, png: &[u8]) -> Result<i64> {

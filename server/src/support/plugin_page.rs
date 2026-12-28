@@ -33,10 +33,10 @@ impl PluginRef {
         id: &str,
         page: ComponentPageRef,
         person: Option<i64>,
-        logo: Option<String>,
         language: &str,
     ) -> Result<Self> {
         let development = in_development_for(&page, person).map(str::to_owned);
+        let logo = page.logo_digest.map(|digest| logo_address(id, &digest));
         let manifest = serde_json::from_value::<PageManifest>(page.manifest)
             .map_err(|error| Failure::from(laravel::Error::new(500, error)))?
             .in_language(language);
@@ -212,6 +212,7 @@ mod tests {
             release: release.to_owned(),
             installed_by: Some(1),
             source: Some("http://127.0.0.1:4000/index.json".to_owned()),
+            logo_digest: None,
         };
 
         assert_eq!(edition(&page("1.0.0"), Some(1)), "a.b");

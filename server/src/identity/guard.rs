@@ -6,6 +6,7 @@ use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
 use super::login::{Arrival, DEVICE_KEY, bind_remembered};
+use crate::services::signed_in;
 use crate::support::Account;
 
 const RELOAD_HEADER: &str = "x-page-reload";
@@ -111,13 +112,13 @@ pub async fn every_sign_in_is_listed(
 ) -> laravel::Result<Response> {
     let cloud = laravel::resolve::<Cloud>().await?;
     let is_asked_by_a_page = is_asked_by_a_page(&request);
-    let owner = match session.get::<String>(DEVICE_KEY) {
+    let person = match session.get::<String>(DEVICE_KEY) {
         Some(token) => {
             let listed = cloud.identity.sessions.listed(&token).await?;
             if listed.is_none() {
                 end(&session, is_asked_by_a_page)?;
             }
-            listed.map(|listed| listed.user_id)
+            listed.map(|listed| listed.person)
         }
         None => {
             if session.has(ENDED) {
@@ -126,7 +127,8 @@ pub async fn every_sign_in_is_listed(
             None
         }
     };
-    let Some(account) = auth.user().await? else {
+    let owner = person.as_ref().map(|person| person.user.id);
+    let Some(account) = signed_in(&auth, person).await? else {
         let mut response = next.run(request).await;
         if is_asked_by_a_page && response.status() == StatusCode::UNAUTHORIZED {
             response.extensions_mut().insert(KeepsItsCookies);

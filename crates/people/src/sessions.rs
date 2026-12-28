@@ -3,6 +3,7 @@ use sqlx::{PgConnection, PgPool};
 use crate::By;
 use crate::identity::Step;
 use crate::tokens::{EndedAccess, end_access_of};
+use crate::users::Credentials;
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
@@ -56,11 +57,12 @@ pub struct ConnectedApp {
     pub last_ip: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
+#[derive(sqlx::FromRow)]
 pub struct Listed {
-    pub id: i64,
-    pub user_id: i64,
+    session_id: i64,
     last_seen_at: i64,
+    #[sqlx(flatten)]
+    pub person: Credentials,
 }
 
 #[derive(Clone)]
@@ -121,14 +123,15 @@ impl LoginSessions {
     pub async fn touch(&self, user_id: i64, token: &str) -> Result<Option<i64>> {
         let listed = self.listed(token).await?;
         Ok(listed
-            .filter(|listed| listed.user_id == user_id)
-            .map(|listed| listed.id))
+            .filter(|listed| listed.person.user.id == user_id)
+            .map(|listed| listed.session_id))
     }
 
     pub async fn listed(&self, token: &str) -> Result<Option<Listed>> {
         let now = unix_now();
         let found: Option<Listed> = sqlx::query_as(
-            "SELECT id, user_id, last_seen_at FROM login_sessions WHERE token_hash = $1",
+            "SELECT s.id AS session_id, s.last_seen_at, u.*
+             FROM login_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1",
         )
         .bind(hash(token).as_slice())
         .fetch_optional(&self.db)
@@ -137,7 +140,7 @@ impl LoginSessions {
             && now - listed.last_seen_at >= TOUCH_EVERY
         {
             sqlx::query("UPDATE login_sessions SET last_seen_at = $2 WHERE id = $1")
-                .bind(listed.id)
+                .bind(listed.session_id)
                 .bind(now)
                 .execute(&self.db)
                 .await?;

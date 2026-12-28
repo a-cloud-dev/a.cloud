@@ -1,6 +1,10 @@
 use crate::support;
 use laravel::testing::prelude::*;
 
+async fn theme(cloud: &acloud_core::Cloud, person: i64) -> acloud_base::Result<String> {
+    Ok(cloud.instance.start(Some(person), "").await?.theme)
+}
+
 #[laravel::test(app = support::app)]
 async fn the_start_page_has_every_part_and_none_for_other_people(app: Application) {
     let alice = support::member(&app, "alice", false).await;
@@ -94,11 +98,8 @@ async fn the_theme_is_saved_for_the_signed_in_person_only(app: Application) {
         .json(json!({"theme": "neon"}))
         .await
         .assert_unprocessable();
-    assert_eq!(
-        cloud.home.theme(alice.user.id).await.expect("alice"),
-        "dark"
-    );
-    assert_eq!(cloud.home.theme(bob.user.id).await.expect("bob"), "system");
+    assert_eq!(theme(&cloud, alice.user.id).await.expect("a theme"), "dark");
+    assert_eq!(theme(&cloud, bob.user.id).await.expect("a theme"), "system");
 }
 
 #[laravel::test(app = support::app)]
