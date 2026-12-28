@@ -5,6 +5,12 @@
 - After 11 **no change of the kit or the host** until 0.8.0 is out. Instead, on your branch: run both whole browser suites in Firefox and WebKit on main once and mend what is red in the tests; hand over real faults of the product each as its own small commit with a line of what a person sees.
 - The label of `RichText` for screen readers ("Text" instead of its `label`): take it into that round, it is a fault.
 
+## 28 December, evening: 0.8.1 is out, parts 11 to 14 are on main
+
+- a.cloud main c504f2b36, SDK main 4a1f4f6: kit **0.139.0, level 135**. Your numbers stand. Merge both mains first.
+- One mend while reading: in `FoundOptions` Enter that ends a composed sign (Japanese, Chinese) chose an entry. It returns at `isComposing` now, as our other fields do. Keep that in every new field with keys.
+- Order 59 below is next. Then order 60, kit wishes from the apps, each as its own part, numbers from 0.140.0, level 136: (a) a `ListItem` whose title and marks may wrap to a second line; (b) `Select` in a `Row` as wide as its words; (c) in `TimeField` the open list no longer covers the button below while somebody types, as you saw yourself; (d) a WebKit project for the main suite, without the two tests you named, each with its reason.
+
 ## Order 59, 28 December: in WebKit the cursor sometimes does not land in the text
 
 Parts 11 to 14 are seen; they are read and merged after 0.8.1. Until then one fault, found by the release run of 0.8.1 (`filebar.spec.ts:44`, WebKit, red at line 46):
