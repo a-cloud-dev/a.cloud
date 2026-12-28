@@ -22,6 +22,7 @@ import { Backlog } from './backlog.tsx'
 import { Comment } from './comment.tsx'
 import { Tasks } from './tasks.tsx'
 import { Lines, Undone } from './undone.tsx'
+import { When } from './when.tsx'
 import { Letters, Write } from './writing.tsx'
 
 type Props = { surface: string; sink: string; core: string }
@@ -243,4 +244,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Labels, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })
+definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Labels, When, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })

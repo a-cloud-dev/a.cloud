@@ -2192,6 +2192,21 @@ route = "/apps/{plugin}"
 control = "Back"
 
 [[feature]]
+id = "plugins.moment"
+area = "plugins"
+title = "An app asks when something shall happen: named moments, or a day and a time"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/when.spec.ts::a named moment is one press, any other has a day and a time, on ${width} pixels",
+  "server/resources/e2e-plugins/when.spec.ts::a moment that has passed cannot be chosen",
+  "server/resources/e2e-plugins/when.spec.ts::a page opens it from a key, as a dialog with the same moments",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Send later"
+
+[[feature]]
 id = "plugins.new-choice"
 area = "plugins"
 title = "A field with several choices finds one by its name and makes a new one"

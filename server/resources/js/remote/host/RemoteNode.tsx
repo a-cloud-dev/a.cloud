@@ -165,6 +165,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteTextField session={session} node={node} />
     case 'Select':
       return <RemoteSelect session={session} node={node} />
+    case 'MomentPicker':
     case 'MultiSelectField':
     case 'TimeField':
     case 'DateField':
