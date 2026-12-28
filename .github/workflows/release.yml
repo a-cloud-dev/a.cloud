@@ -131,3 +131,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE: ${{ needs.release.outputs.tag_name }}
         run: gh release edit "$RELEASE" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  website:
+    needs: [release, publish]
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

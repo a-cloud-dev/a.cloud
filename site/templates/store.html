@@ -15,9 +15,9 @@
 </li>
 {% endmacro %}
 {% block body %}
-<div class="market wrap">
+<div class="market wrap{% if not categories %} whole{% endif %}">
 {% set current = category.id if category else "" %}
-{% include "store-side.html" %}
+{% if categories %}{% include "store-side.html" %}{% endif %}
 <main id="content" tabindex="-1">
 {% if category %}
 <h1 class="plain">{{ category.name }}</h1>

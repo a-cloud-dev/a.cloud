@@ -1,6 +1,6 @@
 mod home;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use minijinja::{Environment, UndefinedBehavior, Value, context, escape_formatter, path_loader};
@@ -11,7 +11,7 @@ use crate::config::Config;
 use crate::docs::{self, Page, Way};
 use crate::error::{Error, Result, read, read_toml};
 use crate::output::Output;
-use crate::{built, check, markup, search, sources};
+use crate::{built, check, live, markup, search, sources};
 
 const FOLDER: &str = "target/site";
 
@@ -47,12 +47,22 @@ struct Site<'a> {
     pages: &'a Environment<'a>,
 }
 
-pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>) -> Result<String> {
+pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>, is_offline: bool) -> Result<String> {
     let config = Config::read(root)?;
     let base = config.settings.base.trim_matches('/').to_owned();
     let output = Output::fresh(root.join(FOLDER).join(base), &config.settings.base)?;
     let sources = sources::open(root, instead)?;
-    let apps = apps::read(&sources["plugins"], &built::read(root)?, &config, &output)?;
+    let (version, listed) = if is_offline {
+        (version(root)?, BTreeSet::new())
+    } else {
+        let registry = config.settings.registry.as_deref();
+        (
+            live::version(&sources["core"].web)?,
+            live::listed(registry)?,
+        )
+    };
+    let built = built::read(root)?;
+    let apps = apps::read(&sources["plugins"], &built, &config, &output, &listed)?;
     let reader = docs::Reader {
         config: &config,
         sources: &sources,
@@ -60,7 +70,9 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>) -> Result<String>
     };
     let docs = reader.pages()?;
     let parts = parts(&config, &docs);
-    let environment = environment(root, &config, &parts)?;
+    let mut environment = environment(root, &config, &parts)?;
+    environment.add_global("version", version);
+    environment.add_global("is_store_open", apps.iter().any(|app| app.is_listed));
     let site = Site {
         config: &config,
         output: &output,
@@ -90,11 +102,9 @@ fn environment<'a>(root: &Path, config: &Config, parts: &[Part]) -> Result<Envir
     pages.add_global("base", config.settings.base.clone());
     pages.add_global("address", config.settings.address.clone());
     pages.add_global("language", config.settings.language.clone());
-    pages.add_global("is_store_open", config.settings.is_store_open);
     pages.add_global("t", Value::from_serialize(&config.words));
     pages.add_global("parts", Value::from_serialize(parts));
     pages.add_global("signs", signs(root)?);
-    pages.add_global("version", version(root)?);
     Ok(pages)
 }
 
@@ -187,10 +197,12 @@ impl Site<'_> {
     fn store(&self, apps: &[App]) -> Result<()> {
         let categories = self.categories(apps)?;
         let highlight = self.named(apps, &self.config.settings.highlight)?;
-        let shared = context! { apps => apps, categories => categories };
+        let is_grouped = apps.len() >= self.config.settings.categories_from;
+        let shown: &[Category] = if is_grouped { &categories } else { &[] };
+        let shared = context! { apps => apps, categories => shown };
         let front = context! { highlight => highlight, category => (), ..shared.clone() };
         self.write("apps/index.html", "store.html", front)?;
-        for category in &categories {
+        for category in shown {
             let path = format!("apps/category/{}/index.html", category.id);
             let shown = context! { highlight => (), category => category, ..shared.clone() };
             self.write(&path, "store.html", shown)?;

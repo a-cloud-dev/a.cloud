@@ -5,6 +5,7 @@ mod code;
 mod config;
 mod docs;
 mod error;
+mod live;
 mod markup;
 mod output;
 mod search;
@@ -18,8 +19,9 @@ use std::process::ExitCode;
 
 use error::{Error, Result};
 
-const USAGE: &str = "usage: cargo xtask site [--sdk <folder>] [--plugins <folder>] | --record <folder of built manifests>";
+const USAGE: &str = "usage: cargo xtask site [--sdk <folder>] [--plugins <folder>] [--offline] | --record <folder of built manifests>";
 const RECORD: &str = "record";
+const OFFLINE: &str = "--offline";
 
 fn main() -> ExitCode {
     let (said, code) = match run() {
@@ -38,7 +40,8 @@ fn run() -> Result<String> {
         .canonicalize()
         .map_err(|cause| Error::about(root.display(), cause))?;
     let mut given = BTreeMap::new();
-    let mut arguments = std::env::args().skip(1);
+    let is_offline = std::env::args().any(|name| name == OFFLINE);
+    let mut arguments = std::env::args().skip(1).filter(|name| name != OFFLINE);
     while let Some(name) = arguments.next() {
         let name = name
             .strip_prefix("--")
@@ -51,5 +54,5 @@ fn run() -> Result<String> {
         built::record(&root, &folder)?;
         return Ok("site/built.toml is written".to_owned());
     }
-    site::build(&root, &given)
+    site::build(&root, &given, is_offline)
 }

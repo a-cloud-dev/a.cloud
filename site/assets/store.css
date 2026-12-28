@@ -1,4 +1,5 @@
 .market{display:grid;grid-template-columns:216px minmax(0,1fr);gap:0 clamp(24px,4vw,56px);align-items:start}
+.whole{grid-template-columns:minmax(0,1fr)}
 .aisle{position:sticky;top:64px;padding-block:30px}
 .aisle ul{display:grid;gap:2px}
 .aisle h2{margin:24px 0 6px;font-size:13.5px;letter-spacing:0;font-weight:680}

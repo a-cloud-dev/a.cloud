@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 
 use super::build;
@@ -32,7 +34,7 @@ const SITE: &str = r#"
 base = "/a.cloud/"
 address = "https://example.org"
 language = "en"
-is_store_open = false
+categories_from = 1
 highlight = "notes"
 allowed_example = "notes"
 [[strip]]
@@ -142,9 +144,13 @@ impl Small {
     }
 
     fn build(&self) -> Result<(), String> {
+        self.built(true)
+    }
+
+    fn built(&self, is_offline: bool) -> Result<(), String> {
         let instead = ["sdk", "plugins"].map(|name| (name.to_owned(), self.root().join(name)));
         let instead: BTreeMap<String, PathBuf> = instead.into_iter().collect();
-        let built = build(self.root(), &instead);
+        let built = build(self.root(), &instead, is_offline);
         built.map(|_| ()).map_err(|cause| cause.to_string())
     }
 
@@ -241,18 +247,92 @@ fn whatever_a_reader_would_stumble_over_stops_the_build() {
     }
 }
 
-#[test]
-fn an_open_store_shows_the_way_to_install() {
+fn served(index: &'static str, status: &'static str) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let own = address.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut asked = [0; 2048];
+            let size = stream.read(&mut asked).unwrap();
+            let asked = String::from_utf8_lossy(&asked[..size]).into_owned();
+            let (head, body) = if asked.starts_with("GET /core/releases/latest ") {
+                let to = format!("302 Found\r\nLocation: {own}/core/releases/tag/v2.5.0");
+                (to, "")
+            } else {
+                (status.to_owned(), index)
+            };
+            let size = body.len();
+            let answer = format!(
+                "HTTP/1.1 {head}\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n{body}"
+            );
+            stream.write_all(answer.as_bytes()).unwrap();
+        }
+    });
+    address
+}
+
+fn connected(index: &'static str, status: &'static str) -> Small {
     let small = Small::new();
+    let address = served(index, status);
+    let registry = format!("registry = \"{address}/index.json\"\ncategories_from = 1");
+    small.change("site/site.toml", "categories_from = 1", &registry);
     small.change(
-        "site/site.toml",
-        "is_store_open = false",
-        "is_store_open = true",
+        "site/sources.toml",
+        "https://example.org/core",
+        &format!("{address}/core"),
+    );
+    small
+}
+
+#[test]
+fn the_store_opens_with_the_first_listed_app() {
+    let small = connected(
+        r#"{"packages":[{"id":"notes","version":"1.0.0"}]}"#,
+        "200 OK",
     );
 
-    assert_eq!(small.build(), Ok(()));
+    assert_eq!(small.built(false), Ok(()));
 
     let app = small.page("apps/notes/index.html");
     assert!(app.contains("How to install") && !app.contains("being prepared"));
     assert!(app.contains("The first one") && !app.contains("Not out yet"));
+    assert!(!small.page("apps/index.html").contains("being prepared"));
+    assert!(small.page("index.html").contains("2.5.0"));
+}
+
+#[test]
+fn a_registry_without_apps_leaves_the_store_closed_and_a_broken_one_stops_the_build() {
+    for (index, status) in [(r#"{"packages":[]}"#, "200 OK"), ("", "404 Not Found")] {
+        let small = connected(index, status);
+
+        assert_eq!(small.built(false), Ok(()));
+
+        assert!(small.page("apps/index.html").contains("being prepared"));
+    }
+    for (index, status) in [("<html>", "200 OK"), ("", "503 Service Unavailable")] {
+        let cause = connected(index, status).built(false).unwrap_err();
+        assert!(cause.contains("index.json"), "{cause}");
+    }
+}
+
+#[test]
+fn few_apps_stand_together_without_categories() {
+    let small = Small::new();
+    small.change(
+        "site/site.toml",
+        "categories_from = 1",
+        "categories_from = 2",
+    );
+
+    assert_eq!(small.build(), Ok(()));
+
+    assert!(!small.page("apps/index.html").contains("apps/category/"));
+    assert!(
+        !small
+            .root()
+            .join("target/site/a.cloud/apps/category")
+            .exists()
+    );
 }

@@ -1,7 +1,7 @@
 mod files;
 mod rights;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -41,6 +41,7 @@ pub struct App {
     pub pictures: Vec<Picture>,
     description: String,
     pub version: String,
+    pub is_listed: bool,
     releases: Vec<Release>,
     pub rights: Vec<Group>,
     needs: Vec<Need>,
@@ -53,6 +54,7 @@ struct Reader<'a> {
     source: &'a Source,
     config: &'a Config,
     output: &'a Output,
+    listed: &'a BTreeSet<String>,
 }
 
 pub fn read(
@@ -60,11 +62,13 @@ pub fn read(
     built: &BTreeMap<String, Built>,
     config: &Config,
     output: &Output,
+    listed: &BTreeSet<String>,
 ) -> Result<Vec<App>> {
     let reader = Reader {
         source,
         config,
         output,
+        listed,
     };
     let mut apps = built
         .iter()
@@ -117,6 +121,7 @@ impl Reader<'_> {
             works_with: built.works_with.clone(),
             source: self.source.address_of(&format!("plugins/{id}")),
             category: listing.category,
+            is_listed: self.listed.contains(id),
             id: id.to_owned(),
             pictures,
             version,

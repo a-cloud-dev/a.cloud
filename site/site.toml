@@ -1,7 +1,7 @@
 base = "/a.cloud/"
 address = "https://a-cloud-dev.github.io"
 language = "en"
-is_store_open = false
+categories_from = 12
 highlight = "calendar"
 allowed_example = "calendar"
 

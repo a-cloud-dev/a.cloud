@@ -13,17 +13,17 @@
 </ul>
 {% endmacro %}
 {% block body %}
-<div class="market wrap">
+<div class="market wrap{% if not categories %} whole{% endif %}">
 {% set current = app.category %}
-{% include "store-side.html" %}
+{% if categories %}{% include "store-side.html" %}{% endif %}
 <main id="content" tabindex="-1">
-<nav class="crumbs" aria-label="{{ t.crumbs }}"><a href="{{ base }}apps/">{{ t.store }}</a><a href="{{ category.url }}">{{ category.name }}</a><span aria-current="page">{{ app.name }}</span></nav>
+<nav class="crumbs" aria-label="{{ t.crumbs }}"><a href="{{ base }}apps/">{{ t.store }}</a>{% if categories %}<a href="{{ category.url }}">{{ category.name }}</a>{% endif %}<span aria-current="page">{{ app.name }}</span></nav>
 <div class="title">
 <img src="{{ app.icon.src }}" alt="" width="80" height="80">
 <div><h1>{{ app.name }}</h1><p>{{ app.summary }}</p></div>
-{% if is_store_open %}<a class="button" href="{{ base }}docs/run/install/">{{ t.get_app }}</a>{% endif %}
+{% if app.is_listed %}<a class="button" href="{{ base }}docs/run/install/">{{ t.get_app }}</a>{% endif %}
 </div>
-{% if not is_store_open %}<p class="soon">{{ signs.package }}<span><b>{{ t.in_preparation }}</b> {{ t.in_preparation_more }}</span></p>{% endif %}
+{% if not app.is_listed %}<p class="soon">{{ signs.package }}<span>{% if is_store_open %}{{ t.not_listed }}{% else %}<b>{{ t.in_preparation }}</b> {{ t.in_preparation_more }}{% endif %}</span></p>{% endif %}
 <ul class="gallery" tabindex="0" aria-label="{{ app.name }}">
 {% for shot in app.pictures %}
 <li><button type="button" popovertarget="shot-{{ loop.index }}" aria-label="{{ t.open_picture }}: {{ shot.alt }}"{% if shot.height > shot.width %} class="tall"{% endif %}>{% if loop.first %}{{ shot.html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}{% else %}{{ shot.html|safe }}{% endif %}</button></li>
@@ -55,7 +55,7 @@
 </dl>
 </section>
 {% endif %}
-{% set releases = app.releases|rejectattr("version", "eq", "next")|list if is_store_open else app.releases %}
+{% set releases = app.releases|rejectattr("version", "eq", "next")|list if app.is_listed else app.releases %}
 {% if releases %}
 <section class="news" aria-labelledby="news">
 <h2 id="news">{{ t.whats_new }}</h2>
