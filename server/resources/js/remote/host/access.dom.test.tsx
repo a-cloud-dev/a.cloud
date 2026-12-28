@@ -60,6 +60,16 @@ test('enter takes the first person, or the one the arrows stand on', async () =>
   expect(sent.at(-1)).toEqual(['add', { id: 'group:1', role: 'read' }])
 })
 
+test('a whole address gives nobody else access by enter', async () => {
+  const { sent } = await draw([wire({ found: { query: 'info@a.de', people: [{ id: 'user:9', title: 'Info', description: 'info@a.dev' }] } })])
+  await typeIn(field(), 'info@a.de')
+  await key('Enter')
+  expect(sent.filter(([name]) => name === 'add')).toEqual([])
+  await key('ArrowDown')
+  await key('Enter')
+  expect(sent.at(-1)).toEqual(['add', { id: 'user:9', role: 'read' }])
+})
+
 test('escape closes the suggestions only, an arrow brings them back', async () => {
   await draw([wire({ found: { query: 'le', people: [lea] } })])
   await typeIn(field(), 'le')

@@ -1731,6 +1731,35 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.selection-rest"
+area = "plugins"
+title = "Choosing the first row of a list of an app moves nothing: the bar takes the place of tabs and chips, or of the top bar"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/resting.spec.ts::choosing the first row moves nothing: ${shape}${filled} on ${width} pixels",
+  "server/resources/e2e-plugins/resting.spec.ts::with nothing at rest the bar lies over the top bar, and that comes back",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Bar over a list with ticked rows, in the place of tabs or chips"
+
+[[feature]]
+id = "plugins.row-hold"
+area = "plugins"
+title = "On a phone a long press on a row of an app starts choosing, and the picture of a person has 40 pixels"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/resting.spec.ts::a long press starts choosing while the finger is still down, and does not open the row",
+  "server/resources/e2e-plugins/resting.spec.ts::a tap opens the row, and a finger that moves scrolls",
+  "server/resources/e2e-plugins/resting.spec.ts::the picture of a person has 40 pixels in a row on a phone, and the row at least 52",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Long press on a row on a phone"
+
+[[feature]]
 id = "plugins.outside-content"
 area = "plugins"
 title = "Content from outside that is over a limit never stops a page of an app: texts are cut, links left out, long lists show their first ones"

@@ -40,9 +40,9 @@ export function Chosen({ crowded }: { crowded: boolean }) {
 }
 
 const SHAPES = {
-  tabs: <Tabs label="Kind" items={[{ id: 'all', label: 'All' }, { id: 'new', label: 'New' }]} active="all" onSelect={() => undefined} />,
+  tabs: <Tabs label="Kind" items={[{ id: 'all', label: 'All' }, { id: 'new', label: 'New' }]} active="all" onChange={() => undefined} />,
   chips: (
-    <Row gap="small" wrap>
+    <Row gap={1} wrap>
       {['Unread', 'With a file', 'From the harbour', 'This week', 'Starred'].map((label) => (
         <ToggleChip key={label} label={label} pressed={false} onChange={() => undefined} />
       ))}

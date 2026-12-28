@@ -43,7 +43,7 @@ export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, 
     const target = matches?.[index]
     if (target) onAdd(target.key)
   }
-  const offered = useOffered({ query, count: searching ? (matches?.length ?? 0) : 0, onPick: pick, fieldId })
+  const offered = useOffered({ query, offered: searching ? (matches ?? []).map((target) => [target.name, target.note]) : [], onPick: pick, fieldId })
   return (
     <div data-slot="add-access">
       <div className="flex items-end gap-2">
@@ -59,7 +59,7 @@ export function AddAccess({ roles, query, matches, newRole, onQuery, onNewRole, 
           aria-expanded={searching && matches !== null && !offered.closed}
           aria-autocomplete="list"
           aria-controls={offered.open ? id : undefined}
-          aria-activedescendant={offered.open ? `${id}-${offered.active}` : undefined}
+          aria-activedescendant={offered.open && offered.active >= 0 ? `${id}-${offered.active}` : undefined}
           onKeyDown={offered.onKeyDown}
           onChange={(event) => onQuery(event.target.value)}
           trailing={<Icon icon={UserPlusIcon} size={20} />}

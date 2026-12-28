@@ -1,18 +1,20 @@
 import { useEffect, useEffectEvent, useState, type KeyboardEvent } from 'react'
+import { firstOffered } from '../firstOffered'
 import { around, vertical } from '../keys'
 
-type Offered = { query: string; count: number; onPick: (index: number) => void; fieldId: string }
+type Offered = { query: string; offered: readonly (readonly (string | undefined)[])[]; onPick: (index: number) => void; fieldId: string }
 
-export function useOffered({ query, count, onPick, fieldId }: Offered) {
-  const [state, setState] = useState<{ of: string | null; active: number; closed: boolean }>({ of: null, active: 0, closed: false })
-  const { active: held, closed } = state.of === query ? state : { active: 0, closed: false }
+export function useOffered({ query, offered, onPick, fieldId }: Offered) {
+  const [state, setState] = useState<{ of: string | null; walked: number | null; closed: boolean }>({ of: null, walked: null, closed: false })
+  const { walked, closed } = state.of === query ? state : { walked: null, closed: false }
+  const count = offered.length
   const open = count > 0 && !closed
-  const active = Math.min(held, Math.max(0, count - 1))
+  const active = Math.min(walked ?? firstOffered(query, offered), count - 1)
   const close = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.key !== 'Escape' || event.isComposing || !(event.target instanceof HTMLElement) || event.target.id !== fieldId) return
     event.preventDefault()
     event.stopPropagation()
-    setState({ of: query, active: 0, closed: true })
+    setState({ of: query, walked: null, closed: true })
   })
   useEffect(() => {
     if (!open) return
@@ -26,10 +28,10 @@ export function useOffered({ query, count, onPick, fieldId }: Offered) {
     const step = vertical(event.key)
     if (step !== 0 && count > 0) {
       event.preventDefault()
-      setState({ of: query, active: open ? around(active + step, count) : 0, closed: false })
+      setState({ of: query, walked: !open ? null : active < 0 ? (step > 0 ? 0 : count - 1) : around(active + step, count), closed: false })
     } else if (event.key === 'Enter' && query.trim() !== '') {
       event.preventDefault()
-      if (open) onPick(active)
+      if (open && active >= 0) onPick(active)
     }
   }
   return { open, closed, active, onKeyDown }

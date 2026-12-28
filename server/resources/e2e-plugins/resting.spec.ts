@@ -48,9 +48,13 @@ test('with nothing at rest the bar lies over the top bar, and that comes back', 
   const box = await bar(page).boundingBox()
   expect(box?.y).toBeGreaterThanOrEqual(head?.y ?? 0)
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((head?.y ?? 0) + (head?.height ?? 0))
-  await expect(page.getByRole('button', { name: 'Main menu' })).toHaveCount(0)
+  const isReached = () => page.getByRole('button', { name: 'Main menu' }).evaluate((button) => {
+    button.focus()
+    return button === document.activeElement
+  })
+  expect(await isReached()).toBe(false)
   await bar(page).getByRole('button', { name: 'Clear selection' }).click()
-  await expect(page.getByRole('button', { name: 'Main menu' })).toBeVisible()
+  expect(await isReached()).toBe(true)
 })
 
 test('the picture of a person has 40 pixels in a row on a phone, and the row at least 52', async ({ page }) => {

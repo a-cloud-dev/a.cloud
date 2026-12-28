@@ -79,7 +79,7 @@ export function PeopleField(props: PeopleFieldProps) {
           aria-expanded={open}
           aria-autocomplete="list"
           aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? `${listId}-${active}` : undefined}
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
           aria-invalid={error || value.some((person) => person.invalid) ? true : undefined}
           aria-describedby={message ? note : undefined}
           autoComplete="off"

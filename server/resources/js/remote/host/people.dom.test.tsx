@@ -79,6 +79,24 @@ describe('a field for people', () => {
     expect(view.changes().at(-1)).toContainEqual({ id: 'anx', title: 'anx', typed: true })
   })
 
+  test('a whole address typed by hand wins over a longer one, unless the arrows went there', async () => {
+    const longer = { id: 'c-9', title: 'Info', description: 'info@a.dev' }
+    const view = await field({ found: { query: 'info@a.de', people: [longer] } })
+    await view.write('info@a.de')
+    expect(view.input()?.hasAttribute('aria-activedescendant')).toBe(false)
+    await view.key('Enter')
+    expect(view.changes().at(-1)).toEqual([{ id: 'info@a.de', title: 'info@a.de', typed: true }])
+  })
+
+  test('the arrows reach the longer address, and enter takes it then', async () => {
+    const longer = { id: 'c-9', title: 'Info', description: 'info@a.dev' }
+    const view = await field({ found: { query: 'info@a.de', people: [longer] } })
+    await view.write('info@a.de')
+    await view.key('ArrowDown')
+    await view.key('Enter')
+    expect(view.changes()).toEqual([[longer]])
+  })
+
   test('escape closes the suggestions and goes no further, an arrow brings them back', async () => {
     const view = await field(suggested)
     await view.write('an')
