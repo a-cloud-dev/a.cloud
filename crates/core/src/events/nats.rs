@@ -10,6 +10,7 @@ use super::{CHANNEL_CAPACITY, EventEnvelope, decode_envelope, resync};
 use crate::error::{Error, Result};
 
 const SCHEMES: [&str; 2] = ["nats://", "tls://"];
+const ROUND_TRIP: &str = "acloud.round_trip";
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(super) struct Nats {
@@ -56,6 +57,7 @@ impl Nats {
         let options = ConnectOptions::new()
             .name("a.cloud")
             .connection_timeout(TIMEOUT)
+            .request_timeout(Some(TIMEOUT))
             .retry_on_initial_connect()
             .max_reconnects(None);
         match (self.address.username(), self.address.password()) {
@@ -100,13 +102,21 @@ impl Nats {
         tx: mpsc::Sender<EventEnvelope>,
     ) -> Result<()> {
         let mut gaps = self.gaps.subscribe();
-        let asking = self.client().await?.subscribe(channel.to_owned());
+        let client = self.client().await?.clone();
+        let asking = client.subscribe(channel.to_owned());
         let mut events = timeout(TIMEOUT, asking)
             .await
             .map_err(|_| failed("NATS takes no more subscribers"))?
             .map_err(failed)?;
         let channel = channel.to_owned();
         tokio::spawn(async move {
+            if tx
+                .send(listening_again(&client, &channel).await)
+                .await
+                .is_err()
+            {
+                return;
+            }
             loop {
                 let event = tokio::select! {
                     () = tx.closed() => break,
@@ -116,7 +126,7 @@ impl Nats {
                     },
                     gap = gaps.recv() => match gap {
                         Err(broadcast::error::RecvError::Closed) => break,
-                        _ => resync(&channel),
+                        _ => listening_again(&client, &channel).await,
                     },
                 };
                 if tx.send(event).await.is_err() {
@@ -126,6 +136,11 @@ impl Nats {
         });
         Ok(())
     }
+}
+
+async fn listening_again(client: &Client, channel: &str) -> EventEnvelope {
+    let _ = client.request(ROUND_TRIP, "".into()).await;
+    resync(channel)
 }
 
 fn noticed(event: &Event, gaps: &broadcast::Sender<()>) {
@@ -139,6 +154,9 @@ fn noticed(event: &Event, gaps: &broadcast::Sender<()>) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod real;
 
 #[cfg(test)]
 mod tests {

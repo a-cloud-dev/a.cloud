@@ -54,7 +54,12 @@ impl Bucket {
         };
         match object.get(first..object.len().min(last + 1)) {
             Some([]) => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
-            Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
+            Some(part) => {
+                let last = first + part.len() - 1;
+                let range = format!("bytes {first}-{last}/{}", object.len());
+                let range = [("content-range", range)];
+                (StatusCode::PARTIAL_CONTENT, range, part.to_vec()).into_response()
+            }
             None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
         }
     }
@@ -102,6 +107,8 @@ impl Bucket {
                 });
             Body::from_stream(pieces)
         });
-        (pieces.status(), length, pieces.into_body()).into_response()
+        let range = pieces.headers().get("content-range").cloned();
+        let range = range.map(|range| [("content-range", range)]);
+        (pieces.status(), length, range, pieces.into_body()).into_response()
     }
 }
