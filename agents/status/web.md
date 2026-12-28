@@ -1,6 +1,17 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 27 December, with main 505b6d291 and SDK main 774eb4d. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 0e622d94a and SDK main dec6af4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Order 28, content from outside never stops a page: **e23c46d3d**, **3f367ff45** (merge), **adc35c2ac** here, **91fc6c1** on `sdk/kit-apps`, kit 0.125.0, level 121
+
+- **1, cut in one place**, the check of the host, so installed apps have it without a new build. Texts end in "…", links over 2,000 are left out and their text stays, lists show their first ones and a line below says "The first 2,000 of 2,100 are shown." Marks and menus end with "+4". A chosen option of a `Select` stays although it stands beyond the limit. A commit may now hold ten times 5,000 elements, or a long `List` would still have stopped the page; what is drawn stays at 5,000.
+- **2** the console names part, prop, length and limit once per place. `openPage` and `acloud-plugin check` refuse as before. **3** `ListItem.to` takes 2,000.
+- **4** a field tells the first letter at once and then the newest value once per frame, always before a press, a submit or another field. **5** the gear is at the foot of the side bar on a phone; on a page with a way back, where the side bar has no button, it is in the menu of the person. **6** Enter, arrows and Escape in `Access`, also in the share dialog of Files. In `PeopleField` Enter took what was typed while the answer was one letter behind; now it takes the first one that still fits.
+- **Dangers you asked for.** (a) Still stopping a page: a **value** over its limit (`TextField` 20,000, `TitleField` 500, `FileBarState.title` 500, cells one can edit), ids, dates outside 1900 to 2200, unknown time zones, links with a scheme we refuse, more than 2,000 `selected`. An app that puts a foreign subject into a field for editing has to check it. (b) Two names that differ only after 500 signs look the same, so a question before deleting should not rest on the title alone. (c) With `PeopleField` a whole address typed by hand loses to a longer one suggested, as you ordered; Gmail does the same.
+- **The table-driven test** walks every limit of the contract. What is refused stands there as a list, so a new part has to choose.
+- **Found, not mine, main d0a7467ae has it too:** letters typed right after Ctrl+K go into the text of a surface until the search has loaded ("Dear Insert a namLea"). `surface-again.spec.ts:110` fails here in at least half of the runs. My answer if nobody replies: I mend it with 29.12, which is about the same keys.
+- **Ran:** kit 390; web 2,018; `verify` 28 of 28; all app-page suites in Chromium: 235 of 238, two more passed alone with their own time limit (I had set 20 s), the last is the one above. Red on the old code: all four of `outside`, all three of `gear`, both of `Access`, the one of `PeopleField`. `plugins/View` 356.0 to 357.8 of 360. **Did not run:** Firefox and WebKit, real server, Rust tests (main brought Rust), a screen reader, a real phone.
+- **Next:** 25 with 26 (written, tests running), then 29 with 12 and 13 first, then 7, 6, 11 to 14.
 
 ## Order 27, the window for writing: **c6577757f** here, **daf9fd7** on `sdk/kit-apps`, kit 0.124.0, level 120
 
