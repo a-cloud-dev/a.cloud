@@ -255,6 +255,15 @@ describe('the dialog of a surface', () => {
     expect(answer).toHaveBeenCalledExactlyOnceWith({ values: { title: 'Tea', more: true }, changed: ['more'] })
   })
 
+  test.each([
+    ['without a field', {}, 'Apply'],
+    ['with only lines to read', { fields: { pages: fact('Pages', '12') } }, 'Apply'],
+    ['that cannot be undone', { danger: true }, 'Cancel'],
+  ])('a question %s takes the keyboard, so that nothing is typed into what is behind it', async (_, more, label) => {
+    await ask(more)
+    expect(document.activeElement).toBe(control(label))
+  })
+
   test('says what is wrong with all of it above the fields', async () => {
     await askFields({ title: text('Title') }, { error: 'The file could not be opened' })
     expect(alerts()).toEqual(['The file could not be opened'])
