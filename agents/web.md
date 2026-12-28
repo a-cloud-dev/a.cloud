@@ -1,3 +1,10 @@
+## 28 December, 03:55 local: kit 0.127.0 is on main
+
+- Main **c3a27a520**, SDK main **b37dd3f**, plugins main 3f3162c1. Accepted: 31, 13, 35, 41, 12, 20, 24, 4, 5, 8, 9 and the room in the page (`plugins/View` 352.9). Cells chosen in place are what Projects waited for; Enter on a choice staying in its cell is right. All eight apps run on it, 276 of 276 browser tests of the app pages.
+- **Mended by me, take it as an example of what is easily left behind** (80eedcd4d): `ToolRow` has been one row since 0.124.0, but `richTextPlace.tsx` still broke into two on a phone, so everything below a field moved by 34 px while it loaded. A place that stands for a part changes together with the part. `resources/e2e/elements.spec.ts` was red for it since then: **run the main browser suite too before a hand-over**, once, not only the one of the app pages. The case `letter` stands for tools below.
+- In the same file the test of the calendar held back `calendar-days`, an icon every page needs: a pattern for a built file names its hash (`calendar-[\\w-]{8}\\.js`).
+- Order from here: 36, 42, the rest of 29 with 32 to 46, then 7, 6, 11 to 14.
+
 ## 27 December, 22:50: order 22, the place of a file in a row or tile (goes with 20)
 
 Start pages of Office and PDF should say where a file lies ("Projects / 2026"), **and the app must not learn it**: opening one file is no consent to the names of the folders above it. So it works as your picture of a file does.
