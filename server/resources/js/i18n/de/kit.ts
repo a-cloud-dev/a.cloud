@@ -8,4 +8,6 @@ export const deKit: Record<keyof typeof enKit, string> = {
   'folders.untitled': 'Unbenannter Ordner',
   'folders.none': 'Hier gibt es keine Ordner',
   'folders.open': '{name} öffnen',
+  'size.unlimited': 'Ohne Grenze',
+  'size.unit': 'Einheit',
 }

@@ -1,4 +1,3 @@
-import { router } from '@inertiajs/react'
 import type { AdminUser } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
@@ -7,16 +6,9 @@ import { Card } from '@/ui/Card'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Properties, Property, StatusChip, Tag } from '@/ui/kit'
 import { PencilIcon, RotateCcwKeyIcon, Trash2Icon, UserCheckIcon, UserXIcon } from 'lucide-react'
+import { toggleSuspension } from './suspension'
 
 type Props = { user: AdminUser; self: boolean; onAct: (kind: 'edit' | 'reset' | 'delete') => void }
-
-function toggleSuspension(user: AdminUser): void {
-  router.put(
-    `/admin/users/${user.id}`,
-    { displayName: user.displayName, email: user.email, isAdmin: user.isAdmin, isDisabled: !user.isDisabled, quotaBytes: user.usage.quota },
-    { preserveScroll: true, preserveState: true },
-  )
-}
 
 export function UserProfileCard({ user, self, onAct }: Props) {
   const t = useT()

@@ -6,4 +6,6 @@ export const enKit = {
   'folders.untitled': 'Untitled folder',
   'folders.none': 'No folders here',
   'folders.open': 'Open {name}',
+  'size.unlimited': 'No limit',
+  'size.unit': 'Unit',
 } as const

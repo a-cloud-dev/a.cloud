@@ -10,7 +10,8 @@ import { CopyField } from '@/ui/CopyField'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Checkbox, SelectField, TextField } from '@/ui/Fields'
 import { notify } from '@/ui/dom/snackbar'
-import { quotaToBytes } from '../adminDialogState'
+import { SizeField } from '@/ui/SizeField'
+import { quotaOf } from '../adminDialogState'
 
 const DAYS = [1, 7, 14, 30] as const
 
@@ -25,7 +26,7 @@ export function InviteDialog({ groups, onClose }: { groups: GroupView[]; onClose
         email: String(data.get('email') ?? '').trim(),
         displayName: String(data.get('displayName') ?? '').trim(),
         groupIds: groups.filter((group) => data.get(`group-${group.id}`) !== null).map((group) => group.id),
-        quotaBytes: quotaToBytes(data.get('quota') ?? undefined),
+        quotaBytes: quotaOf(data.get('quota') ?? undefined),
         validDays: Number(data.get('days')),
       })
       router.reload({ only: ['invitations'] })
@@ -57,7 +58,7 @@ export function InviteDialog({ groups, onClose }: { groups: GroupView[]; onClose
               ))}
             </fieldset>
           ) : null}
-          <TextField name="quota" label={t('admin.invite.quota')} inputMode="decimal" />
+          <SizeField name="quota" label={t('admin.invite.quota')} />
           <SelectField name="days" label={t('admin.invite.valid')} defaultValue="7">
             {DAYS.map((days) => (
               <option key={days} value={days}>

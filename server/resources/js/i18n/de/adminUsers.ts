@@ -92,7 +92,7 @@ export const deAdminUsers = {
   'admin.invite.email': 'E-Mail-Adresse',
   'admin.invite.name': 'Name (optional)',
   'admin.invite.groups': 'Gruppen',
-  'admin.invite.quota': 'Speichergrenze in GB (optional)',
+  'admin.invite.quota': 'Speichergrenze',
   'admin.invite.valid': 'Gültig für',
   'admin.invite.days': '{n} Tage',
   'admin.invite.create': 'Einladung erstellen',

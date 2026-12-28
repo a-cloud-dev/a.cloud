@@ -20,15 +20,6 @@ export function reduceUserDialog(state: UserDialog, event: UserDialogEvent): Use
   }
 }
 
-const BYTES_PER_GB = 1000 ** 3
-
-export function quotaToBytes(value: FormDataEntryValue | undefined): number | null {
-  if (typeof value !== 'string' || value.trim() === '') return null
-  const parsed = Number(value.replace(',', '.'))
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * BYTES_PER_GB) : null
-}
-
-export function quotaToGb(bytes: number | null): string {
-  if (bytes === null) return ''
-  return String(Math.round((bytes / BYTES_PER_GB) * 100) / 100)
+export function quotaOf(value: FormDataEntryValue | undefined): number | null {
+  return typeof value === 'string' && value !== '' ? Number(value) : null
 }

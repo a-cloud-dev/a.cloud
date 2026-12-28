@@ -6,6 +6,7 @@ import type { UserDialog } from './adminDialogState'
 import { TeamFolderDialog } from './TeamFolderDialog'
 import { TeamFoldersView } from './TeamFoldersView'
 import { UserDialogs } from './UserDialogs'
+import { UsersTable } from './users/UsersTable'
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()), Head: () => null,
@@ -30,6 +31,13 @@ async function openUser(dialog: UserDialog) {
   await draw(<Opener>{(close) => <UserDialogs dialog={dialog} users={[]} teams={[]} onClose={close} />}</Opener>)
   control('Open').focus()
   await press('Open')
+}
+
+async function menu(name: string) {
+  await act(async () => {
+    control(name).focus()
+    control(name).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
 }
 
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 20)))
@@ -74,6 +82,39 @@ test('an existing user is shown and sent whole', async () => {
   await send()
 
   expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/users/7'), data: { displayName: 'Anna Maria Weber', email: 'anna@example.org', isAdmin: true, isDisabled: false, quotaBytes: 2_000_000_000 } })
+})
+
+test('storage is a quick choice, a number with a unit or no limit', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  const sent = async (change: () => Promise<void>) => {
+    await openUser({ kind: 'edit', user: ANNA })
+    await change()
+    await send()
+    return seen.at(-1)?.data
+  }
+
+  expect(await sent(() => press('50 GB'))).toMatchObject({ quotaBytes: 50_000_000_000 })
+  expect(await sent(() => press('No limit'))).toMatchObject({ quotaBytes: null })
+  expect(await sent(() => type('Storage limit', '7.5'))).toMatchObject({ quotaBytes: 7_500_000_000 })
+  expect(await sent(async () => {
+    await type('Storage limit', '2')
+    await menu('GB')
+    await press('TB')
+  })).toMatchObject({ quotaBytes: 2_000_000_000_000 })
+})
+
+test('the row menu suspends an account without opening it, but not the own one', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<UsersTable selfId={1} users={[ANNA, { ...ANNA, id: 1, displayName: 'Ada Admin', username: 'admin' }]} onAct={() => undefined} />)
+
+  await menu('Actions for Ada Admin')
+  expect(() => control('Suspend account')).toThrow()
+  await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await menu('Actions for Anna Weber')
+  await press('Suspend account')
+  await settle()
+
+  expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/users/7'), data: { isDisabled: true, quotaBytes: 2_000_000_000 } })
 })
 
 test('a reset sends only the new password', async () => {
