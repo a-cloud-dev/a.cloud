@@ -113,6 +113,12 @@ texts = ["ptr-hash.txt"]
 why = "From LICENSE of https://github.com/RagnarGrootKoerkamp/ptrhash at cc5d9231, the package names MIT but carries no text"
 
 [[package]]
+name = "base64-simd"
+kind = "rust"
+texts = ["nugine-simd.txt"]
+why = "From LICENSE of https://github.com/Nugine/simd at d74c030d, the package names MIT but carries no text"
+
+[[package]]
 name = "uuid-simd"
 kind = "rust"
 texts = ["nugine-simd.txt"]

@@ -13,7 +13,7 @@ test('a user over the storage limit sees why the upload failed', async ({ page, 
   await create.getByLabel('Full name').fill('Lou Limited')
   await create.getByLabel('Username').fill(login)
   await create.getByLabel('Password').fill('a-long-enough-password')
-  await create.getByLabel('Storage limit in GB').fill('0.00002')
+  await create.getByLabel('Storage limit').fill('0.00002')
   await create.getByRole('button', { name: 'Create user' }).click()
   await expect(page.getByText('Lou Limited').first()).toBeVisible()
 

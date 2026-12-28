@@ -231,6 +231,7 @@ async fn two_servers_take_the_pieces_of_one_upload() -> anyhow::Result<()> {
     let (one, two, login) = (&world.server, &second, world.login.as_str());
     let request = |method, name: &str| Request::new(method, &format!("{UPLOADS}/holiday{name}"));
     sent(one, login, request("MKCOL", ""), Vec::new(), 201).await?;
+    upload(two, login, SMALL).await?;
     let calm = resident_kb(two)?;
 
     let sending = async {
@@ -263,7 +264,9 @@ async fn two_servers_take_the_pieces_of_one_upload() -> anyhow::Result<()> {
     assert!(read.bytes == expected);
     assert!(most <= PART as u64, "{most} bytes on the disk");
     assert!(extra < MOST_EXTRA_KB, "{extra} KB more");
-    assert_eq!(world.bucket.sizes(), [3 * PIECE]);
+    let mut sizes = world.bucket.sizes();
+    sizes.sort_unstable();
+    assert_eq!(sizes, [SMALL, 3 * PIECE]);
     let list = request("PROPFIND", "").header("depth", "1");
     sent(one, login, list, Vec::new(), 404).await?;
     Ok(())

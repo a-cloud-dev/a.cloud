@@ -200,10 +200,8 @@
       },
       data: ({ data }) => tell('data', (state.data = data)),
       files: ({ files }) => tell('files', (state.files = files)),
-      theme: ({ theme }) => {
-        paint(theme)
-        tell('theme', theme)
-      },
+      theme: ({ theme }) => (paint(theme), tell('theme', theme)),
+      foot: ({ px }) => root.style.setProperty('--foot-room', `${px}px`),
       focus: () => onceFocused(giveFocus),
       stayed: () => tell('stayed', null),
       message: ({ type, data }) => {
@@ -290,6 +288,7 @@
       )
       const module = await import(entry)
       await module.default(surface)
+      if (init.fits) tellHeight(tellShell)
       tellShell({ t: 'ready' })
       comeBack?.()
       requestAnimationFrame(() => requestAnimationFrame(() => tellShell({ t: 'painted' })))

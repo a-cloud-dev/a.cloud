@@ -24,6 +24,8 @@ pub struct CloudConfig {
     pub db_max_connections: u32,
     #[env("SWEEP_INTERVAL_SECONDS", seconds, default = 3600)]
     pub sweep_interval: laravel::time::ExactDuration,
+    #[env("READ_APP_STORE", default = true)]
+    pub reads_app_store: bool,
     #[env("TRANSFERS_PER_ACCOUNT", default = 32)]
     pub transfers_per_account: usize,
     #[env("TRANSFERS_PER_ADDRESS", default = 64)]
@@ -103,6 +105,7 @@ mod tests {
             sweep_interval: laravel::time::ExactDuration::from(std::time::Duration::from_secs(
                 3600,
             )),
+            reads_app_store: true,
             transfers_per_account: 32,
             transfers_per_address: 64,
             trusted_proxies: proxies.iter().map(|entry| (*entry).to_owned()).collect(),

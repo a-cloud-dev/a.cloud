@@ -39,13 +39,16 @@ async function walk(entry: FileSystemEntry, dirs: readonly string[]): Promise<Pe
 }
 
 export async function collectDropped(transfer: DataTransfer): Promise<PendingFile[]> {
-  const entries: FileSystemEntry[] = []
+  const files: File[] = []
+  const folders: FileSystemEntry[] = []
   for (const item of transfer.items) {
     if (item.kind !== 'file') continue
     const entry = item.webkitGetAsEntry()
     if (!entry) return fromFileList(transfer.files)
-    entries.push(entry)
+    const file = isFile(entry) ? item.getAsFile() : null
+    if (file) files.push(file)
+    else folders.push(entry)
   }
-  const walked = await Promise.all(entries.map((entry) => walk(entry, [])))
-  return walked.flat()
+  const walked = await Promise.all(folders.map((entry) => walk(entry, [])))
+  return [...files.map((file) => ({ file, dirs: [] })), ...walked.flat()]
 }

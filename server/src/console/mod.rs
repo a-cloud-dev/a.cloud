@@ -1,3 +1,4 @@
+mod app_store;
 mod backup;
 mod create_user;
 mod healthcheck;
@@ -12,6 +13,7 @@ mod unreachable;
 
 use laravel::console::Commands;
 
+pub use app_store::app_store;
 pub use outgoing_messages::outgoing_messages;
 pub use plugin_work::plugin_work;
 pub use search_work::search_work;

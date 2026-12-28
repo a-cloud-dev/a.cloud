@@ -7,7 +7,7 @@ import { Popover } from '@/ui/Popover'
 import { useRecent } from '@/ui/recentItems'
 import { HistoryIcon, LayoutGridIcon, LockIcon } from 'lucide-react'
 
-export type SwitcherApp = { id: string; href: string; label: string; icon: ReactNode; locked?: string; spoken?: string }
+export type SwitcherApp = { id: string; href: string; label: string; icon: ReactNode; locked?: string; spoken?: string; uncounted?: ReactNode }
 
 type Props = { apps: readonly SwitcherApp[]; current: string }
 

@@ -153,7 +153,7 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
     ("log", &["write"]),
     ("mail-submission", &["identities", "submissions"]),
     ("peers", &["is-installed"]),
-    ("search", &["find"]),
+    ("search", &["find", "newest", "sift"]),
     ("secrets", &["is-set", "sign", "sign-jwt"]),
     ("servers", &["list"]),
     ("sql", &["query"]),

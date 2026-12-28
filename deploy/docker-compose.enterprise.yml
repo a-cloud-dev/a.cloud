@@ -15,8 +15,9 @@ x-acloud-env: &acloud-env
   PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
   SOURCE_URL:
   DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
+  READ_APP_STORE: ${READ_APP_STORE:-true}
   BLOB_BACKEND: s3
-  S3_ENDPOINT: http://minio:9000
+  S3_ENDPOINT: http://garage:3900
   S3_BUCKET: ${S3_BUCKET:-acloud-blobs}
   S3_REGION: ${S3_REGION:-us-east-1}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
@@ -31,15 +32,15 @@ x-acloud-env: &acloud-env
 services:
   web-public:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     command: ["serve", "--roles=plugins", "--zone=public"]
     depends_on:
       db:
         condition: service_healthy
       nats:
         condition: service_started
-      minio:
-        condition: service_started
+      garage:
+        condition: service_healthy
     environment:
       <<: *acloud-env
       ACLOUD_ROLES: plugins
@@ -64,15 +65,15 @@ services:
 
   web-vpn:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     command: ["serve", "--roles=files,admin,plugins", "--zone=vpn"]
     depends_on:
       db:
         condition: service_healthy
       nats:
         condition: service_started
-      minio:
-        condition: service_started
+      garage:
+        condition: service_healthy
     environment:
       <<: *acloud-env
       ACLOUD_ROLES: files,admin,plugins
@@ -98,13 +99,15 @@ services:
 
   worker-search:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     command: ["serve", "--roles=worker-search", "--zone=vpn"]
     depends_on:
       db:
         condition: service_healthy
       nats:
         condition: service_started
+      garage:
+        condition: service_healthy
     environment:
       <<: *acloud-env
       ACLOUD_ROLES: worker-search
@@ -125,20 +128,31 @@ services:
     networks:
       - backend
 
-  minio:
-    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
-    command: ["server", "/data", "--console-address", ":9001"]
-    restart: unless-stopped
+  garage:
+    <<: *hardening
+    read_only: false
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-acloud-blobs}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
     volumes:
-      - minio_data:/data
+      - garage_data:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     networks:
       - backend
 
   db:
-    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     restart: unless-stopped
     environment:
       POSTGRES_USER: acloud
@@ -157,7 +171,7 @@ services:
 
 volumes:
   pg_data:
-  minio_data:
+  garage_data:
   ready_public:
   ready_vpn:
   ready_search:
@@ -168,3 +182,16 @@ networks:
     internal: false
   backend:
     internal: true
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "lmdb"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+
+      [s3_api]
+      api_bind_addr = "[::]:3900"
+      s3_region = "${S3_REGION:-us-east-1}"

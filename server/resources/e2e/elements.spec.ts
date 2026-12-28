@@ -103,7 +103,7 @@ for (const clock of ['week', 'week-24'])
     test(`an entry is spoken with the words and the time it shows: ${clock} at ${width}`, async ({ page }) => {
       await open(page, clock, width)
       const entries = page.locator('[data-occ]')
-      expect((await entries.allInnerTexts()).join(' ')).toContain(clock === 'week' ? '9:00 AM' : '09:00')
+      await expect.poll(async () => (await entries.allInnerTexts()).join(' ')).toContain(clock === 'week' ? '9:00 AM' : '09:00')
       expect(await faults(page, ['label-content-name-mismatch'])).toEqual([])
     })
 

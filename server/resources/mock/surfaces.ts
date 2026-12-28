@@ -9,7 +9,7 @@ const sources = fileURLToPath(new URL('../e2e-plugins/surface/', import.meta.url
 const built = fileURLToPath(new URL('../../public/build/plugin-fixtures/surfaces/', import.meta.url))
 const EMPTY_MODULE = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])
 const openHeaders = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff' }
-const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js', looks: 'looks.js', chosen: 'chosen.js', rows: 'rows.js', vault: 'vault.js' }
+const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js', looks: 'looks.js', chosen: 'chosen.js', rows: 'rows.js', grows: 'grows.js', vault: 'vault.js' }
 
 export function pluginSurface(request: IncomingMessage, response: ServerResponse, path: string): boolean {
   const origin = `http://${request.headers.host ?? 'localhost'}`

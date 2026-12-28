@@ -1,4 +1,5 @@
 import { useReducer, useState } from 'react'
+import { usePage } from '@inertiajs/react'
 import type { AdminUser, DeletedAccountView, GroupView, InvitationView, TeamFolderView, UserFilterView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
@@ -42,6 +43,7 @@ const NO_FILTERS: UserFilterView = { role: '', status: '', group: null, factor: 
 
 export function UsersView({ users, query, offset, hasMore = false, deleted = [], teams = [], groups = [], invitations = [], filters = NO_FILTERS }: Props) {
   const t = useT()
+  const { me } = usePage().props
   const format = useFormat()
   const [dialog, dispatch] = useReducer(reduceUserDialog, noUserDialog)
   const [overlay, setOverlay] = useState<Overlay>(null)
@@ -103,7 +105,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
             </>
           }
         >
-          <UsersTable users={users} onAct={(user, kind) => dispatch({ type: 'open', dialog: { kind, user } })} />
+          <UsersTable users={users} selfId={me?.id} onAct={(user, kind) => dispatch({ type: 'open', dialog: { kind, user } })} />
         </Card>
       )}
       {tab === 'people' ? <DeletedAccounts accounts={deleted} /> : null}

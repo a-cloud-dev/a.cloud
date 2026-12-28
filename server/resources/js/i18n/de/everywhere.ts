@@ -49,7 +49,7 @@ export const deEverywhere = {
   'account.nav.profile': 'Persönliche Daten',
   'account.nav.security': 'Sicherheit',
   'account.nav.appFiles': 'Dateien in Apps',
-  'account.nav.apps': 'Verbundene Apps',
+  'account.nav.apps': 'Geräte',
   'account.nav.agents': 'Agenten',
   'account.appearance.theme': 'Design',
   'account.security.current': 'Aktuelles Passwort',

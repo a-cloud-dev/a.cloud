@@ -1,8 +1,6 @@
 name: image
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -14,6 +12,9 @@ on:
       tag:
         required: true
         type: string
+      commit:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -21,10 +22,10 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE: ghcr.io/${{ github.repository }}
-  RELEASE: ${{ inputs.tag || github.ref_name }}
+  RELEASE: ${{ inputs.tag }}
 
 concurrency:
-  group: image-${{ inputs.tag || github.ref_name }}
+  group: image-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -51,7 +52,7 @@ jobs:
           fi
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
-          ref: refs/tags/${{ env.RELEASE }}
+          ref: ${{ inputs.commit || format('refs/tags/{0}', env.RELEASE) }}
           persist-credentials: false
       - name: Lowercase the image name
         run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
@@ -112,7 +113,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ env.RELEASE }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE }}
-            type=raw,value=latest,enable=${{ !contains(env.RELEASE, '-') }}
+            type=raw,value=latest,enable=${{ inputs.commit != '' && !contains(env.RELEASE, '-') }}
       - name: Combine the two architectures into one tag
         working-directory: ${{ runner.temp }}/digests
         run: |

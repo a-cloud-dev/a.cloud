@@ -1,20 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { noUserDialog, quotaToBytes, quotaToGb, reduceUserDialog } from './adminDialogState'
+import { noUserDialog, quotaOf, reduceUserDialog } from './adminDialogState'
 
-describe('quota conversion', () => {
-  test('converts gigabytes to bytes and back', () => {
-    expect(quotaToBytes('5')).toBe(5 * 1000 ** 3)
-    expect(quotaToBytes('1,5')).toBe(Math.round(1.5 * 1000 ** 3))
-    expect(quotaToGb(5 * 1000 ** 3)).toBe('5')
-    expect(quotaToGb(null)).toBe('')
-  })
-
-  test('empty or invalid values mean unlimited', () => {
-    expect(quotaToBytes('')).toBeNull()
-    expect(quotaToBytes('abc')).toBeNull()
-    expect(quotaToBytes('-3')).toBeNull()
-    expect(quotaToBytes(undefined)).toBeNull()
-  })
+test('an empty storage field means no limit, everything else is the bytes it holds', () => {
+  expect(quotaOf('5000000000')).toBe(5_000_000_000)
+  expect(quotaOf('')).toBeNull()
+  expect(quotaOf(undefined)).toBeNull()
 })
 
 describe('reduceUserDialog', () => {

@@ -9,7 +9,7 @@ use crate::late::Late;
 use crate::operators::Parsed;
 use crate::pick::{Candidate, Lane, Looking, Picked, Scope, within};
 use crate::vectors::literal;
-use crate::{Mode, Query, Search, embeddings, matching};
+use crate::{Mode, Query, Search, Wording, embeddings, matching};
 
 const LANE_BUDGET: Duration = Duration::from_millis(400);
 const INSTANT_BUDGET: Duration = Duration::from_millis(200);
@@ -26,7 +26,8 @@ const FILTER: &str = "d.kind = ANY($3)
     AND ($7::text IS NULL OR lower({shown_path}) LIKE $7)
     AND NOT EXISTS (SELECT 1 FROM unnest($8::smallint[], $9::text[]) AS closed (kind, path)
                     WHERE d.kind = closed.kind AND d.path ^@ closed.path)
-    AND NOT EXISTS (SELECT 1 FROM unnest($10::bigint[]) AS passed (id) WHERE passed.id = d.id)";
+    AND NOT EXISTS (SELECT 1 FROM unnest($10::bigint[]) AS passed (id) WHERE passed.id = d.id)
+    AND ($11::text IS NULL OR NOT search_doc_has(d.id, d.title, $11))";
 const SHOWN_PATH: &str = "CASE
     WHEN d.locators[1] >> 56 <> 2 OR d.locators[cardinality(d.locators)] = ANY($1)
         THEN d.path || '/' || d.title
@@ -38,9 +39,10 @@ const SHOWN_PATH: &str = "CASE
 const TITLES: &str = "SELECT d.id AS doc_id, d.kind, d.ref_id, NULL::bigint AS chunk_id
     FROM search_doc d
     WHERE d.locators && $1 AND {filter}
-      AND (d.title_tsv @@ to_tsquery('search_simple', $12) OR lower(d.title) LIKE '%' || $13 || '%' ESCAPE '\\')
-    ORDER BY CASE WHEN lower(d.title) = $11 THEN 4
-                  WHEN lower(d.title) LIKE $13 || '%' ESCAPE '\\' THEN 3
+      AND (d.title_tsv @@ to_tsquery('search_simple', $13) OR lower(d.title) LIKE '%' || $14 || '%' ESCAPE '\\')
+      AND ($15 = '' OR search_name_has(d.title, $15))
+    ORDER BY CASE WHEN lower(d.title) = $12 THEN 4
+                  WHEN lower(d.title) LIKE $14 || '%' ESCAPE '\\' THEN 3
                   ELSE 2 END DESC,
              d.modified_at DESC
     LIMIT $2";
@@ -48,21 +50,22 @@ const LOOSEN: &str = "SELECT set_config('pg_trgm.word_similarity_threshold', '0.
 const FUZZY: &str = "SELECT c.doc_id, c.kind, c.ref_id, c.chunk_id FROM (
         SELECT d.id AS doc_id, d.kind, d.ref_id, NULL::bigint AS chunk_id, d.title, d.modified_at
         FROM search_doc d
-        WHERE d.locators && $1 AND {filter} AND $11 <% lower(d.title)
+        WHERE d.locators && $1 AND {filter} AND $12 <% lower(d.title)
+          AND ($13 = '' OR search_name_has(d.title, $13))
         LIMIT 400 + $2) c
-    ORDER BY word_similarity($11, lower(c.title)) DESC, c.modified_at DESC
+    ORDER BY word_similarity($12, lower(c.title)) DESC, c.modified_at DESC
     LIMIT $2";
 const WORDS: &str = "WITH cand AS (
         SELECT c.id, c.doc_id, c.tsv, d.kind, d.ref_id
         FROM search_chunk c JOIN search_doc d ON d.id = c.doc_id
         WHERE c.locators && $1 AND {filter}
-          AND c.tsv @@ (websearch_to_tsquery('search_german', $11)
-                        || websearch_to_tsquery('search_english', $11))
+          AND c.tsv @@ (websearch_to_tsquery('search_german', $12)
+                        || websearch_to_tsquery('search_english', $12))
         LIMIT 1900 + $2)
     SELECT cand.doc_id, cand.kind, cand.ref_id, cand.id AS chunk_id
     FROM cand
-    ORDER BY ts_rank_cd(cand.tsv, websearch_to_tsquery('search_german', $11)
-                                  || websearch_to_tsquery('search_english', $11)) DESC
+    ORDER BY ts_rank_cd(cand.tsv, websearch_to_tsquery('search_german', $12)
+                                  || websearch_to_tsquery('search_english', $12)) DESC
     LIMIT $2";
 const BROWSE: &str = "SELECT d.id AS doc_id, d.kind, d.ref_id, NULL::bigint AS chunk_id
     FROM search_doc d WHERE d.locators && $1 AND {filter}
@@ -71,9 +74,9 @@ const SCAN_ON: &str = "SET LOCAL hnsw.iterative_scan = relaxed_order";
 const VECTORS: &str = "SELECT c.doc_id, d.kind, d.ref_id, v.chunk_id
     FROM search_chunk_vec v JOIN search_chunk c ON c.id = v.chunk_id
     JOIN search_doc d ON d.id = c.doc_id
-    WHERE v.locators && $1 AND v.model = $11 AND {filter}
-      AND v.emb <=> $12::text::halfvec < 0.85
-    ORDER BY v.emb <=> $12::text::halfvec LIMIT $2";
+    WHERE v.locators && $1 AND v.model = $12 AND {filter}
+      AND v.emb <=> $13::text::halfvec < 0.85
+    ORDER BY v.emb <=> $13::text::halfvec LIMIT $2";
 
 #[derive(Default)]
 pub struct Found {
@@ -127,7 +130,7 @@ impl Search {
         query: &Query,
         late: &mut Late,
     ) -> Found {
-        let words = parsed.words();
+        let wording = &parsed.wording;
         let usual = match query.mode {
             Mode::Instant => INSTANT_BUDGET,
             Mode::Full => LANE_BUDGET,
@@ -138,7 +141,7 @@ impl Search {
             until: Instant::now() + query.patience.or_longer(usual),
         };
         if query.mode == Mode::Instant {
-            let titles = self.title_lane(&looking, &words).await;
+            let titles = self.title_lane(&looking, wording).await;
             late.join(titles.late);
             return Found {
                 is_late: titles.is_late,
@@ -147,9 +150,9 @@ impl Search {
             };
         }
         let (titles, texts, vectors) = tokio::join!(
-            self.title_lane(&looking, &words),
-            self.word_lane(&looking, &parsed.text),
-            self.vector_lane(&looking, &words),
+            self.title_lane(&looking, wording),
+            self.word_lane(&looking, &wording.text),
+            self.vector_lane(&looking, wording),
         );
         let is_semantic = vectors.is_some();
         let vectors = vectors.unwrap_or_default();
@@ -166,8 +169,8 @@ impl Search {
         }
     }
 
-    async fn title_lane(&self, looking: &Looking<'_>, words: &str) -> Picked {
-        let plain = plain(words);
+    async fn title_lane(&self, looking: &Looking<'_>, wording: &Wording) -> Picked {
+        let plain = plain(&wording.names);
         if plain.is_empty() {
             return self
                 .pick(looking, &lane("browse", BROWSE, Vec::new()))
@@ -175,7 +178,12 @@ impl Search {
         }
         let prefix = Some(matching(&plain)).filter(|prefix| !prefix.is_empty());
         let prefix = prefix.unwrap_or_else(|| NO_WORD.to_owned());
-        let asked = vec![plain.clone(), prefix, escape_like(&plain)];
+        let asked = vec![
+            plain.clone(),
+            prefix,
+            escape_like(&plain),
+            wording.phrases.clone(),
+        ];
         let strict = self.pick(looking, &lane("titles", TITLES, asked)).await;
         let is_enough =
             strict.found.len() >= FUZZY_BELOW || plain.chars().count() < FUZZY_MIN_CHARS;
@@ -184,7 +192,11 @@ impl Search {
         }
         let similar = Lane {
             setup: Some(LOOSEN),
-            ..lane("similar titles", FUZZY, vec![plain])
+            ..lane(
+                "similar titles",
+                FUZZY,
+                vec![plain, wording.phrases.clone()],
+            )
         };
         strict.with(self.pick(looking, &similar).await)
     }
@@ -200,8 +212,11 @@ impl Search {
         self.pick(looking, &words).await
     }
 
-    async fn vector_lane(&self, looking: &Looking<'_>, words: &str) -> Option<Picked> {
-        let asked = match within(looking.until, "meaning", self.meaning(words)).await {
+    async fn vector_lane(&self, looking: &Looking<'_>, wording: &Wording) -> Option<Picked> {
+        if !wording.phrases.is_empty() {
+            return None;
+        }
+        let asked = match within(looking.until, "meaning", self.meaning(&wording.names)).await {
             Some(asked) => asked?,
             None => return Some(Picked::late()),
         };

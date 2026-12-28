@@ -1,5 +1,6 @@
 use acloud_api::PluginRegistryView;
 use acloud_apps::{PluginRegistry, registries};
+use acloud_base::secret::unix_now;
 use acloud_people::By;
 use acloud_plugins::{RegistryIndex, RegistryPackageEntry, require_public_key};
 use serde_json::json;
@@ -9,6 +10,7 @@ use super::At;
 use super::sync::{SourceError, sync};
 
 const LONGEST_ID: usize = 48;
+const READ_AGAIN_SECONDS: i64 = 3_600;
 
 pub async fn sources(c: &mut PgConnection) -> acloud_base::Result<Vec<PluginRegistryView>> {
     let rows = registries::list(c).await?;
@@ -55,6 +57,35 @@ pub async fn sync_source(at: &At<'_>, by: &By<'_>, id: &str) -> Result<(), Sourc
     let found = source(at, id).await?;
     require_public_key(&found.public_key_ed25519).map_err(|_| SourceError::Key)?;
     sync(at, &found, by).await
+}
+
+pub async fn read_due_sources(
+    at: &At<'_>,
+    by: &By<'_>,
+) -> Result<Vec<(String, SourceError)>, SourceError> {
+    let all = registries::list(&mut *at.db.connection().await?).await?;
+    let mut failed = Vec::new();
+    for source in all.into_iter().filter(|row| is_due(row, unix_now())) {
+        if let Err(error) = read_again(at, &source, by).await {
+            failed.push((source.id, error));
+        }
+    }
+    Ok(failed)
+}
+
+async fn read_again(at: &At<'_>, source: &PluginRegistry, by: &By<'_>) -> Result<(), SourceError> {
+    sync(at, source, by).await?;
+    let mut tx = at.db.begin();
+    registries::still_current(&mut tx, source, by).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+fn is_due(row: &PluginRegistry, now: i64) -> bool {
+    let is_old = row
+        .synced_at
+        .is_none_or(|at| at <= now - READ_AGAIN_SECONDS);
+    row.enabled && !row.needs_key() && is_old
 }
 
 async fn source(at: &At<'_>, id: &str) -> Result<PluginRegistry, SourceError> {

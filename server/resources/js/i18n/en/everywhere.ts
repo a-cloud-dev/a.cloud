@@ -49,7 +49,7 @@ export const enEverywhere = {
   'account.nav.profile': 'Personal info',
   'account.nav.security': 'Security',
   'account.nav.appFiles': 'Files in apps',
-  'account.nav.apps': 'Connected apps',
+  'account.nav.apps': 'Devices',
   'account.nav.agents': 'Agents',
   'account.appearance.theme': 'Theme',
   'account.security.current': 'Current password',

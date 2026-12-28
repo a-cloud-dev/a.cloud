@@ -144,7 +144,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
   const installedApps = id === 'cabinet' || match[2] === '/vault' ? VAULTS : logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
-  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, development: isDeveloped ? `1.0.0-dev.${edition}` : null, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? (isDeveloped ? { url: '/watch/mock', key: 'development', watches: true } : null), installedApps, files, ...page } }
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, development: isDeveloped ? `1.0.0-dev.${edition}` : null, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: WATCHED[page.view] ?? (isDeveloped ? { url: '/watch/mock', key: 'development', watches: true } : null), installedApps, badges: url.searchParams.has('counted') ? { [id]: Number(url.searchParams.get('counted')) } : undefined, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

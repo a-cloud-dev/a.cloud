@@ -1,5 +1,6 @@
 pub mod apps;
 mod files;
+pub mod newest;
 mod people;
 mod words;
 mod zones;

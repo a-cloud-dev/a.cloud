@@ -17,6 +17,7 @@ use crate::{app_key, routes, services};
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
+const STORE_TICK_SECONDS: u64 = 300;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
 
@@ -83,6 +84,13 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .every(seconds(2), crate::console::outgoing_messages)
         .name("outgoing-messages")
         .when(serves(&["plugins"]));
+    let reads_app_store = config.section::<CloudConfig>().reads_app_store;
+    let serves_plugins = serves(&["plugins"]);
+    ticks
+        .every(seconds(STORE_TICK_SECONDS), crate::console::app_store)
+        .name("app-store")
+        .immediately()
+        .when(move |host| reads_app_store && serves_plugins(host));
     ticks
         .every(seconds(SEARCH_TICK_SECONDS), crate::console::search_work)
         .name("search-work")

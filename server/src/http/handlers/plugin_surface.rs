@@ -31,12 +31,12 @@ const PRIVATE: &str = "private, max-age=31536000, immutable";
 const BOOT: &str = include_str!("../../../resources/js/remote/surface/boot.js");
 const HOLD: &str = include_str!("../../../resources/js/remote/surface/hold.js");
 const SCROLL: &str = include_str!("../../../resources/js/remote/surface/scroll.js");
+const FIT: &str = include_str!("../../../resources/js/remote/surface/fit.js");
 const STORE: &str = include_str!("../../../resources/js/remote/surface/store.js");
 const DOCUMENT: &str = include_str!("../../../resources/js/remote/surface/document.html");
 const POLICY: &str = include_str!("../../../resources/js/remote/surface/policy.txt");
 
-static SCRIPT: LazyLock<String> =
-    LazyLock::new(|| format!("{SEAL}{{{HOLD}{SCROLL}{STORE}{BOOT}}}"));
+static SCRIPT: LazyLock<String> = LazyLock::new(|| format!("{SEAL}{{{HOLD}{SCROLL}{FIT}{STORE}{BOOT}}}"));
 static SCRIPT_HASH: LazyLock<String> =
     LazyLock::new(|| STANDARD.encode(Sha256::digest(SCRIPT.as_bytes())));
 
@@ -289,7 +289,7 @@ mod tests {
     fn a_long_press_is_known_to_the_script_that_starts_a_surface_and_to_nothing_after_it() {
         assert_eq!(
             SCRIPT.strip_prefix(SEAL),
-            Some(&*format!("{{{HOLD}{SCROLL}{STORE}{BOOT}}}"))
+            Some(&*format!("{{{HOLD}{SCROLL}{FIT}{STORE}{BOOT}}}"))
         );
         assert!(HOLD.contains("const onHold = "));
         assert!(BOOT.contains("      onHold,\n"));

@@ -1,4 +1,4 @@
-import { areaPath, barPath, linePath } from './paths'
+import { alone, areaPath, barPath, linePath } from './paths'
 import { stacked as stack, type Span } from './scale'
 import { markerPath } from './series'
 import type { ChartKind, DrawnSeries, Frame } from './types'
@@ -7,12 +7,17 @@ const BAR_WIDEST = 24
 const STACK_WIDEST = 32
 const BAR_GAP = 2
 
+function Alone({ values, color, frame }: { values: DrawnSeries['values']; color: string; frame: Frame }) {
+  return alone(values, frame).map((at) => <circle key={at} data-alone cx={frame.xs[at]} cy={frame.y(values[at] ?? 0)} r={3} fill={color} />)
+}
+
 type Props = { kind: ChartKind; stacked: boolean; step?: boolean; series: readonly DrawnSeries[]; frame: Frame }
 
 function Lines({ series, frame, step }: Pick<Props, 'series' | 'frame' | 'step'>) {
   return series.map(({ id, values, look }) => (
     <g key={id} data-series={id}>
       <path d={linePath(values, frame, step)} fill="none" stroke={look.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={look.dash} />
+      <Alone values={values} color={look.color} frame={frame} />
     </g>
   ))
 }
@@ -25,6 +30,7 @@ function Areas({ series, frame, stacked, step }: Pick<Props, 'series' | 'frame' 
       <g key={id} data-series={id}>
         <path d={areaPath(spans, frame, step)} fill={look.color} fillOpacity={stacked ? 0.3 : 0.12} />
         <path d={linePath(spans.map((span) => span[1]), frame, step)} fill="none" stroke={look.color} strokeWidth={2} strokeLinejoin="round" strokeDasharray={look.dash} />
+        <Alone values={spans.map((span) => span[1])} color={look.color} frame={frame} />
       </g>
     )
   })

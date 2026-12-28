@@ -1,9 +1,7 @@
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use qrcode::QrCode;
-use qrcode::render::svg;
 use rand::Rng;
 use totp_rs::{Builder, Secret, Totp};
+
+use super::qr;
 
 const SECRET_BYTES: usize = 20;
 const CODE_DIGITS: usize = 6;
@@ -45,16 +43,12 @@ pub fn enrollment(
     let url = totp(secret_base32, issuer, account)?
         .to_url()
         .map_err(|_| TotpFailure::Setup)?;
-    let code = QrCode::new(url.as_bytes()).map_err(|_| TotpFailure::Setup)?;
-    let image = code
-        .render::<svg::Color<'_>>()
-        .min_dimensions(220, 220)
-        .build();
+    let qr_data_uri = qr::data_uri(&url).ok_or(TotpFailure::Setup)?;
 
     Ok(Enrollment {
         secret: secret_base32.to_owned(),
         otpauth_url: url,
-        qr_data_uri: format!("data:image/svg+xml;base64,{}", STANDARD.encode(image)),
+        qr_data_uri,
     })
 }
 

@@ -18,6 +18,7 @@ mod rights_bench;
 mod rollback;
 mod rooms_load;
 mod shared_load;
+mod standing_state;
 mod storage;
 mod switched_off;
 mod who_did;

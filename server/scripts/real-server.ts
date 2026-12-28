@@ -44,7 +44,7 @@ function prepareDirectory(): string {
 }
 
 function environment(work: string, databaseUrl: string, port: number): NodeJS.ProcessEnv {
-  return { ...process.env, DATABASE_URL: databaseUrl, DATA_DIR: join(work, 'data'), APP_URL: `http://localhost:${port}`, SERVER_HOST: '127.0.0.1', SERVER_PORT: String(port) }
+  return { ...process.env, DATABASE_URL: databaseUrl, DATA_DIR: join(work, 'data'), APP_URL: `http://localhost:${port}`, SERVER_HOST: '127.0.0.1', SERVER_PORT: String(port), READ_APP_STORE: 'false' }
 }
 
 async function untilReady(url: string, child: ChildProcess, log: string): Promise<void> {

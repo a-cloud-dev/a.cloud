@@ -1,24 +1,22 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::TcpStream;
 use tokio::sync::{OnceCell, mpsc};
 
 use crate::error::{Error, Result};
 use crate::secret::random_token;
 use hub::Hub;
+use nats::Nats;
 
 mod hub;
+mod nats;
 
 pub const CHANNEL_PLUGINS_CHANGED: &str = "acloud_plugins_changed";
 pub const CHANNEL_SUITE_EVENTS: &str = "acloud_suite_events";
 
 const CHANNEL_CAPACITY: usize = 256;
 const MAX_PAYLOAD_BYTES: usize = 7_500;
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,10 +26,10 @@ pub struct EventEnvelope {
     pub origin: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 enum Backend {
     PgListenNotify { queries: PgPool, hub: OnceCell<Hub> },
-    Nats { address: String },
+    Nats(Box<Nats>),
 }
 
 #[derive(Clone, Debug)]
@@ -55,31 +53,16 @@ impl EventBus {
         let Some(raw) = url.map(str::trim).filter(|value| !value.is_empty()) else {
             return Ok(notices.clone());
         };
-        if let Some(rest) = raw.strip_prefix("nats://") {
-            let host_port = rest.split('/').next().unwrap_or_default().trim();
-            if host_port.is_empty() {
-                return Err(Error::invalid("event_bus", "NATS address is empty"));
-            }
-            let address = if host_port.contains(':') {
-                host_port.to_owned()
-            } else {
-                format!("{host_port}:4222")
-            };
-            return Ok(Self {
-                origin: random_token(8),
-                backend: Arc::new(Backend::Nats { address }),
-            });
-        }
-        Err(Error::invalid(
-            "event_bus",
-            "EVENT_BUS_URL must start with nats:// or be empty for PostgreSQL LISTEN/NOTIFY",
-        ))
+        Ok(Self {
+            origin: random_token(8),
+            backend: Arc::new(Backend::Nats(Box::new(Nats::at(raw)?))),
+        })
     }
 
     pub fn backend_name(&self) -> &'static str {
         match self.backend.as_ref() {
             Backend::PgListenNotify { .. } => "pg_listen_notify",
-            Backend::Nats { .. } => "nats",
+            Backend::Nats(_) => "nats",
         }
     }
 
@@ -108,7 +91,7 @@ impl EventBus {
                     .await?;
                 Ok(())
             }
-            Backend::Nats { address } => nats_publish(address, channel, encoded.as_bytes()).await,
+            Backend::Nats(nats) => nats.publish(channel, encoded).await,
         }
     }
 
@@ -121,15 +104,8 @@ impl EventBus {
                 hub.subscribe(channel, tx).await?;
                 Ok(rx)
             }
-            Backend::Nats { address } => {
-                let address = address.clone();
-                let subject = channel.to_owned();
-                let mut stream = connect_nats(&address).await?;
-                let sub = format!("SUB {subject} 1\r\n");
-                stream.write_all(sub.as_bytes()).await?;
-                tokio::spawn(async move {
-                    let _ = nats_read_loop(stream, &subject, tx).await;
-                });
+            Backend::Nats(nats) => {
+                nats.subscribe(channel, tx).await?;
                 Ok(rx)
             }
         }
@@ -156,63 +132,18 @@ fn decode_envelope(channel: &str, raw: &str) -> EventEnvelope {
     })
 }
 
-async fn connect_nats(address: &str) -> Result<TcpStream> {
-    let mut stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(address))
-        .await
-        .map_err(|_| Error::invalid("event_bus", "NATS connection timed out"))??;
-    let connect = b"CONNECT {\"verbose\":false,\"pedantic\":false,\"lang\":\"rust\"}\r\n";
-    stream.write_all(connect).await?;
-    Ok(stream)
-}
-
-async fn nats_publish(address: &str, subject: &str, payload: &[u8]) -> Result<()> {
-    let mut stream = connect_nats(address).await?;
-    let header = format!("PUB {subject} {}\r\n", payload.len());
-    stream.write_all(header.as_bytes()).await?;
-    stream.write_all(payload).await?;
-    stream.write_all(b"\r\nPING\r\n").await?;
-    stream.flush().await?;
-    Ok(())
-}
-
-async fn nats_read_loop(
-    stream: TcpStream,
-    channel: &str,
-    tx: mpsc::Sender<EventEnvelope>,
-) -> std::io::Result<()> {
-    let (read_half, mut write_half) = stream.into_split();
-    let mut reader = BufReader::new(read_half);
-    let mut line = String::new();
-    loop {
-        line.clear();
-        if reader.read_line(&mut line).await? == 0 {
-            break;
-        }
-        let trimmed = line.trim_end_matches(['\r', '\n']);
-        if trimmed == "PING" {
-            write_half.write_all(b"PONG\r\n").await?;
-            continue;
-        }
-        if let Some(rest) = trimmed.strip_prefix("MSG ")
-            && let Some(bytes_len) = rest
-                .split_whitespace()
-                .last()
-                .and_then(|value| value.parse::<usize>().ok())
-            && bytes_len <= MAX_PAYLOAD_BYTES
-        {
-            let mut body = vec![0_u8; bytes_len + 2];
-            reader.read_exact(&mut body).await?;
-            let raw = String::from_utf8_lossy(&body[..bytes_len]);
-            if tx.send(decode_envelope(channel, &raw)).await.is_err() {
-                break;
-            }
-        }
+fn resync(channel: &str) -> EventEnvelope {
+    EventEnvelope {
+        channel: channel.to_owned(),
+        payload: String::new(),
+        origin: String::new(),
     }
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use sqlx::postgres::PgPoolOptions;
 
     use super::*;

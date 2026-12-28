@@ -113,3 +113,59 @@ async fn filter_only_queries_browse_by_recency(db: PgPool) {
     assert!(titles(&find(&w, anna, "typ:datei heute").await).contains(&"Heutige Notiz".to_owned()));
     assert!(hits(&find(&w, anna, "typ:datei gestern").await).is_empty());
 }
+
+async fn named(w: &World, owner: i64, names: &[&str]) {
+    let root = root_id(w, owner).await;
+    for name in names {
+        dir(w, owner, root, name).await;
+    }
+    index(w).await;
+}
+
+async fn found(w: &World, user: i64, query: &str) -> Vec<String> {
+    let mut whole = titles(&find(w, user, query).await);
+    let mut quick = titles(&instant(w, user, query).await);
+    whole.sort();
+    quick.retain(|name| !whole.contains(name));
+    assert!(quick.is_empty(), "{query}: {quick:?}");
+    whole
+}
+
+#[sqlx::test]
+async fn a_word_with_a_minus_keeps_names_and_contents_out(db: PgPool) {
+    let w = world(db);
+    let alice = user(&w, "alice").await;
+    page(&w, alice, "Otter diary", "the launch is on friday").await;
+    page(&w, alice, "Otter food", "fish and mussels").await;
+    let names = ["Otter 4 launch", "Otter_launch.pdf", "Otter pond"];
+    named(&w, alice, &names).await;
+
+    assert_eq!(found(&w, alice, "otter").await.len(), 5);
+    let without = ["Otter food", "Otter pond"];
+    assert_eq!(found(&w, alice, "otter -launch").await, without);
+    let phrase = [
+        "Otter diary",
+        "Otter food",
+        "Otter pond",
+        "Otter_launch.pdf",
+    ];
+    assert_eq!(found(&w, alice, "otter -\"4 launch\"").await, phrase);
+}
+
+#[sqlx::test]
+async fn words_in_quotes_stand_together_in_a_name(db: PgPool) {
+    let w = world(db);
+    let alice = user(&w, "alice").await;
+    let names = [
+        "Lindenbrook Bikes",
+        "Bikes Cargo",
+        "Cargo bikes.pdf",
+        "New cargo-bikes 2027",
+    ];
+    named(&w, alice, &names).await;
+
+    let together = ["Cargo bikes.pdf", "New cargo-bikes 2027"];
+    assert_eq!(found(&w, alice, "\"cargo bikes\"").await, together);
+    let loose = found(&w, alice, "cargo bikes").await;
+    assert!(loose.contains(&"Bikes Cargo".to_owned()), "{loose:?}");
+}

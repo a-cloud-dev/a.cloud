@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{% block title %}{% endblock %}</title>
+<meta name="description" content="{% block description %}{% endblock %}">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="{{ address }}{{ base }}{{ page_path }}">
+<link rel="icon" href="{{ base }}assets/logo.svg">
+<link rel="preload" href="{{ base }}assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ base }}assets/base.css">
+{% block styles %}{% endblock %}
+<script src="{{ base }}assets/theme.js"></script>
+<script src="{{ base }}assets/site.js" type="module"></script>
+</head>
+<body data-base="{{ base }}" data-copy="{{ t.copy }}" data-copied="{{ t.copied }}" data-copy-failed="{{ t.copy_failed }}">
+<a class="skip" href="#content">{{ t.skip }}</a>
+<header class="bar">
+<div class="wrap">
+<a class="brand" href="{{ base }}">{% include "mark.svg" %}{{ t.name }}</a>
+<nav id="ways" popover aria-label="{{ t.menu }}">
+{% set here = page_path %}
+<a href="{{ base }}docs/"{% if here is startingwith("docs/") and here is not startingwith("docs/build/") %} aria-current="true"{% endif %}>{{ t.docs }}</a>
+<a href="{{ base }}apps/"{% if here is startingwith("apps/") %} aria-current="true"{% endif %}>{{ t.apps }}</a>
+<a href="{{ base }}docs/build/first-app/"{% if here is startingwith("docs/build/") %} aria-current="true"{% endif %}>{{ t.build }}</a>
+<a href="https://github.com/a-cloud-dev/a.cloud">{{ t.source }}</a>
+</nav>
+<button class="find" type="button" data-search aria-label="{{ t.search }}">{{ signs.search }}<span>{{ t.search }}</span><kbd>/</kbd></button>
+<button class="round" type="button" data-theme-switch aria-label="{{ t.theme }}">{{ signs.sun }}{{ signs.moon }}</button>
+<button class="round more" type="button" popovertarget="ways" aria-label="{{ t.menu }}">{{ signs.menu }}</button>
+</div>
+</header>
+{% block body %}{% endblock %}
+<footer class="foot">
+<div class="wrap">
+<p>a.cloud is open source under AGPL-3.0. Names and data in the pictures are made up.</p>
+<ul>
+{% for part in parts %}
+<li><a href="{{ part.url }}">{{ part.title }}</a></li>
+{% endfor %}
+<li><a href="{{ base }}apps/">{{ t.apps }}</a></li>
+<li><a href="https://github.com/a-cloud-dev/a.cloud/releases">Version {{ version }}</a></li>
+<li><a href="https://github.com/a-cloud-dev/sdk">SDK</a></li>
+</ul>
+</div>
+</footer>
+<dialog class="search" aria-label="{{ t.search_hint }}" data-none="{{ t.search_none }}" data-failed="{{ t.search_failed }}" data-parts='{ {%- for part in parts %}"{{ part.id }}": "{{ part.title }}", {% endfor %}"apps": "{{ t.apps }}"}'>
+<form method="dialog">{{ signs.search }}<input type="search" placeholder="{{ t.search_hint }}" aria-label="{{ t.search_hint }}" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="hits"><button aria-label="{{ t.close }}">{{ signs.x }}</button></form>
+<ul id="hits" role="listbox" aria-label="{{ t.search }}"></ul>
+<p role="status"></p>
+</dialog>
+</body>
+</html>

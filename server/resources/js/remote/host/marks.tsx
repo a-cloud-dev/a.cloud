@@ -7,7 +7,8 @@ import { OutsideLink } from '@/ui/OutsideLink'
 import { isDrawn } from '@/ui/drawnIcons'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Icon } from '@/ui/Icon'
-import { SignalIcon, Tag } from '@/ui/kit/Dot'
+import { cn } from '@/ui/cn'
+import { Dot, SignalIcon, Tag } from '@/ui/kit/Dot'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { Tooltip } from '@/ui/kit/Tooltip'
 import { ProgressBar } from '@/ui/ProgressBar'
@@ -138,6 +139,27 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
   }
 }
 
+function signOf(mark: Drawn): Mark | undefined {
+  if (!('kind' in mark && 'signOnNarrow' in mark && mark.signOnNarrow)) return undefined
+  if (mark.kind === 'avatar') return { ...mark, showName: false }
+  return mark
+}
+
+function Sign({ session, mark, links }: { session: Session; mark: Mark; links: boolean }) {
+  if (mark.kind === 'avatar') return <Tooltip label={mark.name ?? mark.label}><AvatarMark session={session} {...mark} /></Tooltip>
+  if (mark.kind !== 'tag' && mark.kind !== 'chip') return null
+  const { label, signal, to } = mark
+  const icon = mark.kind === 'tag' ? mark.icon : undefined
+  const dot = (
+    <Tooltip label={label}>
+      <span role="img" aria-label={label} className="inline-flex size-4 items-center justify-center">
+        <Dot signal={signal ?? 'gray'} />
+      </span>
+    </Tooltip>
+  )
+  return linked(session, to, icon ? <IconMark icon={icon} label={label} signal={signal} /> : dot, links)
+}
+
 type MarksProps = { session: Session; marks: readonly Drawn[]; own?: (mark: ChosenMark) => ReactNode; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean; touch?: boolean }
 
 export function Marks({ session, marks, own, links, truncate, cell, wrap, beside, touch }: MarksProps) {
@@ -147,6 +169,16 @@ export function Marks({ session, marks, own, links, truncate, cell, wrap, beside
       {marks.map((mark, index) => {
         if ('kind' in mark && isCover(mark)) return <Cover key={index} session={session} mark={mark} title={beside ?? ''} />
         const shown = !('kind' in mark) ? <Fragment key={mark.key}>{own?.(mark)}</Fragment> : mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} touch={touch} />
+        const sign = signOf(mark)
+        if (sign !== undefined)
+          return (
+            <span key={index} data-slot="sign-on-narrow" className={cn('inline-flex shrink-0', 'hideOnNarrow' in mark && mark.hideOnNarrow && '@max-lg/row:hidden')}>
+              <span className="inline-flex @max-3xl/row:hidden">{shown}</span>
+              <span className="hidden @max-3xl/row:inline-flex">
+                <Sign session={session} mark={sign} links={links} />
+              </span>
+            </span>
+          )
         return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
           <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
             {shown}

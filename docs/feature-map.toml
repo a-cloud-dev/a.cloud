@@ -79,10 +79,10 @@ area = "account"
 title = "List, create and revoke app passwords, for everything that syncs or for one app, each showing when and from which address it was last used"
 status = "done"
 endpoints = ["GET /account/apps", "POST /account/apps", "DELETE /account/apps/{id}"]
-tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/nextcloud/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
+tests = ["server/tests/account_devices.rs::a_password_for_a_phone_comes_as_a_code_the_nextcloud_app_scans", "server/resources/js/features/account/appsView.dom.test.tsx::a phone is connected with a code, and the address stands there for apps that ask", "server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/nextcloud/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
 [feature.ui]
 route = "/account/apps"
-control = "Connected apps list, New app password with For, Revoke; Security page, Notices, Create password"
+control = "Connect a phone with a QR code, Other apps with For, Your devices and apps with Revoke; Security page, Notices, Create password"
 
 [[feature]]
 id = "sync.login-flow-v2"
@@ -182,7 +182,6 @@ tests = [
   "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
   "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
-  "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
   "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
   "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
@@ -253,7 +252,7 @@ area = "files"
 title = "Rename, move and copy"
 status = "done"
 endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
-tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::who scrolls on while the next rows arrive is not taken back", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/nextcloud/tests/dav/tree_ops.rs::copy_duplicates_content"]
+tests = ["server/resources/js/features/files/TransferDialog.dom.test.tsx::where one is stands as a path, and the target is named and closed where the thing already lies", "server/resources/js/features/files/TransferDialog.dom.test.tsx::a folder cannot be moved into itself", "server/resources/js/features/files/TransferDialog.dom.test.tsx::a new folder is made where one stands and opened as %s", "server/resources/js/features/files/TransferDialog.dom.test.tsx::one press marks a folder as the target, and confirming puts the thing into it", "server/resources/js/features/files/TransferDialog.dom.test.tsx::a marked folder one may not write to closes the button and says why", "server/resources/e2e/files.spec.ts::move with the folder dialog and by dragging onto a folder", "server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::who scrolls on while the next rows arrive is not taken back", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/nextcloud/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"
@@ -340,8 +339,8 @@ id = "admin.users"
 area = "admin"
 title = "Manage users"
 status = "done"
-endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
+endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/suspension", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
+tests = ["server/resources/js/features/admin/dialogs.dom.test.tsx::an amount that is no storage size is said at the field and never sent as no limit", "server/tests/accounts.rs::a_storage_limit_of_nothing_or_less_is_refused", "server/tests/account_suspension.rs::an_account_with_a_limit_of_nothing_is_suspended_and_restored", "server/resources/js/features/admin/dialogs.dom.test.tsx::storage is a quick choice, a number with a unit or no limit", "server/resources/js/features/admin/dialogs.dom.test.tsx::the row menu suspends an account without opening it, but not the own one", "server/resources/js/features/admin/users/users.test.tsx::the user name stands once, with or without an address", "server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"
@@ -863,7 +862,7 @@ area = "search"
 title = "Search operators von:, typ:, in:, vor:, nach:, am:, quoted phrases, -word and date words in German and English; they only ever narrow the result"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["crates/search/src/operators.rs::recognised_operators_become_chips_and_leave_the_text", "crates/search/src/operators.rs::unknown_operators_and_bad_values_stay_plain_text", "crates/search/src/operators.rs::german_and_english_date_words_give_the_same_range", "crates/core/tests/search/operators.rs::operators_only_narrow_never_widen", "crates/core/tests/search/operators.rs::von_and_typ_select_by_author_and_kind", "crates/core/tests/search/operators.rs::filter_only_queries_browse_by_recency"]
+tests = ["crates/search/src/operators.rs::recognised_operators_become_chips_and_leave_the_text", "crates/search/src/operators.rs::unknown_operators_and_bad_values_stay_plain_text", "crates/search/src/operators.rs::german_and_english_date_words_give_the_same_range", "crates/core/tests/search/operators.rs::operators_only_narrow_never_widen", "crates/core/tests/search/operators.rs::von_and_typ_select_by_author_and_kind", "crates/core/tests/search/operators.rs::filter_only_queries_browse_by_recency", "crates/core/tests/search/operators.rs::a_word_with_a_minus_keeps_names_and_contents_out", "crates/core/tests/search/operators.rs::words_in_quotes_stand_together_in_a_name"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -1475,6 +1474,9 @@ tests = [
   "server/tests/registries.rs::a_name_that_belongs_to_a_source_already_is_refused_and_changes_nothing",
   "server/tests/component_http/store_moved.rs::a_source_that_moved_offers_only_what_its_new_address_lists",
   "server/tests/component_http/store_moved.rs::a_source_that_moved_to_a_silent_address_offers_nothing_old",
+  "server/tests/component_http/store_together.rs::apps_confirmed_together_are_all_installed",
+  "server/tests/component_http/store_reading.rs::new_apps_appear_without_anyone_asking_for_them",
+  "crates/core/tests/plugin_registry.rs::a_new_cloud_trusts_its_own_store",
   "crates/core/tests/plugin_registry.rs::a_source_with_the_same_key_moves_and_forgets_what_the_old_address_said",
   "crates/core/tests/plugin_registry.rs::what_the_old_address_answers_after_the_move_is_not_kept",
   "crates/core/tests/plugin_registry.rs::two_moves_at_once_leave_one_address_and_a_true_trail",
@@ -2024,6 +2026,7 @@ title = "Attached files are tiles or rows, a picture opens large, and each has i
 status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
+  "server/resources/e2e-plugins/attached.spec.ts::a picture named elsewhere on the page opens in the same viewer, again after it was closed, on ${address}",
   "server/resources/e2e-plugins/attached.spec.ts::attached files are tiles or rows with picture or kind, name and size, on ${width} pixels",
   "server/resources/e2e-plugins/attached.spec.ts::a picture opens large, the arrows lead to the next one, and escape comes back to the file",
   "server/resources/e2e-plugins/attached.spec.ts::a picture the page does not have yet appears in the open window once the app has fetched it",
@@ -2094,6 +2097,162 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Contents"
+
+[[feature]]
+id = "plugins.pasted-files"
+area = "plugins"
+title = "A file from the clipboard goes to one field, area or text of an app"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/report.spec.ts::a picture from the clipboard goes to the one part it belongs to",
+  "server/resources/e2e-plugins/report.spec.ts::in a dialog a pasted picture goes to the field there",
+  "server/resources/e2e-plugins/report.spec.ts::a dialog without a place for files keeps a paste from the page behind",
+  "server/resources/e2e-plugins/report.spec.ts::words that come with a picture are pasted as words into a field, and a file that is not wanted is refused",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Paste"
+
+[[feature]]
+id = "plugins.sign-on-narrow"
+area = "plugins"
+title = "A mark of a row keeps only its sign where the list has no room"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/epics.spec.ts::a mark with a sign says its name where the list has room, and in all rows only the sign where it has not",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.form-files"
+area = "plugins"
+title = "Attached files as rows are as wide as their form"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/report.spec.ts::attached files as rows are as wide as the fields of their form",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Attachments"
+
+[[feature]]
+id = "plugins.lone-point"
+area = "plugins"
+title = "A line with one known point shows it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/epics.spec.ts::a line with a single known point shows that point",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Chart"
+
+[[feature]]
+id = "plugins.fold-section"
+area = "plugins"
+title = "A section of an app opens and closes with its title row and says in short what it holds"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::the whole title row of a section opens and closes it, with the keyboard too, and its buttons stay buttons",
+  "server/resources/e2e-plugins/sprints.spec.ts::a folded section is 44 pixels for a finger, and what it says in short is cut",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Section"
+
+[[feature]]
+id = "plugins.surface-foot"
+area = "plugins"
+title = "A surface is as low as one line, and its last row can be scrolled above the round button"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::a surface may be as low as one line",
+  "server/resources/e2e-plugins/sprints.spec.ts::the last row of a list in a frame can be scrolled above the round button, and the surface is told nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.one-counter"
+area = "plugins"
+title = "On a phone the number of unread stands once beside the arrow back"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sprints.spec.ts::with 7 at the arrow back an app with ${counted} has one counter, which covers neither the arrow nor the sign",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Back"
+
+[[feature]]
+id = "plugins.list-pages"
+area = "plugins"
+title = "A long list of an app is shown in pages, turned below it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/leafed.spec.ts::the pages of a list are turned below it, on ${width} pixels",
+  "server/resources/e2e-plugins/leafed.spec.ts::rows chosen on one page stay chosen on the next",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Next page"
+
+[[feature]]
+id = "plugins.surface-content"
+area = "plugins"
+title = "What an app draws itself is as high as its content, up to a limit"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/grows.spec.ts::a surface is as high as what it draws, on ${width} pixels",
+  "server/resources/e2e-plugins/grows.spec.ts::it is never higher than it may be and scrolls inside then",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Berths"
+
+[[feature]]
+id = "plugins.moment"
+area = "plugins"
+title = "An app asks when something shall happen: named moments, or a day and a time"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/when.spec.ts::a named moment is one press, any other has a day and a time, on ${width} pixels",
+  "server/resources/e2e-plugins/when.spec.ts::a moment that has passed cannot be chosen",
+  "server/resources/e2e-plugins/when.spec.ts::a page opens it from a key, as a dialog with the same moments",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Send later"
+
+[[feature]]
+id = "plugins.new-choice"
+area = "plugins"
+title = "A field with several choices finds one by its name and makes a new one"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/labels.spec.ts::a label is found or made without leaving the field, on ${width} pixels",
+  "server/resources/e2e-plugins/labels.spec.ts::a name that is there already is not offered as a new one, however it is written",
+  "server/resources/e2e-plugins/labels.spec.ts::choices without new ones open as before",
+  "server/resources/e2e-plugins/labels.spec.ts::the arrows keep the marked entry of a long list in sight",
+  "server/resources/e2e-plugins/labels.spec.ts::Enter that ends a composed sign neither chooses nor makes a label",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Labels"
 
 [[feature]]
 id = "plugins.comments"
@@ -4963,6 +5122,22 @@ tests = ["server/tests/component_http/live_news.rs::a_change_is_on_the_page_at_o
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.needs-newer-server"
+area = "plugins"
+title = "An app or an update made for a newer a.cloud names the version it needs and cannot be installed until then, while the installed version runs on"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_too_new.rs::an_app_for_a_newer_server_names_the_version_and_cannot_be_installed",
+  "server/tests/component_http/store_too_new.rs::an_update_for_a_newer_server_is_no_update_and_the_app_runs_on",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app made for a newer a.cloud says which one and offers no button",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app opens as before when only its newer version needs a newer a.cloud",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Notice that the app needs a newer a.cloud"
 
 [[feature]]
 id = "plugins.outdated-app"

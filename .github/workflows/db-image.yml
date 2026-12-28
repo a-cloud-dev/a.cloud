@@ -1,15 +1,6 @@
 name: db-image
 
 on:
-  push:
-    tags: ["v*"]
-    branches: [main]
-    paths:
-      - deploy/Dockerfile.db
-      - deploy/Dockerfile.db.dockerignore
-      - deploy/db-tune.sh
-      - THIRD-PARTY-LICENCES.txt
-      - .github/workflows/db-image.yml
   pull_request:
     paths:
       - deploy/Dockerfile.db
@@ -28,13 +19,16 @@ on:
       tag:
         required: true
         type: string
+      commit:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}-db
-  RELEASE: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  RELEASE: ${{ inputs.tag }}
 
 concurrency:
   group: db-image-${{ inputs.tag || github.ref_name }}
@@ -57,7 +51,7 @@ jobs:
           fi
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
-          ref: ${{ env.RELEASE != '' && format('refs/tags/{0}', env.RELEASE) || github.ref }}
+          ref: ${{ inputs.commit || (inputs.tag && format('refs/tags/{0}', inputs.tag)) || github.ref }}
           persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Setup Blacksmith Builder
@@ -93,7 +87,7 @@ jobs:
             type=semver,pattern={{version}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
             type=raw,value=17-pgvector0.8.4
-            type=raw,value=latest,enable=${{ env.RELEASE != '' && !contains(env.RELEASE, '-') }}
+            type=raw,value=latest,enable=${{ inputs.commit != '' && !contains(env.RELEASE, '-') }}
       - uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2
         with:
           context: .

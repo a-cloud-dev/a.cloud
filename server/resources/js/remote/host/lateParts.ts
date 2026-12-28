@@ -14,7 +14,7 @@ const tables = lateFile(() => import('./tables.tsx'))
 const FILES = [
   { file: comments, names: named('Comment') },
   { file: open, names: named('FileBar', 'Surface') },
-  { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MultiSelectField', 'TimeField') },
+  { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MomentPicker', 'MultiSelectField', 'TimeField') },
   { file: rare, names: named('Banner', 'Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'KeyHelp', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
   { file: tables, names: named('Table') },
 ]

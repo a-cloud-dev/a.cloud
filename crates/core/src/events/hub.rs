@@ -4,7 +4,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use super::{CHANNEL_CAPACITY, EventEnvelope, decode_envelope};
+use super::{CHANNEL_CAPACITY, EventEnvelope, decode_envelope, resync};
 use crate::error::Result;
 use acloud_base::listener::NodeListener;
 
@@ -55,14 +55,6 @@ impl Hub {
 
 fn closed() -> crate::error::Error {
     sqlx::Error::PoolClosed.into()
-}
-
-fn resync(channel: &str) -> EventEnvelope {
-    EventEnvelope {
-        channel: channel.to_owned(),
-        payload: String::new(),
-        origin: String::new(),
-    }
 }
 
 async fn forward(

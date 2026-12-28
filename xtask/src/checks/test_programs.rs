@@ -68,13 +68,13 @@ mod tests {
         let dir = fixture(&[
             (
                 "server/Cargo.toml",
-                "[[test]]\nname = \"suite\"\n\n[[test]]\nname = \"stall\"\n",
+                "[[test]]\nname = \"suite\"\n\n[[test]]\nname = \"transfer_cap\"\n",
             ),
             (
                 "server/tests/suite.rs",
                 "mod files;\n#[path = \"mail/main.rs\"]\nmod mail;\n",
             ),
-            ("server/tests/stall.rs", ""),
+            ("server/tests/transfer_cap.rs", ""),
             ("server/tests/files.rs", ""),
             ("server/tests/mail/main.rs", "mod rules;\n"),
             ("server/tests/mail/rules.rs", ""),

@@ -26,10 +26,10 @@ def for_path(path):
         return GROUPS
     if parts[0] == "site" and len(parts) > 1:
         return {"pages"}
-    if path in DOCS or (
-        len(parts) > 1 and parts[0] == "docs" and path.endswith(".md")
-    ):
+    if path in DOCS:
         return set()
+    if len(parts) > 1 and parts[0] == "docs" and path.endswith((".md", ".webp")):
+        return {"pages"}
     if len(parts) > 2 and parts[0] == "crates" and parts[1] in APP_CRATES and parts[2] in {"src", "tests"}:
         return {"app"}
     if len(parts) > 2 and parts[0] == "server" and parts[1] in {"src", "resources", "tests", "public"}:

@@ -117,7 +117,7 @@ name = "idle"
 name = "partial_visits"
 
 [[test]]
-name = "stall"
+name = "transfer_cap"
 
 [[test]]
 name = "suite"

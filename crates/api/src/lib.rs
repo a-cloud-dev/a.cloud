@@ -40,7 +40,7 @@ pub use account::{
 };
 pub use admin::{
     AdminUser, CreateGroupRequest, CreateUserRequest, GroupView, ResetPasswordRequest,
-    SetMembersRequest, SystemStats, UpdateUserRequest,
+    SetMembersRequest, SuspensionRequest, SystemStats, UpdateUserRequest,
 };
 pub use admin_users::{
     AdminSessionView, CreateInvitationRequest, CreatedInvitation, GroupRuleRef, GroupUsageView,

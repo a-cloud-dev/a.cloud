@@ -9,28 +9,37 @@ publish.workspace = true
 [dependencies]
 acloud-base.workspace = true
 acloud-files.workspace = true
+anyhow = { version = "1", optional = true }
+aws-runtime = "1"
+aws-sdk-s3 = { version = "1", default-features = false, features = ["http-1x", "rt-tokio"] }
+aws-smithy-http-client = { version = "1.5", default-features = false, features = ["rustls-aws-lc"] }
 axum = { workspace = true, optional = true }
 blake3 = { workspace = true, optional = true }
+bytes.workspace = true
 futures-util.workspace = true
-hex = "0.4"
-hmac = "0.12"
-jiff = { version = "1.1", default-features = false, features = ["std"] }
+hex = { version = "0.4", optional = true }
+hmac = { version = "0.12", optional = true }
+http-body = "1"
+http-body-util.workspace = true
 percent-encoding.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+quick-xml = { workspace = true, features = ["serialize"], optional = true }
+serde = { workspace = true, optional = true }
 sha2 = "0.10"
 tokio.workspace = true
-tokio-util.workspace = true
 tracing.workspace = true
 url = "2"
 
 [features]
-testing = ["dep:axum", "dep:blake3"]
+testing = ["dep:anyhow", "dep:axum", "dep:blake3", "dep:hex", "dep:hmac", "dep:quick-xml", "dep:serde"]
 
 [dev-dependencies]
 acloud-s3 = { path = ".", features = ["testing"] }
 anyhow = "1"
 bytes.workspace = true
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
 tempfile.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 
 [lints]
 workspace = true

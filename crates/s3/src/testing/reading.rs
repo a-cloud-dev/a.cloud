@@ -5,7 +5,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
 
-use super::{Bucket, Flaw, REST, SIGN_IN};
+use super::{Bucket, Flaw, REST, SIGN_IN, missing};
 
 const PIECE: usize = 64 * 1024;
 const BEFORE_THE_BREAK: usize = 8;
@@ -44,7 +44,7 @@ impl Bucket {
     fn read(&self, key: &str, range: Option<&HeaderValue>) -> Response {
         let held = self.held();
         let Some(object) = held.objects.get(key) else {
-            return StatusCode::NOT_FOUND.into_response();
+            return missing("NoSuchKey");
         };
         let asked = range
             .and_then(|value| value.to_str().ok()?.strip_prefix("bytes=")?.split_once('-'))
@@ -54,7 +54,12 @@ impl Bucket {
         };
         match object.get(first..object.len().min(last + 1)) {
             Some([]) => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
-            Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
+            Some(part) => {
+                let last = first + part.len() - 1;
+                let range = format!("bytes {first}-{last}/{}", object.len());
+                let range = [("content-range", range)];
+                (StatusCode::PARTIAL_CONTENT, range, part.to_vec()).into_response()
+            }
             None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
         }
     }
@@ -102,6 +107,8 @@ impl Bucket {
                 });
             Body::from_stream(pieces)
         });
-        (pieces.status(), length, pieces.into_body()).into_response()
+        let range = pieces.headers().get("content-range").cloned();
+        let range = range.map(|range| [("content-range", range)]);
+        (pieces.status(), length, range, pieces.into_body()).into_response()
     }
 }

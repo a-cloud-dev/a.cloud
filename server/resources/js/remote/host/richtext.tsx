@@ -77,6 +77,7 @@ function LiveText({ session, node }: Props) {
   const mention = async (query: string) => setPeople((await search('mention', query)).map((hit) => ({ id: hit.id, name: hit.label })))
   const shared = {
     ...room,
+    label: props.label,
     autoFocus: props.autoFocus,
     images: [...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored],
     mentions: events.includes('search') ? people : undefined,

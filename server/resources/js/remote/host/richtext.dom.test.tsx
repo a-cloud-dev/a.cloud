@@ -35,6 +35,16 @@ describe('formatted text of a plugin page', () => {
     expect(view.container.querySelector('[contenteditable="true"]')).toBeNull()
   })
 
+  test.each([
+    ['written', { label: 'Notes', value: paragraph('live') }, ['change']],
+    ['read', { label: 'Minutes', value: paragraph('live'), readOnly: true }, []],
+  ])('is called by its label for a screen reader, %s', async (_, props, events) => {
+    const view = await draw([[2, 'RichText', props, events, []]])
+    await shown(view.container)
+
+    await vi.waitFor(() => expect(view.container.querySelector('.ProseMirror')?.getAttribute('aria-label')).toBe(props.label))
+  })
+
   test('a document the editor does not know is not shown', async () => {
     const view = await draw([[2, 'RichText', { label: 'Description', value: { type: 'doc', content: [{ type: 'script' }] } }, ['save'], []]])
     await shown(view.container)

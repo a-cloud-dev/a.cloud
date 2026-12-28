@@ -310,3 +310,15 @@ async fn two_moves_at_once_leave_one_address_and_a_true_trail(db: PgPool) -> Tes
     assert_eq!(steps[1]["to"], kept(&cloud).await?.url.as_str());
     Ok(())
 }
+
+#[sqlx::test]
+async fn a_new_cloud_trusts_its_own_store(db: PgPool) -> TestResult {
+    let own: String = sqlx::query_scalar(
+        "SELECT public_key_ed25519 FROM plugin_registries WHERE id = 'official'",
+    )
+    .fetch_one(&db)
+    .await?;
+    let mut c = db.acquire().await?;
+    assert_eq!(acloud_apps::trusted(&mut c).await?, [own]);
+    Ok(())
+}

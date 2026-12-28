@@ -15,7 +15,7 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.1 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
@@ -41,7 +41,7 @@ You need Traefik 3 in Docker on the same machine, with an entry point for https 
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.1 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh https://cloud.example.org
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --wait
@@ -125,6 +125,7 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `PRODUCT_NAME` | `a.cloud` | the name people see |
 | `ACLOUD_MEMORY`, `DB_MEMORY` | `1g` each | memory limits; the database adapts to its own ([more](database-image.md)) |
 | `ACLOUD_CPUS`, `DB_CPUS` | `2` each | processor limits |
+| `READ_APP_STORE` | `true` | the server reads the App Store at the start and every hour; `false` for a server without internet, an administrator can still read it by hand |
 | `DB_MAX_CONNECTIONS` | `12` | database connections of a.cloud for requests and jobs ([all of them](services.md#connections-to-the-database)) |
 | `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
 | `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |

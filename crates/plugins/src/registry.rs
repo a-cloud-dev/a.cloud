@@ -12,6 +12,8 @@ pub struct RegistryPackageEntry {
     pub id: String,
     pub name: String,
     pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_acloud: Option<String>,
     #[serde(default)]
     pub description: String,
     #[serde(default)]

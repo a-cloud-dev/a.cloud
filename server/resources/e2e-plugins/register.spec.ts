@@ -54,7 +54,7 @@ for (const shape of ['table', 'headed'])
     expect(await overlap(round, next)).toBe(false)
     await next.scrollIntoViewIfNeeded()
     await next.click()
-    await expect(page.locator('[data-slot="table-paging"]')).toContainText('41')
+    await expect(page.locator('[data-slot="paging"]')).toContainText('41')
     expect(await overlap(round, next)).toBe(false)
   })
 

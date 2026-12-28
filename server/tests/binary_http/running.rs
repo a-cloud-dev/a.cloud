@@ -44,6 +44,7 @@ impl Running {
             ("APP_URL", format!("https://{HOST}")),
             ("SERVER_HOST", "127.0.0.1".to_owned()),
             ("SERVER_PORT", port.to_string()),
+            ("READ_APP_STORE", "false".to_owned()),
             ("SWEEP_INTERVAL_SECONDS", "1".to_owned()),
             ("PATH", std::env::var("PATH").unwrap_or_default()),
         ];

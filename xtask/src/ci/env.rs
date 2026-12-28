@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const ALLOW_UNCONFINED: &str = "ACLOUD_ALLOW_UNCONFINED";
-const REMOVED: &[&str] = &["CARGO_TARGET_DIR", "STALLED_EACH", ALLOW_UNCONFINED];
+const REMOVED: &[&str] = &["CARGO_TARGET_DIR", ALLOW_UNCONFINED];
 const DEFAULT_BUILD_JOBS: &str = "5";
 
 #[derive(Clone, Debug)]

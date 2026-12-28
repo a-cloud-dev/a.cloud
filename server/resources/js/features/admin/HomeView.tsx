@@ -6,7 +6,7 @@ import { Item, List } from '@/ui/List'
 import { Page } from '@/ui/Page'
 import { StatTile } from '@/ui/StatTile'
 import { adminPages } from './adminPages'
-import { ActivityIcon, DatabaseIcon, FileTextIcon, FolderSymlinkIcon, MonitorIcon, ShieldAlertIcon, ShieldIcon, UserCogIcon, UserIcon, UsersRoundIcon, ChevronRightIcon, TagIcon } from 'lucide-react'
+import { ActivityIcon, DatabaseIcon, FileTextIcon, FolderSymlinkIcon, MonitorIcon, ShieldAlertIcon, ShieldIcon, UserCogIcon, UserIcon, UsersRoundIcon, ChevronRightIcon } from 'lucide-react'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -39,7 +39,6 @@ export function HomeView({ stats }: { stats: SystemStats }) {
       <Group title={t('admin.home.activity')}>
         <StatTile icon={ActivityIcon} label={t('admin.stats.events')} value={format.number(stats.eventsToday)} href="/admin/audit" />
         <StatTile icon={ShieldAlertIcon} label={t('admin.stats.failures')} value={format.number(stats.failuresToday)} hint={t('admin.stats.failuresHint')} />
-        <StatTile icon={TagIcon} label={t('admin.stats.version')} value={stats.version} />
       </Group>
       <section aria-label={t('admin.home.manage')}>
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">{t('admin.home.manage')}</h2>

@@ -27,12 +27,12 @@ test('first and later view after the response', async ({ page }, info) => {
       await page.mouse.move(0, 0)
       await page.goto('/account')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      for (const [samples, link] of [
-        [first, 'Security'],
-        [later, 'Connected apps'],
+      for (const [samples, link, title] of [
+        [first, 'Security', 'Security'],
+        [later, 'Devices', 'Connect a device'],
       ] as const) {
         if (armed) await arm(page, '/apps/notes')
-        samples.push(await visit(page, link, armed ? note : { selector: 'h1', text: link }))
+        samples.push(await visit(page, link, armed ? note : { selector: 'h1', text: title }))
         await page.mouse.move(0, 0)
         await page.goBack()
         await expect(page.getByRole('heading', { name: 'Personal info', level: 1 })).toBeVisible()

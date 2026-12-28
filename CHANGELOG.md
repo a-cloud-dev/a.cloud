@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.8.1](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.0...v0.8.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **store:** a new server fills its own App Store and installs apps one after another ([b6608fb](https://github.com/a-cloud-dev/a.cloud/commit/b6608fba52d52e9c0fb8dce0578e92aa9490ff3d))
+
+## [0.8.0](https://github.com/a-cloud-dev/a.cloud/compare/v0.7.2...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* **account:** connect a phone with a QR code for the Nextcloud app, other apps in plain words ([23c63b0](https://github.com/a-cloud-dev/a.cloud/commit/23c63b0f42710cc09a1f510f2593a61b26c45c66))
+* **admin:** storage is set as a number with a unit, rows can suspend, the version stays on the health page ([fae521d](https://github.com/a-cloud-dev/a.cloud/commit/fae521d435023587c2354a302747785763f32b4c))
+* files in S3 through aws-sdk-s3, and events over NATS leave no gap after a lost connection ([66c38a0](https://github.com/a-cloud-dev/a.cloud/commit/66c38a0d07ffda3266ee99adbbd97563517afd9e))
+* **files:** move and copy browse folders like a drive, with a path, a new folder and a named target ([90e0909](https://github.com/a-cloud-dev/a.cloud/commit/90e09098e9ee371573ec6d5a0bf821075b91fd97))
+* **kit:** pasted files, marks that make room, files as wide as their form, a lone point ([39764be](https://github.com/a-cloud-dev/a.cloud/commit/39764be497ce82d3a25f4dde5bec29a673c8a1ee))
+* **kit:** sections that fold, low surfaces, one counter at the way back, files opened from the page ([d7576b7](https://github.com/a-cloud-dev/a.cloud/commit/d7576b7b06173946e7f55750cf4c710b9576025d))
+* NATS through async-nats, tokens and dates through packages, and a new key of the store ([180d883](https://github.com/a-cloud-dev/a.cloud/commit/180d8831bfa59cb2691772e54f910375231aa5e8))
+* **platform:** an app can ask for the public address of the cloud ([edcb375](https://github.com/a-cloud-dev/a.cloud/commit/edcb3752efd531f96c18972a651d190fb659018d))
+* **plugins:** comments with answers, kit 0.132.0 ([b9ba38c](https://github.com/a-cloud-dev/a.cloud/commit/b9ba38c54f6c649a9735b27a8fe598c3c280211e))
+* **search:** apps walk through all hits and tell entries apart, -word and phrases count for names ([0bd4c18](https://github.com/a-cloud-dev/a.cloud/commit/0bd4c188e2410b1b2dbd15ba86f3e35c89fe42ae))
+* **site:** reference of interfaces and plugin.toml, component pictures, texts tried in the running apps ([a1cab51](https://github.com/a-cloud-dev/a.cloud/commit/a1cab51f78cf080b1b272aca4b2018477c3d4c0a))
+* **site:** the guide for everybody, grouped permissions and one app grid ([05da43c](https://github.com/a-cloud-dev/a.cloud/commit/05da43cd92eff53a34ef1a4a4b762596c1655c6a))
+* **site:** the official registry, and the newest texts of SDK and apps ([da36095](https://github.com/a-cloud-dev/a.cloud/commit/da360952e30a72b9cffd2aba9dfd8eab05063ba4))
+* **site:** the store opens with the registry, the version comes from the release ([322193f](https://github.com/a-cloud-dev/a.cloud/commit/322193fb2b3bfd6768f5775173c01a9f05fcb02a))
+* **store:** an app made for a newer a.cloud says which one it needs ([98c9fca](https://github.com/a-cloud-dev/a.cloud/commit/98c9fca756e5643b8fa1663db860ac6fdbdf478d))
+* the website is built from the docs, the SDK guide and the apps ([950e138](https://github.com/a-cloud-dev/a.cloud/commit/950e138fdb598e701883e72ff191575147de085b))
+* **ui:** files pasted into forms, signs for narrow lists, kit 0.135.0 ([4a0ec71](https://github.com/a-cloud-dev/a.cloud/commit/4a0ec71a1f3b3ce81b2a4efcc233d6f820fc0fdd))
+
+
+### Bug Fixes
+
+* **admin:** a storage limit that is no number above 0 is refused, never read as no limit ([c3295bb](https://github.com/a-cloud-dev/a.cloud/commit/c3295bbffaeaebd9419c79228141865269975a0f))
+* **admin:** suspending sends only the suspension, so nothing else about an account can refuse it; a marked folder stays blue under the pointer ([ff48315](https://github.com/a-cloud-dev/a.cloud/commit/ff483155450c9cf343ab991691d75863eec1bc3c))
+* **audit:** what administrators do with apps names address and browser ([904f11e](https://github.com/a-cloud-dev/a.cloud/commit/904f11ef657b527b048eaff91c5beec02b0ff933))
+* **ci:** the step for the website starts, the folder of the checkout is not a source of it ([bb9a4d6](https://github.com/a-cloud-dev/a.cloud/commit/bb9a4d6f72fb3e8008fe38418240c46100392544))
+* **deploy:** the image knows the folder of the website ([b7a81fd](https://github.com/a-cloud-dev/a.cloud/commit/b7a81fd5fe10a6b76dac9189cc6bdd9039fee54f))
+* **files:** a folder marked by one press is where the move or copy goes ([533ca2f](https://github.com/a-cloud-dev/a.cloud/commit/533ca2f8df2071fde852377d068c3cf2258ac981))
+* **s3:** a wrong bucket is a failure and not a missing file, proved with Garage ([c28b471](https://github.com/a-cloud-dev/a.cloud/commit/c28b47113ef179ac1bd05838909573ea47fac000))
+
+
+### Performance
+
+* **web:** an app page fetches the table when it has one ([7989076](https://github.com/a-cloud-dev/a.cloud/commit/7989076eab0fd5dcdb313831dcd30c9d896fa921))
+
+
+### Refactoring
+
+* **s3:** the store of files speaks through aws-sdk-s3 ([232a3d8](https://github.com/a-cloud-dev/a.cloud/commit/232a3d82ec2167638852a2fef218d012b3d7ac2d))
+* the core no longer carries a second tool for apps ([60644b0](https://github.com/a-cloud-dev/a.cloud/commit/60644b0ca47246ebe237dca61d9dd2ce0376c909))
+
+
+### Miscellaneous
+
+* the SDK and the licence list of 0.8.0 ([b6930a7](https://github.com/a-cloud-dev/a.cloud/commit/b6930a7754eba76439ac0e8a17f40d2b95d956f7))
+
 ## 0.7.2
 
 An update for everyone on 0.7.1, see [what is new](docs/releases/0.7.2.md).

@@ -8,6 +8,7 @@ import { SignalPicker } from '@/ui/kit/SignalPicker'
 import { TimeField } from '@/ui/kit/TimeField'
 import { UploadField } from '@/ui/UploadField'
 import { useDraft } from './draft.ts'
+import { RemoteMomentPicker } from './moment.tsx'
 import { leadOf } from './optionLead.tsx'
 import type { PartProps } from './part.ts'
 import { InProperty } from './property.ts'
@@ -20,7 +21,7 @@ function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField'>) {
   const listens = events.includes('change')
   const [values, change] = useDraft(session, id, props.values, listens)
   const options = props.options.map((option) => ({ id: option.value, label: option.label, lead: leadOf(session, option) }))
-  return <MultiSelectField label={props.label} options={options} value={values} onChange={change} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
+  return <MultiSelectField label={props.label} options={options} value={values} onChange={change} onCreate={events.includes('create') ? (name) => void session.emit(id, 'create', name) : undefined} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
 }
 
 function RemoteDateField({ session, node }: PartProps<'DateField'>) {
@@ -103,7 +104,7 @@ function RemoteFileField({ session, node }: PartProps<'FileField'>) {
   )
 }
 
-export function RemotePicker({ session, node }: PartProps<'ColourField' | 'DateField' | 'DropArea' | 'FileField' | 'MultiSelectField' | 'TimeField'>) {
+export function RemotePicker({ session, node }: PartProps<'ColourField' | 'DateField' | 'DropArea' | 'FileField' | 'MomentPicker' | 'MultiSelectField' | 'TimeField'>) {
   switch (node.type) {
     case 'ColourField':
       return <RemoteColourField session={session} node={node} />
@@ -113,6 +114,8 @@ export function RemotePicker({ session, node }: PartProps<'ColourField' | 'DateF
       return <RemoteDropArea session={session} node={node} />
     case 'FileField':
       return <RemoteFileField session={session} node={node} />
+    case 'MomentPicker':
+      return <RemoteMomentPicker session={session} node={node} />
     case 'MultiSelectField':
       return <RemoteMultiSelect session={session} node={node} />
     case 'TimeField':

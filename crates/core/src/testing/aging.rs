@@ -147,3 +147,15 @@ pub async fn age_upload(db: &PgPool, person: i64, name: &str) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn age_app_sources(db: &PgPool, only_due: &str, seconds: i64) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_registries SET synced_at = floor(extract(epoch FROM now()))::bigint
+             - CASE WHEN id = $1 THEN $2 ELSE 0 END",
+    )
+    .bind(only_due)
+    .bind(seconds)
+    .execute(db)
+    .await?;
+    Ok(())
+}

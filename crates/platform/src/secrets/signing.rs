@@ -1,10 +1,7 @@
 use std::time::Duration;
 
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hmac::{Hmac, Mac};
+use jsonwebtoken::{EncodingKey, Header, encode};
 use serde_json::Value;
-use sha2::Sha256;
 use sqlx::PgConnection;
 
 use super::{Secret, Secrets, checked};
@@ -20,7 +17,6 @@ const DECLARED_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_grants
     FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND coalesce(m.manifest_json -> 'signing' ? $5, false)";
-const HEADER: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
 const MAX_CLAIMS: usize = 8 * 1024;
 const MAX_LIFETIME: Duration = Duration::from_secs(6 * 60 * 60);
 const MIN_KEY: usize = 32;
@@ -54,7 +50,7 @@ pub(super) fn long_enough(key: &str) -> CapabilityResult<()> {
     }
 }
 
-fn bounded(claims: &str) -> CapabilityResult<String> {
+fn bounded(claims: &str) -> CapabilityResult<Value> {
     if claims.len() > MAX_CLAIMS {
         return Err(invalid("claims are 8 KiB at most"));
     }
@@ -68,22 +64,13 @@ fn bounded(claims: &str) -> CapabilityResult<String> {
     if lifetime <= 0 || lifetime > latest {
         return Err(invalid("a token expires in at most 6 hours"));
     }
-    Ok(claims.to_string())
+    Ok(claims)
 }
 
 fn signed(key: &str, claims: &str) -> CapabilityResult<String> {
     long_enough(key)?;
-    let claims = bounded(claims)?;
-    let content = format!(
-        "{}.{}",
-        URL_SAFE_NO_PAD.encode(HEADER),
-        URL_SAFE_NO_PAD.encode(claims)
-    );
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(key.as_bytes()).map_err(|_| CapabilityError::Unavailable)?;
-    mac.update(content.as_bytes());
-    let signature = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    Ok(format!("{content}.{signature}"))
+    let key = EncodingKey::from_secret(key.as_bytes()).map_err(|_| CapabilityError::Unavailable)?;
+    encode(&Header::default(), &bounded(claims)?, &key).map_err(|_| CapabilityError::Unavailable)
 }
 
 pub(super) async fn declared_key(

@@ -35,6 +35,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `vendor/acloud-licences` | Collects the licence texts, the same copy the packer of the SDK uses | nothing of ours |
 | `xtask` | `cargo xtask verify`: every rule below as a check | `acloud-licences` |
+| `tools/site` | The public website: reads the docs, the SDK guide and the apps and writes static pages. No server, no database. | `rights` |
 | `server/tests/fixtures/components` | Guest components that the component runtime tests build for `wasm32-unknown-unknown`, in a workspace of its own | nothing of ours |
 | `deploy` | Docker, Traefik | |
 

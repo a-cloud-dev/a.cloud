@@ -7,6 +7,7 @@ import { useT } from '@/i18n'
 import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
 import { List } from '@/ui/List'
+import { Paging } from '@/ui/Paging'
 import { Skeleton } from '@/ui/Skeleton'
 import { TileList } from '@/ui/TileList'
 import { movedRows, type ListMove } from '@/ui/listMove'
@@ -14,6 +15,7 @@ import { useDraft } from './draft.ts'
 import { Tiled } from './tileItem.tsx'
 import { RowEditing } from './rowMark.tsx'
 import { useMoves } from './useMoves.ts'
+import { pagesOf } from './pages.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 
@@ -44,7 +46,19 @@ function shownRows(session: Session, group: string, listKey: string, rows: reado
   return movedRows(rows, listKey, moves, (row) => itemOf(session, row), (item) => all.get(item))
 }
 
-export function RemoteList({ session, node, draw }: Props) {
+export function RemoteList(props: Props) {
+  const t = useT()
+  const pages = pagesOf(props.session, props.node, t)
+  if (!pages) return <Rows {...props} />
+  return (
+    <div className="min-w-0">
+      <Rows {...props} />
+      <Paging {...pages} />
+    </div>
+  )
+}
+
+function Rows({ session, node, draw }: Props) {
   const { id, props, events, children: rows } = node
   const t = useT()
   const phone = useIsPhone()

@@ -75,7 +75,7 @@ test('with nothing to save the button rests', async () => {
 })
 
 test('an installed app in the list names what it needs and leads there', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: ['Harbour'], needsUpdate: false, cannotStart: false }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: ['Harbour'], needsUpdate: false, cannotStart: false, needsCloud: null }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Tides still needs: Harbour')
@@ -84,7 +84,7 @@ test('an installed app in the list names what it needs and leads there', async (
 })
 
 test('an app that needs nothing shows its summary without a warning sign', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false, cannotStart: false }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false, cannotStart: false, needsCloud: null }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Shows tides')
@@ -92,7 +92,7 @@ test('an app that needs nothing shows its summary without a warning sign', async
 })
 
 test('an app that no longer fits says so and does not offer to open', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: true, cannotStart: false }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: true, cannotStart: false, needsCloud: null }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Does not run until it is updated. Its data is kept.')
@@ -100,11 +100,27 @@ test('an app that no longer fits says so and does not offer to open', async () =
 })
 
 test('an app that could not be started says so and offers to try again', async () => {
-  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false, cannotStart: true }
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false, cannotStart: true, needsCloud: null }
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('This app could not be started here. Its data is kept.')
   expect(holder.textContent).not.toContain('updated')
   expect(holder.querySelector('a[href="/apps/harbour"]')).toBeNull()
   expect(holder.querySelector('a[href="/store/apps/harbour?install=true"]')?.getAttribute('aria-label')).toBe('Try again: Tides')
+})
+
+test('an app made for a newer a.cloud says which one and offers no button', async () => {
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '2.0.0', iconUrl: null, screenshot: null, state: 'available', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: '0.9.0' }
+  const holder = await draw(<AppTile card={card} />)
+
+  expect(holder.textContent).toContain('Needs a.cloud 0.9.0. Update a.cloud first.')
+  expect(holder.querySelector('a[href*="install"]')).toBeNull()
+})
+
+test('an installed app opens as before when only its newer version needs a newer a.cloud', async () => {
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '2.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [], needsUpdate: false, cannotStart: false, needsCloud: '0.9.0' }
+  const holder = await draw(<AppTile card={card} />)
+
+  expect(holder.textContent).toContain('Shows tides')
+  expect(holder.querySelector('a[href="/apps/harbour"]')).not.toBeNull()
 })

@@ -1,8 +1,8 @@
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -39,11 +39,7 @@ fn keyed(secret: &str, parts: &[&[u8]], sent: &[u8]) -> bool {
 }
 
 fn same(left: &str, right: &str) -> bool {
-    let (left, right) = (Sha256::digest(left), Sha256::digest(right));
-    left.iter()
-        .zip(right.iter())
-        .fold(0, |differs, (a, b)| differs | (a ^ b))
-        == 0
+    Sha256::digest(left).ct_eq(&Sha256::digest(right)).into()
 }
 
 fn over_body(secret: &str, sent: &str, body: &[u8]) -> Option<String> {
@@ -67,19 +63,12 @@ fn timestamped(secret: &str, header: &str, body: &[u8], now: i64) -> Option<Stri
 }
 
 fn token(secret: &str, sent: &str, claim: &str, body: &[u8], now: i64) -> Option<String> {
-    let (signed, signature) = sent.rsplit_once('.')?;
-    let (header, claims) = signed.split_once('.')?;
-    let read = |part: &str| -> Option<Value> {
-        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).ok()?).ok()
-    };
-    if read(header)?["alg"] != "HS256" {
-        return None;
-    }
-    let signature = URL_SAFE_NO_PAD.decode(signature).ok()?;
-    if !keyed(secret, &[signed.as_bytes()], &signature) {
-        return None;
-    }
-    let claims = read(claims)?;
+    let mut only_signed = Validation::new(Algorithm::HS256);
+    only_signed.required_spec_claims.clear();
+    only_signed.validate_exp = false;
+    only_signed.validate_aud = false;
+    let key = DecodingKey::from_secret(secret.as_bytes()).ok()?;
+    let claims = decode::<Value>(sent, &key, &only_signed).ok()?.claims;
     let is_expired = claims
         .get("exp")
         .is_some_and(|exp| exp.as_i64().is_none_or(|exp| exp <= now));
@@ -106,6 +95,8 @@ pub(super) fn verified(
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use serde_json::{Value, json};
 
     use super::*;

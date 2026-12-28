@@ -5,6 +5,7 @@ use acloud_runtime::HostInterfaces;
 
 mod admission;
 mod agreed;
+mod arrival;
 mod catalog;
 mod connections;
 mod earlier;
@@ -27,6 +28,7 @@ mod views;
 
 pub use admission::PackageError;
 pub use agreed::{Answer, agreed};
+pub use arrival::Arrival;
 pub use catalog::{App, Catalog, Offered, Seen, manifest_of};
 pub use earlier::{earlier, versions};
 pub use events::{name_of, subscriptions};
@@ -38,7 +40,7 @@ pub use outgoing::outgoing_permissions;
 pub use package::admit;
 pub use package::{LICENCES, Package, fetch};
 pub use settings::checked_setting;
-pub use sources::{NewSource, add_source, sources, sync_source};
+pub use sources::{NewSource, add_source, read_due_sources, sources, sync_source};
 pub use standing::Standing;
 pub use stored::Intact;
 pub use sync::SourceError;

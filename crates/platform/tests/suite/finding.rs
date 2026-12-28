@@ -84,25 +84,8 @@ async fn a_search_of_a_plugin_shows_only_what_the_person_may_see() {
     assert!(ids(&find(&env, env.bob, &["seek", "zeppelin", "10"]).await).is_empty());
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn hits_a_rule_hides_do_not_use_up_the_page() {
-    let env = Env::new().await;
-    let bob = env.bob.to_string();
-    written(&env).await;
-    env.notes(&[
-        &["grant", "page", "p1", &bob, "read"],
-        &["grant", "page", "p2", &bob, "read"],
-    ])
-    .await;
-    let names: Vec<String> = (0..60).map(|at| format!("hidden-{at}")).collect();
-    let steps: Vec<[&str; 4]> = names
-        .iter()
-        .map(|name| ["index", name, "p1", "Glider hangar"])
-        .collect();
-    let steps: Vec<&[&str]> = steps.iter().map(<[_; 4]>::as_slice).collect();
-    env.notes(&steps).await;
-    index(&env).await;
-    let number = store::resource_number(&env.cloud.db, "main", NOTES, "p1")
+pub async fn keep_out(env: &Env, page: &str) {
+    let number = store::resource_number(&env.cloud.db, "main", NOTES, page)
         .await
         .unwrap();
     let fields = RuleFields {
@@ -123,6 +106,27 @@ async fn hits_a_rule_hides_do_not_use_up_the_page() {
         .create_rule(&env.cloud.by(env.ada), &fields)
         .await
         .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hits_a_rule_hides_do_not_use_up_the_page() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    written(&env).await;
+    env.notes(&[
+        &["grant", "page", "p1", &bob, "read"],
+        &["grant", "page", "p2", &bob, "read"],
+    ])
+    .await;
+    let names: Vec<String> = (0..60).map(|at| format!("hidden-{at}")).collect();
+    let steps: Vec<[&str; 4]> = names
+        .iter()
+        .map(|name| ["index", name, "p1", "Glider hangar"])
+        .collect();
+    let steps: Vec<&[&str]> = steps.iter().map(<[_; 4]>::as_slice).collect();
+    env.notes(&steps).await;
+    index(&env).await;
+    keep_out(&env, "p1").await;
 
     let hits = find(&env, env.bob, &["seek", "hangar", "1"]).await;
 
@@ -142,4 +146,33 @@ async fn working_out_what_a_person_can_read_touches_a_few_rows_per_entry() {
 
     assert_eq!(readable, 3000);
     assert!(rows <= 30 * 3000, "{rows} rows touched");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unwanted_words_and_words_in_quotes_count_for_titles_too() {
+    let env = Env::new().await;
+    written(&env).await;
+    env.notes(&[
+        &["index", "e3", "p2", "Hangar balloon"],
+        &["index", "e4", "p2", "Glider: hangar"],
+    ])
+    .await;
+    index(&env).await;
+
+    for (query, wanted) in [
+        ("hangar -balloon", ["e1", "e4"].as_slice()),
+        ("hangar -\"balloon hangar\"", &["e1", "e3", "e4"]),
+        ("\"balloon hangar\"", &["e2"]),
+        ("\"glider hangar\"", &["e4"]),
+        ("hangar -body", &[]),
+        ("-balloon", &[]),
+    ] {
+        let mut best = ids(&find(&env, env.ada, &["seek", query, "10"]).await);
+        best.sort();
+        assert_eq!(best, wanted, "{query}");
+        let newest = find(&env, env.ada, &["newest", query, "", "10"]).await;
+        let mut newest = ids(newest.trim_end_matches('|'));
+        newest.sort();
+        assert_eq!(newest, wanted, "{query}");
+    }
 }

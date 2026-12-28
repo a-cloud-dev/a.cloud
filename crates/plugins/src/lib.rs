@@ -5,6 +5,7 @@ mod hidden;
 pub mod listing;
 pub mod manifest;
 mod manifest_sections;
+pub mod offers;
 pub mod package;
 pub mod registry;
 pub mod served;

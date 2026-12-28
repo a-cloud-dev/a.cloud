@@ -15,6 +15,7 @@ import { scrolledInFrame } from '@/ui/useScrollAway'
 import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
 import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
+import { watchFootRoom } from '@/ui/footRoom'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
@@ -51,6 +52,7 @@ type Wiring = {
   writing: FrameWriting
   answered: () => void
   painted: () => void
+  height: (pixels: number) => void
 }
 
 function fileOf(session: Session, id: number, name: string): string {
@@ -60,7 +62,7 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, store, reach, ask, writing, answered, painted }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, store, reach, ask, writing, answered, painted, height }: Wiring): SurfaceHandlers {
   return {
     ask: (asked) => ask(asked, reach),
     open: reach.open,
@@ -75,6 +77,7 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     left: writing.left,
     stood: (places) => stands(session, current(session, id)?.name, places),
     scrolled: scrolledInFrame,
+    height,
     started: answered,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
@@ -89,6 +92,15 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
   }
 }
 
+const UNMEASURED = 80
+const LEAST = 20
+const MOST = 4000
+
+function heightOf({ height, most = MOST }: Props['node']['props'], measured: number): number | undefined {
+  if (height !== 'content') return height === 'fill' ? undefined : height
+  return Math.max(LEAST, Math.min(measured, most))
+}
+
 type Ends = { fail: (reason: string) => void; signedOut: () => void; gone: () => void }
 
 function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Props & Ends) {
@@ -98,6 +110,8 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const [started] = useState(() => performance.now())
   const person = use(Owner)
   const [ready, setReady] = useState(false)
+  const [measured, setMeasured] = useState(UNMEASURED)
+  const fits = props.height === 'content'
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
   const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session))
@@ -118,13 +132,13 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       release.current.push(rooms.leaveAll, store.close, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, store, reach, ask: asking.ask, writing, answered, painted: () => setReady(true) }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), fits, stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, store, reach, ask: asking.ask, writing, answered, painted: () => setReady(true), height: setMeasured }))
       host.current = opened
       const deliver = (type: string, data: Json, isPressed: boolean) => {
         if (isPressed) asking.allow()
         opened.message(type, data)
       }
-      release.current.push(session.surface(id, deliver, reach.focus), watchSurfaceTheme(opened.theme), whenStayed(opened.stayed), opened.close)
+      release.current.push(session.surface(id, deliver, reach.focus), watchSurfaceTheme(opened.theme), ...(props.height === 'fill' ? [watchFootRoom(element, opened.foot)] : []), whenStayed(opened.stayed), opened.close)
     })
   }
 
@@ -141,7 +155,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
         src={address}
         title={props.label}
         ready={ready}
-        height={props.height === 'fill' ? undefined : props.height}
+        height={heightOf(props, measured)}
         fill={filled && (props.height === undefined || props.height === 'fill')}
         onOpen={open}
         onLeave={() => fail('the surface left its page')}
@@ -183,7 +197,7 @@ export function RemoteSurface({ session, node }: Props) {
   }
   return (
     <LiveSurface
-      key={`${attempt}:${props.name}`}
+      key={`${attempt}:${props.name}:${props.height === 'content'}`}
       session={session}
       node={node}
       gone={() => setTrouble('older')}

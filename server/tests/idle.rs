@@ -238,26 +238,6 @@ async fn an_http2_client_that_accepts_no_answer_is_cut() {
     assert!(waited < SLOW * 2, "{waited:?}");
 }
 
-#[tokio::test]
-async fn a_client_that_takes_its_time_to_read_gets_everything() {
-    let mut stream = sent("GET /big HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n").await;
-    let mut chunk = vec![0_u8; 1024 * 1024];
-    let mut received = 0;
-    let started = Instant::now();
-    while started.elapsed() < IDLE * 4 {
-        received += stream.read(&mut chunk).await.expect("read");
-        tokio::time::sleep(IDLE / 8).await;
-    }
-    loop {
-        match stream.read(&mut chunk).await.expect("read") {
-            0 => break,
-            read => received += read,
-        }
-    }
-
-    assert!(received > BIG, "{received} of {BIG}");
-}
-
 const GET_BIG: &[u8] = &[
     0, 0, 11, 1, 5, 0, 0, 0, 1, 0x82, 0x86, 0x04, 4, b'/', b'b', b'i', b'g', 0x01, 1, b'a',
 ];

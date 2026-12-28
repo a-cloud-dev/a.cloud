@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { UploadIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { accepts } from './accepts'
+import { useFilePaste } from './filePaste'
 import { usePageDrop } from './usePageDrop'
 import { Icon } from './Icon'
 import { UploadCorner } from './UploadCorner'
@@ -24,10 +26,14 @@ export function DropArea({ label, accept, disabled = false, upload, onDrop }: Pr
     apply((before) => before.filter((item) => item.id === undefined))
     onDrop(files)
   })
-  const over = usePageDrop(!disabled, (files) => files.forEach((file) => add(file, { refused: accepts(accept, file) ? undefined : t('plugin.upload.refused') })))
+  const place = useRef<HTMLSpanElement>(null)
+  const take = (files: File[]) => files.forEach((file) => add(file, { refused: accepts(accept, file) ? undefined : t('plugin.upload.refused') }))
+  const over = usePageDrop(!disabled, take)
+  useFilePaste(place, !disabled, take, true)
 
   return (
     <>
+      <span ref={place} hidden />
       {over ? (
         <div data-slot="drop-overlay" className="pointer-events-none fixed inset-2 z-1400 flex items-center justify-center rounded-lg bg-background/80 outline-2 -outline-offset-2 outline-primary outline-dashed">
           <p className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-md">

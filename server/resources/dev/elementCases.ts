@@ -88,7 +88,7 @@ const words = {
   content: [paragraph('The fender rail on the north quay is painted.'), paragraph('It needs a day to dry before the first ferry arrives, so please keep the northern berth free until Thursday evening and send the pilots a note about it.'), { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Ropes' }] }, paragraph('Two of them are worn.')],
 }
 
-type Case = { children: number[]; wires: WireNode[]; notice?: boolean; rail?: boolean }
+export type Case = { children: number[]; wires: WireNode[]; notice?: boolean; rail?: boolean }
 
 export const CASES: Record<string, Case> = {
   rows: {

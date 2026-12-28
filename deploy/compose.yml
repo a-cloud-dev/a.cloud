@@ -8,7 +8,7 @@ x-hardening: &hardening
 services:
   acloud:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     depends_on:
       db:
         condition: service_healthy
@@ -20,6 +20,7 @@ services:
       PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
       SOURCE_URL:
       DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
+      READ_APP_STORE: ${READ_APP_STORE:-true}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       ACLOUD_TRUST_ZONE_HEADER: ${ACLOUD_TRUST_ZONE_HEADER:-false}
       TRANSFERS_PER_ACCOUNT: ${TRANSFERS_PER_ACCOUNT:-32}
@@ -46,7 +47,7 @@ services:
 
   db:
     <<: *hardening
-    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-0.7.2}} # x-release-please-version
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-0.8.1}} # x-release-please-version
     environment:
       POSTGRES_USER: acloud
       POSTGRES_DB: acloud

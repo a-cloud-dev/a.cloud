@@ -25,6 +25,8 @@ cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
 | --- | --- |
 | `--changed <ref>` | select checks from the diff since the merge base with `<ref>`, including uncommitted and untracked files |
 | `--title <title>` | check the pull request title against Conventional Commits; without it the check is NOT COVERED |
+| `--only <step>,<step>` | run only these steps; what they need must already be built |
+| `--shard <n>/<count>` | run one part of `test`, a browser suite or the app pages; together the parts run every test once |
 | `--linux` | the Rust checks run in a Linux container, see below |
 | `--jobs <n>` | steps that run at once, 3 by default; steps sharing a Cargo target directory never overlap |
 
@@ -34,7 +36,7 @@ cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
 
 Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` chooses:
 
-- **Public Pages:** changes inside `site/` run a Chromium test at the deployed `/a.cloud/` path.
+- **Public Pages:** `cargo xtask site` writes the website to `target/site/a.cloud` from `site/`, `docs/`, the SDK and the apps at the commits in `site/sources.toml`. It fails for dead links, missing pictures and texts in no menu. A Chromium test then looks at it below the deployed `/a.cloud/` path.
 - **Documentation:** ordinary Markdown runs only the policy checks.
 - **App:** app source and test changes run backend tests, the web checks and build, verification and the dependency audit.
 - **Shared and unknown:** lockfiles, dependency manifests, shared libraries, Docker input, workflows and verification tools run everything. Changes in several areas run the union.
@@ -47,7 +49,7 @@ Some tests of the server suite start `acloud-compile` and `acloud-render`. `carg
 
 ## Browser suite
 
-The step `browser suite` runs `server/resources/e2e` in Chromium and Firefox against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
+The steps `browser suite chromium` and `browser suite firefox` run `server/resources/e2e` against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
 
 ```sh
 cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime
@@ -59,7 +61,7 @@ pnpm --dir server exec playwright test files --project=firefox
 
 The plugin is built with a checkout of the SDK: `sdk` beside the main checkout, or the one `ACLOUD_SDK` names. `plugin-page.spec.ts` installs it from a registry of its own, `plugin-together.spec.ts` starts a second server on the same database for it. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
 
-WebKit is not part of the suite. The specs of plugin pages have a project for it that runs against the mock server:
+The steps `app pages chromium`, `app pages firefox` and `app pages webkit` run `server/resources/e2e-plugins` against the mock server. By hand:
 
 ```sh
 pnpm --dir server exec playwright install webkit
@@ -78,7 +80,7 @@ Without a download, a WebKit that is already in the browser cache (`~/Library/Ca
 | cargo-deny | 0.22.3 | `cargo install --locked --version 0.22.3 --root <state>/tools cargo-deny` |
 | Node, pnpm | 24 or newer, 10.6.3 | `brew install node`, `npm install --global pnpm@10.6.3` |
 | Python | 3.11 or newer | `brew install python` |
-| Chromium, Firefox | the ones of the locked Playwright | `pnpm --dir server exec playwright install chromium firefox` |
+| Chromium, Firefox, WebKit | the ones of the locked Playwright | `pnpm --dir server exec playwright install chromium firefox webkit` |
 | PostgreSQL | 17 | `brew install postgresql@17` |
 | pgvector | 0.8 or newer | `brew install pgvector` |
 
@@ -151,7 +153,7 @@ Keycloak tests stay `ignored`, as before.
 
 ## Workflows without a local replacement
 
-`image.yml`, `db-image.yml`, `release.yml`, `pages.yml` (deployment; its catalog check runs locally) and `nextcloud-drift.yml` publish or schedule. They do not run while Actions is off. `cargo xtask nextcloud-drift` can be run by hand.
+`tests.yml` runs the same steps as `cargo xtask ci`. `image.yml`, `db-image.yml`, `release.yml`, `pages.yml` (deployment; its catalog check runs locally) and `nextcloud-drift.yml` publish or schedule. They do not run while Actions is off. `cargo xtask nextcloud-drift` can be run by hand.
 
 ## Reactivating GitHub Actions
 
@@ -167,9 +169,38 @@ Run `gh workflow enable` once per workflow that should run again. Then update th
 
 ## A release
 
-release-please keeps a pull request open with the next version and its changelog. Merging it makes the tag and a draft of the release. Then `release.yml` builds the database image and the image, fetches both without a login, installs that version once from nothing, and only then makes the draft public. When one of these steps fails, the release stays a draft that nobody else sees. Run the failed jobs again after mending the cause.
+release-please keeps a pull request open with the next version and its changelog. After it is merged, `release.yml` finds that the version of `main` is not published yet and goes on in this order:
 
-It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README, `docs/install.md` and `site/index.html`. The website itself is published on its own with `pages.yml`. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
+1. `tests.yml` runs every check of `cargo xtask ci` on that commit, in parallel jobs. Its jobs name the steps, and a test of `xtask` compares them with the list.
+2. release-please makes the tag and a draft of the release.
+3. The tag is put on the commit that was tested. release-please itself always tags the merge of its pull request, and a fix made after red tests would be missing.
+4. The database image and the image are built from the tested commit, both are fetched without a login, and that version is installed once from nothing.
+5. The draft becomes public, and the website is published.
+
+`tests.yml` can also be started by hand, for any branch, before the release:
+
+```sh
+gh workflow run tests.yml --ref main
+```
+
+When something is red:
+
+| Red | What stays behind | How it goes on |
+| --- | --- | --- |
+| The tests | Nothing: no tag, no draft, no image | Push the fix to `main`. The same version is tested and released with it. The fix is not in the changelog, which was written with the pull request |
+| Anything, by chance | Whatever was made so far | Run the failed jobs again |
+| Something after the draft, and the code needs a fix | The tag, a draft nobody else sees, perhaps images under the version and `latest` | Take the two steps below, then push the fix to `main` |
+
+```sh
+gh release delete v0.8.0 --cleanup-tag
+gh pr edit <release pull request> --remove-label "autorelease: tagged" --add-label "autorelease: pending"
+```
+
+A tag is only moved while the release is a draft made by the same run. A published release keeps its tag.
+
+A red job keeps its logs, traces and pictures as an artifact called `red-<job>-<number>`. The sandbox needs a runner with Landlock. If the runner has none, the job `rust-build` says so in its first minute; the repository variable `SANDBOX_RUNNER` names another one, for example `ubuntu-24.04`.
+
+It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website is published with `pages.yml`: after a release, or started by hand. It shows the version of the newest published release. It reads the index of the registry that `registry` in `site/site.toml` names, and an app that stands in it can be installed from then on; while it lists none of them the store says that its first release is being prepared. `cargo xtask site --offline` asks neither. It is published once the variable `PUBLISH_SITE` of the repository is `yes`. Its first job builds with a token that only reads, its second only publishes the result. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
 
 ## A release by hand
 
@@ -181,24 +212,25 @@ Before the tag, run the comparison of the SDK with this checkout, in the SDK tha
 ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_copies --test reading -- --ignored
 ```
 
-1. Switch Actions on as above and look at `gh workflow list --all`: only `db-image` may be active. `ci` and `image` would start with the tag too, so switch off what is on with `gh workflow disable <workflow>`.
+1. Switch Actions on as above and switch on the two workflows. A tag starts neither of them, both are started by hand.
 
    ```sh
    gh workflow enable db-image.yml
+   gh workflow enable image.yml
    ```
 
-2. Push the tag and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
+2. Push the tag, build the database image from it and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
 
    ```sh
    git push origin v0.7.2
+   gh workflow run db-image.yml --ref v0.7.2 -f tag=v0.7.2
    gh run list --workflow db-image.yml --limit 1
    gh run watch <run> --exit-status
    ```
 
-3. Build the image of a.cloud from the same tag and wait again.
+3. Build the image of a.cloud from the same tag and wait again. Images built by hand never become `latest`, only `release.yml` moves it.
 
    ```sh
-   gh workflow enable image.yml
    gh workflow run image.yml --ref v0.7.2 -f tag=v0.7.2
    ```
 
@@ -209,7 +241,6 @@ ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_cop
    export DOCKER_CONFIG="$(mktemp -d)"
    docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.2
    docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.2
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:latest
    unset DOCKER_CONFIG
    ```
 
