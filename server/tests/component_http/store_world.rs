@@ -3,7 +3,6 @@ use std::io::Cursor;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
-use acloud_plugins::sdk::build_signed_registry_index;
 use acloud_plugins::{build_acpkg, sign_bytes};
 use axum::Router;
 use axum::extract::State;
@@ -14,6 +13,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::registry_index::registry_index;
 use crate::component_http::world::World;
 
 pub const REGISTRY: &str = "fixtures";
@@ -220,9 +220,7 @@ impl Shelf {
             packages.push(path);
             self.put(&format!("/{name}"), bytes.clone());
         }
-        let (_, index, _) = build_signed_registry_index("Fixtures", base, &packages, &self.signer)
-            .expect("signed index");
-        self.sign(index);
+        self.sign(registry_index(base, &packages, &self.signer));
     }
 
     fn sign(&self, index: String) {

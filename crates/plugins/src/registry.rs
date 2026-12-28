@@ -67,10 +67,7 @@ fn default_zone() -> String {
     "vpn".to_owned()
 }
 
-#[cfg(feature = "runtime")]
 mod client;
-#[cfg(feature = "runtime")]
 mod transport;
 
-#[cfg(feature = "runtime")]
 pub use client::{FetchIndexResult, RegistryClient};
