@@ -464,7 +464,6 @@ dependencies = [
  "bytes",
  "ed25519-dalek",
  "futures-util",
- "getrandom 0.4.4",
  "hex",
  "image",
  "jsonschema",
@@ -475,7 +474,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tar",
- "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "toml",
@@ -483,7 +481,6 @@ dependencies = [
  "url",
  "wasmparser 0.258.3",
  "wat",
- "zeroize",
  "zstd",
 ]
 

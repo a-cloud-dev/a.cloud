@@ -1,6 +1,6 @@
 # Outside services: webhooks and servers an administrator adds
 
-Sketch, not built. Both are general pieces of the platform; no line of it knows a field.
+Both are built (`crates/platform/src/webhooks` and `servers`). They are general pieces of the platform; no line of it knows a field.
 
 ## A. Webhook: an outside service reports to one plugin
 

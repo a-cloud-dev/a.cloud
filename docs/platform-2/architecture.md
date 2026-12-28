@@ -1,8 +1,10 @@
 # a.cloud Platform 2.0 architecture
 
-a.cloud is a neutral application platform. Projects, Calendar, Mail or an infrastructure console are plugins. The core knows no business type of any of them. There are no production deployments, so old plugin interfaces are replaced, not supported.
+a.cloud is a neutral application platform. Projects, Calendar, Mail or an infrastructure console are plugins. The core knows no business type of any of them. Old plugin interfaces are replaced, not supported.
 
-This page states the target. The state column in the last section says what exists.
+The state table at the end says what is not built.
+
+An app author writes ordinary functions; WebAssembly, the broker, grants and signing stay out of the code. The simple way is the fast and the safe way.
 
 ## One plugin, one workload
 
@@ -42,11 +44,11 @@ Disabling a plugin, removing a grant or distrusting an authority takes effect at
 
 ## Platform capabilities
 
-The core offers only general interfaces under `acloud:platform`: identity, authorization, scoped data, blobs, secrets, events, jobs, notifications, search, outbound HTTP, configuration, logging and UI extension points. Each needs a grant and is scoped to tenant and plugin. A plugin owns and publishes its own business interfaces.
+The core offers only general interfaces under `acloud:platform`. Each needs a grant and is scoped to tenant and plugin. A plugin owns and publishes its own business interfaces.
 
 ## What stays native
 
-Office engines, PDF and rendering stay native or sandboxed child processes. They become providers behind the same broker and get the same checks.
+Previews and the text of documents are made by sandboxed child processes (`crates/render`, `crates/extract`). Editors are part of their apps.
 
 ## Placement
 
@@ -59,6 +61,5 @@ A binding names where its provider runs: embedded, or an authenticated remote no
 | Signed component admission, versioned generations, graph activation and rollback | Implemented, always built in |
 | Broker, reused workloads, invocation context, HTTP ingress | Implemented, always built in |
 | Administration page for the engine | Implemented |
-| Platform capabilities as WIT | `identity`, `authorization`, `sql`, `transactions`, `config`, `log`, `events`, `jobs`, `notifications`, `directory`, `search`, `live`, `blobs`, `secrets`, `http-client` and `files` are built |
+| Platform capabilities as WIT | Implemented, see [capabilities](capabilities.md) |
 | Remote placement | Not implemented |
-| Removal of the JSON host in `crates/plugins` | Done |

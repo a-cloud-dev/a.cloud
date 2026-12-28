@@ -1,6 +1,6 @@
 # Home: the start page
 
-Asked for by the owner on 2026-12-16: a start page in Google's style, really clean, everything important at a glance. A calm page, not a wall of tiles. Whatever has nothing to say is not shown.
+The start page shows everything important at a glance. It is a calm page, not a wall of tiles. Whatever has nothing to say is not shown.
 
 ## Content, top to bottom
 
@@ -14,7 +14,7 @@ Administrators also see a single line when the last backup is older than a week.
 
 ## Rules
 
-- Home stands above all apps and belongs to none (owner, 2026-12-16). No side navigation: only the a.cloud mark, the switcher and the avatar, then the centred page.
+- Home stands above all apps and belongs to none. No side navigation: only the a.cloud mark, the switcher and the avatar, then the centred page.
 - There is exactly one start page. Files has none of its own and opens with "Meine Dateien".
 - Product pages show the mark and name of the product, never a.cloud. The a.cloud mark is for Home and pages without a product.
 - Home is the first entry of the switcher and the target of `/` after signing in. People can choose Files as their start page.

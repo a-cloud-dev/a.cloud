@@ -31,7 +31,7 @@ Phones and desktop programs sync with a protocol server, not with an app. What s
 | Protocol | Native side | Plugin |
 | --- | --- | --- |
 | WebDAV | In the core, because it shares storage and rights with files. Requests, locks, sync tokens | Files: pages and views |
-| Office, PDF | Sandboxed child processes | Editors and document workflows |
+| Previews and text of documents | Sandboxed child processes (`crates/render`, `crates/extract`) | Editors and document workflows |
 
 - No plugin is on the path of a WebDAV, mail or Matrix request; calendars and address books are the exception, their plugins answer them. A client syncs as fast as today, and it keeps syncing while an app is off, being updated or not installed.
 - The store is the truth. A plugin writes through the port first and then its own tables. It learns of changes from durable events and repairs what it missed.
@@ -39,8 +39,6 @@ Phones and desktop programs sync with a protocol server, not with an app. What s
 - The native side feeds protocol data to search itself. The app only says how a hit is opened. Without the app the hit is not shown.
 - A port carries protocol terms such as object, version or message, never the terms of one app. It is built with its first user and is stable only after the second.
 - Large content crosses as a reference to a blob, never inline.
-
-An earlier version of this page gave the data to the plugins. That would have put a sandboxed call into every sync request, tied clients to the state of an app, and split transactions that must not be split, such as assigning a UID.
 
 ### Rules for server services
 
@@ -52,15 +50,7 @@ An earlier version of this page gave the data to the plugins. That would have pu
 - Without the service its port answers `unavailable`, and everything else works.
 - Transactions do not span core and service. A plugin writes through the port first and repairs from events.
 
-The calendar and the contacts have left: their plugins keep the data and answer CalDAV and CardDAV themselves. Mail has left: receiving, mailboxes, IMAP, rules, domains and keys belong to the Mail app. What stays is one outgoing mail server that the administrator enters, and one function to send a message through it, the same for every plugin. Chat and calls have left, too: their plugin keeps rooms and messages, serves its own clients and talks to a media server the administrator enters.
-
-## Leaves
-
-| App | Today |
-| --- | --- |
-| Projects, Wiki, Calendar, Contacts, Chat, Meet, Mail | Built-in pages and their code are removed; the protocol servers and their data stay. The apps come back as plugins |
-| Drive interface, home page widgets, AI panel | `server`, `server/resources` |
-| Editors for documents, sheets, slides, PDF | `crates/editor`, `server`, `server/resources` |
+Calendar and contacts are plugins that keep their data and answer CalDAV and CardDAV themselves. Mail is a plugin that does receiving, mailboxes, IMAP, rules, domains and keys. The core only keeps one outgoing mail server that the administrator enters, and one function to send a message through it, the same for every plugin. Chat and calls are a plugin that keeps rooms and messages, serves its own clients and talks to a media server the administrator enters.
 
 ## Rules
 
@@ -69,9 +59,5 @@ The calendar and the contacts have left: their plugins keep the data and answer 
 - An app brings its own tables, WIT, HTTP handlers, pages, texts, search entries, notifications and MCP tools.
 - Pages of an app use the `ui` library and theme of the core. An app ships no own controls and no own style.
 - A plugin that needs something only the core has gets a general interface under `acloud:platform`, never an interface named after the app.
-- An app is moved in one step: the plugin works, then the native code, tables, routes and tests in the core are deleted in the same merge. There is no period with two versions.
-- A `cargo xtask verify` check refuses app names in the core. Apps that have not moved yet are on a list that may only get shorter.
-
-## Order
-
-The plugins for Projects, Wiki, Contacts, Calendar, Chat with Calls and Mail, then the Drive interface with home and AI panel, then the editors.
+- A `cargo xtask verify` check refuses app names in the core.
+- An editor is part of its app and brings its engine with its pages. The core holds no editor and no engine.

@@ -1,16 +1,10 @@
 # Roadmap
 
-## Now: core
+## Today
 
-Files, sharing, trash, versions, search, users, groups, admin, Nextcloud client sync, web app.
+The core has files, sharing, trash, versions, search, users, groups, rights, administration, notifications, the assistant, Nextcloud client sync and the web app. Sign-in has single sign-on through OpenID Connect, two-factor, passkeys, sessions and an audit log. No LDAP: directories connect through an identity provider.
 
-## In progress: identity
-
-Single sign-on through OpenID Connect, two-factor, passkeys, sessions, audit log. No LDAP: directories connect through an identity provider.
-
-## Apps as plugins
-
-The built-in web pages for wiki, projects, calendar, contacts, chat, meetings and mail are removed. They come back as plugins from the store. The server keeps files, office, search, store, administration, IAM, notifications, the assistant and the protocol servers. `nextcloud-parity.toml` tracks the rest.
+Everything else is an app from the store: documents, calendar, contacts, mail, chat, projects and more. Their sources are in [a-cloud-dev/plugins](https://github.com/a-cloud-dev/plugins). `nextcloud-parity.toml` tracks what is missing against Nextcloud.
 
 ## Later
 

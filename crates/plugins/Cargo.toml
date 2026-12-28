@@ -6,51 +6,30 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[features]
-default = ["runtime"]
-runtime = [
-    "dep:acloud-api",
-    "dep:acloud-base",
-    "dep:bytes",
-    "dep:futures-util",
-    "dep:acloud-outbound",
-    "dep:reqwest",
-    "dep:tokio",
-    "dep:tracing",
-    "dep:url",
-]
-
 [dependencies]
-acloud-base = { workspace = true, optional = true }
-acloud-outbound = { workspace = true, optional = true }
-acloud-api = { workspace = true, optional = true }
-bytes = { workspace = true, optional = true }
+acloud-base.workspace = true
+acloud-outbound.workspace = true
+acloud-api.workspace = true
+bytes.workspace = true
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
-futures-util = { workspace = true, optional = true }
+futures-util.workspace = true
 hex = "0.4"
 image.workspace = true
 jsonschema = { version = "=0.67.0", default-features = false }
 quick-xml.workspace = true
-getrandom = "0.4"
-reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde.workspace = true
 serde_json.workspace = true
 percent-encoding.workspace = true
 sha2 = "0.10"
 tar = "0.4"
-tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, optional = true }
+tokio.workspace = true
 toml = "1"
-tracing = { workspace = true, optional = true }
-url = { version = "2", optional = true }
+tracing.workspace = true
+url = "2"
 wasmparser = { version = "0.258", default-features = false, features = ["std", "validate", "simd", "component-model"] }
-zeroize = "1"
 zstd = "0.14"
-
-[[bin]]
-name = "acloud-plugin"
-path = "src/bin/acloud_plugin.rs"
 
 [lints]
 workspace = true

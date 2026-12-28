@@ -1403,20 +1403,6 @@ route = "/apps/{plugin}"
 control = "Everything that saves with a visit"
 
 [[feature]]
-id = "plugins.cli"
-area = "plugins"
-title = "acloud-plugin CLI: keygen, build, verify and publish signed component packages"
-status = "done"
-endpoints = []
-tests = [
-  "crates/plugins/src/sdk.rs::a_folder_is_packed_signed_and_listed",
-  "crates/plugins/tests/component_admission.rs::a_package_of_the_old_host_is_refused_with_its_reason",
-]
-[feature.ui]
-route = "/admin/store"
-control = "Plugin store: registries that publish the packages"
-
-[[feature]]
 id = "files.sweep-unreachable"
 area = "files"
 title = "The storage sweep removes expired shares and the reshares made from them, sent messages after 30 days, stale text extracts, and erases deleted accounts when the shown period ends"
@@ -3498,6 +3484,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/features/store/refusal.test.ts::is said in plain words for what was refused, with the words of the server as details",
+  "crates/plugins/tests/component_admission.rs::a_package_of_the_old_host_is_refused_with_its_reason",
 ]
 [feature.ui]
 route = "/store"

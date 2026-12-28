@@ -1,7 +1,5 @@
 # Services: all in one, or only what you want
 
-Wish of the owner, 2026-12-16: people either take everything or deploy single services on their own, preferably over a private Docker network.
-
 One repository, one version, one release. A service that faces hostile input or can fail on its own runs in its own container.
 
 | Service | Contains | Required | How to run it |

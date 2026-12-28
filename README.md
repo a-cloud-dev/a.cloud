@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="docs/install.md"><strong>Install, update, save and restore</strong></a> &nbsp; · &nbsp;
+  <a href="docs/README.md">All documents</a> &nbsp; · &nbsp;
   <a href="docs/releases">Release notes</a> &nbsp; · &nbsp;
   <a href="docs/feature-map.toml">Feature map</a> &nbsp; · &nbsp;
   <a href="LICENSE">AGPL-3.0</a>
@@ -166,4 +167,4 @@ cargo xtask smoke http://127.0.0.1:8080 --user NAME --password APP_PASSWORD_OR_P
 cargo xtask nextcloud-drift   # recorded upstream files that changed since the pinned commit
 ```
 
-Tests run against a real PostgreSQL from `DATABASE_URL`. `AGENTS.md` describes the layout and the rules; the rules are enforced by `xtask`, not by prose. GitHub Actions is switched off for the organisation, so GitHub runs no checks: run `cargo xtask ci` before every merge and keep `target/ci/report.json` as evidence (`docs/ci.md`). `cargo xtask nextcloud-drift` is no longer run on a schedule; run it by hand.
+Tests run against a real PostgreSQL from `DATABASE_URL`. `AGENTS.md` describes the layout and the rules; the rules are enforced by `xtask`, not by prose. GitHub Actions is switched off for the organisation, so GitHub runs no checks: run `cargo xtask ci` before every merge and keep `target/ci/report.json` as evidence (`docs/ci.md`). Run `cargo xtask nextcloud-drift` by hand.

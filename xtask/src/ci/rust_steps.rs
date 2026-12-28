@@ -28,27 +28,6 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
-        name: "plugin cli test",
-        groups: APP,
-        args: &[
-            "test",
-            "--locked",
-            "-p",
-            "acloud-plugins",
-            "--no-default-features",
-        ],
-        lane: ROOT,
-        ..STEP
-    },
-    Step {
-        name: "plugin cli dependencies",
-        groups: APP,
-        program: SELF,
-        args: &["plugin-deps"],
-        lane: ROOT,
-        ..STEP
-    },
-    Step {
         name: "clippy",
         groups: APP,
         args: &[
