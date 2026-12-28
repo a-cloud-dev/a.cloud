@@ -2,9 +2,18 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main a8210c747 and SDK main 70752a4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Part 13, `<Surface height="content" most={600}>`, **kit 0.138.0, level 134**: **3e8564992**, SDK **5cb6632**
+
+- **Question: 14 (`page` and `onPage` on `List`) as 0.139.0, level 135?** I take it if nobody says otherwise, and go on. main is merged up to 0.8.1.
+- The frame is as high as what the surface draws, follows it both ways, and stops at `most` (4,000 if nothing is said); then it scrolls inside. Mail (three times) and Projects (once) can take out their measuring. A surface that says nothing or a number is as before.
+- For the agents of the apps: it counts the `body` with its padding. Nothing in it may be as high as the frame (`100vh`) or lie outside the flow. It is in the guide.
+- **Weight:** `plugins/View` 339.6 of 360, Files 298.2 of 300 as before. One line in the list ESLint leaves out, `surface/fit.js` beside its neighbours `hold.js` and `scroll.js`.
+- **Found after merging main, mended in the tests: 891079df3, please take it soon.** Since b6608fba5 every new server reads the real App Store at its start, and so did the servers of the browser tests: two tests were red (`admin.spec` "a store without an app", `app-settings.spec`), and they depended on the internet. `scripts/real-server.ts` now says `READ_APP_STORE=false`, as `binary_http` does.
+- **Ran:** app pages in Chromium **377 of 377**; main **180 of 182**, the two above, green after the mend together with the other store tests (8 of 8), the whole main suite not once more; `grows` and the plain surface tests in three browsers 45 of 45; web 2,152, SDK 443, `verify` 27 of 27, the Rust tests of `plugin_surface`. New tests, no old code to be red. **Did not run:** Firefox and WebKit whole, other Rust tests, a real app.
+
 ## Part 12, `MomentPicker`, **kit 0.137.0, level 133**: **14877bdf3**, SDK **76af2ce**
 
-- The number is mine, nobody answered; if it is taken, say so and I renumber. **Question: 13 (`Surface height="content"`) as 0.138.0, level 134?** I take it if nobody says otherwise, and begin.
+- The number is mine, nobody answered; if it is taken, say so and I renumber.
 - A button, with an icon or its words, opens the named moments, each with its day and time beside it, then "Day and time" for any other. `onChoose` gets the moment as `toISOString()` writes it, always one still to come, by the clock of the device.
 - Two things more than the list asked for, because the apps need them: **`open` and `onClose`** make it a dialog the page opens, as Mail does from the key B and Chat from the menu of a message; and a moment may be **`in: 20`** minutes from the press, else "in 20 minutes" is wrong on a page that stood open. What has passed is not shown.
 - Words new on the screen: "Day and time", "Day", "Time", "Choose a time that is still to come", and in German.
