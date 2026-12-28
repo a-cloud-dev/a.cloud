@@ -259,3 +259,14 @@ test.describe('with a finger', () => {
     await expect(menu(page)).toBeHidden()
   })
 })
+
+test('an entry copies the link of an address in the press itself', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await ready(page)
+  await press(page, 'Menu').click()
+  await page.getByRole('menuitem', { name: 'Copy link' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  await expect(answered(page)).toHaveText('"link"')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^http.*\/letters\/7$/)
+})

@@ -8,6 +8,7 @@ import { Recent } from './recent.tsx'
 import { Register } from './register.tsx'
 import { Staying } from './staying.tsx'
 import { Both, Chosen, Resting } from './chosenRows.tsx'
+import { Tasks } from './tasks.tsx'
 import { Lines, Undone } from './undone.tsx'
 import { Letters, Write } from './writing.tsx'
 
@@ -230,4 +231,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Looks, Chosen, Resting, Undone, Lines, Both, Shared, Answered, Begin, Recent, Register, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })
+definePlugin({ views: { Easel, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Both, Shared, Answered, Begin, Recent, Register, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })

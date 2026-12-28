@@ -143,7 +143,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       )
     case 'Row':
       return (
-        <Row gap={node.props.gap} align={node.props.align} wrap={node.props.wrap}>
+        <Row gap={node.props.gap} align={node.props.align} cross={node.props.cross} wrap={node.props.wrap}>
           {children}
         </Row>
       )

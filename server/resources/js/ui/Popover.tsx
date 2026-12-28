@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useRef, type ReactElement, type ReactNode } from 'react'
 import { Popover as Root, PopoverAnchor, PopoverContent, PopoverTrigger } from './shadcn/popover'
 import { handOverOpener, openerBehind, openerOf, rememberOpener } from './dom/returnFocus'
 import { keepOpenOnToast } from './shadcn/toasts'
@@ -49,6 +49,7 @@ function focusPanel(event: Event): void {
 
 export function Popover({ trigger, anchor, target, label, children, open, onOpenChange, side, align = 'start', size = 'fit', padding = 'normal', focus = 'move', restoreFocus = true, role = 'dialog', id, multiselectable, testId, width, within }: Props) {
   const keep = focus === 'keep'
+  const opener = useRef<HTMLButtonElement>(null)
   const shown = target === undefined ? open : target !== null && open !== false
   const begin = (event: Event) => {
     if (event.currentTarget instanceof HTMLElement) rememberOpener(event.currentTarget, openerOf(document.activeElement))
@@ -60,12 +61,12 @@ export function Popover({ trigger, anchor, target, label, children, open, onOpen
     if (keep || !restoreFocus) return
     if (target instanceof HTMLElement) return target.focus()
     if (!(event.currentTarget instanceof HTMLElement)) return
-    if (document.activeElement === document.body) openerBehind(event.currentTarget)?.focus()
+    if (document.activeElement === document.body) (opener.current ?? openerBehind(event.currentTarget))?.focus()
     else handOverOpener(event.currentTarget)
   }
   return (
     <Root open={shown} onOpenChange={onOpenChange}>
-      {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : null}
+      {trigger ? <PopoverTrigger asChild ref={opener}>{trigger}</PopoverTrigger> : null}
       {anchor ? <PopoverAnchor asChild>{anchor}</PopoverAnchor> : null}
       {target ? <PopoverAnchor virtualRef={{ current: { getBoundingClientRect: () => rectOf(target) } }} /> : null}
       <PopoverContent

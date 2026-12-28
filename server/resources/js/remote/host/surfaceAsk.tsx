@@ -76,11 +76,12 @@ function useStartAtFirst(wanted: boolean) {
   useEffect(() => (wanted ? nextFrame(() => document.querySelector<HTMLElement>(FIRST_ITEM)?.focus()) : undefined), [wanted])
 }
 
+type Copy = (given: string) => Promise<void>
 type AnchoredProps<Asked> = { asked: Asked; box: Box; answer: (value: string | null) => void }
 
 const placed = (style: Omit<Box, 'ceiling'>) => <span aria-hidden className="pointer-events-none fixed" style={style} />
 
-function AnchoredMenu({ asked, box: { ceiling, ...place }, answer }: AnchoredProps<MenuAsked>) {
+function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, answer }: AnchoredProps<MenuAsked> & { copy: Copy }) {
   useStartAtFirst(asked.keyboard)
   const items = asked.entries.map((entry) => ({ ...entry, icon: isIcon(entry.icon) ? entry.icon : undefined }))
   return createPortal(
@@ -91,7 +92,10 @@ function AnchoredMenu({ asked, box: { ceiling, ...place }, answer }: AnchoredPro
       keepBelow={ceiling}
       onOpenChange={(open) => (open ? undefined : answer(null))}
       trigger={placed(place)}
-      entries={menuEntries({ items }, (item) => answer(item.id))}
+      entries={menuEntries({ items }, (item) => {
+        if (item.copy !== undefined) void copy(item.copy)
+        answer(item.id)
+      })}
     />,
     document.body,
   )
@@ -101,7 +105,7 @@ function AnchoredEmoji({ box: { left, top, width, height }, answer }: Omit<Ancho
   return createPortal(<EmojiPicker open restoreFocus={false} trigger={placed({ left, top, width, height })} onOpenChange={(open) => (open ? undefined : answer(null))} onChoose={answer} />, document.body)
 }
 
-export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string): { ask: Ask; allow: () => void; shown: ReactNode } {
+export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string, copy: Copy): { ask: Ask; allow: () => void; shown: ReactNode } {
   const [shown, setShown] = useState<Shown | null>(null)
   const pending = useRef<((value: unknown) => void) | null>(null)
   const turn = useRef(0)
@@ -154,5 +158,5 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   const { turn: key, asked } = shown
   if (asked.t === 'dialog') return { ...asking, shown: <Dialog.View key={key} asked={asked} app={app} answer={chosen} /> }
   if (!('box' in shown)) return asking
-  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} asked={asked} box={shown.box} answer={chosen} /> }
+  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} copy={copy} asked={asked} box={shown.box} answer={chosen} /> }
 }

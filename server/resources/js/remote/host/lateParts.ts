@@ -6,6 +6,7 @@ const named = (...types: TreeNode['type'][]): Names => new Set(types)
 
 const open = lateFile(() => import('./openParts.ts'))
 const pickers = lateFile(() => import('./pickers.tsx'))
+const popups = lateFile(() => import('./cellPopups.ts'))
 const rare = lateFile(() => import('./rareParts.ts'))
 
 const FILES = [
@@ -19,6 +20,9 @@ export const RemoteSurface = open.part((parts) => parts.RemoteSurface)
 
 export const RemotePicker = pickers.part((parts) => parts.RemotePicker)
 
+export const ChoicePopup = popups.part((parts) => parts.ChoicePopup)
+export const DayPopup = popups.part((parts) => parts.DayPopup)
+
 export const BoardPart = rare.part((parts) => parts.BoardPart)
 export const RemoteCommandPicker = rare.part((parts) => parts.RemoteCommandPicker)
 export const RemoteDockWindow = rare.part((parts) => parts.RemoteDockWindow)
@@ -31,7 +35,7 @@ export const RibbonPart = rare.part((parts) => parts.RibbonPart)
 
 export async function prepareLateParts(): Promise<void> {
   await open.prepare()
-  await Promise.all([rare.prepare(), pickers.prepare()])
+  await Promise.all([rare.prepare(), pickers.prepare(), popups.prepare()])
 }
 
 export function lateFor(types: readonly string[]): Promise<unknown> | undefined {

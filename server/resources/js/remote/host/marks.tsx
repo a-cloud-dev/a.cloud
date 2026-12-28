@@ -61,9 +61,21 @@ export function AvatarMark({ session, name, label, colour, square, showName, fil
   )
 }
 
-export const textsOf = (marks: readonly (Mark | LeadMark | TrailMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
+const textsOf = (marks: readonly (Mark | LeadMark | TrailMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
 
-export const isSaid = (name: string | undefined, texts: readonly string[]): boolean => name !== undefined && texts.some((text) => text.includes(name))
+const isSaid = (name: string | undefined, texts: readonly string[]): boolean => name !== undefined && texts.some((text) => text.includes(name))
+
+function wordsOf(mark: Mark): string {
+  if (mark.kind === 'text') return mark.text
+  if (mark.kind === 'date') return String(mark.value)
+  return mark.kind === 'avatar' ? (mark.name ?? mark.label ?? '') : mark.label
+}
+
+export const spokenIn = (marks: readonly Mark[]): string =>
+  marks
+    .filter((mark) => mark.kind !== 'avatar' || !isSaid(mark.name ?? mark.label, textsOf(marks)))
+    .map(wordsOf)
+    .join(' ')
 
 function linked(session: Session, to: string | undefined, content: ReactNode, links: boolean): ReactNode {
   const href = links ? linkOf(session, to) : null
