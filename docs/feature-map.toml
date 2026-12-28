@@ -2097,6 +2097,61 @@ route = "/apps/{plugin}"
 control = "Contents"
 
 [[feature]]
+id = "plugins.pasted-files"
+area = "plugins"
+title = "A file from the clipboard goes to one field, area or text of an app"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/report.spec.ts::a picture from the clipboard goes to the one part it belongs to",
+  "server/resources/e2e-plugins/report.spec.ts::in a dialog a pasted picture goes to the field there",
+  "server/resources/e2e-plugins/report.spec.ts::a dialog without a place for files keeps a paste from the page behind",
+  "server/resources/e2e-plugins/report.spec.ts::words that come with a picture are pasted as words into a field, and a file that is not wanted is refused",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Paste"
+
+[[feature]]
+id = "plugins.sign-on-narrow"
+area = "plugins"
+title = "A mark of a row keeps only its sign where the list has no room"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/epics.spec.ts::a mark with a sign says its name where the list has room, and in all rows only the sign where it has not",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.form-files"
+area = "plugins"
+title = "Attached files as rows are as wide as their form"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/report.spec.ts::attached files as rows are as wide as the fields of their form",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Attachments"
+
+[[feature]]
+id = "plugins.lone-point"
+area = "plugins"
+title = "A line with one known point shows it"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/epics.spec.ts::a line with a single known point shows that point",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Chart"
+
+[[feature]]
 id = "plugins.fold-section"
 area = "plugins"
 title = "A section of an app opens and closes with its title row and says in short what it holds"

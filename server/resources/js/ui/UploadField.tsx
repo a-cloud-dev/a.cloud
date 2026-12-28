@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useT } from '@/i18n'
 import { PaperclipIcon, UploadIcon } from 'lucide-react'
 import { Button, IconButton } from './Button'
+import { accepts } from './accepts'
+import { useFilePaste } from './filePaste'
 import { UploadRows } from './UploadRows'
 import { isPending, uploadedOf, useFieldUploads, type Upload, type UploadItem, type Uploaded } from './useFieldUploads'
 
@@ -28,6 +30,10 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
     if (now.some((item) => item.id !== undefined)) tell(now)
   })
 
+  const place = useRef<HTMLDivElement>(null)
+  useFilePaste(place, !disabled, (files) =>
+    files.slice(0, multiple ? undefined : 1).forEach((file) => add(file, { replace: !multiple, refused: accepts(accept, file) ? undefined : t('plugin.upload.refused') })),
+  )
   const choose = t(multiple ? 'plugin.upload.chooseMany' : 'plugin.upload.choose')
   const open = () => input.current?.click()
   const picker = (
@@ -54,13 +60,15 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
   if (foot)
     return (
       <>
-        {picker}
-        <IconButton icon={PaperclipIcon} label={label || choose} disabled={disabled} onClick={open} />
+        <div ref={place} className="contents">
+          {picker}
+          <IconButton icon={PaperclipIcon} label={label || choose} disabled={disabled} onClick={open} />
+        </div>
         {foot.rowsAt ? createPortal(chosen, foot.rowsAt) : null}
       </>
     )
   return (
-    <div role="group" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : choose} className="flex w-full flex-col items-start gap-2">
+    <div ref={place} role="group" aria-labelledby={label ? labelId : undefined} aria-label={label ? undefined : choose} className="flex w-full flex-col items-start gap-2">
       {label ? <span id={labelId} className="text-sm font-medium">{label}</span> : null}
       {picker}
       <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={open}>

@@ -56,9 +56,9 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
 
   if (files.length === 0) return null
   return (
-    <>
+    <div className="min-w-0 self-stretch">
       <AttachedFiles label={label} rows={as === 'rows'} files={files.map(drawn)} />
       {index < 0 ? null : <Lightbox label={label ?? session.plugin.name} index={index} pictures={pictures.map((file) => ({ src: fileAddress(addresses, file.picture), alt: file.name, name: file.name, onDownload: savesOf(file) }))} onIndex={(at) => show(pictures[at]?.id ?? '')} onClose={close} />}
-    </>
+    </div>
   )
 }

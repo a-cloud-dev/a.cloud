@@ -40,6 +40,11 @@ export function useEvenEnds(holderRef: RefObject<HTMLElement | null>, wanted: bo
     evenEnds(holder)
     const observer = new MutationObserver(() => evenEnds(holder))
     observer.observe(holder, { childList: true, subtree: true, characterData: true })
-    return () => observer.disconnect()
+    const width = new ResizeObserver(() => evenEnds(holder))
+    if (holder.parentElement) width.observe(holder.parentElement)
+    return () => {
+      observer.disconnect()
+      width.disconnect()
+    }
   }, [holderRef, wanted])
 }
