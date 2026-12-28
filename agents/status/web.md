@@ -1,6 +1,17 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main b59fd57e4 and SDK main 394de0f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main edcb3752e and SDK main 6830f1c. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Order 57 and `Attachments open`, **kit 0.134.0, level 130**: **d7576b7b0**, SDK **ec1e323**, both mains merged
+
+- (a) **`Section`** with `onFold`, `open` and `short` (flat, as the kit names events, not an object `fold`): the whole title row is the button, 44 px for a finger; `actions` and `facts` stay beside it, closed too. (b) `Surface` from 20 px on.
+- (c) **One counter.** With an unread number at the arrow back the sign of the app never has one, also not another number, and the number stands beside the arrow. Without a number at the arrow the sign keeps its own.
+- (d) A surface with `height="fill"` has **`--foot-room`**, the pixels the round button covers and 8 more, `0px` where none is. The app puts `padding-bottom: var(--foot-room, 0px)` on what scrolls: **Mail has to add that line.** No listener of the surface is called for it; a test counts.
+- **`Attachments open={id} onClose`**: the arrows inside go on and tell `onOpen`. Only files with a `picture` open there; clear `open` in `onClose`, else the same one does not open again.
+- **Red on the old code:** the fold, its 44 px and cut line, the two counters, the counter on top of the arrow, the room below the last row; 20 px red in the SDK. `open` had no old code. A picture showed one more, then tested: a long `short` pushed "Start sprint" off a phone.
+- **Ran:** main browser suite in Chromium with a new server **181 of 181**, all app-page suites in Chromium **358 of 358**, `sprints`, `head`, `attached` in three browsers 57 of 57, `outbox` in three before the counter moved, web 2,133, SDK 438, `verify` 27 of 27. **Did not run:** Firefox and WebKit whole, Rust tests (no Rust changed by me), a real phone, a real app.
+- **Weight:** `plugins/View` 338.5 of 360 (338.0), `files/Folder` and `files/Collection` 297.5 of 300 (297.3).
+- **Next:** 11 as kit 0.135.0, level 131, then 12 to 14.
 
 ## Part 6 `<Comment>` with **kit 0.132.0, level 128**, and order 56: **7989076ea**, **b9ba38c54**, **b9b157a90**; SDK **26803dc**
 
