@@ -39,6 +39,8 @@ pub struct User {
     pub quota_bytes: Option<i64>,
     pub created_at: i64,
     pub start_page: String,
+    pub time_zone: String,
+    pub language: String,
 }
 
 #[derive(Clone, Debug)]

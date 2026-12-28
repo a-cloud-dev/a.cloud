@@ -11,8 +11,8 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
 
     visit.within(&bounds(&[
         ("other", 8),
-        ("person", 4),
-        ("ping", 13),
+        ("person", 3),
+        ("ping", 11),
         ("session", 1),
     ]));
 }
@@ -28,8 +28,8 @@ async fn a_page_with_many_platform_calls_stays_within_its_statements() {
     visit.within(&bounds(&[
         ("other", 14),
         ("own", 16),
-        ("person", 5),
-        ("ping", 39),
+        ("person", 4),
+        ("ping", 37),
         ("rules", 4),
         ("session", 1),
         ("transaction", 2),

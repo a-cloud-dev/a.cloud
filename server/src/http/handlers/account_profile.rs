@@ -146,7 +146,7 @@ pub async fn export(
         "username": user.username,
         "displayName": user.display_name,
         "email": user.email,
-        "timeZone": cloud.profiles.time_zone(user.id).await?,
+        "timeZone": user.time_zone,
         "startPage": user.start_page,
         "createdAt": user.created_at,
         "notifications": preferences.into_iter().collect::<BTreeMap<_, _>>(),

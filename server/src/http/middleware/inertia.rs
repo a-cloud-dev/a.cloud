@@ -3,7 +3,10 @@ use std::sync::Arc;
 
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, ServedTable};
 use acloud_assistant::settings;
+use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_files::usage;
+use acloud_people::profile::avatar_version;
 use acloud_runtime::Caller;
 use laravel::http::Method;
 use laravel::inertia::{self, Props, props};
@@ -17,7 +20,7 @@ use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::Engine;
 use crate::services::opening;
 use crate::support::props::{kept, lazy_page};
-use crate::support::{Account, drive, notification_feed, plugin_page, views};
+use crate::support::{Account, notification_feed, plugin_page, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
 
@@ -85,14 +88,13 @@ fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
         let Some(account) = account else {
             return Ok(None);
         };
-        let user_id = account.user.id;
-        let (usage, zone, avatar) = tokio::try_join!(
-            drive::usage_of(&cloud, user_id),
-            cloud.profiles.time_zone(user_id),
-            cloud.profiles.avatar_version(user_id),
-        )?;
+        let user = account.user;
+        let mut c = cloud.base.connection().await?;
+        let mut used = usage(&mut c, &[user.id]).await?;
+        let used = used.remove(&user.id).ok_or(Error::NotFound)?;
+        let avatar = avatar_version(&mut c, user.id).await?;
 
-        Ok(Some(views::me(&account.user, usage, zone, avatar)))
+        Ok(Some(views::me(&user, used, avatar)))
     })
 }
 
