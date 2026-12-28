@@ -7,6 +7,7 @@ import { enIdentity } from './identity'
 import { enKit } from './kit'
 import { enRichtext } from './richtext'
 import { enShell } from './shell'
+import { enTalk } from './talk'
 import { enStore } from './store'
 
 export const en = {
@@ -19,5 +20,6 @@ export const en = {
   ...enIdentity,
   ...enStore,
   ...enShell,
+  ...enTalk,
   ...enAccount,
 }

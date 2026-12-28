@@ -11,6 +11,8 @@ export async function enter(page: Page, username = 'anna'): Promise<void> {
 
 export const requestLog = async (page: Page): Promise<string[]> => (await page.request.get('/__mock/plugins/log')).json()
 
+export const painted = (page: Page): Promise<unknown> => page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+
 export const watchGaps = (page: Page): Promise<void> =>
   page.evaluate(() => {
     let last = performance.now()

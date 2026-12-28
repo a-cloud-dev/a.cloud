@@ -2096,6 +2096,22 @@ route = "/apps/{plugin}"
 control = "Contents"
 
 [[feature]]
+id = "plugins.comments"
+area = "plugins"
+title = "An app shows comments with author, time, marks, a quote, actions and answers"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/remarks.spec.ts::answers stand one step to the right and answers to them no further, on ${width} pixels",
+  "server/resources/e2e-plugins/remarks.spec.ts::the actions of a comment show under the pointer, and only its own",
+  "server/resources/e2e-plugins/remarks.spec.ts::on a phone the actions of a comment are one menu, and after a removal the keyboard goes on",
+  "server/resources/e2e-plugins/remarks.spec.ts::the quoted passage stands at the edge of the text",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Actions"
+
+[[feature]]
 id = "plugins.phone-reach"
 area = "plugins"
 title = "On a phone the round button makes way, a toast leaves it free, and what stays is as large as a finger"

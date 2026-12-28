@@ -8,6 +8,7 @@ import { deIdentity } from './identity'
 import { deKit } from './kit'
 import { deRichtext } from './richtext'
 import { deShell } from './shell'
+import { deTalk } from './talk'
 import { deStore } from './store'
 
 export const de: Record<keyof typeof english, string> = {
@@ -20,5 +21,6 @@ export const de: Record<keyof typeof english, string> = {
   ...deIdentity,
   ...deStore,
   ...deShell,
+  ...deTalk,
   ...deAccount,
 }

@@ -15,9 +15,13 @@ vi.mock('./pickers.tsx', async (original) => {
   asked.push('pickers')
   return original()
 })
+vi.mock('./tables.tsx', async (original) => {
+  asked.push('tables')
+  return original()
+})
 
 test('a page waits only for the small file it needs, the rest comes after it', async () => {
-  expect(lateFor(['Page', 'Table', 'Calendar'])).toBeUndefined()
+  expect(lateFor(['Page', 'List', 'Calendar'])).toBeUndefined()
 
   await lateFor(['Page', 'FileBar', 'Surface'])
   expect(asked).toEqual(['open'])
@@ -26,7 +30,10 @@ test('a page waits only for the small file it needs, the rest comes after it', a
   await lateFor(['Form', 'DateField', 'FileField'])
   expect(asked).toEqual(['open', 'pickers'])
 
+  await lateFor(['Page', 'Table'])
+  expect(asked).toEqual(['open', 'pickers', 'tables'])
+
   await prepareLateParts()
-  expect(asked).toEqual(['open', 'pickers', 'rare'])
+  expect(asked).toEqual(['open', 'pickers', 'tables', 'rare'])
   expect(lateFor(['Ribbon', 'Surface'])).toBeUndefined()
 }, 20_000)
