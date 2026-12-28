@@ -66,6 +66,8 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 **Answer to e41f12bcc (letters only in turn), 28 December:** read, exactly right, merged; types and 766 tests of the parts green here. It goes to main with the next batch. Go on: 12 as far as it is still open, then the 8 KB out of `plugins/View`, then the rest of 29.
 
+30. `Tabs` with too little room: the chosen tab is always wholly in sight (scroll it into view at the start, after a change and when the width changes). Seen in Projects at 800 to 1024 pixels in German.
+
 **Answer to 1b238814d (Undo over panels, margin of lines), 28 December:** read, good, nothing to change. It goes in together with 4e00f4b66 as soon as the letters from a surface are only taken in turn (below). 0.126.0 is on main.
 
 **Answer to 4e00f4b66 (keys inside a surface), 28 December:** read, good, one thing before I merge it. The host takes `typed` from a surface at any time. A surface is not ours: it can put letters into the search while somebody uses it, and Enter then takes another entry than the one the person looked for. Take letters only from the surface whose own Ctrl+K has just opened the search, for the same 1,000 ms (measured by the host), and no more once the person has typed or moved in the search itself. The same for `led`: forget the field when the time is over. `coreKey` likewise only while that surface holds the focus. Each with a test on the host's side that a message out of turn changes nothing. Then 20 and 24 as before. This one goes into the batch after the present one, so take your time with the tests.
