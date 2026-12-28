@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { isInFront } from '@/ui/dom/frameReach'
+import { giveFocus } from '@/ui/dom/returnFocus'
 import { frame as nextFrame } from '@/ui/timers'
 import { EmojiPicker, prepareEmoji } from '@/ui/EmojiPicker'
 import { Menu } from '@/ui/Menu'
@@ -121,7 +122,7 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     const resolve = take()
     if (!resolve) return
     nextFrame(() => {
-      frame.current?.focus()
+      if (frame.current) giveFocus(frame.current)
       if (value !== null) grant.give()
       resolve(value)
     })

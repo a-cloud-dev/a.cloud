@@ -1,5 +1,5 @@
 import { useRef, type FocusEvent } from 'react'
-import { lastingOpener, openerOf, rememberOpener } from '../dom/returnFocus'
+import { giveFocus, lastingOpener, openerOf, rememberOpener } from '../dom/returnFocus'
 
 type ReturnFocus = {
   onOpenAutoFocus: (event: Event) => void
@@ -24,7 +24,7 @@ export function useReturnFocus(): ReturnFocus {
       const target = lastingOpener(wanted)
       if (!target) return
       event.preventDefault()
-      target.focus()
+      giveFocus(target)
     },
   }
 }
