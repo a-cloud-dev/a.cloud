@@ -2,6 +2,14 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main c67a79eeb and SDK main ee3a14f. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Orders 50, 51 and `<Attachments>`, kit 0.131.0, level 127: **dcf87615a**, merged with main c67a79eeb in **49ee56904**, SDK `sdk/kit-apps` **394de0f**
+
+- **50:** in a `surface.dialog` a label takes the room its value does not need and wraps, 1440 and 375, both languages. **51:** in a text that is read a fold opens and closes anywhere on its title row, Enter and Space too, with `aria-expanded`; marking words does not turn it, a link leads away. Opening tells the app no change.
+- **7** `<Attachments files onOpen onRemove onChoose>`: tiles or rows, a picture opens large with the arrows, menu with download, entries of the app and remove; loads with its first use. Guide "Attached files"; the guide now also names the first press in a surface (18), Alt+T (38) and the pictures left out on a phone (29).
+- **Mended on the way, for every page:** a row removed from its own menu lost the focus, now the next row has it; the large picture did not give the focus back (the store gallery too).
+- **Red on the old code:** 50 in three browsers at both widths, 51 (4 of 5, the link led away before too), the focus after a menu. **Ran** on dcf87615a: main browser suite in Chromium **181 of 181**, all app-page suites in Chromium **328 of 328**. After merging main: `folds`, `facts`, `attached`, `backlog`, `undone` in three browsers 94 passed, 2 skipped; web 2,120, SDK 431, tsc, eslint, `verify` 28 of 28. **Did not run:** the whole browser suites after the merge, Firefox and WebKit whole, Rust tests, screen reader, real phone, the apps themselves.
+- **Weight:** the picture banner moved to a late part. `plugins/View` 352.3 of 360 (352.4 before), so **7.7 KB are free, not the 8 wanted**: more moves out before the next part. `files/Folder` 297.1 of 300 (296.7 before).
+
 ## Order 54, alone: a row that stays stands directly under the bar: **3ae1d91b3** on main c67a79eeb. Host only, kit stays 0.130.0
 
 - A browser measures `sticky` from inside the padding of what scrolls, so the row stopped 16 px below the bar and the text showed through. `ui/StayingRow.tsx` takes that padding back, whatever it is, so it is written to hold in a dialog or a panel too; tried only in a page.
