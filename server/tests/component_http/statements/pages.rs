@@ -10,9 +10,9 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
     let visit = counted.count(&path, &[], "found").await;
 
     visit.within(&bounds(&[
-        ("other", 10),
+        ("other", 8),
         ("person", 4),
-        ("ping", 15),
+        ("ping", 13),
         ("session", 1),
     ]));
 }
@@ -26,10 +26,10 @@ async fn a_page_with_many_platform_calls_stays_within_its_statements() {
     let visit = counted.count(&path, &[], "found").await;
 
     visit.within(&bounds(&[
-        ("other", 16),
+        ("other", 14),
         ("own", 16),
         ("person", 5),
-        ("ping", 41),
+        ("ping", 39),
         ("rules", 4),
         ("session", 1),
         ("transaction", 2),

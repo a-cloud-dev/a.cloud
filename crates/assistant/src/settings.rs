@@ -136,16 +136,19 @@ impl StoredAiSettings {
     }
 }
 
+pub fn read(stored: Option<&str>) -> StoredAiSettings {
+    let Some(raw) = stored else {
+        return StoredAiSettings::default();
+    };
+    serde_json::from_str(raw).unwrap_or_else(|error| {
+        tracing::error!(%error, "the stored AI settings are unreadable: AI is closed");
+        StoredAiSettings::closed()
+    })
+}
+
 pub async fn load(cloud: &Cloud) -> StoredAiSettings {
     match stored(cloud).await {
-        Ok(None) => StoredAiSettings::default(),
-        Ok(Some(raw)) => match serde_json::from_str(&raw) {
-            Ok(stored) => stored,
-            Err(error) => {
-                tracing::error!(%error, "the stored AI settings are unreadable: AI is closed");
-                StoredAiSettings::closed()
-            }
-        },
+        Ok(stored) => read(stored.as_deref()),
         Err(error) => {
             tracing::error!(%error, "the AI settings could not be read: AI is closed");
             StoredAiSettings::closed()

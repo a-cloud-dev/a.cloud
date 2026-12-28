@@ -1,19 +1,9 @@
 use super::Home;
 
-const THEMES: [&str; 3] = ["system", "light", "dark"];
+pub(crate) const THEME_OF_THE_DEVICE: &str = "system";
+const THEMES: [&str; 3] = [THEME_OF_THE_DEVICE, "light", "dark"];
 
 impl Home {
-    pub async fn theme(&self, user_id: i64) -> crate::Result<String> {
-        let stored: Option<String> = sqlx::query_scalar(
-            "SELECT value FROM user_preferences WHERE user_id = $1 AND key = 'theme'",
-        )
-        .bind(user_id)
-        .fetch_optional(&self.db)
-        .await?;
-
-        Ok(stored.unwrap_or_else(|| "system".to_owned()))
-    }
-
     pub async fn set_theme(&self, user_id: i64, theme: &str) -> crate::Result<()> {
         if !THEMES.contains(&theme) {
             return Err(crate::Error::invalid("theme", "unknown theme"));
