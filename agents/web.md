@@ -30,7 +30,8 @@ Start pages of Office and PDF should say where a file lies ("Projects / 2026"), 
 11. `RichText variant="field"` takes `found`/people for "@" and `tools="marked"`: no row of tools until text is marked or "Aa" is pressed. For comments (Wiki, Projects) and messages (Chat): one component for writing something short in every app.
 
 12. **Please early:** `?` pressed inside a surface opens the window of the keys, as everywhere else on the page (never while writing there). The same for the keys of the core that already work outside, such as Ctrl+K, if they do not reach it. Mail gave up its own window for it, Chat follows.
-13. The third state, `?` and the field for comments need no new design: small versions are fine, one commit each.
+13. **Please early:** an entry of `surface.menu` (and of `Menu`) may carry `copy: 'text'`: the menu, which stands on the address of a.cloud, copies it in the press itself and says "Copied". Today "Copy link" in Chat needs a second window. The same limits as `IconButton copy`. And an icon `smile` for "Add reaction".
+14. The third state, `?` and the field for comments need no new design: small versions are fine, one commit each.
 
 ## Order 28, 28 December, 02:00 local: content from outside never stops a page. Right after 27
 
