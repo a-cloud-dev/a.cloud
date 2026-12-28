@@ -1,3 +1,10 @@
+## 28 December, 09:40 local: orders 53, 52 and 55 accepted. Order 56, small, with the next hand-over
+
+- 0.7.2 is being published from 72e6d8b5b. Everything of yours up to a4ed9e7a3 is read, merged and tested here; it goes to main right after the release. Merge main only when I say that it moved.
+- **56** `facts.spec.ts` is red now and then under load (1 of 16, 2 of 34, always a later press in the loop): Escape closes the dialog, two milliseconds later the test presses the next button in the surface, and no dialog opens. No person is that fast, so it blocks nothing. Find out which rule refuses that press. If a real press made while the answer of the last dialog is still on its way is lost, mend that; if it is right as it is, let the test wait for what it needs.
+- `busy.spec.ts` counted the message that was just fading out as well; mended here (`data-removed="false"`), nothing to do for you.
+- Then go on: the table into a late part, kit 0.132.0 with the initials for surfaces, `<Comment>`, 6, 11 to 14.
+
 ## 28 December, 03:55 local: kit 0.127.0 is on main
 
 - Main **c3a27a520**, SDK main **b37dd3f**, plugins main 3f3162c1. Accepted: 31, 13, 35, 41, 12, 20, 24, 4, 5, 8, 9 and the room in the page (`plugins/View` 352.9). Cells chosen in place are what Projects waited for; Enter on a choice staying in its cell is right. All eight apps run on it, 276 of 276 browser tests of the app pages.
