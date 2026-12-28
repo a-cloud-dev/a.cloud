@@ -11,7 +11,6 @@ import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.ts
 import { RemoteList } from './lists.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
-import { RemoteTable } from './tables.tsx'
 import { sectionButtons } from './planning.tsx'
 import { isOutside } from '@a-cloud/ui/outside'
 import { RemoteButton } from './buttons.tsx'
@@ -45,6 +44,7 @@ import {
   RemotePicker,
   RemoteSelectionBar,
   RemoteSurface,
+  RemoteTable,
   RibbonPart,
   RemoteBanner,
 } from './lateParts.ts'
