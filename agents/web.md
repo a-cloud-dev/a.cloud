@@ -5,6 +5,17 @@
 - After 11 **no change of the kit or the host** until 0.8.0 is out. Instead, on your branch: run both whole browser suites in Firefox and WebKit on main once and mend what is red in the tests; hand over real faults of the product each as its own small commit with a line of what a person sees.
 - The label of `RichText` for screen readers ("Text" instead of its `label`): take it into that round, it is a fault.
 
+## Order 59, 28 December: in WebKit the cursor sometimes does not land in the text
+
+Parts 11 to 14 are seen; they are read and merged after 0.8.1. Until then one fault, found by the release run of 0.8.1 (`filebar.spec.ts:44`, WebKit, red at line 46):
+
+- Opening a file, rarely (about 1 of 60, mostly the first page of a fresh browser), the text of the surface does not get the keyboard. In a bad case the surface calls `element.focus()` while `document.hasFocus()` is true, but `document.activeElement` stays `BODY`.
+- Asking the surface again in `boot.js` (three times, 100 ms apart) did not mend every case, so find the cause first: log focus, blur and focusin in the page and in the frame, and compare a good and a bad opening.
+- Mend the cause in the shell, not in each app. No longer waiting in the test, no retry of the test.
+- Proof: at least 200 openings in a fresh WebKit without a miss, before and after with numbers, and the same test in Chromium and Firefox.
+
+One small commit, status in `agents/status/web.md`, push.
+
 ## 28 December, 12:00 local: order 57 accepted, the next version is close
 
 - d7576b7b0 / ec1e323 are read and go to both mains today, as kit 0.134.0, level 130. The fold is what Mail and Projects needed.
