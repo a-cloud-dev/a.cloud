@@ -96,7 +96,7 @@ test('files are a paper clip beside buttons, their names stand below, and the wo
   const clip = page.getByRole('button', { name: 'Choose files' })
   const send = page.getByRole('button', { name: 'Send' })
   expect((await boxOf(clip)).width).toBe(32)
-  expect(await middle(clip)).toBe(await middle(send))
+  await expect.poll(async () => (await middle(clip)) - (await middle(send))).toBe(0)
   await page.locator('input[type="file"]').setInputFiles({ name: 'quay.txt', mimeType: 'text/plain', buffer: Buffer.from('quay') })
   await expect(page.getByText('quay.txt').first()).toBeVisible()
   expect((await boxOf(page.getByText('quay.txt').last())).y).toBeGreaterThan((await boxOf(send)).y + 30)
