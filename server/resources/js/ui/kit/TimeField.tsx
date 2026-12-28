@@ -13,7 +13,7 @@ const merge = (state: State, change: Partial<State>): State => ({ ...state, ...c
 
 const closed: State = { open: false, text: null, moved: null }
 
-const reveal = (option: HTMLElement | null) => option?.scrollIntoView({ block: 'center' })
+const reveal = (option: HTMLElement | null) => void option?.scrollIntoView({ block: 'center' })
 
 export function TimeField({ label, value, onChange, step = 30, error, disabled, onClear, hideLabel, clock, placeholder }: Props) {
   const locale = useLocale()

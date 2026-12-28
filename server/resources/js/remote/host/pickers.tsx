@@ -20,7 +20,7 @@ function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField'>) {
   const listens = events.includes('change')
   const [values, change] = useDraft(session, id, props.values, listens)
   const options = props.options.map((option) => ({ id: option.value, label: option.label, lead: leadOf(session, option) }))
-  return <MultiSelectField label={props.label} options={options} value={values} onChange={change} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
+  return <MultiSelectField label={props.label} options={options} value={values} onChange={change} onCreate={events.includes('create') ? (name) => void session.emit(id, 'create', name) : undefined} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
 }
 
 function RemoteDateField({ session, node }: PartProps<'DateField'>) {

@@ -7,6 +7,7 @@ import { Begin } from './begin.tsx'
 import { Outside } from './outside.tsx'
 import { Outbox } from './outbox.tsx'
 import { Comments, Crew, Folds, Harbour, LongLetter } from './reading.tsx'
+import { Labels } from './labels.tsx'
 import { Remarks } from './remarks.tsx'
 import { Report } from './report.tsx'
 import { Epics } from './epics.tsx'
@@ -242,4 +243,4 @@ function Looks() {
   )
 }
 
-definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })
+definePlugin({ views: { Attached, Easel, Assignee, Backlog, Whole, Looks, Chosen, Resting, Undone, Lines, Tasks, Comment, Both, Shared, Answered, Begin, Recent, Register, Remarks, Sprints, Labels, Report, Epics, Small, Comments, Crew, Folds, Harbour, LongLetter, Outbox, Staying, Timer, Letter, Styles, Sheet, Outside, Write, Year }, windows: Windows })

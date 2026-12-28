@@ -2193,6 +2193,22 @@ route = "/apps/{plugin}"
 control = "Back"
 
 [[feature]]
+id = "plugins.new-choice"
+area = "plugins"
+title = "A field with several choices finds one by its name and makes a new one"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/labels.spec.ts::a label is found or made without leaving the field, on ${width} pixels",
+  "server/resources/e2e-plugins/labels.spec.ts::a name that is there already is not offered as a new one, however it is written",
+  "server/resources/e2e-plugins/labels.spec.ts::choices without new ones open as before",
+  "server/resources/e2e-plugins/labels.spec.ts::the arrows keep the marked entry of a long list in sight",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Labels"
+
+[[feature]]
 id = "plugins.comments"
 area = "plugins"
 title = "An app shows comments with author, time, marks, a quote, actions and answers"
