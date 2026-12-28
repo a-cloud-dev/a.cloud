@@ -2,6 +2,20 @@
 
 Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main a8210c747 and SDK main 70752a4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
 
+## Both suites in Firefox and WebKit, two faults mended; main with 0.8.0 merged in **cdbef7fdf**
+
+- **Question: may 12 (`MomentPicker`) begin, and with which number?** 0.8.0 is out. I take kit 0.137.0, level 133 if nobody says otherwise. Part 11 (a8473fd8f, SDK b5cd252) is **not in main yet**.
+- **Mended, c55ba04d5: a file dropped on Files in Safari could do nothing and say nothing.** When Safari finds no path on the disk for it, reading failed silently. The file itself is taken now; folders are walked as before. Seen with a file made in the page; whether a person meets it with a file of the Finder I cannot say, I have no Safari.
+- **Mended, 28c7cf71b: `RichText` is called by its `label` for screen readers**, not "Text", also when read and when written together. No change of the kit. **Browser tests of apps that look for a text box named "Text" need its label now.**
+- **On my branch with part 11 (main a8210c747):** Firefox main **182 of 182**, app pages **364, 6 skipped**. WebKit app pages **364, 6 skipped**. WebKit main, for the first time: **174 passed, 7 failed, 1 did not run**:
+  - 2 the dropped files above, red on the old code and green now.
+  - 3 tests too fast for WebKit (hours of a week twice, scrolling a long folder), mended in d912dc074; scrolling 24 of 24 in WebKit after it.
+  - `plugin-page`: the style that Playwright adds for a screenshot is refused by our policy; without screenshots green. Not a fault, left.
+  - `passkey`: Playwright's stand-in gives WebKit an answer that is no real one, so passkeys in Safari are **not proven**.
+- The main suite has no WebKit project in the repository; I ran it with a file of my own. **Question: shall it get one, without those two?** I leave it as it is.
+- **After merging 0.8.0, with a new server:** Chromium main **182 of 182**, app pages **370 of 370**, web 2,151, SDK 441 (its main merged in 9be6afa), `verify` 27 of 27. Texts and pasted files in three browsers 160 passed, 2 skipped, before the merge. **Did not run:** Firefox and WebKit after the merge, Rust tests, a real Safari, a real app.
+- **Weight:** `plugins/View` 339.3 of 360, Files 298.0 of 300.
+
 ## Part 11, `MultiSelectField onCreate`, **kit 0.136.0, level 132**: **a8473fd8f**, SDK **b5cd252**; three tests of main mended in **a75134c0d**
 
 - With `onCreate` a field above the options finds one by its name; a name that is not there is offered as "Create". Arrows and Enter without leaving the field, a long list keeps the marked entry in sight. A name that is there, however written, is not offered again. Without `onCreate` nothing changes.
