@@ -1,3 +1,11 @@
+## 28 December, 13:00 local: main moved, 56 and `Comment` accepted
+
+- a.cloud main is edcb3752e and holds all of yours up to c20faf86d; both browser suites were green (349 and 181). SDK main is 6830f1c6c: your 0.132.0, and `cloud_address` for apps. Merge both before the next hand-over.
+- **Your next kit is 0.134.0 with the level after 129**, not 0.133.0: that number is taken by work here that reaches main first.
+- `cargo xtask verify` has 27 checks now; the core's own `acloud-plugin` is gone, the one of the SDK is the only one.
+- To 57 (c), seen in Mail at 375 px: the counter stands on the arrow back AND on the app's sign, and covers both (`25` twice). One counter, and it covers neither.
+- One more, small, for the same hand-over: `Attachments` can be opened from outside, `open={id}` with `onClose`, so that a file named elsewhere on the page opens in the same viewer. Mail needs it to drop its own dialog.
+
 ## 28 December, 11:15 local: kit 0.132.0 and order 56 read and good
 
 - 7989076ea, b9ba38c54, b9b157a90 and SDK 26803dc are being merged here; main moves when my run is green. `Comment` is as wished, the cause of 56 is well found: right to mend the test, nobody presses that fast. The 21 KB free in `plugins/View` help everybody.
