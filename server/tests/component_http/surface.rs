@@ -318,7 +318,7 @@ const FIRST_SHEET: &str = include_str!("../../resources/e2e-plugins/surface/firs
 const SECOND_SHEET: &str = include_str!("../../resources/e2e-plugins/surface/second.js");
 const LATER: &str = "export const edition = 'edition-name'\n";
 const WORKER: &str = "onmessage = () => postMessage('worker of edition-name')\n";
-const LATER_FONT: &[u8] = include_bytes!("../../../site/fonts/inter.woff2");
+const LATER_FONT: &[u8] = include_bytes!("../../../site/assets/fonts/inter.woff2");
 
 fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
     let signer = SigningKey::from_bytes(&[42; 32]);

@@ -62,6 +62,8 @@ mod migrations;
 #[cfg(test)]
 mod mine;
 #[cfg(test)]
+mod newest;
+#[cfg(test)]
 mod news;
 #[cfg(test)]
 mod notifications;
@@ -117,6 +119,8 @@ mod servers;
 mod services;
 #[cfg(test)]
 mod shared;
+#[cfg(test)]
+mod sifting;
 #[cfg(test)]
 mod signing;
 #[cfg(test)]

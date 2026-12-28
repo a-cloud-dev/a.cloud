@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ app.name }} · {{ t.store }} · {{ t.name }}{% endblock %}
+{% block description %}{{ app.summary }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/store.css">
+{% endblock %}
+{% macro release(one) %}
+<h3>{% if one.version == "next" %}{{ t.next_release }}{% else %}{{ one.version }} <time datetime="{{ one.date }}">{{ one.date }}</time>{% endif %}</h3>
+<ul>
+{% for entry in one.entries %}
+<li>{{ entry }}</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% block body %}
+<div class="market wrap{% if not categories %} whole{% endif %}">
+{% set current = app.category %}
+{% if categories %}{% include "store-side.html" %}{% endif %}
+<main id="content" tabindex="-1">
+<nav class="crumbs" aria-label="{{ t.crumbs }}"><a href="{{ base }}apps/">{{ t.store }}</a>{% if categories %}<a href="{{ category.url }}">{{ category.name }}</a>{% endif %}<span aria-current="page">{{ app.name }}</span></nav>
+<div class="title">
+<img src="{{ app.icon.src }}" alt="" width="80" height="80">
+<div><h1>{{ app.name }}</h1><p>{{ app.summary }}</p></div>
+{% if app.is_listed %}<a class="button" href="{{ base }}docs/run/install/">{{ t.get_app }}</a>{% endif %}
+</div>
+{% if not app.is_listed %}<p class="soon">{{ signs.package }}<span>{% if is_store_open %}{{ t.not_listed }}{% else %}<b>{{ t.in_preparation }}</b> {{ t.in_preparation_more }}{% endif %}</span></p>{% endif %}
+<ul class="gallery" tabindex="0" aria-label="{{ app.name }}">
+{% for shot in app.pictures %}
+<li><button type="button" popovertarget="shot-{{ loop.index }}" aria-label="{{ t.open_picture }}: {{ shot.alt }}"{% if shot.height > shot.width %} class="tall"{% endif %}>{% if loop.first %}{{ shot.html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}{% else %}{{ shot.html|safe }}{% endif %}</button></li>
+{% endfor %}
+</ul>
+{% for shot in app.pictures %}
+<div class="shot" popover id="shot-{{ loop.index }}" role="dialog" aria-label="{{ shot.alt }}">
+{{ shot.html|safe }}
+<p>{{ shot.alt }}</p>
+{% if not loop.first %}<button class="back" type="button" popovertarget="shot-{{ loop.index - 1 }}" popovertargetaction="show" aria-label="{{ t.previous_picture }}">{{ signs["arrow-left"] }}</button>{% endif %}
+{% if not loop.last %}<button class="on" type="button" popovertarget="shot-{{ loop.index + 1 }}" popovertargetaction="show" aria-label="{{ t.next_picture }}">{{ signs["arrow-right"] }}</button>{% endif %}
+<button class="shut" type="button" popovertarget="shot-{{ loop.index }}" popovertargetaction="hide" aria-label="{{ t.close_picture }}">{{ signs.x }}</button>
+</div>
+{% endfor %}
+<div class="halves">
+<div>
+<section aria-labelledby="about">
+<h2 id="about">{{ t.about_app }}</h2>
+<div class="said">{{ app.description|safe }}</div>
+</section>
+{% if app.needs %}
+<section aria-labelledby="needs">
+<h2 id="needs">{{ t.needs }}</h2>
+<p class="quiet">{{ t.needs_lead }}</p>
+<dl class="needs">
+{% for need in app.needs %}
+<div><dt>{{ need.title }} <small>{{ t.needs_required if need.is_required else t.needs_optional }}</small></dt><dd>{{ need.text }}</dd></div>
+{% endfor %}
+</dl>
+</section>
+{% endif %}
+{% set releases = app.releases|rejectattr("version", "eq", "next")|list if app.is_listed else app.releases %}
+{% if releases %}
+<section class="news" aria-labelledby="news">
+<h2 id="news">{{ t.whats_new }}</h2>
+{{ release(releases[0]) }}
+{% if releases|length > 1 %}
+<details><summary>{{ t.older }}</summary>
+{% for one in releases[1:] %}
+{{ release(one) }}
+{% endfor %}
+</details>
+{% endif %}
+</section>
+{% endif %}
+</div>
+<section aria-labelledby="allows">
+<h2 id="allows">{{ t.allows }}</h2>
+<p class="quiet">{{ t.allows_lead }}</p>
+{% for group in app.rights %}
+<details class="may">
+<summary>{{ signs[group.sign] }}<span><b>{{ group.title }}</b>{% for right in group.rights %}{{ right.title }}{% if not loop.last %} · {% endif %}{% endfor %}</span></summary>
+<ul>
+{% for right in group.rights %}
+<li><b>{{ right.title }}</b>{{ right.hint }}{% if right.place %} <small>{{ right.place }}</small>{% endif %}</li>
+{% endfor %}
+</ul>
+</details>
+{% else %}
+<p>{{ t.allows_nothing }}</p>
+{% endfor %}
+</section>
+</div>
+<dl class="facts">
+<div><dt>{{ t.version }}</dt><dd>{{ app.version }}</dd></div>
+<div><dt>{{ t.category }}</dt><dd>{{ category.name }}</dd></div>
+{% if app.opens %}<div><dt>{{ t.opens }}</dt><dd>{% for one in app.opens %}.{{ one }}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+{% if app.works_with %}<div><dt>{{ t.works_with }}</dt><dd>{{ app.works_with|join(", ") }}</dd></div>{% endif %}
+<div><dt>{{ t.app_source }}</dt><dd><a href="{{ app.source }}">{{ t.source }}</a></dd></div>
+</dl>
+</main>
+</div>
+{% endblock %}

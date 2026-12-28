@@ -38,7 +38,7 @@ impl SearchBackfill {
             ));
             cursor = step.next;
         }
-        SearchIndex::new(cloud.known_rights.clone())
+        SearchIndex::new(cloud.db.clone())
             .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
             .await
             .map_err(|error| laravel::Error::new(500, error))?;

@@ -1,4 +1,4 @@
-use crate::ci::plan::{Group, Lane, SELF, STEP, Step};
+use crate::ci::plan::{Group, Lane, SELF, STEP, Split, Step};
 use crate::ci::tools::Tool;
 
 const WEB: &[Group] = &[Group::App, Group::Pages];
@@ -9,6 +9,34 @@ const PNPM: &[Tool] = &[Tool::Node, Tool::Pnpm];
 pub const BROWSER_SERVER: &str = "browser server";
 pub const BROWSER_PLUGIN: &str = "browser plugin";
 pub const BROWSER_FIXTURES: &str = "browser fixtures";
+
+const MAIN_SUITE: Step = Step {
+    groups: APP,
+    program: "pnpm",
+    lane: Some(Lane::Root),
+    needs: &[
+        "web build",
+        "web gallery",
+        "web plugins",
+        BROWSER_SERVER,
+        BROWSER_FIXTURES,
+        BROWSER_PLUGIN,
+    ],
+    file: WEB_PACKAGE,
+    split: Some(Split::Browser),
+    runs_sandboxed_children: true,
+    ..STEP
+};
+const APP_PAGES: Step = Step {
+    groups: APP,
+    program: "pnpm",
+    lane: Some(Lane::AppPages),
+    needs: &["web build", "web plugins"],
+    file: WEB_PACKAGE,
+    split: Some(Split::Browser),
+    ..STEP
+};
+
 pub const STEPS: &[Step] = &[
     Step {
         name: "web install",
@@ -80,6 +108,17 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
+        name: "web plugins",
+        groups: APP,
+        program: "pnpm",
+        args: &["--dir", "server", "run", "build:plugins"],
+        needs: INSTALLED,
+        after: &["web gallery"],
+        tools: PNPM,
+        file: WEB_PACKAGE,
+        ..STEP
+    },
+    Step {
         name: BROWSER_SERVER,
         groups: APP,
         args: &[
@@ -122,35 +161,102 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
-        name: "browser suite",
-        groups: APP,
-        program: "pnpm",
-        args: &["--dir", "server", "exec", "playwright", "test"],
-        lane: Some(Lane::Root),
-        needs: &[
-            "web build",
-            "web gallery",
-            BROWSER_SERVER,
-            BROWSER_FIXTURES,
-            BROWSER_PLUGIN,
+        name: "browser suite chromium",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--project=chromium",
+            "--output=test-results/chromium",
         ],
         tools: &[
             Tool::Node,
             Tool::Pnpm,
             Tool::Chromium,
+            Tool::Database,
+            Tool::WasmTarget,
+        ],
+        ..MAIN_SUITE
+    },
+    Step {
+        name: "browser suite firefox",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--project=firefox",
+            "--output=test-results/firefox",
+        ],
+        tools: &[
+            Tool::Node,
+            Tool::Pnpm,
             Tool::Firefox,
             Tool::Database,
             Tool::WasmTarget,
         ],
-        file: WEB_PACKAGE,
-        runs_sandboxed_children: true,
-        ..STEP
+        ..MAIN_SUITE
+    },
+    Step {
+        name: "app pages chromium",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--config=playwright.plugins.config.ts",
+            "--project=chromium",
+            "--output=test-results/app-pages-chromium",
+        ],
+        tools: &[Tool::Node, Tool::Pnpm, Tool::Chromium],
+        ..APP_PAGES
+    },
+    Step {
+        name: "app pages firefox",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--config=playwright.plugins.config.ts",
+            "--project=firefox",
+            "--output=test-results/app-pages-firefox",
+        ],
+        tools: &[Tool::Node, Tool::Pnpm, Tool::Firefox],
+        ..APP_PAGES
+    },
+    Step {
+        name: "app pages webkit",
+        args: &[
+            "--dir",
+            "server",
+            "exec",
+            "playwright",
+            "test",
+            "--config=playwright.plugins.config.ts",
+            "--project=webkit",
+            "--output=test-results/app-pages-webkit",
+        ],
+        tools: &[Tool::Node, Tool::Pnpm, Tool::Webkit],
+        ..APP_PAGES
     },
     Step {
         name: "verify",
         groups: APP,
         program: SELF,
         args: &["verify"],
+        ..STEP
+    },
+    Step {
+        name: "site",
+        groups: &[Group::Pages],
+        program: SELF,
+        args: &["site"],
         ..STEP
     },
     Step {
@@ -168,7 +274,7 @@ pub const STEPS: &[Step] = &[
                 "../server/node_modules/@axe-core/playwright/dist/index.mjs",
             ),
         ],
-        needs: INSTALLED,
+        needs: &["web install", "site"],
         tools: &[Tool::Node, Tool::Chromium],
         ..STEP
     },

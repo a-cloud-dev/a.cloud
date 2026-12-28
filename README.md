@@ -15,7 +15,7 @@
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](#connecting-nextcloud-clients) for files or mount them over WebDAV. AI agents connect through MCP at `/mcp`, with a token a person makes under Account, Agents.
+**Keep your existing clients.** Connect [Nextcloud sync apps](docs/nextcloud-clients.md) for files or mount them over WebDAV. AI agents connect through MCP at `/mcp`, with a token a person makes under Account, Agents.
 
 **Apps as plugins.** a.cloud itself is files, sharing, search, accounts and administration. Calendar, contacts, mail, chat, wiki, projects and editors for documents are not part of it. Apps are installed from the store in the administration.
 
@@ -29,7 +29,7 @@ On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.7.2 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.0 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d
@@ -98,25 +98,10 @@ Known about two parts:
 
 The server sends no mail on its own. Under Administration → Outgoing mail an administrator enters an existing mail server, for example Amazon SES, Brevo or the one of the organisation. Apps send invitations and messages through it.
 
-## Connecting Nextcloud clients
+## Connect and sign in
 
-1. Install the Nextcloud desktop or mobile app.
-2. Enter your `APP_URL` as the server address (for a first look: `http://localhost:8080`; the mobile apps warn about plain http, see [behind Traefik](docs/install.md#behind-traefik-for-others-to-use) for https).
-3. The app opens a browser page (login flow v2). Sign in there and press the approve button.
-4. The app receives an app password and starts syncing. You can revoke it later under Account, Connected apps.
-
-Without a browser flow, create an app password on that page and use it with your user name in any WebDAV client at `/remote.php/dav/files/<user>/`. With two-factor authentication or single sign-on only, only app passwords work for WebDAV and the client protocol; administrators without a second factor keep their password under single sign-on only.
-
-## Single sign-on with Keycloak
-
-Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID token. In the administration under Security you add providers; several can exist at once.
-
-1. In Keycloak create a client (client type OpenID Connect, client authentication on, standard flow on). Valid redirect URI: `<APP_URL>/auth/sso/<slug>/callback`, where `<slug>` is the short name you give the provider here, for example `keycloak`. Back-channel logout URL: `<APP_URL>/auth/sso/<slug>/backchannel-logout`.
-2. In a.cloud open Administration, Security, and add a provider: the slug, a label for the button, the issuer (`https://keycloak.example.com/realms/<realm>`), the client ID and the client secret.
-3. Choose how people arrive: create accounts on first sign-in, link by verified email, restrict by email domain or group. The mapping fields name the claims for user name, display name, email, quota, groups and the administrator role.
-4. The login page now shows a button per provider. "Single sign-on only" turns password sign-in off for everybody except an administrator who still has a password (the emergency administrator). App passwords made before keep working. The identity provider cannot end them: disable the person in a.cloud to end them, or reset their password.
-
-The server refuses issuers on private or insecure addresses, so a Keycloak on `localhost` or `http` is rejected. For a test setup on one machine set `OIDC_ALLOW_PRIVATE_NETWORKS=true` in `deploy/.env`; do not set it in production. `server/tests/keycloak/` holds a Keycloak with a ready realm that the automated tests use.
+- [Connecting Nextcloud clients](docs/nextcloud-clients.md): the sync apps for phones and computers, and WebDAV.
+- [Sign-in providers](docs/sign-in.md): single sign-on with Keycloak and other OpenID Connect providers.
 
 ## Previews of PDF and text files
 

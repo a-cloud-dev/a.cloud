@@ -4,7 +4,7 @@ use crate::{bench, ci, drift, licences, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask licences\n  cargo xtask pr-title <title>\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--only <step>,<step>] [--shard <n>/<count>] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask licences\n  cargo xtask site [--sdk <folder>] [--plugins <folder>] [--offline] | --record <folder>\n  cargo xtask pr-title <title>\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
 const SWITCHES: [&str; 4] = ["create-admin", "linux", "release", "strict"];
 
@@ -56,6 +56,8 @@ fn ci_options(args: &Args) -> ci::Options {
         title: owned("title"),
         jobs: owned("jobs"),
         linux: args.has("linux"),
+        only: owned("only"),
+        shard: owned("shard"),
     }
 }
 
@@ -97,12 +99,34 @@ fn bench_command(args: &Args, out: &mut impl Write) -> Result<bool> {
     )
 }
 
+fn root_and_rest(given: &[String]) -> (PathBuf, &[String]) {
+    match given {
+        [flag, root, rest @ ..] if flag == "--root" => (PathBuf::from(root), rest),
+        rest => (default_root(), rest),
+    }
+}
+
 fn linux_command(rest: &[String]) -> Result<bool> {
-    let (root, command) = match rest {
-        [flag, root, command @ ..] if flag == "--root" => (PathBuf::from(root), command),
-        command => (default_root(), command),
-    };
+    let (root, command) = root_and_rest(rest);
     ci::container::run(&ci::env::Env::new(&root), command)
+}
+
+fn site_command(rest: &[String]) -> Result<bool> {
+    let (root, rest) = root_and_rest(rest);
+    let status = std::process::Command::new("cargo")
+        .args([
+            "run",
+            "--quiet",
+            "--locked",
+            "--package",
+            "acloud-site",
+            "--",
+        ])
+        .args(rest)
+        .current_dir(root)
+        .status()
+        .map_err(|cause| Error::new(format!("cargo does not start: {cause}")))?;
+    Ok(status.success())
 }
 
 pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
@@ -111,6 +135,9 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
     };
     if command == "ci-linux" {
         return linux_command(rest);
+    }
+    if command == "site" {
+        return site_command(rest);
     }
     let args = Args::parse(
         rest,
@@ -127,6 +154,7 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
             "changed",
             "title",
             "jobs",
+            "shard",
         ],
     )?;
     let root = args.value("root").map_or_else(default_root, PathBuf::from);
@@ -184,6 +212,17 @@ mod tests {
 
         assert_eq!(found.as_deref(), Some(checkout));
         assert_eq!(checkout_around(&std::env::temp_dir()), None);
+    }
+
+    #[test]
+    fn a_root_in_front_is_taken_off_what_is_handed_on() {
+        let given = strings(&["--root", "/checkout", "--offline"]);
+
+        let (root, rest) = root_and_rest(&given);
+
+        assert_eq!(root, Path::new("/checkout"));
+        assert_eq!(rest, ["--offline"]);
+        assert_eq!(root_and_rest(&given[2..]).1, ["--offline"]);
     }
 
     #[test]

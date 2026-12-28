@@ -13,14 +13,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  due:
+    if: github.ref == 'refs/heads/main'
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - id: version
+        name: Is the version of this commit still unpublished?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release-due.sh >> "$GITHUB_OUTPUT"
+
+  propose:
+    needs: due
+    if: needs.due.outputs.release == 'false'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
@@ -28,6 +45,7 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-release: true
 
       - name: Sync Cargo.lock files on release PR
         if: ${{ steps.release.outputs.pr != '' }}
@@ -65,40 +83,90 @@ jobs:
             git push origin "HEAD:${{ fromJSON(steps.release.outputs.pr).headBranchName }}"
           fi
 
+  tests:
+    needs: due
+    if: needs.due.outputs.release == 'true'
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
+  draft:
+    needs: [due, tests]
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-pull-request: true
+      - name: This run made the draft
+        env:
+          CREATED: ${{ steps.release.outputs.release_created }}
+          MADE: ${{ steps.release.outputs.tag_name }}
+          TAG: ${{ needs.due.outputs.tag }}
+        run: |
+          if [[ "$CREATED" != true || "$MADE" != "$TAG" ]]; then
+            echo "::error::release-please made no draft of $TAG. If one of an earlier run stands there, clear it away as docs/ci.md says and start again."
+            exit 1
+          fi
+
+  tag:
+    needs: [due, draft]
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - name: The tag names the commit that was tested
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          DRAFT: ${{ needs.draft.outputs.id }}
+          TAG: ${{ needs.due.outputs.tag }}
+        run: .github/scripts/tag-tested-commit.sh
+
   database-image:
-    needs: release
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    needs: [due, tag]
     uses: ./.github/workflows/db-image.yml
     with:
-      tag: ${{ needs.release.outputs.tag_name }}
+      tag: ${{ needs.due.outputs.tag }}
+      commit: ${{ github.sha }}
     permissions:
       contents: read
       packages: write
 
   image:
-    needs: [release, database-image]
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    needs: [due, database-image]
     uses: ./.github/workflows/image.yml
     with:
-      tag: ${{ needs.release.outputs.tag_name }}
+      tag: ${{ needs.due.outputs.tag }}
+      commit: ${{ github.sha }}
     permissions:
       contents: read
       packages: write
 
   trial:
-    needs: [release, image]
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    needs: [due, image]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: read
     env:
       IMAGE: ghcr.io/${{ github.repository }}
-      RELEASE: ${{ needs.release.outputs.tag_name }}
+      RELEASE: ${{ needs.due.outputs.tag }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
-          ref: refs/tags/${{ env.RELEASE }}
           persist-credentials: false
       - name: Both images can be fetched without a login, for both architectures
         run: |
@@ -119,8 +187,7 @@ jobs:
           curl --fail --silent --show-error --location --output /dev/null http://localhost:8080/setup
 
   publish:
-    needs: [release, trial]
-    if: ${{ needs.release.outputs.release_created == 'true' }}
+    needs: [due, trial]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
@@ -129,5 +196,13 @@ jobs:
       - name: The draft becomes public
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE: ${{ needs.release.outputs.tag_name }}
+          RELEASE: ${{ needs.due.outputs.tag }}
         run: gh release edit "$RELEASE" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  website:
+    needs: [due, publish]
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

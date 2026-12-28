@@ -2,7 +2,6 @@ mod pending;
 pub(crate) mod wire;
 use acloud_store::{Rows, Session, Value};
 
-use crate::FoundEntry;
 use crate::Host;
 use crate::blobs::CallBlobs;
 use crate::events::told::told_effect;
@@ -11,6 +10,7 @@ use crate::live::changed::changed_effect;
 use crate::search::indexing::{entry_effect, removal_effect};
 use crate::transactions::pending::Pending;
 use crate::work::{self, Effect, NewJob, require_queue_room};
+use crate::{FoundEntry, FoundPage, Sifted};
 use crate::{Notice, SearchEntry};
 use acloud_rights::resources::RoomGuard;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
@@ -368,9 +368,27 @@ impl PlatformTransaction {
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
         self.capabilities
-            .search
+            .finding
             .find(&self.invocation, query, about, limit)
             .await
+    }
+
+    pub async fn newest(
+        &self,
+        query: &str,
+        about: Option<(String, String)>,
+        after: Option<&str>,
+        limit: usize,
+    ) -> CapabilityResult<FoundPage> {
+        self.capabilities
+            .finding
+            .newest(&self.invocation, query, about, after, limit)
+            .await
+    }
+
+    pub async fn sift(&self, query: &str, ids: &[String]) -> CapabilityResult<Sifted> {
+        let finding = &self.capabilities.finding;
+        finding.sift(&self.invocation, query, ids).await
     }
 
     pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {

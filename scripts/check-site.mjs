@@ -6,64 +6,131 @@ import { fileURLToPath } from "node:url";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE)).default : null;
-const site = fileURLToPath(new URL("../site", import.meta.url));
+const site = fileURLToPath(new URL("../target/site", import.meta.url));
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
-const server = createServer(async (req, res) => {
-  const request = new URL(req.url, "http://localhost");
-  if (!request.pathname.startsWith("/a.cloud/")) return res.writeHead(404).end();
-  let path = resolve(site, "." + decodeURIComponent(request.pathname.slice("/a.cloud".length)));
-  if (path !== site && !path.startsWith(site + sep)) return res.writeHead(404).end();
+  ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
+const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/", "docs/build/charts/", "docs/build/plugin-toml/", "docs/build/wit-data/", "docs/run/permissions/",
+  "apps/", "apps/calendar/", "apps/mail/", "404.html"];
+const WIDTHS = [320, 375, 768, 1024, 1440, 1920];
+const WIDTHS_FOR_AXE = [375, 1440];
+
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  const path = resolve(site, "." + decodeURIComponent(pathname));
+  if (!path.startsWith(site + sep)) return response.writeHead(404).end();
   try {
-    if ((await stat(path)).isDirectory()) {
-      if (!request.pathname.endsWith("/")) return res.writeHead(301, { location: request.pathname + "/" + request.search }).end();
-      path = resolve(path, "index.html");
-    }
-    res.writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream" }).end(await readFile(path));
+    const file = (await stat(path)).isDirectory() ? resolve(path, "index.html") : path;
+    response.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream" }).end(await readFile(file));
   } catch {
-    res.writeHead(404).end();
+    response.writeHead(404).end();
   }
 });
-await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/a.cloud/`;
+
+async function open(browser, options, path) {
+  const context = await browser.newContext({ reducedMotion: "reduce", ...options });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  page.on("console", message => message.type() === "error" && errors.push(message.text()));
+  page.on("response", answer => answer.status() >= 400 && errors.push(`${answer.status()} ${answer.url()}`));
+  await page.goto(base + path);
+  return { page, close: async () => { assert.deepEqual(errors, [], path); await context.close(); } };
+}
+
+async function everyPageFits(browser) {
+  const wrong = [];
+  for (const colorScheme of ["light", "dark"]) {
+    for (const path of PAGES) {
+      const { page, close } = await open(browser, { colorScheme }, path);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (over > 0) wrong.push(`${path} is ${over} pixels too wide at ${width}`);
+        if (!AxeBuilder || !WIDTHS_FOR_AXE.includes(width)) continue;
+        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        for (const { id, nodes } of violations) wrong.push(`${path} ${colorScheme} ${width}: ${id} ${nodes.map(node => node.target).join(", ")}`);
+      }
+      await close();
+    }
+  }
+  assert.deepEqual(wrong, []);
+}
+
+async function homeWorksWithoutScripts(browser) {
+  const { page, close } = await open(browser, { javaScriptEnabled: false }, "");
+  const looks = await page.getByRole("radio").all();
+  for (const [at, look] of looks.entries()) {
+    await look.check({ force: true });
+    assert.ok(await page.locator(`.look-${at + 1} img`).isVisible());
+    assert.equal(await page.locator(".screen:visible").count(), 1);
+  }
+  await page.getByRole("switch", { name: "Calendar" }).uncheck();
+  assert.ok(await page.locator(".card .off").isVisible());
+  assert.equal(await page.locator("[data-search]:visible, [data-theme-switch]:visible").count(), 0);
+  await close();
+}
+
+async function searchFindsAPage(browser) {
+  const { page, close } = await open(browser, {}, "docs/");
+  await page.keyboard.press("/");
+  const input = page.getByRole("combobox");
+  await input.fill("restore backup");
+  await page.getByRole("option").first().waitFor();
+  await input.press("ArrowDown");
+  assert.equal(await page.getByRole("option").nth(1).getAttribute("aria-selected"), "true");
+  await input.fill("zzzz");
+  await page.getByText("Nothing found").waitFor();
+  await input.fill("calendar");
+  await page.getByRole("option").first().waitFor();
+  await input.press("Enter");
+  await page.waitForURL(base + "apps/calendar/");
+  await close();
+}
+
+async function buttonsDoTheirWork(browser) {
+  const { page, close } = await open(browser, { permissions: ["clipboard-read", "clipboard-write"], colorScheme: "light" }, "");
+  await page.locator(".try figure").hover();
+  await page.locator(".try .copy").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /^git clone --depth 1 --branch v\d/);
+  await page.getByRole("button", { name: "Light or dark" }).click();
+  await page.reload();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await close();
+}
+
+async function sideListShowsWhereYouAre(browser) {
+  const { page, close } = await open(browser, { viewport: { width: 1440, height: 900 } }, "docs/build/wit-people/");
+  assert.ok(await page.locator(".side [aria-current=page]").last().isVisible());
+  assert.ok(await page.locator(".side").evaluate(side => side.scrollTop > 0));
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await close();
+}
+
+async function menusOpenOnAPhone(browser) {
+  const viewport = { width: 375, height: 812 };
+  const docs = await open(browser, { viewport }, "docs/build/form/");
+  await docs.page.locator(".under button").click();
+  assert.ok(await docs.page.getByRole("link", { name: "Boards" }).isVisible());
+  await docs.close();
+  const app = await open(browser, { viewport }, "apps/calendar/");
+  await app.page.getByRole("button", { name: "Menu" }).click();
+  assert.ok(await app.page.locator("#ways").getByRole("link", { name: "Docs" }).isVisible());
+  await app.page.keyboard.press("Escape");
+  await app.page.locator(".gallery button").first().click();
+  await app.page.locator("#shot-1").getByRole("button", { name: "Next picture" }).click();
+  assert.ok(await app.page.locator("#shot-2").isVisible());
+  assert.ok(await app.page.locator("#shot-1").isHidden());
+  await app.close();
+}
+
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  for (const colorScheme of ["light", "dark"]) {
-    for (const width of [320, 375, 768, 1440]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme });
-      const page = await context.newPage();
-      const errors = [];
-      page.on("pageerror", error => errors.push(String(error)));
-      page.on("response", response => {
-        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
-      });
-      await page.goto(base);
-      const tabs = await page.getByRole("tab").all();
-      assert.equal(tabs.length, 8);
-      for (const tab of tabs) {
-        await tab.click();
-        await page.waitForFunction(() => {
-          const shot = document.querySelector("#shot");
-          return shot.complete && shot.naturalWidth > 0;
-        });
-      }
-      await tabs.at(-1).press("ArrowRight");
-      assert.equal(await tabs[0].getAttribute("aria-selected"), "true", "the arrow keys go round the apps");
-      await page.getByRole("switch", { name: "Calendar" }).click();
-      assert.equal(await page.locator("#state").textContent(), "Off");
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `the page fits ${width} pixels`);
-      for (const link of await page.locator("a[href^='#']").all()) {
-        assert.equal(await page.locator(await link.getAttribute("href")).count(), 1);
-      }
-      if (AxeBuilder) {
-        const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-        assert.deepEqual(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) })), [], `${colorScheme} ${width}`);
-      }
-      assert.deepEqual(errors, []);
-      await context.close();
-    }
-  }
+  const checks = [homeWorksWithoutScripts, searchFindsAPage, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, everyPageFits];
+  for (const check of checks) await check(browser);
 } finally {
   await browser?.close();
   server.close();

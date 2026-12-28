@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{% if category %}{{ category.name }} · {% endif %}{{ t.store }} · {{ t.name }}{% endblock %}
+{% block description %}{% for app in apps %}{{ app.name }}{% if not loop.last %}, {% endif %}{% endfor %}: the apps for a.cloud, with pictures and what each one may do.{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/store.css">
+{% endblock %}
+{% macro tile(app) %}
+<li class="tile">
+<a href="{{ app.url }}" tabindex="-1" aria-hidden="true" class="banner">{{ app.pictures[0].html|safe }}</a>
+<div>
+<img src="{{ app.icon.src }}" alt="" width="44" height="44">
+<h2><a href="{{ app.url }}">{{ app.name }}</a></h2>
+<p>{{ app.summary }}</p>
+</div>
+</li>
+{% endmacro %}
+{% block body %}
+<div class="market wrap{% if not categories %} whole{% endif %}">
+{% set current = category.id if category else "" %}
+{% if categories %}{% include "store-side.html" %}{% endif %}
+<main id="content" tabindex="-1">
+{% if category %}
+<h1 class="plain">{{ category.name }}</h1>
+{% else %}
+<div class="intro">
+<h1>{{ t.store }}</h1>
+{% if not is_store_open %}<p class="soon">{{ signs.package }}<span><b>{{ t.in_preparation }}</b> {{ t.in_preparation_more }}</span></p>{% endif %}
+</div>
+<section class="highlight" aria-labelledby="first">
+<div>
+<img src="{{ highlight.icon.src }}" alt="" width="80" height="80">
+<h2 id="first">{{ highlight.name }}</h2>
+<p>{{ highlight.summary }}</p>
+<a class="button" href="{{ highlight.url }}" aria-label="{{ t.learn_more }}: {{ highlight.name }}">{{ t.learn_more }}</a>
+</div>
+{{ highlight.pictures[0].html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}
+</section>
+{% endif %}
+<ul class="tiles">
+{% for app in apps if not category or app.category == category.id %}
+{{ tile(app) }}
+{% endfor %}
+</ul>
+</main>
+</div>
+{% endblock %}

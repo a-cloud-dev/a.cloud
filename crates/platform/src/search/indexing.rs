@@ -5,16 +5,18 @@ use sqlx::PgPool;
 
 use crate::notifications::{app_path, check_subjects, subjects};
 use crate::work::{Delivery, Effect, WorkQueue, check_id};
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, Rights};
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
     WHERE scope = $1 AND kind = 'search'
       AND EXISTS (SELECT 1 FROM plugins p WHERE p.id = plugin_work.plugin_id)
     ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED";
 const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
-const UPSERT: &str = "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about)
-    VALUES ($1, $2, $3, $4)
-    ON CONFLICT (tenant, plugin_id, entry_id) DO UPDATE SET about = excluded.about
+const UPSERT: &str =
+    "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about, changed_at)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (tenant, plugin_id, entry_id) DO UPDATE
+    SET about = excluded.about, changed_at = excluded.changed_at
     RETURNING id";
 const FORGET: &str = "DELETE FROM plugin_search_entries
     WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3 RETURNING id";
@@ -28,7 +30,7 @@ const REINDEX: &str = "SELECT acloud_plugin_host.put(m.plugin_id, $2, m.scope,
 
 const MAX_TITLE: usize = 300;
 const MAX_TEXT: usize = 64 * 1024;
-pub(crate) const MICROS: i64 = 1_000_000;
+const MICROS: i64 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchEntry {
@@ -60,7 +62,7 @@ pub(crate) fn entry_effect(plugin: &str, entry: &SearchEntry) -> CapabilityResul
     }
     let payload = json!({
         "about": subjects(&entry.about), "title": storable(entry.title.clone()),
-        "text": storable(entry.text.clone()), "path": path, "changed_at": entry.changed_at.div_euclid(MICROS),
+        "text": storable(entry.text.clone()), "path": path, "changed_at": entry.changed_at,
     });
     Ok(Effect::new(
         "search",
@@ -98,11 +100,13 @@ async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {
             .await?;
         return Ok(forget_entries(tx, &numbers).await?);
     }
+    let changed_at = due.payload["changed_at"].as_i64().unwrap_or_default();
     let number: i64 = sqlx::query_scalar(UPSERT)
         .bind(&due.tenant)
         .bind(&due.plugin_id)
         .bind(&due.job_key)
         .bind(&due.payload["about"])
+        .bind(changed_at)
         .fetch_one(tx.conn().await?)
         .await?;
     let field = |name: &str| due.payload[name].as_str().unwrap_or_default().to_owned();
@@ -112,7 +116,7 @@ async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {
         title: field("title"),
         path: field("path"),
         author: None,
-        modified_at: due.payload["changed_at"].as_i64().unwrap_or_default(),
+        modified_at: changed_at.div_euclid(MICROS),
         places: vec![document(of)],
         body: Body::Given(field("text")),
     };
@@ -123,18 +127,15 @@ async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {
 
 #[derive(Clone)]
 pub struct SearchIndex {
-    pub(crate) db: PgPool,
-    pub(crate) rights: Rights,
+    db: PgPool,
     work: WorkQueue,
 }
 
 impl SearchIndex {
-    pub fn new(rights: Rights) -> Self {
-        let db = rights.db().clone();
+    pub fn new(db: PgPool) -> Self {
         Self {
             work: WorkQueue::new(db.clone()),
             db,
-            rights,
         }
     }
 

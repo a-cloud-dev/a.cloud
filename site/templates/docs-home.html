@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ t.docs }} · {{ t.name }}{% endblock %}
+{% block description %}How to use a.cloud, how to run it, and how to build an app for it.{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/docs.css">
+{% endblock %}
+{% block body %}
+<main id="content" tabindex="-1" class="library">
+<div class="head"><div class="wrap">
+<h1>What do you want to do?</h1>
+<button class="ask" type="button" data-search>{{ signs.search }}{{ t.search_hint }}<kbd>/</kbd></button>
+</div></div>
+<div class="wrap">
+{% for part in parts %}
+<section aria-labelledby="part-{{ part.id }}">
+<div class="about">
+{{ signs[part.sign] }}
+<h2 id="part-{{ part.id }}"><a href="{{ part.url }}">{{ part.title }}</a></h2>
+<p>{{ part.summary }}</p>
+</div>
+<div class="groups">
+{% for group in part.groups %}
+{% if group.is_folded %}<details>
+<summary><h3>{{ group.title }}</h3></summary>
+{% else %}<div>
+<h3>{{ group.title }}</h3>
+{% endif %}
+<ul>
+{% for way in group.pages %}
+<li><a href="{{ way.url }}">{{ way.title }}</a></li>
+{% endfor %}
+</ul>
+{% if group.is_folded %}</details>{% else %}</div>{% endif %}
+
+{% endfor %}
+</div>
+</section>
+{% endfor %}
+</div>
+</main>
+{% endblock %}

@@ -3,7 +3,6 @@ name: ci
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   merge_group:
 
@@ -13,12 +12,6 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
-  LARAVEL_BYPASS_ENV_CHECK: "1"
-  DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
 
 jobs:
   plan:
@@ -54,121 +47,25 @@ jobs:
             printf '%s\n' app=true pages=true >> "$GITHUB_OUTPUT"
           fi
 
-  policy:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 5
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - run: python3 .github/scripts/test-ci-paths.py
-
-  app:
+  tests:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 90
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - name: Start the a.cloud database with pgvector
-        run: |
-          docker build --tag acloud-ci-db:local --file deploy/Dockerfile.db .
-          docker run --detach --name acloud-ci-db --publish 127.0.0.1:5499:5432 \
-            --env POSTGRES_USER=acloud --env POSTGRES_DB=acloud --env POSTGRES_HOST_AUTH_METHOD=trust \
-            --env PG_MAX_CONNECTIONS=400 --env PG_MEMORY_MB=1024 \
-            acloud-ci-db:local
-          for i in $(seq 1 60); do
-            docker exec acloud-ci-db pg_isready -q -h 127.0.0.1 -U acloud -d acloud && exit 0
-            sleep 1
-          done
-          docker logs acloud-ci-db
-          exit 1
-      - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy
-          rustup default 1.99
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          cache-on-failure: true
-      - name: Install cargo-deny
-        run: cargo install --locked --version 0.22.3 cargo-deny
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.6.3
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: server/pnpm-lock.yaml
-      - run: pnpm --dir server install --frozen-lockfile
-      - run: pnpm --dir server exec playwright install --with-deps chromium firefox
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          repository: a-cloud-dev/sdk
-          path: target/sdk
-          persist-credentials: false
-      - name: cargo xtask ci
-        env:
-          ACLOUD_SDK: ${{ github.workspace }}/target/sdk
-        run: cargo xtask ci
-
-  pages:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.pages != 'false' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.6.3
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.0.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: server/pnpm-lock.yaml
-      - run: pnpm --dir server install --frozen-lockfile
-      - run: pnpm --dir server exec playwright install --with-deps chromium
-      - name: Check the public site
-        env:
-          PLAYWRIGHT_MODULE: ../server/node_modules/@playwright/test/index.mjs
-          AXE_MODULE: ../server/node_modules/@axe-core/playwright/dist/index.mjs
-        run: node scripts/check-site.mjs
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      app: ${{ needs.plan.outputs.app != 'false' }}
+      site: ${{ needs.plan.outputs.pages != 'false' }}
 
   ci:
     name: ci
     if: always()
-    needs: [plan, policy, app, pages]
+    needs: [plan, tests]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
-      - name: Require each selected check to succeed
+      - name: Require the plan and every selected test to succeed
         env:
-          PLAN_RESULT: ${{ needs.plan.result }}
-          POLICY_RESULT: ${{ needs.policy.result }}
-          APP_SELECTED: ${{ needs.plan.outputs.app }}
-          APP_RESULT: ${{ needs.app.result }}
-          PAGES_SELECTED: ${{ needs.plan.outputs.pages }}
-          PAGES_RESULT: ${{ needs.pages.result }}
+          PLAN: ${{ needs.plan.result }}
+          TESTS: ${{ needs.tests.result }}
         run: |
-          status=0
-          if [[ "$PLAN_RESULT" != success ]]; then
-            echo "::error::CI planner job did not finish"
-            status=1
-          fi
-          check() {
-            local name="$1" selected="$2" result="$3"
-            echo "$name: $result"
-            if [[ "$result" != success && ( "$selected" != false || "$result" != skipped ) ]]; then
-              echo "::error::$name did not complete successfully"
-              status=1
-            fi
-          }
-          check policy true "$POLICY_RESULT"
-          check app "$APP_SELECTED" "$APP_RESULT"
-          check pages "$PAGES_SELECTED" "$PAGES_RESULT"
-          exit "$status"
+          echo "plan: $PLAN, tests: $TESTS"
+          [[ "$PLAN" == success && "$TESTS" == success ]]

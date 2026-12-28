@@ -1,0 +1,11 @@
+[core]
+repository = "https://github.com/a-cloud-dev/a.cloud"
+
+[sdk]
+repository = "https://github.com/a-cloud-dev/sdk"
+commit = "bde54c18df4c19bc33d6ae0a8c82d0af23e23360"
+
+[plugins]
+repository = "https://github.com/a-cloud-dev/plugins"
+commit = "983c4a5970a6c74cd8399b54450a188aa83ec017"
+only = ["/plugins/*/*.toml", "/plugins/*/assets/"]

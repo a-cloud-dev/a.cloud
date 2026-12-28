@@ -1,0 +1,305 @@
+name: tests
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        type: boolean
+        default: true
+      site:
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The server, its interface and the app pages
+        type: boolean
+        default: true
+      site:
+        description: The website
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  LARAVEL_BYPASS_ENV_CHECK: "1"
+  DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
+
+jobs:
+  checks:
+    if: inputs.app
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 40
+    env:
+      STEPS: fmt, clippy, image build, verify, deny
+    steps:
+      - &checkout
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - &rust
+        name: Install the Rust toolchain
+        run: |
+          rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          rustup default 1.99
+          echo "CARGO_BUILD_JOBS=$(nproc)" >> "$GITHUB_ENV"
+      - &rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Install cargo-deny
+        run: cargo install --locked --version 0.22.3 cargo-deny
+      - &run
+        name: Run the steps
+        run: cargo xtask ci --only "$STEPS"
+      - &show
+        name: The end of each log
+        if: failure()
+        run: tail --lines 200 target/ci/*.log
+      - &keep
+        name: Keep the logs, traces and pictures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: red-${{ github.job }}-${{ strategy.job-index }}
+          path: |
+            target/ci
+            server/test-results
+          if-no-files-found: ignore
+
+  rules:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 10
+    env:
+      STEPS: ci path rules
+    steps:
+      - *checkout
+      - *rust
+      - *rust-cache
+      - *run
+      - *show
+      - *keep
+
+  hops:
+    if: inputs.app
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 40
+    env:
+      STEPS: hop regression
+    steps:
+      - *checkout
+      - *rust
+      - *rust-cache
+      - *run
+      - *show
+      - *keep
+
+  rust-build:
+    if: inputs.app
+    runs-on: ${{ vars.SANDBOX_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - &landlock
+        name: The sandbox can be tested here
+        run: python3 .github/scripts/require-landlock.py
+      - *rust
+      - *rust-cache
+      - run: cargo test --locked --workspace --no-run
+      - run: cargo build --locked --package xtask
+      - &pack
+        name: Pack what was built
+        run: .github/scripts/pack-build.sh "$RUNNER_TEMP/$GITHUB_JOB.tar.zst"
+      - &hand-on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}
+          path: ${{ runner.temp }}/${{ github.job }}.tar.zst
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  rust:
+    needs: [rust-build, web]
+    runs-on: ${{ vars.SANDBOX_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
+    env:
+      STEPS: test
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - *checkout
+      - *landlock
+      - *rust
+      - &database
+        name: Start the database
+        run: .github/scripts/start-database.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-build
+          path: ${{ runner.temp }}
+      - run: .github/scripts/unpack-build.sh "$RUNNER_TEMP/rust-build.tar.zst"
+      - &fetch-web
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: ${{ runner.temp }}
+      - &unpack-web
+        run: tar --zstd --extract --file "$RUNNER_TEMP/web.tar.zst"
+      - &run-shard
+        name: Run this part
+        run: target/debug/xtask ci --only "$STEPS" --shard "$SHARD"
+      - *show
+      - *keep
+
+  web:
+    if: inputs.app
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      STEPS: web lint, web typecheck, web test, web build, web gallery, web plugins
+    steps:
+      - *checkout
+      - *rust
+      - *rust-cache
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.6.3
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - &install
+        run: pnpm --dir server install --frozen-lockfile
+      - *run
+      - name: Pack what was built
+        run: tar --zstd --create --file "$RUNNER_TEMP/web.tar.zst" server/public/build server/gallery-dist target/debug/xtask
+      - *hand-on
+      - *show
+      - *keep
+
+  server-build:
+    if: inputs.app
+    runs-on: ${{ vars.SANDBOX_RUNNER || 'blacksmith-16vcpu-ubuntu-2404' }}
+    timeout-minutes: 60
+    env:
+      STEPS: browser server, browser fixtures, browser plugin
+    steps:
+      - *checkout
+      - *rust
+      - *rust-cache
+      - *pnpm
+      - *node
+      - *install
+      - id: sdk
+        name: Read which SDK belongs to this version
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import re, tomllib
+          commit = tomllib.load(open("site/sources.toml", "rb"))["sdk"]["commit"]
+          assert re.fullmatch("[0-9a-f]{40}", commit), "site/sources.toml names no commit of the SDK"
+          print(f"commit={commit}")
+          PY
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          repository: a-cloud-dev/sdk
+          ref: ${{ steps.sdk.outputs.commit }}
+          path: target/sdk
+          persist-credentials: false
+      - name: Run the steps
+        env:
+          ACLOUD_SDK: ${{ github.workspace }}/target/sdk
+        run: cargo xtask ci --only "$STEPS"
+      - *pack
+      - *hand-on
+      - *show
+      - *keep
+
+  main-interface:
+    needs: [web, server-build]
+    runs-on: ${{ vars.SANDBOX_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        shard: [1/3, 2/3, 3/3]
+    env:
+      STEPS: browser suite ${{ matrix.browser }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - *checkout
+      - *landlock
+      - *rust
+      - *database
+      - *pnpm
+      - *node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-build
+          path: ${{ runner.temp }}
+      - run: .github/scripts/unpack-build.sh "$RUNNER_TEMP/server-build.tar.zst"
+      - *fetch-web
+      - *unpack-web
+      - *install
+      - &browser
+        name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: pnpm --dir server exec playwright install --with-deps "$BROWSER"
+      - *run-shard
+      - *show
+      - *keep
+
+  app-pages:
+    needs: web
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: [1/3, 2/3, 3/3]
+    env:
+      STEPS: app pages ${{ matrix.browser }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *fetch-web
+      - *unpack-web
+      - *install
+      - *browser
+      - *run-shard
+      - *show
+      - *keep
+
+  site:
+    if: inputs.site
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 25
+    env:
+      STEPS: site, pages
+    steps:
+      - *checkout
+      - *rust
+      - *rust-cache
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm --dir server exec playwright install --with-deps chromium
+      - *run
+      - *show
+      - *keep

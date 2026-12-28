@@ -1,4 +1,4 @@
-use crate::ci::plan::{Group, Lane, SELF, STEP, Step};
+use crate::ci::plan::{Group, Lane, SELF, STEP, Split, Step};
 use crate::ci::tools::Tool;
 
 const APP: &[Group] = &[Group::App];
@@ -34,6 +34,7 @@ pub const STEPS: &[Step] = &[
             "clippy",
             "--workspace",
             "--all-targets",
+            "--keep-going",
             "--",
             "-D",
             "warnings",
@@ -65,6 +66,7 @@ pub const STEPS: &[Step] = &[
         args: &["test", "--workspace", "--no-fail-fast"],
         lane: ROOT,
         tools: &[Tool::WasmTarget, Tool::Database],
+        split: Some(Split::Tests),
         runs_sandboxed_children: true,
         ..STEP
     },

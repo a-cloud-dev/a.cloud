@@ -182,7 +182,6 @@ tests = [
   "server/tests/remote_blobs.rs::a_picture_that_lies_only_in_remote_storage_has_a_thumbnail",
   "server/tests/remote_blobs.rs::files_in_remote_storage_are_backed_up",
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
-  "crates/s3/tests/store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "crates/s3/tests/store.rs::a_store_that_falls_silent_ends_a_download",
   "crates/s3/tests/store.rs::every_body_is_sent_with_its_hash_and_the_stored_size_is_checked",
   "server/tests/s3_parts.rs::a_large_file_arrives_in_parts_and_gets_its_name_inside_the_store",
@@ -340,8 +339,8 @@ id = "admin.users"
 area = "admin"
 title = "Manage users"
 status = "done"
-endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
-tests = ["server/resources/js/features/admin/dialogs.dom.test.tsx::an amount that is no storage size is said at the field and never sent as no limit", "server/tests/accounts.rs::a_storage_limit_of_nothing_or_less_is_refused", "server/resources/js/features/admin/dialogs.dom.test.tsx::storage is a quick choice, a number with a unit or no limit", "server/resources/js/features/admin/dialogs.dom.test.tsx::the row menu suspends an account without opening it, but not the own one", "server/resources/js/features/admin/users/users.test.tsx::the user name stands once, with or without an address", "server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
+endpoints = ["GET /admin/users", "POST /admin/users", "PUT /admin/users/{id}", "PUT /admin/users/{id}/suspension", "PUT /admin/users/{id}/password", "DELETE /admin/users/{id}"]
+tests = ["server/resources/js/features/admin/dialogs.dom.test.tsx::an amount that is no storage size is said at the field and never sent as no limit", "server/tests/accounts.rs::a_storage_limit_of_nothing_or_less_is_refused", "server/tests/account_suspension.rs::an_account_with_a_limit_of_nothing_is_suspended_and_restored", "server/resources/js/features/admin/dialogs.dom.test.tsx::storage is a quick choice, a number with a unit or no limit", "server/resources/js/features/admin/dialogs.dom.test.tsx::the row menu suspends an account without opening it, but not the own one", "server/resources/js/features/admin/users/users.test.tsx::the user name stands once, with or without an address", "server/tests/accounts.rs::administrators_create_users_and_duplicates_name_the_field", "server/resources/js/features/admin/dialogs.dom.test.tsx::a new user is sent with trimmed names, no email as none and the quota in bytes", "server/resources/js/features/admin/dialogs.dom.test.tsx::a refused name stands at its field and the dialog stays with what was typed", "server/resources/js/ui/FormDialog.dom.test.tsx::an error without a field of its own is said above the buttons", "server/tests/accounts.rs::administration_needs_an_administrator"]
 [feature.ui]
 route = "/admin/users"
 control = "User list, Create user, Edit, Reset password, Delete"
@@ -863,7 +862,7 @@ area = "search"
 title = "Search operators von:, typ:, in:, vor:, nach:, am:, quoted phrases, -word and date words in German and English; they only ever narrow the result"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["crates/search/src/operators.rs::recognised_operators_become_chips_and_leave_the_text", "crates/search/src/operators.rs::unknown_operators_and_bad_values_stay_plain_text", "crates/search/src/operators.rs::german_and_english_date_words_give_the_same_range", "crates/core/tests/search/operators.rs::operators_only_narrow_never_widen", "crates/core/tests/search/operators.rs::von_and_typ_select_by_author_and_kind", "crates/core/tests/search/operators.rs::filter_only_queries_browse_by_recency"]
+tests = ["crates/search/src/operators.rs::recognised_operators_become_chips_and_leave_the_text", "crates/search/src/operators.rs::unknown_operators_and_bad_values_stay_plain_text", "crates/search/src/operators.rs::german_and_english_date_words_give_the_same_range", "crates/core/tests/search/operators.rs::operators_only_narrow_never_widen", "crates/core/tests/search/operators.rs::von_and_typ_select_by_author_and_kind", "crates/core/tests/search/operators.rs::filter_only_queries_browse_by_recency", "crates/core/tests/search/operators.rs::a_word_with_a_minus_keeps_names_and_contents_out", "crates/core/tests/search/operators.rs::words_in_quotes_stand_together_in_a_name"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"

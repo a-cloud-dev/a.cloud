@@ -1,0 +1,11 @@
+<nav class="aisle" aria-label="{{ t.store }}">
+<ul>
+<li><a href="{{ base }}apps/"{% if not current %} aria-current="page"{% endif %}>{{ signs.compass }}{{ t.discover }}</a></li>
+</ul>
+<h2>{{ t.categories }}</h2>
+<ul>
+{% for one in categories %}
+<li><a href="{{ one.url }}"{% if one.id == current %} aria-current="page"{% endif %}>{{ signs[one.sign] }}{{ one.name }}</a></li>
+{% endfor %}
+</ul>
+</nav>

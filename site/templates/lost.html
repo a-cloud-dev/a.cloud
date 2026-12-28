@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t.lost }} · {{ t.name }}{% endblock %}
+{% block description %}{{ t.lost }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/docs.css">
+{% endblock %}
+{% block body %}
+<main id="content" tabindex="-1" class="library">
+<div class="head"><div class="wrap">
+<h1>{{ t.lost }}</h1>
+<p>{{ t.lost_lead }} <a href="{{ base }}docs/">{{ t.docs }}</a>, <a href="{{ base }}apps/">{{ t.apps }}</a>, <a href="{{ base }}">{{ t.name }}</a></p>
+</div></div>
+</main>
+{% endblock %}

@@ -126,7 +126,7 @@ pub async fn backfill(cloud: Inject<Cloud>) -> Result<Redirect> {
     let mut tx = cloud.base.begin();
     start_backfill(&mut tx, cloud.search.sources()).await?;
     tx.commit().await?;
-    SearchIndex::new(cloud.known_rights.clone())
+    SearchIndex::new(cloud.db.clone())
         .ask_again(DEFAULT_COMPONENT_SCOPE, DEFAULT_COMPONENT_SCOPE)
         .await
         .map_err(|error| laravel::Error::new(500, error))?;

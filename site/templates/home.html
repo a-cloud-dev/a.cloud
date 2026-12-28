@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}a.cloud: your own cloud, with the apps you choose{% endblock %}
+{% block description %}Files, sharing and search on your own server. Calendar, office, mail, chat and more come as apps, and each app may only do what you allow.{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/home.css">
+{% endblock %}
+{% block body %}
+<main id="content" tabindex="-1">
+<div class="hero">
+{% include "sky.svg" %}
+<div class="wrap promise">
+<h1>Your own cloud, with the apps you choose</h1>
+<p>Files, sharing and search run on your server. Calendar, office, mail and chat are apps: add the ones you need, leave out the rest.</p>
+<div class="acts"><a class="button white" href="#start">Install a.cloud</a><a class="button ghost" href="{{ base }}apps/">See the apps</a></div>
+</div>
+<fieldset class="wrap stage">
+<legend class="unseen">Look into an app</legend>
+<div class="dock">
+{% for look in looks %}
+<label><input type="radio" name="look" value="{{ look.id }}"{% if look.id == "calendar" %} checked{% endif %}><img src="{{ look.icon }}" alt="" width="42" height="42">{{ look.name }}</label>
+{% endfor %}
+</div>
+{% for look in looks %}
+<figure class="screen look-{{ loop.index }}">
+{% if look.id == "calendar" %}{{ look.picture.html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}{% else %}{{ look.picture.html|safe }}{% endif %}
+<figcaption>{{ look.says }}{% if look.url %} <a href="{{ look.url }}">More about {{ look.name }}</a>{% endif %}</figcaption>
+</figure>
+{% endfor %}
+</fieldset>
+</div>
+
+<section class="ways" id="start" aria-labelledby="start-title"><div class="wrap">
+<div class="try">
+<h2 id="start-title">Try it on your machine</h2>
+<p>You need Linux, Git and Docker with Compose. The first page at localhost:8080 lets you create the first account.</p>
+<figure class="code"><pre tabindex="0"><code>git clone --depth 1 --branch v{{ version }} \
+  https://github.com/a-cloud-dev/a.cloud.git
+cd a.cloud
+deploy/setup.sh http://localhost:8080
+docker compose -f deploy/compose.yml up -d</code></pre></figure>
+<p class="note">a.cloud is young, before version 1.0. Start with files you have a copy of. <a href="{{ base }}docs/run/install/">The whole installation guide</a></p>
+</div>
+<ul class="doors">
+<li><a href="{{ base }}docs/">{{ signs["book-open"] }}<b>Read the docs</b><span>How to use it, run it and save it.</span></a></li>
+<li><a href="{{ base }}apps/">{{ signs.package }}<b>Look at the apps</b><span>Pictures, and what each one may do.</span></a></li>
+<li><a href="{{ base }}docs/build/first-app/">{{ signs.wrench }}<b>Build an app</b><span>Your first one takes about 15 minutes.</span></a></li>
+<li><a href="https://github.com/a-cloud-dev/a.cloud">{{ signs["git-branch"] }}<b>See the source</b><span>Everything is open, under AGPL-3.0.</span></a></li>
+</ul>
+</div></section>
+
+<section class="core" aria-labelledby="core-title"><div class="wrap two">
+<div class="stack">
+<h2 id="core-title">A small core. Everything else is an app.</h2>
+<p>a.cloud itself does what every team needs and nothing more. An app you never install takes no space on your screen and no memory on your server.</p>
+<p>All apps are made from the same parts, so they look alike, answer in one search and hand files to each other.</p>
+</div>
+<div class="blocks">
+<ul class="apps">
+{% for app in apps %}
+<li><a href="{{ app.url }}"><img src="{{ app.icon.src }}" alt="" width="52" height="52" loading="lazy">{{ app.name }}</a></li>
+{% endfor %}
+</ul>
+<div class="base"><b>a.cloud</b><ul><li>Files</li><li>Sharing</li><li>Search</li><li>People and groups</li><li>Sign-in</li><li>App store</li></ul></div>
+</div>
+</div></section>
+
+<section class="allow" aria-labelledby="allow-title"><div class="wrap two">
+<div class="card">
+<label class="top"><img src="{{ example.icon.src }}" alt="" width="52" height="52" loading="lazy"><b>{{ example.name }}</b><input type="checkbox" role="switch" checked aria-label="{{ example.name }}"></label>
+<h3>{{ t.allows }}</h3>
+<ul>
+{% for group in example.rights %}
+<li>{{ signs[group.sign] }}<span><b>{{ group.title }}</b>{% for right in group.rights %}{{ right.title }}{% if not loop.last %} · {% endif %}{% endfor %}</span></li>
+{% endfor %}
+</ul>
+<p class="on"><a href="{{ example.url }}#allows">Every line explained</a></p>
+<p class="off">{{ example.name }} may do nothing now. What it stored is kept for when you switch it on again.</p>
+</div>
+<div class="stack">
+<h2 id="allow-title">An app may only do what you allow</h2>
+<p>Every app runs in its own sandbox and starts with no rights at all. You see the list of what it may do before you install it.</p>
+<p>Switch an app off and it stops within seconds, without a restart. Its data stays until you delete it.</p>
+</div>
+</div></section>
+
+<section class="keep" aria-labelledby="keep-title"><div class="wrap">
+<div class="stack">
+<h2 id="keep-title">Keep the programs you already use</h2>
+<p>You do not have to move everybody at once.</p>
+<dl>
+<div><dt>Nextcloud apps</dt><dd>Desktop and phone apps for Nextcloud sync their files with a.cloud.</dd></div>
+<div><dt>File managers</dt><dd>Connect your files as a network drive over WebDAV.</dd></div>
+<div><dt>Word, Excel, PowerPoint</dt><dd>Office opens and saves .docx, .xlsx and .pptx.</dd></div>
+<div><dt>Company sign-in</dt><dd>Keycloak and other OpenID Connect services.</dd></div>
+<div><dt>AI agents</dt><dd>Connect over MCP and only reach the folders you give them.</dd></div>
+</dl>
+</div>
+{% if phone %}<div class="phone">{{ phone.html|safe }}</div>{% endif %}
+</div></section>
+
+<section class="write" aria-labelledby="write-title"><div class="wrap two">
+<div class="stack">
+<h2 id="write-title">Missing an app? Write it.</h2>
+<p>These lines store a list, show it and add to it. Database, sign-in, permissions and the look come from a.cloud.</p>
+<p>Save a file, and the running app is replaced within seconds.</p>
+<p><a class="button" href="{{ base }}docs/build/first-app/">Build your first app</a></p>
+</div>
+<figure class="code"><pre tabindex="0"><code><b class="a">#[derive(Table)]</b>
+<b class="k">pub struct</b> <b class="t">Note</b> {
+    <b class="k">pub</b> id: <b class="t">Id</b>,
+    <b class="k">pub</b> title: <b class="t">String</b>,
+    <b class="k">pub</b> done: bool,
+}
+
+<b class="a">#[get("/", read_only)]</b>
+<b class="k">fn</b> notes() -&gt; <b class="t">Result</b>&lt;<b class="t">Answer</b>&gt; {
+    show(&amp;<b class="t">Notes</b> {
+        notes: <b class="t">Note</b>::query().order_by(<b class="s">"title"</b>).all()?,
+    })
+}
+
+<b class="a">#[post("/")]</b>
+<b class="k">fn</b> add(input: <b class="t">Json</b>&lt;<b class="t">NewNote</b>&gt;) -&gt; <b class="t">Result</b>&lt;<b class="t">Answer</b>&gt; {
+    <b class="t">Note</b>::insert(input)?;
+    <b class="t">Ok</b>(redirect(<b class="s">"/"</b>))
+}</code></pre></figure>
+</div></section>
+
+<section class="small" aria-labelledby="small-title"><div class="wrap">
+<h2 id="small-title">Small enough for the machine you have</h2>
+<ul>
+<li><b>29 MB</b>of memory for a.cloud itself at rest, with seven apps installed.</li>
+<li><b>1.9 s</b>at most from the start until the server answers.</li>
+<li><b>0.4 s</b>from the click until the first page of a PDF with 500 pages is there.</li>
+</ul>
+<p class="note">Memory and start: version 0.7, 25 December 2026, one machine with 2 processors and 1 GB. The very first start prepares the apps and takes about 19 seconds. PDF: version 0.1 of the app, 23 December 2026, 0.36 to 0.44 s in five runs. All measured by us with generated files. The database runs beside the server and needs memory of its own. Your numbers depend on your machine. <a href="{{ base }}docs/run/install/">More about memory</a></p>
+</div></section>
+</main>
+{% endblock %}
