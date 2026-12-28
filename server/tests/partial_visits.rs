@@ -141,7 +141,7 @@ async fn the_person_is_read_together_with_the_sign_in_and_a_disabled_one_is_out_
     let visit = app.get("/account").with_cookies_from(&session);
     let read = statements_of(async { visit.await.assert_ok().assert_inertia() }).await;
     assert!(read.contains("login_sessions"), "{read}");
-    assert!(!read.contains("SELECT * FROM users"), "{read}");
+    assert!(!read.contains("* FROM users"), "{read}");
 
     let cloud = app.resolve::<Cloud>().await;
     let disabled = UserUpdate {
