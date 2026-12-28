@@ -5,7 +5,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
 
-use super::{Bucket, Flaw, REST, SIGN_IN};
+use super::{Bucket, Flaw, REST, SIGN_IN, missing};
 
 const PIECE: usize = 64 * 1024;
 const BEFORE_THE_BREAK: usize = 8;
@@ -44,7 +44,7 @@ impl Bucket {
     fn read(&self, key: &str, range: Option<&HeaderValue>) -> Response {
         let held = self.held();
         let Some(object) = held.objects.get(key) else {
-            return StatusCode::NOT_FOUND.into_response();
+            return missing("NoSuchKey");
         };
         let asked = range
             .and_then(|value| value.to_str().ok()?.strip_prefix("bytes=")?.split_once('-'))

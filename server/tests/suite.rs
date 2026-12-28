@@ -70,6 +70,7 @@ mod s3_fetches;
 mod s3_memory;
 mod s3_parts;
 mod s3_places;
+mod s3_real;
 mod s3_whole;
 mod search;
 #[path = "second_factor/main.rs"]

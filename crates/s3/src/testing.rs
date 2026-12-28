@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 mod completing;
 mod copying;
 mod reading;
+pub mod real;
 mod signing;
 
 use crate::S3Config;
@@ -186,7 +187,12 @@ impl Bucket {
                 .into_owned()
                 .collect();
         let path = percent_encoding::percent_decode_str(head.uri.path()).decode_utf8_lossy();
-        let key = path.trim_start_matches(&format!("/{NAME}/")).to_owned();
+        let path = path.trim_start_matches('/');
+        let (bucket, key) = path.split_once('/').unwrap_or((path, ""));
+        if bucket != NAME {
+            return missing("NoSuchBucket");
+        }
+        let key = key.to_owned();
         let part = query.get("partNumber").and_then(|text| text.parse().ok());
         match (head.method, query.get("uploadId"), part) {
             (Method::GET, None, None) if query.contains_key("uploads") => self.list(&query),
@@ -218,7 +224,7 @@ impl Bucket {
             }
             (Method::DELETE, Some(id), None) => match self.held().unfinished.remove(id) {
                 Some(_) => StatusCode::NO_CONTENT.into_response(),
-                None => StatusCode::NOT_FOUND.into_response(),
+                None => missing("NoSuchUpload"),
             },
             (Method::DELETE, None, None) => self.delete(&key).into_response(),
             _ => StatusCode::BAD_REQUEST.into_response(),
@@ -320,6 +326,11 @@ pub async fn serve(router: Router) -> std::io::Result<String> {
     let address = listener.local_addr()?;
     tokio::spawn(async move { axum::serve(listener, router).await });
     Ok(format!("http://{address}"))
+}
+
+fn missing(what: &str) -> Response {
+    let error = format!("<Error><Code>{what}</Code></Error>");
+    (StatusCode::NOT_FOUND, error).into_response()
 }
 
 fn tag(body: &[u8]) -> String {

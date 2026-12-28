@@ -249,3 +249,29 @@ async fn an_object_whose_completion_was_not_answered_counts_as_stored() -> anyho
     assert_eq!(bucket.sizes(), [1024 * 1024]);
     Ok(())
 }
+
+#[tokio::test]
+async fn a_bucket_that_does_not_exist_is_a_failure_and_not_a_missing_file() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::Nothing);
+    let mut settings = config(bucket.serve().await?);
+    settings.bucket = "elsewhere".to_owned();
+    let store = S3BlobStore::new(settings, S3Limits::default())?;
+
+    let read = store.read(BLOB, 0..1).await;
+    let deleted = store.delete(BLOB).await;
+
+    assert!(matches!(read, Err(Error::Storage { is_write: false })));
+    assert!(matches!(deleted, Err(Error::Storage { is_write: true })));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_file_that_is_missing_can_be_deleted_and_is_not_found() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::Nothing);
+    let store = store_at(bucket.serve().await?)?;
+
+    store.delete(BLOB).await?;
+
+    assert!(matches!(store.fetch(BLOB).await, Err(Error::NotFound)));
+    Ok(())
+}

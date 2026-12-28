@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
-use super::{Bucket, Flaw, Unfinished, tag};
+use super::{Bucket, Flaw, Unfinished, missing, tag};
 
 #[derive(Deserialize)]
 struct Listed {
@@ -26,8 +26,7 @@ impl Bucket {
         }
         let mut held = self.held();
         let Some(upload) = held.unfinished.get(id) else {
-            let error = "<Error><Code>NoSuchUpload</Code></Error>";
-            return (StatusCode::NOT_FOUND, error).into_response();
+            return missing("NoSuchUpload");
         };
         if self.flaw == Flaw::CompletionFails || !self.is_complete(upload, listed) {
             return "<?xml version=\"1.0\"?><Error><Code>InternalError</Code></Error>"
