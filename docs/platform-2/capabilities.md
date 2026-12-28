@@ -1,6 +1,6 @@
 # Platform capabilities
 
-This page fixes the design of the interfaces a plugin may import from the platform. It is a target. The state column in [architecture.md](architecture.md) says what exists.
+The interfaces an app may import from the platform, and the rules they follow. The exact functions are in `crates/platform/wit`.
 
 ## Rules for every capability
 
@@ -15,7 +15,7 @@ This page fixes the design of the interfaces a plugin may import from the platfo
 
 | Interface | Offers |
 | --- | --- |
-| `identity` | The current actor, and names and pictures of people the actor may see |
+| `identity` | The current actor with language and time zone, and names of people the actor may see |
 | `authorization` | Whether the actor may do an action on a generic resource reference, and shares of resources the plugin owns |
 | `sql` | The relational store of the plugin, see below |
 | `blobs` | Content of the plugin by key, streamed in bounded chunks |
@@ -25,7 +25,15 @@ This page fixes the design of the interfaces a plugin may import from the platfo
 | `jobs` | Durable and scheduled calls of exports of the same plugin, as a service identity with explicit grants |
 | `notifications` | Notices for people who may see the referenced resource. A notice names at least one. An app tells at most 50,000 people an hour, each notice to each person counts, on each server |
 | `search` | Index entries with a resource reference. Results are filtered by live rights |
-| `http` | Outbound requests to hosts named in the grant. Private addresses are refused after name resolution. A request on its way ends when the right to its host is withdrawn |
+| `transactions` | `begin`, `commit`, `rollback` and savepoints |
+| `live` | Tells open pages that something changed, never what |
+| `directory` | Names of people and groups. An approval of its own, because a list of all people is personal data |
+| `mail-submission` | Sends a message through the outgoing mail server of the cloud |
+| `peers` | Whether another app is installed |
+| `webhooks` | Outside services report to the app, see [outside](outside.md) |
+| `servers` | Servers an administrator adds, see [outside](outside.md) |
+| `assistant-tools` | Functions the assistant and agents may call, with the rights of the person |
+| `http-client` | Outbound requests to hosts named in the grant. Private addresses are refused after name resolution. A request on its way ends when the right to its host is withdrawn |
 | `config` | Settings the plugin declares and an operator edits |
 | `log` | Bounded, structured log lines |
 
@@ -53,9 +61,40 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 **Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. A switched-off app sends nothing, its mail waits and goes when it is on again. A removed app sends nothing and its queued search work waits; installed again, mail that fell due meanwhile is not sent afterwards. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a single call that outlives removing an app, deleting its data and installing the same id from another publisher can still write rows that publisher reads, because a write carries the app's id and not its publisher or generation, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
 
+## More rules
+
+- A blob reference is valid only for the app and call that obtained it, or while the app keeps it. Keeping counts, so backup and quota cover the blobs of every app.
+- `files` always acts with the rights of the current person.
+- Events are durable. An event published inside a transaction exists only if it commits. It is delivered at least once, in order per subject, with a cursor per subscriber, and carries ids, never content.
+- Jobs have their schedules in the manifest, one runner across all nodes, retries and the service identity of the app.
+- The core applies the settings of the person to a notice. An app may notify only people who can see the resource.
+- Secrets can be set and used, never read back.
+- Navigation, widgets, search links, tools and the files an app opens (`[[opens]]`, `[[creates]]`) are declared in the manifest. The shell does not know who contributes.
+
+## Paths of the server
+
+An app may answer a path of the server itself (`acloud:serve`), with every method.
+
+- The manifest names each path under `[[serves]]` with a name an administrator reads. Each is approved on its own, none by default.
+- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
+- A path is decoded and normalised once. `..`, empty parts and encoded slashes reach no app.
+- Sign-in is by app password only, never the account password, with the throttle of the server. Cookies and browser sessions count nothing. The app sees neither `Authorization` nor cookies. Rights, zones and audit are those of any call.
+- `Destination` reaches the app only for this server and inside the same claimed path.
+- The server answers with `Content-Security-Policy: sandbox; default-src 'none'`, `nosniff` and `Cross-Origin-Resource-Policy: same-origin`, and passes only a short list of headers on. Script types become `application/octet-stream`. A browser that loads an address as script, style, worker or frame, or from another site, is refused. `Location` passes only when it is a path of the same app.
+- `post = true` adds `POST` to the `Allow` header of a path under `/remote.php/dav/`, for apps that answer it there. A `POST` itself reaches the app either way.
+- `redirect` forwards a path to the app's own path or to `/remote.php/dav/`, without sign-in.
+- Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a blob: one made in this call, sent and then dropped, or one the app keeps. The same holds for the routes of an app under `/plugins/{id}/api`. An answer may name only a blob made in this call or kept, not the upload of its own request; anything else is a 502 and a line in the app's log. A page names only kept blobs, because the browser asks for them later. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive and at least 16 KiB of it every 10 seconds. With half of the 32 places taken, one person gets 4. One app gets at most half: 16 of the 32 places, 128 of the 256 that wait, and 256 MiB of the 512 MiB that calls have beside the parts, together with the apps it calls. Above it an app is told that the server is busy, other apps go on.
+- A client that leaves releases its upload at once. Uploads still arriving count against what may wait.
+- A request without sign-in is answered from a table of the served paths that is at most 3 seconds old; with sign-in the table is read anew.
+- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name in a path. `mailto:{email}` is the confirmed address and is left out for a person without one, `principal:principals/users/{account}` is the own account and always there. A property without any address left is left out. `[dav] compliance` adds words to the `DAV` header.
+
+## Combinations
+
+Reading all files and sending to the internet are each reasonable and together a way to copy a company's files. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.
+
 ## State
 
-Step 1 is implemented and served by the server: `identity`, `authorization`, `sql`, `config` and `log`. The runtime serves them through `PlatformProvider` (`crates/runtime/src/platform`), the logic, the WIT files and the adapter are in `crates/platform`, the wiring is in `server/src/services/component_runtime`.
+All interfaces of the table are built and served: `crates/platform` holds the logic and the WIT files, `crates/runtime/src/platform` serves them, the wiring is in `server/src/services/component_runtime`. Routes of an app under `/plugins/{id}/api` take at most 256 KiB; larger uploads go to a claimed path as a blob. Anonymous public routes are not built.
 
 How to use it:
 
@@ -99,12 +138,10 @@ Not covered:
 - A login role may connect to other databases of the cluster with its password, which never leaves the host.
 - The byte limit on connections was tested over TCP without TLS.
 - Numeric and array parameters are not supported. Results of other types than the listed ones have to be cast.
-- `identity` has no pictures and no language.
+- `identity` has no pictures.
 - Without a database superuser nobody can remove the public rights on large object, advisory lock, sleep and notify functions, so creating the login of a plugin fails.
 - Password authentication was not tested, the test cluster trusts local connections.
 
-## Order
+## Combinations
 
-1. `identity`, `authorization`, `sql`, `config`, `log`, because Projects cannot start without them
-2. `events`, `notifications`, `search`, `jobs`, `blobs`, `files`
-3. `http`, `secrets`
+Reading all files and sending to the internet are each reasonable and together a way to copy a company's files. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.

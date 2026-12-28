@@ -1,9 +1,8 @@
 # Central permissions (IAM)
 
-One place where an administrator understands and controls who may do what, in every app.
-The owner's wish: everything in one admin dashboard, well explained, not per app: IAM plus rules.
-The backend is `crates/core/src/iam/`, the types are in `crates/api/src/iam.rs`, the endpoints are
-`/admin/iam/*` and the dashboard is Admin, Permissions.
+One place where an administrator understands and controls who may do what, in every app: the rules apply on top of what people share.
+
+The engine is `crates/people/src/rules` (`Iam`, re-exported by `crates/core/src/iam/`), the types are in `crates/api/src/iam.rs`, the endpoints are `/admin/iam/*` and the page is Administration, Permissions (`GET /admin/permissions`).
 
 ## Principle
 
@@ -14,20 +13,20 @@ are data people edit. `Iam` turns a grant into a role, a role into actions, and 
 ## 1. Inventory of decisions
 
 Status: **iam** goes through `Iam`. **mapped** is described in section 3 and keeps its own check.
-**open** is not handled.
+**open** is not decided by `Iam`.
 
 | App | Decision | Where | Status |
 | --- | --- | --- | --- |
-| site | Administrator flag (`users.is_admin`) | `migrations/0001_core.sql`, `server/src/http/middleware/admin_only.rs` | iam (site role `admin`, `iam.manage`); the `/admin` middleware stays as the HTTP gate |
-| site | First administrator only while no user exists | `crates/core/src/users.rs` | open, bootstrap, not a permission |
+| site | Administrator flag (`users.is_admin`) | `server/src/http/middleware/admin_only.rs` | iam (site role `admin`, `iam.manage`); the `/admin` middleware stays as the HTTP gate |
+| site | First administrator only while no user exists | `crates/people/src/users.rs` `create_first_admin` | open, bootstrap, not a permission |
 | site | OCS admin only | `crates/nextcloud/src/handlers/groupfolders.rs`, `crates/nextcloud/src/handlers/user.rs` | open |
-| files | Permission bits READ, UPDATE, CREATE, DELETE, SHARE on a node, effective rights from ownership, shares and team folders | `crates/files/src/entry.rs`, `migrations/0004_effective_rights.sql` | iam for every locked write path (`held::load` in `crates/files`), and in every read of `crates/files` that returns entries (`seen::lensed`): the entry's permission bits are what the rules leave, so buttons the rules forbid do not show |
+| files | Permission bits READ, UPDATE, CREATE, DELETE, SHARE on a node, effective rights from ownership, shares and team folders | `crates/files/src/entry.rs` | iam for every locked write path (`held::load` in `crates/files`), and in every read of `crates/files` that returns entries (`seen::lensed`): the entry's permission bits are what the rules leave, so buttons the rules forbid do not show |
 | files | Move, copy and trash need rights on both sides | `crates/files/src/write/relocate.rs`, `crates/files/src/trash.rs` | mapped |
 | files | A share cannot exceed the permissions its creator holds | `crates/files/src/shares/write.rs`, `shares/ending.rs` | iam: the ceiling is what the grant holds and the rules leave, and sharing needs READ |
 | files | Create a public link, and open one | `crates/files/src/shares/policy.rs` `require_link`, `shares/link.rs` `open` | iam (`files.share.link`). Opening evaluates the link's creator, so a rule that turns external sharing off, or bars a guest group, also closes the links that already exist (they answer not found) |
 | files | Share with another server (OCS share types 6 and 9) | `crates/nextcloud/src/handlers/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/files/src/teams.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
-| files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
+| files | Locks held by someone else | `crates/files/src/locks.rs` | open, not a permission |
 | plugins | Resources of a plugin: owner, shares, rules | `crates/rights/src/` | iam, see `docs/platform-2/access.md` |
 
 ## 2. Model
@@ -47,7 +46,7 @@ A kind belongs to exactly one **ladder**: the ordered roles of its app.
 
 **Actions.** A dotted id per app, for example `files.share.link`, `files.node.read`,
 `iam.manage`; actions of a plugin are `plugin:<plugin>:<kind>:<action>`. The
-built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the dashboard.
+built-in list is `iam::catalogue::ACTIONS` (`crates/people/src/rules/catalogue`), each with a plain sentence for the dashboard.
 `grantable = false` marks actions a rule may never give out (`iam.manage`).
 
 **Roles.** A role is a bundle of actions at one level of a ladder. They are built in, per app:
@@ -58,10 +57,10 @@ built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the d
 | files | `viewer`, `editor`, `full` (named from the permission bits; the bits themselves decide) |
 
 A person holds a role on a resource because a grant says so; the grant tables are unchanged. Custom roles
-are not part of this step; the catalogue is code so the dashboard can explain it and a release cannot
-silently change it.
+do not exist; the catalogue is code so the dashboard can explain it and a rule cannot
+change it.
 
-**Rules.** Stored in `iam_rules` (migration 0800), edited by site administrators only:
+**Rules.** Stored in `iam_rules`, edited by site administrators only:
 
 | Field | Meaning |
 | --- | --- |
@@ -89,7 +88,7 @@ No access is not found (404), too low is forbidden (403).
 
 ## 4. Evaluation order
 
-`Iam::authorize(user, action, resource, held)`:
+`Iam::decide(user, action, resource)` looks up the role the person holds and then:
 
 1. **Hidden.** The person holds no role on the resource: not found. Nothing below can change this, so an
    `allow` rule can never reveal something that a missing grant hides.
@@ -101,7 +100,7 @@ No access is not found (404), too low is forbidden (403).
 Deny wins: a deny rule overrides the role and every allow rule, whatever the rule ids. Default is deny.
 Every step is kept as `Decision.steps`, with the rule id, so the explainer prints what happened.
 
-**Handlers** call `iam.require(...)`, or the app's own entry point which calls it. The HTTP layer keeps
+**Callers** use `iam.require(...)`, or the app's own entry point which calls it. The HTTP layer keeps
 the framework's gates for what they fit: `ensure_admin` for `/admin`. They are not a second source.
 
 **Caching.** Roles live in code. Rules are few and are read into an `Arc` snapshot that counts as long as
@@ -123,12 +122,12 @@ All through one code path, so it cannot disagree with the real check:
 | May this person do this to that? Why? | `Iam::explain` | `POST /admin/iam/check` |
 | Who can do this to that? | `Iam::who_can` (every account, at most 1000, through `decide`) | `POST /admin/iam/who-can` |
 | What can this person do? | `Iam::what_can` (the roles they hold, allowed and denied actions) | `GET /admin/iam/users/{id}/access` |
-| Roles and actions | `iam::catalogue` | `GET /admin/iam/catalogue` |
+| Roles and actions | `iam::catalogue` | props of `GET /admin/permissions` |
 | Rules | `list_rules`, `create_rule`, `update_rule`, `delete_rule` | `/admin/iam/rules` |
 
 ## 6. Audit log
 
-Uses the existing append-only `audit_events` (migration 0102), same retention and the same page
+Uses the append-only `audit_events`, same retention and the same page
 `/admin/audit?action=iam.`:
 
 | Action | When | Outcome |
