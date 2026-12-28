@@ -6,6 +6,7 @@ import { Dialog } from '../Dialog'
 import { insertText } from './commands/insert'
 import { TextEngine } from './engine/TextEngine'
 import { RichField } from './field/RichField'
+import { RichInput } from './field/RichInput'
 import type { Source } from './field/Suggestions'
 import { RichText } from './RichText'
 
@@ -44,9 +45,10 @@ async function open(element: ReactElement) {
 }
 
 const field = <RichField value={null} version="1" label="Description" lang="en" autoFocus source={source} onSave={() => undefined} />
+const input = <RichInput value={null} label="Comment" lang="en" autoFocus source={source} onChange={() => undefined} />
 const page = <RichText value={null} autoFocus mentions={people} />
 
-describe.each([['the small field', field], ['the page editor', page]])('suggestions in %s', (_name, element) => {
+describe.each([['the small field', field], ['the field of a form', input], ['the page editor', page]])('suggestions in %s', (_name, element) => {
   test('the arrows walk the commands around the ends and enter runs the marked one', async () => {
     const editor = await open(element)
     await editor.write('/h')
