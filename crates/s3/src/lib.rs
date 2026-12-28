@@ -1,7 +1,6 @@
+mod asking;
 mod leftovers;
 mod multipart;
-mod sign;
-mod stall;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -14,30 +13,26 @@ use std::time::Duration;
 
 use acloud_base::{Error, Result};
 use acloud_files::blobs::{Backend, BlobStream, BoxFuture, Name, Parts, RemoteBlobs};
-use futures_util::TryStreamExt;
-use tokio::fs::File;
-use tokio::sync::watch;
-use tokio_util::io::ReaderStream;
-
-use jiff::Timestamp;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use reqwest::redirect::Policy;
-use reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
+use aws_sdk_s3::Client;
+use aws_sdk_s3::config::retry::RetryConfig;
+use aws_sdk_s3::config::timeout::TimeoutConfig;
+use aws_sdk_s3::config::{
+    BehaviorVersion, Config, Credentials, Region, RequestChecksumCalculation,
+    ResponseChecksumValidation, StalledStreamProtectionConfig,
+};
+use aws_sdk_s3::error::DisplayErrorContext;
+use aws_sdk_s3::operation::get_object::GetObjectOutput;
+use aws_sdk_s3::primitives::ByteStream;
+use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
+use sha2::{Digest, Sha256};
 use url::Url;
 
+use asking::{Answer, Progress, Refusal, Sent};
+
 const BLOCK_BYTES: usize = 64 * 1024;
-const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'_')
-    .remove(b'.')
-    .remove(b'~')
-    .remove(b'/');
-const QUERY_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'_')
-    .remove(b'.')
-    .remove(b'~');
+const ATTEMPTS: u32 = 3;
+const NOT_FOUND: u16 = 404;
+const RANGE_NOT_SATISFIABLE: u16 = 416;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct S3Config {
@@ -104,22 +99,17 @@ pub struct S3BlobStore {
     sent: Arc<AtomicU64>,
 }
 
-struct Sent {
-    tag: String,
-    bytes: u64,
-}
-
 impl S3BlobStore {
     pub fn new(config: S3Config, limits: S3Limits) -> Result<Self> {
-        let client = Client::builder()
-            .connect_timeout(limits.connect)
-            .user_agent("a.cloud-blobs")
-            .redirect(Policy::none())
-            .build()
-            .map_err(|error| Error::invalid("s3", error.to_string()))?;
+        let is_address = Url::parse(&config.endpoint)
+            .is_ok_and(|url| url.has_host() && matches!(url.scheme(), "http" | "https"));
+        if !is_address {
+            let reason = "S3_ENDPOINT must look like https://s3.example.com";
+            return Err(Error::invalid("s3", reason));
+        }
         Ok(Self {
+            client: client(&config, limits.connect),
             config,
-            client,
             idle: limits.idle,
             copy_part_bytes: limits.copy_part_bytes.max(1),
             sent: Arc::default(),
@@ -130,129 +120,94 @@ impl S3BlobStore {
         self.sent.load(Ordering::Relaxed)
     }
 
-    fn address(&self, key: &str, query: &[(&str, &str)]) -> Result<Url> {
-        let wrong = || Error::invalid("s3", "S3_ENDPOINT must look like https://s3.example.com");
-        let mut url = Url::parse(&self.config.endpoint).map_err(|_| wrong())?;
-        let host = url.host_str().ok_or_else(wrong)?.to_owned();
-        let bucket = &self.config.bucket;
-        let mut path = url.path().trim_end_matches('/').to_owned();
-        if self.config.force_path_style {
-            path = format!("{path}/{bucket}");
-        } else {
-            url.set_host(Some(&format!("{bucket}.{host}")))
-                .map_err(|_| wrong())?;
-        }
-        url.set_path(&format!("{path}/{}", utf8_percent_encode(key, PATH_ENCODE)));
-        if !query.is_empty() {
-            url.set_query(Some(&query_string(query)));
-        }
-        Ok(url)
+    async fn ask<T, E, F>(&self, send: impl FnOnce(Progress) -> F) -> Answer<T>
+    where
+        F: Future<Output = Sent<T, E>>,
+        E: std::error::Error + 'static,
+    {
+        asking::ask(send, &self.sent, self.idle).await
     }
 
-    fn request(&self, method: Method, target: (&str, &[(&str, &str)])) -> Result<RequestBuilder> {
-        self.request_with(method, target, &[], EMPTY_SHA256)
-    }
-
-    fn request_with(
-        &self,
-        method: Method,
-        (key, query): (&str, &[(&str, &str)]),
-        amz: &[(&str, &str)],
-        payload: &str,
-    ) -> Result<RequestBuilder> {
-        let url = self.address(key, query)?;
-        let at = sign::stamp(Timestamp::now());
-        let mut amz = amz.to_vec();
-        amz.extend([("x-amz-content-sha256", payload), ("x-amz-date", &at)]);
-        amz.sort_unstable();
-        let signed = sign::authorization(&self.config, (&method, &url), &amz, payload, &at)?;
-        let request = self.client.request(method, url);
-        let request = amz.into_iter().fold(request, |request, (name, value)| {
-            request.header(name, value)
-        });
-        Ok(request.header("authorization", signed))
-    }
-
-    async fn get(&self, name: Name<'_>, range: Option<Range<u64>>) -> Result<Response> {
-        let key = self.config.object_key(name);
-        let mut request = self.request(Method::GET, (&key, &[]))?;
-        let expected = match range {
-            Some(_) => StatusCode::PARTIAL_CONTENT,
-            None => StatusCode::OK,
-        };
-        if let Some(range) = range {
-            let last = range.end.saturating_sub(1);
-            request = request.header("range", format!("bytes={}-{last}", range.start));
-        }
-        let response = stall::answer(request.send(), self.idle)
+    async fn get(&self, name: Name<'_>, range: Option<String>) -> Result<Option<GetObjectOutput>> {
+        let get = self
+            .client
+            .get_object()
+            .bucket(&self.config.bucket)
+            .key(self.config.object_key(name))
+            .set_range(range);
+        let answered = tokio::time::timeout(self.idle, get.send())
             .await
-            .map_err(|reason| unreadable(&reason))?;
-        match response.status() {
-            StatusCode::NOT_FOUND => Err(Error::NotFound),
-            status if status == expected || status == StatusCode::RANGE_NOT_SATISFIABLE => {
-                Ok(response)
+            .map_err(|_| unreadable("the store stayed silent"))?;
+        answered.map(Some).or_else(|error| {
+            let status = error.raw_response().map(|answer| answer.status().as_u16());
+            match status {
+                Some(NOT_FOUND) => Err(Error::NotFound),
+                Some(RANGE_NOT_SATISFIABLE) => Ok(None),
+                _ => Err(unreadable(&DisplayErrorContext(&error).to_string())),
             }
-            status => Err(unreadable(&format!("GET answered {status}"))),
-        }
+        })
     }
 
     async fn require_size(&self, key: &str, expected: u64) -> Result<()> {
-        let request = self.request(Method::HEAD, (key, &[]))?;
-        let response = stall::answer(request.send(), self.idle)
-            .await
-            .map_err(|reason| not_stored(&reason))?;
-        let length = response.headers().get("content-length");
-        let stored = length.and_then(|length| length.to_str().ok()?.parse().ok());
-        if response.status() == StatusCode::OK && stored == Some(expected) {
+        let head = self
+            .client
+            .head_object()
+            .bucket(&self.config.bucket)
+            .key(key);
+        let found = self
+            .ask(|progress| head.customize().interceptor(progress).send())
+            .await?;
+        let stored = found.content_length.map(u64::try_from);
+        if stored == Some(Ok(expected)) {
             return Ok(());
         }
-        let status = response.status();
         Err(not_stored(&format!(
-            "{expected} bytes were sent, HEAD answered {status} and {stored:?} bytes"
+            "{expected} bytes were sent, {:?} are stored",
+            found.content_length
         )))
     }
 
-    async fn send(&self, target: (&str, &[(&str, &str)]), file: &Path) -> Result<Sent> {
-        let payload = sign::digest_of(file).await?;
-        let file = File::open(file).await?;
-        let length = file.metadata().await?.len();
-        let (progress, moved) = watch::channel(());
-        let sent = Arc::clone(&self.sent);
-        let body = ReaderStream::with_capacity(file, BLOCK_BYTES).inspect_ok(move |part| {
-            sent.fetch_add(part.len() as u64, Ordering::Relaxed);
-            progress.send_replace(());
-        });
-        let request = self
-            .request_with(Method::PUT, target, &[], &payload)?
-            .header("content-type", "application/octet-stream")
-            .header("content-length", length)
-            .body(Body::wrap_stream(body));
-        let response = stall::upload(request.send(), moved, self.idle)
+    async fn body_of(&self, file: &Path) -> Result<(ByteStream, String, u64)> {
+        let payload = digest_of(file).await?;
+        let bytes = tokio::fs::metadata(file).await?.len();
+        let body = ByteStream::read_from()
+            .path(file)
+            .buffer_size(BLOCK_BYTES)
+            .build()
             .await
-            .map_err(|reason| not_stored(&reason))?;
-        if !response.status().is_success() {
-            return Err(not_stored(&format!("PUT answered {}", response.status())));
-        }
-        response
-            .headers()
-            .get("etag")
-            .and_then(|value| value.to_str().ok())
-            .map(|tag| Sent {
-                tag: tag.to_owned(),
-                bytes: length,
-            })
-            .ok_or_else(|| not_stored("PUT was answered without a tag"))
+            .map_err(|error| not_stored(&DisplayErrorContext(&error).to_string()))?;
+        Ok((body, payload, bytes))
     }
 
-    async fn remove(&self, target: (&str, &[(&str, &str)])) -> Result<()> {
-        let request = self.request(Method::DELETE, target)?;
-        let response = stall::answer(request.send(), self.idle)
-            .await
-            .map_err(|reason| not_stored(&reason))?;
-        match response.status() {
-            StatusCode::NOT_FOUND => Ok(()),
-            status if status.is_success() => Ok(()),
-            status => Err(not_stored(&format!("DELETE answered {status}"))),
+    async fn put_whole(&self, name: Name<'_>, file: &Path) -> Result<()> {
+        let (body, payload, _) = self.body_of(file).await?;
+        let put = self
+            .client
+            .put_object()
+            .bucket(&self.config.bucket)
+            .key(self.config.object_key(name))
+            .content_type("application/octet-stream")
+            .body(body);
+        let taken = self
+            .ask(|progress| {
+                let progress = progress.signing(payload);
+                put.customize().interceptor(progress).send()
+            })
+            .await?;
+        match taken.e_tag {
+            Some(_) => Ok(()),
+            None => Err(not_stored("a blob was answered without a tag")),
+        }
+    }
+
+    async fn remove<T, E, F>(&self, send: impl FnOnce(Progress) -> F) -> Result<()>
+    where
+        F: Future<Output = Sent<T, E>>,
+        E: std::error::Error + 'static,
+    {
+        match self.ask(send).await {
+            Err(refusal) if refusal.status != Some(NOT_FOUND) => Err(refusal.into()),
+            _ => Ok(()),
         }
     }
 }
@@ -263,11 +218,7 @@ impl RemoteBlobs for S3BlobStore {
     }
 
     fn put<'a>(&'a self, name: Name<'a>, file: &'a Path) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let key = self.config.object_key(name);
-            self.send((&key, &[]), file).await?;
-            Ok(())
-        })
+        Box::pin(self.put_whole(name, file))
     }
 
     fn begin<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<Box<dyn Parts>>> {
@@ -280,26 +231,41 @@ impl RemoteBlobs for S3BlobStore {
 
     fn read<'a>(&'a self, name: Name<'a>, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>> {
         Box::pin(async move {
-            let response = self.get(name, Some(range)).await?;
-            if response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
+            let (first, last) = (range.start, range.end.saturating_sub(1));
+            let Some(object) = self.get(name, Some(format!("bytes={first}-{last}"))).await? else {
                 return Ok(Box::pin(futures_util::stream::empty()) as BlobStream);
+            };
+            let given = object.content_range.as_deref().unwrap_or_default();
+            if !given.starts_with(&format!("bytes {first}-")) {
+                return Err(unreadable("GET was answered with another range"));
             }
-            Ok(stall::download(response, self.idle))
+            Ok(asking::download(object.body, self.idle))
         })
     }
 
     fn fetch<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<(u64, BlobStream)>> {
         Box::pin(async move {
-            let response = self.get(name, None).await?;
-            let size = response
-                .content_length()
-                .ok_or_else(|| unreadable("GET was answered without a length"))?;
-            Ok((size, stall::download(response, self.idle)))
+            let object = self.get(name, None).await?;
+            let sized = object.and_then(|object| {
+                let size = u64::try_from(object.content_length?).ok()?;
+                Some((size, object.body))
+            });
+            let (size, body) =
+                sized.ok_or_else(|| unreadable("GET was answered without a length"))?;
+            Ok((size, asking::download(body, self.idle)))
         })
     }
 
     fn delete<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move { self.remove((&self.config.object_key(name), &[])).await })
+        Box::pin(async move {
+            let delete = self
+                .client
+                .delete_object()
+                .bucket(&self.config.bucket)
+                .key(self.config.object_key(name));
+            self.remove(|progress| delete.customize().interceptor(progress).send())
+                .await
+        })
     }
 
     fn abandon<'a>(&'a self, name: Name<'a>) -> BoxFuture<'a, Result<()>> {
@@ -317,14 +283,47 @@ impl RemoteBlobs for S3BlobStore {
     }
 }
 
-fn query_string(pairs: &[(&str, &str)]) -> String {
-    let encode = |text: &str| utf8_percent_encode(text, QUERY_ENCODE).to_string();
-    let mut encoded: Vec<String> = pairs
-        .iter()
-        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
-        .collect();
-    encoded.sort_unstable();
-    encoded.join("&")
+fn client(config: &S3Config, connect: Duration) -> Client {
+    let http = aws_smithy_http_client::Builder::new()
+        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
+        .build_https();
+    let credentials = Credentials::new(
+        &config.access_key,
+        &config.secret_key,
+        None,
+        None,
+        "a.cloud settings",
+    );
+    let settings = Config::builder()
+        .behavior_version(BehaviorVersion::latest())
+        .http_client(http)
+        .endpoint_url(&config.endpoint)
+        .region(Region::new(config.region.clone()))
+        .credentials_provider(credentials)
+        .force_path_style(config.force_path_style)
+        .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
+        .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
+        .retry_config(RetryConfig::standard().with_max_attempts(ATTEMPTS))
+        .timeout_config(TimeoutConfig::builder().connect_timeout(connect).build())
+        .stalled_stream_protection(StalledStreamProtectionConfig::disabled());
+    Client::from_conf(settings.build())
+}
+
+async fn digest_of(file: &Path) -> Result<String> {
+    let path = file.to_owned();
+    let hashing = tokio::task::spawn_blocking(move || {
+        let mut file = std::fs::File::open(path)?;
+        let mut hasher = Sha256::new();
+        std::io::copy(&mut file, &mut hasher)?;
+        Ok(format!("{:x}", hasher.finalize()))
+    });
+    hashing.await.map_err(|_| Error::WorkerStopped)?
+}
+
+impl From<Refusal> for Error {
+    fn from(refusal: Refusal) -> Self {
+        not_stored(&refusal.reason)
+    }
 }
 
 fn not_stored(reason: &str) -> Error {
@@ -339,32 +338,37 @@ fn unreadable(reason: &str) -> Error {
 
 #[cfg(test)]
 mod tests {
+    use aws_sdk_s3::presigning::PresigningConfig;
+
     use super::*;
 
     #[test]
-    fn a_bucket_is_part_of_the_path_or_of_the_host() -> Result<()> {
+    fn an_endpoint_that_is_no_address_is_refused_at_the_start() {
+        for endpoint in ["", "store.test:9000", "ftp://store.test"] {
+            let config = testing::config(endpoint.to_owned());
+            assert!(S3BlobStore::new(config, S3Limits::default()).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_bucket_is_part_of_the_path_or_of_the_host() -> anyhow::Result<()> {
         for (force_path_style, expected) in [
-            (
-                true,
-                "http://store.test:9000/base/photos/a%20b?uploadId=1%2F2",
-            ),
-            (
-                false,
-                "http://photos.store.test:9000/base/a%20b?uploadId=1%2F2",
-            ),
+            (true, "http://store.test:9000/base/photos/a%20b?"),
+            (false, "http://photos.store.test:9000/base/a%20b?"),
         ] {
             let config = S3Config {
                 endpoint: "http://store.test:9000/base/".to_owned(),
                 bucket: "photos".to_owned(),
-                region: String::new(),
+                region: "test-1".to_owned(),
                 prefix: String::new(),
-                access_key: String::new(),
-                secret_key: String::new(),
+                access_key: "access".to_owned(),
+                secret_key: "secret".to_owned(),
                 force_path_style,
             };
-            let store = S3BlobStore::new(config, S3Limits::default())?;
-            let url = store.address("a b", &[("uploadId", "1/2")])?;
-            assert_eq!(url.as_str(), expected);
+            let get = client(&config, Duration::from_secs(1)).get_object();
+            let soon = PresigningConfig::expires_in(Duration::from_secs(60))?;
+            let signed = get.bucket("photos").key("a b").presigned(soon).await?;
+            assert!(signed.uri().starts_with(expected), "{}", signed.uri());
         }
         Ok(())
     }
