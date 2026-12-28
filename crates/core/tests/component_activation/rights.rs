@@ -285,6 +285,26 @@ async fn a_dead_node_delays_the_request_for_one_lease_only(db: PgPool) -> TestRe
 }
 
 #[sqlx::test]
+async fn a_node_that_ended_its_lease_is_not_waited_for(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let rights = stage.world.cloud.rights();
+    leased(&rights).await?;
+
+    rights.end_lease().await;
+
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
+        .fetch_one(&db)
+        .await?;
+    assert_eq!(left, 0);
+    assert_eq!(rights.leased_revision(), None);
+    assert!(stage.allowed(&rights).await?);
+    stage.world.revoke(&stage.chain.store).await?;
+    assert_eq!(settle_newest(&stage.world.db).await?, Settlement::Confirmed);
+    assert!(!stage.allowed(&rights).await?);
+    Ok(())
+}
+
+#[sqlx::test]
 async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
     db: PgPool,
 ) -> TestResult {

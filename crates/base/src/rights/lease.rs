@@ -3,7 +3,8 @@ use std::sync::Arc;
 use arc_swap::ArcSwapOption;
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
-use tokio::sync::oneshot;
+use tokio::sync::{Mutex, oneshot};
+use tokio::task::JoinHandle;
 
 use crate::Result;
 use crate::listener::NodeListener;
@@ -65,7 +66,7 @@ impl<S> Shown<S> {
 }
 
 pub struct Lease {
-    _stop: oneshot::Sender<()>,
+    kept: Mutex<Option<(oneshot::Sender<()>, JoinHandle<()>)>>,
 }
 
 impl Lease {
@@ -78,8 +79,20 @@ impl Lease {
             proof,
             loader,
         };
-        tokio::spawn(keeper.run(stopped));
-        Self { _stop: stop }
+        let keeping = tokio::spawn(keeper.run(stopped));
+        Self {
+            kept: Mutex::new(Some((stop, keeping))),
+        }
+    }
+
+    pub async fn end(&self) {
+        let Some((stop, keeping)) = self.kept.lock().await.take() else {
+            return;
+        };
+        drop(stop);
+        if let Err(error) = keeping.await {
+            tracing::warn!(%error, "the lease on the plugin rights did not end by itself");
+        }
     }
 }
 
