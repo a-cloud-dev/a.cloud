@@ -144,6 +144,7 @@ export const CASES: Record<string, Case> = {
   description: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: words }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
   undescribed: { children: [2, 3], wires: [[2, 'RichText', { label: 'Description', value: null }, ['save'], []], [3, 'Text', {}, [], ['Below']]] },
   composer: { children: [2, 3], wires: [[2, 'RichText', { label: 'Message', value: null }, ['change'], []], [3, 'Text', {}, [], ['Below']]] },
+  letter: { children: [2, 3], wires: [[2, 'RichText', { label: 'Message', value: null, tools: 'below' }, ['change'], []], [3, 'Text', {}, [], ['Below']]] },
   tabs: { children: [2], wires: [[2, 'Tabs', { label: 'Views', items: [{ id: 'a', label: 'Board' }, { id: 'b', label: 'Backlog' }], active: 'a' }, ['change'], []]] },
   table: {
     children: [2],

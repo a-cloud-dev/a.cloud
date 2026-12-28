@@ -8,8 +8,6 @@ type Doc = NonNullable<PropsOf<'RichText'>['value']>
 const WRITTEN = ['mb-[0.6em]', 'mt-[1.1em] mb-[0.6em] text-[1.6em] leading-tight', 'mt-[1em] mb-[0.6em] text-[1.3em] leading-[1.3]', 'mt-[0.9em] mb-[0.6em] text-[1.1em] leading-[1.35]']
 const SAVED = ['', 'mt-[20pt] mb-[6pt] text-[20pt]', 'mt-[18pt] mb-[6pt] text-[16pt]', 'mt-[16pt] mb-[4pt] text-[14pt]']
 
-const TOOLS = ['w-8', 'w-8', 'w-30', 'w-8', 'w-8', 'w-8', 'w-8', 'w-8', 'w-8', 'w-8', 'w-22']
-
 const textOf = (node: Doc): string => (node.type === 'hardBreak' ? '\n' : (node.text ?? (node.content ?? []).map(textOf).join('')))
 
 const linesOf = (node: Doc): Doc[] => (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock' ? [node] : (node.content ?? []).flatMap(linesOf))
@@ -24,12 +22,10 @@ function Empty({ placeholder }: { placeholder: string | undefined }) {
   return <div className="min-h-16 rounded-md border border-input bg-background px-3 py-2 text-base text-subtle">{placeholder ?? t('plugin.rich.placeholder')}</div>
 }
 
-function Bar() {
+function Bar({ below }: { below: boolean }) {
   return (
-    <div className="mb-3 flex flex-wrap gap-0.5 border-b border-border py-1">
-      {TOOLS.map((width, at) => (
-        <span key={at} className={cn('h-control', width)} />
-      ))}
+    <div className={cn('border-border py-1', below ? 'mt-3 border-t' : 'mb-3 border-b')}>
+      <div className="h-control" />
     </div>
   )
 }
@@ -37,14 +33,16 @@ function Bar() {
 export function RichTextPlace({ node: { props, events } }: PartProps<'RichText'>) {
   const lines = props.value ? linesOf(props.value) : []
   const writes = events.includes('change') && !props.readOnly
+  const below = props.tools === 'below'
   const saves = !writes && !props.readOnly && !props.session && events.includes('save')
   const text = lines.map((line, at) => <Line key={at} node={line} looks={saves ? SAVED : WRITTEN} />)
   if (saves && !lines.some((line) => textOf(line).trim())) return <Empty placeholder={props.placeholder} />
   if (saves) return <div aria-busy="true" className="-mx-3 px-3 py-1 text-[14px] whitespace-pre-wrap">{text}</div>
   return (
     <div aria-busy="true" className="text-[14px] whitespace-pre-wrap">
-      {writes ? <Bar /> : null}
+      {writes && !below ? <Bar below={false} /> : null}
       <div className={cn(writes && 'min-h-24')}>{text}</div>
+      {writes && below ? <Bar below /> : null}
     </div>
   )
 }
