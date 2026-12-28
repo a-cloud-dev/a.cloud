@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.0...v0.8.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **store:** a new server fills its own App Store and installs apps one after another ([b6608fb](https://github.com/a-cloud-dev/a.cloud/commit/b6608fba52d52e9c0fb8dce0578e92aa9490ff3d))
+
 ## [0.8.0](https://github.com/a-cloud-dev/a.cloud/compare/v0.7.2...v0.8.0) (2026-12-28)
 
 
