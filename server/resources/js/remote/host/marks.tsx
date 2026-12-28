@@ -23,6 +23,7 @@ import { DateMark } from './dates.tsx'
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
+const TOUCHED = 40
 const MOST_DOTS = 10
 const DRAWN_SIZE = 20
 
@@ -46,10 +47,10 @@ export function IconMark({ icon, label, signal, framed: isAsked, quiet = false }
   )
 }
 
-export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small', quiet = false }: Omit<Of<'avatar'>, 'kind'> & { session: Session; quiet?: boolean }) {
+export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small', quiet = false, touch = false }: Omit<Of<'avatar'>, 'kind'> & { session: Session; quiet?: boolean; touch?: boolean }) {
   const files = usePageFiles(session)
   const src = fileAddress(files, file)
-  const pixels = AVATAR_SIZES[size]
+  const pixels = touch && !square ? Math.max(TOUCHED, AVATAR_SIZES[size]) : AVATAR_SIZES[size]
   const shown = name ?? label
   const spoken = showName || quiet ? undefined : shown
   return (
@@ -75,7 +76,7 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   )
 }
 
-export function MarkView({ session, mark, links, truncate = false, cell = false, beside = [] }: { session: Session; mark: Mark; links: boolean; truncate?: boolean; cell?: boolean; beside?: readonly string[] }): ReactNode {
+export function MarkView({ session, mark, links, truncate = false, cell = false, beside = [], touch }: { session: Session; mark: Mark; links: boolean; touch?: boolean; truncate?: boolean; cell?: boolean; beside?: readonly string[] }): ReactNode {
   switch (mark.kind) {
     case 'text':
       return linked(
@@ -89,7 +90,7 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
     case 'icon':
       return <IconMark {...mark} quiet={isSaid(mark.label, beside)} />
     case 'avatar':
-      return <AvatarMark session={session} {...mark} quiet={isSaid(mark.name ?? mark.label, beside)} />
+      return <AvatarMark session={session} {...mark} quiet={isSaid(mark.name ?? mark.label, beside)} touch={touch} />
     case 'chip':
       return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} tinted={mark.tinted} />, links)
     case 'tag':
@@ -122,15 +123,15 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
   }
 }
 
-type MarksProps = { session: Session; marks: readonly (Mark | LeadMark | TrailMark)[]; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean }
+type MarksProps = { session: Session; marks: readonly (Mark | LeadMark | TrailMark)[]; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean; touch?: boolean }
 
-export function Marks({ session, marks, links, truncate, cell, wrap, beside }: MarksProps) {
+export function Marks({ session, marks, links, truncate, cell, wrap, beside, touch }: MarksProps) {
   const texts = [...(beside === undefined ? [] : [beside]), ...textsOf(marks)]
   return (
     <Row gap={2} wrap={wrap}>
       {marks.map((mark, index) => {
         if (isCover(mark)) return <Cover key={index} session={session} mark={mark} title={beside ?? ''} />
-        const shown = mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} />
+        const shown = mark.kind === 'place' ? <FilePlaceMark key={index} session={session} file={mark.file} /> : <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} touch={touch} />
         return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
           <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
             {shown}

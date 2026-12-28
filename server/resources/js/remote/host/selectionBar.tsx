@@ -27,10 +27,13 @@ export function RemoteSelectionBar({ session, node, children = [] }: PartProps<'
   useTree(session)
   const tell = useTold(session)
   const on = sends(session, node)
-  const parts = node.children.map((child, index) => {
+  const all = node.children.map((child, index) => {
     const own = typeof child === 'number' ? session.node(child) : undefined
-    return { id: String(child), element: children[index], told: own && isBarred(own) ? tell(own) : undefined }
+    return { id: String(child), element: children[index], type: own?.type, told: own && isBarred(own) ? tell(own) : undefined }
   })
+  const edge = node.props.rests === 'here' ? all.findIndex(({ type }) => type === 'Spacer') : -1
+  const parts = edge < 0 ? all : all.slice(0, edge)
+  const resting = edge < 0 ? undefined : all.slice(edge + 1).map(({ element }) => element)
   const told = parts.flatMap((part) => part.told ?? [])
   const values = new Map(told.flatMap((one) => one.values))
   const run = new Map(told.flatMap((one) => [...one.run]))
@@ -42,5 +45,5 @@ export function RemoteSelectionBar({ session, node, children = [] }: PartProps<'
     return { id, shown: <Shown action={one.action} values={values} press={press} />, entry: foldedEntries([one.action], values, press)[0] }
   })
   const rest = told.flatMap(({ action }) => (isRest(action) ? itemEntries(action.items ?? [], values, press) : []))
-  return <SelectionBar count={node.props.count} total={node.props.total} actions={actions} rest={rest} onAll={on('all')} onClear={on('clear')} />
+  return <SelectionBar count={node.props.count} total={node.props.total} actions={actions} rest={rest} onAll={on('all')} onClear={on('clear')} resting={resting} over={node.props.rests === 'title'} />
 }

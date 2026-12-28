@@ -12,9 +12,9 @@ export type NavTab = { href?: string; press?: number; pressed?: boolean; label: 
 export type NavTold = { mode: NavMode; tabs: NavTab[] }
 type ShownNav = NavTold & { press: (id: number) => void }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: ShownNav | null; strip: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: ShownNav | null; strip: boolean; covered: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
 
-const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, page: null, passed: null, search: null, searching: false }
+const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, covered: false, file: null, page: null, passed: null, search: null, searching: false }
 const bar = createStore(EMPTY)
 
 const publish = (change: Partial<Bar>): void => bar.set({ ...bar.get(), ...change })
@@ -65,7 +65,7 @@ export function useAppNav(told: string, press: (id: number) => void): void {
   }, [told])
 }
 
-export function useBarPart<K extends 'filled' | 'strip' | 'file' | 'passed'>(part: K, value: Bar[K]): void {
+export function useBarPart<K extends 'filled' | 'strip' | 'covered' | 'file' | 'passed'>(part: K, value: Bar[K]): void {
   useLayoutEffect(() => {
     if (value === EMPTY[part]) return
     publish({ [part]: value })
