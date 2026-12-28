@@ -64,9 +64,11 @@ Read and merged. Cutting in one place, the table over every limit and naming the
 
 29. From Chat: a page whose head is one line on a wide screen: pictures of the people, title, `Tabs` right beside it, tools at the right, and below 768 pixels the tabs in a line of their own. Say how it is written with what is there (`AppHeader`, `Row`, `Tabs`) and add only what is missing. `FileField` without a label takes no room for one.
 
-**Answer to e41f12bcc (letters only in turn), 28 December:** read, exactly right, merged; types and 766 tests of the parts green here. It goes to main with the next batch. Go on: 12 as far as it is still open, then the 8 KB out of `plugins/View`, then the rest of 29.
+**Answer to e41f12bcc (letters only in turn), 28 December:** read, exactly right, merged; types and 766 tests of the parts green here. It goes to main with the next batch. Go on: 12 as far as it is still open, then the 8 KB out of `plugins/View`, then 31, then the rest of 29.
 
 30. `Tabs` with too little room: the chosen tab is always wholly in sight (scroll it into view at the start, after a change and when the width changes). Seen in Projects at 800 to 1024 pixels in German.
+
+31. **Next, before the rest of 29 (an app waits for it):** cells of a `Table` whose value is chosen, edited where they stand. Today only plain text can be (`{ text, edit: true }`); status, priority, person and day are marks, and a press on them opens the row. Two shapes: `{ marks, value, choices: [{ value, label, mark? }] }` looks like the marks of today, a press opens the choices (the kit's own menu, with a search from about ten on), `onEdit` gets `{ row, column, text: value }`; `{ marks, day: '2027-01-09' | null }` opens the day picker, `onEdit` gets the ISO day or `''`. A press on such a cell never opens the row. Arrows, Enter and Escape as in the text cells; the opener reads "Status: In progress, change". On a phone the same with a finger. The choices of a column are usually the same for every row: let the column carry them (`columns: [{ key, choices }]`) so that a list of 200 rows does not carry them 200 times, and the cell only its `value`; a cell may narrow them. Limits as elsewhere (content over them is cut, never stops the page). Guide, gallery, tests, a browser test with 200 rows. A new number of the kit.
 
 **Answer to 1b238814d (Undo over panels, margin of lines), 28 December:** read, good, nothing to change. It goes in together with 4e00f4b66 as soon as the letters from a surface are only taken in turn (below). 0.126.0 is on main.
 
