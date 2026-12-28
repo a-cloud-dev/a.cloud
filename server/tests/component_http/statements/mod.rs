@@ -23,6 +23,7 @@ mod plans;
 mod proxy;
 mod searches;
 mod store;
+mod withdrawn;
 
 use kinds::Counts;
 use proxy::Proxy;

@@ -57,7 +57,7 @@ pub struct ConnectedApp {
     pub last_ip: Option<String>,
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+#[derive(sqlx::FromRow)]
 pub struct Listed {
     session_id: i64,
     last_seen_at: i64,

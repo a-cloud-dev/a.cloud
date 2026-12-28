@@ -11,9 +11,9 @@ async fn opening_a_page_of_an_app_stays_within_its_statements() {
     let visit = counted.count(&path, &language, "found").await;
 
     visit.within(&bounds(&[
-        ("other", 6),
+        ("other", 3),
         ("person", 3),
-        ("ping", 9),
+        ("ping", 6),
         ("session", 1),
     ]));
 }
@@ -27,10 +27,10 @@ async fn a_page_with_many_platform_calls_stays_within_its_statements() {
     let visit = counted.count(&path, &[], "found").await;
 
     visit.within(&bounds(&[
-        ("other", 12),
+        ("other", 9),
         ("own", 16),
         ("person", 4),
-        ("ping", 35),
+        ("ping", 32),
         ("rules", 4),
         ("session", 1),
         ("transaction", 2),
@@ -45,9 +45,9 @@ async fn one_plugin_call_stays_within_its_statements() {
     let call = counted.call(&path, "component-member").await;
 
     call.within(&bounds(&[
-        ("other", 3),
+        ("other", 2),
         ("person", 2),
-        ("ping", 6),
+        ("ping", 5),
         ("session", 1),
     ]));
 }

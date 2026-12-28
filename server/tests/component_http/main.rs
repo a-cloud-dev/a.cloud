@@ -29,6 +29,7 @@ mod live_sessions;
 mod live_shell;
 mod load;
 mod once;
+mod one_request;
 mod page_bundles;
 mod pages;
 mod part_client;

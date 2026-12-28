@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use acloud_runtime::Absence;
 use tokio::sync::OwnedRwLockReadGuard;
@@ -12,9 +13,18 @@ use super::surroundings::apart;
 use super::wire::{HttpReply, HttpRequest};
 use super::{Engine, State};
 
+const KEEPS_ITS_GENERATION: Duration = Duration::from_secs(1);
+
+#[derive(Clone, Copy)]
+struct Known {
+    number: i64,
+    asked_at: Instant,
+}
+
 #[derive(Clone)]
 pub struct Flight {
     pub(super) core: Arc<Core>,
+    known: Arc<Mutex<Option<Known>>>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 
@@ -32,6 +42,7 @@ impl Engine {
         match &*self.state.lock().await {
             State::Running(core) => Ok(Flight {
                 core: core.clone(),
+                known: Arc::default(),
                 _guard: Arc::new(guard),
             }),
             _ => Err(Failure::Stopped),
@@ -44,7 +55,26 @@ impl Flight {
         &self.core
     }
 
+    fn known(&self) -> Option<Lease> {
+        let known = *self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        known
+            .filter(|known| known.asked_at.elapsed() < KEEPS_ITS_GENERATION)
+            .and_then(|known| self.core.leased(known.number))
+    }
+
     pub async fn lease(&self) -> Result<Lease, Failure> {
+        if let Some(lease) = self.known() {
+            return Ok(lease);
+        }
+        let asked_at = Instant::now();
+        let lease = self.active().await?;
+        let number = lease.serving.number;
+        *self.known.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some(Known { number, asked_at });
+        Ok(lease)
+    }
+
+    async fn active(&self) -> Result<Lease, Failure> {
         let active = self.core.active_number().await?;
         if let Some(lease) = self.core.leased(active) {
             return Ok(lease);
