@@ -10,7 +10,7 @@ import { appHref, CardAction, problemOf } from './CardAction'
 export function AppTile({ card }: { card: StoreCardView }) {
   const t = useT()
   const isWaiting = card.needs.length > 0
-  const problem = problemOf(card)
+  const problem = problemOf(card, t)
   const action =
     isWaiting && !card.cannotStart && card.state === 'installed' ? (
       <Button variant="outlined" href={`/admin/apps/${encodeURIComponent(card.id)}?tab=settings`} aria-label={`${t('store.settings.enter')}: ${card.name}`}>
@@ -30,7 +30,7 @@ export function AppTile({ card }: { card: StoreCardView }) {
           {card.name}
         </Link>
       }
-      description={problem ? t(problem) : isWaiting ? t('store.settings.needs', { name: card.name, settings: card.needs.join(', ') }) : card.summary}
+      description={problem ?? (isWaiting ? t('store.settings.needs', { name: card.name, settings: card.needs.join(', ') }) : card.summary)}
       trailing={action}
     >
       {card.screenshot ? (

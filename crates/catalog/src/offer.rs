@@ -5,6 +5,7 @@ use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE};
 use acloud_base::Tx;
 use acloud_people::By;
 use acloud_plugins::PluginManifest;
+use acloud_plugins::offers::is_beyond;
 use acloud_rights::{is_known_capability, is_port_capability};
 
 use super::At;
@@ -135,9 +136,18 @@ async fn asked(
     let refused = refusal(snapshot, &package.component.authority, manifest).await?;
     Ok(Asked {
         permissions,
-        blocked: refused.or(unreadable).or(lacking).or(taken),
+        blocked: too_new(manifest)
+            .or(refused)
+            .or(unreadable)
+            .or(lacking)
+            .or(taken),
         wired,
     })
+}
+
+fn too_new(manifest: &PluginManifest) -> Option<String> {
+    let needed = &manifest.min_acloud;
+    is_beyond(needed).then(|| format!("it needs a.cloud {needed}, update a.cloud first"))
 }
 
 async fn taken_port(

@@ -4926,6 +4926,19 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.needs-newer-server"
+area = "plugins"
+title = "An app or an update made for a newer a.cloud names the version it needs and cannot be installed until then, while the installed version runs on"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_too_new.rs::an_app_for_a_newer_server_names_the_version_and_cannot_be_installed",
+  "server/tests/component_http/store_too_new.rs::an_update_for_a_newer_server_is_no_update_and_the_app_runs_on",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app made for a newer a.cloud says which one and offers no button",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app opens as before when only its newer version needs a newer a.cloud",
+]
+
+[[feature]]
 id = "plugins.outdated-app"
 area = "plugins"
 title = "An installed app that no longer fits the server is left out and says in the App Store and to whoever opens it that it needs an update, while other apps install and run on; every refusal names the app"

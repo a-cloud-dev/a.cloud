@@ -48,6 +48,7 @@ fn listed(
         id: manifest.id,
         name: manifest.name,
         version: manifest.version,
+        min_acloud: Some(manifest.min_acloud),
         description: manifest.description,
         category: manifest.category,
         runtime: manifest.runtime,

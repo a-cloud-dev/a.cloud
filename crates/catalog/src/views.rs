@@ -5,6 +5,7 @@ use acloud_api::{
     StorePermissionView, StorePictureView, StoreReleaseView, StoreSection,
 };
 use acloud_plugins::listing::{Highlightable, highlight, localized};
+use acloud_plugins::offers::is_beyond;
 use acloud_plugins::served::SERVE_CAPABILITY;
 use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
 use acloud_rights::FREE_INTERFACES;
@@ -25,9 +26,12 @@ pub struct Filter {
 
 impl App {
     pub fn card(&self, language: &str) -> StoreCardView {
+        let needs_cloud = self.needs_cloud();
         let state = match &self.installed {
             None => StoreAppState::Available,
-            Some(record) if record.version != self.version => StoreAppState::Update,
+            Some(record) if record.version != self.version && needs_cloud.is_none() => {
+                StoreAppState::Update
+            }
             Some(_) => StoreAppState::Installed,
         };
         let is_off = self
@@ -53,7 +57,18 @@ impl App {
             needs: self.missing_settings(language),
             needs_update: self.absence == Some(Absence::NeedsUpdate),
             cannot_start: self.absence == Some(Absence::Refused),
+            needs_cloud,
         }
+    }
+
+    fn needs_cloud(&self) -> Option<String> {
+        let entry = &self.offered.as_ref()?.entry;
+        let is_running = self
+            .installed
+            .as_ref()
+            .is_some_and(|record| record.version == entry.version);
+        let needed = entry.min_acloud.as_deref()?;
+        (!is_running && is_beyond(needed)).then(|| needed.to_owned())
     }
 
     pub(crate) fn permissions(&self) -> Vec<StorePermission> {
