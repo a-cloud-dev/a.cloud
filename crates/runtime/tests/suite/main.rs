@@ -44,6 +44,8 @@ mod patience;
 #[cfg(test)]
 mod platform;
 #[cfg(test)]
+mod program;
+#[cfg(test)]
 #[cfg(target_os = "linux")]
 mod ready;
 #[cfg(test)]

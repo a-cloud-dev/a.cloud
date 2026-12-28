@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -17,6 +16,7 @@ use super::platform::{SCHEMA, get, release as packaged, served};
 use super::store_world::{confirming, release};
 use super::work::{ONE_JOB, enqueue};
 use super::world::{Database, World};
+use crate::program::write_program;
 
 const WAITS: Waits = Waits {
     attempt: Duration::from_secs(120),
@@ -91,8 +91,7 @@ impl Compiler {
             real.display(),
             folder = folder.display()
         );
-        fs::write(&program, script).expect("a program");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("executable");
+        write_program(&program, &script);
         ReadyApps::new(folder.join("apps"), "secret", program).with_waits(WAITS)
     }
 

@@ -2,6 +2,8 @@
 
 #[path = "binary_http/client.rs"]
 mod client;
+#[cfg(test)]
+mod free_ports;
 #[path = "binary_http/running.rs"]
 mod running;
 mod support;

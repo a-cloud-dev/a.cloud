@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
 
@@ -10,6 +9,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Shelf, confirming, release};
 use crate::component_http::world::{TAIL, World};
 use crate::helpers;
+use crate::program::write_program;
 
 const HEAVY: &str = "heavy";
 
@@ -33,8 +33,7 @@ fn compiling(folder: &Path, busy: &Path, then: &str) -> ReadyApps {
         busy.display(),
         real.display()
     );
-    fs::write(&program, script).expect("a program");
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("executable");
+    write_program(&program, &script);
     ReadyApps::new(folder.join("apps"), "secret", program).with_waits(WAITS)
 }
 

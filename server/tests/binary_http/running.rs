@@ -1,7 +1,6 @@
 #![expect(clippy::expect_used, clippy::panic)]
 
 use std::fmt::Write as _;
-use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -9,6 +8,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::client::{Reply, Request};
+use crate::free_ports::free_port;
 
 pub const HOST: &str = "cloud.example.test";
 pub const PASSWORD: &str = "correct horse battery";
@@ -154,14 +154,6 @@ impl Drop for Running {
         let _ = self.child.wait();
         drop(self.database.take());
     }
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .expect("free port")
-        .local_addr()
-        .expect("address")
-        .port()
 }
 
 fn started(

@@ -1,6 +1,7 @@
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::part_client::{Client, FIRST, Site, free_ports, section};
+use crate::component_http::part_client::{Client, FIRST, Site, section};
 use crate::component_http::store_world::Release;
+use crate::free_ports::free_ports;
 
 const PLACES: usize = 32;
 

@@ -5,10 +5,9 @@ use serde_json::{Value, json};
 use tokio::net::TcpStream;
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::part_client::{
-    Client, FIRST, PATIENCE, SCANNER, SCHEMA, free_port, section,
-};
+use crate::component_http::part_client::{Client, FIRST, PATIENCE, SCANNER, SCHEMA, section};
 use crate::component_http::world::{World, package};
+use crate::free_ports::free_port;
 
 const SCOPES: &str = "[capabilities]\nscopes = [\"acloud:platform/sql\", \
     \"acloud:platform/identity\", \"acloud:platform/live\"]\n";
