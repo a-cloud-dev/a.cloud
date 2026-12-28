@@ -1,6 +1,17 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main edcb3752e and SDK main 6830f1c. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main a8210c747 and SDK main 70752a4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Order 58, **kit 0.135.0, level 131**: **39764be49**, SDK **18bd713**; both mains merged in **1e3b61e0e** and SDK **3def4c5**
+
+- **Question: which number does part 11 get** (`MultiSelectField onCreate`)? It is written and green near the change; I take **0.137.0, level 133** if nobody says otherwise.
+- (a) **Pasted files.** One paste goes to one part: the one the person is in, else a `FileField` of the same form, else the `DropArea`, else the first `FileField`. In a dialog or window only what is in it; if nothing there takes files, nothing happens. Words stay words in a field, also when a picture comes with them (cells of a sheet). `FileField` refuses what `accept` does not name, only for pasted files. `RichText` takes them with `onUpload` and its own limits; it never took *dropped* files, that stays: they go to the `DropArea`.
+- (b) **`signOnNarrow`** on a `chip`, `tag` or `avatar` of a `ListItem`: below 768 px of list width only icon, dot or face, with the name as tip and for screen readers. The width of the list decides, not whether a title is cut, so all rows agree. At 1024 px with the side bar the signs show, at 1440 the names. Aligned columns are measured again when the width changes; before they were not.
+- (c) `Attachments` in a `Form` are as wide as the form. (d) A line, and an area with one day, draws a lone point 6 px wide.
+- **Red on the old code:** seven of eight; "a dialog keeps a paste from the page behind" was green, nothing took a paste.
+- **Ran before the merge:** main browser suite in Chromium **181 of 181**, all app-page suites in Chromium **365 of 365**, the six specs concerned in three browsers 145 passed, 2 skipped (their own rule: clipboard only in Chromium). **After it:** `report`, `epics`, `sprints`, `attached` in three browsers 69 of 69, web 2,149, SDK 439, `verify` 27 of 27. **Did not run:** the whole suites after the merge, Firefox and WebKit whole, Rust tests, a real Ctrl+V (the tests send the event), a real app.
+- **Weight:** `plugins/View` 339.3 of 360. `files/Collection` **298.0 of 300** and `files/Folder` 297.9: 2 KB are left there, tight for the next one who touches Files.
+- **Seen, not changed:** the text field of `RichText` is called "Text" for screen readers, its `label` is not used.
 
 ## Order 57 and `Attachments open`, **kit 0.134.0, level 130**: **d7576b7b0**, SDK **ec1e323**, both mains merged
 
