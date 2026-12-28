@@ -123,10 +123,19 @@ fn site_command(rest: &[String]) -> Result<bool> {
             "--",
         ])
         .args(rest)
-        .current_dir(root)
+        .current_dir(&root)
         .status()
         .map_err(|cause| Error::new(format!("cargo does not start: {cause}")))?;
-    Ok(status.success())
+    if !status.success() || rest.iter().any(|arg| arg == "--record") {
+        return Ok(status.success());
+    }
+    let docs = std::process::Command::new("npm")
+        .args(["run", "build"])
+        .current_dir(root.join("site/handbook"))
+        .env("ASTRO_TELEMETRY_DISABLED", "1")
+        .status()
+        .map_err(|cause| Error::new(format!("npm does not start: {cause}")))?;
+    Ok(docs.success())
 }
 
 pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {

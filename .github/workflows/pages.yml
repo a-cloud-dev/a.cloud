@@ -25,6 +25,10 @@ jobs:
         run: |
           rustup toolchain install 1.99 --profile minimal
           rustup default 1.99
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: npm ci --prefix site/handbook
       - run: cargo xtask site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

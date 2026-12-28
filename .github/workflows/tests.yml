@@ -299,6 +299,7 @@ jobs:
       - *pnpm
       - *node
       - *install
+      - run: npm ci --prefix site/handbook
       - run: pnpm --dir server exec playwright install --with-deps chromium
       - *run
       - *show

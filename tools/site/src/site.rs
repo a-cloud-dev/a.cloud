@@ -85,6 +85,15 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>, is_offline: bool)
     site.write("404.html", "lost.html", Value::UNDEFINED)?;
     output.write("search.json", &search::index(&docs, &apps)?)?;
     let count = check::links(output.folder(), &config.settings.base)?;
+    let handbook = serde_json::json!({
+        "base": config.settings.base,
+        "address": config.settings.address,
+        "parts": parts,
+        "pages": docs,
+        "apps": apps,
+    });
+    std::fs::write(root.join("target/handbook.json"), handbook.to_string())
+        .map_err(|cause| Error::about("handbook.json", cause))?;
     Ok(format!("{count} pages in {}", output.folder().display()))
 }
 
