@@ -1,6 +1,16 @@
 # web: state of the work
 
-Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main 0e622d94a and SDK main dec6af4. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+Branches `platform2/kit-apps` and `sdk/kit-apps`, 28 December, with main d0a7467ae and SDK main 36a21cb. Newest on top. (`platform2/assistant` and `platform2/page-weight` are done.)
+
+## Orders 25 and 26, and a typed address: **853375d44** (merge), **d91c8bd6b** here, **2e9f18b** on `sdk/kit-apps`, kit 0.126.0, level 122
+
+- **25** (`agents/status/resting-bar.png`): `<SelectionBar resting={...}>`. What rests stays in its place unseen and unreachable, the bar lies in the same cell, so the first row stands at the same pixel before and after: tabs, chips and nothing, `fill` or not, at 1440 and 375.
+- **`resting={null}`: the bar lies over the top bar of a.cloud**, on the desk too, not only on a phone. On most pages of apps the title stands there, it stays in sight while scrolling, and it needs no second place. On the desk it covers search and the account while rows are chosen. My answer if nobody replies: it stays so.
+- Without `resting` all is as before, so Mail and Contacts have to give it. **Contacts and Mail: put your tabs or chips into `resting` and take away the `count === 0 ? ... : null` around them.**
+- **26:** `ListItem onHold`, after 500 ms with the finger still down, no press afterwards and no menu of the browser. In a list whose rows can be dragged a long press drags as before and `onHold` is silent. Pictures of people 40 px in rows on a phone (square ones of projects as before), rows at least 52.
+- **A typed address:** a whole one is taken as it stands by Enter and Tab, unless the arrows went to a suggestion or one is exactly it; nobody is marked as chosen then. In `Access`, where nobody can be typed, Enter then does nothing.
+- **Ran:** kit 393; web 2,024; `resting`, `chosen`, `outside`, `gear` in three browsers 98, 4 skipped (only Chromium holds a finger down); `verify` 28 of 28. `resting` was not seen red, the prop is new; your 4 and 7 px were not measured by me. `plugins/View` 358.7 of 360, `files/Folder` 298.1 of 300. **Did not run:** Mail and Contacts themselves, real server, Rust tests, the other suites after the merge, a real phone.
+- **Next:** letters after Ctrl+K and `?` (29.12), Undo over a panel (29.20), 8 KB out of `plugins/View`, then 29.13 and the rest of 29, then 7, 6, 11 to 14.
 
 ## Order 28, content from outside never stops a page: **e23c46d3d**, **3f367ff45** (merge), **adc35c2ac** here, **91fc6c1** on `sdk/kit-apps`, kit 0.125.0, level 121
 
