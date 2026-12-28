@@ -1,6 +1,7 @@
 base = "/a.cloud/"
 address = "https://a-cloud-dev.github.io"
 language = "en"
+registry = "https://raw.githubusercontent.com/a-cloud-dev/registry/main/index.json"
 categories_from = 12
 highlight = "calendar"
 allowed_example = "calendar"

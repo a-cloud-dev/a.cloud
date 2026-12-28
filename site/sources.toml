@@ -3,9 +3,9 @@ repository = "https://github.com/a-cloud-dev/a.cloud"
 
 [sdk]
 repository = "https://github.com/a-cloud-dev/sdk"
-commit = "4bc476b614b6e4b2f84e3e67fade4d03534e6997"
+commit = "70752a4dd398055092ea68615fd3bf6e4de74263"
 
 [plugins]
 repository = "https://github.com/a-cloud-dev/plugins"
-commit = "32bca1b9ded0fa62e812d8f7a95ef1f018556c04"
+commit = "983c4a5970a6c74cd8399b54450a188aa83ec017"
 only = ["/plugins/*/*.toml", "/plugins/*/assets/"]
