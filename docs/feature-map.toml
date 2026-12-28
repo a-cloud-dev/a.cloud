@@ -1731,6 +1731,50 @@ route = "/apps/{plugin}"
 control = "Bar over a list with ticked rows"
 
 [[feature]]
+id = "plugins.outside-content"
+area = "plugins"
+title = "Content from outside that is over a limit never stops a page of an app: texts are cut, links left out, long lists show their first ones"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outside.spec.ts::a subject of 600 letters and a link that is too long do not stop the page",
+  "server/resources/e2e-plugins/outside.spec.ts::a table longer than its limit shows the first rows and says that there are more",
+  "server/resources/js/remote/host/overLimit.test.ts::in development the author reads once per place what was over its limit",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Rows, cells, links and lists of a page of an app"
+
+[[feature]]
+id = "plugins.typed-fast"
+area = "plugins"
+title = "What a program types at once arrives whole in a field of an app, and before the press that follows"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/outside.spec.ts::three hundred letters at once arrive whole and the page lives",
+  "server/resources/e2e-plugins/outside.spec.ts::a press right after the last letter comes after all of them",
+  "server/resources/js/remote/host/changes.test.ts::the last letter goes before a press, and before a letter of another field",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Text fields on a page of an app"
+
+[[feature]]
+id = "plugins.phone-settings"
+area = "plugins"
+title = "On a phone the settings of an app stand at the foot of its side bar, or in the menu of the person where a page leads back"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/gear.spec.ts::on a phone the settings of an app stand at the foot of its side bar: ${shape}",
+  "server/resources/e2e-plugins/gear.spec.ts::a page with a way back has them in the menu of the person",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Settings at the foot of the side bar on a phone"
+
+[[feature]]
 id = "plugins.writing-window"
 area = "plugins"
 title = "The window for writing of an app keeps its last row at the foot, fills with the text, and has its tools in one row"

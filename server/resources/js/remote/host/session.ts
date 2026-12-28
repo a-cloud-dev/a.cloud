@@ -11,6 +11,7 @@ import { createPlaces } from './places.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
+import { createChanges } from './changes.ts'
 import { createMoves } from './moves.ts'
 import { createEditors } from './editors.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
@@ -24,6 +25,7 @@ import { sessions } from './openSessions.ts'
 import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
 import { createGifts } from './gifts.ts'
+import { createOverLimit } from './overLimit.ts'
 import { createPresses } from './presses.ts'
 import { headers, navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
@@ -39,23 +41,22 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
   let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false, standing: false }
   let realm: Realm | null = null
-  let ready = false
+  let [ready, isAway, narrow] = [false, false, false]
   let instance = 0
   let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
-  let isAway = false
   const running = createRunning()
-  let narrow = false
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
     answered: () => state.ack,
     running: running.count,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
   })
 
   const emit = (node: number, name: string, detail: Json): number => {
@@ -97,8 +98,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     listeners.forEach((listener) => listener())
   }
 
+  const overLimit = createOverLimit(plugin)
+  const changes = createChanges((message) => realm?.post(message), later)
   const post = (message: HostMessage) => {
-    if (ready) realm?.post(message)
+    if (ready) changes.say(message)
   }
 
   const stop = () => {
@@ -106,6 +109,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     realm = null
     running.drop()
     settling.drop()
+    changes.drop()
     moves.drop()
     guest.drop()
     ready = false
@@ -188,7 +192,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       mountRealm()
     } else if (message.t === 'commit' && message.i === instance) {
       try {
-        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: Math.max(state.ack, message.ack), standing: false })
+        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null, 'lenient', overLimit), ack: Math.max(state.ack, message.ack), standing: false })
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
@@ -213,12 +217,16 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     realm ??= load(plugin, { message: guest.say, fail })
   }
 
+  const empty = () => {
+    stop()
+    instance += 1
+    surfaces.clear()
+    set({ tree: emptyTree, failure: null })
+  }
+
   return {
     plugin,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
     state: () => state,
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
@@ -267,18 +275,12 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     emit,
     moves,
     retry: () => {
-      stop()
-      instance += 1
-      surfaces.clear()
-      set({ tree: emptyTree, failure: null })
+      empty()
       boot()
     },
     close: () => {
       if (keptTree(state.tree) === emptyTree) return
-      stop()
-      instance += 1
-      surfaces.clear()
-      set({ tree: emptyTree, failure: null })
+      empty()
     },
     destroy: stop,
   }

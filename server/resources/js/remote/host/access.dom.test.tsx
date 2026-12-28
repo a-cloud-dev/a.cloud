@@ -43,6 +43,39 @@ test('a search waits for a pause, offers whoever is not in the list yet and adds
   expect(field()).toHaveProperty('value', '')
 })
 
+const key = async (name: string) => {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+  await act(async () => void field()?.dispatchEvent(event))
+  return event
+}
+
+test('enter takes the first person, or the one the arrows stand on', async () => {
+  const { sent } = await draw([wire({ found: { query: 'le', people: [lea, crew] } })])
+  await typeIn(field(), 'le')
+  expect(document.getElementById(field()?.getAttribute('aria-activedescendant') ?? '')?.textContent).toContain('Lea')
+  await key('Enter')
+  expect(sent.at(-1)).toEqual(['add', { id: 'user:3', role: 'read' }])
+  await key('ArrowDown')
+  await key('Enter')
+  expect(sent.at(-1)).toEqual(['add', { id: 'group:1', role: 'read' }])
+})
+
+test('escape closes the suggestions only, an arrow brings them back', async () => {
+  await draw([wire({ found: { query: 'le', people: [lea] } })])
+  await typeIn(field(), 'le')
+  const reached = vi.fn()
+  document.addEventListener('keydown', reached, true)
+  await key('Escape')
+  document.removeEventListener('keydown', reached, true)
+  expect(reached).not.toHaveBeenCalled()
+  expect(offered()).toEqual([])
+  expect(field()).toHaveProperty('value', 'le')
+  await key('ArrowDown')
+  expect(offered()).toHaveLength(1)
+  await key('Escape')
+  expect((await key('Escape')).defaultPrevented).toBe(false)
+})
+
 test('a new person starts with the role the app names, or with the first of the list', async () => {
   const { sent, update } = await draw([wire({ first: 'write', found: { query: 'le', people: [lea] } })])
   await typeIn(field(), 'le')

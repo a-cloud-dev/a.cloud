@@ -67,6 +67,7 @@ export const enCore = {
   'plugin.table.next': 'Next page',
   'plugin.move.refused': 'That could not be moved.',
   'plugin.list.add': 'New entry',
+  'plugin.more': 'The first {shown} of {all} are shown.',
   'plugin.list.empty': 'Drop rows here',
   'plugin.list.more': 'More for {title}',
   'plugin.list.up': 'Move up',

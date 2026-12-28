@@ -47,6 +47,7 @@ import {
   RemoteSurface,
   RibbonPart,
 } from './lateParts.ts'
+import { MoreLine } from './MoreLine.tsx'
 import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -54,6 +55,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
   return (
     <PartBoundary of={node} retry={session.retry}>
       <DrawnNode session={session} id={id} />
+      <MoreLine of={node} />
     </PartBoundary>
   )
 }

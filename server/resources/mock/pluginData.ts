@@ -74,6 +74,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/staying') return { view: 'Staying', data: {} }
   if (id === 'easel' && route === '/recent') return { view: 'Recent', data: {} }
   if (id === 'easel' && route === '/write') return { view: 'Write', data: { shape: query.get('shape') ?? 'plain' } }
+  if (id === 'easel' && route === '/outside') return { view: 'Outside', data: { shape: query.get('shape') ?? 'mail' } }
   if (id === 'easel' && route === '/register') return { view: 'Register', data: { shape: query.get('shape') ?? 'table' } }
   if (id === 'easel' && route === '/shared') return { view: 'Shared', data: {} }
   if (id === 'easel' && route === '/styles') return { view: 'Styles', data: {} }

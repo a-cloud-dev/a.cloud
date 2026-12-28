@@ -10,7 +10,7 @@ import { useNavigating } from '@/ui/hooks/useNavigating'
 import { TABLET_QUERY, useIsPhone, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { Drawer } from '@/ui/Drawer'
 import { NavSection } from '@/ui/kit/NavSection'
-import { NavItem } from '@/ui/NavItem'
+import { NavAction, NavItem } from '@/ui/NavItem'
 import type { NavMode, NavTab } from '@/ui/appBar'
 import { SideColumn } from './SideColumn'
 import { useSideBar } from './useSideBar'
@@ -51,11 +51,13 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const here = `${url} ${useStore(timesNavClosed)}`
   const drawerOpen = openAt === here
   const navigating = useNavigating()
-  const { settings, file, searching } = useAppBar()
+  const { settings, file, page, searching } = useAppBar()
   const typing = useKeyboardOpen()
   const canStart = useHasCreate()
   const me = props.me
   const bar = useSideBar({ declared: side, planned, suite: bottomItems, wide, phone, collapsed })
+  const footed = phone && settings !== null && nav !== null && !page?.back
+  const given = phone && settings && !footed ? { label: t('app.settingsOf', { app: app.label }), open: settings } : undefined
   const round = phone && Boolean(me) && canCreate && canStart && !file && (!bar.column || collapsed)
   const sidebar = (
     <>
@@ -80,7 +82,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             apps={apps}
             me={me}
             phone={phone}
-            settings={settings}
+            settings={given}
             search={search}
             menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : here))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
           >
@@ -89,7 +91,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
                 {me ? <BarActions create={canCreate && (!bar.column || collapsed)} short={short} /> : null}
                 {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
                 {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
-                {me ? <UserMenu me={me} /> : null}
+                {me ? <UserMenu me={me} settings={given} /> : null}
               </>
             )}
           </PageBar>
@@ -106,6 +108,18 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
                   <NavItem key={item.href ?? item.label} {...item} />
                 ))}
               </NavSection>
+            ) : null}
+            {footed ? (
+              <div className="mt-auto border-t border-border pt-2">
+                <NavAction
+                  icon={SettingsIcon}
+                  label={t('app.settingsOf', { app: app.label })}
+                  onClick={() => {
+                    setOpenAt(null)
+                    settings()
+                  }}
+                />
+              </div>
             ) : null}
           </Drawer>
         )}
