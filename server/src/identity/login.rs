@@ -43,9 +43,7 @@ pub async fn sign_in(
 ) -> laravel::Result<()> {
     let user = &sign_in.account.user;
     forget_foreign_link(session, cloud, user.id).await?;
-    auth.login(sign_in.account)
-        .remember(sign_in.remember)
-        .await?;
+    enter(auth, session, cloud, sign_in.account, sign_in.remember).await?;
     bind(
         session,
         cloud,
@@ -74,6 +72,23 @@ pub async fn sign_in(
     Ok(())
 }
 
+pub async fn enter(
+    auth: &Auth<Account>,
+    session: &Session,
+    cloud: &Cloud,
+    account: &Account,
+    remember: bool,
+) -> laravel::Result<()> {
+    let before = session.id();
+    auth.login(account).remember(remember).await?;
+    cloud
+        .identity
+        .steps
+        .follow(Step::ProviderLink, &before, &session.id())
+        .await?;
+    Ok(())
+}
+
 pub async fn renew(
     auth: &Auth<Account>,
     session: &Session,
@@ -82,7 +97,7 @@ pub async fn renew(
     user_id: i64,
 ) -> laravel::Result<()> {
     let renewed = cloud.users.credentials(user_id).await?;
-    auth.login(&Account::from(renewed)).await?;
+    enter(auth, session, cloud, &Account::from(renewed), false).await?;
     bind(session, cloud, arrival, user_id, "session", None).await?;
     super::confirm::mark(session);
 

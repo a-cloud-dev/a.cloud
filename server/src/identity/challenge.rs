@@ -37,6 +37,11 @@ impl PendingLogin {
     }
 }
 
+pub struct Proven<'a> {
+    pub user_id: i64,
+    pub factor: &'a str,
+}
+
 pub async fn hold(
     session: &Session,
     cloud: &Cloud,
@@ -64,14 +69,15 @@ pub async fn complete(
     session: &Session,
     cloud: &Cloud,
     arrival: &Arrival,
-    factor: &str,
+    proven: Proven<'_>,
 ) -> Result<Redirect> {
-    let taken: Option<PendingLogin> = steps::take(session, cloud, Step::SecondFactor).await?;
+    let taken: Option<PendingLogin> =
+        steps::take_of(session, cloud, Step::SecondFactor, proven.user_id).await?;
     let Some(pending) = taken else {
         return Ok(Redirect::to("/login"));
     };
     let account = Account::from(cloud.users.credentials(pending.user_id).await?);
-    let method = format!("{}+{factor}", pending.method);
+    let method = format!("{}+{}", pending.method, proven.factor);
     let sign = SignIn {
         account: &account,
         method: &method,

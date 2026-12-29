@@ -7,7 +7,7 @@ use laravel::validation::ValidRequest;
 use webauthn_rs::prelude::{PublicKeyCredential, RequestChallengeResponse};
 
 use crate::http::{Failure, Result};
-use crate::identity::challenge;
+use crate::identity::challenge::{self, Proven};
 use crate::identity::login::{Arrival, SignIn, landing, sign_in};
 use crate::identity::webauthn;
 use crate::support::Account;
@@ -54,7 +54,11 @@ pub async fn challenge_finish(
         return Err(error);
     }
     let arrival = Arrival::of(&request);
-    challenge::complete(&auth, &session, &cloud, &arrival, "passkey").await
+    let proven = Proven {
+        user_id: pending.user_id,
+        factor: "passkey",
+    };
+    challenge::complete(&auth, &session, &cloud, &arrival, proven).await
 }
 
 pub async fn login_options(

@@ -71,6 +71,26 @@ async fn with_recovery_codes(server: &mut Running) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_passkey_is_kept_also_when_another_request_ends_while_it_is_made() {
+    let mut server = started().await;
+    let mut passkey = SoftPasskey::new(true);
+
+    let held = Held::open(&server, "/account/avatar", NO_PICTURE).await;
+    let options = Request::post("/account/security/passkeys/options").json(&json!({}));
+    let challenge = serde_json::from_value(asked(&mut server, options).await).expect("options");
+    assert_eq!(held.end().await.status, 422);
+
+    let credential = passkey
+        .do_registration(origin(), challenge)
+        .expect("registration");
+    let kept = Request::post("/account/security/passkeys")
+        .json(&json!({"name": "Laptop", "credential": credential}));
+    assert_eq!(server.send(kept).await.0, 302);
+    let confirm = Request::post("/account/security/confirm/passkey/options").json(&json!({}));
+    asked(&mut server, confirm).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_used_confirmation_with_a_passkey_does_not_come_back_with_a_late_request() {
     let mut server = started().await;
     let mut passkey = with_passkey(&mut server).await;

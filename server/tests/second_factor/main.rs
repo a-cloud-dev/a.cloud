@@ -3,7 +3,7 @@
 mod confirmation;
 mod crossings;
 mod enrol;
-mod helpers;
+pub mod helpers;
 mod login;
 mod passkeys;
 mod policy;

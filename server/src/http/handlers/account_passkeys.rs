@@ -46,7 +46,8 @@ pub async fn store(
     confirm::require(&session)?;
     let body: NewPasskey =
         webauthn::body(&request).map_err(|_| Failure::invalid("passkey", "passkey_invalid"))?;
-    let key = webauthn::finish_registration(&body.credential, &session, &cloud).await?;
+    let key =
+        webauthn::finish_registration(&body.credential, account.user.id, &session, &cloud).await?;
     let stored = webauthn::serialize(&key).map_err(|error| laravel::Error::new(500, error))?;
     cloud
         .identity

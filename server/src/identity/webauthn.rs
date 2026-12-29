@@ -76,13 +76,15 @@ pub async fn start_registration(
 
 pub async fn finish_registration(
     credential: &RegisterPublicKeyCredential,
+    user_id: i64,
     session: &Session,
     cloud: &Cloud,
 ) -> Result<Passkey, Failure> {
     let invalid = || Failure::invalid("passkey", "passkey_invalid");
-    let state: PasskeyRegistration = steps::take(session, cloud, Step::PasskeyRegistration)
-        .await?
-        .ok_or_else(invalid)?;
+    let state: PasskeyRegistration =
+        steps::take_of(session, cloud, Step::PasskeyRegistration, user_id)
+            .await?
+            .ok_or_else(invalid)?;
 
     relying_party()
         .map_err(failure)?

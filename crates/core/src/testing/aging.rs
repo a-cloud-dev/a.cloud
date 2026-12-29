@@ -1,4 +1,4 @@
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::Result;
 
@@ -158,4 +158,25 @@ pub async fn age_app_sources(db: &PgPool, only_due: &str, seconds: i64) -> Resul
     .execute(db)
     .await?;
     Ok(())
+}
+
+pub async fn hold_recovery_codes(
+    db: &PgPool,
+    user_id: i64,
+) -> Result<Transaction<'static, Postgres>> {
+    let mut held = db.begin().await?;
+    sqlx::query("SELECT 1 FROM recovery_codes WHERE user_id = $1 FOR UPDATE")
+        .bind(user_id)
+        .execute(&mut *held)
+        .await?;
+    Ok(held)
+}
+
+pub async fn somebody_waits_for_a_row(db: &PgPool) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock')",
+    )
+    .fetch_one(db)
+    .await?)
 }

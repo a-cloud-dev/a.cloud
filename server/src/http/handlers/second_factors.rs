@@ -7,7 +7,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
-use crate::identity::challenge;
+use crate::identity::challenge::{self, Proven};
 use crate::identity::login::Arrival;
 use crate::identity::{totp, vault};
 use crate::support::Account;
@@ -77,7 +77,11 @@ pub async fn store(
     }
     cloud.identity.factors.forgive(&guess).await?;
     let arrival = Arrival::of(input.request());
-    challenge::complete(&auth, &session, &cloud, &arrival, "totp").await
+    let proven = Proven {
+        user_id: pending.user_id,
+        factor: "totp",
+    };
+    challenge::complete(&auth, &session, &cloud, &arrival, proven).await
 }
 
 async fn refuse(cloud: &Cloud, input: &ValidRequest<CodeInput>, user_id: i64, reason: &str) {

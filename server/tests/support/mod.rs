@@ -7,6 +7,7 @@ use acloud_core::{Cloud, CloudConfig};
 use acloud_rights::zones::ExposurePolicy;
 use app::support::Account;
 use laravel::Application;
+use laravel::testing::TestResponse;
 
 pub const PASSWORD: &str = "correct horse battery";
 const HOME_PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
@@ -84,6 +85,10 @@ pub async fn as_stored(app: &Application, account: &Account) -> Account {
     let cloud = app.resolve::<Cloud>().await;
     let stored = cloud.users.credentials(account.user.id).await;
     stored.expect("the account").into()
+}
+
+pub fn session_of(response: &TestResponse) -> String {
+    response.cookie("acloud_session").expect("a session")
 }
 
 pub fn basic(login: &str, secret: &str) -> String {

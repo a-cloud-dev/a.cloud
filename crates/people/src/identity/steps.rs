@@ -4,9 +4,8 @@ use sqlx::PgPool;
 use sqlx::types::Json;
 
 use acloud_base::Result;
-use acloud_base::secret::{digest, random_token, unix_now};
+use acloud_base::secret::{digest, unix_now};
 
-const TOKEN_LENGTH: usize = 40;
 const FIVE_MINUTES: i64 = 300;
 const TEN_MINUTES: i64 = 600;
 
@@ -45,6 +44,10 @@ impl Step {
     }
 }
 
+fn place(step: Step, session: &str) -> Vec<u8> {
+    digest(&format!("{}:{session}", step.name())).to_vec()
+}
+
 #[derive(Clone)]
 pub struct Steps {
     db: PgPool,
@@ -58,10 +61,10 @@ impl Steps {
     pub async fn begin(
         &self,
         step: Step,
+        session: &str,
         user_id: Option<i64>,
         content: &(impl Serialize + Sync),
-    ) -> Result<String> {
-        let token = random_token(TOKEN_LENGTH);
+    ) -> Result<()> {
         let now = unix_now();
         sqlx::query("DELETE FROM sign_in_steps WHERE expires_at < $1")
             .bind(now)
@@ -69,53 +72,78 @@ impl Steps {
             .await?;
         sqlx::query(
             "INSERT INTO sign_in_steps (token_hash, kind, user_id, content, expires_at)
-             VALUES ($1, $2, $3, $4, $5)",
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (token_hash) DO UPDATE
+             SET user_id = excluded.user_id, content = excluded.content,
+                 expires_at = excluded.expires_at",
         )
-        .bind(digest(&token).as_slice())
+        .bind(place(step, session))
         .bind(step.name())
         .bind(user_id)
         .bind(Json(content))
         .bind(now + step.lifetime())
         .execute(&self.db)
         .await?;
-        Ok(token)
+        Ok(())
     }
 
-    pub async fn read<T>(&self, step: Step, token: &str) -> Result<Option<T>>
+    pub async fn read<T>(&self, step: Step, session: &str) -> Result<Option<T>>
     where
         T: DeserializeOwned + Send + Unpin + 'static,
     {
         let content: Option<Json<T>> = sqlx::query_scalar(
-            "SELECT content FROM sign_in_steps
-             WHERE token_hash = $1 AND kind = $2 AND expires_at >= $3",
+            "SELECT content FROM sign_in_steps WHERE token_hash = $1 AND expires_at >= $2",
         )
-        .bind(digest(token).as_slice())
-        .bind(step.name())
+        .bind(place(step, session))
         .bind(unix_now())
         .fetch_optional(&self.db)
         .await?;
         Ok(content.map(|Json(content)| content))
     }
 
-    pub async fn take<T>(&self, step: Step, token: &str) -> Result<Option<T>>
+    pub async fn take<T>(&self, step: Step, session: &str) -> Result<Option<T>>
+    where
+        T: DeserializeOwned + Send + Unpin + 'static,
+    {
+        self.taken(step, session, None).await
+    }
+
+    pub async fn take_of<T>(&self, step: Step, session: &str, user_id: i64) -> Result<Option<T>>
+    where
+        T: DeserializeOwned + Send + Unpin + 'static,
+    {
+        self.taken(step, session, Some(user_id)).await
+    }
+
+    async fn taken<T>(&self, step: Step, session: &str, of: Option<i64>) -> Result<Option<T>>
     where
         T: DeserializeOwned + Send + Unpin + 'static,
     {
         let content: Option<Json<T>> = sqlx::query_scalar(
             "DELETE FROM sign_in_steps
-             WHERE token_hash = $1 AND kind = $2 AND expires_at >= $3 RETURNING content",
+             WHERE token_hash = $1 AND expires_at >= $2 AND ($3::bigint IS NULL OR user_id = $3)
+             RETURNING content",
         )
-        .bind(digest(token).as_slice())
-        .bind(step.name())
+        .bind(place(step, session))
         .bind(unix_now())
+        .bind(of)
         .fetch_optional(&self.db)
         .await?;
         Ok(content.map(|Json(content)| content))
     }
 
-    pub async fn drop(&self, token: &str) -> Result<()> {
+    pub async fn follow(&self, step: Step, before: &str, after: &str) -> Result<()> {
+        sqlx::query("UPDATE sign_in_steps SET token_hash = $2 WHERE token_hash = $1")
+            .bind(place(step, before))
+            .bind(place(step, after))
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn drop(&self, step: Step, session: &str) -> Result<()> {
         sqlx::query("DELETE FROM sign_in_steps WHERE token_hash = $1")
-            .bind(digest(token).as_slice())
+            .bind(place(step, session))
             .execute(&self.db)
             .await?;
         Ok(())

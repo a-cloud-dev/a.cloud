@@ -1,12 +1,9 @@
+use acloud_base::Result;
 use acloud_core::Cloud;
 use acloud_core::identity::Step;
 use laravel::session::Session;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-
-fn key(step: Step) -> String {
-    format!("steps.{}", step.name())
-}
 
 pub async fn begin(
     session: &Session,
@@ -14,40 +11,38 @@ pub async fn begin(
     step: Step,
     user_id: Option<i64>,
     content: &(impl Serialize + Sync),
-) -> acloud_base::Result<()> {
-    abandon(session, cloud, step).await?;
-    let token = cloud.identity.steps.begin(step, user_id, content).await?;
-    session.put(&key(step), token);
-    Ok(())
+) -> Result<()> {
+    let steps = &cloud.identity.steps;
+    steps.begin(step, &session.id(), user_id, content).await
 }
 
-pub async fn current<T>(
+pub async fn current<T>(session: &Session, cloud: &Cloud, step: Step) -> Result<Option<T>>
+where
+    T: DeserializeOwned + Send + Unpin + 'static,
+{
+    cloud.identity.steps.read(step, &session.id()).await
+}
+
+pub async fn take<T>(session: &Session, cloud: &Cloud, step: Step) -> Result<Option<T>>
+where
+    T: DeserializeOwned + Send + Unpin + 'static,
+{
+    cloud.identity.steps.take(step, &session.id()).await
+}
+
+pub async fn take_of<T>(
     session: &Session,
     cloud: &Cloud,
     step: Step,
-) -> acloud_base::Result<Option<T>>
+    user_id: i64,
+) -> Result<Option<T>>
 where
     T: DeserializeOwned + Send + Unpin + 'static,
 {
-    match session.get::<String>(&key(step)) {
-        Some(token) => cloud.identity.steps.read(step, &token).await,
-        None => Ok(None),
-    }
+    let steps = &cloud.identity.steps;
+    steps.take_of(step, &session.id(), user_id).await
 }
 
-pub async fn take<T>(session: &Session, cloud: &Cloud, step: Step) -> acloud_base::Result<Option<T>>
-where
-    T: DeserializeOwned + Send + Unpin + 'static,
-{
-    match session.pull::<String>(&key(step)) {
-        Some(token) => cloud.identity.steps.take(step, &token).await,
-        None => Ok(None),
-    }
-}
-
-pub async fn abandon(session: &Session, cloud: &Cloud, step: Step) -> acloud_base::Result<()> {
-    match session.pull::<String>(&key(step)) {
-        Some(token) => cloud.identity.steps.drop(&token).await,
-        None => Ok(()),
-    }
+pub async fn abandon(session: &Session, cloud: &Cloud, step: Step) -> Result<()> {
+    cloud.identity.steps.drop(step, &session.id()).await
 }

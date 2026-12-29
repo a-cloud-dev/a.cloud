@@ -255,11 +255,18 @@ async fn a_provider_sign_in_finished_with_a_passkey_ends_with_the_provider(app: 
         id_token_sealed: None,
     });
     let steps = &cloud.identity.steps;
-    let token = steps.begin(Step::SecondFactor, Some(account.user.id), &pending);
-    let token = token.await.expect("a begun sign-in");
+    let visit = app.get("/login").await;
+    let session = support::session_of(&visit);
+    let begun = steps.begin(
+        Step::SecondFactor,
+        &session,
+        Some(account.user.id),
+        &pending,
+    );
+    begun.await.expect("a begun sign-in");
     let options = app
         .post("/login/challenge/passkey/options")
-        .with_session(json!({"steps": {"second_factor": token}}))
+        .with_cookies_from(&visit)
         .json(json!({}))
         .await;
     options.assert_ok();

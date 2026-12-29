@@ -185,6 +185,15 @@ jobs:
           deploy/setup.sh http://localhost:8080
           docker compose -f deploy/compose.yml up -d --wait --wait-timeout 300
           curl --fail --silent --show-error --location --output /dev/null http://localhost:8080/setup
+      - name: The main key can be changed and the old one forgotten
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          for step in new-key forget-old-key; do
+            deploy/setup.sh "$step"
+            docker compose -f deploy/compose.yml up -d --wait --wait-timeout 300
+            curl --fail --silent --show-error --location --output /dev/null http://localhost:8080/setup
+          done
 
   publish:
     needs: [due, trial]

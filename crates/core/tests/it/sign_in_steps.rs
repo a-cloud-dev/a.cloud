@@ -9,11 +9,12 @@ use crate::common::{user, world};
 #[sqlx::test]
 async fn a_begun_step_is_taken_once_also_by_two_at_the_same_time(db: PgPool) {
     let steps = world(db).cloud.identity.steps;
-    let token = steps.begin(Step::Provider, None, &"held").await.unwrap();
+    let begun = steps.begin(Step::Provider, "here", None, &"held").await;
+    begun.unwrap();
 
     let (first, second) = tokio::join!(
-        steps.take::<String>(Step::Provider, &token),
-        steps.take::<String>(Step::Provider, &token)
+        steps.take::<String>(Step::Provider, "here"),
+        steps.take::<String>(Step::Provider, "here")
     );
 
     let taken: Vec<String> = [first.unwrap(), second.unwrap()]
@@ -26,21 +27,37 @@ async fn a_begun_step_is_taken_once_also_by_two_at_the_same_time(db: PgPool) {
 #[sqlx::test]
 async fn a_begun_step_ends_by_itself_and_is_never_taken_as_another(db: PgPool) {
     let steps = world(db.clone()).cloud.identity.steps;
-    let token = steps
-        .begin(Step::PasskeySignIn, None, &"held")
-        .await
-        .unwrap();
+    let begun = steps.begin(Step::PasskeySignIn, "here", None, &"held");
+    begun.await.unwrap();
 
-    let other = steps.take::<String>(Step::SecondFactor, &token).await;
+    let other = steps.take::<String>(Step::SecondFactor, "here").await;
     assert_eq!(other.unwrap(), None);
-    let read = steps.read::<String>(Step::PasskeySignIn, &token).await;
+    let read = steps.read::<String>(Step::PasskeySignIn, "here").await;
     assert_eq!(read.unwrap().as_deref(), Some("held"));
 
     expire_sign_in_steps(&db).await.unwrap();
-    let read = steps.read::<String>(Step::PasskeySignIn, &token).await;
+    let read = steps.read::<String>(Step::PasskeySignIn, "here").await;
     assert_eq!(read.unwrap(), None);
-    let taken = steps.take::<String>(Step::PasskeySignIn, &token).await;
+    let taken = steps.take::<String>(Step::PasskeySignIn, "here").await;
     assert_eq!(taken.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn a_step_belongs_to_one_session_and_follows_it_to_a_new_number(db: PgPool) {
+    let steps = world(db).cloud.identity.steps;
+    for held in ["first", "second"] {
+        let begun = steps.begin(Step::ProviderLink, "before", None, &held);
+        begun.await.unwrap();
+    }
+    let elsewhere = steps.read::<String>(Step::ProviderLink, "elsewhere").await;
+    assert_eq!(elsewhere.unwrap(), None);
+
+    let followed = steps.follow(Step::ProviderLink, "before", "after").await;
+    followed.unwrap();
+    let left = steps.read::<String>(Step::ProviderLink, "before").await;
+    assert_eq!(left.unwrap(), None);
+    let there = steps.take::<String>(Step::ProviderLink, "after").await;
+    assert_eq!(there.unwrap().as_deref(), Some("second"));
 }
 
 #[sqlx::test]
@@ -49,20 +66,16 @@ async fn a_begun_sign_in_ends_with_the_sign_ins_of_the_person(db: PgPool) {
     let steps = &w.cloud.identity.steps;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let of_ann = steps
-        .begin(Step::SecondFactor, Some(ann), &1)
-        .await
-        .unwrap();
-    let of_ben = steps
-        .begin(Step::SecondFactor, Some(ben), &2)
-        .await
-        .unwrap();
+    let of_ann = steps.begin(Step::SecondFactor, "ann", Some(ann), &1);
+    of_ann.await.unwrap();
+    let of_ben = steps.begin(Step::SecondFactor, "ben", Some(ben), &2);
+    of_ben.await.unwrap();
 
     crate::second_factor::enrolled(&w, ann).await;
 
-    let ended = steps.read::<i64>(Step::SecondFactor, &of_ann).await;
+    let ended = steps.read::<i64>(Step::SecondFactor, "ann").await;
     assert_eq!(ended.unwrap(), None);
-    let kept = steps.read::<i64>(Step::SecondFactor, &of_ben).await;
+    let kept = steps.read::<i64>(Step::SecondFactor, "ben").await;
     assert_eq!(kept.unwrap(), Some(2));
 }
 
@@ -107,10 +120,11 @@ async fn whoever_ends_sign_ins_ends_the_begun_ones_too(db: PgPool) {
     for way in ["one", "others", "provider", "factors", "everyone"] {
         let kept = identity.sessions.create(at_a_provider(ann)).await.unwrap();
         let id = identity.sessions.touch(ann, &kept).await.unwrap().unwrap();
-        let begun = identity.steps.begin(Step::ProviderLink, Some(ann), &1);
-        let begun = begun.await.unwrap();
-        let other = identity.steps.begin(Step::ProviderLink, Some(ben), &2);
-        let other = other.await.unwrap();
+        let steps = &identity.steps;
+        let begun = steps.begin(Step::ProviderLink, "ann", Some(ann), &1);
+        begun.await.unwrap();
+        let other = steps.begin(Step::ProviderLink, "ben", Some(ben), &2);
+        other.await.unwrap();
 
         match way {
             "one" => identity.sessions.end(ann, id).await.unwrap(),
@@ -134,9 +148,9 @@ async fn whoever_ends_sign_ins_ends_the_begun_ones_too(db: PgPool) {
             ),
         }
 
-        let left = identity.steps.read::<i64>(Step::ProviderLink, &begun).await;
+        let left = identity.steps.read::<i64>(Step::ProviderLink, "ann").await;
         assert_eq!(left.unwrap(), None, "{way}");
-        let kept = identity.steps.read::<i64>(Step::ProviderLink, &other).await;
+        let kept = identity.steps.read::<i64>(Step::ProviderLink, "ben").await;
         assert_eq!(kept.unwrap(), Some(2), "{way}");
     }
 }
@@ -185,25 +199,26 @@ async fn a_logout_at_the_provider_ends_the_sign_in_that_waits_for_the_second_fac
         serde_json::json!({ "sso": sso })
     };
     let here = "https://issuer.example";
-    let mut begun = Vec::new();
-    for content in [
+    let begun = ["one", "two", "three", "four", "five"];
+    let contents = [
         waiting(here, "ann-there", "first"),
         waiting(here, "ann-there", "second"),
         waiting(here, "ben-there", "third"),
         waiting("https://other.example", "ann-there", "first"),
         serde_json::json!({"sso": null}),
-    ] {
+    ];
+    for (session, content) in begun.iter().zip(contents) {
         let step = identity
             .steps
-            .begin(Step::SecondFactor, Some(ann), &content);
-        begun.push(step.await.unwrap());
+            .begin(Step::SecondFactor, session, Some(ann), &content);
+        step.await.unwrap();
     }
     let left = async || {
         let mut left = Vec::new();
-        for token in &begun {
+        for session in begun {
             let step = identity
                 .steps
-                .read::<serde_json::Value>(Step::SecondFactor, token);
+                .read::<serde_json::Value>(Step::SecondFactor, session);
             left.push(step.await.unwrap().is_some());
         }
         left
