@@ -1,6 +1,7 @@
 mod declared;
 mod delegation;
 mod guards;
+mod left;
 mod listing;
 mod managed;
 mod members;
@@ -9,6 +10,7 @@ mod ownership;
 mod people;
 mod recovery;
 mod standing;
+mod unmanaged;
 mod visible;
 
 use serde_json::{Value, json};
@@ -21,9 +23,11 @@ use crate::audit::record;
 use crate::{Call, Error, Result, Rights};
 
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
+pub use left::{Left, Settled, Thing, ThingPage, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
+pub use unmanaged::Unmanaged;
 pub use visible::{Audience, Declarations, Entry, entries_seen};
 
 pub const SHARE_ACTION: &str = "share";
@@ -205,7 +209,7 @@ impl Resources {
             resource: &resource,
             grantee,
             actions,
-            user,
+            user: Some(user),
         };
         let share = new.write(&mut tx).await?;
         if shared {

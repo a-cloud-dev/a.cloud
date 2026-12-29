@@ -33,7 +33,22 @@ A notification already delivered is a message somebody has read. It stays in the
 
 ## A resource nobody can manage
 
-Deleting the last account or group that holds `share` on a shared resource leaves it without a manager. A site administrator can then name one, `PUT /admin/iam/plugin-resources/{number}/manager`. The new manager gets every declared action of the kind, the administrator cannot name themself or a group they are in, and the change is audited. A resource that still has a manager, also a disabled one, is refused.
+Deleting the last account or group that holds `share` on a shared resource leaves it without a manager. The same is true of what a deleted person owned and somebody else still has. Admin, Users lists both under "Nobody can manage this", with "Hand over"; an API client uses `PUT /admin/iam/plugin-resources/{number}/manager`. The new manager gets every declared action of the kind, the administrator cannot name themself or a group they are in, and the change is audited. A resource that still has a manager, also a disabled one, is refused. A resource with one owner goes to a person, not to a group.
+
+## When a person is gone for good
+
+`person.removed` arrives after the last day of grace, or when an administrator erases the account. While it answers this event, and only then, an app may use `farewells` for the things of that person:
+
+- `given-to` says what the administrator chose: a person, a team folder or nobody.
+- `things` lists what they owned or could manage, with whom it is shared.
+- `hand-over` names a new owner or manager: the chosen person, or somebody who already has the thing.
+- `unregister` lets a thing go, with its shares and search entries.
+
+A thing somebody else still manages is a `conflict`. Everything else, also a later or repeated call after the event, is `denied`.
+
+When every app has answered, the hourly clean-up settles the rest. What nobody else has is removed with its shares and search entries, also what earlier deletions left behind. What others still have goes to the chosen person; without one it waits in the list for administrators and is never deleted. Things that were registered as shared from the start and never belonged to one person are cleared only if the person who left was the only one who had them.
+
+`identity.standing-of` tells a job or an event whether ids belong to people who are `active`, `away` (disabled or in the time of grace), `gone` for good, or `unknown`.
 
 ## Using a list
 

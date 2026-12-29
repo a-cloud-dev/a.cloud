@@ -75,7 +75,7 @@
 "GET /account/app-files" = { page = "account/AppFiles", props = "given: GivenFileView[]", access = "session" }
 "GET /account/apps" = { page = "account/Apps", props = "tokens: AppTokenView[]", access = "session" }
 "GET /admin" = { page = "admin/Home", props = "stats: SystemStats", access = "admin" }
-"GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no", access = "admin" }
+"GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], unmanaged: UnmanagedResourceView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no", access = "admin" }
 "GET /admin/users/{id}" = { page = "admin/User", props = "detail: UserDetailView, groups: GroupView[], users: AdminUser[], teams: TeamFolderView[]", access = "admin" }
 "GET /admin/sso" = { page = "admin/Sso", props = "providers: ProviderView[], settings: SsoSettings, enrolled: EnrolledUser[], security: AdminSecurityOverview", access = "admin" }
 "GET /admin/settings" = { page = "admin/Settings", props = "settings: InstanceSettingsView", access = "admin" }
@@ -249,7 +249,7 @@ instance = "InstanceInfo"
 "POST /files/{id}/shares" = { input = "CreateShareRequest", output = "ShareView", access = "session", trail = { action = "share.create", object = "file" } }
 "PUT /shares/{id}" = { input = "UpdateShareRequest", output = "ShareView", access = "session", trail = { action = "share.update", object = "share" } }
 "DELETE /shares/{id}" = { output = "204", access = "session", trail = { action = "share.delete", object = "share" } }
-"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet", trail = { action = "admin.plugin_resource.manager", object = "plugin_resource" } }
+"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", trail = { action = "admin.plugin_resource.manager", object = "plugin_resource" } }
 "POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin", trail = { none = "changes nothing" } }
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin", trail = { none = "changes nothing" } }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }

@@ -6,6 +6,7 @@ pub mod config;
 mod convert;
 mod directory;
 mod events;
+mod farewells;
 mod files;
 mod host;
 mod http;
@@ -51,6 +52,7 @@ pub use blobs::{
 };
 pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
+pub use farewells::clear_farewells;
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
     GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter, Whose,
@@ -76,7 +78,7 @@ pub use transactions::PlatformTransaction;
 pub use webhooks::{Hook, HookRefusal, MAX_REPORT_BYTES, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
-pub const WIT: [(&str, &str); 21] = [
+pub const WIT: [(&str, &str); 22] = [
     ("types", include_str!("../wit/types.wit")),
     (
         "webhooks",
@@ -91,6 +93,10 @@ pub const WIT: [(&str, &str); 21] = [
         <identity::Identity as capability::Capability>::ABOUT.wit,
     ),
     ("authorization", include_str!("../wit/authorization.wit")),
+    (
+        "farewells",
+        <farewells::wire::Farewells as capability::Capability>::ABOUT.wit,
+    ),
     ("sql", <sql::Sql as capability::Capability>::ABOUT.wit),
     (
         "config",
@@ -201,6 +207,9 @@ impl Platform {
                 host: capabilities.clone(),
             }),
             Box::new(identity::Identity {
+                host: capabilities.clone(),
+            }),
+            Box::new(farewells::wire::Farewells {
                 host: capabilities.clone(),
             }),
             Box::new(live::wire::Live {

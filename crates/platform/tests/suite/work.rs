@@ -13,7 +13,7 @@ use crate::harness::{Env, NOTES, OTHER, SCOPE};
 const SECOND: i64 = 1_000_000;
 const HOUR: i64 = 3600 * SECOND;
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     i64::try_from(elapsed.as_micros()).unwrap()
 }
@@ -288,7 +288,7 @@ async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() 
     told(&[]).await;
 }
 
-async fn disable(env: &Env, person: i64) {
+pub async fn disable(env: &Env, person: i64) {
     let found = env.cloud.users.find(person).await.unwrap();
     let update = UserUpdate {
         display_name: found.display_name,

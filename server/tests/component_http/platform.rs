@@ -88,7 +88,7 @@ pub(super) async fn get(world: &World, path: &str) -> (u16, String) {
     (response.status().as_u16(), response.text())
 }
 
-async fn add(world: &World, title: &str) -> (u16, String) {
+pub(super) async fn add(world: &World, title: &str) -> (u16, String) {
     let response = world
         .app
         .post(format!("/plugins/{NOTES}/api/notes"))

@@ -2,6 +2,7 @@ use sqlx::PgConnection;
 
 use super::expiry::Only;
 use super::{User, Users, require_an_admin};
+use crate::gone::note_fate;
 use crate::sessions::end_all_and_forget_keys;
 use crate::{By, Destination};
 use acloud_base::secret::unix_now;
@@ -106,7 +107,10 @@ impl Users {
         let c = tx.conn().await?;
         require_plain_account(c, id).await?;
         let outcome = match destination(c, fate).await? {
-            Some(to) => self.hand_over(&mut tx, id, to).await?,
+            Some(to) => {
+                note_fate(c, id, fate).await?;
+                self.hand_over(&mut tx, id, to).await?
+            }
             None => keep(c, id, retention_days).await?,
         };
         require_an_admin(tx.conn().await?).await?;

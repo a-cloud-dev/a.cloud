@@ -1,7 +1,9 @@
+use std::fmt::Display;
+
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_files::shares::sweep_all;
-use acloud_platform::LiveFeeds;
+use acloud_platform::{LiveFeeds, clear_farewells};
 
 use crate::support::retention;
 
@@ -12,7 +14,7 @@ const SECONDS_PER_DAY: i64 = 86_400;
 struct Failed(Vec<&'static str>);
 
 impl Failed {
-    fn check(&mut self, step: &'static str, result: acloud_base::Result<u64>) -> u64 {
+    fn check(&mut self, step: &'static str, result: Result<u64, impl Display>) -> u64 {
         result.unwrap_or_else(|error| {
             tracing::error!(step, %error, "a cleanup step failed");
             self.0.push(step);
@@ -33,12 +35,17 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
         rooms.forget_outlived(unix_now()).await,
     );
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
+    let left = failed.check(
+        "things of people who are gone",
+        clear_farewells(&cloud.base).await,
+    );
     tracing::info!(
         shares,
         sent,
         extracts,
         steps,
         accounts,
+        left,
         "unreachable data purged"
     );
     failed.0

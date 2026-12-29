@@ -1,3 +1,4 @@
+use acloud_people::gone::{self, Standing};
 use sqlx::PgConnection;
 
 use crate::{Call, Error, Principal, Result, Rights};
@@ -69,6 +70,20 @@ async fn read(c: &mut PgConnection, user: i64) -> Result<Option<Actor>> {
             kind: ActorKind::User,
         }),
     )
+}
+
+pub async fn standing_of(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Standing>> {
+    if rights.asking(by).await?.is_some() {
+        return Err(Error::Denied);
+    }
+    if ids.len() > MAX_LOOKUP {
+        return Err(Error::Limit(format!(
+            "at most {MAX_LOOKUP} people in one question"
+        )));
+    }
+    let asked: Vec<Option<i64>> = ids.iter().map(|id| id.parse().ok()).collect();
+    let mut connection = rights.db().acquire().await?;
+    Ok(gone::standing_of(&mut connection, &asked).await?)
 }
 
 pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Person>> {

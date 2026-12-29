@@ -65,7 +65,9 @@ pub use components::{
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
     ComponentSubscriptionView, ComponentVersionView,
 };
-pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView};
+pub use deletion::{
+    DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, UnmanagedResourceView,
+};
 pub use device::{
     DeviceSignIn, DeviceStoreApp, DeviceStoreReach, DeviceStoresRequest, DeviceStoresView,
 };

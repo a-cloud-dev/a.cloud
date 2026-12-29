@@ -52,7 +52,7 @@ pub(super) struct NewShare<'a> {
     pub resource: &'a Resource,
     pub grantee: Grantee,
     pub actions: &'a [String],
-    pub user: i64,
+    pub user: Option<i64>,
 }
 
 impl NewShare<'_> {

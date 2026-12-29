@@ -5,7 +5,8 @@ use crate::{Call, Error, Principal, Result};
 
 const HTTP: &str = "http";
 const EVERYWHERE: &str = "";
-pub const FREE_INTERFACES: [&str; 4] = [
+pub const FREE_INTERFACES: [&str; 5] = [
+    "acloud:platform/farewells",
     "acloud:platform/log",
     "acloud:platform/types",
     "acloud:platform/transactions",

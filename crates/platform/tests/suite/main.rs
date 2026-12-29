@@ -34,6 +34,8 @@ mod effects;
 #[cfg(test)]
 mod everyone;
 #[cfg(test)]
+mod farewells;
+#[cfg(test)]
 mod finding;
 #[cfg(test)]
 mod free;
@@ -125,6 +127,7 @@ mod sifting;
 mod signing;
 #[cfg(test)]
 mod staging;
+mod standing;
 #[cfg(test)]
 mod steps;
 #[cfg(test)]
