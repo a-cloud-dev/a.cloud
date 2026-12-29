@@ -157,6 +157,7 @@ test('a dialog with tabs takes lengths, mixed values, a suggestion and a colour,
 })
 
 test('a choice can ask on with a dialog, and a field focused after a choice keeps the keyboard', async ({ page }) => {
+  await ready(page)
   await press(page, 'Rename').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(inside(page).getByRole('textbox', { name: 'Name' })).toBeFocused()

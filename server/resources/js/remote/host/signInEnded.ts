@@ -13,13 +13,14 @@ const holdsAnything = (): boolean => holdsTyped() || asksBeforeUnload() || openS
 
 export function watchSignIn(): () => void {
   let isSignedIn = false
+  let reloads = 0
   const stops = [
     watchTyped(),
     router.on('navigate', ({ detail: { page } }) => {
       isSignedIn = page.props.me !== null && !page.component.startsWith(SIGN_IN_PAGES)
     }),
     router.on('before', ({ detail: { visit } }) => {
-      if (visit.async && visit.method === 'get') visit.headers['X-Page-Reload'] = 'on'
+      if (visit.async && visit.method === 'get') visit.headers['X-Page-Reload'] = `${(reloads += 1)}`
     }),
     router.on('success', dismissSignedOut),
     onSignedOut(() => {

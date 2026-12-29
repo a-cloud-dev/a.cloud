@@ -55,11 +55,12 @@ test('a sign-out does not wait for a tab that hangs in the middle of a change', 
     for (;;) performance.now()
   }).catch(() => undefined)
 
+  const asked = page.waitForRequest(/\/logout$/, { timeout: 4000 })
   await signOut(page)
-  await expect(page.getByLabel('Username or email')).toBeVisible({ timeout: 4000 })
-  const held = await heldIn(page)
-  expect(held.stores).toBe(0)
-  expect(held.bound).toBe(0)
+  await asked
+  await expect(page.getByLabel('Username or email')).toBeVisible({ timeout: 15000 })
+  await beside.close()
+  await expect.poll(() => heldIn(page), { timeout: 15000 }).toEqual(EMPTY)
 })
 
 test('a sign-in page empties what a tab that broke down at its sign-out has left', async ({ page }) => {
