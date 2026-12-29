@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.8.2](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.1...v0.8.2) (2026-12-29)
+
+
+### Features
+
+* **plugins:** moments, pages of a list, new choices and surfaces as high as their content ([c504f2b](https://github.com/a-cloud-dev/a.cloud/commit/c504f2b36e863b7be827c246ca9147d50c823cdb))
+* **plugins:** support wrapping titles, fitted selects and the first row after paging ([82ef8a4](https://github.com/a-cloud-dev/a.cloud/commit/82ef8a422abb5415ad0918854ddd5710cf97051a))
+* **site:** build the documentation with Astro Starlight and Pagefind ([944b472](https://github.com/a-cloud-dev/a.cloud/commit/944b4721226c4381ce871dcc83292f3dc6090f9b))
+
+
+### Bug Fixes
+
+* a key the browser does not keep leaves no record and no cookie ([aced7a5](https://github.com/a-cloud-dev/a.cloud/commit/aced7a585e4825141c2935e3d98212b8fe849663))
+* a request carries no key once an app may no longer keep keys ([7cd3824](https://github.com/a-cloud-dev/a.cloud/commit/7cd382481363a98c852e09d6cdbb33125ed80053))
+* a withdrawn right to keep keys stays withdrawn when an update no longer asks for it ([7f7d202](https://github.com/a-cloud-dev/a.cloud/commit/7f7d202fb62634137e9da3f2514f8ec79757b6e1))
+* an app that loses its right keeps what it stored on devices, and removing it says that this is lost ([23829b0](https://github.com/a-cloud-dev/a.cloud/commit/23829b02c633c099f6d47e001e1b814f8aedc0cd))
+* files an app keeps stay when the account that uploaded them is deleted ([29eca17](https://github.com/a-cloud-dev/a.cloud/commit/29eca170eb9fd93a8bf2084f7a91c270e187d4ea))
+* **store:** apps with the parts of kit 0.139 ask for a.cloud 0.8.2 ([22c79f5](https://github.com/a-cloud-dev/a.cloud/commit/22c79f5d95eacfde411440d9a90d3d2deb13494e))
+* **web:** close time suggestions while typing and preserve IME composition ([20c5338](https://github.com/a-cloud-dev/a.cloud/commit/20c533838bcb98a518d63c7ff0058933e9c011cd))
+* **web:** hand automatic focus to the frame window before the editor ([30b6f08](https://github.com/a-cloud-dev/a.cloud/commit/30b6f08475df4282611baad6b105cabfcdef272f))
+
+
+### Refactoring
+
+* **site:** remove the old documentation templates ([5239888](https://github.com/a-cloud-dev/a.cloud/commit/52398887727457646b7c54074f8d621664f734dc))
+
 ## [0.8.1](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.0...v0.8.1) (2026-12-28)
 
 
