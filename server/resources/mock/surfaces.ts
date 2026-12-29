@@ -9,13 +9,13 @@ const sources = fileURLToPath(new URL('../e2e-plugins/surface/', import.meta.url
 const built = fileURLToPath(new URL('../../public/build/plugin-fixtures/surfaces/', import.meta.url))
 const EMPTY_MODULE = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])
 const openHeaders = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff' }
-const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js', looks: 'looks.js', chosen: 'chosen.js', rows: 'rows.js', grows: 'grows.js' }
+const scripts: Record<string, string> = { editor: 'editor.js', letter: 'letter.js', sheet: 'sheet.js', hostile: 'hostile.js', asking: 'asking.js', looks: 'looks.js', chosen: 'chosen.js', rows: 'rows.js', grows: 'grows.js', vault: 'vault.js' }
 
 export function pluginSurface(request: IncomingMessage, response: ServerResponse, path: string): boolean {
   const origin = `http://${request.headers.host ?? 'localhost'}`
-  const document = new RegExp(`^/plugin-surface/easel/${SURFACE_ASSETS}/([a-z]+)$`).exec(path)
+  const document = new RegExp(`^/plugin-surface/(easel|cabinet)/${SURFACE_ASSETS}/([a-z]+)$`).exec(path)
   if (document) {
-    const script = scripts[document[1] ?? '']
+    const script = scripts[document[2] ?? '']
     if (!script) return respond(response, 404)
     const { body, headers } = surfaceDocument(`${origin}/plugin-assets/easel/${SURFACE_ASSETS}/sealed/`, script)
     return respond(response, 200, headers, body)

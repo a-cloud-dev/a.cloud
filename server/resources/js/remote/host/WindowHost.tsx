@@ -11,6 +11,7 @@ import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
 import { answered, asked, drop, forget, heard, keptWindow, unsavedIn, useHeld, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
+import { Owner } from './owner.ts'
 import { useTree } from './part.ts'
 import { RemoteNode } from './RemoteNode.tsx'
 import { Away } from './windowRoom.ts'
@@ -85,9 +86,11 @@ function HeldWindows({ held }: { held: Held }) {
   return (
     <Away value={!isHere}>
       <WrittenHere value={wordsOf(session, 'window')}>
-        {windowIds(tree).map((id) => (
-          <RemoteNode key={id} session={session} id={id} />
-        ))}
+        <Owner value={held.owner}>
+          {windowIds(tree).map((id) => (
+            <RemoteNode key={id} session={session} id={id} />
+          ))}
+        </Owner>
       </WrittenHere>
       {!isHere && kept ? <Pill held={held} kept={kept} /> : null}
     </Away>

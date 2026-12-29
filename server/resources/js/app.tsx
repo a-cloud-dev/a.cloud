@@ -3,12 +3,14 @@ import '@/ui/dom/csp'
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
 import type { Page, SharedPageProps } from '@inertiajs/core'
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
-import { loadAdministration, loadLocale, loadTrouble, tNow } from '@/i18n'
+import { loadLocale, loadTexts, tNow } from '@/i18n'
+import { textsOf } from '@/i18n/partsOfPage'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { watchSignIn } from '@/remote/host/signInEnded'
+import { settledBefore, watchDevice } from '@/remote/host/device/watch'
 import { prepareApp, WindowHost } from '@/remote/host/light'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
@@ -28,12 +30,10 @@ const ONCE_DRAWN_MS = 1000
 const STANDS_ALONE = /^(auth|public)\/|^(About|Error)$/
 
 const resolvePage = onceLoaded(async (name) => {
-  const administers = name.startsWith('admin/') || isAddressUnder('/admin')
   const [page, suite] = await Promise.all([
     resolvePageComponent(`./pages/${name}.tsx`, pages),
     STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
-    administers ? loadAdministration() : undefined,
-    name === 'Error' ? loadTrouble() : undefined,
+    loadTexts([...textsOf(name), ...(isAddressUnder('/admin') ? textsOf('admin/') : [])]),
     name === 'plugins/View' ? prepareApp() : undefined,
   ])
   page.default.layout ??= suite?.default
@@ -79,6 +79,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 tellServer(getLocale())
 
 watchSignIn()
+watchDevice()
 watchBack()
 keepFocus()
 keepScroll()
@@ -86,7 +87,7 @@ sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
-    resolve: resolvePage,
+    resolve: (name) => settledBefore(name)?.then(() => resolvePage(name)) ?? resolvePage(name),
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
       return (

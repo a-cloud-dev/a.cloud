@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
+import { textsOf } from '../resources/js/i18n/partsOfPage.ts'
 
 type Entry = { file: string; imports?: string[] }
 type Manifest = Record<string, Entry>
@@ -32,7 +33,7 @@ function firstVisit(page: string, language: string): string[] {
     source('app.tsx'),
     source(`pages/${page}.tsx`),
     source(`i18n/${language}/base.ts`),
-    ...(page.startsWith('admin/') ? [source(`i18n/${language}/administration.ts`)] : []),
+    ...textsOf(page).map((part) => source(`i18n/${language}/${part}.ts`)),
     ...(STANDS_ALONE.test(page) ? [] : [source('layouts/SuiteLayout.tsx')]),
     ...(beside === undefined ? [] : [source(beside)]),
   ]

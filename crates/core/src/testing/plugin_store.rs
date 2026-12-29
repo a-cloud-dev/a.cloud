@@ -367,3 +367,20 @@ pub async fn state_of_apps<'e>(db: impl PgExecutor<'e>) -> Result<String> {
     .fetch_one(db)
     .await?)
 }
+
+pub async fn never_asked_for<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    capability: &str,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE plugin_component_artifacts SET manifest_json = jsonb_set(manifest_json,
+         '{capabilities,scopes}', (manifest_json #> '{capabilities,scopes}') - $2)
+         WHERE plugin_id = $1",
+    )
+    .bind(plugin)
+    .bind(capability)
+    .execute(db)
+    .await?;
+    Ok(())
+}

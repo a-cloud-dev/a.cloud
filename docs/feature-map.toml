@@ -2314,6 +2314,47 @@ route = "/apps/{plugin}"
 control = "Close"
 
 [[feature]]
+id = "plugins.device-store"
+area = "plugins"
+title = "An app keeps sealed data on the device, apart for each person and app, until the person signs out"
+status = "done"
+endpoints = ["POST /device-stores"]
+tests = [
+  "server/resources/e2e-plugins/surface-store.spec.ts::a store keeps bytes over a reload and names several at once",
+  "server/resources/e2e-plugins/surface-store.spec.ts::a surface that names another person or app in a message learns nothing",
+  "server/resources/e2e-plugins/surface-store.spec.ts::a store the browser has thrown away says so and never looks new",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::a sign-out empties every store of the person before the sign-in page is shown, also for another tab",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::another person never reaches a store that was kept, and an old tab ends when they come",
+  "server/resources/e2e/device-stores.spec.ts::signing out empties what apps kept on this device",
+  "server/resources/e2e-plugins/surface-store-ends.spec.ts::ending an old sign-in empties no store that a newer one holds, and ending the newer one does",
+  "server/resources/e2e/device-stores.spec.ts::a session that ran out keeps it, and one that was ended empties it when a page opens next",
+  "server/resources/e2e/device-store-app.spec.ts::an app whose permission is withdrawn reaches no store, and finds its line when it is permitted again",
+  "crates/core/tests/it/ended_sign_ins.rs::a_sign_in_that_goes_for_another_reason_is_not_called_ended",
+  "server/tests/component_http/surface_store.rs::a_store_on_a_device_needs_its_right",
+  "server/tests/component_http/surface_store.rs::a_store_on_a_device_follows_its_app",
+  "server/tests/component_http/surface_store.rs::a_store_on_a_device_outlives_a_version_without_the_right",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::says with either choice that what an app keeps on devices is lost, and only for such an app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Sign out"
+
+[[feature]]
+id = "plugins.before-sign-out"
+area = "plugins"
+title = "Before a sign-out one question says what apps lose on this device"
+status = "done"
+endpoints = ["POST /logout"]
+tests = [
+  "server/resources/e2e-plugins/surface-store-leaving.spec.ts::one question before the sign-out says what every app wants known, and signs out anyway",
+  "server/resources/e2e-plugins/surface-store-leaving.spec.ts::a sign-out goes on when the question cannot be loaded, and none is asked after an end from elsewhere",
+  "server/resources/e2e/device-store-app.spec.ts::an app asks before the sign-out, and what it kept is gone after it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Sign out anyway"
+
+[[feature]]
 id = "plugins.key-help"
 area = "plugins"
 title = "An app opens the window of keys itself"
@@ -3146,6 +3187,8 @@ tests = [
   "server/tests/component_http/parts_signing_in.rs::an_app_signs_in_with_a_key_that_nobody_can_read_afterwards",
   "server/tests/component_http/parts_signing_in.rs::a_key_for_another_server_is_not_sent_to_one_with_the_same_address",
   "server/tests/component_http/parts_signing_in.rs::a_withdrawn_right_takes_the_key_from_an_open_connection",
+  "crates/platform/tests/suite/fetch_keys.rs::no_request_carries_a_key_once_the_app_may_no_longer_keep_keys",
+  "crates/platform/tests/suite/fetch_keys.rs::a_key_an_administrator_typed_needs_no_right_the_app_never_asked_for",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"
@@ -5223,3 +5266,25 @@ tests = [
 [feature.ui]
 route = "/home"
 control = "Number at the app's icon"
+
+[[feature]]
+id = "plugins.wrap-fit"
+area = "plugins"
+title = "Apps can wrap a row title and its marks and size a select to its text"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/small.dom.test.tsx::a row can wrap its title and marks and a select can fit its text"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem and Select"
+
+[[feature]]
+id = "plugins.page-start"
+area = "plugins"
+title = "Changing pages takes a list or table back to its first row"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/tables.dom.test.tsx::turning a page returns the table to its first row", "server/resources/js/remote/host/small.dom.test.tsx::turning a list page reveals the start of the new list"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Paging"

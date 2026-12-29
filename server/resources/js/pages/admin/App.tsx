@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, PermissionList, problemOf, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, PermissionList, problemOf, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -82,7 +82,7 @@ function Header({ app }: { app: AdminAppView }) {
             {t('store.uninstall')}
           </Button>
         ) : null}
-        {removing ? <RemoveAppDialog id={card.id} name={card.name} onClose={() => setRemoving(false)} /> : null}
+        {removing ? <RemoveAppDialog id={card.id} name={card.name} keepsOnDevices={mayKeepOnDevices(app)} onClose={() => setRemoving(false)} /> : null}
         <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />
       </div>
     </div>

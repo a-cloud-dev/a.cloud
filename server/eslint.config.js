@@ -59,7 +59,7 @@ const ANSWERED_DIALOGS = ['resources/js/features/admin/users/InviteDialog.tsx', 
 const OWN_FORMS = ['account/PasswordCard', 'auth/SetupForm', 'sso/ProviderDialog', 'store/AppKeys'].map((name) => `resources/js/features/${name}.tsx`)
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'resources/js/remote/surface/boot.js', 'resources/js/remote/surface/fit.js', 'resources/js/remote/surface/hold.js', 'resources/js/remote/surface/scroll.js', 'resources/js/remote/surface/seal.js', 'resources/e2e-plugins/surface/**', 'public/**', 'target/**', 'gallery-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'eslint/fixtures/**', 'scripts/*.mjs'] },
+  { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'resources/js/remote/surface/boot.js', 'resources/js/remote/surface/fit.js', 'resources/js/remote/surface/hold.js', 'resources/js/remote/surface/scroll.js', 'resources/js/remote/surface/store.js', 'resources/js/remote/surface/seal.js', 'resources/e2e-plugins/surface/**', 'public/**', 'target/**', 'gallery-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'eslint/fixtures/**', 'scripts/*.mjs'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   ...[js.configs.recommended, ...tseslint.configs.recommended].map((config) => ({ files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ...config })),
   {

@@ -8,6 +8,12 @@ use acloud_base::rights::commit_rights;
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
 
+mod ending;
+mod marks;
+
+use ending::{Told, Which, end};
+pub use marks::mark_of;
+
 const TOKEN_LENGTH: usize = 48;
 const TOUCH_EVERY: i64 = 60;
 const MAX_TEXT: usize = 300;
@@ -171,28 +177,28 @@ impl LoginSessions {
 
     pub async fn end(&self, user_id: i64, id: i64) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        end_one(&mut tx, user_id, id).await?;
+        end_one(&mut tx, user_id, id, Told::ByThePerson).await?;
         tx.commit().await?;
         Ok(())
     }
 
     pub async fn end_others(&self, user_id: i64, keep_id: Option<i64>) -> Result<u64> {
         let mut tx = self.db.begin().await?;
-        let ended = end_but(&mut tx, user_id, keep_id).await?;
+        let ended = end_but(&mut tx, user_id, keep_id, Told::ByThePerson).await?;
         tx.commit().await?;
         Ok(ended)
     }
 
     pub async fn end_of(&self, by: &By<'_>, user_id: i64, id: i64) -> Result<()> {
         let (mut tx, _) = by.begin_administering(&self.db).await?;
-        end_one(&mut tx, user_id, id).await?;
+        end_one(&mut tx, user_id, id, Told::NotByThePerson).await?;
         tx.commit().await?;
         Ok(())
     }
 
     pub async fn end_others_of(&self, by: &By<'_>, user_id: i64) -> Result<u64> {
         let (mut tx, _) = by.begin_administering(&self.db).await?;
-        let ended = end_but(&mut tx, user_id, None).await?;
+        let ended = end_but(&mut tx, user_id, None, Told::NotByThePerson).await?;
         tx.commit().await?;
         Ok(ended)
     }
@@ -241,15 +247,9 @@ impl LoginSessions {
     }
 
     pub async fn take(&self, user_id: i64, token: &str) -> Result<Option<SessionEnd>> {
-        let ended: Option<SessionEnd> = sqlx::query_as(
-            "DELETE FROM login_sessions WHERE token_hash = $1 AND user_id = $2
-             RETURNING provider_id, id_token_sealed",
-        )
-        .bind(hash(token).as_slice())
-        .bind(user_id)
-        .fetch_optional(&self.db)
-        .await?;
-        Ok(ended)
+        let mut c = self.db.acquire().await?;
+        let which = Which::Token(&hash(token));
+        Ok(end(&mut c, user_id, which, Told::ByThePerson).await?.pop())
     }
 
     pub async fn id_token_hint(&self, user_id: i64, id: i64) -> Result<Option<String>> {
@@ -311,29 +311,23 @@ pub async fn end_everyone_except(db: &PgPool, by: &By<'_>, keep_user: i64) -> Re
     Ok(removed.rows_affected())
 }
 
-async fn end_one(c: &mut PgConnection, user_id: i64, id: i64) -> Result<()> {
+async fn end_one(c: &mut PgConnection, user_id: i64, id: i64, told: Told) -> Result<()> {
     end_what_remembers(c, &[user_id]).await?;
-    let removed = sqlx::query("DELETE FROM login_sessions WHERE id = $1 AND user_id = $2")
-        .bind(id)
-        .bind(user_id)
-        .execute(c)
-        .await?;
-    if removed.rows_affected() == 0 {
+    if end(c, user_id, Which::One(id), told).await?.is_empty() {
         return Err(Error::NotFound);
     }
     Ok(())
 }
 
-async fn end_but(c: &mut PgConnection, user_id: i64, keep_id: Option<i64>) -> Result<u64> {
+async fn end_but(
+    c: &mut PgConnection,
+    user_id: i64,
+    keep_id: Option<i64>,
+    told: Told,
+) -> Result<u64> {
     end_what_remembers(c, &[user_id]).await?;
-    let removed = sqlx::query(
-        "DELETE FROM login_sessions WHERE user_id = $1 AND ($2::bigint IS NULL OR id <> $2)",
-    )
-    .bind(user_id)
-    .bind(keep_id)
-    .execute(c)
-    .await?;
-    Ok(removed.rows_affected())
+    let ended = end(c, user_id, Which::AllBut(keep_id), told).await?;
+    Ok(ended.len() as u64)
 }
 
 pub async fn end_all(c: &mut PgConnection, person: i64) -> Result<EndedAccess> {

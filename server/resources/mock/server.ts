@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { resolvePage, type PageResult, type Session } from './pages.ts'
 import { PASSWORD, USERS } from './store.ts'
 import { liveRoom, onTheLine, openWatch, resetRooms } from './rooms.ts'
+import { deviceStores, resetDevice, signInHere, steerDevice } from './device.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -152,9 +153,14 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   if (path === '/__mock/reset' && method === 'POST') {
     resetPlugins()
+    resetDevice()
     resetRooms()
     sessions.clear()
     response.writeHead(204).end()
+    return
+  }
+  if (path === '/__mock/device') {
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(steerDevice(url.searchParams, sessions)))
     return
   }
   if (path === '/up') {
@@ -168,6 +174,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   const body: Body = method === 'GET' ? {} : await readJson(request)
+  if (path === '/device-stores') {
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(deviceStores(session, body)))
+    return
+  }
   if (method === 'POST') await onTheLine(path)
   const live = method === 'POST' ? liveRoom(path, body) : null
   if (live) {
@@ -186,7 +196,11 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   if (method !== 'GET') {
     const user = path === '/login' && body.password === PASSWORD ? USERS.find(({ username }) => username === body.login) : undefined
-    session.userId = user?.id ?? null
+    signInHere(session, user?.id ?? null)
+    if (path === '/logout' && inertia) {
+      response.writeHead(409, { 'X-Inertia-Location': '/login' }).end()
+      return
+    }
     response.writeHead(303, { Location: user ? '/files' : '/login' }).end()
     return
   }

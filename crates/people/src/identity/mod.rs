@@ -16,6 +16,7 @@ use sqlx::PgPool;
 
 pub use crate::sessions::{
     ConnectedApp, Listed, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
+    mark_of,
 };
 pub use devices::Devices;
 pub use factors::{Factors, Guess, TotpState};

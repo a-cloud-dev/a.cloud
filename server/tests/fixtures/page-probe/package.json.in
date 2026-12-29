@@ -1,8 +1,0 @@
-{
-  "name": "page-probe-page",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@a-cloud/ui": "file:{{ui}}"
-  }
-}

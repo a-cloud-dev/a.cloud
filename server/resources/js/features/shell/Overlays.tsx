@@ -11,6 +11,8 @@ import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hotke
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
+import { signOutAsked } from './signOut'
+import { useStore } from '@/store'
 import { useNews } from './useNews'
 import { type OpenApp, reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
@@ -41,6 +43,7 @@ export function Overlays() {
   const t = useT()
   const { props } = usePage<{ plugin?: OpenApp }>()
   const overlay = useOverlay()
+  const leaving = useStore(signOutAsked)
   const assistantOpen = useAssistantOpen()
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
@@ -72,6 +75,7 @@ export function Overlays() {
       <OpenWithHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}
+      {leaving ? <leaving.Question said={leaving.said} /> : null}
       {overlay === 'help' ? <HotkeyHelp onClose={() => openOverlay(null)} /> : null}
     </Suspense>
   )

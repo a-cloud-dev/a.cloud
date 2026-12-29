@@ -36,7 +36,7 @@ cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
 
 Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` chooses:
 
-- **Public Pages:** `cargo xtask site` writes the website to `target/site/a.cloud` from `site/`, `docs/`, the SDK and the apps at the commits in `site/sources.toml`. It fails for dead links, missing pictures and texts in no menu. A Chromium test then looks at it below the deployed `/a.cloud/` path.
+- **Public Pages:** Run `npm ci --prefix site/handbook` with Node 24 before the first build. Astro Starlight renders the documentation with Pagefind search from the validated pages in `target/handbook.json`. The command `cargo xtask site` writes the website to `target/site/a.cloud` from `site/`, `docs/`, the SDK and the apps at the commits in `site/sources.toml`. It fails for dead links, missing pictures and texts in no menu. A Chromium test then looks at it below the deployed `/a.cloud/` path.
 - **Documentation:** ordinary Markdown runs only the policy checks.
 - **App:** app source and test changes run backend tests, the web checks and build, verification and the dependency audit.
 - **Shared and unknown:** lockfiles, dependency manifests, shared libraries, Docker input, workflows and verification tools run everything. Changes in several areas run the union.
@@ -49,7 +49,7 @@ Some tests of the server suite start `acloud-compile` and `acloud-render`. `carg
 
 ## Browser suite
 
-The steps `browser suite chromium` and `browser suite firefox` run `server/resources/e2e` against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
+The steps `browser suite chromium`, `browser suite firefox` and `browser suite webkit` run `server/resources/e2e` against the server built by `browser server`. Every Playwright worker starts a server of its own with a new database `browser_suite_<port>` beside the one in `DATABASE_URL`, signs in once and reuses that session; both are removed at the end. A spec that needs a server without the traces of others names it with `test.use({ world: '…' })`. Server logs are in `server/test-results/servers`.
 
 ```sh
 cargo build -p acloud -p acloud-render -p acloud-extract -p acloud-runtime

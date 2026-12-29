@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE)).default : null;
 const site = fileURLToPath(new URL("../target/site", import.meta.url));
-const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
+const mime = { ".wasm": "application/wasm", ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
 const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/", "docs/build/charts/", "docs/build/plugin-toml/", "docs/build/wit-data/", "docs/run/permissions/",
   "apps/", "apps/calendar/", "apps/mail/", "404.html"];
@@ -73,7 +73,7 @@ async function homeWorksWithoutScripts(browser) {
 }
 
 async function searchFindsAPage(browser) {
-  const { page, close } = await open(browser, {}, "docs/");
+  const { page, close } = await open(browser, {}, "");
   await page.keyboard.press("/");
   const input = page.getByRole("combobox");
   await input.fill("restore backup");
@@ -103,8 +103,11 @@ async function buttonsDoTheirWork(browser) {
 
 async function sideListShowsWhereYouAre(browser) {
   const { page, close } = await open(browser, { viewport: { width: 1440, height: 900 } }, "docs/build/wit-people/");
-  assert.ok(await page.locator(".side [aria-current=page]").last().isVisible());
-  assert.ok(await page.locator(".side").evaluate(side => side.scrollTop > 0));
+  assert.ok(await page.locator(".sidebar [aria-current=page]").last().isVisible());
+  await page.waitForFunction(() => {
+    const rect = document.querySelector(".sidebar [aria-current=page]")?.getBoundingClientRect();
+    return rect && rect.top >= 0 && rect.bottom <= innerHeight;
+  }, undefined, { timeout: 5000 });
   assert.equal(await page.evaluate(() => scrollY), 0);
   await close();
 }
@@ -112,7 +115,7 @@ async function sideListShowsWhereYouAre(browser) {
 async function menusOpenOnAPhone(browser) {
   const viewport = { width: 375, height: 812 };
   const docs = await open(browser, { viewport }, "docs/build/form/");
-  await docs.page.locator(".under button").click();
+  await docs.page.locator(".sl-menu-button").click();
   assert.ok(await docs.page.getByRole("link", { name: "Boards" }).isVisible());
   await docs.close();
   const app = await open(browser, { viewport }, "apps/calendar/");
@@ -129,9 +132,18 @@ async function menusOpenOnAPhone(browser) {
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  const checks = [homeWorksWithoutScripts, searchFindsAPage, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, everyPageFits];
+  const checks = [homeWorksWithoutScripts, searchFindsAPage, searchHandbook, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, everyPageFits];
   for (const check of checks) await check(browser);
 } finally {
   await browser?.close();
   server.close();
+}
+
+async function searchHandbook(browser) {
+  const { page, close } = await open(browser, {}, "docs/");
+  await page.getByRole("button", { name: /^Search\b/ }).click();
+  await page.locator("site-search input").fill("calendar");
+  await page.locator('site-search a[href*="/docs/use/calendar/"]').first().click();
+  await page.waitForURL(/\/docs\/use\/calendar\//);
+  await close();
 }

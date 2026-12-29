@@ -21,7 +21,9 @@ import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
+import { Owner } from './owner.ts'
 import { holdsWork } from './renewal.ts'
+import { surfaceStore } from './surfaceStore.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
 import { useCopy } from './useCopy.ts'
@@ -44,6 +46,7 @@ type Wiring = {
   fail: (reason: string) => void
   started: number
   rooms: ReturnType<typeof surfaceRooms>
+  store: ReturnType<typeof surfaceStore>
   reach: ReturnType<typeof surfaceReach>
   ask: Ask
   writing: FrameWriting
@@ -59,12 +62,13 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, reach, ask, writing, answered, painted, height }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, rooms, store, reach, ask, writing, answered, painted, height }: Wiring): SurfaceHandlers {
   return {
     ask: (asked) => ask(asked, reach),
     open: reach.open,
     download: reach.download,
     live: rooms.act,
+    store: store.act,
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
@@ -104,6 +108,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const shown = useRef<HTMLIFrameElement | null>(null)
   const release = useRef<(() => void)[]>([])
   const [started] = useState(() => performance.now())
+  const person = use(Owner)
   const [ready, setReady] = useState(false)
   const [measured, setMeasured] = useState(UNMEASURED)
   const fits = props.height === 'content'
@@ -122,11 +127,12 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       const data = current(session, id)?.data ?? null
       const files = Object.keys(current(session, id)?.files ?? {})
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
+      const store = surfaceStore(person, session.plugin.id)
       const writing = watchFrameWriting(session, element)
-      release.current.push(rooms.leaveAll, writing.stop)
+      release.current.push(rooms.leaveAll, store.close, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), fits, stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, reach, ask: asking.ask, writing, answered, painted: () => setReady(true), height: setMeasured }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), fits, stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, store, reach, ask: asking.ask, writing, answered, painted: () => setReady(true), height: setMeasured }))
       host.current = opened
       const deliver = (type: string, data: Json, isPressed: boolean) => {
         if (isPressed) asking.allow()

@@ -1,7 +1,8 @@
-use sqlx::PgConnection;
-
 use acloud_base::Result;
+use acloud_rights::DEVICE_STORE_CAPABILITY;
+use sqlx::{FromRow, PgConnection};
 
+use super::DEFAULT_COMPONENT_SCOPE;
 use super::model::InstalledPlugin;
 
 pub async fn installed(c: &mut PgConnection) -> Result<Vec<InstalledPlugin>> {
@@ -27,6 +28,21 @@ pub async fn installed_app(c: &mut PgConnection, id: &str) -> Result<Option<Inst
     .fetch_optional(c)
     .await?;
     Ok(row)
+}
+
+#[derive(Debug, FromRow)]
+pub struct DeviceStoreRight {
+    pub installed_at: i64,
+    pub is_permitted: bool,
+}
+
+pub async fn device_store(c: &mut PgConnection, app: &str) -> Result<Option<DeviceStoreRight>> {
+    Ok(sqlx::query_as(include_str!("../sql/device_store.sql"))
+        .bind(DEFAULT_COMPONENT_SCOPE)
+        .bind(app)
+        .bind(DEVICE_STORE_CAPABILITY)
+        .fetch_optional(c)
+        .await?)
 }
 
 pub async fn shown_name(c: &mut PgConnection, app: &str, language: &str) -> Result<Option<String>> {

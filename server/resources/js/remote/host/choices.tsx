@@ -34,7 +34,7 @@ export function RemoteSelect({ session, node }: PartProps<'Select'>) {
     return <Select label={props.label} value={value} options={options} onChange={change} disabled={disabled} property={inProperty} pill={!inProperty} tooltip={false} />
   }
   return (
-    <SelectField label={props.label} value={value} disabled={props.disabled} onChange={(event) => change(event.target.value)}>
+    <SelectField fit={props.fit} label={props.label} value={value} disabled={props.disabled} onChange={(event) => change(event.target.value)}>
       {props.options.map((option) => (
         <option key={option.value} value={option.value}>
           {leadOf(session, option)} {option.label}

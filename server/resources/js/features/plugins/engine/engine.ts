@@ -43,6 +43,7 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
   ['acloud:platform/http-client', 'admin.engine.cap.platformHttpClient'],
   ['acloud:platform/assistant-tools', 'admin.engine.cap.platformAssistantTools'],
   ['acloud:surface', 'admin.engine.cap.surface'],
+  ['acloud:device-store', 'admin.engine.cap.deviceStore'],
 ])
 
 export const capabilityMessage = (capability: string): MessageKey => CAPABILITIES.get(capability) ?? 'admin.engine.cap.unknown'

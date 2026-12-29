@@ -23,7 +23,7 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const open = () => act(async () => root.render(<RemoveAppDialog id="notes" name="Notes" onClose={() => undefined} />))
+const open = (keepsOnDevices = false) => act(async () => root.render(<RemoveAppDialog id="notes" name="Notes" keepsOnDevices={keepsOnDevices} onClose={() => undefined} />))
 
 const press = (selector: string, text: string) =>
   act(async () => {
@@ -48,5 +48,16 @@ describe('RemoveAppDialog', () => {
     await press('button', 'Uninstall and delete the data of Notes')
 
     expect(router.delete).toHaveBeenCalledWith('/admin/apps/notes?data=delete', expect.anything())
+  })
+
+  test('says with either choice that what an app keeps on devices is lost, and only for such an app', async () => {
+    const lost = 'What Notes keeps on people’s devices is lost for good, also when you keep its data here.'
+    await open()
+    expect(document.body.textContent).not.toContain(lost)
+
+    await open(true)
+    expect(document.body.textContent).toContain(lost)
+    await press('label', 'Delete everything Notes stored')
+    expect(document.body.textContent).toContain(lost)
   })
 })

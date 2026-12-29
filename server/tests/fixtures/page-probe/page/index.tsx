@@ -1,4 +1,4 @@
-import { Button, definePlugin, FileField, Form, Image, List, ListItem, Page, RichText, TextField, useForm, useState, useT, useVisit } from '@a-cloud/ui'
+import { Button, definePlugin, FileField, Form, Image, List, ListItem, Page, RichText, Surface, TextField, useForm, useState, useT, useVisit } from '@a-cloud/ui'
 import { post, type NewNote, type Note } from './generated.ts'
 
 function Notes({ notes = [] }: { notes?: Note[] }) {
@@ -43,8 +43,16 @@ function Pictured({ file = '', version = '' }: { file?: string; version?: string
   )
 }
 
+function Kept() {
+  return (
+    <Page title="Kept">
+      <Surface name="keeper" label="Keeper" />
+    </Page>
+  )
+}
+
 definePlugin({
-  views: { Notes, One, Pictured },
+  views: { Kept, Notes, One, Pictured },
   messages: {
     en: { notes: 'Notes', title: 'Title', add: 'Add', empty: 'No notes yet', picture: 'Picture', attach: 'Attach', text: 'Text' },
     de: { notes: 'Notizen', title: 'Titel', add: 'Hinzufügen', empty: 'Noch keine Notizen', picture: 'Bild', attach: 'Anhängen', text: 'Text' },

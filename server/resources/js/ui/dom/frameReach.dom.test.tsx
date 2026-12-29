@@ -157,3 +157,17 @@ test('a docked window is not in the way, and a window that is away is not in fro
   docked.parentElement?.setAttribute('data-away', 'true')
   expect(isInFront(docked)).toBe(false)
 })
+
+test('automatic focus waits for the frame window to accept the keyboard', () => {
+  vi.useFakeTimers()
+  const frame = page('')
+  const focused = vi.fn()
+  const focus = vi.fn().mockImplementationOnce(() => undefined).mockImplementation(() => frame.focus())
+  Object.defineProperty(frame, 'contentWindow', { value: { focus } })
+  offerFocus(frame, focused)
+  expect(document.activeElement).not.toBe(frame)
+  expect(focused).not.toHaveBeenCalled()
+  vi.runAllTimers()
+  expect(focused).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(frame)
+})

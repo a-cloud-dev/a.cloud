@@ -90,6 +90,7 @@ const message = v.variant('t', [
   v.strictObject({ t: v.literal('download'), id, name, blob: v.optional(v.instance(Blob)) }),
   v.strictObject({ t: v.literal('upload'), id, name, blob: v.instance(Blob) }),
   v.strictObject({ t: v.literal('live'), id, op: v.picklist(['join', 'send', 'last', 'presence', 'signal', 'snapshot', 'leave']), kind: name, room: name, data: v.unknown() }),
+  v.strictObject({ t: v.literal('store'), id, op: v.picklist(['get', 'keys', 'change', 'clear', 'lock', 'unlock', 'beforeSignOut']), data: v.unknown() }),
 ])
 
 export const frameMessage = v.union([message, dialog])

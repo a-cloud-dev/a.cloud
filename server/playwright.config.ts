@@ -17,6 +17,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport, ...executable(process.env.E2E_CHROMIUM, ['--no-sandbox']) } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport, ...executable(process.env.E2E_FIREFOX) } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport } },
   ],
   webServer: {
     command: 'pnpm exec vite preview -c vite.gallery.config.ts',

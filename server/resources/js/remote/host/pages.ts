@@ -8,6 +8,7 @@ export function pagesOf(session: Session, node: NodeOf<'List'> | NodeOf<'Table'>
   if (!page) return undefined
   const on = sends(session, node)
   return {
+    from: page.from,
     range: t('plugin.table.range', { from: page.from, to: page.to, total: page.total }),
     previous: page.from > 1 ? on('page', () => 'previous') : undefined,
     next: page.to < page.total ? on('page', () => 'next') : undefined,

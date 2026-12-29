@@ -74,13 +74,13 @@ function Whole({ surface, sink, core }: Props) {
   )
 }
 
-type Running = { sink: string; core: string }
+type Running = { surface: string; sink: string; core: string }
 
-function Timer({ sink, core }: Props) {
+function Timer({ surface, sink, core }: Props) {
   const [, setRunning] = useShared<Running | null>('running', null)
   return (
     <Page title="Timer">
-      <Button onPress={() => setRunning({ sink, core })}>Start the tea timer</Button>
+      <Button onPress={() => setRunning({ surface, sink, core })}>Start the tea timer</Button>
     </Page>
   )
 }
@@ -100,7 +100,7 @@ function Tea() {
   return (
     <DockWindow title="Tea timer" keep={{ to: '/timer' }} onClose={() => setRunning(null)}>
       <Seconds />
-      <Surface name="editor" label="Notes on the tea" height={240} data={{ title: 'The tea', ...running }} files={{ sample: 'sample' }} />
+      <Surface name={running.surface} label="Notes on the tea" height={240} data={{ title: 'The tea', sink: running.sink, core: running.core }} files={{ sample: 'sample' }} />
     </DockWindow>
   )
 }

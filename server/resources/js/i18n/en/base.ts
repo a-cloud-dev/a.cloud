@@ -1,4 +1,3 @@
-import { enAccount } from './account'
 import { enApps } from './apps'
 import { enCore } from './core'
 import { enSchedule } from './schedule'
@@ -8,7 +7,7 @@ import { enKit } from './kit'
 import { enRichtext } from './richtext'
 import { enShell } from './shell'
 import { enTalk } from './talk'
-import { enStore } from './store'
+import { enEverywhere } from './everywhere'
 
 export const en = {
   ...enRichtext,
@@ -18,8 +17,7 @@ export const en = {
   ...enFiles,
   ...enApps,
   ...enIdentity,
-  ...enStore,
+  ...enEverywhere,
   ...enShell,
   ...enTalk,
-  ...enAccount,
 }

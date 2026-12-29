@@ -24,6 +24,9 @@ struct Pictured {
     version: String,
 }
 
+#[acloud::view]
+struct Kept {}
+
 #[acloud::pages]
 mod screens {
     use acloud::Subject;
@@ -33,7 +36,7 @@ mod screens {
     use acloud::prelude::*;
     use acloud::sharing::Grantee;
 
-    use super::{NewNote, Note, Notes, One, Pictured};
+    use super::{Kept, NewNote, Note, Notes, One, Pictured};
 
     #[get("/", read_only)]
     fn notes() -> Result<Answer> {
@@ -65,6 +68,11 @@ mod screens {
     #[get("/pictured/{file}/{version}", read_only)]
     fn pictured(file: String, version: String) -> Result<Answer> {
         show(&Pictured { file, version })
+    }
+
+    #[get("/kept", read_only)]
+    fn kept() -> Result<Answer> {
+        show(&Kept {})
     }
 
     #[get("/{id}", read_only)]

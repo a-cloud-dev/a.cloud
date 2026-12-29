@@ -7,7 +7,9 @@ import { RadioList } from '@/ui/RadioList'
 
 type Choice = 'keep' | 'delete'
 
-export function RemoveAppDialog({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+type Props = { id: string; name: string; keepsOnDevices: boolean; onClose: () => void }
+
+export function RemoveAppDialog({ id, name, keepsOnDevices, onClose }: Props) {
   const t = useT()
   const [choice, setChoice] = useState<Choice>('keep')
   const address = `/admin/apps/${encodeURIComponent(id)}`
@@ -28,6 +30,7 @@ export function RemoveAppDialog({ id, name, onClose }: { id: string; name: strin
             { id: 'delete', label: t('store.remove.delete', { name }), hint: t('store.remove.deleteHint') },
           ]}
         />
+        {keepsOnDevices ? <Callout tone="warning">{t('store.remove.devices', { name })}</Callout> : null}
         {choice === 'delete' ? <Callout tone="warning">{t('store.remove.forever', { name })}</Callout> : null}
       </div>
     </Dialog>

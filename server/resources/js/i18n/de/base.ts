@@ -1,5 +1,4 @@
 import type { en as english } from '../en/base'
-import { deAccount } from './account'
 import { deApps } from './apps'
 import { deCore } from './core'
 import { deSchedule } from './schedule'
@@ -9,7 +8,7 @@ import { deKit } from './kit'
 import { deRichtext } from './richtext'
 import { deShell } from './shell'
 import { deTalk } from './talk'
-import { deStore } from './store'
+import { deEverywhere } from './everywhere'
 
 export const de: Record<keyof typeof english, string> = {
   ...deRichtext,
@@ -19,8 +18,7 @@ export const de: Record<keyof typeof english, string> = {
   ...deFiles,
   ...deApps,
   ...deIdentity,
-  ...deStore,
+  ...deEverywhere,
   ...deShell,
   ...deTalk,
-  ...deAccount,
 }

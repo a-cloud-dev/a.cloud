@@ -50,13 +50,26 @@ function usesOf(file: ts.SourceFile): Use[] {
   return uses
 }
 
+type Files = ReadonlyMap<string, ts.SourceFile>
+
+const readFiles = (folders: readonly string[]): Files => new Map(folders.flatMap(filesIn).map((path) => [path, ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest)]))
+
+function targetOf(files: Files, path: string, from: string): string | undefined {
+  const base = from.startsWith('@/') ? resolve(cwd, 'resources/js', from.slice(2)) : from.startsWith('.') ? resolve(dirname(path), from) : null
+  return base === null ? undefined : ENDINGS.map((ending) => base + ending).find((one) => files.has(one) && existsSync(one))
+}
+
+export function importsOfApp(): Map<string, string[]> {
+  const files = readFiles([OWN])
+  return new Map([...files].map(([path, file]) => [path.slice(resolve(cwd, OWN).length + 1), usesOf(file).flatMap(({ from }) => targetOf(files, path, from)?.slice(resolve(cwd, OWN).length + 1) ?? [])]))
+}
+
 export function unusedExports(): string[] {
-  const files = new Map(READING.flatMap(filesIn).map((path) => [path, ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest)]))
+  const files = readFiles(READING)
   const used = new Set<string>()
   for (const [path, file] of files) {
     for (const { from, names } of usesOf(file)) {
-      const base = from.startsWith('@/') ? resolve(cwd, 'resources/js', from.slice(2)) : from.startsWith('.') ? resolve(dirname(path), from) : null
-      const target = base === null ? undefined : ENDINGS.map((ending) => base + ending).find((one) => files.has(one) && existsSync(one))
+      const target = targetOf(files, path, from)
       if (target) for (const name of names) used.add(`${target} ${name}`)
     }
   }

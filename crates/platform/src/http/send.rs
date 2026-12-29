@@ -88,6 +88,11 @@ impl Gateway {
         (host, is_entered): (&str, bool),
         wanted: &[(reqwest::header::HeaderName, HeaderText)],
     ) -> Outcome<HeaderMap> {
+        let is_plain = |(_, content): &(_, _)| matches!(content, HeaderText::Plain(_));
+        if !wanted.iter().all(is_plain) {
+            let secrets = &exchange.capabilities.secrets;
+            secrets.require_not_withdrawn(exchange.invocation).await?;
+        }
         let mut headers = HeaderMap::new();
         for (name, content) in wanted {
             let (secret, prefix) = match content {

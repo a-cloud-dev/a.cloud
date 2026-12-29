@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
 import type { VisitOptions } from '@inertiajs/core'
-import { loadTrouble, tNow } from '@/i18n'
+import { loadTexts, tNow } from '@/i18n'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { nameAt } from '@/http/refused'
 
@@ -30,7 +30,7 @@ function askAgain({ url, ...visit }: Underway): void {
 export async function tellRefusal({ status, data }: Refusal, underway: readonly Underway[], shown: Shown): Promise<void> {
   const { url, props } = answerOf(data)
   const visit = status >= 500 ? plainVisit(underway, url) : undefined
-  await loadTrouble()
+  await loadTexts(['trouble'])
   dismissSnackbar(`refused-${told}`)
   told += 1
   notify(props?.error?.busy ? tNow('busy', { name: nameAt(url ?? '', shown) }) : tNow('error.generic'), {

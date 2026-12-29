@@ -1,4 +1,7 @@
 export const enShell = {
+  'signOut.title': 'Sign out of this browser?',
+  'signOut.body': 'Signing out also deletes what these apps keep on this device.',
+  'signOut.confirm': 'Sign out anyway',
   'shell.new': 'New',
   'shell.search': 'Search',
   'shell.palette.title': 'Command palette',
