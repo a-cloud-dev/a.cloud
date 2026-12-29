@@ -1,5 +1,6 @@
 use std::net::{IpAddr, SocketAddr};
 
+use acloud_base::relayed;
 use axum::extract::{ConnectInfo, Request};
 use axum::http::HeaderMap;
 use axum::middleware::Next;
@@ -22,6 +23,12 @@ pub struct Edge {
 }
 
 impl Edge {
+    fn untrusted_relay(&self, peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+        let peer = peer?.to_canonical();
+        let relays = headers.contains_key("x-forwarded-for");
+        (relays && !self.proxies.trusts(peer)).then_some(peer)
+    }
+
     fn drop_a_strangers_zone(&self, peer: Option<IpAddr>, headers: &mut HeaderMap) {
         if !peer.is_some_and(|peer| self.proxies.trusts(peer.to_canonical())) {
             headers.remove(self.zone_header.as_str());
@@ -69,13 +76,14 @@ pub async fn stamp_client_address(
         .get::<ConnectInfo<SocketAddr>>()
         .map(|info| info.0.ip());
     edge.drop_a_strangers_zone(peer, request.headers_mut());
+    let relay = edge.untrusted_relay(peer, request.headers());
     if let Some(peer) = peer {
         let address = client_address(peer, request.headers(), &edge.proxies);
         request
             .extensions_mut()
             .insert(acloud_rights::zones::ClientAddress(address.to_string()));
     }
-    next.run(request).await
+    relayed::through(relay, next.run(request)).await
 }
 
 #[cfg(test)]

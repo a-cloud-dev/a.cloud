@@ -27,7 +27,7 @@ What stays: during such an attack, somebody on a new network with a new browser 
 
 Places are forgotten 90 days after the last completed sign-in from them (an app password keeps its network known as long as it is used; "remember me" restoring a sign-in does not count), and all at once when the password is changed or reset, when the person signs out everywhere else, and when the account is disabled. They are deleted with the account. The data export does not contain them, as it contains no sign-ins. No page shows known browsers and networks yet.
 
-The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PROXIES`, or every sign-in comes from the proxy and all visitors count as one known network.
+The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PROXIES`. A proxy that passes visitors on but is not listed there makes and matches no known network, and the health page of the administration says so.
 
 ## Wrong second-factor codes
 

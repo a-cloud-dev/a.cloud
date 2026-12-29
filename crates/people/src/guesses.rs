@@ -1,4 +1,5 @@
 use acloud_base::audit::{self, Event, Outcome, text_details};
+use acloud_base::relayed;
 use acloud_base::secret::{digest, unix_now};
 use acloud_base::{Attempts, Db, Error, Result, address_key};
 use sqlx::{PgConnection, PgPool};
@@ -39,6 +40,9 @@ pub struct Place {
 impl Place {
     #[must_use]
     pub fn network(address: &str) -> Option<Self> {
+        if relayed::relay().is_some() {
+            return None;
+        }
         address.parse::<std::net::IpAddr>().ok()?;
         Some(Self::of(NETWORK, &address_key(address)))
     }
