@@ -6,3 +6,4 @@ mod logins;
 mod refused_forms;
 mod sso_link;
 mod throttling;
+mod trail_secrets;
