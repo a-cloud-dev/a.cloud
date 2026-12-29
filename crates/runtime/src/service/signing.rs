@@ -1,10 +1,4 @@
-use std::io;
-
-use super::{
-    Failure, KeptKey, SignInForm, Trust,
-    room::Asked,
-    sign_in::{Echo, SignIn},
-};
+use super::{Failure, KeptKey, SignInForm, Trust, room::Asked, sign_in::SignIn};
 
 const MOST_MISSES: u8 = 3;
 
@@ -12,7 +6,6 @@ pub(super) struct Signing {
     is_verified: bool,
     misses: u8,
     talk: SignIn,
-    echo: Option<Echo>,
 }
 
 impl Signing {
@@ -21,7 +14,6 @@ impl Signing {
             is_verified: false,
             misses: 0,
             talk: SignIn::new(),
-            echo: None,
         }
     }
 
@@ -34,18 +26,8 @@ impl Signing {
         self.talk.said(bytes);
     }
 
-    pub(super) fn heard(&mut self, bytes: Vec<u8>) -> io::Result<Vec<u8>> {
-        self.talk.heard(&bytes);
-        let Some(echo) = &mut self.echo else {
-            return Ok(bytes);
-        };
-        let bytes = echo
-            .let_through(bytes)
-            .ok_or_else(|| io::Error::other("the other side repeated the key"))?;
-        if echo.is_over() {
-            self.echo = None;
-        }
-        Ok(bytes)
+    pub(super) fn heard(&mut self, bytes: &[u8]) {
+        self.talk.heard(bytes);
     }
 
     pub(super) fn admits(&self, asked: &Asked) -> Result<(), Failure> {
@@ -60,11 +42,8 @@ impl Signing {
         }
     }
 
-    pub(super) fn answer(&mut self, form: &SignInForm, key: KeptKey) -> Vec<u8> {
+    pub(super) fn answer(&mut self, form: &SignInForm, key: &KeptKey) -> Vec<u8> {
         self.talk.end();
-        let answer = form.answer(&key);
-        let line = format!("{answer}\r\n").into_bytes();
-        self.echo = Some(Echo::new(answer, key));
-        line
+        format!("{}\r\n", form.answer(key)).into_bytes()
     }
 }

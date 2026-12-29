@@ -1,8 +1,4 @@
-mod echo;
-
 use base64::{Engine, engine::general_purpose::STANDARD};
-
-pub(super) use echo::Echo;
 
 const LONGEST_LINE: usize = 8 * 1024;
 const LONGEST_COMMAND: usize = 510;

@@ -169,10 +169,7 @@ impl<'a> Carrier<'a> {
     }
 
     fn hear(&mut self, bytes: Vec<u8>) -> io::Result<()> {
-        let bytes = self.signing.heard(bytes)?;
-        if bytes.is_empty() {
-            return Ok(());
-        }
+        self.signing.heard(&bytes);
         let bytes = match self.opening.take() {
             Some(mut held) => {
                 held.extend_from_slice(&bytes);
@@ -309,7 +306,7 @@ impl<'a> Carrier<'a> {
                 return Ok(Err(failure));
             }
         };
-        let answer = self.signing.answer(asked.form(), key);
+        let answer = self.signing.answer(asked.form(), &key);
         self.hand_over(&answer).await.map(Ok)
     }
 

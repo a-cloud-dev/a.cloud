@@ -173,23 +173,39 @@ async fn a_key_that_is_not_there_is_told_apart_from_one_that_cannot_be_read() {
     assert_eq!(visitor.hear().await, SENT);
 }
 
+async fn learned_by_guessing<A, B>(client: &mut Client<A>, visitor: &mut Client<B>) -> String
+where
+    A: AsyncRead + AsyncWrite + Unpin,
+    B: AsyncRead + AsyncWrite + Unpin,
+{
+    let mut learned = String::new();
+    for _ in 0..3 {
+        for letter in 'a'..='z' {
+            let guess = format!("a1 OK {learned}{letter}");
+            visitor.send(guess.as_bytes()).await;
+            if client.hear().await != format!("heard {guess}") {
+                learned.push(letter);
+                break;
+            }
+        }
+    }
+    learned
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_server_that_repeats_the_key_is_cut_off_before_the_part_hears_it() {
-    for told in [SENT, KEY] {
-        let house = house().await;
-        let (mut client, mut visitor) = verified(&house).await;
-        ask_plain(&mut client, &mut visitor).await;
-        client.say("sign-in box anna").await;
-        assert_eq!(visitor.hear().await, SENT);
-        assert_eq!(client.hear().await, "key Ok([])");
+async fn a_part_learns_nothing_of_a_key_from_what_it_makes_the_server_repeat() {
+    let house = house().await;
+    let (mut client, mut visitor) = verified(&house).await;
+    ask_plain(&mut client, &mut visitor).await;
+    client.say("sign-in box anna").await;
+    assert_eq!(visitor.hear().await, SENT);
+    assert_eq!(client.hear().await, "key Ok([])");
 
-        let (one, two) = told.split_at(9);
-        visitor.send(format!("a1 BAD {one}").as_bytes()).await;
-        assert_eq!(client.hear().await, "heard a1 BAD");
-        visitor.send(format!("{two}\r\n").as_bytes()).await;
+    assert_eq!(learned_by_guessing(&mut client, &mut visitor).await, "");
 
-        let gone = client.hear().await;
-        assert_eq!(gone, "gone the other side repeated the key");
+    for guess in [KEY, SENT, "correct horse batterz"] {
+        visitor.tell(&format!("a1 NO {guess}")).await;
+        assert_eq!(client.hear().await, format!("heard a1 NO {guess}"));
     }
 }
 

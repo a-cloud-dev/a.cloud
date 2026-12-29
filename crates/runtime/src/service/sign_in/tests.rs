@@ -1,9 +1,4 @@
-use super::{
-    echo::{WATCHED_BYTES, WATCHED_FOR_A_WORD},
-    *,
-};
-
-const KEY: &str = "correct horse battery";
+use super::*;
 
 fn plain() -> SignInForm {
     SignInForm::Plain("anna".to_owned())
@@ -260,81 +255,4 @@ fn a_key_goes_out_once_and_not_after_an_endless_line() {
     talk.heard("x".repeat(LONGEST_LINE + 1).as_bytes());
     talk.heard(b"\r\n");
     assert!(!talk.awaits(&plain()));
-}
-
-fn echo() -> Echo {
-    let key = KeptKey::new(KEY.to_owned());
-    Echo::new(plain().answer(&key), key)
-}
-
-#[test]
-fn an_answer_that_repeats_the_key_is_noticed_however_it_is_cut() {
-    let sent = plain().answer(&KeptKey::new(KEY.to_owned()));
-    for told in [format!("535 no {sent}\r\n"), format!("535 no {KEY}\r\n")] {
-        for cut in 1..told.len() {
-            let mut echo = echo();
-            let (one, two) = told.as_bytes().split_at(cut);
-            let first = echo.let_through(one.to_vec()).unwrap_or_default();
-            assert!(!first.ends_with(b"c") && !first.ends_with(b"AG"), "{cut}");
-            assert!(echo.let_through(two.to_vec()).is_none(), "{cut}");
-        }
-    }
-}
-
-#[test]
-fn what_is_not_the_key_comes_through_whole() {
-    let mut echo = echo();
-    let mut heard = Vec::new();
-    for piece in ["a1 OK corr", "ected\r\n", "* 1 FETCH AGF"] {
-        heard.extend(echo.let_through(piece.into()).expect("no key"));
-    }
-    assert_eq!(heard, b"a1 OK corrected\r\n* 1 FETCH ");
-    let much = vec![b'x'; WATCHED_BYTES];
-
-    let rest = echo.let_through(much).expect("no key");
-
-    assert!(echo.is_over() && rest.starts_with(b"AGFxx"));
-    assert_eq!(rest.len(), WATCHED_BYTES + 3);
-}
-
-fn heard_in_two(key: &str, told: &str, cut: usize) -> Option<Vec<u8>> {
-    let mut echo = Echo::new("YWJj".to_owned(), KeptKey::new(key.to_owned()));
-    let (one, two) = told.as_bytes().split_at(cut);
-    let first = echo.let_through(one.to_vec())?;
-    let second = echo.let_through(two.to_vec())?;
-    Some([first, second].concat())
-}
-
-#[test]
-fn a_short_key_is_noticed_where_it_stands_alone() {
-    for told in [
-        "535 tiger\r\n",
-        "535 no \"tiger\"\r\n",
-        "535 a:tiger.\r\n",
-        "tiger\r\n",
-    ] {
-        for cut in 0..told.len() {
-            assert_eq!(heard_in_two("tiger", told, cut), None, "{told} {cut}");
-        }
-    }
-    let ordinary = [
-        ("tiger", "535 tigers tiger_1 xtiger 1tiger\r\n"),
-        ("abc", "535 abc\r\n"),
-    ];
-    for (key, told) in ordinary {
-        for cut in 0..told.len() {
-            let heard = heard_in_two(key, told, cut);
-            assert_eq!(heard.as_deref(), Some(told.as_bytes()), "{cut}");
-        }
-    }
-}
-
-#[test]
-fn a_word_that_is_a_short_key_ends_no_later_answer() {
-    let mut echo = Echo::new("YWJj".to_owned(), KeptKey::new("tiger".to_owned()));
-    echo.let_through(vec![b'x'; WATCHED_FOR_A_WORD]);
-
-    let later = echo.let_through(b" tiger\r\n".to_vec());
-
-    assert_eq!(later.as_deref(), Some(&b" tiger\r\n"[..]));
 }
