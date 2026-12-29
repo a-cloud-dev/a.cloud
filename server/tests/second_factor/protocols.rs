@@ -79,6 +79,7 @@ async fn an_administrator_reset_gives_the_password_back_to_webdav(app: Applicati
 
     app.delete(format!("/admin/users/{}/second-factor", account.user.id))
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .from("/admin/sso")
         .await
         .assert_redirect_back();
@@ -99,6 +100,7 @@ async fn an_administrator_reset_gives_the_password_back_to_webdav(app: Applicati
     let member = support::member(&app, "bob", false).await;
     app.delete(format!("/admin/users/{}/second-factor", account.user.id))
         .acting_as(&member)
+        .with_session(support::confirmed())
         .await
         .assert_forbidden();
 }
@@ -144,6 +146,7 @@ async fn a_cached_password_is_refused_at_once_when_the_administrator_requires_tw
 
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(serde_json::json!({ "ssoOnly": false, "twoFactorPolicy": "all" }))
         .await
         .assert_redirect();

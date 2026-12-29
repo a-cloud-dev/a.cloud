@@ -22,6 +22,7 @@ async fn issuers_on_private_or_insecure_addresses_are_refused(app: Application) 
     ] {
         app.post("/admin/sso/providers")
             .acting_as(&admin)
+            .with_session(support::confirmed())
             .from("/admin/sso")
             .json(provider_body(json!({ "issuer": issuer })))
             .await
@@ -46,6 +47,7 @@ async fn an_unreachable_public_issuer_is_reported_and_nothing_is_stored(app: App
 
     app.post("/admin/sso/providers")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .from("/admin/sso")
         .json(provider_body(
             json!({ "issuer": "https://idp.invalid/realms/x" }),
@@ -62,11 +64,13 @@ async fn only_administrators_manage_providers_and_the_secret_is_never_shown(app:
 
     app.post("/admin/sso/providers")
         .acting_as(&member)
+        .with_session(support::confirmed())
         .json(provider_body(json!({})))
         .await
         .assert_forbidden();
     app.put("/admin/sso/settings")
         .acting_as(&member)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": true, "twoFactorPolicy": "optional" }))
         .await
         .assert_forbidden();
@@ -84,6 +88,7 @@ async fn sso_only_turns_password_sign_in_off_but_leaves_the_emergency_administra
 
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": true, "twoFactorPolicy": "optional" }))
         .await
         .assert_redirect();
@@ -143,6 +148,7 @@ async fn sso_only_cannot_be_enabled_while_no_administrator_has_a_password(app: A
 
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": true, "twoFactorPolicy": "optional" }))
         .await
         .assert_status(422);
@@ -181,6 +187,7 @@ async fn the_emergency_administrator_keeps_password_sign_in_while_members_are_re
     support::member(&app, "alice", false).await;
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": true, "twoFactorPolicy": "optional" }))
         .await
         .assert_redirect();

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 import type { EnrolledUser, SsoSettings } from '@/types/api'
+import { whenConfirmed } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
@@ -13,7 +14,10 @@ export function AdminSecurityCard({ settings, enrolled }: Props) {
   return (
     <Card title={t('admin.twofactor.title')} description={t('admin.twofactor.body')} label={t('admin.twofactor.policy')}>
       <div className="max-w-80">
-        <SelectField label={t('admin.twofactor.policy')} value={settings.twoFactorPolicy} onChange={(event) => router.put('/admin/sso/settings', { ...settings, twoFactorPolicy: event.target.value }, { preserveScroll: true })}>
+        <SelectField label={t('admin.twofactor.policy')} value={settings.twoFactorPolicy} onChange={(event) => {
+          const twoFactorPolicy = event.target.value
+          whenConfirmed((onError) => router.put('/admin/sso/settings', { ...settings, twoFactorPolicy }, { preserveScroll: true, onError }))
+        }}>
           <option value="off">{t('admin.twofactor.off')}</option>
           <option value="optional">{t('admin.twofactor.optional')}</option>
           <option value="admins">{t('admin.twofactor.admins')}</option>
@@ -30,7 +34,7 @@ export function AdminSecurityCard({ settings, enrolled }: Props) {
               <li key={user.id} className="flex min-h-row items-center gap-3 border-t border-border">
                 <Avatar name={user.username} id={user.id} size={28} />
                 <span className="flex-1 text-base">{user.username}</span>
-                <Button variant="text" onClick={() => router.delete(`/admin/users/${user.id}/second-factor`, { preserveScroll: true })}>
+                <Button variant="text" onClick={() => whenConfirmed((onError) => router.delete(`/admin/users/${user.id}/second-factor`, { preserveScroll: true, onError }))}>
                   {t('admin.twofactor.reset')}
                 </Button>
               </li>

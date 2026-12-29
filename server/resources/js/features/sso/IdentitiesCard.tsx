@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 import type { SecurityOverview } from '@/types/api'
+import { whenConfirmed } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -23,7 +24,7 @@ export function IdentitiesCard({ security }: { security: SecurityOverview }) {
               title={identity.provider}
               description={identity.email ?? undefined}
               actions={
-                <Button variant="text" compact disabled={linked === 1 && !security.hasPassword} onClick={() => router.delete(`/account/identities/${identity.id}`, { preserveScroll: true })}>
+                <Button variant="text" compact disabled={linked === 1 && !security.hasPassword} onClick={() => whenConfirmed((onError) => router.delete(`/account/identities/${identity.id}`, { preserveScroll: true, onError }))}>
                   {t('sso.identities.unlink')}
                 </Button>
               }

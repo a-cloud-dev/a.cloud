@@ -1,5 +1,6 @@
 #![expect(clippy::expect_used)]
 
+mod fresh_confirmation;
 mod known_places;
 mod logins;
 mod refused_forms;

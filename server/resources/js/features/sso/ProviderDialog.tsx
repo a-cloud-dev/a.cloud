@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useForm } from '@inertiajs/react'
+import { askWhenStale } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
@@ -28,7 +29,7 @@ export function ProviderDialog({ initial, id, callback, onClose }: Props) {
   const last = step === steps.length - 1
   const save = () => {
     form.transform(requestOf)
-    const options = { preserveScroll: true, onSuccess: onClose }
+    const options = { preserveScroll: true, onSuccess: onClose, onError: (refused: Record<string, string>) => askWhenStale(refused, save) }
     if (id === null) form.post('/admin/sso/providers', options)
     else form.put(`/admin/sso/providers/${id}`, options)
   }

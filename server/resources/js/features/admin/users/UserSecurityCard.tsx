@@ -1,3 +1,4 @@
+import { whenConfirmed } from '@/http/confirmation'
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { AdminSessionView, UserFactorsView } from '@/types/api'
@@ -31,7 +32,7 @@ export function FactorsCard({ id, name, factors }: { id: number; name: string; f
           confirmLabel={t('admin.user.resetFactors')}
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
-            router.delete(`/admin/users/${id}/second-factor`, keep)
+            whenConfirmed((onError) => router.delete(`/admin/users/${id}/second-factor`, { ...keep, onError }))
             setConfirming(false)
           }}
         />

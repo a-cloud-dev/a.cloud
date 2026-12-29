@@ -1,3 +1,4 @@
+use crate::identity::confirm;
 use crate::support::by;
 use crate::support::groups_of;
 use acloud_api::{
@@ -226,10 +227,14 @@ async fn invitations(cloud: &Cloud) -> laravel::Result<Vec<InvitationView>> {
 
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
+    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<NewAccount>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
+    if input.is_admin {
+        confirm::require(&session)?;
+    }
     let operator = by::operator(&account, &arrived);
     let new = NewUser {
         username: input.username,
@@ -252,10 +257,14 @@ pub async fn update(
     Authenticated(account): Authenticated<Account>,
 
     Params(id): Params<i64>,
+    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<AccountChanges>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
+    if input.is_admin && !cloud.users.find(id).await?.is_admin {
+        confirm::require(&session)?;
+    }
     let operator = by::operator(&account, &arrived);
     let update = UserUpdate {
         display_name: input.display_name,

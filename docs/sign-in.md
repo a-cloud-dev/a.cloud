@@ -29,6 +29,10 @@ Places are forgotten 90 days after the last completed sign-in from them (an app 
 
 The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PROXIES`, or every sign-in comes from the proxy and all visitors count as one known network.
 
+## Confirmation
+
+Handing out access asks for a fresh confirmation, no older than five minutes: resetting somebody's password or second factor, creating or promoting an administrator, adding, changing or removing a sign-in provider and its settings, and unlinking a provider from the own account. An administrator who signs in only over a provider and has no password, authenticator or passkey signs in again to confirm.
+
 ## Limits
 
 The server refuses issuers on private or insecure addresses, so a Keycloak on `localhost` or `http` is rejected. For a test setup on one machine set `OIDC_ALLOW_PRIVATE_NETWORKS=true` in `deploy/.env`; do not set it in production. `server/tests/keycloak/` holds a Keycloak with a ready realm that the automated tests use.

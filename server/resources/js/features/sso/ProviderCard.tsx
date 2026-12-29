@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { ProviderView } from '@/types/api'
+import { whenConfirmed } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -35,7 +36,7 @@ export function ProviderCard({ provider, onEdit }: { provider: ProviderView; onE
           description={t('admin.sso.deleteBody')}
           confirmLabel={t('admin.sso.delete')}
           onCancel={() => setRemoving(false)}
-          onConfirm={() => router.delete(`/admin/sso/providers/${provider.id}`, { preserveScroll: true, onSuccess: () => setRemoving(false) })}
+          onConfirm={() => whenConfirmed((onError) => router.delete(`/admin/sso/providers/${provider.id}`, { preserveScroll: true, onError, onSuccess: () => setRemoving(false) }))}
         />
       ) : null}
     </Card>

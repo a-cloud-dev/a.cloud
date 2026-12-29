@@ -147,6 +147,7 @@ async fn with_single_sign_on_only_members_look_the_same_as_unknown_names(app: Ap
     support::member(&app, "alice", false).await;
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": true, "twoFactorPolicy": "optional" }))
         .await
         .assert_redirect();

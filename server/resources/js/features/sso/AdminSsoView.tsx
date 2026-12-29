@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { AdminSecurityOverview, EnrolledUser, ProviderView, SsoSettings } from '@/types/api'
+import { whenConfirmed } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -49,7 +50,7 @@ export function AdminSsoView({ providers, settings, enrolled, security }: Props)
         </Card>
         <Card title={t('admin.sso.policy')} description={t('admin.sso.policyBody')}>
           <SettingRow title={t('admin.sso.only')} description={t('admin.sso.onlyHint')}>
-            <Switch checked={settings.ssoOnly} label={t('admin.sso.only')} onChange={(checked) => router.put('/admin/sso/settings', { ssoOnly: checked, twoFactorPolicy: settings.twoFactorPolicy }, { preserveScroll: true })} />
+            <Switch checked={settings.ssoOnly} label={t('admin.sso.only')} onChange={(checked) => whenConfirmed((onError) => router.put('/admin/sso/settings', { ssoOnly: checked, twoFactorPolicy: settings.twoFactorPolicy }, { preserveScroll: true, onError }))} />
           </SettingRow>
           <p className="text-sm text-muted-foreground">{t('admin.sso.internal', { state: settings.allowPrivateNetworks ? t('admin.sso.internal.on') : t('admin.sso.internal.off') })}</p>
         </Card>
