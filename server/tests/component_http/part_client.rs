@@ -139,10 +139,14 @@ impl Site {
     pub fn release(&self, version: &'static str, fixture: Fixture) -> Release {
         let mut made = release(SCANNER, version, fixture);
         made.scopes = SCOPES;
-        made.sections = format!("{}{}", section(self.port, self.encryption), self.more).leak();
+        made.sections = self.sections(self.more);
         made.assets
             .push(("migrations/0001_notes.sql", SCHEMA.to_vec()));
         made
+    }
+
+    pub fn sections(&self, more: &str) -> &'static str {
+        format!("{}{more}", section(self.port, self.encryption)).leak()
     }
 
     pub async fn second_node(&self) -> Application {

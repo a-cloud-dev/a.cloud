@@ -19,7 +19,7 @@ use crate::component_http::world::World;
 
 pub const HOST: &str = "mx.far.test";
 const PORT: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"always\"\n";
-const LOOKUPS: &str = "[lookups]\nwhy = { en = \"Finds the server of a recipient\" }\n";
+pub const LOOKUPS: &str = "[lookups]\nwhy = { en = \"Finds the server of a recipient\" }\n";
 
 fn zone(asked: &str, kind: RecordType) -> Option<Vec<RData>> {
     Some(match (asked, kind) {

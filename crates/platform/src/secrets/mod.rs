@@ -301,6 +301,10 @@ impl Secrets {
     pub async fn open(&self, by: &Invocation, name: &str, host: &str) -> CapabilityResult<Secret> {
         let key = (by.tenant.as_str(), by.plugin.as_str(), checked(name)?);
         let found = self.opened(key, host).await?;
-        Ok(found.ok_or(CapabilityError::Denied)?.secret)
+        let found = found.ok_or(CapabilityError::Denied)?;
+        if found.owner.is_some() {
+            self.require_keeping(&by.scope, &by.plugin).await?;
+        }
+        Ok(found.secret)
     }
 }

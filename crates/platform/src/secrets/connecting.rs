@@ -46,12 +46,18 @@ impl Secrets {
         (tenant, plugin, name): (&str, &str, &str),
         (reach, host, port): (&str, &str, u16),
     ) -> CapabilityResult<Option<OwnedSecret>> {
-        let may_keep = sqlx::query_scalar(MAY_KEEP).bind(scope).bind(plugin);
-        if !may_keep.fetch_one(&self.db).await? {
-            return Err(CapabilityError::Denied);
-        }
+        self.require_keeping(scope, plugin).await?;
         let place = place(reach, host, port);
         self.opened((tenant, plugin, checked(name)?), &place).await
+    }
+
+    pub(super) async fn require_keeping(&self, scope: &str, plugin: &str) -> CapabilityResult<()> {
+        let may_keep = sqlx::query_scalar(MAY_KEEP).bind(scope).bind(plugin);
+        if may_keep.fetch_one(&self.db).await? {
+            Ok(())
+        } else {
+            Err(CapabilityError::Denied)
+        }
     }
 
     pub(super) async fn opened(

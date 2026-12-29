@@ -12,9 +12,10 @@ use tracing::Dispatch;
 use tracing::subscriber::NoSubscriber;
 use tracing_subscriber::filter::LevelFilter;
 
+use crate::component_http::fixtures::Fixture;
 use crate::component_http::part_client::{Client, FIRST, PATIENCE, SCANNER, Site, WITHDRAWN};
 use crate::component_http::part_tls::FAR;
-use crate::component_http::parts_outgoing::{Far, HOST, connects, withdraw};
+use crate::component_http::parts_outgoing::{Far, HOST, LOOKUPS, connects, withdraw};
 
 const KEY: &str = "correct horse battery";
 const SENT: &str = "AGFubmEAY29ycmVjdCBob3JzZSBiYXR0ZXJ5";
@@ -162,4 +163,28 @@ async fn a_withdrawn_right_takes_the_key_from_an_open_connection() {
     let mut visitor = asked_for_the_key(&mut client, &far).await;
     client.say("sign-in box anna").await;
     assert_eq!(visitor.hear().await, SENT);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_drops_only_the_server_sends_it_no_key_over_an_open_connection() {
+    let far = Far::open().await;
+    let site = Site::reaching(connects(far.port(), "\"any\"")).await;
+    let _first = site.connect(FIRST).await;
+    let mut client = site.connect(FIRST).await;
+    let kept = keep(&mut client, HOST, far.port()).await;
+    assert_eq!(kept, "step kept");
+    let mut visitor = asked_for_the_key(&mut client, &far).await;
+    let mut without = site.release("2.0.0", Fixture::Scanner);
+    without.sections = site.sections(LOOKUPS);
+    site.shelf.publish(&[without]);
+    site.world.sync().await;
+
+    site.world.take_offer(SCANNER).await;
+    let answer = client.ask("sign-in box anna").await;
+
+    assert!(!answer.starts_with("key Ok"), "{answer}");
+    assert_eq!(visitor.rest().await, "");
+    let again = format!("connect delivery {HOST} {} verified", far.port());
+    let again = site.connect(FIRST).await.ask(&again).await;
+    assert_eq!(again, "not opened Failure::Denied");
 }

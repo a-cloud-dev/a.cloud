@@ -3188,9 +3188,11 @@ tests = [
   "server/tests/component_http/parts_signing_in.rs::an_app_signs_in_with_a_key_that_nobody_can_read_afterwards",
   "server/tests/component_http/parts_signing_in.rs::a_key_for_another_server_is_not_sent_to_one_with_the_same_address",
   "server/tests/component_http/parts_signing_in.rs::a_withdrawn_right_takes_the_key_from_an_open_connection",
+  "server/tests/component_http/parts_signing_in.rs::an_update_that_drops_only_the_server_sends_it_no_key_over_an_open_connection",
   "crates/platform/tests/suite/fetch_keys.rs::no_request_carries_a_key_once_the_app_may_no_longer_keep_keys",
   "crates/platform/tests/suite/fetch_keys.rs::a_key_an_administrator_typed_needs_no_right_the_app_never_asked_for",
   "crates/platform/tests/suite/fetch_keys.rs::an_update_that_no_longer_asks_does_not_bring_back_withdrawn_keys",
+  "crates/platform/tests/suite/fetch_keys.rs::a_key_of_a_person_is_sent_only_while_the_app_has_the_right_to_keep_keys",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"
