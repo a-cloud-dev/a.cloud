@@ -54,7 +54,7 @@ pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef};
 pub use farewells::clear_farewells;
 pub use files::{
-    Asking, DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage,
+    Asking, ChangePage, DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage,
     FolderGrant, GivenFile, GivenReading, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter,
     Reader, Reading, ReadingState, ReadingSwitch, Whose, drop_readings,
 };

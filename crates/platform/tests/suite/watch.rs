@@ -13,7 +13,7 @@ use crate::harness::{Env, NOTES, OTHER, SCOPE};
 const LATER: i64 = 120 * 1_000_000;
 const HOUR: i64 = 3600 * 1_000_000;
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     i64::try_from(since.as_micros()).unwrap()
 }
@@ -26,7 +26,7 @@ fn onto(parent_id: i64, name: &str) -> Target {
     }
 }
 
-async fn heard_at(env: &Env, at: i64) -> Vec<String> {
+pub(crate) async fn heard_at(env: &Env, at: i64) -> Vec<String> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let running = std::collections::BTreeMap::new();
     let claim = Claim {
@@ -54,7 +54,7 @@ async fn heard_at(env: &Env, at: i64) -> Vec<String> {
     heard
 }
 
-async fn heard(env: &Env) -> Vec<String> {
+pub(crate) async fn heard(env: &Env) -> Vec<String> {
     heard_at(env, now()).await
 }
 

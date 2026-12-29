@@ -13,7 +13,7 @@ use super::resolve::ArtifactRef;
 use acloud_rights::audit::record_by;
 use acloud_rights::{EventChoice, decide_event, refusals};
 
-const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
+const PLATFORM_EVENTS: [(&str, &str, &str); 8] = [
     (
         "file.changed",
         "Learn when a file you gave it changes",
@@ -28,6 +28,16 @@ const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
         "folder.withdrawn",
         "Learn when a folder is taken away from it",
         "Erfahren, wenn ihr ein Ordner entzogen wird",
+    ),
+    (
+        "reads.changed",
+        "Learn when files it may read change",
+        "Erfahren, wenn sich Dateien ändern, die sie lesen darf",
+    ),
+    (
+        "reading.ended",
+        "Learn when a person takes reading back",
+        "Erfahren, wenn jemand das Lesen zurücknimmt",
     ),
     (
         "person.removed",

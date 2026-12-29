@@ -1,4 +1,4 @@
-use crate::files::kinds::{self, Reading, ReadingState};
+use crate::files::kinds::{self, Reading, ReadingState, person_of};
 use crate::files::{Drive, FilePage, PluginEntry, node_of};
 use crate::{CallBlobs, PluginBlob};
 use acloud_rights::{
@@ -28,18 +28,6 @@ pub struct Asking<'a> {
     pub after: Option<&'a str>,
     pub limit: u32,
     pub is_newest_first: bool,
-}
-
-fn person_of(by: &Invocation, named: Option<&str>) -> CapabilityResult<i64> {
-    let named = named.map(node_of).transpose()?;
-    match (&by.principal, named) {
-        _ if by.by_agent => Err(CapabilityError::Denied),
-        (Principal::User(acting), None) => Ok(*acting),
-        (Principal::User(acting), Some(named)) if named == *acting => Ok(named),
-        (Principal::User(_), Some(_)) => Err(CapabilityError::Denied),
-        (Principal::Service(_), Some(named)) => Ok(named),
-        (Principal::Service(_), None) => Err(CapabilityError::Invalid("name the person".into())),
-    }
 }
 
 impl Drive {

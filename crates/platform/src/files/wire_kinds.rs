@@ -1,10 +1,10 @@
-use acloud_runtime::{Fault, Val};
+use acloud_runtime::{Fault, FaultKind, Val};
 
 use crate::blobs::wire::shown;
 use crate::convert::{malformed, optional, optional_text, record, string, text};
 use crate::fault;
 use crate::files::wire::{Call, entry, micros};
-use crate::{Asking, FilePage, Reader, Reading, ReadingState};
+use crate::{Asking, ChangePage, FilePage, Reader, Reading, ReadingState};
 
 fn strings(found: Vec<String>) -> Val {
     Val::List(found.into_iter().map(string).collect())
@@ -57,6 +57,19 @@ fn page(found: FilePage) -> Val {
     ])
 }
 
+fn changes(found: ChangePage) -> Val {
+    let gone = found.gone.into_iter().map(|node| node.to_string());
+    record(vec![
+        (
+            "changed",
+            Val::List(found.changed.into_iter().map(entry).collect()),
+        ),
+        ("gone", strings(gone.collect())),
+        ("cursor", string(found.cursor)),
+        ("more", Val::Bool(found.more)),
+    ])
+}
+
 impl Call<'_> {
     pub(super) async fn of_kind(self, function: &str, args: &[Val]) -> Result<Val, Fault> {
         let drive = &self.capabilities.drive;
@@ -91,6 +104,14 @@ impl Call<'_> {
                 };
                 let person = optional_text(person)?;
                 page(drive.mine(by, person, asking).await.map_err(fault)?)
+            }
+            ("changes", [person, cursor, Val::U32(limit)]) => {
+                if self.in_transaction {
+                    return Err(Fault::new(FaultKind::Invalid, "not inside a transaction"));
+                }
+                let asked = (optional_text(cursor)?, *limit);
+                let person = optional_text(person)?;
+                changes(drive.changes(by, person, asked).await.map_err(fault)?)
             }
             ("open-for", [person, id]) => shown(
                 drive

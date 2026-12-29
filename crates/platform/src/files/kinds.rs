@@ -1,10 +1,15 @@
 use serde_json::json;
 use sqlx::PgConnection;
 
-use crate::files::{FileGifts, Giving};
+use crate::files::kinds_feed::relist;
+use crate::files::kinds_walk::Feed;
+use crate::files::kinds_watch::emit;
+use crate::files::{FileGifts, Giving, node_of};
 use acloud_base::secret::unix_now;
 use acloud_people::agents::leave_app;
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, audit};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult, audit,
+};
 
 const DECLARED: &str = "SELECT kinds_declared_by($1)";
 const PERMITTED: &str = "SELECT kinds_permitted_to($1)";
@@ -20,7 +25,7 @@ const GIVE: &str = "INSERT INTO plugin_kind_grants
     VALUES ($1, $2, $3, $4, $5, $6)
     ON CONFLICT (tenant, plugin_id, person_id) DO UPDATE SET
         kinds = excluded.kinds, with_shared = excluded.with_shared,
-        given_at = excluded.given_at, refused_at = NULL";
+        given_at = excluded.given_at, refused_at = NULL, look_at = 0";
 const REFUSE: &str = "INSERT INTO plugin_kind_grants
     (tenant, plugin_id, person_id, kinds, refused_at)
     VALUES ($1, $2, $3, $4, $5)
@@ -33,7 +38,8 @@ const GIVEN_BY: &str = "SELECT plugin_id, kinds, with_shared, given_at FROM plug
     WHERE tenant = $1 AND person_id = $2 AND given_at IS NOT NULL ORDER BY plugin_id";
 const PEOPLE: &str = "SELECT count(DISTINCT person_id) FROM plugin_kind_grants
     WHERE plugin_id = $1 AND given_at IS NOT NULL";
-const DROP_OF_APP: &str = "DELETE FROM plugin_kind_grants WHERE plugin_id = $1";
+const DROP_OF_APP: &str = "DELETE FROM plugin_kind_grants WHERE plugin_id = $1
+    RETURNING tenant, person_id, given_at IS NOT NULL";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadingState {
     NotAsked,
@@ -77,6 +83,22 @@ fn sorted(mut kinds: Vec<String>) -> Vec<String> {
     kinds.sort();
     kinds.dedup();
     kinds
+}
+
+pub(super) fn person_of(by: &Invocation, named: Option<&str>) -> CapabilityResult<i64> {
+    let named = named.map(node_of).transpose()?;
+    match (&by.principal, named) {
+        _ if by.by_agent => Err(CapabilityError::Denied),
+        (Principal::User(acting), None) => Ok(*acting),
+        (Principal::User(acting), Some(named)) if named == *acting => Ok(named),
+        (Principal::User(_), Some(_)) => Err(CapabilityError::Denied),
+        (Principal::Service(_), Some(named)) => Ok(named),
+        (Principal::Service(_), None) => Err(CapabilityError::Invalid("name the person".into())),
+    }
+}
+
+fn ended_at() -> i64 {
+    unix_now().saturating_mul(1_000_000)
 }
 
 async fn kinds_of(
@@ -172,6 +194,12 @@ impl FileGifts {
             .bind(unix_now())
             .execute(&mut *tx)
             .await?;
+        let feed = Feed {
+            tenant: by.tenant,
+            plugin: by.plugin,
+            person: by.person,
+        };
+        relist(&mut tx, feed).await?;
         let what = json!({ "kinds": kinds, "with_shared": with_shared });
         let action = "component.reading.give";
         audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
@@ -215,6 +243,8 @@ impl FileGifts {
         if removed == 0 {
             return Err(CapabilityError::NotFound);
         }
+        let whose = (by.tenant, by.plugin, by.person);
+        emit(&mut tx, whose, "reading.ended", ended_at()).await?;
         let action = "component.reading.take_back";
         audit::record(&mut tx, Some(by.person), action, by.plugin, json!({})).await?;
         tx.commit().await?;
@@ -250,6 +280,14 @@ impl FileGifts {
 }
 
 pub async fn drop_readings(c: &mut PgConnection, plugin: &str) -> CapabilityResult<()> {
-    sqlx::query(DROP_OF_APP).bind(plugin).execute(c).await?;
+    let dropped: Vec<(String, i64, bool)> = sqlx::query_as(DROP_OF_APP)
+        .bind(plugin)
+        .fetch_all(&mut *c)
+        .await?;
+    for (tenant, person, was_given) in dropped {
+        if was_given {
+            emit(c, (&tenant, plugin, person), "reading.ended", ended_at()).await?;
+        }
+    }
     Ok(())
 }

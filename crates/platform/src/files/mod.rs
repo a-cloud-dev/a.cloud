@@ -2,7 +2,10 @@ mod access;
 mod changes;
 mod consent;
 mod kinds;
+mod kinds_feed;
 mod kinds_read;
+mod kinds_walk;
+mod kinds_watch;
 mod openers;
 mod preview;
 mod rewriting;
@@ -24,6 +27,7 @@ use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as Capa
 pub use access::FileAccess;
 pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
 pub use kinds::{GivenReading, Reading, ReadingState, ReadingSwitch, drop_readings};
+pub use kinds_feed::ChangePage;
 pub use kinds_read::{Asking, Reader};
 pub use openers::{DefaultFor, FileOpeners, OpenDefault, Whose};
 pub use preview::PreviewPainter;

@@ -2,13 +2,15 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES};
 
-pub const SUBSCRIBED: [(&str, &str); 6] = [
+pub const SUBSCRIBED: [(&str, &str); 8] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
     ("notes", "page.saved"),
     ("platform", "person.removed"),
     ("platform", "group.changed"),
+    ("platform", "reads.changed"),
+    ("platform", "reading.ended"),
 ];
 
 pub const EXPORTS: [&str; 1] = ["acloud:platform/search-source@1.0.0"];

@@ -66,6 +66,13 @@ interface files {
         next: option<string>,
     }
 
+    record change-page {
+        changed: list<entry>,
+        gone: list<string>,
+        cursor: string,
+        more: bool,
+    }
+
     get: func(id: string) -> result<entry, error>;
     children: func(folder: option<string>, after: option<string>, limit: u32) -> result<entry-page, error>;
     open: func(id: string) -> result<blob, error>;
@@ -78,4 +85,5 @@ interface files {
     readers: func(after: option<string>, limit: u32) -> result<reader-page, error>;
     mine: func(person: option<string>, kind: string, after: option<string>, limit: u32, newest-first: bool) -> result<entry-page, error>;
     open-for: func(person: string, id: string) -> result<blob, error>;
+    changes: func(person: option<string>, cursor: option<string>, limit: u32) -> result<change-page, error>;
 }

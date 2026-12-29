@@ -96,6 +96,8 @@ mod reading;
 #[cfg(test)]
 mod reading_all;
 #[cfg(test)]
+mod reading_feed;
+#[cfg(test)]
 mod recovery;
 #[cfg(test)]
 mod removal;

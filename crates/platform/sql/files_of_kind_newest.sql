@@ -1,6 +1,6 @@
 (
     SELECT n.id FROM nodes n
-    WHERE n.owner_id = $1 AND n.id < $2 AND NOT n.is_dir AND n.trashed_at IS NULL
+    WHERE n.owner_id = $1 AND n.id < $2 AND NOT n.is_dir AND n.trashed_at IS NULL AND n.mime > ''
         AND mime_of_kinds(n.mime, $3)
     ORDER BY n.id DESC LIMIT $5
 )
