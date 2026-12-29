@@ -32,8 +32,7 @@ const COUNT_OTHERS_OF_PERSON: &str = "SELECT count(*) FROM plugin_secrets
 const IS_OF_ANOTHER: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS DISTINCT FROM $4)";
 const IS_OF_ANOTHER_PERSON: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
-    WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS NOT NULL
-      AND person_id IS DISTINCT FROM $4)";
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id <> $4)";
 const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND coalesce(m.manifest_json -> 'secrets' ? $5, false))";
@@ -179,7 +178,8 @@ impl Secrets {
         is_removed: bool,
     ) -> CapabilityResult<()> {
         let mut c = self.db.acquire().await?;
-        let is_kept: bool = !is_removed
+        let is_given_up = is_removed && matches!(by.principal, Principal::User(_));
+        let is_kept: bool = !is_given_up
             && sqlx::query_scalar(IS_OF_ANOTHER)
                 .bind(&by.tenant)
                 .bind(&by.plugin)

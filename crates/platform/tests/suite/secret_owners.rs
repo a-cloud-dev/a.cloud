@@ -1,15 +1,15 @@
 use std::time::Duration;
 
-use acloud_core::testing::holds::audit_details;
+use acloud_core::testing::holds::{audit_actors, audit_details};
 use acloud_core::testing::plugin_secrets;
 use acloud_core::testing::plugin_store as store;
 use acloud_platform::secrets::NewSecret;
 use acloud_rights::Error as CapabilityError;
-use acloud_runtime::Identity;
+use acloud_runtime::{Error, Identity};
 use futures_util::future::join_all;
 
 use crate::connection_secrets::{AT, PLACE, VALUE, connecting, opened};
-use crate::harness::{Env, NOTES};
+use crate::harness::{Env, NOTES, OTHER};
 
 const OTHER_VALUE: &str = "another long password";
 
@@ -44,54 +44,85 @@ async fn a_key_is_replaced_only_by_its_owner() {
     assert_eq!(mine(&env, env.bob, "box", VALUE).await, "ok:");
 }
 
+async fn by_a_job(env: &Env, plugin: &str, steps: &[&[&str]]) -> Result<Vec<String>, Error> {
+    let mut call = env.invocation(plugin, env.ada, "main", steps);
+    call.caller.identity = Identity::Service(plugin.into());
+    env.call(call, Duration::from_secs(30)).await
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_key_is_removed_only_by_its_owner() {
+async fn of_all_people_only_the_owner_removes_a_key() {
     let env = connecting().await;
     assert_eq!(mine(&env, env.ada, "box", VALUE).await, "ok:");
+    let begin: &[&str] = &["begin"];
     let remove: &[&str] = &["secret-remove", "box"];
     let take: &[&str] = &["secret-set-mine", "box", OTHER_VALUE, PLACE];
     let share: &[&str] = &["secret-set", "box", OTHER_VALUE, PLACE];
-    let mut by_a_job = env.invocation(NOTES, env.ada, "main", &[remove]);
-    by_a_job.caller.identity = Identity::Service(NOTES.into());
 
-    let by_a_job = env.call(by_a_job, Duration::from_secs(30)).await.unwrap();
-    let begin: &[&str] = &["begin"];
-    let taken = [begin, remove, take, &["commit"]];
-    let taken = env.run(NOTES, env.bob, "main", &taken).await;
-    let shared = [begin, remove, share, &["commit"]];
-    let shared = env.run(NOTES, env.bob, "main", &shared).await;
-
-    for refused in [&by_a_job[0], &taken[1], &taken[2], &shared[1], &shared[2]] {
-        assert!(refused.starts_with("err:conflict:"), "{refused}");
+    for next in [take, share] {
+        let steps = [begin, remove, next, &["commit"]];
+        let lines = env.run(NOTES, env.bob, "main", &steps).await;
+        for refused in &lines[1..3] {
+            assert!(refused.starts_with("err:conflict:"), "{refused}");
+        }
     }
+
     assert_eq!(opened(&env, "box", AT).await.as_deref(), Some(VALUE));
     env.done(env.ada, remove).await;
     assert_eq!(opened(&env, "box", AT).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_database_itself_removes_a_key_only_for_its_owner() {
+async fn a_job_removes_the_key_of_a_person_and_never_replaces_it() {
     let env = connecting().await;
-    assert_eq!(mine(&env, env.ada, "box", VALUE).await, "ok:");
-    assert_eq!(ours(&env, "shared").await, "ok:");
-    let db = &env.cloud.db;
+    assert_eq!(mine(&env, env.bob, "box", VALUE).await, "ok:");
+    let begin: &[&str] = &["begin"];
+    let remove: &[&str] = &["secret-remove", "box"];
+    let share: &[&str] = &["secret-set", "box", OTHER_VALUE, PLACE];
+    let take: &[&str] = &["secret-set-mine", "box", OTHER_VALUE, PLACE];
 
-    for by in [Some(env.bob), None] {
-        let removed = plugin_secrets::drop_secret(db, (NOTES, "box"), by).await;
-        assert!(removed.is_err(), "{by:?}");
-    }
+    let set = by_a_job(&env, NOTES, &[share, take]).await.unwrap();
+    let swapped = by_a_job(&env, NOTES, &[begin, remove, share, &["rollback"]])
+        .await
+        .unwrap();
+    let of_another_app = by_a_job(&env, OTHER, &[remove]).await.unwrap();
 
+    assert!(set[0].starts_with("err:conflict:"), "{set:?}");
+    assert!(set[1].starts_with("err:denied:"), "{set:?}");
+    assert_eq!(swapped[1], "ok:");
+    assert!(swapped[2].starts_with("err:conflict:"), "{swapped:?}");
+    assert_eq!(of_another_app, ["ok:"]);
     assert_eq!(opened(&env, "box", AT).await.as_deref(), Some(VALUE));
-    for (name, by) in [
-        ("box", Some(env.ada)),
-        ("shared", Some(env.bob)),
-        ("none", None),
-    ] {
-        plugin_secrets::drop_secret(db, (NOTES, name), by)
+
+    assert_eq!(by_a_job(&env, NOTES, &[remove]).await.unwrap(), ["ok:"]);
+
+    assert_eq!(opened(&env, "box", AT).await, None);
+    let action = "component.secret_of_person.remove";
+    let actors = audit_actors(&env.cloud.db, action).await.unwrap();
+    assert_eq!(actors, [(None, NOTES.to_owned())]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_database_itself_refuses_a_person_the_key_of_another() {
+    let env = connecting().await;
+    let db = &env.cloud.db;
+    for by in [Some(env.ada), None] {
+        assert_eq!(mine(&env, env.ada, "box", VALUE).await, "ok:");
+        let refused = plugin_secrets::drop_secret(db, (NOTES, "box"), Some(env.bob)).await;
+        assert!(refused.is_err());
+        assert_eq!(opened(&env, "box", AT).await.as_deref(), Some(VALUE));
+
+        plugin_secrets::drop_secret(db, (NOTES, "box"), by)
             .await
             .unwrap();
-        assert_eq!(opened(&env, name, AT).await, None);
+
+        assert_eq!(opened(&env, "box", AT).await, None);
     }
+    assert_eq!(ours(&env, "shared").await, "ok:");
+    plugin_secrets::drop_secret(db, (NOTES, "shared"), Some(env.bob))
+        .await
+        .unwrap();
+    assert_eq!(opened(&env, "shared", AT).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -46,6 +46,15 @@ pub async fn audit_details(db: &PgPool, action: &str) -> Result<Vec<String>> {
     )
 }
 
+pub async fn audit_actors(db: &PgPool, action: &str) -> Result<Vec<(Option<i64>, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT actor_id, actor_name FROM audit_events WHERE action = $1 ORDER BY id",
+    )
+    .bind(action)
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn hold_servers(db: &PgPool) -> Result<Transaction<'static, Postgres>> {
     let mut held = db.begin().await?;
     sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")

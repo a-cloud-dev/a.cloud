@@ -10,7 +10,8 @@ CREATE FUNCTION public.plugin_tell_of_secret(of_plugin text, of_tenant text, of_
         INSERT INTO public.audit_events (at, actor_id, actor_name, action, outcome,
             object_type, object_id, object_label, ip, user_agent, details)
         VALUES (extract(epoch FROM clock_timestamp())::bigint, actor,
-            coalesce((SELECT username FROM public.users WHERE id = actor), ''),
+            CASE WHEN actor IS NULL THEN of_plugin
+                ELSE coalesce((SELECT username FROM public.users WHERE id = actor), '') END,
             'component.secret_of_person.' || what, 'ok', 'component', of_plugin, of_plugin, '', '',
             jsonb_build_object('name', of_name, 'scope', of_tenant));
     $$;
@@ -61,7 +62,7 @@ BEGIN
     IF person IS NULL THEN
         RETURN;
     END IF;
-    IF person IS DISTINCT FROM remover THEN
+    IF person <> remover THEN
         RAISE EXCEPTION 'this secret belongs to somebody else' USING ERRCODE = 'unique_violation';
     END IF;
     PERFORM public.plugin_tell_of_secret(of_plugin, of_tenant, of_name, 'remove', remover);
