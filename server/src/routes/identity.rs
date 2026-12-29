@@ -26,7 +26,9 @@ pub fn guests(route: &mut Router) {
 }
 
 pub fn open(route: &mut Router) {
-    route.get("/auth/sso/{slug}/callback", sso_logins::callback);
+    route
+        .get("/auth/sso/{slug}/callback", sso_logins::callback)
+        .middleware(PerNetwork("provider-answer"));
 }
 
 pub fn authenticated(route: &mut Router) {

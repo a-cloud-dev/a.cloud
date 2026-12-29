@@ -2,6 +2,7 @@ use acloud_base::audit;
 use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
+use crate::second_factor::helpers::stored_provider;
 use crate::support;
 
 async fn trail(cloud: &Cloud) -> String {
@@ -34,4 +35,21 @@ async fn the_token_of_a_login_of_a_client_never_reaches_the_trail(app: Applicati
     assert!(!written.contains(&token), "{written}");
     assert_eq!(written.matches("app_password.grant").count(), 2);
     assert_eq!(written.matches("A phone").count(), 2, "{written}");
+}
+
+#[laravel::test(app = support::app)]
+async fn an_answer_nobody_asked_a_provider_for_is_recorded_a_limited_number_of_times(
+    app: Application,
+) {
+    let _clock = app.freeze_time();
+    let cloud = app.resolve::<Cloud>().await;
+    stored_provider(&cloud, "https://issuer.example").await;
+    let mut last = None;
+    for _ in 0..80 {
+        last = Some(app.get("/auth/sso/there/callback?error=x").await);
+    }
+
+    last.expect("an answer").assert_status(429);
+    let written = trail(&cloud).await.matches("auth.login").count();
+    assert!((1..=60).contains(&written), "{written}");
 }

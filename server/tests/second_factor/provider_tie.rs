@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use webauthn_authenticator_rs::softpasskey::SoftPasskey;
 
-use super::helpers::{cloud, code_for, password_login};
+use super::helpers::{cloud, code_for, password_login, stored_provider};
 use super::passkeys::register;
 use crate::support;
 
@@ -15,29 +15,7 @@ const ISSUER: &str = "https://issuer.example";
 async fn signed_in_over_the_provider(app: &Application, account: &Account) -> TestResponse {
     let cloud = cloud(app).await;
     let login = password_login(app, &account.user.username).await;
-    let providers = &cloud.identity.providers;
-    let form = acloud_core::identity::ProviderForm {
-        slug: "there".to_owned(),
-        label: "There".to_owned(),
-        issuer: ISSUER.to_owned(),
-        client_id: "a.cloud".to_owned(),
-        scopes: "openid".to_owned(),
-        is_enabled: true,
-        auto_create: false,
-        link_by_verified_email: false,
-        allowed_domains: Vec::new(),
-        allowed_groups: Vec::new(),
-        claim_username: "preferred_username".to_owned(),
-        claim_display_name: "name".to_owned(),
-        claim_email: "email".to_owned(),
-        claim_quota: None,
-        claim_groups: None,
-        claim_admin: None,
-        admin_values: Vec::new(),
-        sync_groups: false,
-        provider_handles_second_factor: false,
-    };
-    let provider = providers.create(&form, None).await.expect("provider");
+    let provider = stored_provider(&cloud, ISSUER).await;
     let sign_in = NewLoginSession {
         user_id: account.user.id,
         method: "sso:there".to_owned(),
