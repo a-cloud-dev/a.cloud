@@ -13,14 +13,17 @@ import { useSettingsForm } from '@/ui/hooks/useSettingsForm'
 import { ImageIcon } from 'lucide-react'
 import { timeZones } from './timeZones'
 
+type Draft = { displayName: string; email: string; chosenZone: string | null }
+
 export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) {
   const t = useT()
   const picture = useRequest()
-  const { data, patch, save, errors, isDirty, processing } = useSettingsForm({
-    start: { displayName: me.displayName, email: me.email ?? '', timeZone: profile.timeZone },
+  const { data, patch, save, errors, isDirty, processing } = useSettingsForm<Draft>({
+    start: { displayName: me.displayName, email: me.email ?? '', chosenZone: null },
     address: '/account/profile',
     saved: t('account.identity.saved'),
-    request: (typed) => ({ ...typed, email: typed.email.trim() === '' ? null : typed.email }),
+    request: ({ displayName, email, chosenZone }) => ({ displayName, email: email.trim() === '' ? null : email, timeZone: chosenZone ?? profile.timeZone }),
+    settled: (draft) => ({ ...draft, chosenZone: null }),
   })
   const upload = (file: File) =>
     picture.run(async () => {
@@ -46,7 +49,7 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
         <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ displayName: event.target.value })} />
         <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
         {me.email && !me.emailConfirmed ? <Callout tone="warning">{t('account.identity.emailUnconfirmed')}</Callout> : null}
-        <SelectField label={t('account.identity.timeZone')} value={data.timeZone} onChange={(event) => patch({ timeZone: event.target.value })}>
+        <SelectField label={t('account.identity.timeZone')} value={data.chosenZone ?? profile.timeZone} onChange={({ target }) => patch({ chosenZone: target.value === profile.timeZone ? null : target.value })}>
           <option value="">{t('account.identity.zoneAuto')}</option>
           {timeZones().map((zone) => (
             <option key={zone} value={zone}>

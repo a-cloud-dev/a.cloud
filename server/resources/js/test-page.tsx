@@ -57,8 +57,15 @@ export async function type(label: string, value: string): Promise<void> {
 
 export const press = (name: string) => act(async () => control(name).click())
 
+const nameOf = (button: HTMLElement): string =>
+  button.getAttribute('aria-label') ??
+  (button.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+
 export async function choose(label: string, option: string): Promise<void> {
-  const button = [...document.querySelectorAll('button')].find((one) => one.getAttribute('aria-label')?.startsWith(label))
+  const button = [...document.querySelectorAll('button')].find((one) => nameOf(one).startsWith(label))
   await act(async () => {
     button?.focus()
     button?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
