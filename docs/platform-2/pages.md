@@ -152,7 +152,7 @@ What it does not protect from:
 
 Measured on 2026-12-28 with the mock server on one Mac under heavy load, Chromium, values of 1 kB, median / 95th percentile of 40: `change` with 1 value 1.9 / 9.8 ms, 20 values 4.3 / 12.1 ms, 200 values 31 / 51 ms, `get` of 200 values 18 / 35 ms, the first call of a page 12 ms.
 
-It works only over https or on `localhost`; elsewhere browsers have no WebCrypto, and the store is `unavailable`. If IndexedDB refuses a non-exportable CryptoKey, the store also returns `unavailable` and writes no data.
+It works only over https or on `localhost`; elsewhere browsers have no WebCrypto, and the store is `unavailable`. It is `unavailable` as well in a browser that does not keep a key which cannot be exported, and then nothing stays behind.
 
 ### Shared fonts
 

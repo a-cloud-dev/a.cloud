@@ -38,12 +38,12 @@ async function create(owner: Owner, { installed, bound }: Admitted, left: unknow
     part('usage').put({ bytes: 0, count: 0 }, usageKey(made))
     return { kept: part('stores').get(storeKey(owner)), left: part('about').get(leftKey(owner.person)) }
   })
-  if (seen.left.result !== left) {
+  const kept: Kept | undefined = seen.kept.result
+  if (!kept || seen.left.result !== left) {
     await atOnce(PARTS, 'readwrite', (part) => clearStore(part, owner))
-    throw new StoreRefused('ended')
+    throw kept ? new StoreRefused('ended') : new StoreRefused('unavailable', 'this browser does not keep the key')
   }
   leaveTrace(owner.person, owner.app)
-  const kept: Kept = seen.kept.result
   return kept.epoch
 }
 

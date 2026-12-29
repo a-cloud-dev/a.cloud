@@ -217,3 +217,19 @@ test('a browser that refuses the key keeps no data and leaves no cookie', async 
   expect(await heldIn(page)).toEqual(EMPTY)
   expect((await page.context().cookies()).filter(({ name }) => name.startsWith('acloud_kept_'))).toEqual([])
 })
+
+test('a browser that takes the key and does not keep it leaves nothing behind either', async ({ page }) => {
+  await page.addInitScript(() => {
+    const add = IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (this.name !== 'stores' || key === undefined) return add.call(this, value, key)
+      sessionStorage.setItem('lost-key', 'yes')
+      return add.call(this.transaction.objectStore('about'), 'lost', 'lost')
+    }
+  })
+  const lost = await put(await openVault(page), { secret: [1] })
+  expect(await page.evaluate(() => sessionStorage.getItem('lost-key'))).toBe('yes')
+  expect(await heldIn(page)).toEqual(EMPTY)
+  expect((await page.context().cookies()).filter(({ name }) => name.startsWith('acloud_kept_'))).toEqual([])
+  expect(lost).toEqual({ code: 'unavailable' })
+})
