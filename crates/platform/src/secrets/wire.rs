@@ -5,6 +5,7 @@ use crate::capability::{About, Answer, Capability, Shown, Turn, calls};
 
 calls! { pub(crate) enum SecretCall {
     "set" => Set { name: String, value: String, host: String },
+    "set-mine" => SetMine { name: String, value: String, host: String },
     reading "is-set" => IsSet { name: String },
     "remove" => Remove { name: String },
     reading "sign-jwt" => SignJwt { name: String, claims: String },
@@ -30,6 +31,12 @@ impl Capability for Secrets {
         let said = match call {
             SecretCall::Set { name, value, host } => {
                 turn.transaction.set_secret(&name, &value, &host).await?;
+                None
+            }
+            SecretCall::SetMine { name, value, host } => {
+                turn.transaction
+                    .set_secret_of_person(&name, &value, &host)
+                    .await?;
                 None
             }
             SecretCall::IsSet { name } => Some(turn.transaction.has_secret(&name).await?.show()),

@@ -209,3 +209,44 @@ fn data_of_a_package_that_is_no_longer_shipped_is_named() -> Result<()> {
     assert!(said.unwrap_or_default().contains("Old font"));
     Ok(())
 }
+
+#[test]
+fn a_file_that_is_named_and_missing_is_told_and_one_that_is_there_is_not() -> Result<()> {
+    let root = folder()?;
+    app(root.path())?;
+    write(
+        root.path(),
+        &[
+            ("app/assets/engine.wasm", "x"),
+            ("app/assets/words/one.dat", "x"),
+            (
+                "kit/data.toml",
+                "[[data]]\nname = \"Fonts\"\nlicence = \"CC0-1.0\"\nsource = \"https://example.test\"\nfiles = [\"../app/assets/fonts/*.woff2\"]\n",
+            ),
+            (
+                "app/licences/list.toml",
+                "include = [\"../../kit/data.toml\"]\n[[built]]\nfile = \"../assets/engine.wasm\"\nalso = [\"../assets/engine.js\"]\nfrom = \"../engine\"\n[[built]]\nfile = \"../assets/second.wasm\"\nfrom = \"../engine\"\n[[data]]\nname = \"Words\"\nlicence = \"CC0-1.0\"\nsource = \"https://example.test\"\nfiles = [\"../assets/words/*.dat\", \"../assets/words/two.dat\"]\n[[data]]\nname = \"In a crate\"\npackage = \"used\"\nlicence = \"CC0-1.0\"\nsource = \"https://example.test\"\nfiles = [\"fonts/One.ttf\"]\n",
+            ),
+            (".git/HEAD", ""),
+        ],
+    )?;
+    let list = List::shared()?.with(&root.path().join("app/licences/list.toml"))?;
+
+    let missing = list.missing();
+
+    let mut names: Vec<_> = missing
+        .iter()
+        .filter_map(|path| path.file_name()?.to_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["*.woff2", "engine.js", "second.wasm", "two.dat"]);
+    assert!(
+        missing
+            .iter()
+            .all(|path| !path.to_string_lossy().contains(".."))
+    );
+    assert!(!list.declares(&root.path().join("app/assets/engine.js")));
+    write(root.path(), &[("app/assets/engine.js", "x")])?;
+    assert!(list.declares(&root.path().join("app/assets/engine.js")));
+    Ok(())
+}

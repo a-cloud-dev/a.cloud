@@ -11,6 +11,8 @@ mod border;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod connection_secrets;
+#[cfg(test)]
 mod crossing;
 #[cfg(test)]
 mod delegation;
@@ -107,6 +109,7 @@ mod rules;
 mod savepoints;
 #[cfg(test)]
 mod search;
+mod secret_owners;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]

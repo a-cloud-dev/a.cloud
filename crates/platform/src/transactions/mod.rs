@@ -1,4 +1,5 @@
 mod pending;
+mod secrets;
 pub(crate) mod wire;
 use acloud_store::{Rows, Session, Value};
 
@@ -249,33 +250,6 @@ impl PlatformTransaction {
             .await?;
         call.released(id);
         self.emit(effect).await
-    }
-
-    pub async fn set_secret(
-        &mut self,
-        name: &str,
-        value: &str,
-        host: &str,
-    ) -> CapabilityResult<()> {
-        let pending = self.pending.effects.len();
-        let effect = self
-            .capabilities
-            .secrets
-            .sealed(&self.invocation, (name, value, host), pending)
-            .await?;
-        self.emit(effect).await
-    }
-
-    pub async fn remove_secret(&mut self, name: &str) -> CapabilityResult<()> {
-        self.emit(crate::secrets::removal(name)?).await
-    }
-
-    pub async fn has_secret(&mut self, name: &str) -> CapabilityResult<bool> {
-        let pending = self.pending.effects.iter().rev();
-        match pending.filter_map(|one| one.secret_state(name)).next() {
-            Some(state) => Ok(state),
-            None => self.capabilities.secrets.has(&self.invocation, name).await,
-        }
     }
 
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {

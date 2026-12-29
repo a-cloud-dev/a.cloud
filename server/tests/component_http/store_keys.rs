@@ -66,7 +66,7 @@ async fn shown(world: &World) -> Value {
 async fn sent_to(world: &World) -> Option<String> {
     let cloud = world.app.resolve::<Cloud>().await;
     let mut c = cloud.db.acquire().await.expect("a connection");
-    let hosts = secrets::hosts_of(&mut c, (DEFAULT_COMPONENT_SCOPE, PLUGIN))
+    let hosts = secrets::hosts_of(&mut c, (DEFAULT_COMPONENT_SCOPE, PLUGIN), &["token"])
         .await
         .expect("hosts");
     hosts.get("token").cloned()

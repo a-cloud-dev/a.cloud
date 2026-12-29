@@ -17,6 +17,7 @@ path = "src/main.rs"
 acloud-sandbox.workspace = true
 anyhow = "1"
 async-trait = "0.1"
+base64.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 rustix = { version = "1.1", features = ["fs"] }

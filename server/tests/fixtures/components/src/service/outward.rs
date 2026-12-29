@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use super::acloud::service::connections::{self as server, Event, LookupKind, Trust};
+use super::acloud::service::connections::{self as server, Event, LookupKind, SignInForm, Trust};
 use super::say;
 
 thread_local! {
@@ -50,6 +50,18 @@ pub(super) fn obeyed(connection: u64, word: &str, rest: &str) -> bool {
             Some(server::connect(name, host, port, encryption))
         }
         ("find", [what, name]) => Some(server::look_up(kind(what), name)),
+        ("sign-in", [name, form @ ..]) => {
+            let form = match form {
+                [user] => SignInForm::Plain((*user).to_owned()),
+                _ => SignInForm::Login,
+            };
+            owned(connection)
+                .first()
+                .map(|line| server::send_secret(*line, name, &form))
+        }
+        ("sign-in-here", [name]) => {
+            Some(server::send_secret(connection, name, &SignInForm::Login))
+        }
         ("work", _) => Some(server::attend()),
         ("trouble", [name]) => {
             server::trouble(name, None);
@@ -66,7 +78,7 @@ pub(super) fn obeyed(connection: u64, word: &str, rest: &str) -> bool {
             None
         }
         ("pass", _) => {
-            let text = format!("{rest}\n");
+            let text = format!("{rest}\r\n");
             owned(connection)
                 .iter()
                 .for_each(|line| server::send(*line, text.as_bytes()));
@@ -112,6 +124,11 @@ pub(super) fn heard(event: Event) -> Option<Event> {
             let owner = owner(findings.lookup)?;
             forget(findings.lookup);
             say(owner, &format!("found {:?}", findings.answer));
+        }
+        Event::Answered(outcome) if owner(outcome.step).is_some() => {
+            let owner = owner(outcome.step)?;
+            forget(outcome.step);
+            say(owner, &format!("key {:?}", outcome.answer));
         }
         Event::Received(chunk) if owner(chunk.connection).is_some() => {
             let text = String::from_utf8_lossy(&chunk.bytes);

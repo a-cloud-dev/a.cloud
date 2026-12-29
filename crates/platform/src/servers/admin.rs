@@ -31,6 +31,7 @@ const FORGET: &str = "DELETE FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4";
 const FORGET_UNBOUND_SECRETS: &str = "DELETE FROM plugin_secrets s
     WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.host <> ''
+      AND position('@' IN s.host) = 0
       AND NOT EXISTS (SELECT 1 FROM plugin_servers v
           WHERE (v.tenant, v.plugin_id) = (s.tenant, s.plugin_id)
             AND s.host = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END)
@@ -50,7 +51,7 @@ fn is_label(label: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
-fn is_server_name(host: &str) -> bool {
+pub(crate) fn is_server_name(host: &str) -> bool {
     let ends_in_a_name = host
         .rsplit('.')
         .next()

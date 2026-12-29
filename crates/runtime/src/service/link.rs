@@ -3,13 +3,14 @@ use std::{sync::Weak, time::Duration};
 use wash_runtime::engine::ctx::SharedCtx;
 use wasmtime::{
     StoreContextMut,
-    component::{LinkerInstance, WasmStr},
+    component::{ComponentType, Lift, LinkerInstance, WasmStr},
 };
 
 use super::{
-    Failure, LookupKind, Target, Trust,
+    Failure, LookupKind, SignInForm, Target, Trust,
     event::Event,
     room::{Room, cost},
+    sign_in::LONGEST_USER,
 };
 use crate::state::Core;
 
@@ -128,6 +129,7 @@ type Destination = (WasmStr, WasmStr, u16, Option<Trust>);
 
 const LONGEST_TARGET_NAME: usize = 40;
 const LONGEST_HOST: usize = 253;
+const LONGEST_KEY_NAME: usize = 64;
 const LONGEST_WORKER_NAME: usize = 64;
 const LONGEST_TROUBLE: usize = 500;
 
@@ -174,11 +176,39 @@ fn outward(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> was
     )
 }
 
+#[derive(ComponentType, Lift)]
+#[component(variant)]
+enum GivenForm {
+    #[component(name = "plain")]
+    Plain(WasmStr),
+    #[component(name = "login")]
+    Login,
+}
+
+fn secrets(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
+    let weak = core.clone();
+    linker.func_wrap(
+        "send-secret",
+        move |mut store: Store<'_>, (line, name, form): (u64, WasmStr, GivenForm)| {
+            let room = paid(&weak, &mut store, LONGEST_KEY_NAME + LONGEST_USER)?;
+            let name = short(&store, &name, LONGEST_KEY_NAME)?;
+            let form = match form {
+                GivenForm::Plain(user) => {
+                    short(&store, &user, LONGEST_USER)?.map(SignInForm::Plain)
+                }
+                GivenForm::Login => Some(SignInForm::Login),
+            };
+            Ok((room.send_secret(line, name, form),))
+        },
+    )
+}
+
 fn beyond_visitors(
     linker: &mut LinkerInstance<'_, SharedCtx>,
     core: &Weak<Core>,
 ) -> wasmtime::Result<()> {
     outward(linker, core)?;
+    secrets(linker, core)?;
     work(linker, core)
 }
 

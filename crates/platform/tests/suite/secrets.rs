@@ -1,3 +1,4 @@
+use acloud_core::testing::plugin_secrets;
 use acloud_core::testing::plugin_store as store;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use acloud_store::SecretVault;
@@ -56,7 +57,7 @@ async fn the_value_is_stored_sealed_and_is_given_only_for_its_host() {
     let env = Env::new().await;
     env.notes(&[&set("key")]).await;
 
-    let stored = store::secret_rows(&env.cloud.db).await.unwrap();
+    let stored = plugin_secrets::secret_rows(&env.cloud.db).await.unwrap();
 
     assert_eq!(stored, [(TestVault.seal(VALUE).unwrap(), HOST.to_owned())]);
     let notes = invocation(&env, NOTES).await;

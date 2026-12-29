@@ -10,6 +10,8 @@ mod part;
 mod room;
 mod share;
 mod shared;
+mod sign_in;
+mod signing;
 mod sniff;
 mod supervise;
 mod unproven;
@@ -43,6 +45,7 @@ pub(crate) use room::Room;
 pub use share::Pace;
 use share::Share;
 pub(crate) use shared::Shared;
+pub use sign_in::{KeptKey, SignInForm};
 pub use supervise::ServiceState;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -75,6 +78,8 @@ pub trait ServiceHost: Send + Sync + 'static {
     async fn route(&self, target: &Target) -> std::result::Result<Route, Failure>;
 
     fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String>;
+
+    async fn kept_key(&self, target: &Target, name: &str) -> std::result::Result<KeptKey, Failure>;
 
     async fn look_up(
         &self,
@@ -110,6 +115,14 @@ impl ServiceHost for NoHost {
 
     fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String> {
         Err("this part is only being tried".to_owned())
+    }
+
+    async fn kept_key(
+        &self,
+        _target: &Target,
+        _name: &str,
+    ) -> std::result::Result<KeptKey, Failure> {
+        Err(Failure::Denied)
     }
 
     async fn look_up(

@@ -96,3 +96,25 @@ async fn an_update_that_no_longer_asks_does_not_bring_back_withdrawn_keys() {
     assert!(refused.starts_with("err:denied:"), "{refused}");
     assert!(web.seen().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_of_a_person_is_sent_only_while_the_app_has_the_right_to_keep_keys() {
+    let (web, mut env) = started().await;
+    let step = ["secret-set-mine", "mine", VALUE, HOST];
+    assert_eq!(env.as_user(env.ada, &step).await, "ok:");
+    let headers = ["authorization=bearer:mine", "x-key=secret:mine"];
+    for header in headers {
+        assert_eq!(sent(&env, &web, HOST, header).await, "ok:200|hello");
+    }
+
+    updated_without_asking(&mut env).await;
+
+    let before = web.seen().len();
+    for header in headers {
+        let refused = sent(&env, &web, HOST, header).await;
+        assert!(refused.starts_with("err:denied:"), "{header} {refused}");
+    }
+    assert_eq!(web.seen().len(), before);
+    let typed = sent(&env, &web, HOST, "authorization=bearer:key").await;
+    assert_eq!(typed, "ok:200|hello");
+}

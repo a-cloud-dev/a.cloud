@@ -13,9 +13,10 @@ use tokio_rustls::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Certificates, Trust,
+    Certificates, Failure, Trust,
     limits::CHUNK,
-    room::{Order, Room, Seat},
+    room::{Asked, Order, Room, Seat},
+    signing::Signing,
     sniff::{self, Answer, Start},
 };
 
@@ -53,6 +54,7 @@ pub(super) struct Carrier<'a> {
     answer: Option<Answer>,
     held: Vec<u8>,
     rests_at: Option<Instant>,
+    signing: Signing,
 }
 
 pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, seat: Seat) {
@@ -112,6 +114,7 @@ impl<'a> Carrier<'a> {
             answer,
             held: Vec::new(),
             rests_at: None,
+            signing: Signing::new(),
         }
     }
 
@@ -166,6 +169,7 @@ impl<'a> Carrier<'a> {
     }
 
     fn hear(&mut self, bytes: Vec<u8>) -> io::Result<()> {
+        self.signing.heard(&bytes);
         let bytes = match self.opening.take() {
             Some(mut held) => {
                 held.extend_from_slice(&bytes);
@@ -193,7 +197,14 @@ impl<'a> Carrier<'a> {
     async fn follow(&mut self, order: Order) -> io::Result<bool> {
         match order {
             Order::Receive => self.wants_data = true,
-            Order::Send(bytes) => self.write(&bytes).await?,
+            Order::Send(bytes) => {
+                self.signing.said(&bytes);
+                self.write(&bytes).await?;
+            }
+            Order::Secret(asked) => {
+                let sent = self.sign_in(&asked).await?;
+                asked.answer(sent);
+            }
             Order::Secure(last) => {
                 self.wants_data = false;
                 self.pending = None;
@@ -269,15 +280,34 @@ impl<'a> Carrier<'a> {
     }
 
     async fn put(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.hand_over(bytes).await?;
+        self.room.sent(self.line, bytes.len());
+        Ok(())
+    }
+
+    async fn hand_over(&mut self, bytes: &[u8]) -> io::Result<()> {
         let writing = async {
             self.wire.write_all(bytes).await?;
             self.wire.flush().await
         };
         tokio::time::timeout(self.room.limits.write, writing)
             .await
-            .map_err(|_| io::Error::other("the other side does not take its data"))??;
-        self.room.sent(self.line, bytes.len());
-        Ok(())
+            .map_err(|_| io::Error::other("the other side does not take its data"))?
+    }
+
+    async fn sign_in(&mut self, asked: &Asked) -> io::Result<Result<(), Failure>> {
+        if let Err(failure) = self.signing.admits(asked) {
+            return Ok(Err(failure));
+        }
+        let key = match self.room.kept_key(self.line, asked.name()).await {
+            Ok(key) => key,
+            Err(failure) => {
+                self.signing.missed();
+                return Ok(Err(failure));
+            }
+        };
+        let answer = self.signing.answer(asked.form(), &key);
+        self.hand_over(&answer).await.map(Ok)
     }
 
     async fn accept_encryption(&mut self) -> io::Result<()> {
@@ -316,6 +346,7 @@ impl<'a> Carrier<'a> {
         )
         .await?;
         self.wire = Box::new(secured);
+        self.signing.encrypted(trust);
         Ok(())
     }
 

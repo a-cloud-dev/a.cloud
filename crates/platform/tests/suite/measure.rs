@@ -5,10 +5,12 @@ use std::time::{Duration, Instant};
 
 use acloud_core::iam::{Condition, Effect, Kind, Principal, Resource, RuleFields};
 use acloud_core::testing::plugin_fill as fill;
+use acloud_core::testing::plugin_secrets;
 use acloud_core::testing::plugin_store as store;
 use acloud_store::Plan;
 use tracing::{Event, Metadata, Subscriber, span};
 
+use crate::connection_secrets::{AT, PLACE, VALUE, connecting, opened};
 use crate::harness::{Env, NOTES, migration};
 use crate::lists::acting;
 
@@ -263,5 +265,42 @@ async fn a_page_of_issues_across_a_thousand_projects() {
     show("accessible 1000", &listed);
     show("issues by ids", &by_ids);
     show("issues by local memberships", &by_table);
+    report_load();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement, run on request on a quiet machine"]
+async fn a_key_among_those_of_a_thousand_people() {
+    count_statements();
+    report_load();
+    let env = connecting().await;
+    let db = &env.cloud.db;
+    for label in ["alone", "among 20000 keys"] {
+        let kept = timed(async || {
+            let lines = env
+                .as_user(env.ada, &["secret-set-mine", "ada", VALUE, PLACE])
+                .await;
+            assert!(lines.starts_with("ok"), "{lines:?}");
+        })
+        .await;
+        let found = timed(async || {
+            assert!(opened(&env, "ada", AT).await.is_some());
+        })
+        .await;
+        show(&format!("set, {label}"), &kept);
+        show(&format!("open, {label}"), &found);
+        if label == "alone" {
+            let group = acloud_core::testing::groups::create(&env.cloud, "people")
+                .await
+                .unwrap()
+                .id;
+            for person in fill::fill_people(db, 1_000, group).await.unwrap() {
+                plugin_secrets::fill_secrets(db, NOTES, (PLACE, Some(person)), 20)
+                    .await
+                    .unwrap();
+            }
+            fill::analyze(db).await.unwrap();
+        }
+    }
     report_load();
 }

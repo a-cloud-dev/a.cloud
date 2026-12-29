@@ -5,6 +5,7 @@ pub mod locks;
 pub mod notices;
 pub mod plans;
 pub mod plugin_fill;
+pub mod plugin_secrets;
 pub mod plugin_sql;
 pub mod plugin_store;
 pub mod plugin_work;

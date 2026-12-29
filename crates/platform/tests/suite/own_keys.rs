@@ -1,5 +1,6 @@
 use acloud_core::testing::holds::audit_details;
-use acloud_core::testing::plugin_store::{copy_key, kept_key, secret_rows};
+use acloud_core::testing::plugin_secrets::secret_rows;
+use acloud_core::testing::plugin_store::{copy_key, kept_key};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 

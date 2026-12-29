@@ -13,6 +13,7 @@ mod news;
 mod outward;
 mod people;
 mod places;
+mod signing_in;
 mod steady;
 mod update;
 mod work;

@@ -4,6 +4,7 @@ mod outgoing;
 mod outward;
 mod people;
 mod places;
+mod secrets;
 mod steps;
 mod work;
 
@@ -27,6 +28,7 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) use outgoing::Order;
 pub(crate) use outgoing::cost;
+pub(super) use secrets::Asked;
 
 use super::{
     Person, ServiceHost, ServiceLoad, Target,

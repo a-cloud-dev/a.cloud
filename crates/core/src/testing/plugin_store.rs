@@ -242,14 +242,6 @@ pub async fn resource_number<'e>(
     Ok(number)
 }
 
-pub async fn secret_rows<'e>(db: impl PgExecutor<'e>) -> Result<Vec<(String, String)>> {
-    Ok(
-        sqlx::query_as("SELECT sealed, host FROM plugin_secrets ORDER BY name")
-            .fetch_all(db)
-            .await?,
-    )
-}
-
 pub async fn audit_text<'e>(db: impl PgExecutor<'e>) -> Result<String> {
     Ok(sqlx::query_scalar(
         "SELECT coalesce(string_agg(row_to_json(a)::text, ' '), '') FROM audit_events a",
