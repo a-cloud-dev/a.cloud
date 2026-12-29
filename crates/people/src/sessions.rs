@@ -1,7 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::By;
-use crate::guesses::{self, Place};
+use crate::guesses;
 use crate::identity::Step;
 use crate::tokens::{EndedAccess, end_access_of};
 use crate::users::Credentials;
@@ -126,8 +126,6 @@ impl LoginSessions {
         if kept.rows_affected() == 0 {
             return Err(Error::Unauthorized);
         }
-        let places: Vec<Place> = Place::network(&new.ip).into_iter().collect();
-        guesses::remember(&self.db, new.user_id, &places).await?;
         Ok(token)
     }
 
@@ -191,19 +189,7 @@ impl LoginSessions {
         let mut tx = self.db.begin().await?;
         let ended = end_but(&mut tx, user_id, keep_id, Told::ByThePerson).await?;
         tx.commit().await?;
-        self.remember_the_place_of(user_id, keep_id).await?;
         Ok(ended)
-    }
-
-    async fn remember_the_place_of(&self, user_id: i64, id: Option<i64>) -> Result<()> {
-        let ip: Option<String> =
-            sqlx::query_scalar("SELECT ip FROM login_sessions WHERE id = $1 AND user_id = $2")
-                .bind(id)
-                .bind(user_id)
-                .fetch_optional(&self.db)
-                .await?;
-        let places: Vec<Place> = ip.as_deref().and_then(Place::network).into_iter().collect();
-        guesses::remember(&self.db, user_id, &places).await
     }
 
     pub async fn end_of(&self, by: &By<'_>, user_id: i64, id: i64) -> Result<()> {

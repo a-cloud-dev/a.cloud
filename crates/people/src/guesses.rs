@@ -14,6 +14,16 @@ const NOTES_OF_AN_HOUR: Attempts = Attempts::new(1, ONE_HOUR);
 const KNOWN_FOR: i64 = 90 * ONE_DAY;
 const SEEN_AGAIN_AFTER: i64 = ONE_HOUR;
 const PLACES_OF_A_KIND: i64 = 32;
+const REMEMBER: &str = "WITH oldest AS (
+       DELETE FROM account_places WHERE user_id = $1 AND place IN (
+         SELECT place FROM (
+           SELECT place, row_number() OVER (PARTITION BY kind ORDER BY seen_at DESC, place) AS number
+           FROM account_places WHERE user_id = $1 AND NOT place = ANY($2)) AS kept
+         WHERE number >= $6)
+     )
+     INSERT INTO account_places AS known (user_id, place, kind, seen_at)
+     SELECT $1, new.place, new.kind, $4 FROM unnest($2::bytea[], $3::text[]) AS new (place, kind)
+     ON CONFLICT (user_id, place) DO UPDATE SET seen_at = $4 WHERE known.seen_at <= $5";
 const PERSON: &str = concat!("SELECT ", person_named!("$1"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,38 +169,21 @@ impl Guesses {
 }
 
 pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> {
+    if places.is_empty() {
+        return Ok(());
+    }
+    let keys: Vec<&[u8]> = places.iter().map(|place| place.key.as_slice()).collect();
+    let kinds: Vec<&str> = places.iter().map(|place| place.kind).collect();
     let now = unix_now();
-    for place in places {
-        let written = sqlx::query(
-            "INSERT INTO account_places AS known (user_id, place, kind, seen_at)
-             VALUES ($1, $2, $3, $4)
-             ON CONFLICT (user_id, place) DO UPDATE SET seen_at = $4 WHERE known.seen_at <= $5",
-        )
+    sqlx::query(REMEMBER)
         .bind(person)
-        .bind(place.key.as_slice())
-        .bind(place.kind)
+        .bind(keys)
+        .bind(kinds)
         .bind(now)
         .bind(now - SEEN_AGAIN_AFTER)
+        .bind(PLACES_OF_A_KIND)
         .execute(db)
         .await?;
-        if written.rows_affected() > 0 {
-            keep_the_newest(db, person, place.kind).await?;
-        }
-    }
-    Ok(())
-}
-
-async fn keep_the_newest(db: &PgPool, person: i64, kind: &str) -> Result<()> {
-    sqlx::query(
-        "DELETE FROM account_places WHERE user_id = $1 AND place IN (
-           SELECT place FROM account_places WHERE user_id = $1 AND kind = $2
-           ORDER BY seen_at DESC, place OFFSET $3)",
-    )
-    .bind(person)
-    .bind(kind)
-    .bind(PLACES_OF_A_KIND)
-    .execute(db)
-    .await?;
     Ok(())
 }
 

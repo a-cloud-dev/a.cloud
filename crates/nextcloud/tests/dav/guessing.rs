@@ -148,3 +148,18 @@ async fn a_place_ends_with_disabling_and_after_ninety_days(pool: PgPool) {
         .unwrap();
     assert_eq!(count().await, 0);
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_account_keeps_its_thirty_two_newest_networks(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    for number in 1..=40u8 {
+        let address = format!("192.0.2.{number}");
+        let replica = harness.replica();
+        replica.guess_from(&address, &replica.secret.clone()).await;
+    }
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM account_places")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kept, 32);
+}

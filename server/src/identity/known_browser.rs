@@ -2,7 +2,7 @@ use acloud_base::secret::random_token;
 use acloud_core::Cloud;
 use acloud_core::identity::Place;
 use laravel::cookie::Cookie;
-use laravel::http::{Next, Request, Response, middleware};
+use laravel::http::{Request, Response};
 use laravel::prelude::*;
 
 use super::login::Arrival;
@@ -54,16 +54,10 @@ pub async fn know(
     Ok(())
 }
 
-#[middleware]
-pub async fn hand_out_the_browser_cookie(
-    session: Session,
-    request: Request,
-    next: Next,
-) -> laravel::Result<Response> {
-    let response = next.run(request).await;
+pub fn hand_out(session: &Session, response: Response) -> Response {
     let Some(secret) = session.pull::<String>(HANDED_OUT) else {
-        return Ok(response);
+        return response;
     };
     let cookie = Cookie::new(cookie_name(), secret).max_age(KEPT_FOR_DAYS.days());
-    Ok(response.with_cookie(cookie))
+    response.with_cookie(cookie)
 }

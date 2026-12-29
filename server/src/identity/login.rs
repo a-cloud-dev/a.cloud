@@ -220,7 +220,6 @@ pub async fn bind_remembered(
         None => sessions.create(new).await?,
     };
     session.put(DEVICE_KEY, token);
-    known_browser::know(session, cloud, arrival, account.user.id).await?;
     Ok(())
 }
 
