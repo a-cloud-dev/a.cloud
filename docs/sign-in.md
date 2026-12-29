@@ -14,6 +14,21 @@ Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID tok
 3. Choose how people arrive: create accounts on first sign-in, link by verified email, restrict by email domain or group. The mapping fields name the claims for user name, display name, email, quota, groups and the administrator role.
 4. The login page now shows a button per provider. "Single sign-on only" turns password sign-in off for everybody except an administrator who still has a password (the emergency administrator). App passwords made before keep working. The identity provider cannot end them: disable the person in a.cloud to end them, or reset their password.
 
+## Wrong passwords
+
+Wrong passwords are counted per account, whatever address they come from: 30 in an hour and 100 in a day, for the web form and for WebDAV and OCS together. A name nobody has is counted the same way. After that a password is refused before it is checked, unless it comes from a place the account is known from:
+
+- a browser that completed a sign-in, second factor included. It holds a cookie with a random value that says nothing about anybody. Several accounts can share it.
+- a network (an IPv4 address, or an IPv6 /64) the account completed a sign-in from, or used an app password from.
+
+Such a place has its own limit of 30 wrong passwords in an hour, so strangers cannot lock a person out. A right password on its own makes nothing known. Passkeys, single sign-on and app passwords are not affected.
+
+What stays: during such an attack, somebody on a new network with a new browser cannot sign in with the password. An administrator setting a new password lifts the pause. There is no password reset by mail.
+
+Places are forgotten after 90 days without use, and all at once when the password is changed or reset, when the person signs out everywhere else, and when the account is disabled. They are deleted with the account. The data export does not contain them, as it contains no sign-ins. No page shows known browsers and networks yet.
+
+The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PROXIES`, or every sign-in comes from the proxy and all visitors count as one known network.
+
 ## Limits
 
 The server refuses issuers on private or insecure addresses, so a Keycloak on `localhost` or `http` is rejected. For a test setup on one machine set `OIDC_ALLOW_PRIVATE_NETWORKS=true` in `deploy/.env`; do not set it in production. `server/tests/keycloak/` holds a Keycloak with a ready realm that the automated tests use.

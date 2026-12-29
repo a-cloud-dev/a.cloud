@@ -50,7 +50,7 @@ pub async fn update(
         .map_err(|error| Failure::on_field(error, "newPassword"))?;
     let arrival = Arrival::of(input.request());
     crate::identity::login::renew(&auth, &session, &cloud, &arrival, account.user.id).await?;
-    crate::identity::login::know(&cloud, &arrival, account.user.id).await?;
+    crate::identity::known_browser::know(&session, &cloud, &arrival, account.user.id).await?;
 
     let mut response = Redirect::back()
         .with("status", "password-updated")

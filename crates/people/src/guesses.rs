@@ -89,7 +89,7 @@ impl Guesses {
         Ok(())
     }
 
-    pub async fn note(&self, login: &str, address: &str, reason: &str) -> Result<()> {
+    pub async fn note(&self, login: &str, address: &str, method: &str, reason: &str) -> Result<()> {
         let Some(person) = self.person(login).await? else {
             return Ok(());
         };
@@ -103,7 +103,7 @@ impl Guesses {
             .bind(person)
             .fetch_one(&self.db)
             .await?;
-        let details = serde_json::json!({ "method": "basic", "reason": reason });
+        let details = serde_json::json!({ "method": method, "reason": reason });
         let event = Event::new(Some(person), "auth.login", Outcome::Fail)
             .about("user", &person.to_string(), &name)
             .sent_from(address, "")
@@ -116,6 +116,11 @@ impl Guesses {
             },
         )
         .await
+    }
+
+    pub async fn is_familiar(&self, login: &str, places: &[Place]) -> Result<bool> {
+        let person = self.person(login).await?;
+        Ok(self.known(person, places).await?.is_some())
     }
 
     async fn person(&self, login: &str) -> Result<Option<i64>> {

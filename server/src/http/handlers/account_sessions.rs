@@ -7,7 +7,8 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::Result;
-use crate::identity::login::DEVICE_KEY;
+use crate::identity::known_browser;
+use crate::identity::login::{Arrival, DEVICE_KEY};
 use crate::support::Account;
 use crate::support::props::lazy_page;
 
@@ -94,6 +95,7 @@ pub async fn destroy_others(
     Authenticated(account): Authenticated<Account>,
     session: Session,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Redirect> {
     let here = current(&cloud, account.user.id, &session).await;
     cloud
@@ -101,6 +103,7 @@ pub async fn destroy_others(
         .sessions
         .end_others(account.user.id, here)
         .await?;
+    known_browser::know(&session, &cloud, &Arrival::of(&request), account.user.id).await?;
 
     Ok(Redirect::back())
 }

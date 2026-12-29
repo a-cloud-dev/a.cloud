@@ -280,7 +280,9 @@ impl Tokens {
             Ok(guess) => guess,
             Err(refused) => {
                 if matches!(refused, Error::Throttled) {
-                    self.guesses.note(login, client, "password_paused").await?;
+                    self.guesses
+                        .note(login, client, "basic", "password_paused")
+                        .await?;
                 }
                 return Err(refused);
             }
@@ -290,7 +292,7 @@ impl Tokens {
             Err(error) => {
                 if matches!(error, Error::Unauthorized) {
                     self.guesses
-                        .note(login, client, "password_incorrect")
+                        .note(login, client, "basic", "password_incorrect")
                         .await?;
                 }
                 return Err(error);

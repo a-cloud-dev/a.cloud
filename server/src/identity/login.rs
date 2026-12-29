@@ -1,12 +1,12 @@
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
-use acloud_core::identity::{NewLoginSession, Place, SsoClaims, SsoSession, Step};
+use acloud_core::identity::{NewLoginSession, SsoClaims, SsoSession, Step};
 use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::identity::audit::{Actor, Object, record};
-use crate::identity::steps;
+use crate::identity::{known_browser, steps};
 use crate::support::Account;
 
 const ASKED_FOR: &str = "url.intended";
@@ -16,6 +16,7 @@ pub const ERROR_KEY: &str = "sso_error";
 pub struct Arrival {
     pub ip: String,
     pub user_agent: String,
+    pub browser: Option<String>,
 }
 
 impl Arrival {
@@ -23,6 +24,7 @@ impl Arrival {
         Self {
             ip: request.ip().to_string(),
             user_agent: request.header("user-agent").unwrap_or_default().to_owned(),
+            browser: known_browser::of(request),
         }
     }
 }
@@ -104,11 +106,6 @@ pub async fn renew(
     super::confirm::mark(session);
 
     Ok(())
-}
-
-pub async fn know(cloud: &Cloud, arrival: &Arrival, user_id: i64) -> acloud_base::Result<()> {
-    let places: Vec<Place> = Place::network(&arrival.ip).into_iter().collect();
-    cloud.identity.guesses.know(user_id, &places).await
 }
 
 #[derive(Serialize, Deserialize)]
@@ -200,6 +197,7 @@ pub async fn bind(
         })
         .await?;
     session.put(DEVICE_KEY, token);
+    known_browser::know(session, cloud, arrival, user_id).await?;
     Ok(())
 }
 
@@ -222,6 +220,7 @@ pub async fn bind_remembered(
         None => sessions.create(new).await?,
     };
     session.put(DEVICE_KEY, token);
+    known_browser::know(session, cloud, arrival, account.user.id).await?;
     Ok(())
 }
 

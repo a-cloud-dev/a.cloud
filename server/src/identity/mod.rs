@@ -2,6 +2,7 @@ pub mod audit;
 pub mod challenge;
 pub mod confirm;
 pub mod guard;
+pub mod known_browser;
 pub mod login;
 pub mod qr;
 pub mod shared;

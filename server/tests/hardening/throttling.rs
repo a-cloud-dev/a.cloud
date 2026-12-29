@@ -67,7 +67,7 @@ async fn many_addresses_cannot_guess_the_password_of_one_name(app: Application) 
         .with_ip([198, 51, 100, 1])
         .form([("login", "alice"), ("password", support::PASSWORD)])
         .await
-        .assert_invalid_messages(&[("login", "login_throttled")])
+        .assert_invalid_messages(&[("login", "password_paused")])
         .assert_guest();
 }
 
