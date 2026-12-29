@@ -9,6 +9,8 @@ use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Identity;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE, user};
+use crate::manifest::manifest;
+use crate::updating::update;
 
 pub const VALUE: &str = "correct horse battery";
 pub const PLACE: &str = "mailbox@imap.example.test:993";
@@ -255,4 +257,20 @@ async fn a_key_rests_while_the_app_may_not_keep_keys() {
 
     permitted(&env, true, KEEPING).await;
     assert_eq!(opened(&env, "box", AT).await.as_deref(), Some(VALUE));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_of_a_connection_rests_after_an_update_that_no_longer_asks_to_keep_keys() {
+    let mut env = connecting().await;
+    env.done(env.ada, &["secret-set", "box", VALUE, PLACE])
+        .await;
+    let mut without = manifest();
+    let scopes = without["capabilities"]["scopes"].as_array_mut().unwrap();
+    scopes.retain(|scope| scope != KEEPING.0);
+
+    update(&mut env, NOTES, &without).await;
+
+    assert_eq!(opened(&env, "box", AT).await.as_deref(), Some("denied"));
+    let kept = plugin_secrets::secret_rows(&env.cloud.db).await.unwrap();
+    assert_eq!(kept.len(), 1);
 }

@@ -1,9 +1,11 @@
 use acloud_apps::{Change, ComponentGrant};
 use acloud_core::iam::By;
-use acloud_core::testing::{committed, plugin_store};
+use acloud_core::testing::committed;
 
 use crate::harness::{Env, NOTES, SCOPE};
+use crate::manifest::manifest;
 use crate::signing::{claims, hours, keyed};
+use crate::updating::update;
 use crate::web::{OWN, Web};
 
 const HOST: &str = "api.example.test";
@@ -37,6 +39,13 @@ async fn permitted(env: &Env, is_allowed: bool) {
     .unwrap();
 }
 
+async fn updated_without_asking(env: &mut Env) {
+    let mut manifest = manifest();
+    let scopes = manifest["capabilities"]["scopes"].as_array_mut().unwrap();
+    scopes.retain(|scope| scope != SECRETS);
+    update(env, NOTES, &manifest).await;
+}
+
 async fn sent(env: &Env, web: &Web, host: &str, header: &str) -> String {
     let url = web.url(host, "/");
     let step = ["http", "get", &url, "", "0", header];
@@ -67,14 +76,23 @@ async fn no_request_carries_a_key_once_the_app_may_no_longer_keep_keys() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_an_administrator_typed_needs_no_right_the_app_never_asked_for() {
-    let (web, env) = started().await;
-    permitted(&env, false).await;
-    plugin_store::never_asked_for(&env.cloud.db, NOTES, SECRETS)
-        .await
-        .unwrap();
+    let (web, mut env) = started().await;
+    updated_without_asking(&mut env).await;
 
     let line = sent(&env, &web, HOST, "authorization=bearer:key").await;
 
     assert_eq!(line, "ok:200|hello");
     assert!(web.seen()[0].head.contains(VALUE));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_no_longer_asks_does_not_bring_back_withdrawn_keys() {
+    let (web, mut env) = started().await;
+    permitted(&env, false).await;
+
+    updated_without_asking(&mut env).await;
+
+    let refused = sent(&env, &web, HOST, "authorization=bearer:key").await;
+    assert!(refused.starts_with("err:denied:"), "{refused}");
+    assert!(web.seen().is_empty());
 }

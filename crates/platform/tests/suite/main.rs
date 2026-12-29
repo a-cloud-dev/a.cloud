@@ -140,6 +140,8 @@ mod switching;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]
+mod updating;
+#[cfg(test)]
 mod uploads;
 #[cfg(test)]
 mod vault;
