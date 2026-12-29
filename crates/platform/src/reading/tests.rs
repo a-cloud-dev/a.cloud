@@ -8,6 +8,7 @@ use crate::blobs::wire::BlobCall;
 use crate::config::wire::ConfigCall;
 use crate::directory::wire::DirectoryCall;
 use crate::events::EventCall;
+use crate::farewells::wire::FarewellCall;
 use crate::identity::IdentityCall;
 use crate::jobs::JobCall;
 use crate::live::wire::LiveCall;
@@ -26,6 +27,7 @@ const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("secrets", SecretCall::FUNCTIONS),
     ("peers", PeerCall::FUNCTIONS),
     ("identity", IdentityCall::FUNCTIONS),
+    ("farewells", FarewellCall::FUNCTIONS),
     ("live", LiveCall::FUNCTIONS),
     ("blobs", BlobCall::FUNCTIONS),
     ("mail-submission", MailCall::FUNCTIONS),
@@ -148,7 +150,8 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
         ],
     ),
     ("files", &["get", "children", "granted", "open"]),
-    ("identity", &["caller", "current", "lookup"]),
+    ("farewells", &["given-to", "things"]),
+    ("identity", &["caller", "current", "lookup", "standing-of"]),
     ("live", &["read"]),
     ("log", &["write"]),
     ("mail-submission", &["identities", "submissions"]),

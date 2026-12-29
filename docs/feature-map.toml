@@ -912,15 +912,26 @@ route = "/admin/permissions"
 control = "Rules list and rule editor"
 
 [[feature]]
+id = "platform.person-gone"
+area = "platform"
+title = "When a person is gone for good, apps hear who gets their things, hand them over or let them go, and the clean-up removes what nobody else has"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/farewell_limits.rs::a_thing_of_somebody_who_is_still_there_is_never_among_those_of_the_person_who_is_gone", "crates/platform/tests/suite/farewell_limits.rs::an_app_neither_takes_a_thing_from_others_nor_gives_it_to_a_mere_reader", "crates/platform/tests/suite/farewell_limits.rs::an_administrator_takes_only_what_the_list_shows", "crates/core/tests/it/gone_upgrade.rs::a_database_of_0_8_1_keeps_its_things_and_learns_who_is_gone", "crates/platform/tests/suite/farewells.rs::an_app_hears_who_got_the_things_of_a_removed_person", "crates/platform/tests/suite/farewells.rs::in_the_event_an_app_reads_gives_and_lets_go_the_things_of_that_person", "crates/platform/tests/suite/farewells.rs::the_chosen_person_may_get_things_nobody_had_given_them", "crates/platform/tests/suite/farewells.rs::only_the_app_that_is_being_told_reaches_only_the_things_of_that_person", "crates/platform/tests/suite/farewells.rs::after_the_event_an_app_may_do_nothing_more", "crates/platform/tests/suite/farewells.rs::the_core_waits_for_the_apps_and_then_clears_only_what_nobody_else_has", "crates/platform/tests/suite/farewells.rs::the_chosen_person_gets_what_is_still_shared_and_nothing_private", "crates/platform/tests/suite/farewells.rs::what_earlier_deletions_left_is_cleared_and_things_of_groups_are_not", "crates/platform/tests/suite/standing.rs::a_job_learns_whether_a_person_is_here_away_or_gone_and_nothing_is_guessed"]
+[feature.ui]
+route = "/admin/users"
+control = "Delete user"
+
+[[feature]]
 id = "iam.plugin-resource-manager"
 area = "admin"
-title = "Name a new manager for a shared plugin resource whose managers were all deleted, without getting into it"
+title = "Administrators see what nobody can manage any more and hand it over, without getting into it"
 status = "done"
-endpoints = ["PUT /admin/iam/plugin-resources/{id}/manager"]
-tests = ["crates/platform/tests/suite/unmanaged.rs::a_managed_resource_is_never_taken_over", "crates/platform/tests/suite/unmanaged.rs::a_deleted_managers_resource_gets_one_new_manager_from_an_administrator", "crates/platform/tests/suite/unmanaged.rs::a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged", "server/tests/iam.rs::only_an_administrator_names_a_manager_and_never_of_a_managed_resource"]
+endpoints = ["GET /admin/users", "PUT /admin/iam/plugin-resources/{id}/manager"]
+tests = ["server/tests/component_http/unmanaged.rs::the_clean_up_leaves_only_shared_things_of_a_gone_person_and_an_administrator_hands_them_over", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::a thing nobody can manage is handed over to a chosen person", "crates/platform/tests/suite/farewells.rs::an_administrator_sees_and_hands_over_what_nobody_can_manage", "crates/platform/tests/suite/unmanaged.rs::a_managed_resource_is_never_taken_over", "crates/platform/tests/suite/unmanaged.rs::a_deleted_managers_resource_gets_one_new_manager_from_an_administrator", "crates/platform/tests/suite/unmanaged.rs::a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged", "server/tests/iam.rs::only_an_administrator_names_a_manager_and_never_of_a_managed_resource"]
 [feature.ui]
-route = "/admin/permissions"
-control = "No control yet: administrator API"
+route = "/admin/users"
+control = "Nobody can manage this, Hand over"
 
 [[feature]]
 id = "iam.roles"

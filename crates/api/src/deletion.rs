@@ -60,3 +60,17 @@ pub struct DeletedAccountView {
     #[ts(type = "number")]
     pub bytes: i64,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct UnmanagedResourceView {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub app: String,
+    pub kind: String,
+    pub number: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    pub shared_with: Vec<String>,
+}

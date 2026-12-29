@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::notifications::{app_path, check_subjects, subjects};
 use crate::work::{Delivery, Effect, WorkQueue, check_id};
+use acloud_rights::resources::Resource;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
@@ -20,6 +21,8 @@ const UPSERT: &str =
     RETURNING id";
 const FORGET: &str = "DELETE FROM plugin_search_entries
     WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3 RETURNING id";
+const FORGET_ABOUT: &str = "DELETE FROM plugin_search_entries
+    WHERE tenant = $1 AND plugin_id = $2 AND about @> $3 RETURNING id";
 const REINDEX: &str = "SELECT acloud_plugin_host.put(m.plugin_id, $2, m.scope,
         jsonb_build_array(jsonb_build_object('kind', 'source', 'name', 'source', 'key', '',
             'payload', '{}'::jsonb)))
@@ -88,6 +91,20 @@ const fn entry_ref(id: i64) -> Ref {
 pub(crate) async fn forget_entries(tx: &mut Tx, numbers: &[i64]) -> acloud_base::Result<()> {
     let refs: Vec<Ref> = numbers.iter().copied().map(entry_ref).collect();
     acloud_search::forget(tx, &refs).await
+}
+
+pub(crate) async fn forget_about(
+    tx: &mut Tx,
+    tenant: &str,
+    about: &Resource,
+) -> CapabilityResult<()> {
+    let numbers: Vec<i64> = sqlx::query_scalar(FORGET_ABOUT)
+        .bind(tenant)
+        .bind(&about.owner)
+        .bind(json!([{"kind": about.kind, "id": about.id}]))
+        .fetch_all(tx.conn().await?)
+        .await?;
+    Ok(forget_entries(tx, &numbers).await?)
 }
 
 async fn index_one(tx: &mut Tx, due: &Due) -> CapabilityResult<()> {

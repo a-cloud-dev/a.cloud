@@ -1,6 +1,6 @@
 import { useReducer, useState } from 'react'
 import { usePage } from '@inertiajs/react'
-import type { AdminUser, DeletedAccountView, GroupView, InvitationView, TeamFolderView, UserFilterView } from '@/types/api'
+import type { AdminUser, DeletedAccountView, GroupView, InvitationView, TeamFolderView, UnmanagedResourceView, UserFilterView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -14,6 +14,7 @@ import { useListKeys } from '@/ui/hooks/useListKeys'
 import { closes } from '@/ui/closes'
 import { noUserDialog, reduceUserDialog } from './adminDialogState'
 import { DeletedAccounts } from './DeletedAccounts'
+import { UnmanagedThings } from './UnmanagedThings'
 import { UserDialogs } from './UserDialogs'
 import { ImportDialog } from './users/ImportDialog'
 import { InviteDialog } from './users/InviteDialog'
@@ -31,6 +32,7 @@ type Props = {
   offset: number
   hasMore: boolean
   deleted: DeletedAccountView[]
+  unmanaged?: UnmanagedResourceView[]
   teams: TeamFolderView[]
   groups?: GroupView[]
   invitations?: InvitationView[]
@@ -41,7 +43,7 @@ type Overlay = 'import' | 'invite' | null
 
 const NO_FILTERS: UserFilterView = { role: '', status: '', group: null, factor: '' }
 
-export function UsersView({ users, query, offset, hasMore = false, deleted = [], teams = [], groups = [], invitations = [], filters = NO_FILTERS }: Props) {
+export function UsersView({ users, query, offset, hasMore = false, deleted = [], unmanaged = [], teams = [], groups = [], invitations = [], filters = NO_FILTERS }: Props) {
   const t = useT()
   const { me } = usePage().props
   const format = useFormat()
@@ -109,6 +111,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
         </Card>
       )}
       {tab === 'people' ? <DeletedAccounts accounts={deleted} /> : null}
+      {tab === 'people' ? <UnmanagedThings things={unmanaged} users={users.filter((user) => user.id !== me?.id && !user.isDisabled)} /> : null}
       <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close', dialog })} />
       {overlay === 'import' ? <ImportDialog onClose={() => setOverlay(closes(overlay))} /> : null}
       {overlay === 'invite' ? <InviteDialog groups={groups} onClose={() => setOverlay(closes(overlay))} /> : null}

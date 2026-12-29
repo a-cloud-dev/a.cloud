@@ -1,6 +1,9 @@
 use crate::support::by;
 use crate::support::groups_of;
-use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
+use acloud_api::{
+    AdminUser, DeletedAccountView, InvitationView, UnmanagedResourceView, UserFilterView,
+};
+use acloud_catalog::name_of;
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
@@ -14,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::admin_users;
 use crate::http::handlers::user_deletions::deleted_view;
+use crate::http::middleware::inertia::language_of;
 use crate::http::{Failure, Result};
 use crate::support::drive;
 use crate::support::props::{every_group, lazy_page, open_teams};
@@ -105,7 +109,14 @@ pub struct AccountChanges {
     quota_bytes: Option<i64>,
 }
 
-pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Result<Page> {
+pub async fn index(
+    Authenticated(account): Authenticated<Account>,
+    Query(listing): Query<Listing>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Page> {
+    let operator = by::operator(&account, &request);
+    let language = language_of(&request);
     let query = listing.q.trim().to_owned();
     let offset = listing.offset;
     let filters = UserFilterView {
@@ -114,7 +125,8 @@ pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Resu
         group: filter_of(&listing).group,
         factor: listing.factor.clone(),
     };
-    let (for_deleted, for_teams, for_groups, for_invitations) = (
+    let (for_deleted, for_unmanaged, for_teams, for_groups, for_invitations) = (
+        Cloud::clone(&cloud),
         Cloud::clone(&cloud),
         Cloud::clone(&cloud),
         Cloud::clone(&cloud),
@@ -130,6 +142,10 @@ pub async fn index(Query(listing): Query<Listing>, cloud: Inject<Cloud>) -> Resu
     .with(
         "deleted",
         inertia::lazy(async move || deleted_accounts(&for_deleted).await),
+    )
+    .with(
+        "unmanaged",
+        inertia::lazy(async move || unmanaged(&for_unmanaged, &operator, language).await),
     )
     .with(
         "teams",
@@ -167,6 +183,27 @@ async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
         .collect();
 
     Ok(json!({ "users": users, "hasMore": has_more }))
+}
+
+async fn unmanaged(
+    cloud: &Cloud,
+    operator: &by::Operator,
+    language: &str,
+) -> laravel::Result<Vec<UnmanagedResourceView>> {
+    let found = cloud.app_rights.unmanaged(&operator.by(cloud)).await?;
+    let mut shown = Vec::with_capacity(found.len());
+    for one in found {
+        let mut connection = cloud.connection().await?;
+        shown.push(UnmanagedResourceView {
+            id: one.number,
+            app: name_of(&mut connection, &one.plugin, language).await?,
+            kind: one.kind,
+            number: Some(one.id).filter(|id| id.bytes().all(|byte| byte.is_ascii_digit())),
+            created_at: one.created_at,
+            shared_with: one.shared_with,
+        });
+    }
+    Ok(shown)
 }
 
 async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountView>> {

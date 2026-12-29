@@ -1,5 +1,6 @@
 pub mod agents;
 mod by;
+pub mod gone;
 pub mod groups;
 mod homes;
 pub mod identity;

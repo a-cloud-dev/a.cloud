@@ -35,7 +35,7 @@ fn member(value: &Val) -> Result<Member, Fault> {
     })
 }
 
-fn entry(share: ResourceShare) -> Val {
+pub(crate) fn entry(share: ResourceShare) -> Val {
     let grantee = match share.grantee {
         Grantee::User(id) => case("user", string(id.to_string())),
         Grantee::Group(id) => case("group", string(id.to_string())),

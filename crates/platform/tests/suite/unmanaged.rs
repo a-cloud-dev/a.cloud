@@ -4,9 +4,11 @@ use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::iam::{Principal, Resource};
 use acloud_core::testing::plugin_store as store;
+use acloud_platform::clear_farewells;
 
 use crate::harness::{Env, NOTES, user};
 use crate::rights_rules::deny;
+use crate::work::{claimed, now};
 
 struct Orphan {
     env: Env,
@@ -113,11 +115,21 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
     let env = &world.env;
     let dave = user(&env.cloud, "dave", "Dave", false).await;
     let number = world.shared("lost", &dave.to_string()).await;
+    let reader = Some(world.carol);
+    store::old_share(&env.cloud.db, NOTES, ("page", "lost"), reader, &["read"])
+        .await
+        .unwrap();
     env.cloud
         .users
         .delete(&acloud_core::iam::By::System("test"), dave)
         .await
         .unwrap();
+    let carol = Principal::User(world.carol);
+    assert!(is_refused(world.name(env.ada, number, carol).await));
+    for one in claimed(env, now()).await {
+        env.capabilities.work.done(&one).await.unwrap();
+    }
+    clear_farewells(&env.cloud.base).await.unwrap();
     let own = acloud_core::testing::groups::create(&env.cloud, "admins own")
         .await
         .unwrap();
@@ -127,7 +139,6 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
     let empty = acloud_core::testing::groups::create(&env.cloud, "empty")
         .await
         .unwrap();
-    let carol = Principal::User(world.carol);
 
     let by_stranger = world.name(env.bob, number, carol).await;
     let to_self = world.name(env.ada, number, Principal::User(env.ada)).await;

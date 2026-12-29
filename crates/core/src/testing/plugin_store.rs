@@ -210,7 +210,8 @@ pub async fn old_share<'e>(
     sqlx::query(
         "INSERT INTO plugin_resource_shares
          (tenant, plugin_id, kind, resource_id, user_id, everyone, actions, created_at)
-         VALUES ('main', $1, $2, $3, $4, $4 IS NULL, $5, 0)
+         SELECT tenant, plugin_id, kind, resource_id, $4, $4 IS NULL, $5, 0
+         FROM plugin_resources WHERE (plugin_id, kind, resource_id) = ($1, $2, $3)
          ON CONFLICT (tenant, plugin_id, kind, resource_id, user_id, group_id)
          DO UPDATE SET actions = excluded.actions",
     )
@@ -366,4 +367,21 @@ pub async fn state_of_apps<'e>(db: impl PgExecutor<'e>) -> Result<String> {
     )
     .fetch_one(db)
     .await?)
+}
+
+pub async fn entries<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<Vec<String>> {
+    let entries = sqlx::query_scalar(
+        "SELECT entry_id FROM plugin_search_entries WHERE plugin_id = $1 ORDER BY entry_id",
+    )
+    .bind(plugin)
+    .fetch_all(db)
+    .await?;
+    Ok(entries)
+}
+
+pub async fn forget_who_left<'e>(db: impl PgExecutor<'e>) -> Result<()> {
+    sqlx::query("DELETE FROM plugin_resources_left")
+        .execute(db)
+        .await?;
+    Ok(())
 }

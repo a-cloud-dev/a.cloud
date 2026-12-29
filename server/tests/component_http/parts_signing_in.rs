@@ -185,6 +185,15 @@ async fn an_update_that_drops_only_the_server_sends_it_no_key_over_an_open_conne
     assert!(!answer.starts_with("key Ok"), "{answer}");
     assert_eq!(visitor.rest().await, "");
     let again = format!("connect delivery {HOST} {} verified", far.port());
-    let again = site.connect(FIRST).await.ask(&again).await;
-    assert_eq!(again, "not opened Failure::Denied");
+    let refused = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let answer = site.connect(FIRST).await.ask(&again).await;
+            assert!(answer.starts_with("not opened "), "{answer}");
+            if !answer.contains("this part is ending") {
+                return answer;
+            }
+        }
+    });
+    let refused = refused.await.expect("the new part answers");
+    assert_eq!(refused, "not opened Failure::Denied");
 }

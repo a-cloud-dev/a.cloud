@@ -1,0 +1,29 @@
+package acloud:platform@1.0.0;
+
+interface farewells {
+    use types.{error};
+    use authorization.{share-entry};
+
+    variant receiver {
+        person(string),
+        team-folder(string),
+        nobody,
+    }
+
+    record thing {
+        kind: string,
+        id: string,
+        is-owned: bool,
+        shares: list<share-entry>,
+    }
+
+    record thing-page {
+        things: list<thing>,
+        next: option<string>,
+    }
+
+    given-to: func(event: string) -> result<receiver, error>;
+    things: func(event: string, after: option<string>, limit: u32) -> result<thing-page, error>;
+    hand-over: func(event: string, kind: string, id: string, person: string) -> result<_, error>;
+    unregister: func(event: string, kind: string, id: string) -> result<_, error>;
+}

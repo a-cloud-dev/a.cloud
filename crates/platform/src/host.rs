@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use acloud_base::rights::Proof;
+use acloud_base::{Db, Tx};
 use acloud_store::SecretVault;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgPool, Postgres};
@@ -86,6 +87,10 @@ impl Host {
 
     pub async fn connection(&self) -> CapabilityResult<PoolConnection<Postgres>> {
         Ok(self.db.acquire().await?)
+    }
+
+    pub(crate) fn begin(&self) -> Tx {
+        Db::new(self.db.clone()).begin()
     }
 
     pub const fn proof(&self) -> &Proof {

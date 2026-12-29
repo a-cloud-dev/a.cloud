@@ -36,6 +36,10 @@ mod effects;
 #[cfg(test)]
 mod everyone;
 #[cfg(test)]
+mod farewell_limits;
+#[cfg(test)]
+mod farewells;
+#[cfg(test)]
 mod fetch_keys;
 #[cfg(test)]
 mod finding;
@@ -130,6 +134,8 @@ mod sifting;
 mod signing;
 #[cfg(test)]
 mod staging;
+#[cfg(test)]
+mod standing;
 #[cfg(test)]
 mod steps;
 #[cfg(test)]

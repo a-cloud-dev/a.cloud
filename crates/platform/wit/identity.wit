@@ -23,7 +23,15 @@ interface identity {
         display-name: string,
     }
 
+    enum standing {
+        active,
+        away,
+        gone,
+        unknown,
+    }
+
     current: func() -> result<actor, error>;
     lookup: func(ids: list<string>) -> result<list<person>, error>;
+    standing-of: func(ids: list<string>) -> result<list<standing>, error>;
     caller: func() -> result<option<string>, error>;
 }

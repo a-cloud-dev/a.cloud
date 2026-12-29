@@ -3,6 +3,7 @@ use acloud_core::testing::history;
 use acloud_core::users::deletion::{Fate, Outcome};
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, SharedWith};
+use acloud_people::gone::{Standing, standing_of};
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -299,4 +300,37 @@ async fn nobody_loses_files_by_the_plain_delete_and_the_last_admin_stays(db: PgP
         Err(Error::Invalid { .. })
     ));
     assert!(w.cloud.users.deleted().await.unwrap().is_empty());
+}
+
+#[sqlx::test]
+async fn people_erased_before_the_update_are_known_from_the_audit_trail(db: PgPool) {
+    let w = world(db);
+    admin(&w).await;
+    let (gone, away) = (user(&w, "gone").await, user(&w, "away").await);
+    for id in [gone, away] {
+        w.cloud
+            .users
+            .remove(&TEST, id, Fate::Keep, 30)
+            .await
+            .unwrap();
+    }
+    sqlx::query("UPDATE users SET deleted_at = 1 WHERE id = $1")
+        .bind(gone)
+        .execute(&w.db)
+        .await
+        .unwrap();
+    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 1);
+    sqlx::query("DELETE FROM people_gone")
+        .execute(&w.db)
+        .await
+        .unwrap();
+    let migration = include_str!("../../migrations/1470_people_gone.sql");
+    let from_the_trail = &migration[migration.rfind("INSERT INTO").unwrap()..];
+
+    sqlx::query(from_the_trail).execute(&w.db).await.unwrap();
+
+    let mut connection = w.db.acquire().await.unwrap();
+    let asked = [Some(gone), Some(away), Some(987_654)];
+    let found = standing_of(&mut connection, &asked).await.unwrap();
+    assert_eq!(found, [Standing::Gone, Standing::Away, Standing::Unknown]);
 }

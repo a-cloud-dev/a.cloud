@@ -123,14 +123,14 @@ async fn add_members(
             resource,
             grantee: member.grantee,
             actions: &member.actions,
-            user,
+            user: Some(user),
         };
         share.write(connection).await?;
     }
     Ok(())
 }
 
-async fn move_owner(
+pub(super) async fn move_owner(
     connection: &mut PgConnection,
     tenant: &str,
     resource: &Resource,
@@ -171,22 +171,31 @@ async fn shared_actions(
     .await
 }
 
+pub(super) async fn delete(
+    connection: &mut PgConnection,
+    tenant: &str,
+    resource: &Resource,
+) -> Result<()> {
+    sqlx::query(
+        "DELETE FROM plugin_resources
+         WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",
+    )
+    .bind(tenant)
+    .bind(&resource.owner)
+    .bind(&resource.kind)
+    .bind(&resource.id)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 async fn remove(
     mut tx: Transaction<'_, Postgres>,
     invocation: &Call,
     resource: &Resource,
     user: i64,
 ) -> Result<()> {
-    sqlx::query(
-        "DELETE FROM plugin_resources
-         WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",
-    )
-    .bind(&invocation.tenant)
-    .bind(&resource.owner)
-    .bind(&resource.kind)
-    .bind(&resource.id)
-    .execute(&mut *tx)
-    .await?;
+    delete(&mut tx, &invocation.tenant, resource).await?;
     let details = json!({"kind": resource.kind, "id": resource.id});
     audited(tx, invocation, user, "component.unregister", details).await
 }
