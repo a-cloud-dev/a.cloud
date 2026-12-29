@@ -34,6 +34,8 @@ mod effects;
 #[cfg(test)]
 mod everyone;
 #[cfg(test)]
+mod fetch_keys;
+#[cfg(test)]
 mod finding;
 #[cfg(test)]
 mod free;
