@@ -3,6 +3,14 @@ use sqlx::PgConnection;
 
 use crate::{Call, Error, Principal, Result, Rights};
 
+const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
+    AND (EXISTS (SELECT 1 FROM plugin_resources
+            WHERE owner_id = users.id AND tenant = $2 AND plugin_id = $3)
+        OR EXISTS (SELECT 1 FROM plugin_resource_shares
+            WHERE tenant = $2 AND plugin_id = $3 AND (everyone OR user_id = users.id
+                OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
+        OR EXISTS (SELECT 1 FROM plugin_file_grants
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))";
 pub const MAX_LOOKUP: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,7 +91,21 @@ pub async fn standing_of(rights: &Rights, by: &Call, ids: &[String]) -> Result<V
     }
     let asked: Vec<Option<i64>> = ids.iter().map(|id| id.parse().ok()).collect();
     let mut connection = rights.db().acquire().await?;
-    Ok(gone::standing_of(&mut connection, &asked).await?)
+    let known: Vec<i64> = sqlx::query_scalar(KNOWN_TO_THE_APP)
+        .bind(&asked)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .fetch_all(&mut *connection)
+        .await?;
+    let found = gone::standing_of(&mut connection, &asked).await?;
+    let told = asked.iter().zip(found).map(|(id, standing)| {
+        let is_known = id.is_some_and(|id| known.contains(&id));
+        match standing {
+            Standing::Active | Standing::Away if !is_known => Standing::Unknown,
+            standing => standing,
+        }
+    });
+    Ok(told.collect())
 }
 
 pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Person>> {

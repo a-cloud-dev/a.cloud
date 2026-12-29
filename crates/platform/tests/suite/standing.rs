@@ -2,6 +2,7 @@ use acloud_core::iam::By;
 use acloud_core::users::deletion::Fate;
 
 use crate::farewells::{Leaving, RETENTION_DAYS};
+use crate::harness::user;
 use crate::work::disable;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -17,14 +18,19 @@ async fn a_job_learns_whether_a_person_is_here_away_or_gone_and_nothing_is_guess
         .unwrap();
     world.remove(Fate::Keep).await;
     let account = team.account_id.to_string();
-    let ids = [env.ada, world.carol, world.dave, env.bob, 987_654].map(|id| id.to_string());
+    let stranger = user(&env.cloud, "erin", "Erin", false).await;
+    let ids =
+        [env.ada, world.carol, world.dave, env.bob, 987_654, stranger].map(|id| id.to_string());
     let mut step = vec!["standing"];
     step.extend(ids.iter().map(String::as_str));
     step.extend([account.as_str(), "nonsense"]);
 
     let said = world.notes(&step).await;
 
-    assert_eq!(said, "ok:active,away,away,gone,unknown,unknown,unknown");
+    assert_eq!(
+        said,
+        "ok:active,away,unknown,gone,unknown,unknown,unknown,unknown"
+    );
     assert_eq!(env.as_user(env.ada, &step).await, "err:denied:");
     let many = vec!["1"; 300];
     let too_many = [&["standing"], many.as_slice()].concat();

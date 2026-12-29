@@ -11,8 +11,13 @@ use acloud_base::{Error, Result};
 use acloud_people::rules::Principal;
 use acloud_people::{Administrator, By};
 
-const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared, owner_id
+const LOCK: &str = "SELECT tenant, plugin_id, kind, resource_id, shared
     FROM plugin_resources WHERE number = $1 FOR UPDATE";
+const LACKS_A_MANAGER: &str = concat!(
+    "SELECT ",
+    include_str!("../../sql/lacks_a_manager.sql"),
+    " FROM plugin_resources r WHERE r.number = $1"
+);
 
 const IS_SELF: &str = "SELECT coalesce($2 = $1, false)
     OR EXISTS (SELECT 1 FROM group_members WHERE group_id = $3 AND user_id = $1)";
@@ -28,11 +33,11 @@ fn refused(reason: &str) -> Error {
 }
 
 async fn lock_unmanaged(connection: &mut PgConnection, number: i64) -> Result<Unmanaged> {
-    let found: Option<(String, String, String, String, bool, Option<i64>)> = sqlx::query_as(LOCK)
+    let found: Option<(String, String, String, String, bool)> = sqlx::query_as(LOCK)
         .bind(number)
         .fetch_optional(&mut *connection)
         .await?;
-    let (tenant, owner, kind, id, is_shared, owner_id) = found.ok_or(Error::NotFound)?;
+    let (tenant, owner, kind, id, is_shared) = found.ok_or(Error::NotFound)?;
     let resource = Resource { owner, kind, id };
     let held = Managed {
         tenant: &tenant,
@@ -40,8 +45,11 @@ async fn lock_unmanaged(connection: &mut PgConnection, number: i64) -> Result<Un
         digest: None,
         counts_disabled: true,
     };
-    let is_held = owner_id.is_some() || is_shared && held.has_manager(connection).await?;
-    if is_held {
+    let is_lacking: bool = sqlx::query_scalar(LACKS_A_MANAGER)
+        .bind(number)
+        .fetch_one(&mut *connection)
+        .await?;
+    if !is_lacking || is_shared && held.has_manager(connection).await? {
         return Err(refused(
             "only a resource that nobody can manage gets a new manager",
         ));

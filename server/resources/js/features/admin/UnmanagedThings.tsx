@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { AdminUser, UnmanagedResourceView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Dialog } from '@/ui/Dialog'
@@ -10,7 +10,7 @@ import { SelectField } from '@/ui/Fields'
 
 type Props = { things: UnmanagedResourceView[]; users: AdminUser[] }
 
-const nameOf = (thing: UnmanagedResourceView) => `${thing.app}: ${thing.kind} ${thing.resource}`
+const nameOf = (thing: UnmanagedResourceView) => [`${thing.app}: ${thing.kind}`, thing.number].filter(Boolean).join(' ')
 
 function HandOver({ thing, users, onClose }: { thing: UnmanagedResourceView; users: AdminUser[]; onClose: () => void }) {
   const t = useT()
@@ -43,6 +43,11 @@ function HandOver({ thing, users, onClose }: { thing: UnmanagedResourceView; use
 
 export function UnmanagedThings({ things, users }: Props) {
   const t = useT()
+  const format = useFormat()
+  const detail = (thing: UnmanagedResourceView) => {
+    const date = format.date(thing.createdAt)
+    return thing.sharedWith.length > 0 ? t('admin.users.unmanaged.with', { date, people: thing.sharedWith.join(', ') }) : t('admin.users.unmanaged.since', { date })
+  }
   const [chosen, setChosen] = useState<UnmanagedResourceView | null>(null)
   if (things.length === 0) return null
   return (
@@ -52,7 +57,7 @@ export function UnmanagedThings({ things, users }: Props) {
           <li key={thing.id} className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-2">
             <div className="min-w-60 flex-1">
               <p className="text-base">{nameOf(thing)}</p>
-              {thing.sharedWith.length > 0 ? <p className="text-sm text-muted-foreground">{t('admin.users.unmanaged.with', { people: thing.sharedWith.join(', ') })}</p> : null}
+              <p className="text-sm text-muted-foreground">{detail(thing)}</p>
             </div>
             <Button variant="outlined" onClick={() => setChosen(thing)}>
               {t('admin.users.unmanaged.open')}

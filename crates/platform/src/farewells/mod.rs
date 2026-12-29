@@ -46,7 +46,7 @@ pub async fn clear_farewells(db: &Db) -> Result<u64> {
         let found = due(&mut db.begin(), after, None).await?;
         for number in &found {
             let settled = match settle_one(db, *number, true).await {
-                Err(_) => settle_one(db, *number, false).await,
+                Err(Error::Conflict(_)) => settle_one(db, *number, false).await,
                 settled => settled,
             };
             match settled {
@@ -75,7 +75,7 @@ async fn settle_one(db: &Db, number: i64, may_give: bool) -> Result<bool> {
             forget_about(&mut tx, &tenant, &resource).await?;
             true
         }
-        Settled::Given | Settled::Open => false,
+        Settled::Given | Settled::Open | Settled::Waiting => false,
     };
     tx.commit().await?;
     Ok(is_cleared)

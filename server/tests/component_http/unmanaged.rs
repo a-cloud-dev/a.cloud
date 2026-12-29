@@ -50,11 +50,7 @@ async fn the_clean_up_leaves_only_shared_things_of_a_gone_person_and_an_administ
 
     let shown = listed(&world).await;
     assert_eq!(shown.as_array().map(Vec::len), Some(1), "{own}: {shown}");
-    let expected = json!([
-        shown[0]["resource"],
-        shown[0]["kind"],
-        shown[0]["sharedWith"]
-    ]);
+    let expected = json!([shown[0]["number"], shown[0]["kind"], shown[0]["sharedWith"]]);
     assert_eq!(expected, json!([lent, "note", [carol.display_name]]));
 
     let manager = format!("/admin/iam/plugin-resources/{}/manager", shown[0]["id"]);

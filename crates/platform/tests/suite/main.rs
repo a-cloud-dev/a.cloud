@@ -34,6 +34,7 @@ mod effects;
 #[cfg(test)]
 mod everyone;
 #[cfg(test)]
+mod farewell_limits;
 mod farewells;
 #[cfg(test)]
 mod finding;

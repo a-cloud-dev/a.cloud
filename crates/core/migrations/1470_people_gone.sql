@@ -40,7 +40,7 @@ BEGIN
         UNION
         SELECT managed.number FROM public.plugin_resources managed
         JOIN public.plugin_resource_shares s USING (tenant, plugin_id, kind, resource_id)
-        WHERE s.user_id = OLD.id AND 'share' = ANY (s.actions));
+        WHERE managed.shared AND s.user_id = OLD.id AND 'share' = ANY (s.actions));
     RETURN OLD;
 END $$;
 

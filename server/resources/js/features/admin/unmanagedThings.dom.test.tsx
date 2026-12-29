@@ -5,7 +5,7 @@ import { answerErrors, answerWith, control, draw, press, startPage } from '@/tes
 import { UnmanagedThings } from './UnmanagedThings'
 
 const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0 }
-const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', resource: '3', sharedWith: ['Carol', 'Pilots'] }
+const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', number: '3', createdAt: 1_700_000_000, sharedWith: ['Carol', 'Pilots'] }
 
 beforeEach(startPage)
 
@@ -21,7 +21,7 @@ test('a thing nobody can manage is handed over to a chosen person', async () => 
   const seen = answerWith(() => answerErrors({}))
   await draw(<UnmanagedThings things={[PLAN]} users={[ANNA]} />)
   expect(said()).toContain('Notes: note 3')
-  expect(said()).toContain('Shared with Carol, Pilots')
+  expect(said()).toMatch(/Created on .*2023, shared with Carol, Pilots/)
 
   await press('Hand over')
   await act(async () => {
@@ -33,4 +33,10 @@ test('a thing nobody can manage is handed over to a chosen person', async () => 
   await act(async () => buttons.find((one) => one.textContent === 'Hand over')?.click())
 
   expect(seen[0]).toMatchObject({ method: 'put', url: expect.stringContaining('/admin/iam/plugin-resources/41/manager'), data: { kind: 'user', id: 7 } })
+})
+
+test('a name an app gave as the id is not shown', async () => {
+  await draw(<UnmanagedThings things={[{ ...PLAN, number: null, sharedWith: [] }]} users={[ANNA]} />)
+
+  expect(said()).toMatch(/Notes: noteCreated on .*2023Hand over/)
 })

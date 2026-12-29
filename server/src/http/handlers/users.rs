@@ -198,7 +198,8 @@ async fn unmanaged(
             id: one.number,
             app: name_of(&mut connection, &one.plugin, language).await?,
             kind: one.kind,
-            resource: one.id,
+            number: Some(one.id).filter(|id| id.bytes().all(|byte| byte.is_ascii_digit())),
+            created_at: one.created_at,
             shared_with: one.shared_with,
         });
     }

@@ -586,7 +586,7 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
-export type UnmanagedResourceView = { id: number, app: string, kind: string, resource: string, sharedWith: Array<string>, };
+export type UnmanagedResourceView = { id: number, app: string, kind: string, number: string | null, createdAt: number, sharedWith: Array<string>, };
 
 export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 

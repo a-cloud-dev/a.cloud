@@ -24,6 +24,7 @@ mod ended_sign_ins;
 mod files_tree;
 mod files_tree_2;
 mod files_tree_3;
+mod gone_upgrade;
 mod group_doors;
 mod grown_blobs;
 mod hardening;

@@ -5,7 +5,7 @@ use acloud_people::By;
 const AT_MOST: i64 = 200;
 
 const LISTED: &str = concat!(
-    "SELECT r.number, r.plugin_id AS plugin, r.kind, r.resource_id AS id,
+    "SELECT r.number, r.plugin_id AS plugin, r.kind, r.resource_id AS id, r.created_at,
         ARRAY(SELECT coalesce(u.display_name, g.name) FROM plugin_resource_shares s
               LEFT JOIN users u ON u.id = s.user_id LEFT JOIN groups g ON g.id = s.group_id
               WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
@@ -13,13 +13,11 @@ const LISTED: &str = concat!(
               ORDER BY s.id LIMIT 5) AS shared_with
     FROM plugin_resources r
     JOIN unnest($1::text[], $2::text[]) AS active (plugin_id, kind) USING (plugin_id, kind)
-    WHERE r.owner_id IS NULL
-      AND NOT EXISTS (SELECT 1 FROM plugin_resources_left l WHERE l.number = r.number)
-      AND CASE WHEN r.shared THEN NOT ",
+    WHERE ",
+    include_str!("../../sql/lacks_a_manager.sql"),
+    " AND NOT (r.shared AND ",
     include_str!("../../sql/is_managed.sql"),
-    "     ELSE EXISTS (SELECT 1 FROM plugin_resource_shares s
-              WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
-                    = (r.tenant, r.plugin_id, r.kind, r.resource_id)) END
+    ")
     ORDER BY r.number LIMIT $3"
 );
 
@@ -29,6 +27,7 @@ pub struct Unmanaged {
     pub plugin: String,
     pub kind: String,
     pub id: String,
+    pub created_at: i64,
     pub shared_with: Vec<String>,
 }
 

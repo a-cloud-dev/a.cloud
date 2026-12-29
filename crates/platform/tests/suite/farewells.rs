@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, clippy::panic)]
+
 use acloud_core::iam::{By, Principal};
 use acloud_core::testing::plugin_store as store;
 use acloud_core::users::deletion::Fate;
@@ -64,7 +66,7 @@ impl Leaving {
         (found, id)
     }
 
-    async fn event(&self) -> String {
+    pub(crate) async fn event(&self) -> String {
         self.told().await.1
     }
 
@@ -79,13 +81,13 @@ impl Leaving {
         self.app(NOTES, step).await
     }
 
-    async fn all_done(&self) {
+    pub(crate) async fn all_done(&self) {
         for one in claimed(&self.env, now()).await {
             self.env.capabilities.work.done(&one).await.unwrap();
         }
     }
 
-    async fn cleared(&self) -> u64 {
+    pub(crate) async fn cleared(&self) -> u64 {
         clear_farewells(&self.env.cloud.base).await.unwrap()
     }
 
@@ -95,12 +97,12 @@ impl Leaving {
             .is_ok()
     }
 
-    async fn holds(&self, user: i64, id: &str, action: &str) -> bool {
+    pub(crate) async fn holds(&self, user: i64, id: &str, action: &str) -> bool {
         let step: &[&str] = &["check", NOTES, "page", id, action];
         self.env.run(NOTES, user, SCOPE, &[step]).await == ["ok:true"]
     }
 
-    async fn unmanaged(&self) -> Vec<String> {
+    pub(crate) async fn unmanaged(&self) -> Vec<String> {
         let by = self.env.cloud.by(self.env.ada);
         let found = self.env.cloud.app_rights.unmanaged(&by).await.unwrap();
         found.into_iter().map(|one| one.id).collect()
@@ -143,7 +145,7 @@ async fn in_the_event_an_app_reads_gives_and_lets_go_the_things_of_that_person()
         world.notes(&["things", &event, "", "10"]).await,
         format!(
             "ok:page own owned [];page lent owned [user {carol}|read];page alone shared [];\
-             page team shared [user {carol}|read];page led shared [user {ada}|share,read]"
+             page team shared [user {carol}|read]"
         )
     );
     assert_eq!(
@@ -156,11 +158,8 @@ async fn in_the_event_an_app_reads_gives_and_lets_go_the_things_of_that_person()
         world.notes(step).await
     };
     assert_eq!(give("lent", dave).await, "err:denied:");
-    assert_eq!(give("lent", carol).await, "ok:");
-    assert!(world.holds(carol, "lent", "delete").await);
-    assert_eq!(give("lent", carol).await, "err:not-found:");
-    assert_eq!(give("team", carol).await, "ok:");
-    assert!(world.holds(carol, "team", "share").await);
+    assert_eq!(give("lent", carol).await, "err:denied:");
+    assert_eq!(give("team", carol).await, "err:denied:");
     let taken = "err:conflict:somebody else manages it";
     assert_eq!(give("led", ada).await, taken);
 
@@ -172,7 +171,7 @@ async fn in_the_event_an_app_reads_gives_and_lets_go_the_things_of_that_person()
         world
             .notes(&["things", &event, "", "10"])
             .await
-            .starts_with("ok:page alone")
+            .starts_with("ok:page lent")
     );
 }
 
@@ -183,9 +182,10 @@ async fn the_chosen_person_may_get_things_nobody_had_given_them() {
     let event = world.event().await;
     let dave = world.dave.to_string();
 
-    for id in ["own", "alone"] {
-        let given = world.notes(&["hand-over", &event, "page", id, &dave]).await;
-        assert_eq!(given, "ok:");
+    for id in ["own", "lent", "alone", "team"] {
+        let step = ["hand-over", &event, "page", id, &dave];
+        assert_eq!(world.notes(&step).await, "ok:");
+        assert_eq!(world.notes(&step).await, "err:not-found:");
         assert!(world.holds(world.dave, id, "write").await);
     }
 }

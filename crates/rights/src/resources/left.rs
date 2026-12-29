@@ -9,19 +9,24 @@ use super::members::NewShare;
 use super::ownership::{delete, move_owner};
 use super::{Grantee, Resource, ResourceShare, ShareRow, check_reference};
 use crate::audit::record;
-use crate::lens::active_kinds;
+use crate::lens::Shown;
 use crate::{Call, Error, Result};
 
-const THINGS: &str = "SELECT r.number, r.kind, r.resource_id, NOT r.shared AS is_owned
+const THINGS: &str = concat!(
+    "SELECT r.number, r.kind, r.resource_id, NOT r.shared AS is_owned
     FROM plugin_resources_left l JOIN plugin_resources r USING (number)
     WHERE l.person = $1 AND r.tenant = $2 AND r.plugin_id = $3 AND r.number > $4
-    ORDER BY r.number LIMIT $5";
+      AND r.owner_id IS NULL AND NOT (r.shared AND ",
+    include_str!("../../sql/is_managed.sql"),
+    ") ORDER BY r.number LIMIT $5"
+);
 const SHARES: &str = "SELECT r.number, s.id, s.user_id, s.group_id, s.everyone, s.actions
     FROM plugin_resources r
     JOIN plugin_resource_shares s USING (tenant, plugin_id, kind, resource_id)
     WHERE r.number = ANY($1) ORDER BY s.id";
 const LOCK: &str = "SELECT r.number, r.shared FROM plugin_resources r
     WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4
+      AND r.owner_id IS NULL
       AND EXISTS (SELECT 1 FROM plugin_resources_left l
                   WHERE l.number = r.number AND l.person = $5)
     FOR UPDATE OF r";
@@ -40,9 +45,11 @@ const IS_MANAGED: &str = concat!(
     include_str!("../../sql/is_managed.sql"),
     " FROM plugin_resources r WHERE r.number = $1"
 );
-const HAS_IT: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares s
+const IS_SHARED_OUT: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares s
+    JOIN plugin_resources r USING (tenant, plugin_id, kind, resource_id) WHERE r.number = $1)";
+const MAY_SHARE_IT: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares s
     JOIN plugin_resources r USING (tenant, plugin_id, kind, resource_id)
-    WHERE r.number = $1 AND (s.everyone OR s.user_id = $2
+    WHERE r.number = $1 AND 'share' = ANY (s.actions) AND (s.user_id = $2
         OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $2)))";
 const IS_HERE: &str =
     "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled AND NOT is_team)";
@@ -67,6 +74,7 @@ pub enum Settled {
     Cleared { tenant: String, resource: Resource },
     Given,
     Open,
+    Waiting,
 }
 
 #[derive(sqlx::FromRow)]
@@ -125,16 +133,21 @@ async fn is_here(conn: &mut PgConnection, person: i64) -> Result<bool> {
 }
 
 impl Place<'_> {
+    async fn actions(&self, conn: &mut PgConnection) -> Result<Option<Vec<String>>> {
+        let shown = Shown {
+            tenant: self.tenant,
+            plugin: &self.resource.owner,
+            kind: &self.resource.kind,
+            digest: None,
+        };
+        Ok(shown.declared(conn).await?.map(|kind| kind.actions))
+    }
+
     async fn give(&self, conn: &mut PgConnection, to: i64) -> Result<()> {
         if !self.is_shared {
             return move_owner(conn, self.tenant, self.resource, to).await;
         }
-        let actions = active_kinds(&mut *conn)
-            .await?
-            .into_iter()
-            .find(|one| one.plugin == self.resource.owner && one.kind == self.resource.kind)
-            .map(|one| one.actions)
-            .ok_or(Error::Unavailable)?;
+        let actions = self.actions(&mut *conn).await?.ok_or(Error::Unavailable)?;
         let share = NewShare {
             tenant: self.tenant,
             resource: self.resource,
@@ -248,12 +261,12 @@ impl Left<'_> {
     ) -> Result<()> {
         let place = self.place(conn, resource).await?;
         let is_chosen = receiver(conn, self.person).await? == Receiver::Person(to);
-        let has_it: bool = sqlx::query_scalar(HAS_IT)
+        let may_share_it: bool = sqlx::query_scalar(MAY_SHARE_IT)
             .bind(place.number)
             .bind(to)
             .fetch_one(&mut *conn)
             .await?;
-        if !(is_chosen || has_it) || !is_here(conn, to).await? {
+        if !(is_chosen || may_share_it) || !is_here(conn, to).await? {
             return Err(Error::Denied);
         }
         place.give(conn, to).await?;
@@ -263,6 +276,13 @@ impl Left<'_> {
 
     pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
         let place = self.place(conn, resource).await?;
+        let is_shared_out: bool = sqlx::query_scalar(IS_SHARED_OUT)
+            .bind(place.number)
+            .fetch_one(&mut *conn)
+            .await?;
+        if is_shared_out {
+            return Err(Error::Conflict("others still have it".into()));
+        }
         delete(conn, place.tenant, resource).await?;
         place.note(conn, "component.unregister", None).await
     }
@@ -298,6 +318,9 @@ pub async fn settle(conn: &mut PgConnection, number: i64, may_give: bool) -> Res
     }
     let outcome = match found.receivers.first() {
         Some(to) if may_give && !is_settled && is_here(conn, *to).await? => {
+            if found.shared && place.actions(conn).await?.is_none() {
+                return Ok(Settled::Waiting);
+            }
             place.give(conn, *to).await?;
             place.note(conn, "component.transfer", Some(*to)).await?;
             Settled::Given
