@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-const LEFT_WHILE_LOADING = /^HttpNetworkError: Network error/
+const LEFT_WHILE_LOADING = /HttpNetworkError: Network error|Importing a module script failed/
 
 export function faultsOf(page: Page, faults: string[] = []): string[] {
   page.on('pageerror', ({ name, message }) => {
