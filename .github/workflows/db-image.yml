@@ -1,13 +1,6 @@
 name: db-image
 
 on:
-  pull_request:
-    paths:
-      - deploy/Dockerfile.db
-      - deploy/Dockerfile.db.dockerignore
-      - deploy/db-tune.sh
-      - THIRD-PARTY-LICENCES.txt
-      - .github/workflows/db-image.yml
   workflow_dispatch:
     inputs:
       tag:
@@ -72,8 +65,7 @@ jobs:
           test "$ready" -eq 1
           test "$(docker exec db psql -h 127.0.0.1 -U postgres -Atc 'show shared_buffers')" = "256MB"
           docker exec db psql -h 127.0.0.1 -U postgres -Atc "create extension vector; select '[1,2]'::vector"
-      - if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -93,6 +85,6 @@ jobs:
           context: .
           file: deploy/Dockerfile.db
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

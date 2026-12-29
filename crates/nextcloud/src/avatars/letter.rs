@@ -231,7 +231,7 @@ const PALETTE: [[u8; 3]; 8] = [
 ];
 const GLYPH_WIDTH: u32 = 5;
 const GLYPH_HEIGHT: u32 = 7;
-const MIN_SIZE: u32 = 16;
+const SIZES: [u32; 6] = [32, 64, 96, 128, 256, MAX_SIZE];
 pub const MAX_SIZE: u32 = 512;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -254,7 +254,10 @@ impl Look {
         Self {
             initial,
             palette: seed % PALETTE.len(),
-            size: size.clamp(MIN_SIZE, MAX_SIZE),
+            size: SIZES
+                .into_iter()
+                .find(|one| *one >= size)
+                .unwrap_or(MAX_SIZE),
         }
     }
 }
@@ -296,7 +299,9 @@ fn draw(canvas: &mut RgbImage, rows: &[&str; 7], size: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Look, MAX_SIZE, png};
+    use std::collections::HashSet;
+
+    use super::{Look, MAX_SIZE, SIZES, png};
 
     #[test]
     fn renders_a_png_of_the_requested_size() {
@@ -313,5 +318,12 @@ mod tests {
         let decoded = image::load_from_memory(&png(Look::of("alice", 2048))).expect("decode");
 
         assert_eq!(decoded.width(), MAX_SIZE);
+    }
+
+    #[test]
+    fn a_name_has_only_a_few_looks_however_many_sizes_are_asked_for() {
+        let looks: HashSet<Look> = (0..2_000).map(|size| Look::of("alice", size)).collect();
+
+        assert_eq!(looks.len(), SIZES.len());
     }
 }

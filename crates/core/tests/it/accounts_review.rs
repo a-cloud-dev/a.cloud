@@ -377,22 +377,6 @@ async fn chunk_bytes_count_across_all_uploads_of_a_user_and_open_uploads_are_cap
     up.begin(upload(8, "other-user")).await.unwrap();
 }
 
-#[sqlx::test]
-async fn open_login_flows_are_capped(db: PgPool) {
-    let w = world(db);
-    sqlx::query(
-        "INSERT INTO login_flows (poll_hash, login_hash, client_name, expires_at) \
-         SELECT sha256(('p' || g)::bytea), sha256(('l' || g)::bytea), 'c', 9999999999 FROM generate_series(1, 1000) g",
-    )
-    .execute(&w.db)
-    .await
-    .unwrap();
-    assert!(matches!(
-        w.cloud.tokens.start_flow("one more", "192.0.2.1").await,
-        Err(Error::Throttled)
-    ));
-}
-
 fn upload(person: i64, name: &str) -> Upload<'_> {
     Upload { person, name }
 }

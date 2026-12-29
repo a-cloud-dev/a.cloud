@@ -250,3 +250,31 @@ async fn of_two_administrators_removing_each_other_at_once_one_stays(db: PgPool)
     assert!(matches!(refused, Some(Error::Forbidden)), "{refused:?}");
     assert!(is_administrator(&w, ada).await != is_administrator(&w, ben).await);
 }
+
+#[sqlx::test]
+async fn too_many_open_sign_ins_of_clients_push_out_the_oldest_never_the_new_one(db: PgPool) {
+    let w = world(db);
+    sqlx::query(
+        "INSERT INTO login_flows (poll_hash, login_hash, client_name, expires_at) \
+         SELECT sha256(('p' || g)::bytea), sha256(('l' || g)::bytea), 'c', 9999990000 + g FROM generate_series(1, 1000) g",
+    )
+    .execute(&w.db)
+    .await
+    .unwrap();
+
+    let flow = w
+        .cloud
+        .tokens
+        .start_flow("one more", "192.0.2.1")
+        .await
+        .unwrap();
+
+    let client = w.cloud.tokens.flow_client(&flow.login_token).await.unwrap();
+    let (open, oldest): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE login_hash = sha256('l1')) FROM login_flows",
+    )
+    .fetch_one(&w.db)
+    .await
+    .unwrap();
+    assert_eq!((client.as_str(), open, oldest), ("one more", 1000, 0));
+}

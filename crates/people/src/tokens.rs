@@ -199,14 +199,15 @@ impl Tokens {
             .bind(now)
             .execute(&self.db)
             .await?;
-        let open: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM login_flows WHERE expires_at >= $1")
-                .bind(now)
-                .fetch_one(&self.db)
-                .await?;
-        if open >= MAX_OPEN_FLOWS {
-            return Err(Error::Throttled);
-        }
+        sqlx::query(
+            "DELETE FROM login_flows WHERE poll_hash IN (
+                 SELECT poll_hash FROM login_flows
+                 ORDER BY (user_id IS NULL), expires_at DESC, poll_hash
+                 OFFSET $1)",
+        )
+        .bind(MAX_OPEN_FLOWS - 1)
+        .execute(&self.db)
+        .await?;
         sqlx::query(
             "INSERT INTO login_flows (poll_hash, login_hash, client_name, expires_at)
              VALUES ($1, $2, $3, $4)",
