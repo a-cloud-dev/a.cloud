@@ -73,5 +73,5 @@ function Form({ settings }: { settings: InstanceSettingsView }) {
 }
 
 export function SettingsView({ settings }: { settings: InstanceSettingsView }) {
-  return <Form key={JSON.stringify(settings)} settings={settings} />
+  return <Form key={JSON.stringify(draftOf(settings))} settings={settings} />
 }

@@ -21,7 +21,7 @@ export function ProfileView({ profile = NO_PROFILE }: { profile?: Profile }) {
   const startPage = me.startPage === 'files' ? 'files' : 'home'
   return (
     <AccountPage title={t('account.profile.title')} tab={t('app.account')} lead={t('account.profile.lead')}>
-      <IdentityCard key={profile.timeZone === '' ? 'none' : 'kept'} me={me} profile={profile} />
+      <IdentityCard me={me} profile={profile} />
       <Card title={t('account.profile.access')} description={t('account.profile.accessBody')}>
         <Properties label={t('account.profile.access')}>
           <Property label={t('account.profile.username')}>{me.username}</Property>

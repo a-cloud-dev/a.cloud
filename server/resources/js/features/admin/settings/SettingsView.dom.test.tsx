@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { beforeEach, expect, test } from 'vitest'
 import type { InstanceSettingsView } from '@/types/api'
 import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
@@ -44,4 +44,23 @@ test('a refused name is marked until something is typed again', async () => {
   await type('Name of this server', 'Acme')
 
   expect(errorAt('Name of this server')).not.toBe('true')
+})
+
+function LogoArrives() {
+  const [logoVersion, setLogoVersion] = useState<number | null>(null)
+  return (
+    <>
+      <button type="button" onClick={() => setLogoVersion(2)}>
+        Logo arrives
+      </button>
+      <SettingsView settings={{ ...SETTINGS, logoVersion }} />
+    </>
+  )
+}
+
+test('a new logo leaves what was typed and not saved yet', async () => {
+  await draw(<LogoArrives />)
+  await type('Name of this server', 'Acme')
+  await press('Logo arrives')
+  expect(field('Name of this server').value).toBe('Acme')
 })

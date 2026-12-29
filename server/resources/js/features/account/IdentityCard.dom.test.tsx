@@ -1,7 +1,7 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Me, ProfileView } from '@/types/api'
-import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
+import { answerErrors, answerWith, choose, control, draw, field, press, startPage, type } from '@/test-page'
 import { later } from '@/ui/timers'
 import { IdentityCard } from './IdentityCard'
 
@@ -72,4 +72,54 @@ test('a picture is sent, a refused one is told until another is taken', async ()
   expect(page.textContent).not.toContain('This picture cannot be used.')
   expect(sent).toEqual(['/account/avatar', '/account/avatar'])
   expect(seen[0]?.headers).toMatchObject({ 'X-Inertia-Partial-Data': 'me,profile' })
+})
+
+function ZoneArrives() {
+  const [timeZone, setTimeZone] = useState('')
+  return (
+    <>
+      <button type="button" onClick={() => setTimeZone('Europe/Berlin')}>
+        Zone arrives
+      </button>
+      <IdentityCard me={ME} profile={{ ...PROFILE, timeZone }} />
+    </>
+  )
+}
+
+test('the time zone the browser told arrives and what was typed meanwhile stays', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<ZoneArrives />)
+  await type('Full name', 'Pia Newname')
+  await press('Zone arrives')
+
+  expect(field('Full name').value).toBe('Pia Newname')
+  await press('Save')
+  await settle()
+  expect(seen[0]).toMatchObject({ data: { displayName: 'Pia Newname', timeZone: 'Europe/Berlin' } })
+})
+
+test('a time zone that arrives is nothing to save', async () => {
+  await draw(<ZoneArrives />)
+  await press('Zone arrives')
+  expect(control('Save').hasAttribute('disabled')).toBe(true)
+})
+
+test('a time zone chosen by hand stays when the one of the browser arrives', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<ZoneArrives />)
+  await choose('Time zone', 'Asia/Tokyo')
+  await press('Zone arrives')
+  await press('Save')
+  await settle()
+  expect(seen[0]).toMatchObject({ data: { timeZone: 'Asia/Tokyo' } })
+})
+
+test('after saving a chosen time zone there is nothing left to save', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<ZoneArrives />)
+  await choose('Time zone', 'Asia/Tokyo')
+  await press('Save')
+  await settle()
+  expect(seen).toHaveLength(1)
+  expect(control('Save').hasAttribute('disabled')).toBe(true)
 })
