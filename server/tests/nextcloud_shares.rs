@@ -1,6 +1,7 @@
 use acloud_core::Cloud;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use tower::ServiceExt;
 
 use crate::support;
 
@@ -225,4 +226,33 @@ async fn another_website_cannot_write_with_what_a_browser_remembers(app: Applica
             .await
             .assert_ok();
     }
+}
+
+#[laravel::test(app = support::app)]
+async fn a_foreign_origin_cannot_write_without_saying_which_site_it_is(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    app.boot().await.expect("boot");
+    let cloud = app.resolve::<acloud_core::Cloud>().await;
+    let router = app::http::server::router(&app, &cloud);
+    let share = |origin: Option<&str>| {
+        let mut request = axum::http::Request::post(format!("{SHARES}?format=json"))
+            .header("authorization", &alice.authorization)
+            .header("ocs-apirequest", "true")
+            .header("content-type", "application/x-www-form-urlencoded");
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        let body = axum::body::Body::from("path=%2FDocs&shareType=3");
+        let request = request.body(body).expect("request");
+        let answered = router.clone().oneshot(request);
+        async { answered.await.expect("response").status().as_u16() }
+    };
+
+    for origin in ["https://evil.example", "null", "http://localhost:8081"] {
+        assert_eq!(share(Some(origin)).await, 403, "{origin}");
+    }
+    assert_eq!(alice.all().await, json!([]));
+
+    assert_eq!(share(Some("http://localhost")).await, 200);
+    assert_eq!(share(None).await, 200);
 }
