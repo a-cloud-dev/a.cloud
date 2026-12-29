@@ -31,7 +31,7 @@ The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PR
 
 ## Wrong second-factor codes
 
-Besides the limits per quarter of an hour, an account takes at most 100 wrong codes a day from networks it is not known from. Then codes from new networks are paused, and a notice tells the owner that somebody knows the password. A known network and passkeys keep working.
+Networks the account is known from and all other networks have separate limits per quarter of an hour, so strangers cannot use up the owner's. Besides these, an account takes at most 100 wrong codes a day from networks it is not known from. A new password ends that pause. Then codes from new networks are paused, and a notice tells the owner that somebody knows the password. A known network and passkeys keep working.
 
 ## Confirmation
 

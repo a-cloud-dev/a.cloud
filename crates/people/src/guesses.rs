@@ -3,6 +3,7 @@ use acloud_base::secret::{digest, unix_now};
 use acloud_base::{Attempts, Db, Error, Result, address_key};
 use sqlx::{PgConnection, PgPool};
 
+use crate::identity::lift_code_pause;
 use crate::person_named;
 
 const ONE_HOUR: i64 = 3600;
@@ -216,7 +217,8 @@ pub async fn lift(base: &Db, person: i64) -> Result<()> {
     let subject = person.to_string();
     Attempts::forget(base, &hour_key(&subject)).await?;
     Attempts::forget(base, &day_key(&subject)).await?;
-    Attempts::forget(base, &networks_key(&subject)).await
+    Attempts::forget(base, &networks_key(&subject)).await?;
+    lift_code_pause(base, person).await
 }
 
 fn hour_key(subject: &str) -> String {

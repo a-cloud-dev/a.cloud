@@ -48,13 +48,26 @@ impl Factors {
     }
 
     pub async fn guess(&self, user_id: i64, address: &str) -> Result<Guess> {
-        let all = format!("2fa|{user_id}");
-        let from_one_place = format!("{all}|{}", address_key(address));
+        let places: Vec<Place> = Place::network(address).into_iter().collect();
+        let is_stranger = !Guesses::new(self.db.clone())
+            .knows(user_id, &places)
+            .await?;
+        let own = format!("2fa|{user_id}");
+        let all = if is_stranger {
+            strangers_key(user_id)
+        } else {
+            own.clone()
+        };
+        let from_one_place = format!("{own}|{}", address_key(address));
         CODES_FROM_ONE_PLACE
             .count(&self.base, &from_one_place)
             .await?;
         CODES.count(&self.base, &all).await?;
-        let of_strangers = self.count_a_stranger(user_id, address).await?;
+        let of_strangers = if is_stranger {
+            Some(self.count_a_stranger(user_id).await?)
+        } else {
+            None
+        };
         Ok(Guess::Code {
             from_one_place,
             all,
@@ -62,17 +75,10 @@ impl Factors {
         })
     }
 
-    async fn count_a_stranger(&self, user_id: i64, address: &str) -> Result<Option<String>> {
-        let places: Vec<Place> = Place::network(address).into_iter().collect();
-        if Guesses::new(self.db.clone())
-            .knows(user_id, &places)
-            .await?
-        {
-            return Ok(None);
-        }
-        let key = format!("2fa-day|{user_id}");
+    async fn count_a_stranger(&self, user_id: i64) -> Result<String> {
+        let key = day_key(user_id);
         match CODES_OF_STRANGERS_A_DAY.count(&self.base, &key).await {
-            Ok(()) => Ok(Some(key)),
+            Ok(()) => Ok(key),
             Err(Error::Throttled) => {
                 self.warn(user_id).await?;
                 Err(Error::Throttled)
@@ -82,7 +88,7 @@ impl Factors {
     }
 
     async fn warn(&self, user_id: i64) -> Result<()> {
-        let once = format!("2fa-warned|{user_id}");
+        let once = warned_key(user_id);
         match WARNINGS_A_DAY.count(&self.base, &once).await {
             Ok(()) => {
                 Notices::new(self.db.clone())
@@ -257,4 +263,22 @@ impl Factors {
         commit_rights(tx).await?;
         Ok(())
     }
+}
+
+fn strangers_key(user_id: i64) -> String {
+    format!("2fa-strangers|{user_id}")
+}
+
+fn day_key(user_id: i64) -> String {
+    format!("2fa-day|{user_id}")
+}
+
+fn warned_key(user_id: i64) -> String {
+    format!("2fa-warned|{user_id}")
+}
+
+pub(crate) async fn lift_code_pause(base: &Db, user_id: i64) -> Result<()> {
+    Attempts::forget(base, &strangers_key(user_id)).await?;
+    Attempts::forget(base, &day_key(user_id)).await?;
+    Attempts::forget(base, &warned_key(user_id)).await
 }
