@@ -26,7 +26,6 @@ struct Group {
 struct Part {
     id: String,
     title: String,
-    sign: String,
     summary: String,
     url: String,
     groups: Vec<Group>,
@@ -80,11 +79,20 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>, is_offline: bool)
     };
     output.copy_folder(&root.join("site/assets"), "assets")?;
     site.home(root, &apps)?;
-    site.docs(&docs, &parts, &apps)?;
+    site.docs(&docs, &apps)?;
     site.store(&apps)?;
     site.write("404.html", "lost.html", Value::UNDEFINED)?;
     output.write("search.json", &search::index(&docs, &apps)?)?;
     let count = check::links(output.folder(), &config.settings.base)?;
+    let handbook = serde_json::json!({
+        "base": config.settings.base,
+        "address": config.settings.address,
+        "parts": parts,
+        "pages": docs,
+        "apps": apps,
+    });
+    std::fs::write(root.join("target/handbook.json"), handbook.to_string())
+        .map_err(|cause| Error::about("handbook.json", cause))?;
     Ok(format!("{count} pages in {}", output.folder().display()))
 }
 
@@ -156,7 +164,6 @@ fn parts(config: &Config, docs: &[Page]) -> Vec<Part> {
         Part {
             id: part.id.clone(),
             title: part.title.clone(),
-            sign: part.sign.clone(),
             summary: part.summary.clone(),
             url: first.map_or_else(String::new, |way| way.url.clone()),
             groups,
@@ -174,22 +181,12 @@ impl Site<'_> {
         self.output.write(path, &html)
     }
 
-    fn docs(&self, docs: &[Page], parts: &[Part], apps: &[App]) -> Result<()> {
-        self.write("docs/index.html", "docs-home.html", Value::UNDEFINED)?;
-        for part in parts {
-            let own: Vec<&Page> = docs.iter().filter(|page| page.part == part.id).collect();
-            for (at, page) in own.iter().enumerate() {
-                let before = at.checked_sub(1).and_then(|at| own.get(at));
-                let app = page.app.as_deref().map(|id| self.named(apps, id));
-                let shown = context! {
-                    app => app.transpose()?,
-                    page => page,
-                    part => part,
-                    before => before.map(way),
-                    after => own.get(at + 1).map(way),
-                };
-                self.write(&format!("{}index.html", page.path), "docs.html", shown)?;
-            }
+    fn docs(&self, docs: &[Page], apps: &[App]) -> Result<()> {
+        self.output.write("docs/index.html", "")?;
+        for page in docs {
+            let app = page.app.as_deref().map(|id| self.named(apps, id));
+            let shown = context! { app => app.transpose()?, page => page };
+            self.write(&format!("{}index.html", page.path), "docs.html", shown)?;
         }
         Ok(())
     }
@@ -241,13 +238,6 @@ impl Site<'_> {
         }
         found.sort_by_key(|category| std::cmp::Reverse(category.apps.len()));
         Ok(found)
-    }
-}
-
-fn way(page: &&Page) -> Way {
-    Way {
-        title: page.title.clone(),
-        url: page.url.clone(),
     }
 }
 

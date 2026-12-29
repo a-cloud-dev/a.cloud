@@ -52,7 +52,6 @@ left_out = { "core:docs/README.md" = "an index" }
 [[part]]
 id = "use"
 title = "Use"
-sign = "compass"
 summary = "For everybody."
 [[part.group]]
 title = "Begin"
@@ -64,7 +63,6 @@ page = [
 [[part]]
 id = "build"
 title = "Build an app"
-sign = "wrench"
 summary = "For authors."
 [[part.group]]
 title = "Begin"
@@ -72,7 +70,6 @@ page = [{ path = "first-app", from = "sdk:guide/first.md" }]
 [[part]]
 id = "run"
 title = "Run"
-sign = "server"
 summary = "For administrators."
 [[part.group]]
 title = "Begin"

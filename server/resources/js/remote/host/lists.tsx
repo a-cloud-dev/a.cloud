@@ -7,7 +7,7 @@ import { useT } from '@/i18n'
 import { DragList } from '@/ui/DragList'
 import { Empty } from '@/ui/Empty'
 import { List } from '@/ui/List'
-import { Paging } from '@/ui/Paging'
+import { Paging, usePageStart } from '@/ui/Paging'
 import { Skeleton } from '@/ui/Skeleton'
 import { TileList } from '@/ui/TileList'
 import { movedRows, type ListMove } from '@/ui/listMove'
@@ -49,9 +49,10 @@ function shownRows(session: Session, group: string, listKey: string, rows: reado
 export function RemoteList(props: Props) {
   const t = useT()
   const pages = pagesOf(props.session, props.node, t)
+  const start = usePageStart(pages?.from)
   if (!pages) return <Rows {...props} />
   return (
-    <div className="min-w-0">
+    <div ref={start} className="min-w-0">
       <Rows {...props} />
       <Paging {...pages} />
     </div>

@@ -1,0 +1,54 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+import { apps, base, pages, parts } from '../../../../target/handbook.json'
+
+export function getStaticPaths() {
+  return [
+    { params: { slug: undefined } },
+    ...pages.map(page => ({ params: { slug: page.path.slice('docs/'.length, -1) }, props: { page } })),
+  ]
+}
+
+const { page } = Astro.props
+const app = apps.find(item => item.id === page?.app)
+const headings = page?.marks.map(mark => ({ depth: mark.level, slug: mark.id, text: mark.text })) ?? []
+const frontmatter = page
+  ? { title: page.title, description: page.description, editUrl: page.source }
+  : { title: 'Documentation', description: 'Learn how to use a.cloud, run your own server or build an app.', tableOfContents: false, next: false }
+---
+<StarlightPage frontmatter={frontmatter} headings={headings}>
+  {page ? (
+    <>
+      {app && <p>{app.summary} <a href={app.url}>View in the app store</a></p>}
+      {app && <figure><Fragment set:html={app.pictures[0].html} /><figcaption>{app.pictures[0].alt}</figcaption></figure>}
+      {page.lead && <p>{page.lead}</p>}
+      <Fragment set:html={page.html} />
+    </>
+  ) : (
+    <>
+      <p>Start with your files, set up a server or build your first app.</p>
+      <CardGrid>
+        {parts.map(part => <LinkCard title={part.title} description={part.summary} href={part.url} />)}
+      </CardGrid>
+      <h2>Start here</h2>
+      <ul>
+        {['use/sharing', 'run/install', 'build/first-app'].map(path => {
+          const guide = pages.find(item => item.path === 'docs/' + path + '/')
+          return guide && <li><a href={guide.url}>{guide.title}</a></li>
+        })}
+      </ul>
+    </>
+  )}
+  <nav class="site-links" aria-label="a.cloud"><a href={base}>a.cloud home</a><a href={base + 'apps/'}>App store</a></nav>
+</StarlightPage>
+
+<script>
+  const search = document.querySelector("site-search button[data-open-modal]")
+  const shortcut = search?.querySelector("kbd")?.textContent?.trim()
+  if (search && shortcut) search.setAttribute("aria-label", [search.getAttribute("aria-label"), shortcut].join(" "))
+  if (matchMedia('(min-width: 50em)').matches) {
+    const current = document.querySelector('.sidebar [aria-current="page"]')
+    if (current && current.getBoundingClientRect().bottom > innerHeight) current.scrollIntoView({ block: 'center' })
+  }
+</script>

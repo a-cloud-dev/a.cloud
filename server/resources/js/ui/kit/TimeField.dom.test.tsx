@@ -79,12 +79,12 @@ describe('TimeField', () => {
     expect(document.activeElement).toBe(input())
   })
 
-  test('takes a typed time while the list is open', async () => {
+  test('typing uncovers the controls below without losing the typed time', async () => {
     await open()
     await type('9:15')
-    expect(list()).not.toBeNull()
+    expect(list()).toBeNull()
     expect(input().value).toBe('9:15')
-    expect(active()).toBe('9:00 AM')
+    expect(document.activeElement).toBe(input())
     await press('Enter')
     expect(committed()).toBe(String(9 * 60 + 15))
     expect(input().value).toBe('9:15 AM')

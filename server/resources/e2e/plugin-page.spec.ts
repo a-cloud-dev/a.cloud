@@ -4,6 +4,7 @@ import { installProbe, openProbeShelf } from './support/probe'
 import type { Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'plugin-page' })
+test.skip(({ browserName }) => browserName === 'webkit', "WebKit rejects the screenshot stylesheet under the plugin page content security policy.")
 
 let shelf: Shelf
 

@@ -1,0 +1,62 @@
+:root {
+  --sl-color-accent-low: #102958;
+  --sl-color-accent: #427bfa;
+  --sl-color-accent-high: #b5cdff;
+  --word: #d3a4ff;
+  --text: #7fdca6;
+  --kind: #86c5ff;
+  --note: #8b98b6;
+  --mark: #f3b67a;
+  --warning: #33230d;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e8f0ff;
+  --sl-color-accent: #1855ee;
+  --sl-color-accent-high: #123788;
+  --word: #8a2bb8;
+  --text: #0b6b3f;
+  --kind: #0b5cad;
+  --note: #5b6780;
+  --mark: #96480a;
+  --warning: #fff4e2;
+}
+.sl-markdown-content .anchor {
+  margin-inline-start: .45em;
+  text-decoration: none;
+  opacity: 0;
+}
+.sl-markdown-content :hover > .anchor, .sl-markdown-content .anchor:focus {
+  opacity: 1;
+}
+.sl-markdown-content figure { margin-inline: 0; }
+.sl-markdown-content figcaption { color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); }
+.sl-markdown-content .table { overflow-x: auto; }
+.sl-markdown-content .site-links { display: flex; gap: 1.5rem; margin-top: 3rem; }
+.sl-markdown-content .site-links a { margin: 0; }
+.sl-markdown-content .code pre {
+  overflow-x: auto;
+  border-radius: .5rem;
+  background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+}
+.sl-markdown-content .code b { font-weight: inherit; }
+.sl-markdown-content .code .k { color: var(--word); }
+.sl-markdown-content .code .s { color: var(--text); }
+.sl-markdown-content .code :is(.t, .n) { color: var(--kind); }
+.sl-markdown-content .code .a { color: var(--mark); }
+.sl-markdown-content .code .c { color: var(--note); }
+.sl-markdown-content blockquote[class] {
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--warning);
+}
+.sl-markdown-content blockquote[class]::before { display: block; font-weight: 600; content: "Note"; }
+.sl-markdown-content .markdown-alert-warning::before { content: "Warning"; }
+.sl-markdown-content .markdown-alert-caution::before { content: "Caution"; }
+.sl-markdown-content .markdown-alert-important::before { content: "Important"; }
+.sl-markdown-content .markdown-alert-tip::before { content: "Tip"; }
+[data-theme='dark'] .on-light, [data-theme='light'] .on-dark { display: none; }
+.sl-markdown-content .entries > div { padding-block: 1rem; border-bottom: 1px solid var(--sl-color-hairline); }
+.sl-markdown-content .entries dd { margin: .4rem 0 0; }
+.sl-markdown-content .table > table { display: table; overflow: visible; width: 100%; }
+.sl-markdown-content :is(p, li, dd, dt) { overflow-wrap: anywhere; }

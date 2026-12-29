@@ -166,6 +166,7 @@ mod tests {
         let expected = [
             ("browser suite chromium", Tool::Chromium),
             ("browser suite firefox", Tool::Firefox),
+            ("browser suite webkit", Tool::Webkit),
             ("app pages chromium", Tool::Chromium),
             ("app pages firefox", Tool::Firefox),
             ("app pages webkit", Tool::Webkit),

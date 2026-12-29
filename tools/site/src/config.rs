@@ -46,7 +46,6 @@ pub struct Menu {
 pub struct Part {
     pub id: String,
     pub title: String,
-    pub sign: String,
     pub summary: String,
     pub group: Vec<Group>,
 }
