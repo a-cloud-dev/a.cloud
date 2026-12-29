@@ -1,6 +1,7 @@
 use crate::common::*;
 use acloud_base::Error;
 use acloud_core::testing::filing::Target;
+use acloud_core::testing::history;
 use acloud_files::Permissions;
 use acloud_files::shares::Grantee;
 use sqlx::PgPool;
@@ -296,4 +297,49 @@ async fn receivers_move_across_owners_and_quota_is_the_new_owners(db: PgPool) {
             .await,
         Err(Error::Forbidden)
     ));
+}
+
+#[sqlx::test]
+async fn what_an_editor_takes_out_of_a_share_stays_in_the_bin_of_its_owner(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let bob = user(&w, "bob").await;
+    let (ar, br) = (root_id(&w, ann).await, root_id(&w, bob).await);
+    let shared = dir(&w, ann, ar, "shared").await.node.id;
+    let contracts = dir(&w, ann, shared, "contracts").await.node.id;
+    let deed = file(&w, ann, contracts, "deed.txt", "first").await.node.id;
+    file(&w, ann, contracts, "deed.txt", "second").await;
+    let kept = history::versions(&w.cloud, ann, deed).await.unwrap().len();
+    let cat = user(&w, "cat").await;
+    share_with(&w, ann, contracts, cat, Permissions::READ).await;
+    share_with(&w, ann, shared, bob, Permissions::EDITOR).await;
+
+    let taken = w
+        .cloud
+        .files()
+        .relocate(bob, contracts, target(br, "mine"))
+        .await
+        .unwrap();
+
+    assert_ne!(taken.entry.node.id, contracts);
+    assert_eq!(taken.entry.node.owner_id, bob);
+    assert_eq!(names(&w, bob, taken.entry.node.id).await, ["deed.txt"]);
+    assert!(names(&w, bob, shared).await.is_empty());
+    let bin = w.cloud.files().trashed(ann).await.unwrap();
+    assert!(bin.iter().any(|entry| entry.node.id == contracts));
+
+    w.cloud.files().restore(ann, contracts).await.unwrap();
+
+    let back = w.cloud.files().find(ann, deed).await.unwrap().node;
+    assert_eq!(back.owner_id, ann);
+    assert_eq!(
+        history::versions(&w.cloud, ann, deed).await.unwrap().len(),
+        kept
+    );
+    assert!(w.cloud.files().find(cat, contracts).await.is_ok());
+}
+
+async fn names(w: &World, person: i64, folder: i64) -> Vec<String> {
+    let inside = w.cloud.files().children(person, folder).await.unwrap();
+    inside.into_iter().map(|entry| entry.name).collect()
 }

@@ -27,7 +27,7 @@ import { noDialog, reduceDialog } from './dialogState'
 import { availableActions } from './entryActions'
 import { applyFilters, isFiltering, noFilters, type Filters } from './filters'
 import { actionIcon, actionLabel, barActions, buildMenu } from './entryMenu'
-import { moveEntries } from './fileVisits'
+import { moveEntries, type MoveTarget } from './fileVisits'
 import { emptySelection, prune, reduceSelection, selectOnly } from './selection'
 import { sortEntries } from './sorting'
 import { selectParam } from './selectParam'
@@ -128,9 +128,9 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     if (destination === null) return
     void collectDropped(transfer).then((files) => uploads.add(files, destination))
   }
-  const dropEntries = (ids: readonly number[], target: { id: number; name: string }) => {
+  const dropEntries = (ids: readonly number[], target: MoveTarget) => {
     const moving = source.entries.filter((entry) => ids.includes(entry.id) && entry.id !== target.id)
-    if (moving.length > 0 && parentId !== null) moveEntries(moving, parentId, target.id, target.name)
+    if (moving.length > 0 && parentId !== null) moveEntries(moving, parentId, target)
   }
 
   const viewerItems = entries.filter((entry) => !entry.isDir)
@@ -140,7 +140,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
       crumbs={crumbs}
       rootLabel={t('nav.myFiles')}
       currentMenu={folder ? menuFor([folder]).filter((entry) => entry.kind === 'separator' || entry.id === 'share' || entry.id === 'details') : []}
-      onDropEntries={(ids, id) => dropEntries(ids, { id, name: crumbs.find((crumb) => crumb.id === id)?.name ?? '' })}
+      onDropEntries={(ids, id) => dropEntries(ids, { id, name: crumbs.find((crumb) => crumb.id === id)?.name ?? '', owner: id === crumbs[0]?.id ? page.props.me?.id : folder?.owner.id })}
     />
   ) : (
     <PageTitle className="truncate">{view === 'search' ? t('nav.title.searchFor', { q: source.query }) : title}</PageTitle>
@@ -202,7 +202,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
           onOpen={(entry) => perform(context, 'open', [entry])}
           onShortcut={(event) => shortcut(context, event)}
           onFilesDropped={dropFiles}
-          onEntriesDropped={(ids, target) => dropEntries(ids, target)}
+          onEntriesDropped={(ids, target) => dropEntries(ids, { ...target, owner: target.owner.id })}
           editorFor={(entry) => (dialog.kind === 'rename' && parentId !== null && dialog.entry.id === entry.id ? <RenameField entry={dialog.entry} parentId={parentId} onClose={closeDialog} /> : null)}
           entryMenu={(entry) => menuFor(selection.ids.has(entry.id) ? selected : [entry])}
         />

@@ -60,7 +60,7 @@ export function TransferDialog({ entries, mode, startId, onClose }: Props) {
   }
   const run = () => {
     if (!target) return
-    if (mode === 'move') moveEntries(entries, startId, target.id, target.name)
+    if (mode === 'move') moveEntries(entries, startId, { ...target, owner: (marked ?? view?.folder)?.owner.id })
     else copyEntries(entries, target.id, target.id === startId)
     onClose()
   }

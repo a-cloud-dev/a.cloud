@@ -3,6 +3,7 @@ use acloud_base::Error;
 use acloud_core::testing::filing::Target;
 use acloud_files::Permissions;
 use sqlx::PgPool;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -299,8 +300,9 @@ async fn moving_across_owners_leaves_trashed_children_with_the_old_owner(db: PgP
     assert_eq!((usage.used, usage.trashed), (2, 0));
     assert!(w.cloud.files().trashed(b).await.unwrap().is_empty());
     let theirs = w.cloud.files().trashed(a).await.unwrap();
-    assert_eq!(theirs.len(), 1);
-    assert_eq!(theirs[0].node.owner_id, a);
+    let lie_there: HashSet<i64> = theirs.iter().map(|one| one.node.id).collect();
+    assert_eq!(lie_there, HashSet::from([big, sub]));
+    assert!(theirs.iter().all(|one| one.node.owner_id == a));
     let restored = w.cloud.files().restore(a, big).await.unwrap();
     assert_eq!(restored.node.parent_id, Some(root_a));
     let counts: Vec<(i64, i64)> = sqlx::query_as(

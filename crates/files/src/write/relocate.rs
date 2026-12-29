@@ -118,6 +118,9 @@ async fn moved(
         step.folder.require(Permissions::CREATE)?;
         require_place(c, step).await?;
     }
+    if takes_from_another(step, person) {
+        return taken(c, step, target, person).await;
+    }
     clear(c, step, target).await?;
     change_owner(c, source, step.folder.node.owner_id).await?;
     let mime = if source.is_dir {
@@ -144,6 +147,25 @@ async fn moved(
     Ok((source.id, step.old.is_none()))
 }
 
+fn takes_from_another(step: &Step, person: i64) -> bool {
+    let owner = step.source.node.owner_id;
+    owner != person && owner != step.folder.node.owner_id
+}
+
+async fn taken(
+    c: &mut PgConnection,
+    step: &Step,
+    target: &Target<'_>,
+    person: i64,
+) -> Result<(i64, bool)> {
+    let source = &step.source.node;
+    require_copyable(c, source).await?;
+    let done = duplicated(c, step, target, person).await?;
+    move_to_trash(c, source).await?;
+    record(c, source.id, person, "trashed", None).await?;
+    Ok(done)
+}
+
 async fn copied(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,
@@ -160,20 +182,35 @@ async fn copied(
             "the source and the target are the same",
         ));
     }
-    let count = tree_size(c, source.id, MAX_COPIED + 1).await?;
-    if count > MAX_COPIED {
-        return Err(Error::invalid("source", "too many items to copy at once"));
-    }
+    let count = require_copyable(c, source).await?;
     require_nodes(c, owner, count).await?;
     if source.is_dir {
         require_tree_depth(c, target.folder, source.id).await?;
     }
     require_bytes(c, owner, source.size).await?;
     require_spots(c, ctx, None, step, target).await?;
+    duplicated(c, step, target, person).await
+}
+
+async fn require_copyable(c: &mut PgConnection, source: &Node) -> Result<i64> {
+    let count = tree_size(c, source.id, MAX_COPIED + 1).await?;
+    if count > MAX_COPIED {
+        return Err(Error::invalid("source", "too many items to copy at once"));
+    }
+    Ok(count)
+}
+
+async fn duplicated(
+    c: &mut PgConnection,
+    step: &Step,
+    target: &Target<'_>,
+    person: i64,
+) -> Result<(i64, bool)> {
+    let source = &step.source.node;
     clear(c, step, target).await?;
     let id: i64 = sqlx::query_scalar(COPY_TREE)
         .bind(source.id)
-        .bind(owner)
+        .bind(step.folder.node.owner_id)
         .bind(target.folder)
         .bind(&step.name)
         .bind(mime_for(&step.name))

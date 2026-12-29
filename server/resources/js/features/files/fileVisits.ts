@@ -10,6 +10,8 @@ import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 const AROUND = ['folder', 'crumbs', 'me']
 const RELOAD = [...AROUND, 'entries']
 
+export type MoveTarget = { id: number; name: string; owner: number | undefined }
+
 type Step = {
   method: 'post' | 'delete'
   url: string
@@ -118,14 +120,15 @@ export function renameEntry(entry: FileEntry, parentId: number, name: string, { 
   })
 }
 
-export function moveEntries(entries: readonly FileEntry[], fromParent: number, toParent: number, folderName: string, withUndo = true): void {
+export function moveEntries(entries: readonly FileEntry[], fromParent: number, to: MoveTarget, withUndo = true): void {
+  const isUndoable = entries.every(({ owner }) => owner.id === to.owner)
   const done = () => {
     if (!withUndo) return
-    notify(tNowPlural('toast.moved', entries.length, { folder: folderName }), {
-      action: { label: tNow('common.undo'), run: () => moveEntries(entries, toParent, fromParent, '', false) },
+    notify(tNowPlural('toast.moved', entries.length, { folder: to.name }), {
+      action: !isUndoable ? undefined : { label: tNow('common.undo'), run: () => moveEntries(entries, to.id, { ...to, id: fromParent }, false) },
     })
   }
-  act('move', entries, done, { parentId: toParent }, { update: () => null, bringsBack: !withUndo })
+  act('move', entries, done, { parentId: to.id }, { update: () => null, bringsBack: !withUndo })
 }
 
 export function copyEntries(entries: readonly FileEntry[], parentId: number, sameFolder: boolean): void {

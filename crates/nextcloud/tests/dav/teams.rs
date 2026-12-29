@@ -254,3 +254,45 @@ async fn the_hidden_account_never_shows_and_a_full_folder_is_named(pool: PgPool)
     );
     assert!(!full.text().contains("~team"));
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_move_out_of_a_team_folder_is_a_copy_and_the_original_lies_in_the_bin(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let (_, bob) = staffed(&harness, 15).await;
+    let inside = "/remote.php/dav/files/bob/Marketing/plan.txt";
+    let home = "/remote.php/dav/files/bob/plan.txt";
+    let made = harness
+        .send_with(Some(&bob), "PUT", inside, &[], "plan".to_owned())
+        .await;
+
+    let moved = harness
+        .send_with(
+            Some(&bob),
+            "MOVE",
+            inside,
+            &[("destination", home)],
+            String::new(),
+        )
+        .await;
+
+    assert_eq!(moved.status, StatusCode::CREATED, "{}", moved.text());
+    assert_ne!(moved.header("oc-fileid"), made.header("oc-fileid"));
+    let gone = harness
+        .send_with(Some(&bob), "GET", inside, &[], String::new())
+        .await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+    let taken = harness
+        .send_with(Some(&bob), "GET", home, &[], String::new())
+        .await;
+    assert_eq!(taken.text(), "plan");
+    let bin = harness
+        .send_with(
+            Some(&bob),
+            "PROPFIND",
+            "/remote.php/dav/trashbin/bob/trash/",
+            &[("depth", "1")],
+            String::new(),
+        )
+        .await;
+    assert!(bin.text().contains("plan.txt"), "{}", bin.text());
+}

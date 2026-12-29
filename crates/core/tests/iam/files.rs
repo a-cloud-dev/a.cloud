@@ -52,3 +52,30 @@ async fn a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner(d
         .await
         .expect("allowed again");
 }
+
+#[sqlx::test]
+async fn who_may_not_delete_empties_no_bin_but_may_bring_back(db: PgPool) {
+    let w = world(db);
+    let root = user(&w, "root").await;
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(root)
+        .execute(&w.db)
+        .await
+        .expect("admin");
+    let ann = user(&w, "ann").await;
+    let top = root_id(&w, ann).await;
+    let note = file(&w, ann, top, "n.txt", "x").await.node.id;
+    w.cloud.files().trash(ann, note).await.expect("trash");
+    let fields = acloud_core::iam::RuleFields {
+        principal: Some(Principal::User(ann)),
+        ..crate::deny("Ann may not delete", &["files.node.delete"])
+    };
+    crate::rule(&w.cloud, root, &fields).await;
+
+    let purged = w.cloud.files().purge(ann, note).await;
+    let emptied = w.cloud.files().empty_trash(ann).await;
+
+    assert!(matches!(purged, Err(Error::Forbidden)));
+    assert!(matches!(emptied, Err(Error::Forbidden)));
+    w.cloud.files().restore(ann, note).await.expect("restore");
+}

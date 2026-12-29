@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acloud_base::secret::unix_now;
-use acloud_base::{Ctx, Error, Result, Tx};
+use acloud_base::{Ctx, Error, Result, Tx, only};
 use sqlx::PgConnection;
 
 use crate::held::{Held, bump, load, owners};
@@ -69,7 +69,7 @@ pub async fn restore(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<Vec<Entr
         if node.trashed_at.is_none() {
             return Err(Error::NotFound);
         }
-        require_bin(c, ctx, node.owner_id).await?;
+        require_bin(c, ctx, node.owner_id, Permissions::UPDATE).await?;
         restore_one(c, ctx.require_person()?, &node).await?;
     }
     find(c, ctx, Which::Ids(ids)).await
@@ -99,10 +99,9 @@ async fn restore_one(c: &mut PgConnection, person: i64, node: &Node) -> Result<(
 pub async fn empty_my_trash(tx: &mut Tx, ctx: &Ctx<'_>) -> Result<()> {
     let person = ctx.require_person()?;
     tx.hold(&[person]).await?;
-    sqlx::query(EMPTY)
-        .bind(person)
-        .execute(tx.conn().await?)
-        .await?;
+    let c = tx.conn().await?;
+    require_bin(c, ctx, person, Permissions::DELETE).await?;
+    sqlx::query(EMPTY).bind(person).execute(c).await?;
     Ok(())
 }
 
@@ -116,17 +115,30 @@ pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
             return Err(Error::NotFound);
         }
         if allowed.insert(held.node.owner_id) {
-            require_bin(c, ctx, held.node.owner_id).await?;
+            require_bin(c, ctx, held.node.owner_id, Permissions::DELETE).await?;
         }
         sqlx::query(PURGE_TREE).bind(id).execute(&mut *c).await?;
     }
     Ok(())
 }
 
-async fn require_bin(c: &mut PgConnection, ctx: &Ctx<'_>, owner: i64) -> Result<()> {
-    let person = ctx.require_person()?;
+async fn require_bin(
+    c: &mut PgConnection,
+    ctx: &Ctx<'_>,
+    owner: i64,
+    needed: Permissions,
+) -> Result<()> {
+    let given = bin_rights(c, ctx.require_person()?, owner).await?;
+    if !given.allows(Permissions::DELETE) {
+        return Err(Error::NotFound);
+    }
+    let lens = only(ctx.gate.lenses(c, &[ctx.actor]).await?)?;
+    Permissions::from_bits(lens.left_of(given.bits())).require(needed)
+}
+
+async fn bin_rights(c: &mut PgConnection, person: i64, owner: i64) -> Result<Permissions> {
     if owner == person {
-        return Ok(());
+        return Ok(Permissions::ALL);
     }
     let held: Option<i32> = sqlx::query_scalar(TEAM_RIGHTS)
         .bind(person)
@@ -134,6 +146,5 @@ async fn require_bin(c: &mut PgConnection, ctx: &Ctx<'_>, owner: i64) -> Result<
         .bind(owner)
         .fetch_optional(c)
         .await?;
-    let may = held.is_some_and(|held| Permissions::from_bits(held).allows(Permissions::DELETE));
-    if may { Ok(()) } else { Err(Error::NotFound) }
+    Ok(Permissions::from_bits(held.unwrap_or_default()))
 }

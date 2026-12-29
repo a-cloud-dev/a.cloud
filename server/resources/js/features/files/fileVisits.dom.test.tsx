@@ -26,10 +26,25 @@ test('several files are sent in one visit with the list of their ids', () => {
 })
 
 test('a refusal names the files it happened to and why', () => {
-  moveEntries([entry(2, 'a.txt'), entry(3, 'b.txt')], 1, 9, 'kept')
+  moveEntries([entry(2, 'a.txt'), entry(3, 'b.txt')], 1, { id: 9, name: 'kept', owner: 1 })
 
   visit.mock.calls[0]?.[1].onError({ 'files.3': 'already_exists' })
 
   expect(failed.mock.calls[0]?.[0]).toMatch(/b\.txt.*already taken/i)
   expect(failed.mock.calls[0]?.[0]).not.toContain('a.txt')
+})
+
+test('undo is offered only where a move changes no owner', () => {
+  const moved = (from: number, to: number) => {
+    vi.mocked(toast).mockClear()
+    const one = entry(2, 'a.txt')
+    moveEntries([{ ...one, owner: { ...one.owner, id: from } }], 1, { id: 9, name: 'kept', owner: to })
+    visit.mock.calls.at(-1)?.[1].onSuccess()
+    return vi.mocked(toast).mock.calls[0]?.[1]?.action
+  }
+
+  expect(moved(1, 1)).toMatchObject({ label: 'Undo' })
+  expect(moved(40, 40)).toMatchObject({ label: 'Undo' })
+  expect(moved(1, 40)).toBeUndefined()
+  expect(moved(40, 1)).toBeUndefined()
 })

@@ -208,6 +208,12 @@ upstream = "build/integration/dav_features/webdav-related.feature (Moving a file
 test = "crates/nextcloud/tests/dav :: tree_ops::move_renames_and_overwrites"
 
 [[dav]]
+behaviour = "MOVE out of a received share or a team folder leaves the original with its versions in the bin of the owner"
+upstream = "apps/files_sharing/lib/Updater.php"
+test = "crates/nextcloud/tests/dav :: teams::a_move_out_of_a_team_folder_is_a_copy_and_the_original_lies_in_the_bin"
+differs = "Upstream hands the file over to whoever moves it; a.cloud gives them a copy with a new file id, and the original keeps its id, versions, shares and links for its owner"
+
+[[dav]]
 behaviour = "Overwrite: F gives 412; moving onto the parent, into itself or onto itself is 403; backslashes are 400"
 upstream = "build/integration/dav_features/webdav-related.feature (Moving and overwriting it's parent; Renaming a folder ... backslash); apps/dav/lib/Connector/Sabre/FilesPlugin.php (checkMove)"
 test = "crates/nextcloud/tests/dav :: tree_ops::overwrite_false_and_cycles_are_refused"

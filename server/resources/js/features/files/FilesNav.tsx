@@ -25,7 +25,7 @@ export function FilesNav() {
   const rootDrop = useDropTarget({
     enabled: rootId !== null && fromParent !== null && rootId !== fromParent,
     onEntries: (ids) => {
-      if (rootId !== null && fromParent !== null) moveEntries(pick(ids, pool), fromParent, rootId, t('nav.myFiles'))
+      if (rootId !== null && fromParent !== null) moveEntries(pick(ids, pool), fromParent, { id: rootId, name: t('nav.myFiles'), owner: props.me?.id })
     },
   })
   const trashDrop = useDropTarget({ onEntries: (ids) => trashEntries(pick(ids, pool)) })
