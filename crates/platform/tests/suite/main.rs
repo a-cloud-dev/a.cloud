@@ -107,6 +107,7 @@ mod rules;
 mod savepoints;
 #[cfg(test)]
 mod search;
+mod secret_owners;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]

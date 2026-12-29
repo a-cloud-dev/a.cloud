@@ -3,7 +3,7 @@ use std::time::Duration;
 use acloud_apps::{Change, ComponentGrant};
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
-use acloud_core::testing::plugin_store as store;
+use acloud_core::testing::plugin_secrets;
 use acloud_platform::ApprovedServer;
 use acloud_rights::Error as CapabilityError;
 use acloud_runtime::Identity;
@@ -71,7 +71,7 @@ async fn a_key_is_bound_to_the_way_the_name_and_the_port_of_a_connection() {
         .await;
 
     assert_eq!(kept, "ok:");
-    let rows = store::secret_rows(&env.cloud.db).await.unwrap();
+    let rows = plugin_secrets::secret_rows(&env.cloud.db).await.unwrap();
     assert_eq!(rows[0].1, PLACE);
     assert!(!rows[0].0.contains(VALUE));
     for at in [AT, ("mailbox", "Imap.Example.Test.", 993)] {
@@ -184,7 +184,7 @@ async fn a_key_of_a_person_rests_and_goes_with_the_account() {
     assert_eq!(opened(&env, "box:bob", AT).await.as_deref(), Some(VALUE));
     users.delete(&SYSTEM, bob).await.unwrap();
 
-    let left = store::secret_rows(&env.cloud.db).await.unwrap();
+    let left = plugin_secrets::secret_rows(&env.cloud.db).await.unwrap();
     assert_eq!(left.len(), 2);
     for name in ["box:ada", "box:all"] {
         assert_eq!(opened(&env, name, AT).await.as_deref(), Some(VALUE));
@@ -211,10 +211,10 @@ async fn one_person_cannot_use_up_the_room_of_the_others() {
     let env = connecting().await;
     let carol = user(&env.cloud, "carol", "Carol", false).await;
     let bound = [env.ada, env.bob];
-    store::fill_secrets(&env.cloud.db, NOTES, (PLACE, Some(env.bob)), 19)
+    plugin_secrets::fill_secrets(&env.cloud.db, NOTES, (PLACE, Some(env.bob)), 19)
         .await
         .unwrap();
-    store::fill_secrets(&env.cloud.db, NOTES, (PLACE, None), 199)
+    plugin_secrets::fill_secrets(&env.cloud.db, NOTES, (PLACE, None), 199)
         .await
         .unwrap();
     let mine = |name: &'static str| ["secret-set-mine", name, VALUE, PLACE];

@@ -68,7 +68,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 - Events are durable. An event published inside a transaction exists only if it commits. It is delivered at least once, in order per subject, with a cursor per subscriber, and carries ids, never content.
 - Jobs have their schedules in the manifest, one runner across all nodes, retries and the service identity of the app.
 - The core applies the settings of the person to a notice. An app may notify only people who can see the resource.
-- Secrets can be set and used, never read back. An app keeps 200 for itself and 20 for each person. One of a person rests while the account is disabled and goes when it is deleted.
+- Secrets can be set and used, never read back. An app keeps 200 for itself and 20 for each person. One of a person rests while the account is disabled and goes when it is deleted. Only its owner replaces a key: a person does not get the name of somebody else, of the app or of a key an administrator types, and neither the app nor an administrator the name of a person, until it is removed. The audit log has a line when a key of a person is set, replaced or removed, with the name of the key, the app and who did it. Keys for connections and keys of persons go when the app is removed; they stay, unused, while only the right is withdrawn.
 - Navigation, widgets, search links, tools and the files an app opens (`[[opens]]`, `[[creates]]`) are declared in the manifest. The shell does not know who contributes.
 
 ## Paths of the server

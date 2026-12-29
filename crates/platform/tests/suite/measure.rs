@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::iam::{Condition, Effect, Kind, Principal, Resource, RuleFields};
 use acloud_core::testing::plugin_fill as fill;
+use acloud_core::testing::plugin_secrets;
 use acloud_core::testing::plugin_store as store;
 use acloud_store::Plan;
 use tracing::{Event, Metadata, Subscriber, span};
@@ -294,7 +295,7 @@ async fn a_key_among_those_of_a_thousand_people() {
                 .unwrap()
                 .id;
             for person in fill::fill_people(db, 1_000, group).await.unwrap() {
-                store::fill_secrets(db, NOTES, (PLACE, Some(person)), 20)
+                plugin_secrets::fill_secrets(db, NOTES, (PLACE, Some(person)), 20)
                     .await
                     .unwrap();
             }

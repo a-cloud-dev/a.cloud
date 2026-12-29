@@ -17,7 +17,9 @@ use sqlx::PgPool;
 use self::connecting::allowed_place;
 use self::signing::{long_enough, made_here, undeclared};
 use crate::work::Effect;
-use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
+use acloud_rights::{
+    Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
+};
 
 const HAS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3)
@@ -27,6 +29,11 @@ const COUNT_OTHERS: &str = "SELECT count(*) FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name <> $3 AND person_id IS NULL";
 const COUNT_OTHERS_OF_PERSON: &str = "SELECT count(*) FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name <> $3 AND person_id = $4";
+const IS_OF_ANOTHER: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS DISTINCT FROM $4)";
+const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
+      AND coalesce(m.manifest_json -> 'secrets' ? $5, false))";
 const DECLARED_HOST: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND (coalesce(m.manifest_json -> 'capabilities' -> 'http' ? $5, false)
@@ -47,6 +54,11 @@ pub(crate) struct NewKey<'a> {
     pub(crate) value: &'a str,
     pub(crate) host: &'a str,
     pub(crate) person: Option<i64>,
+}
+
+pub(crate) struct Before {
+    pub(crate) set: usize,
+    pub(crate) is_removed: bool,
 }
 
 pub struct Secret(String);
@@ -90,14 +102,18 @@ pub(crate) fn checked_value(value: &str) -> CapabilityResult<&str> {
     }
 }
 
-pub(crate) fn removal(name: &str) -> CapabilityResult<Effect> {
+pub(crate) fn of_another() -> CapabilityError {
+    CapabilityError::Conflict("this secret belongs to somebody else: remove it first".into())
+}
+
+pub(crate) fn removal(by: &Invocation, name: &str) -> CapabilityResult<Effect> {
     let name = checked(name)?.to_owned();
-    Ok(Effect::new(
-        "secret-remove",
-        "secret",
-        Some(name),
-        json!({}),
-    ))
+    let person = match by.principal {
+        Principal::User(person) => Some(person),
+        Principal::Service(_) => None,
+    };
+    let payload = json!({ "by": person });
+    Ok(Effect::new("secret-remove", "secret", Some(name), payload))
 }
 
 #[derive(Clone)]
@@ -115,16 +131,47 @@ impl Secrets {
         &self,
         by: &Invocation,
         new: &NewKey<'_>,
-        pending: usize,
+        before: &Before,
     ) -> CapabilityResult<Effect> {
         let name = checked(new.name)?;
         let value = checked_value(new.value)?;
         let host = self.place_of(by, new).await?;
-        self.require_room(by, new, pending).await?;
+        self.require_owned(by, new, before.is_removed).await?;
+        let most = self.require_room(by, new, before.set).await?;
         let sealed = self.vault.seal(value)?;
-        let payload = json!({ "sealed": sealed, "host": host, "person": new.person });
+        let payload = json!({ "sealed": sealed, "host": host, "person": new.person, "most": most });
         let key = Some(name.to_owned());
         Ok(Effect::new("secret-set", "secret", key, payload))
+    }
+
+    async fn require_owned(
+        &self,
+        by: &Invocation,
+        new: &NewKey<'_>,
+        is_removed: bool,
+    ) -> CapabilityResult<()> {
+        let mut c = self.db.acquire().await?;
+        let is_kept: bool = !is_removed
+            && sqlx::query_scalar(IS_OF_ANOTHER)
+                .bind(&by.tenant)
+                .bind(&by.plugin)
+                .bind(new.name)
+                .bind(new.person)
+                .fetch_one(&mut *c)
+                .await?;
+        let is_reserved: bool = new.person.is_some()
+            && sqlx::query_scalar(IS_DECLARED)
+                .bind(&by.scope)
+                .bind(by.generation)
+                .bind(&by.plugin)
+                .bind(&by.digest)
+                .bind(new.name)
+                .fetch_one(&mut *c)
+                .await?;
+        if is_kept || is_reserved {
+            return Err(of_another());
+        }
+        Ok(())
     }
 
     async fn require_room(
@@ -132,7 +179,7 @@ impl Secrets {
         by: &Invocation,
         new: &NewKey<'_>,
         pending: usize,
-    ) -> CapabilityResult<()> {
+    ) -> CapabilityResult<i64> {
         let (statement, most) = match new.person {
             Some(_) => (COUNT_OTHERS_OF_PERSON, MAX_SECRETS_OF_PERSON),
             None => (COUNT_OTHERS, MAX_SECRETS),
@@ -147,7 +194,7 @@ impl Secrets {
         let others: i64 = counting.fetch_one(&self.db).await?;
         let pending = i64::try_from(pending).unwrap_or(i64::MAX);
         if others.saturating_add(pending) < most {
-            return Ok(());
+            return Ok(most);
         }
         Err(CapabilityError::Limit(match new.person {
             Some(_) => "20 secrets of one person at most".into(),

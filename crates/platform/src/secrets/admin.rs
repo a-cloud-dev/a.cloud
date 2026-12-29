@@ -5,7 +5,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use super::signing::long_enough;
-use super::{Secrets, checked_value};
+use super::{Secrets, checked_value, of_another};
 use acloud_people::By;
 use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
@@ -21,10 +21,12 @@ const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifac
         OR EXISTS (SELECT 1 FROM plugin_servers v
             WHERE v.tenant = $4 AND v.plugin_id = $1
               AND $3 = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END)))";
-const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
+const KEEP: &str =
+    "INSERT INTO plugin_secrets AS found (tenant, plugin_id, name, sealed, host, updated_at)
     VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
     ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
-        host = excluded.host, person_id = NULL, updated_at = excluded.updated_at";
+        host = excluded.host, updated_at = excluded.updated_at
+        WHERE found.person_id IS NULL";
 const FORGET: &str = "DELETE FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3";
 
@@ -76,7 +78,7 @@ impl Secrets {
         let (action, host) = match sealed {
             Some((sealed, host)) => {
                 require_declared(&mut tx, (tenant, plugin, name), host).await?;
-                sqlx::query(KEEP)
+                let kept = sqlx::query(KEEP)
                     .bind(tenant)
                     .bind(plugin)
                     .bind(name)
@@ -84,6 +86,9 @@ impl Secrets {
                     .bind(host)
                     .execute(&mut *tx)
                     .await?;
+                if kept.rows_affected() == 0 {
+                    return Err(of_another());
+                }
                 ("component.secret.set", Some(host))
             }
             None => {

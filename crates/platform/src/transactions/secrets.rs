@@ -1,7 +1,7 @@
 use acloud_rights::{Error as CapabilityError, Principal, Result as CapabilityResult};
 
 use super::PlatformTransaction;
-use crate::secrets::NewKey;
+use crate::secrets::{Before, NewKey, of_another, removal};
 
 impl PlatformTransaction {
     pub async fn set_secret(
@@ -38,18 +38,29 @@ impl PlatformTransaction {
     }
 
     async fn keep_secret(&mut self, new: &NewKey<'_>) -> CapabilityResult<()> {
-        let pending = self.pending.effects.iter();
-        let pending = pending.filter(|one| one.sets_secret_of(new.person)).count();
+        let effects = &self.pending.effects;
+        let last = effects
+            .iter()
+            .rev()
+            .find_map(|one| one.secret_state(new.name).map(|is_set| (one, is_set)));
+        if last.is_some_and(|(one, is_set)| is_set && !one.sets_secret_of(new.person)) {
+            return Err(of_another());
+        }
+        let of_owner = effects.iter().filter(|one| one.sets_secret_of(new.person));
+        let before = Before {
+            set: of_owner.count(),
+            is_removed: last.is_some(),
+        };
         let effect = self
             .capabilities
             .secrets
-            .sealed(&self.invocation, new, pending)
+            .sealed(&self.invocation, new, &before)
             .await?;
         self.emit(effect).await
     }
 
     pub async fn remove_secret(&mut self, name: &str) -> CapabilityResult<()> {
-        self.emit(crate::secrets::removal(name)?).await
+        self.emit(removal(&self.invocation, name)?).await
     }
 
     pub async fn has_secret(&mut self, name: &str) -> CapabilityResult<bool> {

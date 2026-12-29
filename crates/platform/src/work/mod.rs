@@ -8,6 +8,7 @@ pub use rest::WorkRest;
 use serde::Serialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use sqlx::error::DatabaseError;
 use sqlx::types::Json;
 
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
@@ -89,6 +90,17 @@ impl Effect {
 
     pub(crate) fn queues(&self, name: &str, key: &str) -> bool {
         self.kind == "job" && self.name == name && self.key.as_deref() == Some(key)
+    }
+}
+
+fn not_kept(error: sqlx::Error) -> CapabilityError {
+    let state = error.as_database_error().and_then(DatabaseError::code);
+    match state.as_deref() {
+        Some("23505") => {
+            CapabilityError::Conflict("somebody else was faster, nothing was kept".into())
+        }
+        Some("54000") => CapabilityError::Limit("too many at once, nothing was kept".into()),
+        _ => error.into(),
     }
 }
 
@@ -260,7 +272,8 @@ impl WorkQueue {
             .bind(scope)
             .bind(Json(effects))
             .execute(&self.db)
-            .await?;
+            .await
+            .map_err(not_kept)?;
         Ok(())
     }
 }
