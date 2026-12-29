@@ -7,7 +7,6 @@
 [[part]]
 id = "use"
 title = "Use"
-sign = "compass"
 summary = "Files, sharing and the apps, for everybody who works in a.cloud."
 
 [[part.group]]
@@ -43,7 +42,6 @@ page = [
 [[part]]
 id = "run"
 title = "Run"
-sign = "server"
 summary = "Install a.cloud, keep it up to date, save it and bring it back."
 
 [[part.group]]
@@ -75,7 +73,6 @@ page = [
 [[part]]
 id = "build"
 title = "Build an app"
-sign = "wrench"
 summary = "From the first table to a page in the store, with the SDK for Rust."
 
 [[part.group]]
@@ -153,7 +150,6 @@ page = [
 [[part]]
 id = "inside"
 title = "How it is built"
-sign = "layers"
 summary = "The papers behind a.cloud, for people who work on it."
 
 [[part.group]]
