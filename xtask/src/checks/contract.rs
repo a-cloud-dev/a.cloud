@@ -9,6 +9,10 @@ use crate::sources::paths::{DOCS, ROUTES_DIR};
 use crate::sources::routes_toml::{self, Contract};
 use crate::sources::server_routes::{self, Registered};
 
+const OPEN_TO_APPS: [&str; 8] = [
+    "{*path}", "bundle", "drive", "files", "live", "logo", "uploads", "watch",
+];
+
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
     let Some(contract) = routes_toml::load(repo)? else {
@@ -17,6 +21,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     };
     findings.scanned += 1;
     check_registration(repo, &contract, &mut findings)?;
+    check_consent(&contract, &mut findings);
     pages::check(repo, &contract, &mut findings)?;
     usage::check(repo, &contract, &mut findings)?;
     types::check(repo, &contract, &mut findings)?;
@@ -72,6 +77,22 @@ fn check_unlisted(contract: &Contract, registered: &[Registered], findings: &mut
     }
     if unresolved > 0 {
         findings.warn(format!("{unresolved} route(s) skipped: their prefix could not be resolved (use a literal, or loop over a literal array or a const array)"));
+    }
+}
+
+fn check_consent(contract: &Contract, findings: &mut Findings) {
+    for route in &contract.routes {
+        let inside = route.path.strip_prefix("/apps/{plugin}/");
+        let first = inside.and_then(|rest| rest.split('/').next());
+        if first.is_none_or(|first| OPEN_TO_APPS.contains(&first)) {
+            continue;
+        }
+        findings.add(
+            routes_toml::PATH,
+            route.line,
+            format!("{} lies where the page of an app can send requests by itself", route.key()),
+            "an app reaches every address below /apps/{plugin}/ with the session of the person: put what a person decides somewhere else, such as /account/app-files",
+        );
     }
 }
 
@@ -219,5 +240,19 @@ mod tests {
         let dir = fixture(&[(routes_toml::PATH, TOML)]);
         let findings = run(&Repo::new(dir.path())).unwrap();
         assert!(findings.skipped.len() >= 3);
+    }
+
+    #[test]
+    fn what_a_person_decides_does_not_lie_among_the_addresses_of_an_app() {
+        let toml = "[visits]\n\"POST /apps/{plugin}/uploads\" = { access = \"session\" }\n\"POST /apps/{plugin}/choices\" = { access = \"session\" }\n";
+
+        let findings = run_with(&[(routes_toml::PATH, toml)]);
+
+        let told = |word: &str| {
+            let mut all = findings.violations.iter();
+            all.any(|v| v.problem.contains("by itself") && v.problem.contains(word))
+        };
+        assert!(told("choices"));
+        assert!(!told("uploads"));
     }
 }

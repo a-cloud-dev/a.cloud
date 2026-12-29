@@ -194,3 +194,17 @@ test('a room that was left is not asked for again', async () => {
 
   expect(joins).toEqual([503])
 })
+
+test('a room whose name is a way up stays among the rooms of its app', async () => {
+  const asked: string[] = []
+  const rooms = createLiveRooms(
+    async (url) => (asked.push(new URL(url, 'http://local').pathname), {}),
+    () => 'batch',
+  )
+  rooms.connected('stream')
+
+  rooms.join({ plugin: 'gallery', digest: 'code', kind: '..', id: '..' }, () => {})
+  await Promise.resolve()
+
+  expect(asked).toEqual(['/apps/gallery/live/-/-/join'])
+})

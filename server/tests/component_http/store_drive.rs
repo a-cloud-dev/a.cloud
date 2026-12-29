@@ -36,7 +36,7 @@ pub async fn save(world: &World, account: &Account, name: &str, content: &'stati
 pub async fn choose(world: &World, account: &Account, node: i64) {
     let response = world
         .app
-        .post(format!("/apps/{PLUGIN}/choices"))
+        .post(format!("/account/app-files/{PLUGIN}"))
         .acting_as(account)
         .header("x-acloud-zone", "admin")
         .header("content-type", "application/json")

@@ -45,11 +45,11 @@ fn pages(route: &mut Router) {
     route.put("/account/openers", file_opening::choose_default);
     given_files(route);
     route
-        .post("/apps/{plugin}/choices", plugin_choices::store)
+        .post("/account/app-files/{plugin}", plugin_choices::store)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route
         .post(
-            "/apps/{plugin}/choices/folders",
+            "/account/app-files/{plugin}/folders",
             plugin_choices::store_folder,
         )
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));

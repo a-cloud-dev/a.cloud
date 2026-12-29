@@ -71,8 +71,10 @@ const closingPost: Beacon = (url, body) => {
 
 const keyOf = ({ kind, id }: { kind: string; id: string }) => `${kind}/${id}`
 
+const part = (text: string) => (/^\.{1,2}$/.test(text) ? '-' : encodeURIComponent(text))
+
 const address = ({ plugin, kind, id }: RoomName, action: string) =>
-  `/apps/${plugin}/live/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/${action}`
+  `/apps/${plugin}/live/${part(kind)}/${part(id)}/${action}`
 
 function held(name: RoomName, listen: Listener): Held {
   let settle: (member: string) => void = () => {}

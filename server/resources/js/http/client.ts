@@ -76,8 +76,8 @@ export const httpApi = {
   checkAccess: (body: IamAccessCheckRequest) => call<IamAccessCheckView>('post', '/admin/iam/check', body),
   whoCan: (body: IamWhoCanRequest) => call<IamWhoCanEntry[]>('post', '/admin/iam/who-can', body),
   accessOf: (userId: number) => call<IamWhatCanView>('get', `/admin/iam/users/${userId}/access`),
-  chooseFile: (plugin: string, body: ChooseFileRequest) => call<void>('post', `/apps/${plugin}/choices`, body),
-  chooseNewFolder: (plugin: string, body: ChooseNewFolderRequest) => call<FileEntry>('post', `/apps/${plugin}/choices/folders`, body),
+  chooseFile: (plugin: string, body: ChooseFileRequest) => call<void>('post', `/account/app-files/${plugin}`, body),
+  chooseNewFolder: (plugin: string, body: ChooseNewFolderRequest) => call<FileEntry>('post', `/account/app-files/${plugin}/folders`, body),
   createToken: (body: CreateAppTokenRequest) => confirmed(() => call<CreatedAppToken>('post', '/account/apps', body)),
 }
 

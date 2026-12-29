@@ -15,7 +15,7 @@ impl Counted {
         let response = self
             .world
             .app
-            .post(format!("/apps/{PLUGIN}/choices"))
+            .post(format!("/account/app-files/{PLUGIN}"))
             .acting_as(&self.world.member)
             .header("x-acloud-zone", "admin")
             .header("content-type", "application/json")

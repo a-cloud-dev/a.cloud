@@ -40,7 +40,7 @@ describe('files of a plugin page', () => {
     await click(confirm)
     await act(() => vi.advanceTimersByTimeAsync(0))
 
-    expect(posted).toEqual([['/apps/notes/choices/folders', { name: 'Notes', write: writes }]])
+    expect(posted).toEqual([['/account/app-files/notes/folders', { name: 'Notes', write: writes }]])
     expect(view.sent).toEqual([['choose', told]])
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
   })
@@ -119,7 +119,7 @@ describe('files of a plugin page', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(asked.at(-2)).toContain('/files/suggest?q=mani&kind=file')
-    expect(asked.at(-1)).toBe('/apps/notes/choices')
+    expect(asked.at(-1)).toBe('/account/app-files/notes')
     expect(posted).toEqual([{ node: 7, write: false }])
     expect(view.sent).toEqual([['choose', { id: 7 }]])
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()

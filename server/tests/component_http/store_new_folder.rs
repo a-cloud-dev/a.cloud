@@ -10,7 +10,7 @@ use crate::component_http::world::World;
 async fn make(world: &World, account: &Account, name: &str, write: bool) -> (u16, Value) {
     let response = world
         .app
-        .post(format!("/apps/{PLUGIN}/choices/folders"))
+        .post(format!("/account/app-files/{PLUGIN}/folders"))
         .acting_as(account)
         .header("x-acloud-zone", "admin")
         .header("content-type", "application/json")
@@ -112,4 +112,26 @@ async fn a_name_files_would_not_take_makes_nothing() {
     assert_eq!(make(&world, &world.member, "a/b", false).await.0, 422);
 
     assert!(given(&world, &world.member).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_page_of_an_app_gives_itself_nothing_at_its_own_addresses() {
+    let world = gallery_world().await;
+    let node = save(&world, &world.member, "beside.txt", "private").await;
+
+    for (path, sent) in [
+        ("choices", json!({ "node": node, "write": true })),
+        ("choices/folders", json!({ "name": "Scans", "write": true })),
+    ] {
+        world
+            .app
+            .post(format!("/apps/{PLUGIN}/{path}"))
+            .acting_as(&world.member)
+            .header("x-acloud-zone", "admin")
+            .json(sent)
+            .await;
+    }
+
+    assert!(given(&world, &world.member).await.is_empty());
+    assert!(folders(&world, &world.member, "Scans").await.is_empty());
 }

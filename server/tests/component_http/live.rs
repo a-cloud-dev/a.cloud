@@ -95,7 +95,7 @@ async fn editing_of(release: Release) -> Editing {
 async fn editing_file(world: World, shelf: Shelf, node: i64) -> Editing {
     world
         .app
-        .post(format!("/apps/{PLUGIN}/choices"))
+        .post(format!("/account/app-files/{PLUGIN}"))
         .acting_as(&world.member)
         .header("x-acloud-zone", "admin")
         .header("content-type", "application/json")
