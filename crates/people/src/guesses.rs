@@ -155,6 +155,10 @@ impl Guesses {
         Ok(found.and_then(|place| place.try_into().ok()))
     }
 
+    pub async fn knows(&self, person: i64, places: &[Place]) -> Result<bool> {
+        Ok(self.known(Some(person), places).await?.is_some())
+    }
+
     pub async fn know(&self, person: i64, places: &[Place]) -> Result<()> {
         remember(&self.db, person, places).await
     }

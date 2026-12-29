@@ -1,8 +1,9 @@
 use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
-use super::recovery;
+use super::{Notices, recovery};
 use crate::By;
+use crate::guesses::{Guesses, Place};
 use crate::sessions::{end_all_and_forget_keys, hold, put_back};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
@@ -12,6 +13,10 @@ const FAILURE_WINDOW: i64 = 15 * 60;
 const CODES_FROM_ONE_PLACE: Attempts = Attempts::new(5, FAILURE_WINDOW);
 const CODES: Attempts = Attempts::new(30, FAILURE_WINDOW);
 const PASSWORDS: Attempts = Attempts::new(10, FAILURE_WINDOW);
+const ONE_DAY: i64 = 86_400;
+const CODES_OF_STRANGERS_A_DAY: Attempts = Attempts::new(100, ONE_DAY);
+const WARNINGS_A_DAY: Attempts = Attempts::new(1, ONE_DAY);
+const CODES_GUESSED: &str = "codes_guessed";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TotpState {
@@ -26,7 +31,11 @@ pub struct Factors {
 }
 
 pub enum Guess {
-    Code { from_one_place: String, all: String },
+    Code {
+        from_one_place: String,
+        all: String,
+        of_strangers: Option<String>,
+    },
     Password(String),
 }
 
@@ -45,10 +54,44 @@ impl Factors {
             .count(&self.base, &from_one_place)
             .await?;
         CODES.count(&self.base, &all).await?;
+        let of_strangers = self.count_a_stranger(user_id, address).await?;
         Ok(Guess::Code {
             from_one_place,
             all,
+            of_strangers,
         })
+    }
+
+    async fn count_a_stranger(&self, user_id: i64, address: &str) -> Result<Option<String>> {
+        let places: Vec<Place> = Place::network(address).into_iter().collect();
+        if Guesses::new(self.db.clone())
+            .knows(user_id, &places)
+            .await?
+        {
+            return Ok(None);
+        }
+        let key = format!("2fa-day|{user_id}");
+        match CODES_OF_STRANGERS_A_DAY.count(&self.base, &key).await {
+            Ok(()) => Ok(Some(key)),
+            Err(Error::Throttled) => {
+                self.warn(user_id).await?;
+                Err(Error::Throttled)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn warn(&self, user_id: i64) -> Result<()> {
+        let once = format!("2fa-warned|{user_id}");
+        match WARNINGS_A_DAY.count(&self.base, &once).await {
+            Ok(()) => {
+                Notices::new(self.db.clone())
+                    .create(user_id, CODES_GUESSED, "{}")
+                    .await
+            }
+            Err(Error::Throttled) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     pub async fn guess_password(&self, user_id: i64) -> Result<Guess> {
@@ -63,8 +106,12 @@ impl Factors {
             Guess::Code {
                 from_one_place,
                 all,
+                of_strangers,
             } => {
                 Attempts::forget(&self.base, from_one_place).await?;
+                if let Some(key) = of_strangers {
+                    Attempts::take_back(&self.base, key).await?;
+                }
                 Attempts::take_back(&self.base, all).await
             }
         }

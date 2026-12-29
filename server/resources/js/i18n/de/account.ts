@@ -55,6 +55,7 @@ export const de = {
   'notices.read': 'Alle als gelesen markieren',
   'sessions.noApps': 'Keine Apps verbunden.',
   'notices.newDevice': 'Neue Anmeldung von {device} · {ip}',
+  'notices.codesGuessed': 'Für dein Konto wurden viele falsche Codes ausprobiert. Codes aus neuen Netzwerken sind deshalb für bis zu einen Tag angehalten. Wenn du das nicht warst, kennt jemand dein Passwort: Ändere es jetzt.',
   'account.appFiles.defaults': 'Standard-Apps',
   'account.appFiles.defaultFor': '.{extension}-Dateien',
   'account.appFiles.automatic': 'Automatisch',

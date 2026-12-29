@@ -113,6 +113,7 @@ async fn notices(cloud: &Cloud, user_id: i64) -> Result<Vec<NoticeView>> {
 fn fallback_text(kind: &str) -> String {
     match kind {
         "new_device" => "Signed in from a new device".to_owned(),
+        "codes_guessed" => "Many wrong codes were tried for this account".to_owned(),
         other => other.replace('_', " "),
     }
 }

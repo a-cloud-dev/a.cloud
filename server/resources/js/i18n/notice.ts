@@ -9,6 +9,8 @@ export function noticeText(t: Translator, locale: Locale, kind: string, details:
   switch (kind) {
     case 'new_device':
       return t('notices.newDevice', { device: deviceLabel(t, details.userAgent ?? '') ?? t('sessions.unknownDevice'), ip: details.address ?? '' })
+    case 'codes_guessed':
+      return t('notices.codesGuessed')
     case OWN_PASSWORD:
       return t('notices.ownPassword', { app: details[locale] ?? details.app ?? '' })
     default:
