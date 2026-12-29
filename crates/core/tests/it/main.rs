@@ -51,6 +51,7 @@ mod places;
 mod plans;
 mod real_nats;
 mod rights;
+mod seals;
 mod second_factor;
 mod second_factor_cache;
 mod sharing;

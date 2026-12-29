@@ -9,6 +9,7 @@ pub mod extract;
 pub mod opening;
 mod preview_painter;
 mod relay;
+pub mod seals;
 
 pub use accounts::Accounts;
 pub(crate) use accounts::signed_in;

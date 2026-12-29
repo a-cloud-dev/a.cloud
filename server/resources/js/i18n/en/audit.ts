@@ -147,6 +147,8 @@ export const enAudit = {
   'audit.sentence.instance.logo.set': '{actor} set a new logo',
   'audit.action.instance.logo.remove': 'Removed the logo',
   'audit.sentence.instance.logo.remove': '{actor} removed the logo',
+  'audit.action.instance.key.renew': 'Changed the main key',
+  'audit.sentence.instance.key.renew': 'Stored secrets were sealed with the new main key',
   'audit.action.search.embeddings.configure': 'Changed meaning search',
   'audit.sentence.search.embeddings.configure': '{actor} changed the settings of search by meaning',
   'audit.action.admin.invitation.create': 'Invited a person',

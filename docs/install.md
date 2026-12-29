@@ -119,7 +119,8 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | Setting | Without it | Meaning |
 | --- | --- | --- |
 | `APP_URL` | from `setup.sh` | the public address; links and sign-in depend on it |
-| `APP_KEY` | from `setup.sh` | never change it |
+| `APP_KEY` | from `setup.sh` | the main key; change it only [as described here](#change-the-main-key) |
+| `APP_PREVIOUS_KEYS` | none | the old main key while it is being changed |
 | `ACLOUD_VERSION` | the version you cloned | version of both images; leave it out |
 | `HTTP_PORT` | `8080` | port on `127.0.0.1`; not used with Traefik |
 | `PRODUCT_NAME` | `a.cloud` | the name people see |
@@ -131,6 +132,36 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |
 
 a.cloud uses the login in `DATABASE_URL` to install, update, save and restore. For everything else it creates a second login, which can only read and change rows of its own tables. Its password comes from `APP_KEY`, so there is nothing to set. This needs an administrator of PostgreSQL, as `deploy/compose.yml` has it. With a plain login a.cloud starts, but apps cannot store data. All processes on one database need the same `APP_KEY`: one with another key is refused while a.cloud runs.
+
+## Change the main key
+
+`APP_KEY` seals the passwords and keys a.cloud stores: those of apps, single sign-on, outgoing mail, the assistant and two-factor sign-in. Change it when somebody may have seen `deploy/.env`, or when your rules ask for it. a.cloud is away for a short while, and nobody has to enter a stored password again.
+
+With Traefik, add `-f deploy/compose.traefik.yml` to every `docker compose` command here, as at the installation.
+
+1. Make a [backup](#save) and keep a copy of the old `deploy/.env` with it: older backups open only with the old key.
+2. Stop every server that uses the database, make the new key and start. The start seals every stored secret with the new key, all of them or none.
+
+   ```sh
+   docker compose -f deploy/compose.yml stop acloud
+   deploy/setup.sh new-key
+   docker compose -f deploy/compose.yml up -d
+   ```
+
+3. Forget the old key. The script first checks that every stored secret opens with the new one, and otherwise keeps the old one and says how many do not.
+
+   ```sh
+   deploy/setup.sh forget-old-key
+   docker compose -f deploy/compose.yml up -d
+   ```
+
+Without `setup.sh`, or with a database of your own that `deploy/compose.yml` does not name, set `APP_KEY` and `APP_PREVIOUS_KEYS` yourself, the same on every server, and run `key:check` before you remove the old key. With a plain database login a.cloud cannot notice a server that still uses the old key, so make sure that none runs.
+
+**If somebody has seen `deploy/.env`**, the main key is not enough:
+
+- They also know `POSTGRES_PASSWORD`. Set a new one with `docker compose -f deploy/compose.yml exec db psql -U acloud -c '\password acloud'`, write the same into `deploy/.env` and run `up -d` again. Use only letters and digits, for example from `openssl rand -hex 24`.
+- They may have a copy of the database. Then change the stored passwords themselves too, at the services they belong to.
+- Changing the key signs nobody out. End the sessions of people in the administration under Users.
 
 ## Network zones
 

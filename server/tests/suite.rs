@@ -16,6 +16,7 @@ mod audit;
 mod backup_cli;
 mod backup_of_older;
 mod binary;
+mod changed_key;
 #[path = "binary_http/client.rs"]
 mod client;
 #[path = "component_http/main.rs"]

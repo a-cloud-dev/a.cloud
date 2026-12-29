@@ -2,6 +2,7 @@ mod app_store;
 mod backup;
 mod create_user;
 mod healthcheck;
+mod key_check;
 mod open_network;
 mod outgoing_messages;
 mod plugin_work;
@@ -28,5 +29,6 @@ pub fn register(commands: &mut Commands) {
         .add::<backup::BackupCreate>()
         .add::<backup::BackupRestore>()
         .add::<create_user::CreateUser>()
+        .add::<key_check::KeyCheck>()
         .add::<open_network::OpenNetwork>();
 }

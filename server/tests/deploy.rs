@@ -184,3 +184,93 @@ fn the_operating_page_names_only_files_and_settings_that_exist() {
     }
     assert!(seen > 10);
 }
+
+fn docker_that(folder: &Path, answers: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let program = folder.join("docker");
+    let script = format!(
+        "#!/bin/sh\necho \"$@\" > \"{}/asked\"\nexit {answers}\n",
+        folder.display()
+    );
+    std::fs::write(&program, script).expect("write");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).expect("mode");
+}
+
+fn run_setup(folder: &Path, arguments: &[&str]) -> bool {
+    let path = std::env::var("PATH").unwrap_or_default();
+    std::process::Command::new("sh")
+        .env("PATH", format!("{}:{path}", folder.display()))
+        .arg(folder.join("setup.sh"))
+        .args(arguments)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .expect("setup.sh")
+        .success()
+}
+
+fn kept(folder: &Path, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(folder.join(".env")).expect(".env");
+    let start = format!("{name}=");
+    let mut found = text.lines().filter_map(|line| line.strip_prefix(&start));
+    let value = found.next().map(str::to_owned);
+    assert!(found.next().is_none(), "{name} is there twice");
+    value
+}
+
+fn set_up() -> tempfile::TempDir {
+    let folder = tempfile::tempdir().expect("folder");
+    std::fs::write(folder.path().join("setup.sh"), deploy_file("setup.sh")).expect("copy");
+    folder
+}
+
+#[test]
+fn the_setup_script_changes_the_main_key_and_loses_nothing() {
+    let folder = set_up();
+    let at = folder.path();
+    assert!(!run_setup(at, &["new-key"]), "there is no key to change");
+    assert!(run_setup(at, &["https://cloud.example.test"]));
+    let [first, password, address] =
+        ["APP_KEY", "POSTGRES_PASSWORD", "APP_URL"].map(|name| kept(at, name));
+
+    assert!(run_setup(at, &["new-key"]));
+    let second = kept(at, "APP_KEY");
+    assert!(second.is_some() && second != first);
+    assert!(!run_setup(at, &["new-key"]), "the old key would be lost");
+
+    let now = [
+        "APP_KEY",
+        "APP_PREVIOUS_KEYS",
+        "POSTGRES_PASSWORD",
+        "APP_URL",
+    ];
+    assert_eq!(
+        now.map(|name| kept(at, name)),
+        [second, first, password, address]
+    );
+}
+
+#[test]
+fn the_setup_script_forgets_the_old_key_only_once_every_secret_has_the_new_one() {
+    let folder = set_up();
+    let at = folder.path();
+    assert!(run_setup(at, &[]) && run_setup(at, &["new-key"]));
+    let new = kept(at, "APP_KEY");
+
+    docker_that(at, "1");
+    assert!(!run_setup(at, &["forget-old-key"]), "not all are renewed");
+    assert!(kept(at, "APP_PREVIOUS_KEYS").is_some());
+    docker_that(at, "0");
+    assert!(run_setup(at, &["forget-old-key"]));
+
+    let asked = std::fs::read_to_string(at.join("asked")).expect("asked");
+    assert!(
+        asked.trim().ends_with("run --rm -T acloud key:check"),
+        "{asked}"
+    );
+    assert_eq!(
+        ["APP_KEY", "APP_PREVIOUS_KEYS"].map(|name| kept(at, name)),
+        [new, None]
+    );
+    assert!(!at.join(".env.tmp").exists());
+}

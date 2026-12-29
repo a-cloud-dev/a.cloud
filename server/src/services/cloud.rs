@@ -145,6 +145,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
     require_room(&cloud, config.db_max_connections).await?;
     use_server_login(app, &cloud).await?;
+    super::seals::renew(&cloud, app.config()).await?;
     cloud.readers.use_reader(Arc::new(Documents));
     let remote = embedder(
         &cloud,

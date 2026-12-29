@@ -1,6 +1,7 @@
 use acloud_nextcloud::NextcloudServiceProvider;
 use laravel::Application;
 use laravel::cookie::EncryptCookies;
+use laravel::crypt::{Encrypter, KeyError};
 use laravel::foundation::ApplicationBuilder;
 use laravel::foundation::Host;
 use laravel::inertia;
@@ -163,6 +164,11 @@ async fn validate(container: &laravel::container::Container) -> laravel::Result<
     problems.extend(config.section::<ClusterConfig>().problems());
     if let Some(key) = &config.app.key {
         if let Err(error) = app_key::resolve(Some(key), &cloud.data_dir) {
+            problems.push(error.to_string());
+        }
+        if let Err(error @ KeyError::InvalidPreviousKey { .. }) =
+            Encrypter::from_config(&config.app)
+        {
             problems.push(error.to_string());
         }
     } else {

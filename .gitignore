@@ -4,6 +4,7 @@ node_modules
 /data
 /storage
 .env
+.env.tmp
 .DS_Store
 /artifacts
 /conformance/.run

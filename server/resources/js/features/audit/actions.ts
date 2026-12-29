@@ -50,6 +50,7 @@ export const AUDIT_ACTIONS = [
   'instance.settings.update',
   'instance.logo.set',
   'instance.logo.remove',
+  'instance.key.renew',
   'plugin.connection.login',
   'search.embeddings.configure',
   'admin.invitation.create',

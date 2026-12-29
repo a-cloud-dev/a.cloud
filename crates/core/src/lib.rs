@@ -17,6 +17,7 @@ mod kept_encodings;
 pub mod news;
 pub mod notifications;
 pub use acloud_people::profile;
+pub mod seals;
 pub mod security_overview;
 mod server_login;
 pub mod sources;
