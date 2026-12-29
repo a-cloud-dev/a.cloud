@@ -51,6 +51,8 @@ async fn asked_for_the_key(client: &mut Client, far: &Far) -> Visitor {
     let wire = TlsAcceptor::from(FAR.server.clone()).accept(far.visitor().await);
     let mut visitor = Visitor(BufReader::new(wire.await.expect("encrypted")));
     assert_eq!(client.hear().await.as_deref(), Some("opened 127.0.0.1"));
+    visitor.say("* OK ready").await;
+    assert_eq!(client.hear().await.as_deref(), Some("heard * OK ready"));
     client.say("pass a1 AUTHENTICATE PLAIN").await;
     assert_eq!(visitor.hear().await, "a1 AUTHENTICATE PLAIN");
     visitor.say("+").await;

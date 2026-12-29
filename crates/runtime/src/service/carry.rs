@@ -304,7 +304,10 @@ impl<'a> Carrier<'a> {
         }
         let key = match self.room.kept_key(self.line, asked.name()).await {
             Ok(key) => key,
-            Err(failure) => return Ok(Err(failure)),
+            Err(failure) => {
+                self.signing.missed();
+                return Ok(Err(failure));
+            }
         };
         let answer = self.signing.answer(asked.form(), key);
         self.hand_over(&answer).await.map(Ok)

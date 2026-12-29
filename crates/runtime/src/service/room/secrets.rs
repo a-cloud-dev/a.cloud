@@ -66,7 +66,7 @@ impl Room {
         self: &Arc<Self>,
         line: u64,
         name: Option<String>,
-        form: SignInForm,
+        form: Option<SignInForm>,
     ) -> u64 {
         let (step, is_full, orders) = {
             let mut state = self.state();
@@ -76,10 +76,18 @@ impl Room {
             let orders = state.lines.get(&line).map(|found| found.orders.clone());
             (state.last, is_full, orders)
         };
+        let form = form.filter(SignInForm::is_sensible);
+        let Some((name, form)) = name.zip(form) else {
+            self.push(Event::Answered(Outcome {
+                step,
+                answer: Err(word(Failure::Invalid)),
+            }));
+            return step;
+        };
         let asked = Asked {
             room: Arc::downgrade(self),
             step,
-            name: name.unwrap_or_default(),
+            name,
             form,
             is_answered: false,
         };

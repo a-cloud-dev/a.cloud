@@ -78,7 +78,7 @@ pub(super) fn obeyed(connection: u64, word: &str, rest: &str) -> bool {
             None
         }
         ("pass", _) => {
-            let text = format!("{rest}\n");
+            let text = format!("{rest}\r\n");
             owned(connection)
                 .iter()
                 .for_each(|line| server::send(*line, text.as_bytes()));

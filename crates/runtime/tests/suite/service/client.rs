@@ -15,6 +15,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
         self.send(format!("{text}\n").as_bytes()).await;
     }
 
+    pub async fn tell(&mut self, text: &str) {
+        self.send(format!("{text}\r\n").as_bytes()).await;
+    }
+
     pub async fn send(&mut self, bytes: &[u8]) {
         self.0.write_all(bytes).await.unwrap();
         self.0.flush().await.unwrap();

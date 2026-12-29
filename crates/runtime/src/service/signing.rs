@@ -6,8 +6,11 @@ use super::{
     sign_in::{Echo, SignIn},
 };
 
+const MOST_MISSES: u8 = 3;
+
 pub(super) struct Signing {
     is_verified: bool,
+    misses: u8,
     talk: SignIn,
     echo: Option<Echo>,
 }
@@ -16,6 +19,7 @@ impl Signing {
     pub(super) const fn new() -> Self {
         Self {
             is_verified: false,
+            misses: 0,
             talk: SignIn::new(),
             echo: None,
         }
@@ -45,11 +49,15 @@ impl Signing {
     }
 
     pub(super) fn admits(&self, asked: &Asked) -> Result<(), Failure> {
-        let is_right = self.is_verified
-            && !asked.name().is_empty()
-            && asked.form().is_sensible()
-            && self.talk.awaits(asked.form());
+        let is_right = self.is_verified && self.talk.awaits(asked.form());
         is_right.then_some(()).ok_or(Failure::Invalid)
+    }
+
+    pub(super) fn missed(&mut self) {
+        self.misses += 1;
+        if self.misses == MOST_MISSES {
+            self.talk.end();
+        }
     }
 
     pub(super) fn answer(&mut self, form: &SignInForm, key: KeptKey) -> Vec<u8> {

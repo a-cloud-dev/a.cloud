@@ -1,17 +1,15 @@
+mod echo;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
-use wasmtime::component::{ComponentType, Lift, Lower};
+
+pub(super) use echo::Echo;
 
 const LONGEST_LINE: usize = 8 * 1024;
-const LONGEST_USER: usize = 320;
-const WATCHED_BYTES: usize = 64 * 1024;
-const SHORTEST_WATCHED: usize = 8;
+const LONGEST_COMMAND: usize = 510;
+pub(super) const LONGEST_USER: usize = 320;
 
-#[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
-#[component(variant)]
 pub enum SignInForm {
-    #[component(name = "plain")]
     Plain(String),
-    #[component(name = "login")]
     Login,
 }
 
@@ -49,71 +47,121 @@ enum Wanted {
 }
 
 #[derive(Clone, Copy)]
-enum Stage {
+enum Protocol {
+    Smtp,
+    Imap,
+}
+
+#[derive(Clone, Copy)]
+enum Command {
     Greeting,
-    Asked(Wanted),
-    Ready(Wanted),
+    Encryption,
+    Key(Wanted),
+}
+
+#[derive(Clone, Copy)]
+enum Stage {
+    Arriving,
+    Free(Protocol),
+    Waiting(Protocol, Command),
+    Encrypting(Protocol),
+    Ready(Protocol, Wanted),
     Over,
+}
+
+enum Reply {
+    Part,
+    Aside,
+    Question,
+    Granted,
+    Refused,
+    Strange,
 }
 
 pub(super) struct SignIn {
     stage: Stage,
+    tag: String,
     said: Vec<u8>,
     heard: Vec<u8>,
 }
 
-fn mechanism(name: &str) -> Option<Wanted> {
+fn welcomed(line: &str) -> Stage {
+    match line.split(' ').next() {
+        Some("220") => Stage::Free(Protocol::Smtp),
+        Some("*") if line.starts_with("* OK") => Stage::Free(Protocol::Imap),
+        _ if line.starts_with("220-") => Stage::Arriving,
+        _ => Stage::Over,
+    }
+}
+
+fn mechanism(name: &str) -> Option<Command> {
     match name {
-        "PLAIN" => Some(Wanted::Plain),
-        "LOGIN" => Some(Wanted::User),
+        "PLAIN" => Some(Command::Key(Wanted::Plain)),
+        "LOGIN" => Some(Command::Key(Wanted::User)),
         _ => None,
     }
 }
 
-fn is_tag(word: &str) -> bool {
-    word.bytes().all(|byte| byte.is_ascii_alphanumeric())
-}
-
-fn after_greeting(line: &str) -> Stage {
-    let line = line.to_ascii_uppercase();
-    let words: Vec<&str> = line.split(' ').collect();
-    let is_harmless = !line.contains('{')
-        && match words.as_slice() {
-            ["NOOP" | "CAPA" | "STARTTLS" | "STLS"] | ["EHLO" | "HELO" | "LHLO", _] => true,
-            [tag, "NOOP" | "CAPABILITY" | "STARTTLS"] | [tag, "ID", ..] => is_tag(tag),
-            _ => false,
-        };
-    if is_harmless {
-        return Stage::Greeting;
-    }
-    let asked = match words.as_slice() {
-        ["AUTH", name] => mechanism(name),
-        [tag, "AUTHENTICATE", name] if is_tag(tag) => mechanism(name),
+fn command(protocol: Protocol, words: &[&str]) -> Option<Command> {
+    match (protocol, words) {
+        (Protocol::Smtp, ["NOOP"] | ["EHLO" | "HELO" | "LHLO", _])
+        | (Protocol::Imap, ["NOOP" | "CAPABILITY"] | ["ID", ..]) => Some(Command::Greeting),
+        (_, ["STARTTLS"]) => Some(Command::Encryption),
+        (Protocol::Smtp, ["AUTH", name]) | (Protocol::Imap, ["AUTHENTICATE", name]) => {
+            mechanism(name)
+        }
         _ => None,
-    };
-    asked.map_or(Stage::Over, Stage::Asked)
+    }
 }
 
-fn is_challenge(line: &str) -> bool {
-    ["+", "334"].iter().any(|start| {
-        let rest = line.strip_prefix(start);
-        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-    })
+fn is_user(line: &str) -> bool {
+    let user = STANDARD.decode(line).ok();
+    let user = user.and_then(|user| String::from_utf8(user).ok());
+    user.is_some_and(|user| SignInForm::Plain(user).is_sensible())
 }
 
-fn next_line(held: &mut Vec<u8>) -> Option<Option<String>> {
+fn reply_of_smtp(line: &str) -> Reply {
+    let (code, rest) = line.split_at_checked(3).unwrap_or((line, ""));
+    let is_code = code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_digit());
+    match (rest.bytes().next(), code.bytes().next()) {
+        _ if !is_code || code == "421" => Reply::Strange,
+        (Some(b'-'), _) => Reply::Part,
+        (Some(b' ') | None, _) if code == "334" => Reply::Question,
+        (Some(b' ') | None, Some(b'2')) => Reply::Granted,
+        (Some(b' ') | None, Some(b'4' | b'5')) => Reply::Refused,
+        _ => Reply::Strange,
+    }
+}
+
+fn reply_of_imap(line: &str, tag: &str) -> Reply {
+    let mut words = line.splitn(3, ' ');
+    match (words.next(), words.next()) {
+        _ if line.ends_with('}') => Reply::Strange,
+        (Some("*"), Some("BYE")) => Reply::Strange,
+        (Some("*"), Some(_)) => Reply::Aside,
+        (Some("+"), _) => Reply::Question,
+        (Some(first), Some("OK")) if first == tag => Reply::Granted,
+        (Some(first), Some("NO" | "BAD")) if first == tag => Reply::Refused,
+        _ => Reply::Strange,
+    }
+}
+
+fn next_line(held: &mut Vec<u8>) -> Option<String> {
     let end = held.iter().position(|byte| *byte == b'\n')?;
-    let mut line: Vec<u8> = held.drain(..=end).collect();
-    line.pop();
-    line.pop_if(|last| *last == b'\r');
-    let text = String::from_utf8(line).ok();
-    Some(text.filter(|text| !text.chars().any(char::is_control)))
+    let line: Vec<u8> = held.drain(..=end).collect();
+    let line = line.strip_suffix(b"\r\n").unwrap_or(&line);
+    Some(String::from_utf8_lossy(line).into_owned())
+}
+
+fn is_clean(line: &str) -> bool {
+    !line.chars().any(char::is_control)
 }
 
 impl SignIn {
     pub(super) const fn new() -> Self {
         Self {
-            stage: Stage::Greeting,
+            stage: Stage::Arriving,
+            tag: String::new(),
             said: Vec::new(),
             heard: Vec::new(),
         }
@@ -125,15 +173,33 @@ impl SignIn {
         }
         self.said.extend_from_slice(bytes);
         while let Some(line) = next_line(&mut self.said) {
-            self.stage = match (self.stage, line) {
-                (Stage::Greeting, Some(line)) => after_greeting(&line),
-                (Stage::Ready(Wanted::User), Some(line)) if STANDARD.decode(&line).is_ok() => {
-                    Stage::Asked(Wanted::Login)
+            let is_simple = is_clean(&line) && line.is_ascii() && line.len() <= LONGEST_COMMAND;
+            self.stage = match self.stage {
+                Stage::Free(protocol) if is_simple => self.asked(protocol, &line),
+                Stage::Ready(protocol, Wanted::User) if is_simple && is_user(&line) => {
+                    Stage::Waiting(protocol, Command::Key(Wanted::Login))
                 }
                 _ => Stage::Over,
             };
         }
         self.end_if_too_long();
+    }
+
+    fn asked(&mut self, protocol: Protocol, line: &str) -> Stage {
+        let upper = line.to_ascii_uppercase();
+        let mut words: Vec<&str> = upper.split(' ').collect();
+        if line.contains('{') {
+            return Stage::Over;
+        }
+        if matches!(protocol, Protocol::Imap) {
+            let tag = line.split(' ').next().unwrap_or_default();
+            if tag.is_empty() || !tag.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+                return Stage::Over;
+            }
+            tag.clone_into(&mut self.tag);
+            words.remove(0);
+        }
+        command(protocol, &words).map_or(Stage::Over, |asked| Stage::Waiting(protocol, asked))
     }
 
     pub(super) fn heard(&mut self, bytes: &[u8]) {
@@ -142,14 +208,34 @@ impl SignIn {
         }
         self.heard.extend_from_slice(bytes);
         while let Some(line) = next_line(&mut self.heard) {
-            let line = line.unwrap_or_default();
-            self.stage = match self.stage {
-                Stage::Asked(wanted) if is_challenge(&line) => Stage::Ready(wanted),
-                Stage::Asked(_) | Stage::Ready(_) if !line.starts_with("* ") => Stage::Greeting,
-                stage => stage,
-            };
+            self.stage = self.answered(&line);
         }
         self.end_if_too_long();
+    }
+
+    fn answered(&self, line: &str) -> Stage {
+        let protocol = match self.stage {
+            _ if !is_clean(line) => return Stage::Over,
+            Stage::Arriving => return welcomed(line),
+            Stage::Free(protocol) | Stage::Waiting(protocol, _) | Stage::Ready(protocol, _) => {
+                protocol
+            }
+            Stage::Encrypting(_) | Stage::Over => return Stage::Over,
+        };
+        let reply = match protocol {
+            Protocol::Smtp => reply_of_smtp(line),
+            Protocol::Imap => reply_of_imap(line, &self.tag),
+        };
+        match (self.stage, reply) {
+            (stage, Reply::Aside) | (stage @ Stage::Waiting(..), Reply::Part) => stage,
+            (Stage::Waiting(_, Command::Greeting), Reply::Granted | Reply::Refused)
+            | (Stage::Waiting(_, Command::Encryption), Reply::Refused) => Stage::Free(protocol),
+            (Stage::Waiting(_, Command::Encryption), Reply::Granted) => Stage::Encrypting(protocol),
+            (Stage::Waiting(_, Command::Key(wanted)), Reply::Question) => {
+                Stage::Ready(protocol, wanted)
+            }
+            _ => Stage::Over,
+        }
     }
 
     fn end_if_too_long(&mut self) {
@@ -159,72 +245,32 @@ impl SignIn {
     }
 
     pub(super) fn encrypted(&mut self) {
-        let is_early = matches!(self.stage, Stage::Greeting) && self.said.is_empty();
-        self.heard.clear();
-        if !is_early {
-            self.end();
-        }
+        self.stage = match self.stage {
+            Stage::Arriving if self.is_silent() => Stage::Arriving,
+            Stage::Encrypting(protocol) if self.is_silent() => Stage::Free(protocol),
+            _ => Stage::Over,
+        };
+    }
+
+    fn is_silent(&self) -> bool {
+        self.said.is_empty() && self.heard.is_empty()
     }
 
     pub(super) fn awaits(&self, form: &SignInForm) -> bool {
-        let Stage::Ready(wanted) = self.stage else {
+        let Stage::Ready(_, wanted) = self.stage else {
             return false;
         };
         let is_fitting = match form {
             SignInForm::Plain(_) => wanted == Wanted::Plain,
             SignInForm::Login => wanted == Wanted::Login,
         };
-        is_fitting && self.said.is_empty() && self.heard.is_empty()
+        is_fitting && self.is_silent()
     }
 
     pub(super) fn end(&mut self) {
         self.stage = Stage::Over;
         self.said = Vec::new();
         self.heard = Vec::new();
-    }
-}
-
-pub(super) struct Echo {
-    forms: Vec<Vec<u8>>,
-    held: Vec<u8>,
-    left: usize,
-}
-
-impl Echo {
-    pub(super) fn new(answer: String, key: KeptKey) -> Self {
-        let mut forms = vec![answer.into_bytes(), key.0.into_bytes()];
-        forms.retain(|form| form.len() >= SHORTEST_WATCHED);
-        Self {
-            forms,
-            held: Vec::new(),
-            left: WATCHED_BYTES,
-        }
-    }
-
-    pub(super) const fn is_over(&self) -> bool {
-        self.left == 0
-    }
-
-    pub(super) fn let_through(&mut self, bytes: Vec<u8>) -> Option<Vec<u8>> {
-        self.held.extend_from_slice(&bytes);
-        let is_repeated = |form: &Vec<u8>| self.held.windows(form.len()).any(|part| part == form);
-        if self.forms.iter().any(is_repeated) {
-            return None;
-        }
-        self.left = self.left.saturating_sub(bytes.len());
-        let begun = if self.is_over() { 0 } else { self.begun() };
-        let kept = self.held.split_off(self.held.len() - begun);
-        Some(std::mem::replace(&mut self.held, kept))
-    }
-
-    fn begun(&self) -> usize {
-        let of_form = |form: &Vec<u8>| {
-            let most = self.held.len().min(form.len() - 1);
-            (1..=most)
-                .rev()
-                .find(|count| self.held.ends_with(&form[..*count]))
-        };
-        self.forms.iter().filter_map(of_form).max().unwrap_or(0)
     }
 }
 
