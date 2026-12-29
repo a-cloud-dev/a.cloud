@@ -12,6 +12,10 @@
 - Order 59 below is next. Then order 60, kit wishes from the apps, each as its own part, numbers from 0.140.0, level 136: (a) a `ListItem` whose title and marks may wrap to a second line; (b) `Select` in a `Row` as wide as its words; (c) in `TimeField` the open list no longer covers the button below while somebody types, as you saw yourself; (d) a WebKit project for the main suite, without the two tests you named, each with its reason; (e) after a page of a `List` or `Table` is turned, the view stands at its first row, on a phone it stayed at the lower end (seen in Projects).
 - **When you raise the level:** run `cargo test -p acloud-cli --test pinned_acloud` too. It was red after 135: apps built with the new kit said that a.cloud 0.8.0 is enough. I name 0.8.2 in both repositories now. Write in the status of each part that this test ran.
 
+## News, 29 December: push the state you tested last night, then wait
+
+Orders 59 and 60 were also done locally by somebody else while you stood still. Commit and push what you tested (182, 383 and 377 passed) with your status; start no new full suite before. For 59 write the cause and how many openings you ran before and after, for 60 the names of the props and the levels. I compare both states and take one way per point. Build nothing new on top until the next entry here.
+
 ## Order 59, 28 December: in WebKit the cursor sometimes does not land in the text
 
 Parts 11 to 14 are seen; they are read and merged after 0.8.1. Until then one fault, found by the release run of 0.8.1 (`filebar.spec.ts:44`, WebKit, red at line 46):
