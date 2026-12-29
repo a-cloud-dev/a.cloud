@@ -3,7 +3,7 @@ use sqlx::PgPool;
 
 use super::recovery;
 use crate::By;
-use crate::sessions::end_all_and_forget_keys;
+use crate::sessions::{end_all_and_forget_keys, hold, put_back};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -104,6 +104,17 @@ impl Factors {
     }
 
     pub async fn confirm_totp(&self, user_id: i64, step: i64) -> Result<Vec<String>> {
+        self.confirm_totp_staying(user_id, step, None).await
+    }
+
+    pub async fn confirm_totp_staying(
+        &self,
+        user_id: i64,
+        step: i64,
+        stays: Option<&str>,
+    ) -> Result<Vec<String>> {
+        let mut tx = self.db.begin().await?;
+        let held = hold(&mut tx, user_id, stays).await?;
         let confirmed = sqlx::query(
             "UPDATE user_security SET totp_confirmed_at = $2, totp_last_step = $3
              WHERE user_id = $1 AND totp_secret_sealed IS NOT NULL AND totp_confirmed_at IS NULL",
@@ -111,11 +122,13 @@ impl Factors {
         .bind(user_id)
         .bind(unix_now())
         .bind(step)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
         if confirmed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        put_back(&mut tx, held).await?;
+        tx.commit().await?;
         let codes = recovery::generate();
         recovery::replace(&self.db, user_id, &codes).await?;
         Ok(codes)

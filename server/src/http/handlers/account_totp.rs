@@ -6,7 +6,7 @@ use laravel::validation::ValidRequest;
 
 use super::second_factors::CodeInput;
 use crate::http::{Failure, Result};
-use crate::identity::login::{self, Arrival};
+use crate::identity::login::{self, Arrival, DEVICE_KEY};
 use crate::identity::{confirm, totp, vault};
 use crate::support::Account;
 
@@ -74,7 +74,7 @@ pub async fn update(
     let codes = cloud
         .identity
         .factors
-        .confirm_totp(user.id, step)
+        .confirm_totp_staying(user.id, step, session.get::<String>(DEVICE_KEY).as_deref())
         .await
         .map_err(|error| Failure::on_field(error, "code"))?;
     login::renew(

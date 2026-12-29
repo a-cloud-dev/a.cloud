@@ -9,7 +9,7 @@ use laravel::validation::ValidRequest;
 
 use crate::http::errors::Noted;
 use crate::http::{Failure, Result};
-use crate::identity::login::Arrival;
+use crate::identity::login::{Arrival, DEVICE_KEY};
 use crate::support::Account;
 
 #[laravel::input]
@@ -42,24 +42,15 @@ pub async fn update(
     let change = PasswordBy::Owner {
         keep_apps: !input.end_app_access,
     };
+    let stays = session.get::<String>(DEVICE_KEY);
     let ended = cloud
         .users
-        .change_password(account.user.id, password, change)
+        .change_password_staying(account.user.id, password, change, stays.as_deref())
         .await
         .map_err(|error| Failure::on_field(error, "newPassword"))?;
-    let renewed = cloud.users.credentials(account.user.id).await?;
-    let account = Account::from(renewed);
-    crate::identity::login::enter(&auth, &session, &cloud, &account, false).await?;
-    crate::identity::login::bind(
-        &session,
-        &cloud,
-        &Arrival::of(input.request()),
-        account.user.id,
-        "password",
-        None,
-    )
-    .await?;
-    crate::identity::confirm::mark(&session);
+    let arrival = Arrival::of(input.request());
+    crate::identity::login::renew(&auth, &session, &cloud, &arrival, account.user.id).await?;
+    crate::identity::login::know(&cloud, &arrival, account.user.id).await?;
 
     let mut response = Redirect::back()
         .with("status", "password-updated")

@@ -10,9 +10,11 @@ use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
 
 mod ending;
+mod keeping;
 mod marks;
 
 use ending::{Told, Which, end};
+pub(crate) use keeping::{hold, put_back};
 pub use marks::mark_of;
 
 const TOKEN_LENGTH: usize = 48;

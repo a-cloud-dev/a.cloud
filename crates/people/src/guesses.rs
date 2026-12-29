@@ -140,6 +140,10 @@ impl Guesses {
         Ok(found.and_then(|place| place.try_into().ok()))
     }
 
+    pub async fn know(&self, person: i64, places: &[Place]) -> Result<()> {
+        remember(&self.db, person, places).await
+    }
+
     pub async fn prune_places(&self) -> Result<u64> {
         let removed = sqlx::query("DELETE FROM account_places WHERE seen_at <= $1")
             .bind(unix_now() - KNOWN_FOR)

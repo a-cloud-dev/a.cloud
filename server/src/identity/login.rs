@@ -1,6 +1,6 @@
 use acloud_base::audit::Outcome;
 use acloud_core::Cloud;
-use acloud_core::identity::{NewLoginSession, SsoClaims, SsoSession, Step};
+use acloud_core::identity::{NewLoginSession, Place, SsoClaims, SsoSession, Step};
 use laravel::auth::{Auth, Authenticatable};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -98,10 +98,17 @@ pub async fn renew(
 ) -> laravel::Result<()> {
     let renewed = cloud.users.credentials(user_id).await?;
     enter(auth, session, cloud, &Account::from(renewed), false).await?;
-    bind(session, cloud, arrival, user_id, "session", None).await?;
+    if !session.has(DEVICE_KEY) {
+        bind(session, cloud, arrival, user_id, "session", None).await?;
+    }
     super::confirm::mark(session);
 
     Ok(())
+}
+
+pub async fn know(cloud: &Cloud, arrival: &Arrival, user_id: i64) -> acloud_base::Result<()> {
+    let places: Vec<Place> = Place::network(&arrival.ip).into_iter().collect();
+    cloud.identity.guesses.know(user_id, &places).await
 }
 
 #[derive(Serialize, Deserialize)]
