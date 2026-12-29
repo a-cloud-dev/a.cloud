@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.2...v0.8.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* a passkey is kept when another request ends while it is made ([4cede34](https://github.com/a-cloud-dev/a.cloud/commit/4cede348376791e47b4708d2537dc90eed5a1f89))
+* many open sign-ins of clients no longer lock out new ones ([dd10b7c](https://github.com/a-cloud-dev/a.cloud/commit/dd10b7c2efba9e75bc67c8bef778bb14fdafe4b4))
+* **security:** an app can no longer give itself files ([f165a12](https://github.com/a-cloud-dev/a.cloud/commit/f165a128106f4cd4042ca78fb931022fb9df3808))
+* **security:** what is taken out of a share stays with its owner ([f5a5b3c](https://github.com/a-cloud-dev/a.cloud/commit/f5a5b3cb818dfde1088bd64576cd82dd4a616c2d))
+* the trail names who sealed the stored secrets ([21bf4b7](https://github.com/a-cloud-dev/a.cloud/commit/21bf4b708b9adb5ab8ce002177cefcde014fc505))
+
 ## [0.8.2](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.1...v0.8.2) (2026-12-29)
 
 
