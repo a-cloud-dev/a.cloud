@@ -3152,6 +3152,7 @@ tests = [
   "crates/platform/tests/suite/secrets.rs::a_secret_follows_the_transaction_of_the_plugin",
   "crates/platform/tests/suite/fetch_keys.rs::no_request_carries_a_key_once_the_app_may_no_longer_keep_keys",
   "crates/platform/tests/suite/fetch_keys.rs::a_key_an_administrator_typed_needs_no_right_the_app_never_asked_for",
+  "crates/platform/tests/suite/fetch_keys.rs::an_update_that_no_longer_asks_does_not_bring_back_withdrawn_keys",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"
