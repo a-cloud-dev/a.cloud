@@ -75,6 +75,10 @@ impl Effect {
         }
     }
 
+    pub(crate) fn sets_secret_of(&self, person: Option<i64>) -> bool {
+        self.kind == "secret-set" && self.payload["person"].as_i64() == person
+    }
+
     pub(crate) fn kept_bytes(&self) -> u64 {
         if self.kind == "keep" {
             self.payload["size"].as_u64().unwrap_or_default()

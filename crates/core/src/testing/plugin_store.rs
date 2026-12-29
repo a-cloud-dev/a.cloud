@@ -250,6 +250,26 @@ pub async fn secret_rows<'e>(db: impl PgExecutor<'e>) -> Result<Vec<(String, Str
     )
 }
 
+pub async fn fill_secrets<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    (host, person): (&str, Option<i64>),
+    count: i32,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, person_id, updated_at)
+         SELECT 'main', $1, 'filled:' || coalesce($3::text, 'app') || ':' || n, '', $2, $3, 0
+         FROM generate_series(1, $4) AS n",
+    )
+    .bind(plugin)
+    .bind(host)
+    .bind(person)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn audit_text<'e>(db: impl PgExecutor<'e>) -> Result<String> {
     Ok(sqlx::query_scalar(
         "SELECT coalesce(string_agg(row_to_json(a)::text, ' '), '') FROM audit_events a",

@@ -11,7 +11,7 @@ use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
-    WHERE tenant = $1 AND plugin_id = $2";
+    WHERE tenant = $1 AND plugin_id = $2 AND name = ANY($3)";
 const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false)
       AND NOT coalesce(manifest_json -> 'signing' -> $2 ? 'kind', false))";
@@ -24,7 +24,7 @@ const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifac
 const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
     VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
     ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
-        host = excluded.host, updated_at = excluded.updated_at";
+        host = excluded.host, person_id = NULL, updated_at = excluded.updated_at";
 const FORGET: &str = "DELETE FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3";
 
@@ -42,10 +42,12 @@ impl fmt::Debug for NewSecret {
 pub async fn hosts_of(
     c: &mut PgConnection,
     (tenant, plugin): (&str, &str),
+    names: &[&str],
 ) -> acloud_base::Result<BTreeMap<String, String>> {
     let rows: Vec<(String, String)> = sqlx::query_as(SENT_TO)
         .bind(tenant)
         .bind(plugin)
+        .bind(names)
         .fetch_all(c)
         .await?;
     Ok(rows.into_iter().collect())

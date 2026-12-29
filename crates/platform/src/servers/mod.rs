@@ -2,6 +2,7 @@ mod admin;
 pub(crate) mod wire;
 
 pub use admin::approved;
+pub(crate) use admin::is_server_name;
 
 use sqlx::PgPool;
 

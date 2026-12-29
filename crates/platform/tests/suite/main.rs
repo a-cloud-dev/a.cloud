@@ -11,6 +11,8 @@ mod border;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod connection_secrets;
+#[cfg(test)]
 mod crossing;
 #[cfg(test)]
 mod delegation;

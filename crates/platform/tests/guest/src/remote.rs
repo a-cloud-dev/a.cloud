@@ -7,6 +7,9 @@ pub(crate) fn secrets_step(step: &[&str]) -> Option<Result<String, String>> {
         ["secret-set", name, value, host] => secrets::set(name, value, host)
             .map(done)
             .map_err(errors!(secrets)),
+        ["secret-set-mine", name, value, host] => secrets::set_mine(name, value, host)
+            .map(done)
+            .map_err(errors!(secrets)),
         ["secret-is-set", name] => secrets::is_set(name)
             .map(|found| found.to_string())
             .map_err(errors!(secrets)),

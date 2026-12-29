@@ -83,6 +83,7 @@ async fn a_call_that_only_reads_has_no_effect_elsewhere() {
             &["changed", "p1"],
             &["index", "i1", "p1", "Title"],
             &["secret-set", "key", "value", "api.example.test"],
+            &["secret-set-mine", "key", "value", "api.example.test"],
             &["upload", "a.txt", "text"],
             &["http", "post", "https://api.example.test/", "", "0"],
         ],

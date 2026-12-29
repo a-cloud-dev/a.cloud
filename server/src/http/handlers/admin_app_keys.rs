@@ -73,7 +73,10 @@ pub(crate) async fn listed(
         return Ok((Vec::new(), Vec::new()));
     };
     let mut c = cloud.connection().await?;
-    let sent_to = secrets::hosts_of(&mut c, (DEFAULT_COMPONENT_SCOPE, &record.id)).await?;
+    let declared = manifest.secrets.keys().chain(manifest.signing.keys());
+    let declared: Vec<&str> = declared.map(String::as_str).collect();
+    let at = (DEFAULT_COMPONENT_SCOPE, record.id.as_str());
+    let sent_to = secrets::hosts_of(&mut c, at, &declared).await?;
     let typed = manifest
         .secrets
         .into_iter()
