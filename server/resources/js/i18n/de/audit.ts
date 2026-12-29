@@ -148,7 +148,7 @@ export const deAudit = {
   'audit.action.instance.logo.remove': 'Logo entfernt',
   'audit.sentence.instance.logo.remove': '{actor} hat das Logo entfernt',
   'audit.action.instance.key.renew': 'Hauptschlüssel gewechselt',
-  'audit.sentence.instance.key.renew': 'Gespeicherte Geheimnisse wurden mit dem neuen Hauptschlüssel versiegelt',
+  'audit.sentence.instance.key.renew': '{actor} hat die gespeicherten Geheimnisse mit dem neuen Hauptschlüssel versiegelt',
   'audit.action.search.embeddings.configure': 'Bedeutungssuche geändert',
   'audit.sentence.search.embeddings.configure': '{actor} hat die Einstellungen der Bedeutungssuche geändert',
   'audit.action.admin.invitation.create': 'Person eingeladen',
