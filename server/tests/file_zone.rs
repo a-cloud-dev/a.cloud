@@ -51,6 +51,7 @@ const NO_FILES: &[&str] = &[
     "/core/apppassword",
     "/core/autocomplete/*",
     "/core/getapppassword",
+    "/device-stores",
     "/home",
     "/hooks/*",
     "/instance/logo",

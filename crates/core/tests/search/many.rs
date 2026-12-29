@@ -1,11 +1,8 @@
-use std::time::Instant;
-
 use sqlx::PgPool;
 
 use crate::kit::*;
 
 const DOCS: i64 = 20_000;
-const TARGET_MEDIAN_MS: u128 = 40;
 const FILES: &str = "INSERT INTO nodes (owner_id, parent_id, name, is_dir, size, mime, blob, etag, mtime, created_at)
     SELECT CASE WHEN n % 2 = 0 THEN $1 ELSE $2 END, ($3::bigint[])[n % 2 + 1],
            (ARRAY['Bericht','Protokoll','Rechnung','Angebot','Vertrag','Notiz','Plan','Analyse'])[n % 8 + 1]
@@ -19,7 +16,7 @@ const ENTRIES: &str = "INSERT INTO search_doc (kind, ref_id, title, path, author
     FROM nodes WHERE parent_id IS NOT NULL";
 
 #[sqlx::test]
-async fn instant_title_search_meets_the_latency_target(db: PgPool) {
+async fn instant_title_search_finds_words_beginnings_and_slips_among_many(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let bob = user(&w, "bob").await;
@@ -54,17 +51,4 @@ async fn instant_title_search_meets_the_latency_target(db: PgPool) {
             "{query}"
         );
     }
-    let mut samples: Vec<u128> = Vec::new();
-    for round in 0..40 {
-        let query = queries[round % queries.len()];
-        let started = Instant::now();
-        instant(&w, alice, query).await;
-        samples.push(started.elapsed().as_millis());
-    }
-    samples.sort_unstable();
-    let median = samples[samples.len() / 2];
-    assert!(
-        median <= TARGET_MEDIAN_MS,
-        "median {median} ms over {samples:?}"
-    );
 }

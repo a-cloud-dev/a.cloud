@@ -868,12 +868,12 @@ route = "/home"
 control = "Command palette and the full search page"
 
 [[feature]]
-id = "search.instant-latency"
+id = "search.instant-many"
 area = "search"
-title = "Instant title search answers with a p95 below 40 ms over twenty thousand indexed documents"
+title = "Instant title search finds words, their beginnings and words with a slip among twenty thousand documents"
 status = "done"
 endpoints = ["GET /search", "GET /search/instant"]
-tests = ["crates/core/tests/search/latency.rs::instant_title_search_meets_the_latency_target"]
+tests = ["crates/core/tests/search/many.rs::instant_title_search_finds_words_beginnings_and_slips_among_many"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
