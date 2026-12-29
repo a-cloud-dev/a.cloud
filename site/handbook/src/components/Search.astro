@@ -1,0 +1,8 @@
+---
+import Default from '@astrojs/starlight/components/Search.astro'
+---
+
+<Default />
+<script>
+  for (const key of document.querySelectorAll('[data-open-modal] kbd')) key.before(' ')
+</script>
