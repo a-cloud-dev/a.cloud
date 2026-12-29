@@ -233,6 +233,8 @@ async function movedWhileLoading(page: Page, name: string, width: number, part: 
   await page.setViewportSize({ width, height: 900 })
   await page.goto(`/elements.html?case=${name}`, { waitUntil: 'commit' })
   const below = page.getByText('Below')
+  await expect(below).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const before = await box(below)
   await expect(page.locator(loaded)).toHaveCount(0)
   release()
