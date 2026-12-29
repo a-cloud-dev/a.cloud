@@ -41,7 +41,8 @@ async fn prune_records(cloud: &Cloud) -> acloud_base::Result<()> {
     let purged = acloud_base::audit::purge_expired(&cloud.base).await?;
     let idle = cloud.identity.sessions.prune_idle().await?;
     let ended = cloud.identity.sessions.prune_ended().await?;
-    tracing::info!(purged, idle, ended, "identity records pruned");
+    let places = cloud.identity.guesses.prune_places().await?;
+    tracing::info!(purged, idle, ended, places, "identity records pruned");
     prune_agent_calls(cloud).await
 }
 

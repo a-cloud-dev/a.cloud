@@ -2,6 +2,7 @@ use super::{
     NewUser, PasswordBy, User, UserUpdate, Users, insert, require_an_admin, validate_username,
 };
 use crate::By;
+use crate::guesses;
 use crate::sessions::{end_all, end_sign_ins};
 use crate::tokens::EndedAccess;
 use acloud_base::passwords::hash_password;
@@ -123,6 +124,7 @@ impl Users {
             }
         };
         commit_rights(tx).await?;
+        guesses::lift(&self.base, id).await?;
         Ok(ended)
     }
 }

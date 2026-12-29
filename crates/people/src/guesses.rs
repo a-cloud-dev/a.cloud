@@ -1,0 +1,212 @@
+use acloud_base::audit::{self, Event, Outcome, text_details};
+use acloud_base::secret::{digest, unix_now};
+use acloud_base::{Attempts, Db, Error, Result, address_key};
+use sqlx::{PgConnection, PgPool};
+
+use crate::person_named;
+
+const ONE_HOUR: i64 = 3600;
+const ONE_DAY: i64 = 86_400;
+const HOUR_OF_STRANGERS: Attempts = Attempts::new(30, ONE_HOUR);
+const DAY_OF_STRANGERS: Attempts = Attempts::new(100, ONE_DAY);
+const HOUR_OF_ONE_PLACE: Attempts = Attempts::new(30, ONE_HOUR);
+const NOTES_OF_AN_HOUR: Attempts = Attempts::new(1, ONE_HOUR);
+const KNOWN_FOR: i64 = 90 * ONE_DAY;
+const SEEN_AGAIN_AFTER: i64 = ONE_HOUR;
+const PLACES_OF_A_KIND: i64 = 32;
+const PERSON: &str = concat!("SELECT ", person_named!("$1"));
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    kind: &'static str,
+    key: [u8; 32],
+}
+
+impl Place {
+    #[must_use]
+    pub fn network(address: &str) -> Option<Self> {
+        address.parse::<std::net::IpAddr>().ok()?;
+        Some(Self::of("network", &address_key(address)))
+    }
+
+    #[must_use]
+    pub fn browser(secret: &str) -> Self {
+        Self::of("browser", secret)
+    }
+
+    fn of(kind: &'static str, value: &str) -> Self {
+        Self {
+            kind,
+            key: digest(&format!("{kind}|{value}")),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Admission(Vec<(Attempts, String)>);
+
+#[derive(Clone)]
+pub struct Guesses {
+    db: PgPool,
+    base: Db,
+}
+
+impl Guesses {
+    #[must_use]
+    pub fn new(db: PgPool) -> Self {
+        Self {
+            base: Db::new(db.clone()),
+            db,
+        }
+    }
+
+    pub async fn admit(&self, login: &str, places: &[Place]) -> Result<Admission> {
+        let person = self.person(login).await?;
+        let subject = person.map_or_else(
+            || format!("x:{}", login.to_lowercase()),
+            |id| id.to_string(),
+        );
+        let budgets = match self.known(person, places).await? {
+            Some(place) => vec![(
+                HOUR_OF_ONE_PLACE,
+                format!("guess-place|{subject}|{}", hex(&place)),
+            )],
+            None => vec![
+                (HOUR_OF_STRANGERS, hour_key(&subject)),
+                (DAY_OF_STRANGERS, day_key(&subject)),
+            ],
+        };
+        for (budget, key) in &budgets {
+            budget.count(&self.base, key).await?;
+        }
+        Ok(Admission(budgets))
+    }
+
+    pub async fn forgive(&self, admission: &Admission) -> Result<()> {
+        for (_, key) in &admission.0 {
+            Attempts::take_back(&self.base, key).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn note(&self, login: &str, address: &str, reason: &str) -> Result<()> {
+        let Some(person) = self.person(login).await? else {
+            return Ok(());
+        };
+        let once = format!("guess-noted|{person}|{reason}");
+        match NOTES_OF_AN_HOUR.count(&self.base, &once).await {
+            Ok(()) => {}
+            Err(Error::Throttled) => return Ok(()),
+            Err(error) => return Err(error),
+        }
+        let name: String = sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
+            .bind(person)
+            .fetch_one(&self.db)
+            .await?;
+        let details = serde_json::json!({ "method": "basic", "reason": reason });
+        let event = Event::new(Some(person), "auth.login", Outcome::Fail)
+            .about("user", &person.to_string(), &name)
+            .sent_from(address, "")
+            .with(text_details(details));
+        audit::note(
+            &self.base,
+            Event {
+                actor_name: name,
+                ..event
+            },
+        )
+        .await
+    }
+
+    async fn person(&self, login: &str) -> Result<Option<i64>> {
+        Ok(sqlx::query_scalar(PERSON)
+            .bind(login)
+            .fetch_one(&self.db)
+            .await?)
+    }
+
+    async fn known(&self, person: Option<i64>, places: &[Place]) -> Result<Option<[u8; 32]>> {
+        let keys: Vec<&[u8]> = places.iter().map(|place| place.key.as_slice()).collect();
+        let found: Option<Vec<u8>> = sqlx::query_scalar(
+            "SELECT place FROM account_places
+             WHERE user_id = $1 AND place = ANY($2) AND seen_at > $3
+             ORDER BY kind = 'browser' DESC LIMIT 1",
+        )
+        .bind(person)
+        .bind(keys)
+        .bind(unix_now() - KNOWN_FOR)
+        .fetch_optional(&self.db)
+        .await?;
+        Ok(found.and_then(|place| place.try_into().ok()))
+    }
+
+    pub async fn prune_places(&self) -> Result<u64> {
+        let removed = sqlx::query("DELETE FROM account_places WHERE seen_at <= $1")
+            .bind(unix_now() - KNOWN_FOR)
+            .execute(&self.db)
+            .await?;
+        Ok(removed.rows_affected())
+    }
+}
+
+pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> {
+    let now = unix_now();
+    for place in places {
+        let written = sqlx::query(
+            "INSERT INTO account_places AS known (user_id, place, kind, seen_at)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (user_id, place) DO UPDATE SET seen_at = $4 WHERE known.seen_at <= $5",
+        )
+        .bind(person)
+        .bind(place.key.as_slice())
+        .bind(place.kind)
+        .bind(now)
+        .bind(now - SEEN_AGAIN_AFTER)
+        .execute(db)
+        .await?;
+        if written.rows_affected() > 0 {
+            keep_the_newest(db, person, place.kind).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn keep_the_newest(db: &PgPool, person: i64, kind: &str) -> Result<()> {
+    sqlx::query(
+        "DELETE FROM account_places WHERE user_id = $1 AND place IN (
+           SELECT place FROM account_places WHERE user_id = $1 AND kind = $2
+           ORDER BY seen_at DESC, place OFFSET $3)",
+    )
+    .bind(person)
+    .bind(kind)
+    .bind(PLACES_OF_A_KIND)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn forget_places(c: &mut PgConnection, people: &[i64]) -> Result<()> {
+    sqlx::query("DELETE FROM account_places WHERE user_id = ANY($1)")
+        .bind(people)
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+pub async fn lift(base: &Db, person: i64) -> Result<()> {
+    let subject = person.to_string();
+    Attempts::forget(base, &hour_key(&subject)).await?;
+    Attempts::forget(base, &day_key(&subject)).await
+}
+
+fn hour_key(subject: &str) -> String {
+    format!("guess-hour|{subject}")
+}
+
+fn day_key(subject: &str) -> String {
+    format!("guess-day|{subject}")
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}

@@ -1,0 +1,150 @@
+use crate::common::{Harness, PASSWORD, basic, files};
+use acloud_core::iam::By;
+use acloud_core::users::PasswordBy;
+use axum::http::StatusCode;
+use sqlx::PgPool;
+
+fn stranger(number: u32) -> String {
+    format!("198.51.{}.{}", number / 200, number % 200 + 1)
+}
+
+async fn spend_the_budget_of_strangers(harness: &Harness) {
+    for number in 0..30 {
+        let status = harness
+            .guess_from(&stranger(number), "wrong password")
+            .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "guess {number}");
+    }
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn one_account_has_one_budget_of_guesses_across_all_addresses(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+
+    spend_the_budget_of_strangers(&harness).await;
+
+    let blocked = harness.guess_from("203.0.113.9", PASSWORD).await;
+    assert_eq!(blocked, StatusCode::TOO_MANY_REQUESTS);
+    let by_app_password = harness
+        .guess_from("203.0.113.9", &harness.secret.clone())
+        .await;
+    assert_eq!(by_app_password, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn strangers_cannot_lock_out_a_place_the_person_has_used(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let home = "192.0.2.10";
+    let first = harness.guess_from(home, PASSWORD).await;
+    assert_eq!(first, StatusCode::NOT_FOUND);
+    let by_token = "192.0.2.11";
+    let synced = harness.guess_from(by_token, &harness.secret.clone()).await;
+    assert_eq!(synced, StatusCode::NOT_FOUND);
+
+    spend_the_budget_of_strangers(&harness).await;
+
+    for place in [home, by_token] {
+        let replica = harness.replica();
+        let status = replica.guess_from(place, PASSWORD).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{place}");
+    }
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_day_allows_a_hundred_wrong_passwords_of_strangers(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let mut answered = 0;
+    for number in 0..130 {
+        if number % 25 == 0 {
+            sqlx::query("UPDATE login_attempts SET started = started - 3600 WHERE key LIKE 'guess-hour|%' OR key LIKE 'addr|%'")
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        if harness
+            .guess_from(&stranger(number), "wrong password")
+            .await
+            == StatusCode::UNAUTHORIZED
+        {
+            answered += 1;
+        }
+    }
+    assert_eq!(answered, 100);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_new_password_forgets_the_places_and_frees_the_account(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let home = "192.0.2.10";
+    assert_eq!(
+        harness.guess_from(home, PASSWORD).await,
+        StatusCode::NOT_FOUND
+    );
+    spend_the_budget_of_strangers(&harness).await;
+
+    let by = By::System("test");
+    harness
+        .cloud
+        .users
+        .change_password(
+            harness.user.id,
+            "another long password".to_owned(),
+            PasswordBy::Administrator(&by),
+        )
+        .await
+        .unwrap();
+
+    let again = harness
+        .guess_from("203.0.113.9", "another long password")
+        .await;
+    assert_eq!(again, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn refused_passwords_reach_the_trail_once_an_hour(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let url = files("x");
+    let wrong = basic("alice", "wrong password");
+    for _ in 0..3 {
+        harness.send_with(Some(&wrong), "GET", &url, &[], "").await;
+    }
+
+    let noted: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE action = 'auth.login' AND outcome = 'fail'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(noted, 1);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_place_ends_with_disabling_and_after_ninety_days(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let count = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM account_places")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    harness.guess_from("192.0.2.10", PASSWORD).await;
+    assert_eq!(count().await, 1);
+
+    sqlx::query("UPDATE account_places SET seen_at = seen_at - 91 * 86400")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let pruned = harness.cloud.identity.guesses.prune_places().await.unwrap();
+    assert_eq!((pruned, count().await), (1, 0));
+
+    let (root, _) = harness.second_user("root").await;
+    harness.cloud.users.set_admin(root.id, true).await.unwrap();
+    harness.guess_from("192.0.2.12", PASSWORD).await;
+    harness
+        .cloud
+        .users
+        .set_disabled(&By::System("test"), harness.user.id, true)
+        .await
+        .unwrap();
+    assert_eq!(count().await, 0);
+}

@@ -1,6 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::By;
+use crate::guesses::{self, Place};
 use crate::identity::Step;
 use crate::tokens::{EndedAccess, end_access_of};
 use crate::users::Credentials;
@@ -123,6 +124,8 @@ impl LoginSessions {
         if kept.rows_affected() == 0 {
             return Err(Error::Unauthorized);
         }
+        let places: Vec<Place> = Place::network(&new.ip).into_iter().collect();
+        guesses::remember(&self.db, new.user_id, &places).await?;
         Ok(token)
     }
 
@@ -186,7 +189,19 @@ impl LoginSessions {
         let mut tx = self.db.begin().await?;
         let ended = end_but(&mut tx, user_id, keep_id, Told::ByThePerson).await?;
         tx.commit().await?;
+        self.remember_the_place_of(user_id, keep_id).await?;
         Ok(ended)
+    }
+
+    async fn remember_the_place_of(&self, user_id: i64, id: Option<i64>) -> Result<()> {
+        let ip: Option<String> =
+            sqlx::query_scalar("SELECT ip FROM login_sessions WHERE id = $1 AND user_id = $2")
+                .bind(id)
+                .bind(user_id)
+                .fetch_optional(&self.db)
+                .await?;
+        let places: Vec<Place> = ip.as_deref().and_then(Place::network).into_iter().collect();
+        guesses::remember(&self.db, user_id, &places).await
     }
 
     pub async fn end_of(&self, by: &By<'_>, user_id: i64, id: i64) -> Result<()> {
@@ -303,6 +318,7 @@ pub async fn end_everyone_except(db: &PgPool, by: &By<'_>, keep_user: i64) -> Re
         .fetch_all(&mut *tx)
         .await?;
     end_what_remembers(&mut tx, &people).await?;
+    guesses::forget_places(&mut tx, &people).await?;
     let removed = sqlx::query("DELETE FROM login_sessions WHERE user_id <> $1")
         .bind(keep_user)
         .execute(&mut *tx)
@@ -326,6 +342,7 @@ async fn end_but(
     told: Told,
 ) -> Result<u64> {
     end_what_remembers(c, &[user_id]).await?;
+    guesses::forget_places(c, &[user_id]).await?;
     let ended = end(c, user_id, Which::AllBut(keep_id), told).await?;
     Ok(ended.len() as u64)
 }
@@ -337,6 +354,7 @@ pub async fn end_all(c: &mut PgConnection, person: i64) -> Result<EndedAccess> {
 
 pub async fn end_sign_ins(c: &mut PgConnection, person: i64) -> Result<()> {
     end_what_remembers(c, &[person]).await?;
+    guesses::forget_places(c, &[person]).await?;
     sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
         .bind(person)
         .execute(&mut *c)

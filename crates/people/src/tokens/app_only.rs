@@ -1,4 +1,5 @@
 use super::{TOKEN_LENGTH, Tokens};
+use crate::guesses::{self, Place};
 use crate::users::User;
 use acloud_base::secret::{digest, unix_now};
 use acloud_base::{Error, Result};
@@ -107,7 +108,7 @@ impl Tokens {
             return Ok(None);
         }
         let hash = digest(secret);
-        let claimed = sqlx::query_as(CLAIM)
+        let claimed: Option<Claimed> = sqlx::query_as(CLAIM)
             .bind(hash.as_slice())
             .bind(login)
             .bind(unix_now())
@@ -124,6 +125,10 @@ impl Tokens {
                 .bind(unix_now())
                 .execute(&self.db)
                 .await?;
+        }
+        if let Some(found) = &claimed {
+            let places: Vec<Place> = Place::network(client).into_iter().collect();
+            guesses::remember(&self.db, found.user.id, &places).await?;
         }
         Ok(claimed)
     }

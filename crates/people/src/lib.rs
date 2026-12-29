@@ -2,6 +2,7 @@ pub mod agents;
 mod by;
 pub mod gone;
 pub mod groups;
+pub mod guesses;
 mod homes;
 pub mod identity;
 pub mod invitations;

@@ -91,6 +91,18 @@ impl Harness {
         (user, secret)
     }
 
+    pub async fn guess_from(&self, address: &str, secret: &str) -> StatusCode {
+        let request = Request::builder()
+            .method("GET")
+            .uri("/remote.php/dav/files/alice/x")
+            .header("host", "cloud.test")
+            .header("authorization", basic("alice", secret))
+            .extension(acloud_rights::zones::ClientAddress(address.to_owned()))
+            .body(Body::empty())
+            .unwrap();
+        self.app.clone().oneshot(request).await.unwrap().status()
+    }
+
     pub fn auth(&self) -> String {
         basic("alice", &self.secret)
     }
