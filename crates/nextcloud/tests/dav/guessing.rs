@@ -1,6 +1,7 @@
 use crate::common::{Harness, PASSWORD, basic, files};
 use acloud_base::audit;
 use acloud_core::iam::By;
+use acloud_core::identity::Place;
 use acloud_core::testing::aging::{age_attempts, age_known_places, known_places};
 use acloud_core::users::PasswordBy;
 use axum::http::StatusCode;
@@ -149,4 +150,48 @@ async fn an_account_keeps_its_thirty_two_newest_networks(pool: PgPool) {
         replica.guess_from(&address, &replica.secret.clone()).await;
     }
     assert_eq!(known_places(&pool).await.unwrap(), 32);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn all_known_networks_share_one_budget_of_a_day(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let networks: Vec<String> = (1..=20).map(|number| format!("192.0.2.{number}")).collect();
+    for network in &networks {
+        let replica = harness.replica();
+        let status = replica.guess_from(network, &harness.secret.clone()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    let mut answered = 0;
+    for network in &networks {
+        for _ in 0..8 {
+            let status = harness.guess_from(network, "wrong password").await;
+            answered += u32::from(status == StatusCode::UNAUTHORIZED);
+        }
+    }
+
+    assert_eq!(answered, 100);
+    let guesses = &harness.cloud.identity.guesses;
+    let browser = [Place::browser("the laptop")];
+    guesses.know(harness.user.id, &browser).await.unwrap();
+    assert!(guesses.admit("alice", &browser).await.is_ok());
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn revoking_an_app_password_forgets_the_networks(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    harness
+        .guess_from("192.0.2.10", &harness.secret.clone())
+        .await;
+    let browser = [Place::browser("the laptop")];
+    let guesses = &harness.cloud.identity.guesses;
+    guesses.know(harness.user.id, &browser).await.unwrap();
+    assert_eq!(known_places(&pool).await.unwrap(), 2);
+
+    let tokens = &harness.cloud.tokens;
+    let listed = tokens.list(harness.user.id).await.unwrap();
+    tokens.revoke(harness.user.id, listed[0].id).await.unwrap();
+
+    assert_eq!(known_places(&pool).await.unwrap(), 1);
+    assert!(guesses.knows(harness.user.id, &browser).await.unwrap());
 }

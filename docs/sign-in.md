@@ -21,7 +21,7 @@ Wrong passwords are counted per account, whatever address they come from: 30 in 
 - a browser that completed a sign-in, second factor included. It holds a cookie with a random value that says nothing about anybody. Several accounts can share it.
 - a network (an IPv4 address, or an IPv6 /64) the account completed a sign-in from, or used an app password from.
 
-Such a place has its own limit of 30 wrong passwords in an hour, so strangers cannot lock a person out. A right password on its own makes nothing known. Passkeys, single sign-on and app passwords are not affected.
+Such a place has its own limit of 30 wrong passwords in an hour, so strangers cannot lock a person out. All known networks of an account together take at most 100 wrong passwords a day, so networks collected with a stolen app password give no more guesses. A browser is not part of that sum. Removing any app password forgets all known networks of the account. A right password on its own makes nothing known. Passkeys, single sign-on and app passwords are not affected.
 
 What stays: during such an attack, somebody on a new network with a new browser cannot sign in with the password. An administrator setting a new password lifts the pause. There is no password reset by mail.
 

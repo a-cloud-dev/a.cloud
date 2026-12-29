@@ -10,6 +10,9 @@ const ONE_DAY: i64 = 86_400;
 const HOUR_OF_STRANGERS: Attempts = Attempts::new(30, ONE_HOUR);
 const DAY_OF_STRANGERS: Attempts = Attempts::new(100, ONE_DAY);
 const HOUR_OF_ONE_PLACE: Attempts = Attempts::new(30, ONE_HOUR);
+const DAY_OF_ALL_NETWORKS: Attempts = Attempts::new(100, ONE_DAY);
+const NETWORK: &str = "network";
+const BROWSER: &str = "browser";
 const NOTES_OF_AN_HOUR: Attempts = Attempts::new(1, ONE_HOUR);
 const KNOWN_FOR: i64 = 90 * ONE_DAY;
 const SEEN_AGAIN_AFTER: i64 = ONE_HOUR;
@@ -36,12 +39,12 @@ impl Place {
     #[must_use]
     pub fn network(address: &str) -> Option<Self> {
         address.parse::<std::net::IpAddr>().ok()?;
-        Some(Self::of("network", &address_key(address)))
+        Some(Self::of(NETWORK, &address_key(address)))
     }
 
     #[must_use]
     pub fn browser(secret: &str) -> Self {
-        Self::of("browser", secret)
+        Self::of(BROWSER, secret)
     }
 
     fn of(kind: &'static str, value: &str) -> Self {
@@ -76,16 +79,8 @@ impl Guesses {
             || format!("x:{}", login.to_lowercase()),
             |id| id.to_string(),
         );
-        let budgets = match self.known(person, places).await? {
-            Some(place) => vec![(
-                HOUR_OF_ONE_PLACE,
-                format!("guess-place|{subject}|{}", hex(&place)),
-            )],
-            None => vec![
-                (HOUR_OF_STRANGERS, hour_key(&subject)),
-                (DAY_OF_STRANGERS, day_key(&subject)),
-            ],
-        };
+        let known = self.known(person, places).await?;
+        let budgets = budgets(&subject, known);
         for (budget, key) in &budgets {
             budget.count(&self.base, key).await?;
         }
@@ -140,7 +135,7 @@ impl Guesses {
             .await?)
     }
 
-    async fn known(&self, person: Option<i64>, places: &[Place]) -> Result<Option<[u8; 32]>> {
+    async fn known(&self, person: Option<i64>, places: &[Place]) -> Result<Option<Place>> {
         let keys: Vec<&[u8]> = places.iter().map(|place| place.key.as_slice()).collect();
         let found: Option<Vec<u8>> = sqlx::query_scalar(
             "SELECT place FROM account_places
@@ -152,7 +147,10 @@ impl Guesses {
         .bind(unix_now() - KNOWN_FOR)
         .fetch_optional(&self.db)
         .await?;
-        Ok(found.and_then(|place| place.try_into().ok()))
+        Ok(places
+            .iter()
+            .find(|place| found.as_deref() == Some(place.key.as_slice()))
+            .copied())
     }
 
     pub async fn knows(&self, person: i64, places: &[Place]) -> Result<bool> {
@@ -170,6 +168,21 @@ impl Guesses {
             .await?;
         Ok(removed.rows_affected())
     }
+}
+
+fn budgets(subject: &str, known: Option<Place>) -> Vec<(Attempts, String)> {
+    let Some(place) = known else {
+        return vec![
+            (HOUR_OF_STRANGERS, hour_key(subject)),
+            (DAY_OF_STRANGERS, day_key(subject)),
+        ];
+    };
+    let own = format!("guess-place|{subject}|{}", hex(&place.key));
+    let mut budgets = vec![(HOUR_OF_ONE_PLACE, own)];
+    if place.kind == NETWORK {
+        budgets.push((DAY_OF_ALL_NETWORKS, networks_key(subject)));
+    }
+    budgets
 }
 
 pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> {
@@ -202,7 +215,8 @@ pub async fn forget_places(c: &mut PgConnection, people: &[i64]) -> Result<()> {
 pub async fn lift(base: &Db, person: i64) -> Result<()> {
     let subject = person.to_string();
     Attempts::forget(base, &hour_key(&subject)).await?;
-    Attempts::forget(base, &day_key(&subject)).await
+    Attempts::forget(base, &day_key(&subject)).await?;
+    Attempts::forget(base, &networks_key(&subject)).await
 }
 
 fn hour_key(subject: &str) -> String {
@@ -211,6 +225,10 @@ fn hour_key(subject: &str) -> String {
 
 fn day_key(subject: &str) -> String {
     format!("guess-day|{subject}")
+}
+
+fn networks_key(subject: &str) -> String {
+    format!("guess-networks|{subject}")
 }
 
 fn hex(bytes: &[u8]) -> String {
