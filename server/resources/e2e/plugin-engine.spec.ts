@@ -64,12 +64,14 @@ async function answer(page: Page): Promise<{ status: number; body: string }> {
   return { status: response.status(), body: await response.text() }
 }
 
+const nextKey = (page: Page) => (process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
+
 async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeVisible()
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
   for (let steps = 0; steps < 200; steps += 1) {
     if (await target.evaluate((element) => element === document.activeElement)) return
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(nextKey(page))
   }
   await expect(target).toBeFocused()
 }
