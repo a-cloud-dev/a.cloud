@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { SIGNED_OUT, expect, test } from './fixtures'
 import { createPerson, signIn, xsrf } from './helpers'
+import { faultsOf } from './support/faults'
 import { installProbe, openProbeShelf } from './support/probe'
 import type { Shelf } from './support/shelf'
 
@@ -77,7 +78,7 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   await open(page, path)
   await open(other.page, `${second.url}${path}`)
   const failures: string[] = []
-  for (const one of [page, other.page]) one.on('pageerror', (error) => failures.push(error.message))
+  for (const one of [page, other.page]) faultsOf(one, failures)
   await editor(page).click()
   await page.keyboard.type('start ')
   await same(page, other.page)

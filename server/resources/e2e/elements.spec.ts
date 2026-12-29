@@ -234,7 +234,7 @@ async function movedWhileLoading(page: Page, name: string, width: number, part: 
   await page.goto(`/elements.html?case=${name}`, { waitUntil: 'commit' })
   const below = page.getByText('Below')
   await expect(below).toBeVisible()
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect.poll(() => below.evaluate((text) => document.fonts.check(getComputedStyle(text).font, text.textContent ?? ''))).toBe(true)
   const before = await box(below)
   await expect(page.locator(loaded)).toHaveCount(0)
   release()
