@@ -196,3 +196,33 @@ async fn a_refusal_says_that_links_are_turned_off(app: Application) {
         assert_eq!(said, "Links are turned off on this server");
     }
 }
+
+#[laravel::test(app = support::app)]
+async fn another_website_cannot_write_with_what_a_browser_remembers(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    let form = [("path", "/Docs"), ("shareType", "3")];
+
+    for site in ["cross-site", "same-site"] {
+        app.post(format!("{SHARES}?format=json"))
+            .header("authorization", &alice.authorization)
+            .header("sec-fetch-site", site)
+            .form(form)
+            .await
+            .assert_forbidden();
+        app.get("/ocs/v2.php/core/getapppassword")
+            .header("authorization", support::basic("alice", support::PASSWORD))
+            .header("sec-fetch-site", site)
+            .await
+            .assert_forbidden();
+    }
+    assert_eq!(alice.all().await, json!([]));
+
+    for site in ["same-origin", "none"] {
+        app.post(format!("{SHARES}?format=json"))
+            .header("authorization", &alice.authorization)
+            .header("sec-fetch-site", site)
+            .form(form)
+            .await
+            .assert_ok();
+    }
+}
