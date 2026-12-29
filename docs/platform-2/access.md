@@ -42,13 +42,13 @@ Deleting the last account or group that holds `share` on a shared resource leave
 - `given-to` says what the administrator chose: a person, a team folder or nobody.
 - `things` lists what they owned, and what was registered as shared and nobody else manages, with whom it is shared. A thing that belongs to somebody else is never listed, also when the person could share it.
 - `hand-over` names a new owner or manager: the chosen person, or somebody who already holds `share` on the thing.
-- `unregister` lets a thing go that nobody else has, with its shares and the search entries that name nothing else that is still there.
+- `unregister` lets a thing go that nobody else has, with its shares and every search entry that names it, also one that names something else that is still there: the app writes that entry again.
 
 A thing somebody else still manages, or one to let go that others still have, is a `conflict`. Everything else, also a later or repeated call after the event, is `denied`.
 
-When every app has answered, the hourly clean-up settles the rest. What nobody else has is removed with its shares and search entries, also what earlier deletions left behind. What others still have goes to the chosen person; without one it waits in the list for administrators and is never deleted. Things that were registered as shared from the start and never belonged to one person are cleared only if the person who left was the only one who had them.
+When every app has answered, the hourly clean-up settles the rest. What nobody else has is removed with its shares and search entries, also what earlier deletions left behind. What others still have goes to the chosen person; without one it waits in the list for administrators and is never deleted. Things that were registered as shared from the start and never belonged to one person are cleared only if the person who left was the only one who had them. What belongs to an app that was removed with its data kept, or to a kind an update dropped, waits until the app or the kind is back, and no list shows it.
 
-`identity.standing-of` tells a job or an event whether ids belong to people who are `active`, `away` (disabled or in the time of grace), `gone` for good, or `unknown`. `active` and `away` are said only of people who own something in the app, or whom a share or a file was given to there; everybody else is `unknown`. `gone` is said of everybody who is gone, because an app has to clear up after people whose shares went with them.
+`identity.standing-of` tells a job or an event whether ids belong to people who are `active`, `away` (disabled or in the time of grace), `gone` for good, or `unknown`. `active` and `away` are said only of people who own something in the app, or whom a share or a file was given to there, themselves or through a group; what is open to everyone does not count; everybody else is `unknown`. `gone` is said of everybody who is gone, because an app has to clear up after people whose shares went with them.
 
 ## Using a list
 

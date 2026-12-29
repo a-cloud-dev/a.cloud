@@ -112,15 +112,16 @@ async fn an_app_neither_takes_a_thing_from_others_nor_gives_it_to_a_mere_reader(
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_search_entry_that_also_names_a_thing_that_stays_is_kept() {
+async fn no_search_entry_keeps_the_text_of_a_thing_that_is_removed() {
     let world = Leaving::new().await;
     let env = &world.env;
     let steps: &[&[&str]] = &[
         &["index", "only", "own", "harbour"],
         &["index", "both", "own+lent", "harbour"],
         &["index", "neither", "own+alone", "harbour"],
+        &["index", "others", "lent", "harbour"],
     ];
-    assert_eq!(env.run(NOTES, env.bob, SCOPE, steps).await, ["ok:"; 3]);
+    assert_eq!(env.run(NOTES, env.bob, SCOPE, steps).await, ["ok:"; 4]);
     index(env).await;
     world.remove(Fate::Keep).await;
     world.all_done().await;
@@ -128,7 +129,7 @@ async fn a_search_entry_that_also_names_a_thing_that_stays_is_kept() {
     world.cleared().await;
 
     let kept = store::entries(&env.cloud.db, NOTES).await.unwrap();
-    assert_eq!(kept, ["both"]);
+    assert_eq!(kept, ["others"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

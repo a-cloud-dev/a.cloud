@@ -7,7 +7,7 @@ const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
     AND (EXISTS (SELECT 1 FROM plugin_resources
             WHERE owner_id = users.id AND tenant = $2 AND plugin_id = $3)
         OR EXISTS (SELECT 1 FROM plugin_resource_shares
-            WHERE tenant = $2 AND plugin_id = $3 AND (everyone OR user_id = users.id
+            WHERE tenant = $2 AND plugin_id = $3 AND (user_id = users.id
                 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
         OR EXISTS (SELECT 1 FROM plugin_file_grants
             WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))";

@@ -21,12 +21,8 @@ const UPSERT: &str =
     RETURNING id";
 const FORGET: &str = "DELETE FROM plugin_search_entries
     WHERE tenant = $1 AND plugin_id = $2 AND entry_id = $3 RETURNING id";
-const FORGET_ABOUT: &str = "DELETE FROM plugin_search_entries e
-    WHERE tenant = $1 AND plugin_id = $2 AND about @> $3
-      AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(e.about) AS named (kind text, id text)
-          JOIN plugin_resources r ON (r.tenant, r.plugin_id, r.kind, r.resource_id)
-                                     = (e.tenant, e.plugin_id, named.kind, named.id))
-    RETURNING id";
+const FORGET_ABOUT: &str = "DELETE FROM plugin_search_entries
+    WHERE tenant = $1 AND plugin_id = $2 AND about @> $3 RETURNING id";
 const REINDEX: &str = "SELECT acloud_plugin_host.put(m.plugin_id, $2, m.scope,
         jsonb_build_array(jsonb_build_object('kind', 'source', 'name', 'source', 'key', '',
             'payload', '{}'::jsonb)))

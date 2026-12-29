@@ -2,13 +2,16 @@ use acloud_core::iam::By;
 use acloud_core::users::deletion::Fate;
 
 use crate::farewells::{Leaving, RETENTION_DAYS};
-use crate::harness::user;
+use crate::harness::{NOTES, SCOPE, user};
 use crate::work::disable;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_job_learns_whether_a_person_is_here_away_or_gone_and_nothing_is_guessed() {
     let world = Leaving::new().await;
     let env = &world.env;
+    let to_all: &[&str] = &["grant", "page", "lent", "everyone", "read"];
+    let made = env.run(NOTES, env.bob, SCOPE, &[to_all]).await;
+    assert!(made[0].starts_with("ok:"), "{made:?}");
     let team = env.cloud.teams.create("Plans", None).await.unwrap();
     disable(env, world.carol).await;
     env.cloud
