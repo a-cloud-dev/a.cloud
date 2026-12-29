@@ -107,7 +107,14 @@ async fn an_app_signs_in_with_a_key_that_nobody_can_read_afterwards() {
     let cloud = site.world.app.resolve::<Cloud>().await;
     let audit = plugin_store::audit_text(&cloud.db).await.expect("audit");
     let said = String::from_utf8_lossy(&logs.0.lock().expect("logs")).into_owned();
-    assert!(said.contains("an app signs in with a kept key"), "{said}");
+    let line = said
+        .lines()
+        .find(|line| line.contains("signs in with a kept key"));
+    let line = line.expect("a line in the log");
+    for part in ["key=box", "way=delivery"] {
+        assert!(line.contains(part), "{line}");
+    }
+    assert!(!line.contains("anna"), "{line}");
     for trace in [KEY, SENT, "Y29ycmVjdCBob3JzZSBiYXR0ZXJ5"] {
         assert!(!said.contains(trace) && !audit.contains(trace));
     }

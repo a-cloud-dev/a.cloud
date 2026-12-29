@@ -53,7 +53,7 @@ pub async fn opened(env: &Env, name: &str, at: (&str, &str, u16)) -> Option<Stri
         .for_connection(SCOPE, ("main", NOTES, name), at)
         .await;
     match found {
-        Ok(key) => key.map(|key| key.reveal().to_owned()),
+        Ok(key) => key.map(|key| key.secret.reveal().to_owned()),
         Err(CapabilityError::Denied) => Some("denied".to_owned()),
         Err(error) => panic!("{error}"),
     }

@@ -1,10 +1,10 @@
 use sqlx::PgConnection;
 
-use super::{Secret, Secrets, checked};
+use super::{OwnedSecret, Secret, Secrets, checked};
 use crate::servers::is_server_name;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
-const OPENED: &str = "SELECT s.sealed FROM plugin_secrets s
+const OPENED: &str = "SELECT s.sealed, s.person_id FROM plugin_secrets s
     WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.name = $3 AND s.host = $4
       AND (s.person_id IS NULL
         OR EXISTS (SELECT 1 FROM users u WHERE u.id = s.person_id AND NOT u.is_disabled))";
@@ -45,7 +45,7 @@ impl Secrets {
         scope: &str,
         (tenant, plugin, name): (&str, &str, &str),
         (reach, host, port): (&str, &str, u16),
-    ) -> CapabilityResult<Option<Secret>> {
+    ) -> CapabilityResult<Option<OwnedSecret>> {
         let may_keep = sqlx::query_scalar(MAY_KEEP).bind(scope).bind(plugin);
         if !may_keep.fetch_one(&self.db).await? {
             return Err(CapabilityError::Denied);
@@ -58,17 +58,19 @@ impl Secrets {
         &self,
         (tenant, plugin, name): (&str, &str, &str),
         host: &str,
-    ) -> CapabilityResult<Option<Secret>> {
-        let sealed: Option<String> = sqlx::query_scalar(OPENED)
+    ) -> CapabilityResult<Option<OwnedSecret>> {
+        let found: Option<(String, Option<i64>)> = sqlx::query_as(OPENED)
             .bind(tenant)
             .bind(plugin)
             .bind(name)
             .bind(host)
             .fetch_optional(&self.db)
             .await?;
-        sealed
-            .map(|sealed| self.vault.open(&sealed).map(Secret))
-            .transpose()
+        let Some((sealed, owner)) = found else {
+            return Ok(None);
+        };
+        let secret = Secret(self.vault.open(&sealed)?);
+        Ok(Some(OwnedSecret { secret, owner }))
     }
 }
 

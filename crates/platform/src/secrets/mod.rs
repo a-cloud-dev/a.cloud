@@ -31,6 +31,9 @@ const COUNT_OTHERS_OF_PERSON: &str = "SELECT count(*) FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name <> $3 AND person_id = $4";
 const IS_OF_ANOTHER: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS DISTINCT FROM $4)";
+const IS_OF_ANOTHER_PERSON: &str = "SELECT EXISTS (SELECT 1 FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS NOT NULL
+      AND person_id IS DISTINCT FROM $4)";
 const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND coalesce(m.manifest_json -> 'secrets' ? $5, false))";
@@ -68,6 +71,11 @@ pub(crate) struct Before {
 }
 
 pub struct Secret(String);
+
+pub struct OwnedSecret {
+    pub secret: Secret,
+    pub owner: Option<i64>,
+}
 
 impl Secret {
     pub fn reveal(&self) -> &str {
@@ -109,17 +117,7 @@ pub(crate) fn checked_value(value: &str) -> CapabilityResult<&str> {
 }
 
 pub(crate) fn of_another() -> CapabilityError {
-    CapabilityError::Conflict("this secret belongs to somebody else: remove it first".into())
-}
-
-pub(crate) fn removal(by: &Invocation, name: &str) -> CapabilityResult<Effect> {
-    let name = checked(name)?.to_owned();
-    let person = match by.principal {
-        Principal::User(person) => Some(person),
-        Principal::Service(_) => None,
-    };
-    let payload = json!({ "by": person });
-    Ok(Effect::new("secret-remove", "secret", Some(name), payload))
+    CapabilityError::Conflict("this secret belongs to somebody else: take another name".into())
 }
 
 #[derive(Clone)]
@@ -131,6 +129,27 @@ pub struct Secrets {
 impl Secrets {
     pub(crate) const fn new(db: PgPool, vault: Vault) -> Self {
         Self { db, vault }
+    }
+
+    pub(crate) async fn removal(&self, by: &Invocation, name: &str) -> CapabilityResult<Effect> {
+        let name = checked(name)?;
+        let person = match by.principal {
+            Principal::User(person) => Some(person),
+            Principal::Service(_) => None,
+        };
+        let is_of_another: bool = sqlx::query_scalar(IS_OF_ANOTHER_PERSON)
+            .bind(&by.tenant)
+            .bind(&by.plugin)
+            .bind(name)
+            .bind(person)
+            .fetch_one(&self.db)
+            .await?;
+        if is_of_another {
+            return Err(of_another());
+        }
+        let payload = json!({ "by": person });
+        let name = Some(name.to_owned());
+        Ok(Effect::new("secret-remove", "secret", name, payload))
     }
 
     pub(crate) async fn sealed(
@@ -278,6 +297,7 @@ impl Secrets {
 
     pub async fn open(&self, by: &Invocation, name: &str, host: &str) -> CapabilityResult<Secret> {
         let key = (by.tenant.as_str(), by.plugin.as_str(), checked(name)?);
-        self.opened(key, host).await?.ok_or(CapabilityError::Denied)
+        let found = self.opened(key, host).await?;
+        Ok(found.ok_or(CapabilityError::Denied)?.secret)
     }
 }

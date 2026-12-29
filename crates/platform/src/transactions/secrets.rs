@@ -1,7 +1,7 @@
 use acloud_rights::{Error as CapabilityError, Principal, Result as CapabilityResult};
 
 use super::PlatformTransaction;
-use crate::secrets::{Before, NewKey, of_another, removal};
+use crate::secrets::{Before, NewKey, of_another};
 
 impl PlatformTransaction {
     pub async fn set_secret(
@@ -60,7 +60,9 @@ impl PlatformTransaction {
     }
 
     pub async fn remove_secret(&mut self, name: &str) -> CapabilityResult<()> {
-        self.emit(removal(&self.invocation, name)?).await
+        let secrets = &self.capabilities.secrets;
+        let effect = secrets.removal(&self.invocation, name).await?;
+        self.emit(effect).await
     }
 
     pub async fn has_secret(&mut self, name: &str) -> CapabilityResult<bool> {

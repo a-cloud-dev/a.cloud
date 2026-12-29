@@ -298,9 +298,10 @@ impl ServiceHost for PartHost {
             (way, host, *port),
         );
         match inside(&**around, reading).await.ok_or_else(ending)? {
-            Ok(Some(key)) => {
-                tracing::info!(plugin = %self.plugin, name = %way, %host, port, "an app signs in with a kept key");
-                Ok(KeptKey::new(key.reveal().to_owned()))
+            Ok(Some(kept)) => {
+                let person = kept.owner;
+                tracing::info!(plugin = %self.plugin, key = %name, person, %way, %host, port, "an app signs in with a kept key");
+                Ok(KeptKey::new(kept.secret.reveal().to_owned()))
             }
             Ok(None) => Err(Failure::Missing),
             Err(CapabilityError::Invalid(_)) => Err(Failure::Invalid),

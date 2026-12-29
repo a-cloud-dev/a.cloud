@@ -3160,6 +3160,8 @@ tests = [
   "crates/platform/tests/suite/connection_secrets.rs::one_person_cannot_use_up_the_room_of_the_others",
   "crates/platform/tests/suite/connection_secrets.rs::a_key_rests_while_the_app_may_not_keep_keys",
   "crates/platform/tests/suite/secret_owners.rs::a_key_is_replaced_only_by_its_owner",
+  "crates/platform/tests/suite/secret_owners.rs::a_key_is_removed_only_by_its_owner",
+  "crates/platform/tests/suite/secret_owners.rs::the_database_itself_removes_a_key_only_for_its_owner",
   "crates/platform/tests/suite/secret_owners.rs::one_transaction_gives_a_name_one_owner",
   "crates/platform/tests/suite/secret_owners.rs::an_administrator_does_not_take_over_the_key_of_a_person",
   "crates/platform/tests/suite/secret_owners.rs::of_two_people_at_once_one_gets_the_name",

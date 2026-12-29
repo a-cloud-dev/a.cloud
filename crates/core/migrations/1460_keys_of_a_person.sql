@@ -51,15 +51,20 @@ CREATE FUNCTION public.plugin_drop_secret(of_plugin text, of_tenant text, of_nam
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 DECLARE
+    remover bigint := (dropped ->> 'by')::bigint;
     person bigint;
 BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('secrets ' || of_tenant || ' ' || of_plugin, 0));
     DELETE FROM public.plugin_secrets
     WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = of_name
     RETURNING person_id INTO person;
-    IF person IS NOT NULL THEN
-        PERFORM public.plugin_tell_of_secret(of_plugin, of_tenant, of_name, 'remove',
-            (dropped ->> 'by')::bigint);
+    IF person IS NULL THEN
+        RETURN;
     END IF;
+    IF person IS DISTINCT FROM remover THEN
+        RAISE EXCEPTION 'this secret belongs to somebody else' USING ERRCODE = 'unique_violation';
+    END IF;
+    PERFORM public.plugin_tell_of_secret(of_plugin, of_tenant, of_name, 'remove', remover);
 END $$;
 
 CREATE FUNCTION public.plugin_forget_connection_secrets() RETURNS trigger

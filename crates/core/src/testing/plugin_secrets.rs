@@ -38,3 +38,17 @@ pub async fn give_secret<'e>(db: impl PgExecutor<'e>, name: &str, person: i64) -
         .await?;
     Ok(())
 }
+
+pub async fn drop_secret<'e>(
+    db: impl PgExecutor<'e>,
+    (plugin, name): (&str, &str),
+    by: Option<i64>,
+) -> Result<()> {
+    sqlx::query("SELECT plugin_drop_secret($1, 'main', $2, jsonb_build_object('by', $3::bigint))")
+        .bind(plugin)
+        .bind(name)
+        .bind(by)
+        .execute(db)
+        .await?;
+    Ok(())
+}
