@@ -189,3 +189,22 @@ async fn choosing_a_file_again_never_takes_writing_away_and_taking_back_does() {
     let after = env.notes(&[&["file-get", &id]]).await;
     assert_eq!(after, ["err:not-found:"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_app_keeps_stays_when_the_account_that_uploaded_it_is_deleted() {
+    let env = Env::new().await;
+    let kept = surface_upload(&env, "shared").await.unwrap();
+    let waiting = surface_upload(&env, "waiting").await.unwrap();
+    let lines = request(&env, &kept, &[&["keep", &kept]]).await;
+    assert_eq!(lines, ["ok:"]);
+
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(env.ada)
+        .execute(&mut *env.cloud.connection().await.unwrap())
+        .await
+        .unwrap();
+
+    let blobs = env.capabilities.blobs;
+    let gone = blobs.not_kept(MAIN, NOTES, &[&kept, &waiting]).await;
+    assert_eq!(gone.unwrap(), [waiting]);
+}
