@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
+import { faultsOf } from './support/faults'
 import { installProbe, openProbeShelf } from './support/probe'
 import type { Shelf } from './support/shelf'
 
@@ -16,8 +17,7 @@ test.afterAll(() => shelf.close())
 
 test('the page of an installed plugin shows its table and its form changes it', async ({ page }) => {
   test.setTimeout(300_000)
-  const failures: string[] = []
-  page.on('pageerror', (error) => failures.push(error.message))
+  const failures = faultsOf(page)
   page.on('console', (message) => {
     if (message.type() === 'error') failures.push(message.text())
   })

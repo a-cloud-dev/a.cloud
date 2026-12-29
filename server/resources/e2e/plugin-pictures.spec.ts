@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { SIGNED_OUT, expect, test } from './fixtures'
 import { putFile, rootFolderId, signIn, xsrf } from './helpers'
+import { faultsOf } from './support/faults'
 import { installProbe, openProbeShelf } from './support/probe'
 import type { Shelf } from './support/shelf'
 
@@ -43,9 +44,8 @@ test('an app shows the picture of a file, and only its icon to whoever may not s
   const context = await browser.newContext({ baseURL: cloud.url, storageState: SIGNED_OUT })
   const other = await context.newPage()
   await signIn(other, person.login, person.password)
-  const faults: string[] = []
+  const faults = faultsOf(other)
   const toldApp: string[] = []
-  other.on('pageerror', (error) => faults.push(error.message))
   other.on('request', (request) => {
     if (request.method() !== 'GET' && request.url().includes('/apps/page-probe')) toldApp.push(request.url())
   })
