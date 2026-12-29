@@ -112,6 +112,7 @@ export const en = {
   'store.remove.delete': 'Delete everything {name} stored',
   'store.remove.deleteHint': 'Its records and own files, settings, passwords, keys, notices and planned work. People’s own files in Files stay.',
   'store.remove.forever': 'Everything {name} stored is deleted for good. This cannot be undone. People’s own files in Files stay.',
+  'store.remove.devices': 'What {name} keeps on people’s devices is lost for good, also when you keep its data here.',
   'store.remove.confirmDelete': 'Uninstall and delete the data of {name}',
   'store.removed.heading': 'Removed apps with data',
   'store.removed.on': 'removed {date}',

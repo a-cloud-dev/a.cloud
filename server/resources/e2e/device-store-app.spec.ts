@@ -104,12 +104,12 @@ async function openAdminPage(page: Page): Promise<void> {
   await expect(page.getByText('Keep data on the devices of people')).toBeVisible()
 }
 
-test('an app whose permission is withdrawn has no store, and a new permission begins anew', async ({ page }) => {
+test('an app whose permission is withdrawn reaches no store, and finds its line when it is permitted again', async ({ page }) => {
   await keepLine(page, 'spring tide')
   await openAdminPage(page)
   await permit(page, false)
   await says(page, 'unavailable')
   await openAdminPage(page)
   await permit(page, true)
-  await says(page, 'nothing yet')
+  await says(page, 'found spring tide')
 })

@@ -36,7 +36,8 @@ const STORE: &str = include_str!("../../../resources/js/remote/surface/store.js"
 const DOCUMENT: &str = include_str!("../../../resources/js/remote/surface/document.html");
 const POLICY: &str = include_str!("../../../resources/js/remote/surface/policy.txt");
 
-static SCRIPT: LazyLock<String> = LazyLock::new(|| format!("{SEAL}{{{HOLD}{SCROLL}{FIT}{STORE}{BOOT}}}"));
+static SCRIPT: LazyLock<String> =
+    LazyLock::new(|| format!("{SEAL}{{{HOLD}{SCROLL}{FIT}{STORE}{BOOT}}}"));
 static SCRIPT_HASH: LazyLock<String> =
     LazyLock::new(|| STANDARD.encode(Sha256::digest(SCRIPT.as_bytes())));
 

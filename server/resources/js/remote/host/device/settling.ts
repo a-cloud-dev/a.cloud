@@ -39,7 +39,7 @@ export function isOver({ kept, bound }: Held, { signIn, ended, apps }: DeviceSto
   if (bound && ended.includes(bound.signIn)) return true
   if (signIn?.person !== kept.person) return false
   const app = apps[kept.app]
-  return app !== undefined && (app.reach === 'gone' || app.reach === 'denied' || app.installed !== kept.installed)
+  return app !== undefined && (app.reach === 'gone' || app.installed !== kept.installed)
 }
 
 export type Verdict = 'clear' | 'bind' | 'leave'

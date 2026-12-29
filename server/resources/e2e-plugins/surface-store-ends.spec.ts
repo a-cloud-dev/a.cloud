@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page } from '@playwright/test'
 import { enter } from './shell.ts'
-import { EMPTY, get, heldIn, keys, openVault, put, signInAnew, signInAs, signOut, steer } from './vault.ts'
+import { clear, EMPTY, get, heldIn, keys, openVault, put, signInAnew, signInAs, signOut, steer } from './vault.ts'
 
 const traces = async (page: Page) => (await page.context().cookies()).filter(({ name }) => name.startsWith('acloud_kept_')).map(({ name }) => name)
 
@@ -201,13 +201,17 @@ test('an app that is switched off is not reached and one that is removed is empt
   expect(await keys(await openVault(page))).toEqual({ value: [] })
 })
 
-test('an app without the right gets no store, and what it kept is emptied', async ({ page }) => {
+test('an app that loses its right reaches no store, and finds what it kept when the right is back', async ({ page }) => {
   await put(await openVault(page), { a: [1] })
   await steer(page, 'app=easel&is=denied')
-  expect(await get(await openVault(page), ['a'])).toEqual({ code: 'unavailable' })
-  expect(await heldIn(page)).toEqual(EMPTY)
+  const vault = await openVault(page)
+  expect(await get(vault, ['a'])).toEqual({ code: 'unavailable' })
+  expect(await put(vault, { a: [2] })).toEqual({ code: 'unavailable' })
+  expect(await clear(vault)).toEqual({ code: 'unavailable' })
+  await page.goto('/files')
+  await page.waitForLoadState('networkidle')
   await steer(page, 'app=easel&is=open')
-  expect(await keys(await openVault(page))).toEqual({ value: [] })
+  expect(await get(await openVault(page), ['a'])).toEqual({ value: [[1]] })
 })
 
 test('an app that is updated keeps its store and one installed anew does not get it', async ({ page }) => {

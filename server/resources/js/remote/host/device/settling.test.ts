@@ -21,11 +21,12 @@ test('a store ends only when its sign-in was ended on purpose, never because it 
   expect(isOver(held, view({ ended: ['another'] }))).toBe(false)
 })
 
-test('a store ends with its app and its right, not when the app is switched off or belongs to another person', async () => {
+test('a store ends with its app, not when the app loses its right, is switched off or belongs to another person', async () => {
   const held = { kept: await keep(), bound: { signIn: 'mine' } }
 
   expect(isOver(held, view({ apps: { notes: { reach: 'gone', installed: null } } }))).toBe(true)
-  expect(isOver(held, view({ apps: { notes: { reach: 'denied', installed: 5 } } }))).toBe(true)
+  expect(isOver(held, view({ apps: { notes: { reach: 'denied', installed: 5 } } }))).toBe(false)
+  expect(isOver(held, view({ apps: { notes: { reach: 'denied', installed: 6 } } }))).toBe(true)
   expect(isOver(held, view({ apps: { notes: { reach: 'open', installed: 6 } } }))).toBe(true)
   expect(isOver(held, view({ apps: { notes: { reach: 'off', installed: 5 } } }))).toBe(false)
   expect(isOver(held, view({ signIn: { person: 2, mark: 'here' }, apps: { notes: { reach: 'gone', installed: null } } }))).toBe(false)

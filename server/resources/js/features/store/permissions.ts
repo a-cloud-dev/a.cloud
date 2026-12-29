@@ -1,4 +1,7 @@
+import type { AdminAppView } from '@/types/api'
 import { ArrowUpRightIcon, BadgeCheckIcon, BellIcon, BellRingIcon, BookOpenIcon, BotIcon, ClockIcon, CloudIcon, ContactIcon, DatabaseIcon, EthernetPortIcon, FolderIcon, GlobeIcon, HardDriveIcon, KeyRoundIcon, LinkIcon, type LucideIcon, PaperclipIcon, PenToolIcon, RefreshCwIcon, SearchIcon, SendIcon, ServerIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon } from 'lucide-react'
+
+const DEVICE_STORE = 'acloud:device-store'
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   http: GlobeIcon,
@@ -26,9 +29,11 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   'acloud:platform/http-client': CloudIcon,
   'acloud:platform/assistant-tools': BotIcon,
   'acloud:surface': PenToolIcon,
-  'acloud:device-store': HardDriveIcon,
+  [DEVICE_STORE]: HardDriveIcon,
 }
 
 export function permissionIcon(capability: string): LucideIcon {
   return (Object.hasOwn(ICONS, capability) ? ICONS[capability] : undefined) ?? ShieldQuestionIcon
 }
+
+export const mayKeepOnDevices = ({ permissions, versions }: Pick<AdminAppView, 'permissions' | 'versions'>): boolean => [permissions, ...versions.map((version) => version.permissions)].flat().some(({ permission }) => permission.capability === DEVICE_STORE)

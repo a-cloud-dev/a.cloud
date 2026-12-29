@@ -112,6 +112,7 @@ export const de = {
   'store.remove.delete': 'Alles löschen, was {name} gespeichert hat',
   'store.remove.deleteHint': 'Einträge und eigene Dateien der App, Einstellungen, Passwörter, Schlüssel, Benachrichtigungen und geplanten Aufgaben. Eure eigenen Dateien in „Dateien“ bleiben.',
   'store.remove.forever': 'Alles, was {name} gespeichert hat, wird endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eure eigenen Dateien in „Dateien“ bleiben.',
+  'store.remove.devices': 'Was {name} auf den Geräten der Leute aufbewahrt, geht endgültig verloren, auch wenn du die Daten hier behältst.',
   'store.remove.confirmDelete': 'Deinstallieren und Daten von {name} löschen',
   'store.removed.heading': 'Entfernte Apps mit Daten',
   'store.removed.on': 'entfernt {date}',

@@ -126,7 +126,8 @@ A store is emptied only for something said on purpose. Everything else, and ever
 | Sign-out in this browser | Emptied: all stores of the person, their keys and cookies go in one transaction, after the server confirmed and before the sign-in page. Other tabs hear `ended`. If it takes longer than five seconds the page goes on, and the sign-in page tries again before it is drawn |
 | The person ends this sign-in, or all others, on their account page | Emptied when a page opens next |
 | The account is deleted for good | Emptied when a page opens next. While the account can still be restored: kept |
-| App removed, or its permission withdrawn | Not reachable, emptied when a page opens next |
+| App removed, also when its data on the server is kept | Not reachable, emptied when a page opens next. The dialog of the administrator says so |
+| Permission withdrawn, or the app set back to a version that does not ask for it | Kept, closed. Opens again with the permission |
 | App removed and installed again | Emptied: the moment of the installation differs |
 | Session ran out | Kept, closed |
 | Password changed or reset, second factor reset, role changed, account disabled | Kept, closed |

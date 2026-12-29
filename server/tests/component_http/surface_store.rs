@@ -74,3 +74,31 @@ async fn a_store_on_a_device_follows_its_app() {
     let gone = json!({ "reach": "gone", "installed": null });
     assert_eq!(reach_of(&world, login).await, gone);
 }
+
+async fn active_generation(world: &World) -> i64 {
+    let status = world.status().await;
+    status["active"]["generation"].as_i64().expect("one")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_on_a_device_outlives_a_version_without_the_right() {
+    let (world, shelf, _first) = installed().await;
+    let login = &member(&world).await;
+    let open = reach_of(&world, login).await;
+    assert_eq!(open["reach"], "open");
+    let denied = json!({ "reach": "denied", "installed": open["installed"] });
+    let undeclared = built_with("0.2.0", "\"acloud:surface\"");
+    take_built(&world, &shelf, "0.2.0", undeclared).await;
+    let without = active_generation(&world).await;
+    take(&world, &shelf, "0.3.0").await;
+    let with = active_generation(&world).await;
+    assert_eq!(reach_of(&world, login).await, open);
+
+    let (code, body) = world.rollback(without).await;
+    assert_eq!(code, 302, "{body}");
+    assert_eq!(reach_of(&world, login).await, denied);
+
+    let (code, body) = world.rollback(with).await;
+    assert_eq!(code, 302, "{body}");
+    assert_eq!(reach_of(&world, login).await, open);
+}
