@@ -1,6 +1,7 @@
 use rand::Rng;
 use sqlx::PgPool;
 
+use super::policy::second_factor_applies_by_enrollment;
 use acloud_base::secret::{digest, unix_now};
 use acloud_base::{Error, Result};
 
@@ -24,6 +25,16 @@ pub(super) fn normalize(code: &str) -> String {
         .filter(char::is_ascii_alphanumeric)
         .map(|character| character.to_ascii_uppercase())
         .collect()
+}
+
+pub(super) async fn drop_without_factor(db: &PgPool, user_id: i64) -> Result<()> {
+    if !second_factor_applies_by_enrollment(db, user_id).await? {
+        sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
+            .bind(user_id)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
 }
 
 pub(super) async fn replace(db: &PgPool, user_id: i64, codes: &[String]) -> Result<()> {

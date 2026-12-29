@@ -1,3 +1,4 @@
+use super::recovery;
 use crate::sessions::{hold, put_back};
 use sqlx::PgPool;
 
@@ -136,6 +137,6 @@ impl Passkeys {
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        Ok(())
+        recovery::drop_without_factor(&self.db, user_id).await
     }
 }

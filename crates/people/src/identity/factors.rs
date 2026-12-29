@@ -154,7 +154,7 @@ impl Factors {
         .bind(user_id)
         .execute(&self.db)
         .await?;
-        self.drop_recovery_without_factor(user_id).await
+        recovery::drop_without_factor(&self.db, user_id).await
     }
 
     pub async fn enrolled(&self) -> Result<Vec<(i64, String)>> {
@@ -208,16 +208,6 @@ impl Factors {
         .execute(&mut *tx)
         .await?;
         commit_rights(tx).await?;
-        Ok(())
-    }
-
-    async fn drop_recovery_without_factor(&self, user_id: i64) -> Result<()> {
-        if !self.has_factor(user_id).await? {
-            sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
-                .bind(user_id)
-                .execute(&self.db)
-                .await?;
-        }
         Ok(())
     }
 }
