@@ -11,7 +11,7 @@ mod embeddings;
 mod freshness;
 mod kit;
 mod language;
-mod latency;
+mod many;
 mod operators;
 mod outbox;
 mod paths;

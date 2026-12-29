@@ -6,16 +6,16 @@ use crate::harness::Env;
 use crate::servers::{VALUE, approve, entry, get, in_my_network, step};
 use crate::web::{OWN, Web};
 
-fn claims(after: Duration) -> String {
+pub fn claims(after: Duration) -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     json!({"exp": (now + after).as_secs()}).to_string()
 }
 
-fn hours(count: u64) -> Duration {
+pub fn hours(count: u64) -> Duration {
     Duration::from_secs(count * 60 * 60)
 }
 
-async fn keyed() -> (Web, Env) {
+pub async fn keyed() -> (Web, Env) {
     let (web, env) = in_my_network().await;
     approve(&env, &entry(&web, OWN, true)).await;
     let beside = format!("{OWN}:{}", web.port);

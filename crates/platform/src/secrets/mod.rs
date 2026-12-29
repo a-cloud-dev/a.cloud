@@ -34,6 +34,15 @@ const DECLARED_HOST: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_
             WHERE v.tenant = $6 AND v.plugin_id = m.plugin_id
               AND $5 = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END
               AND coalesce(m.manifest_json -> 'servers' ? v.need, false))))";
+const IS_WITHDRAWN: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_refusals r
+    WHERE (r.scope, r.plugin_id, r.kind, r.subject, r.object)
+        = ($1, $3, 'permission', 'acloud:platform/secrets', ''))
+    OR EXISTS (SELECT 1 FROM plugin_component_live_members m
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
+      AND coalesce(m.manifest_json -> 'capabilities' -> 'scopes' ? 'acloud:platform/secrets', false)
+      AND NOT EXISTS (SELECT 1 FROM plugin_component_grants g
+          WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
+            AND g.capability = 'acloud:platform/secrets' AND g.resource = ''))";
 
 const MAX_NAME: usize = 64;
 const MAX_VALUE: usize = 4096;
@@ -168,6 +177,20 @@ impl Secrets {
             .bind(checked(name)?)
             .fetch_one(&self.db)
             .await?)
+    }
+
+    pub(crate) async fn require_not_withdrawn(&self, by: &Invocation) -> CapabilityResult<()> {
+        let is_withdrawn: bool = sqlx::query_scalar(IS_WITHDRAWN)
+            .bind(&by.scope)
+            .bind(by.generation)
+            .bind(&by.plugin)
+            .bind(&by.digest)
+            .fetch_one(&self.db)
+            .await?;
+        if is_withdrawn {
+            return Err(CapabilityError::Denied);
+        }
+        Ok(())
     }
 
     pub async fn open(&self, by: &Invocation, name: &str, host: &str) -> CapabilityResult<Secret> {

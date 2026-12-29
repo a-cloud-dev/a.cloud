@@ -1,5 +1,3 @@
-#![expect(clippy::unwrap_used, clippy::panic)]
-
 use acloud_core::iam::{By, Principal};
 use acloud_core::testing::plugin_store as store;
 use acloud_core::users::deletion::Fate;
