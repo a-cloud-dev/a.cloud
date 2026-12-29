@@ -30,6 +30,7 @@ const base = `http://127.0.0.1:${server.address().port}/a.cloud/`;
 
 async function open(browser, options, path) {
   const context = await browser.newContext({ reducedMotion: "reduce", ...options });
+  await context.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" }));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));

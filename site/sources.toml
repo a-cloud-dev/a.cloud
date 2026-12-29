@@ -3,7 +3,7 @@ repository = "https://github.com/a-cloud-dev/a.cloud"
 
 [sdk]
 repository = "https://github.com/a-cloud-dev/sdk"
-commit = "bde54c18df4c19bc33d6ae0a8c82d0af23e23360"
+commit = "698b4ccdee28b77efa555188da4dcb81e7c2c85e"
 
 [plugins]
 repository = "https://github.com/a-cloud-dev/plugins"

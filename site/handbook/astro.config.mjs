@@ -18,6 +18,7 @@ export default defineConfig({
       favicon: 'logo.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/a-cloud-dev/a.cloud' }],
       customCss: ['./src/style.css'],
+      components: { Search: './src/components/Search.astro' },
       sidebar: [
         { label: 'Overview', link: '/' },
         ...parts.map(part => ({
