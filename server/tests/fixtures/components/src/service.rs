@@ -21,7 +21,7 @@ wit_bindgen::generate!({
 });
 
 #[cfg(feature = "scanner")]
-use self::acloud::platform::{identity, live, sql, transactions};
+use self::acloud::platform::{identity, live, secrets, sql, transactions};
 use self::acloud::service::connections::{self as server, Event};
 
 #[cfg(feature = "dated")]
@@ -82,6 +82,7 @@ impl exports::acloud::service::steps::Guest for Part {
                 .map_err(|error| format!("{error:?}")),
             "add" => store(title),
             "list" => listed(),
+            "keep" => kept(&title),
             "tell" => told(&title),
             "tell-and-fail" => transactions::begin()
                 .map_err(|error| format!("{error:?}"))
@@ -101,6 +102,17 @@ impl exports::acloud::service::steps::Guest for Part {
 fn store(title: String) -> Result<String, String> {
     sql::execute(include_str!("../sql/add.sql"), &[sql::Value::Text(title)])
         .map(|_| "kept".to_owned())
+        .map_err(|error| format!("{error:?}"))
+}
+
+#[cfg(feature = "scanner")]
+fn kept(input: &str) -> Result<String, String> {
+    let words: Vec<&str> = input.splitn(3, ' ').collect();
+    let [name, host, value] = words.as_slice() else {
+        return Err("a name, a server and a key".to_owned());
+    };
+    secrets::set(name, value, host)
+        .map(|()| "kept".to_owned())
         .map_err(|error| format!("{error:?}"))
 }
 

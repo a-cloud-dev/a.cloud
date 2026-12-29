@@ -48,9 +48,9 @@ pub use platform::{
 pub use ready::{ReadyApps, Waits, Wanted, compile_package, compiler_program};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use service::{
-    Audience, Certificates, Exchange, Failure, Finding, Guest, KeyRecord, LookupKind, PART, Pace,
-    Person, Records, Replacement, Route, STEPS, Service, ServiceHost, ServiceLimits, ServiceLoad,
-    ServicePort, ServiceSpec, ServiceState, Target, Trust,
+    Audience, Certificates, Exchange, Failure, Finding, Guest, KeptKey, KeyRecord, LookupKind,
+    PART, Pace, Person, Records, Replacement, Route, STEPS, Service, ServiceHost, ServiceLimits,
+    ServiceLoad, ServicePort, ServiceSpec, ServiceState, SignInForm, Target, Trust,
 };
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};

@@ -104,12 +104,18 @@ interface connections {
         found(findings),
     }
 
+    variant sign-in-form {
+        plain(string),
+        login,
+    }
+
     wait: func(milliseconds: option<u32>) -> list<event>;
     receive: func(connection: u64);
     send: func(connection: u64, bytes: list<u8>);
     secure: func(connection: u64, last: list<u8>);
     connect: func(name: string, host: string, port: u16, encrypted: option<trust>) -> u64;
     encrypt: func(connection: u64, trust: trust);
+    send-secret: func(connection: u64, name: string, form: sign-in-form) -> u64;
     look-up: func(kind: lookup-kind, name: string) -> u64;
     close: func(connection: u64);
     listen: func(connection: u64, name: string) -> bool;

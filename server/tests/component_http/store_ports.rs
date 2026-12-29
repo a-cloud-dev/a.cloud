@@ -5,6 +5,7 @@ use acloud_core::testing::committed;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
+use crate::component_http::part_client::SCOPES;
 use crate::component_http::store_world::{Release, Shelf, confirming, release};
 use crate::component_http::world::World;
 
@@ -18,7 +19,7 @@ const TWO: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"alway
 fn part(id: &'static str, version: &'static str, sections: &'static str) -> Release {
     Release {
         sections,
-        scopes: r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#,
+        scopes: SCOPES,
         ..release(id, version, Fixture::Scanner)
     }
 }

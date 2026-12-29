@@ -1,4 +1,4 @@
-use super::Room;
+use super::{Asked, Room};
 use crate::service::{Trust, event::Event};
 
 const ORDER_BYTES: usize = 64;
@@ -8,6 +8,7 @@ pub(crate) enum Order {
     Send(Vec<u8>),
     Secure(Vec<u8>),
     Encrypt(Trust),
+    Secret(Asked),
     Close,
 }
 

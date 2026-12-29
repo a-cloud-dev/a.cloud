@@ -67,7 +67,7 @@ Plugin off, removed, or the right taken away: the address answers 404 at once an
 | Skip the check, serve a page | no such scheme; no answer of its own |
 | Reach into the network | one host and port per entry, the administrator sees what it resolves to and a warning when private |
 | Carry data out | the approval names both: reads from your server and can send elsewhere |
-| Send a secret elsewhere | bound to the host and port |
+| Send a secret elsewhere | bound to the host and port, on a connection also to the entry under `[connects]` |
 
 ## Open with "no pinned address"
 

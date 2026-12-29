@@ -12,9 +12,9 @@ use super::{
     house::{Client, House, PATIENCE},
 };
 
-const SOON: Duration = Duration::from_secs(5);
+pub const SOON: Duration = Duration::from_secs(5);
 
-struct Far {
+pub struct Far {
     listener: TcpListener,
     address: SocketAddr,
 }
@@ -26,13 +26,13 @@ impl Far {
         Self { listener, address }
     }
 
-    async fn of(house: &House, name: &str) -> Self {
+    pub async fn of(house: &House, name: &str) -> Self {
         let far = Self::open().await;
         house.host.leads(name, &[far.address]);
         far
     }
 
-    async fn visitor(&self) -> Client<TcpStream> {
+    pub async fn visitor(&self) -> Client<TcpStream> {
         let visitor = tokio::time::timeout(PATIENCE, self.listener.accept()).await;
         Client::new(visitor.unwrap().unwrap().0)
     }
@@ -45,7 +45,7 @@ impl Far {
     }
 }
 
-async fn encrypted(
+pub async fn encrypted(
     house: &House,
     visitor: Client<TcpStream>,
 ) -> std::io::Result<Client<impl AsyncRead + AsyncWrite + Unpin + use<>>> {

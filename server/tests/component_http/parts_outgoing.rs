@@ -11,12 +11,13 @@ use tokio::net::{TcpListener, TcpStream};
 use crate::component_http::clock::{A_LONG_STALL, mute, stall};
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::part_client::{
-    Client, FIRST, PATIENCE, SCANNER, SECOND, Site, WITHDRAWN,
+    Client, FIRST, PATIENCE, SCANNER, SCOPES, SECOND, Site, WITHDRAWN,
 };
+use crate::component_http::part_tls::FAR;
 use crate::component_http::store_world::{Shelf, release};
 use crate::component_http::world::World;
 
-const HOST: &str = "mx.far.test";
+pub const HOST: &str = "mx.far.test";
 const PORT: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"always\"\n";
 const LOOKUPS: &str = "[lookups]\nwhy = { en = \"Finds the server of a recipient\" }\n";
 
@@ -34,21 +35,21 @@ fn zone(asked: &str, kind: RecordType) -> Option<Vec<RData>> {
 
 pub async fn outward() -> Outward {
     let is_this_machine: fn(IpAddr) -> bool = |address| address.is_loopback();
-    Outward::new(resolver_of(zone).await, is_this_machine)
+    Outward::new(resolver_of(zone).await, is_this_machine).trusting(FAR.trusting.clone())
 }
 
-struct Far(TcpListener);
+pub struct Far(TcpListener);
 
 impl Far {
-    async fn open() -> Self {
+    pub async fn open() -> Self {
         Self(TcpListener::bind((FIRST, 0)).await.expect("bind"))
     }
 
-    fn port(&self) -> u16 {
+    pub fn port(&self) -> u16 {
         self.0.local_addr().expect("address").port()
     }
 
-    async fn visitor(&self) -> TcpStream {
+    pub async fn visitor(&self) -> TcpStream {
         let visitor = tokio::time::timeout(PATIENCE, self.0.accept()).await;
         visitor.expect("a visitor").expect("accepted").0
     }
@@ -59,7 +60,7 @@ impl Far {
     }
 }
 
-fn connects(port: u16, hosts: &str) -> &'static str {
+pub fn connects(port: u16, hosts: &str) -> &'static str {
     format!(
         "[connects.delivery]\nports = [{port}]\nhosts = {hosts}\n\
          why = {{ en = \"Delivers letters\" }}\n{LOOKUPS}"
@@ -67,7 +68,7 @@ fn connects(port: u16, hosts: &str) -> &'static str {
     .leak()
 }
 
-async fn withdraw(site: &Site, capability: &str, resource: Option<&str>) {
+pub async fn withdraw(site: &Site, capability: &str, resource: Option<&str>) {
     let grant = json!({"plugin": SCANNER, "capability": capability, "resource": resource,
         "granted": false});
     site.send("PUT", "/admin/plugins/components/grants", grant)
@@ -226,8 +227,7 @@ async fn an_app_asks_in_plain_words_and_again_when_it_wants_more() {
     let shelf = Shelf::open().await;
     let version = |version, hosts| {
         let mut made = release(SCANNER, version, Fixture::Scanner);
-        made.scopes =
-            r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#;
+        made.scopes = SCOPES;
         made.sections = format!("{PORT}{}", connects(25, hosts)).leak();
         made
     };

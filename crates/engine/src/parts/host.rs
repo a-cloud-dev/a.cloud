@@ -11,11 +11,11 @@ use acloud_base::audit::{Event, Outcome};
 use acloud_core::Cloud;
 use acloud_core::users::User;
 use acloud_platform::{ClientConfig, Outward};
-use acloud_rights::AllowedOutgoing;
 use acloud_rights::zones::ZoneSnapshot;
+use acloud_rights::{AllowedOutgoing, Error as CapabilityError};
 use acloud_runtime::{
-    Budget, Call, Caller, Failure, Finding, Guest, Identity, Limits, LookupKind, Person, PluginId,
-    Route, STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
+    Budget, Call, Caller, Failure, Finding, Guest, Identity, KeptKey, Limits, LookupKind, Person,
+    PluginId, Route, STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
 };
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
@@ -32,6 +32,7 @@ const LONGEST_NAME: usize = 320;
 const LONGEST_PASSWORD: usize = 128;
 const LONGEST_LABEL: usize = 120;
 const WITHDRAWN: &str = "this person may no longer use this connection";
+const UNREADABLE: &str = "the key cannot be read right now";
 const ENDING: &str = "this part is ending";
 
 pub(super) struct PartHost {
@@ -127,6 +128,15 @@ impl PartHost {
         )
         .await?;
         Ok(found.remove(&self.plugin).unwrap_or_default())
+    }
+
+    async fn allowed(&self, target: &Target) -> Result<(), Failure> {
+        let allowed = self.outgoing_now().await?;
+        if allowed.may_connect(&target.name, &target.host, target.port) {
+            Ok(())
+        } else {
+            Err(Failure::Denied)
+        }
     }
 
     fn outward(&self) -> Result<&Outward, Failure> {
@@ -258,10 +268,7 @@ impl ServiceHost for PartHost {
     }
 
     async fn route(&self, target: &Target) -> Result<Route, Failure> {
-        let allowed = self.outgoing_now().await?;
-        if !allowed.may_connect(&target.name, &target.host, target.port) {
-            return Err(Failure::Denied);
-        }
+        self.allowed(target).await?;
         let Target { name, host, port } = target;
         let zones = self.zones.load_full();
         let route = self.outward()?.route(host, *port, &zones).await?;
@@ -272,6 +279,37 @@ impl ServiceHost for PartHost {
 
     fn trusted(&self) -> Result<Arc<ClientConfig>, String> {
         self.outward.as_ref().ok_or(ENDING)?.trusted()
+    }
+
+    async fn kept_key(&self, target: &Target, name: &str) -> Result<KeptKey, Failure> {
+        self.allowed(target).await?;
+        let ending = || Failure::Unavailable(ENDING.to_owned());
+        let core = self.core.upgrade().ok_or_else(ending)?;
+        let around = self.around.as_ref().ok_or_else(ending)?;
+        let Target {
+            name: way,
+            host,
+            port,
+        } = target;
+        let secrets = &core.services.capabilities.secrets;
+        let reading = secrets.for_connection(
+            DEFAULT_COMPONENT_SCOPE,
+            (DEFAULT_COMPONENT_SCOPE, &self.plugin, name),
+            (way, host, *port),
+        );
+        match inside(&**around, reading).await.ok_or_else(ending)? {
+            Ok(Some(key)) => {
+                tracing::info!(plugin = %self.plugin, name = %way, %host, port, "an app signs in with a kept key");
+                Ok(KeptKey::new(key.reveal().to_owned()))
+            }
+            Ok(None) => Err(Failure::Missing),
+            Err(CapabilityError::Invalid(_)) => Err(Failure::Invalid),
+            Err(CapabilityError::Denied) => Err(Failure::Denied),
+            Err(error) => {
+                tracing::error!(plugin = %self.plugin, %error, "cannot read a kept key");
+                Err(Failure::Unavailable(UNREADABLE.to_owned()))
+            }
+        }
     }
 
     async fn look_up(&self, kind: LookupKind, name: &str) -> Result<Option<Finding>, Failure> {

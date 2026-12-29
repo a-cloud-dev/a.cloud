@@ -3101,7 +3101,7 @@ control = "Permission: Offer tools to assistants"
 [[feature]]
 id = "plugins.secrets"
 area = "plugins"
-title = "An app keeps passwords and access keys encrypted, can use them only for the address they belong to and can never read them; an administrator allows this first"
+title = "An app keeps passwords and access keys encrypted, can use them only for the address they belong to, in a request or to sign in on a connection, and can never read them; a key of a person rests with their account and goes with it; an administrator allows this first"
 status = "done"
 endpoints = []
 tests = [
@@ -3109,6 +3109,25 @@ tests = [
   "crates/platform/tests/suite/secrets.rs::the_value_is_stored_sealed_and_is_given_only_for_its_host",
   "crates/platform/tests/suite/secrets.rs::hosts_the_plugin_does_not_declare_and_bad_input_are_refused",
   "crates/platform/tests/suite/secrets.rs::a_secret_follows_the_transaction_of_the_plugin",
+  "crates/platform/src/secrets/connecting.rs::a_place_is_a_way_a_name_and_a_port",
+  "crates/platform/tests/suite/connection_secrets.rs::a_key_is_bound_to_the_way_the_name_and_the_port_of_a_connection",
+  "crates/platform/tests/suite/connection_secrets.rs::a_key_is_kept_only_for_a_connection_the_administrator_allowed",
+  "crates/platform/tests/suite/connection_secrets.rs::a_key_of_a_connection_is_never_sent_with_a_request",
+  "crates/platform/tests/suite/connection_secrets.rs::removing_an_entered_server_leaves_the_keys_of_connections",
+  "crates/platform/tests/suite/connection_secrets.rs::a_key_of_a_person_rests_and_goes_with_the_account",
+  "crates/platform/tests/suite/connection_secrets.rs::only_a_person_keeps_a_key_of_a_person_and_only_for_a_server",
+  "crates/platform/tests/suite/connection_secrets.rs::one_person_cannot_use_up_the_room_of_the_others",
+  "crates/platform/tests/suite/connection_secrets.rs::a_key_rests_while_the_app_may_not_keep_keys",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_part_signs_in_with_a_key_it_never_sees",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_key_goes_out_after_a_switch_to_encryption_and_as_the_second_answer",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_key_goes_out_once_and_only_as_the_answer_of_a_sign_in",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_key_never_leaves_over_an_unproven_connection_or_to_a_visitor",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_key_that_is_not_there_is_told_apart_from_one_that_cannot_be_read",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_server_that_repeats_the_key_is_cut_off_before_the_part_hears_it",
+  "crates/runtime/tests/suite/service/signing_in.rs::a_withdrawn_connection_answers_what_was_asked_of_it",
+  "server/tests/component_http/parts_signing_in.rs::an_app_signs_in_with_a_key_that_nobody_can_read_afterwards",
+  "server/tests/component_http/parts_signing_in.rs::a_key_for_another_server_is_not_sent_to_one_with_the_same_address",
+  "server/tests/component_http/parts_signing_in.rs::a_withdrawn_right_takes_the_key_from_an_open_connection",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"

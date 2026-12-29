@@ -20,7 +20,7 @@ The interfaces an app may import from the platform, and the rules they follow. T
 | `sql` | The [relational store](#the-relational-store) of the plugin |
 | `blobs` | Content of the plugin by key, streamed in bounded chunks |
 | `files` | Files of the actor through the rights of the actor, by reference |
-| `secrets` | Named secrets of the plugin, readable by the host for outbound requests, not returned to the guest |
+| `secrets` | Named secrets of the plugin, readable by the host for outbound requests and for [signing in on a connection](service-interface.md), not returned to the guest |
 | `events` | Publish and subscribe to namespaced events with durable delivery |
 | `jobs` | Durable and scheduled calls of exports of the same plugin, as a service identity with explicit grants |
 | `notifications` | Notices for people who may see the referenced resource. A notice names at least one. An app tells at most 50,000 people an hour, each notice to each person counts, on each server |
@@ -68,7 +68,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 - Events are durable. An event published inside a transaction exists only if it commits. It is delivered at least once, in order per subject, with a cursor per subscriber, and carries ids, never content.
 - Jobs have their schedules in the manifest, one runner across all nodes, retries and the service identity of the app.
 - The core applies the settings of the person to a notice. An app may notify only people who can see the resource.
-- Secrets can be set and used, never read back.
+- Secrets can be set and used, never read back. An app keeps 200 for itself and 20 for each person. One of a person rests while the account is disabled and goes when it is deleted.
 - Navigation, widgets, search links, tools and the files an app opens (`[[opens]]`, `[[creates]]`) are declared in the manifest. The shell does not know who contributes.
 
 ## Paths of the server

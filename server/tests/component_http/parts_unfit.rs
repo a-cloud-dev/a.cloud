@@ -10,7 +10,7 @@ use crate::component_http::world::{World, package};
 use crate::free_ports::free_port;
 
 const SCOPES: &str = "[capabilities]\nscopes = [\"acloud:platform/sql\", \
-    \"acloud:platform/identity\", \"acloud:platform/live\"]\n";
+    \"acloud:platform/identity\", \"acloud:platform/live\", \"acloud:platform/secrets\"]\n";
 
 async fn staged(world: &World, version: &str, package: &[u8]) -> String {
     let (status, body) = world.submit(SCANNER, version, package).await;

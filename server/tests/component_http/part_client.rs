@@ -18,6 +18,8 @@ pub const PATIENCE: Duration = Duration::from_secs(20);
 pub const WITHDRAWN: Duration = Duration::from_secs(4);
 pub const FIRST: &str = "127.0.0.1";
 pub const SECOND: &str = "::1";
+pub const SCOPES: &str = "\"acloud:platform/sql\", \"acloud:platform/identity\", \
+    \"acloud:platform/live\", \"acloud:platform/secrets\"";
 const LOOK: Duration = Duration::from_millis(50);
 pub const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
 
@@ -136,8 +138,7 @@ impl Site {
 
     pub fn release(&self, version: &'static str, fixture: Fixture) -> Release {
         let mut made = release(SCANNER, version, fixture);
-        made.scopes =
-            r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#;
+        made.scopes = SCOPES;
         made.sections = format!("{}{}", section(self.port, self.encryption), self.more).leak();
         made.assets
             .push(("migrations/0001_notes.sql", SCHEMA.to_vec()));

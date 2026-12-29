@@ -35,6 +35,7 @@ pub struct TestHost {
     pub asked: Mutex<Vec<String>>,
     pub routes: Mutex<HashMap<String, Vec<SocketAddr>>>,
     pub on_the_way: Arc<AtomicUsize>,
+    pub keys: Mutex<HashMap<(String, String), String>>,
     trusted: Arc<ClientConfig>,
 }
 
@@ -122,6 +123,18 @@ impl ServiceHost for TestHost {
 
     fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String> {
         Ok(self.trusted.clone())
+    }
+
+    async fn kept_key(&self, target: &Target, name: &str) -> std::result::Result<KeptKey, Failure> {
+        self.asked.lock().unwrap().push(format!("key {name}"));
+        assert_ne!(name, "lost", "the key is lost");
+        if name == "slow" {
+            std::future::pending::<()>().await;
+        }
+        let kept = (name.to_owned(), target.host.clone());
+        let keys = self.keys.lock().unwrap();
+        let key = keys.get(&kept).ok_or(Failure::Missing)?;
+        Ok(KeptKey::new(key.clone()))
     }
 
     async fn look_up(
@@ -261,6 +274,7 @@ impl House {
             asked: Mutex::default(),
             routes: Mutex::default(),
             on_the_way: Arc::default(),
+            keys: Mutex::default(),
             trusted: certificate.client.clone(),
         });
         let spec = spec(limits, &host, &certificate);
