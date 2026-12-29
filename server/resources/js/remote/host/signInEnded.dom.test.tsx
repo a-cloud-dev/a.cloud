@@ -108,7 +108,11 @@ test('the notice goes after the next answer of a signed-in server', () => {
 })
 
 test('only what the page loads by itself asks to be refused instead of led away', () => {
-  expect(starts('get', true).headers).toEqual({ 'X-Page-Reload': 'on' })
+  expect(starts('get', true).headers).toEqual({ 'X-Page-Reload': '1' })
   expect(starts('get', false).headers).toEqual({})
   expect(starts('post', true).headers).toEqual({})
+})
+
+test('two loads of one page never look the same, because WebKit gives the second the answer of the first', () => {
+  expect(starts('get', true).headers).not.toEqual(starts('get', true).headers)
 })
