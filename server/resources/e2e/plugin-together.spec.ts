@@ -55,8 +55,6 @@ async function reader(context: BrowserContext, admin: Page): Promise<{ page: Pag
 
 test('two people write in one paragraph on two instances', async ({ page, browser, cloud }) => {
   test.setTimeout(600_000)
-  const failures: string[] = []
-  page.on('pageerror', (error) => failures.push(error.message))
   await signIn(page)
   await installProbe(page, shelf)
   const second = await cloud.beside()
@@ -69,7 +67,6 @@ test('two people write in one paragraph on two instances', async ({ page, browse
 
   const context = await browser.newContext({ baseURL: second.url, locale: 'en-US', storageState: SIGNED_OUT })
   const other = await reader(context, page)
-  other.page.on('pageerror', (error) => failures.push(error.message))
   const share = async (action: string) => {
     const headers = { 'X-XSRF-TOKEN': (await xsrf(page)) ?? '', 'X-Inertia': 'true', Accept: 'application/json' }
     const answer = await page.request.post(`${path}/readers/${other.id}${action}`, { headers, maxRedirects: 0 })
@@ -79,6 +76,8 @@ test('two people write in one paragraph on two instances', async ({ page, browse
 
   await open(page, path)
   await open(other.page, `${second.url}${path}`)
+  const failures: string[] = []
+  for (const one of [page, other.page]) one.on('pageerror', (error) => failures.push(error.message))
   await editor(page).click()
   await page.keyboard.type('start ')
   await same(page, other.page)

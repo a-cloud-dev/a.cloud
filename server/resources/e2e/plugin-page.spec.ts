@@ -4,7 +4,6 @@ import { installProbe, openProbeShelf } from './support/probe'
 import type { Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'plugin-page' })
-test.skip(({ browserName }) => browserName === 'webkit', "WebKit rejects the screenshot stylesheet under the plugin page content security policy.")
 
 let shelf: Shelf
 
@@ -36,7 +35,6 @@ test('the page of an installed plugin shows its table and its form changes it', 
     const entry = page.getByRole('dialog').getByRole('link', { name: 'Page probe' })
     await expect(entry.locator('img')).toHaveAttribute('src', logo)
     await expect.poll(() => entry.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
-    await page.screenshot({ path: test.info().outputPath('launcher.png') })
     await page.keyboard.press('Escape')
     const second = await page.context().newPage()
     await second.goto('/apps/page-probe')
@@ -48,7 +46,6 @@ test('the page of an installed plugin shows its table and its form changes it', 
     await page.getByRole('button', { name: 'Add' }).click()
     await expect(page.getByRole('link', { name: 'Lamp', exact: true })).toBeVisible()
     await expect(title).toHaveValue('')
-    await page.screenshot({ path: test.info().outputPath('page.png') })
     await expect(second.getByRole('link', { name: 'Lamp', exact: true })).toBeVisible()
     await second.close()
     await page.getByRole('link', { name: 'Lamp', exact: true }).click()
