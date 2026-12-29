@@ -64,6 +64,12 @@ pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
                 .map(|entry| shown(&entry))
                 .map_err(errors!(files))
         }
+        ["file-reading"] => files::reading(None)
+            .map(|grant| format!("{:?}:{}", grant.state, grant.kinds.join(",")))
+            .map_err(errors!(files)),
+        ["file-mine", kind] => files::mine(None, kind, None, 50, false)
+            .map(page)
+            .map_err(errors!(files)),
         ["file-granted"] => files::granted(None, 50).map(grants).map_err(errors!(files)),
         _ => return None,
     })

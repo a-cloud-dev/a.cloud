@@ -4,11 +4,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_allow, admin_app_opens, admin_apps, admin_audit, admin_health,
-    admin_invitations, admin_network, admin_search, admin_second_factors, admin_security,
-    admin_sending, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
-    group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
-    user_deletions, user_passwords, users,
+    admin_ai, admin_allow, admin_app_opens, admin_app_reading, admin_apps, admin_audit,
+    admin_health, admin_invitations, admin_network, admin_search, admin_second_factors,
+    admin_security, admin_sending, admin_settings, admin_sso, admin_store, admin_store_registry,
+    admin_users, group_members, groups, iam, store, store_install, team_folder_groups,
+    team_folders, user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
@@ -54,6 +54,7 @@ pub fn routes(route: &mut Router) {
 fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
+    route.put("/apps/{id}/reading", admin_app_reading::set);
     route.delete("/apps/{id}", admin_apps::remove);
     route.delete(
         "/apps/{id}/data",

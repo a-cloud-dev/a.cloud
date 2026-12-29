@@ -37,6 +37,7 @@ fn acting(env: &Env, principal: Principal) -> Invocation {
         plugin: NOTES.into(),
         digest: blake3::hash(crate::guest::guest()).to_hex().to_string(),
         principal,
+        by_agent: false,
     }
 }
 

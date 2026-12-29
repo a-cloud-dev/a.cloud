@@ -13,11 +13,11 @@ pub(crate) struct Call<'a> {
     pub(crate) in_transaction: bool,
 }
 
-fn micros(seconds: i64) -> Val {
+pub(super) fn micros(seconds: i64) -> Val {
     Val::S64(seconds.saturating_mul(1_000_000))
 }
 
-fn entry(found: PluginEntry) -> Val {
+pub(super) fn entry(found: PluginEntry) -> Val {
     let kind = if found.is_folder { "folder" } else { "file" };
     record(vec![
         ("id", string(found.id.to_string())),
@@ -97,6 +97,9 @@ impl Call<'_> {
                     .await
                     .map_err(fault)?,
             ),
+            ("reading" | "readers" | "mine" | "open-for", _) => {
+                return self.of_kind(function, args).await.map(Some);
+            }
             _ => return self.write(function, args).await,
         };
         Ok(Some(answer))

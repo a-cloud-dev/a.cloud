@@ -3,6 +3,7 @@ mod reach;
 mod session;
 mod store;
 
+pub use apps::leave_app;
 pub use reach::{inside, roots};
 pub use store::NewAgentToken;
 

@@ -78,4 +78,5 @@ pub struct Caller {
     pub zone: Zone,
     pub identity: Identity,
     pub read_only: bool,
+    pub by_agent: bool,
 }

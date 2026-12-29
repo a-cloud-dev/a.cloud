@@ -37,6 +37,7 @@ pub const HOSTS: [&str; 4] = [
     "private.example.test",
     "ungranted.example.test",
 ];
+pub const KINDS: [&str; 2] = ["application/pdf", "image/*"];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
 pub const INTERFACES: [&str; 18] = [
     "identity",
@@ -163,27 +164,27 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
     }
 }
 
-async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
-    let signing = ComponentGrant {
+async fn permit(cloud: &Cloud, artifact: &ArtifactRef, capability: &str, resource: Option<&str>) {
+    let grant = ComponentGrant {
         plugin: &artifact.plugin,
-        capability: if name == "ticket_key" {
-            "signing"
-        } else {
-            "own-signing"
-        },
-        resource: Some(name),
+        capability,
+        resource,
     };
     committed(cloud, async |tx| {
-        acloud_apps::permit(
-            tx,
-            SCOPE,
-            acloud_apps::Change::Grant(signing, &artifact.digest),
-            &By::System("test"),
-        )
-        .await
+        let change = acloud_apps::Change::Grant(grant, &artifact.digest);
+        acloud_apps::permit(tx, SCOPE, change, &By::System("test")).await
     })
     .await
     .unwrap();
+}
+
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
+    let capability = if name == "ticket_key" {
+        "signing"
+    } else {
+        "own-signing"
+    };
+    permit(cloud, artifact, capability, Some(name)).await;
 }
 
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
@@ -201,46 +202,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");
-            if FREE_INTERFACES.contains(&capability.as_str()) {
-                continue;
+            if !FREE_INTERFACES.contains(&capability.as_str()) {
+                permit(cloud, artifact, &capability, None).await;
             }
-            let grant = ComponentGrant {
-                plugin: &artifact.plugin,
-                capability: &capability,
-                resource: None,
-            };
-            committed(cloud, async |tx| {
-                acloud_apps::permit(
-                    tx,
-                    SCOPE,
-                    acloud_apps::Change::Grant(grant, &artifact.digest),
-                    &By::System("test"),
-                )
-                .await
-            })
-            .await
-            .unwrap();
         }
         for name in ["ticket_key", "mail-a", "mail-b"] {
             grant_signing(cloud, artifact, name).await;
         }
+        for kind in KINDS {
+            permit(cloud, artifact, "read-all", Some(kind)).await;
+        }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
-            let grant = ComponentGrant {
-                plugin: &artifact.plugin,
-                capability: "http",
-                resource: Some(host),
-            };
-            committed(cloud, async |tx| {
-                acloud_apps::permit(
-                    tx,
-                    SCOPE,
-                    acloud_apps::Change::Grant(grant, &artifact.digest),
-                    &By::System("test"),
-                )
-                .await
-            })
-            .await
-            .unwrap();
+            permit(cloud, artifact, "http", Some(host)).await;
         }
     }
     generation.generation
@@ -368,6 +341,7 @@ impl Env {
                 zone: Zone::new("internal"),
                 identity: Identity::User(user.to_string().into()),
                 read_only: false,
+                by_agent: false,
             },
             files: Vec::new(),
         }

@@ -14,7 +14,7 @@ function isAction(session: Session, child: Child): boolean {
 
 const footFrom = (session: Session, ids: readonly Child[]): number => ids.findLastIndex((id) => !isAction(session, id)) + 1
 
-const QUIET: ReadonlySet<string> = new Set(['Text', 'Hotkey', 'Dialog', 'CommandPicker', 'FilePicker', 'Toast', 'Print'])
+const QUIET: ReadonlySet<string> = new Set(['Text', 'Hotkey', 'Dialog', 'CommandPicker', 'FilePicker', 'ReadingRequest', 'Toast', 'Print'])
 
 export function windowFoot(session: Session, ids: readonly Child[]): ReadonlySet<Child> {
   const foot = new Set<Child>()

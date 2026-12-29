@@ -160,4 +160,9 @@ export const en = {
   'store.uninstall': 'Uninstall',
   'store.available': 'Version {version} is available',
   'store.appsCrumb': 'Apps',
+  'store.reading.title': 'Reading all {kinds} of a person',
+  'store.reading.people': 'People who agreed: {count}',
+  'store.reading.offTitle': 'Switch off for everybody?',
+  'store.reading.offBody': '{name} can then read none of these files. People who agreed: {count}. Their agreement is forgotten and the app is told to delete what it read.',
+  'store.reading.off': 'Switch off',
 }

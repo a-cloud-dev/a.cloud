@@ -100,6 +100,7 @@ fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
         zone: Zone::new(zone),
         identity,
         read_only: false,
+        by_agent: false,
     }
 }
 

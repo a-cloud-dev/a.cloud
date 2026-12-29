@@ -98,6 +98,7 @@ impl Stage {
             plugin: "app".to_owned(),
             digest: self.digest.clone(),
             principal: Principal::User(self.user),
+            by_agent: false,
         })
     }
 

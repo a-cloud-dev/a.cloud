@@ -10,7 +10,10 @@ const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
             WHERE tenant = $2 AND plugin_id = $3 AND (user_id = users.id
                 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
         OR EXISTS (SELECT 1 FROM plugin_file_grants
-            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))";
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id)
+        OR EXISTS (SELECT 1 FROM plugin_kind_grants
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id
+                AND given_at IS NOT NULL))";
 pub const MAX_LOOKUP: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

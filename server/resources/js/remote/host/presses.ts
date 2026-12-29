@@ -19,6 +19,7 @@ export function createPresses() {
         isByFrame = false
       }
     },
+    isFresh: (): boolean => last !== null && performance.now() - last.at <= ASK_AGAIN_MS,
     passedOn: (ack: number): boolean => {
       const isAnswer = last !== null && ack < last.sequence && performance.now() - last.at <= ASK_AGAIN_MS
       last = null

@@ -12,4 +12,5 @@ pub struct Call {
     pub plugin: String,
     pub digest: String,
     pub principal: Principal,
+    pub by_agent: bool,
 }

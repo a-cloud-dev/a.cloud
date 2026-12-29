@@ -10,7 +10,12 @@ const READING: &[(&str, &[&str])] = &[
             "people",
         ],
     ),
-    ("files", &["get", "children", "granted", "open"]),
+    (
+        "files",
+        &[
+            "get", "children", "granted", "open", "reading", "readers", "mine", "open-for",
+        ],
+    ),
 ];
 
 pub(crate) fn allows(interface: &str, function: &str) -> bool {

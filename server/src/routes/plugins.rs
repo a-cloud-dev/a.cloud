@@ -4,7 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     device_stores, file_opening, plugin_api, plugin_choices, plugin_drive, plugin_file_actions,
-    plugin_files, plugin_live, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
+    plugin_files, plugin_live, plugin_pages, plugin_reading, plugin_realm, plugin_surface,
+    plugin_watch,
 };
 
 const MAX_DEVICE_STORES_BODY: usize = 64 * 1024;
@@ -94,6 +95,17 @@ fn pages(route: &mut Router) {
 fn given_files(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/account/app-files", plugin_choices::index);
+    route.get("/account/app-files/{plugin}/reading", plugin_reading::show);
+    route
+        .put(
+            "/account/app-files/{plugin}/reading",
+            plugin_reading::choose,
+        )
+        .middleware(throttle());
+    route.delete(
+        "/account/app-files/{plugin}/reading",
+        plugin_reading::destroy,
+    );
     route.delete(
         "/account/app-files/{plugin}/{node}",
         plugin_choices::destroy,

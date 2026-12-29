@@ -22,6 +22,7 @@ async fn lamp(server: &Application, request: &Flight, person: &Account) -> Optio
         zone: Zone::new("admin"),
         identity: Identity::User(person.user.id.to_string().into()),
         read_only: false,
+        by_agent: false,
     };
     let asked = HttpRequest {
         method: "get",

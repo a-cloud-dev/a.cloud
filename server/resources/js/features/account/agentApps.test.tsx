@@ -5,8 +5,8 @@ import { AgentApps } from './AgentApps'
 vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: {}, url: '/account/agents' }), router: {}, Link: 'a' }))
 
 const apps = [
-  { id: 'wiki', name: 'Wiki', logo: null, canWrite: true },
-  { id: 'clock', name: 'Clock', logo: null, canWrite: false },
+  { id: 'wiki', name: 'Wiki', logo: null, canWrite: true, readsAll: false },
+  { id: 'clock', name: 'Clock', logo: null, canWrite: false, readsAll: false },
 ]
 
 test('each app is chosen for itself, none at first, and says it is not limited to folders', () => {

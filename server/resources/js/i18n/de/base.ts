@@ -5,6 +5,7 @@ import { deSchedule } from './schedule'
 import { deFiles } from './files'
 import { deIdentity } from './identity'
 import { deKit } from './kit'
+import { deReading } from './reading'
 import { deRichtext } from './richtext'
 import { deShell } from './shell'
 import { deTalk } from './talk'
@@ -14,6 +15,7 @@ export const de: Record<keyof typeof english, string> = {
   ...deRichtext,
   ...deCore,
   ...deKit,
+  ...deReading,
   ...deSchedule,
   ...deFiles,
   ...deApps,

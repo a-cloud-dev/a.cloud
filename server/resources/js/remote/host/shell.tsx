@@ -36,7 +36,7 @@ import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 
 export const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 export const PanelInPlace = createContext(true)
-const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'ReadingRequest', 'CommandPicker', 'Ribbon', 'FileBar', 'Toast'])
 const scrollsItself = (node: TreeNode | undefined) => node?.type === 'Calendar' || (node?.type === 'Surface' && node.props.height === 'fill')
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 

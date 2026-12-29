@@ -12,6 +12,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::plugin_api::caller;
+use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::identity::confirm;
@@ -136,7 +137,14 @@ async fn token_data(
     caller: acloud_runtime::Caller,
     user: i64,
 ) -> Result<Value> {
-    let apps = offering_apps(&runtime, &caller).await;
+    let readings = gifts(&cloud)
+        .readings_given_by(caller.tenant.as_str(), user)
+        .await
+        .map_err(refused)?;
+    let mut apps = offering_apps(&runtime, &caller).await;
+    for app in &mut apps {
+        app.reads_all = readings.iter().any(|one| one.plugin_id == app.id);
+    }
     let tokens: Vec<AgentTokenView> = cloud
         .agents
         .list(user)

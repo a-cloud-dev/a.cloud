@@ -1,11 +1,14 @@
 mod access;
 mod changes;
 mod consent;
+mod kinds;
+mod kinds_read;
 mod openers;
 mod preview;
 mod rewriting;
 mod watch;
 pub(crate) mod wire;
+mod wire_kinds;
 mod write;
 
 use std::sync::Arc;
@@ -20,6 +23,8 @@ use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as Capa
 
 pub use access::FileAccess;
 pub use consent::{FileGifts, FileGrant, GivenFile, Giving};
+pub use kinds::{GivenReading, Reading, ReadingState, ReadingSwitch, drop_readings};
+pub use kinds_read::{Asking, Reader};
 pub use openers::{DefaultFor, FileOpeners, OpenDefault, Whose};
 pub use preview::PreviewPainter;
 pub use write::Keep;
@@ -231,6 +236,15 @@ impl Drive {
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
         let access = self.access.file_access(by, node_of(id)?).await?;
+        self.lend(by, access, call).await
+    }
+
+    async fn lend(
+        &self,
+        by: &Invocation,
+        access: access::Access,
+        call: &mut CallBlobs,
+    ) -> CapabilityResult<PluginBlob> {
         let node = &access.entry.node;
         if node.is_dir {
             return Err(CapabilityError::Invalid("a folder has no content".into()));

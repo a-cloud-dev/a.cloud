@@ -94,6 +94,8 @@ mod previews;
 #[cfg(test)]
 mod reading;
 #[cfg(test)]
+mod reading_all;
+#[cfg(test)]
 mod recovery;
 #[cfg(test)]
 mod removal;

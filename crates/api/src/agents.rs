@@ -18,6 +18,7 @@ pub struct AgentAppOption {
     pub name: String,
     pub logo: Option<String>,
     pub can_write: bool,
+    pub reads_all: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

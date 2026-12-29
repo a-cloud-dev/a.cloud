@@ -249,14 +249,23 @@ pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
         &manifest.capabilities.http,
         &manifest.ports,
     );
+    let read = manifest.reads_all.iter().flat_map(|section| {
+        section.kinds.iter().map(|kind| StorePermission {
+            capability: READ_ALL_CAPABILITY.to_owned(),
+            resource: Some(kind.clone()),
+        })
+    });
     all.extend(signing);
     all.extend(served);
+    all.extend(read);
     all.extend(outgoing_permissions(
         &manifest.connects,
         manifest.lookups.as_ref(),
     ));
     all
 }
+
+const READ_ALL_CAPABILITY: &str = "read-all";
 
 pub const fn signing_capability(is_own: bool) -> &'static str {
     if is_own { "own-signing" } else { "signing" }
@@ -284,6 +293,14 @@ fn reason<'a>(
     manifest: &'a PluginManifest,
     permission: &StorePermission,
 ) -> Option<&'a BTreeMap<String, String>> {
+    if permission.capability == READ_ALL_CAPABILITY {
+        let kind = permission.resource.as_ref()?;
+        let section = manifest
+            .reads_all
+            .iter()
+            .find(|section| section.kinds.contains(kind));
+        return section.map(|section| &section.why);
+    }
     if [signing_capability(false), signing_capability(true)]
         .contains(&permission.capability.as_str())
     {

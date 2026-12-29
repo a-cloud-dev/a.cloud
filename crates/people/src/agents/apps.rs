@@ -53,6 +53,17 @@ impl Agents {
         .collect())
     }
 
+    pub async fn has_app(&self, user_id: i64, plugin: &str) -> Result<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM agent_token_apps a \
+             JOIN agent_tokens t ON t.id = a.token_id WHERE t.user_id = $1 AND a.plugin_id = $2)",
+        )
+        .bind(user_id)
+        .bind(plugin)
+        .fetch_one(&self.db)
+        .await?)
+    }
+
     pub(super) async fn apps_of(&self, user_id: i64) -> Result<HashMap<i64, Vec<AgentApp>>> {
         let rows: Vec<(i64, String, bool)> = sqlx::query_as(
             "SELECT a.token_id, a.plugin_id, a.may_write FROM agent_token_apps a \
@@ -70,4 +81,16 @@ impl Agents {
         }
         Ok(by_token)
     }
+}
+
+pub async fn leave_app(db: &mut PgConnection, person: i64, plugin: &str) -> Result<u64> {
+    let removed = sqlx::query(
+        "DELETE FROM agent_token_apps a USING agent_tokens t \
+         WHERE t.id = a.token_id AND t.user_id = $1 AND a.plugin_id = $2",
+    )
+    .bind(person)
+    .bind(plugin)
+    .execute(db)
+    .await?;
+    Ok(removed.rows_affected())
 }

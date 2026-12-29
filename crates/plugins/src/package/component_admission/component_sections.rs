@@ -40,6 +40,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     )?;
     require_reach(manifest)?;
     require(
+        are_reads_all(manifest),
+        "reads_all needs acloud:platform/files, at most 16 types such as \"application/pdf\" or \"image/*\", and why in English",
+    )?;
+    require(
         are_peers(&manifest.id, &manifest.peers.optional),
         "peers.optional lists other plugins or interfaces",
     )?;
@@ -98,6 +102,44 @@ fn require_reach(manifest: &PluginManifest) -> Result<()> {
             .is_none_or(|one| are_translations(&one.why)),
         "lookups need why in English",
     )
+}
+
+const FILES: &str = "acloud:platform/files";
+const MAX_KINDS_READ: usize = 16;
+const WHOLE_FAMILIES: [&str; 3] = ["image", "video", "audio"];
+const NOT_KINDS: [&str; 2] = ["application/octet-stream", "httpd/unix-directory"];
+
+fn is_kind(kind: &str) -> bool {
+    let is_word_of = |part: &str| is_word(part, 80, b"+.-");
+    match kind.split_once('/') {
+        Some((family, "*")) => WHOLE_FAMILIES.contains(&family),
+        Some((family, subtype)) => {
+            is_word_of(family) && is_word_of(subtype) && !NOT_KINDS.contains(&kind)
+        }
+        None => false,
+    }
+}
+
+fn are_reads_all(manifest: &PluginManifest) -> bool {
+    let kinds: Vec<&String> = manifest
+        .reads_all
+        .iter()
+        .flat_map(|section| &section.kinds)
+        .collect();
+    let has_files = manifest
+        .capabilities
+        .scopes
+        .iter()
+        .any(|scope| scope == FILES);
+    manifest.reads_all.is_empty()
+        || has_files
+            && kinds.len() <= MAX_KINDS_READ
+            && are_distinct(kinds.iter())
+            && kinds.iter().all(|kind| is_kind(kind))
+            && manifest
+                .reads_all
+                .iter()
+                .all(|one| !one.kinds.is_empty() && are_translations(&one.why))
 }
 
 fn require(is_sound: bool, reason: &str) -> Result<()> {
@@ -272,4 +314,40 @@ fn are_notifications(found: &BTreeMap<String, BTreeMap<String, String>>) -> bool
         && found
             .iter()
             .all(|(kind, texts)| is_word(kind, 40, b"_-") && are_translations(texts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_sound;
+    use crate::manifest::PluginManifest;
+
+    fn reading(kinds: &str, scopes: &str) -> PluginManifest {
+        toml::from_str(&format!(
+            "id = 'forms'\nname = 'Forms'\nversion = '2.0.0'\nruntime = 'component'\n\
+             entry = 'component.wasm'\n[capabilities]\nscopes = {scopes}\n\
+             [[reads_all]]\nkinds = {kinds}\nwhy = {{ en = 'Shows them' }}\n"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn only_narrow_kinds_of_files_can_be_read_as_a_whole() {
+        let files = "['acloud:platform/files']";
+        let sound = |kinds: &str, scopes: &str| require_sound(&reading(kinds, scopes)).is_ok();
+
+        assert!(sound("['application/pdf', 'image/*']", files));
+        for kinds in [
+            "['*/*']",
+            "['application/*']",
+            "['text/*']",
+            "['application/octet-stream']",
+            "['httpd/unix-directory']",
+            "['pdf']",
+            "[]",
+            "['image/png', 'image/png']",
+        ] {
+            assert!(!sound(kinds, files), "{kinds}");
+        }
+        assert!(!sound("['application/pdf']", "[]"));
+    }
 }

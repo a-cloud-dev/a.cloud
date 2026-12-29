@@ -169,6 +169,7 @@ pub fn caller(user: &str) -> Caller {
         zone: Zone::new("zone"),
         identity: Identity::User(user.into()),
         read_only: false,
+        by_agent: false,
     }
 }
 

@@ -3253,6 +3253,27 @@ route = "/account/app-files"
 control = "Account, Files in apps"
 
 [[feature]]
+id = "plugins.files.read-all"
+area = "plugins"
+title = "An app may read all of a person's files of a kind once the person agrees, never change them; the person takes it back under Files in apps and the administrator switches it off for everybody"
+status = "done"
+endpoints = ["GET /account/app-files/{plugin}/reading", "PUT /account/app-files/{plugin}/reading", "DELETE /account/app-files/{plugin}/reading", "PUT /admin/apps/{id}/reading", "GET /account/app-files"]
+tests = [
+  "crates/platform/tests/suite/reading_all.rs::nothing_is_read_before_the_person_agrees",
+  "crates/platform/tests/suite/reading_all.rs::only_own_files_of_the_kind_and_no_folder",
+  "crates/platform/tests/suite/reading_all.rs::shared_files_count_only_when_the_person_said_so_and_only_while_shared",
+  "crates/platform/tests/suite/reading_all.rs::a_job_names_the_person_and_an_answer_for_one_never_reads_the_others",
+  "crates/platform/tests/suite/reading_all.rs::an_agent_never_reads_by_the_grant",
+  "crates/platform/tests/suite/reading_all.rs::agreeing_takes_the_app_out_of_the_persons_agent_keys",
+  "server/tests/component_http/store_read_all.rs::a_person_agrees_and_takes_it_back_on_files_in_apps",
+  "server/tests/component_http/store_read_all.rs::the_administrator_switches_it_off_for_everybody_and_agreements_are_forgotten",
+  "server/resources/js/remote/host/readingAsk.test.ts::after \"no\" asks only on a press of the person",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps; the question of a.cloud on the page of an app"
+
+[[feature]]
 id = "plugins.files.shown"
 area = "plugins"
 title = "A page of an app shows a chosen Drive file, checked again on every request"

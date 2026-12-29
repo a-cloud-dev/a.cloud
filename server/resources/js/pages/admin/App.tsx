@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, PermissionList, problemOf, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -45,9 +45,18 @@ function KeysTab({ app }: { app: AdminAppView }) {
   )
 }
 
+function Permissions({ app }: { app: AdminAppView }) {
+  return (
+    <>
+      {app.reading ? <ReadingSwitch id={app.card.id} app={app.card.name} reading={app.reading} /> : null}
+      <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} />
+    </>
+  )
+}
+
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} /> },
+    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <Permissions app={app} /> },
     { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => <AppSettings key={app.card.id} id={app.card.id} settings={app.settings} /> },
     { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} /> },
     { id: 'keys', label: 'store.keys', shown: app.secrets.length + app.keys.length > 0, body: () => <KeysTab app={app} /> },

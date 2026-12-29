@@ -31,6 +31,8 @@ pub fn manifest() -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": resources,
+        "reads_all": [{"kinds": ["application/pdf", "image/*"],
+            "why": {"en": "Shows your documents"}}],
         "peers": {"optional": ["other", "absent"], "listens": ["notes"]},
         "connects": {"mailbox": {"ports": [993, 587], "hosts": "any",
                 "why": {"en": "Fetches mail"}},

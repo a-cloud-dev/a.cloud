@@ -5,7 +5,7 @@ use sqlx::PgPool;
 use crate::files::{node_of, refused};
 use acloud_base::{Ctx, Db};
 use acloud_core::capabilities::covering::files_open_from;
-use acloud_core::capabilities::covering::{Asked, Cover, covers, needed_to_write};
+use acloud_core::capabilities::covering::{Asked, Cover, covers, covers_by_kind, needed_to_write};
 use acloud_core::iam::Iam;
 use acloud_files::{Entry, Permissions, Which, find, readers};
 use acloud_rights::{
@@ -37,6 +37,34 @@ const fn acting_of(by: &Invocation) -> Option<i64> {
     match &by.principal {
         Principal::User(person) => Some(*person),
         Principal::Service(_) => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Reader<'a> {
+    tenant: &'a str,
+    plugin: &'a str,
+    acting: Option<i64>,
+    with_kinds: bool,
+    by_kind_only: bool,
+}
+
+impl<'a> Reader<'a> {
+    fn of(by: &'a Invocation) -> Self {
+        let holder = (by.tenant.as_str(), by.plugin.as_str());
+        let mut reader = Self::given(holder, acting_of(by));
+        reader.with_kinds = !by.by_agent;
+        reader
+    }
+
+    const fn given((tenant, plugin): (&'a str, &'a str), acting: Option<i64>) -> Self {
+        Self {
+            tenant,
+            plugin,
+            acting,
+            with_kinds: false,
+            by_kind_only: false,
+        }
     }
 }
 
@@ -92,9 +120,32 @@ impl FileAccess {
         readers(&mut c, &ctx, node, people).await.map_err(refused)
     }
 
+    pub(super) async fn access_viewed(
+        &self,
+        holder: (&str, &str),
+        person: i64,
+        node: i64,
+    ) -> CapabilityResult<Access> {
+        let mut reader = Reader::given(holder, Some(person));
+        reader.with_kinds = true;
+        let mut found = self.access_each(reader, &[node]).await?;
+        found.remove(&node).ok_or(CapabilityError::NotFound)
+    }
+
+    pub(super) async fn access_by_kind(
+        &self,
+        holder: (&str, &str),
+        person: i64,
+        nodes: &[i64],
+    ) -> CapabilityResult<HashMap<i64, Access>> {
+        let mut reader = Reader::given(holder, Some(person));
+        reader.by_kind_only = true;
+        self.access_each(reader, nodes).await
+    }
+
     pub(super) async fn file_access(&self, by: &Invocation, node: i64) -> CapabilityResult<Access> {
-        let holder = (by.tenant.as_str(), by.plugin.as_str());
-        self.access_of(holder, acting_of(by), node).await
+        let mut found = self.access_each(Reader::of(by), &[node]).await?;
+        found.remove(&node).ok_or(CapabilityError::NotFound)
     }
 
     pub(super) async fn access_of(
@@ -103,7 +154,8 @@ impl FileAccess {
         acting: Option<i64>,
         node: i64,
     ) -> CapabilityResult<Access> {
-        let mut found = self.access_each(holder, acting, &[node]).await?;
+        let reader = Reader::given(holder, acting);
+        let mut found = self.access_each(reader, &[node]).await?;
         found.remove(&node).ok_or(CapabilityError::NotFound)
     }
 
@@ -112,26 +164,31 @@ impl FileAccess {
         by: &Invocation,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
-        let holder = (by.tenant.as_str(), by.plugin.as_str());
-        self.access_each(holder, acting_of(by), nodes).await
+        self.access_each(Reader::of(by), nodes).await
     }
 
     async fn access_each(
         &self,
-        (tenant, plugin): (&str, &str),
-        acting: Option<i64>,
+        reader: Reader<'_>,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
+        let acting = reader.acting;
         let asked = |node: &i64| Asked {
-            tenant,
-            plugin,
+            tenant: reader.tenant,
+            plugin: reader.plugin,
             acting,
             node: *node,
+            with_kinds: reader.with_kinds,
         };
         let asked: Vec<Asked<'_>> = nodes.iter().map(asked).collect();
         let covering = {
             let mut connection = self.db.acquire().await?;
-            covers(&mut connection, &asked).await.map_err(refused)?
+            let found = if reader.by_kind_only {
+                covers_by_kind(&mut connection, &asked).await
+            } else {
+                covers(&mut connection, &asked).await
+            };
+            found.map_err(refused)?
         };
         let mut of_viewer: BTreeMap<i64, HashMap<i64, Cover>> = BTreeMap::new();
         for (node, cover) in nodes.iter().zip(covering) {

@@ -1,0 +1,255 @@
+use serde_json::json;
+use sqlx::PgConnection;
+
+use crate::files::{FileGifts, Giving};
+use acloud_base::secret::unix_now;
+use acloud_people::agents::leave_app;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, audit};
+
+const DECLARED: &str = "SELECT kinds_declared_by($1)";
+const PERMITTED: &str = "SELECT kinds_permitted_to($1)";
+const WHY: &str = "SELECT coalesce(section.value -> 'why' ->> $2, section.value -> 'why' ->> 'en')
+    FROM plugin_component_live_members m
+    CROSS JOIN LATERAL jsonb_array_elements(
+        coalesce(m.manifest_json -> 'reads_all', '[]'::jsonb)) AS section(value)
+    WHERE m.plugin_id = $1 LIMIT 1";
+const GRANT: &str = "SELECT kinds, with_shared, given_at FROM plugin_kind_grants
+    WHERE tenant = $1 AND plugin_id = $2 AND person_id = $3";
+const GIVE: &str = "INSERT INTO plugin_kind_grants
+    (tenant, plugin_id, person_id, kinds, with_shared, given_at)
+    VALUES ($1, $2, $3, $4, $5, $6)
+    ON CONFLICT (tenant, plugin_id, person_id) DO UPDATE SET
+        kinds = excluded.kinds, with_shared = excluded.with_shared,
+        given_at = excluded.given_at, refused_at = NULL";
+const REFUSE: &str = "INSERT INTO plugin_kind_grants
+    (tenant, plugin_id, person_id, kinds, refused_at)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (tenant, plugin_id, person_id) DO UPDATE SET
+        kinds = excluded.kinds, refused_at = excluded.refused_at
+    WHERE plugin_kind_grants.given_at IS NULL";
+const TAKE_BACK: &str = "DELETE FROM plugin_kind_grants
+    WHERE tenant = $1 AND plugin_id = $2 AND person_id = $3 AND given_at IS NOT NULL";
+const GIVEN_BY: &str = "SELECT plugin_id, kinds, with_shared, given_at FROM plugin_kind_grants
+    WHERE tenant = $1 AND person_id = $2 AND given_at IS NOT NULL ORDER BY plugin_id";
+const PEOPLE: &str = "SELECT count(DISTINCT person_id) FROM plugin_kind_grants
+    WHERE plugin_id = $1 AND given_at IS NOT NULL";
+const DROP_OF_APP: &str = "DELETE FROM plugin_kind_grants WHERE plugin_id = $1";
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadingState {
+    NotAsked,
+    Refused,
+    Given,
+    SwitchedOff,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reading {
+    pub state: ReadingState,
+    pub kinds: Vec<String>,
+    pub asks: Vec<String>,
+    pub with_shared: bool,
+    pub since: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct GivenReading {
+    pub plugin_id: String,
+    pub kinds: Vec<String>,
+    pub with_shared: bool,
+    pub given_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingSwitch {
+    pub asks: Vec<String>,
+    pub is_allowed: bool,
+    pub people: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct Held {
+    kinds: Vec<String>,
+    with_shared: bool,
+    given_at: Option<i64>,
+}
+
+fn sorted(mut kinds: Vec<String>) -> Vec<String> {
+    kinds.sort();
+    kinds.dedup();
+    kinds
+}
+
+async fn kinds_of(
+    c: &mut PgConnection,
+    query: &'static str,
+    plugin: &str,
+) -> CapabilityResult<Vec<String>> {
+    let found = sqlx::query_scalar(query).bind(plugin).fetch_one(c).await?;
+    Ok(sorted(found))
+}
+
+pub(super) async fn reading(
+    c: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    person: i64,
+) -> CapabilityResult<Reading> {
+    let declared = kinds_of(c, DECLARED, plugin).await?;
+    if declared.is_empty() {
+        return Err(CapabilityError::NotFound);
+    }
+    let asks = kinds_of(c, PERMITTED, plugin).await?;
+    let is_off = asks.is_empty();
+    let held: Option<Held> = sqlx::query_as(GRANT)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(person)
+        .fetch_optional(&mut *c)
+        .await?;
+    let mut reading = Reading {
+        state: ReadingState::NotAsked,
+        kinds: Vec::new(),
+        asks,
+        with_shared: false,
+        since: None,
+    };
+    match held {
+        _ if is_off => reading.state = ReadingState::SwitchedOff,
+        Some(held) if held.given_at.is_some() => {
+            reading.state = ReadingState::Given;
+            reading.kinds = sorted(held.kinds);
+            reading.kinds.retain(|kind| reading.asks.contains(kind));
+            reading.with_shared = held.with_shared;
+            reading.since = held.given_at;
+        }
+        Some(_) => reading.state = ReadingState::Refused,
+        None => {}
+    }
+    Ok(reading)
+}
+
+impl FileGifts {
+    pub async fn reading_of(&self, by: Giving<'_>) -> CapabilityResult<Reading> {
+        let mut c = self.access.db.acquire().await?;
+        reading(&mut c, (by.tenant, by.plugin), by.person).await
+    }
+
+    pub async fn reading_why(
+        &self,
+        plugin: &str,
+        language: &str,
+    ) -> CapabilityResult<Option<String>> {
+        let found: Option<Option<String>> = sqlx::query_scalar(WHY)
+            .bind(plugin)
+            .bind(language)
+            .fetch_optional(&self.access.db)
+            .await?;
+        Ok(found.flatten())
+    }
+
+    pub async fn allow_reading(
+        &self,
+        by: Giving<'_>,
+        kinds: Vec<String>,
+        with_shared: bool,
+    ) -> CapabilityResult<u64> {
+        let mut tx = self.access.db.begin().await?;
+        let now = reading(&mut tx, (by.tenant, by.plugin), by.person).await?;
+        if now.state == ReadingState::SwitchedOff {
+            return Err(CapabilityError::Denied);
+        }
+        let kinds = sorted(kinds);
+        if kinds != now.asks {
+            return Err(CapabilityError::Conflict(
+                "the app asks for something else".into(),
+            ));
+        }
+        sqlx::query(GIVE)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.person)
+            .bind(&kinds)
+            .bind(with_shared)
+            .bind(unix_now())
+            .execute(&mut *tx)
+            .await?;
+        let what = json!({ "kinds": kinds, "with_shared": with_shared });
+        let action = "component.reading.give";
+        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        let left = leave_app(&mut tx, by.person, by.plugin).await?;
+        if left > 0 {
+            let what = json!({ "keys": left });
+            let action = "component.reading.leave_agents";
+            audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        }
+        tx.commit().await?;
+        Ok(left)
+    }
+
+    pub async fn refuse_reading(&self, by: Giving<'_>) -> CapabilityResult<()> {
+        let mut tx = self.access.db.begin().await?;
+        let now = reading(&mut tx, (by.tenant, by.plugin), by.person).await?;
+        sqlx::query(REFUSE)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.person)
+            .bind(&now.asks)
+            .bind(unix_now())
+            .execute(&mut *tx)
+            .await?;
+        let what = json!({ "kinds": now.asks });
+        let action = "component.reading.refuse";
+        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn take_reading_back(&self, by: Giving<'_>) -> CapabilityResult<()> {
+        let mut tx = self.access.db.begin().await?;
+        let removed = sqlx::query(TAKE_BACK)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.person)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if removed == 0 {
+            return Err(CapabilityError::NotFound);
+        }
+        let action = "component.reading.take_back";
+        audit::record(&mut tx, Some(by.person), action, by.plugin, json!({})).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn readings_given_by(
+        &self,
+        tenant: &str,
+        person: i64,
+    ) -> CapabilityResult<Vec<GivenReading>> {
+        Ok(sqlx::query_as(GIVEN_BY)
+            .bind(tenant)
+            .bind(person)
+            .fetch_all(&self.access.db)
+            .await?)
+    }
+
+    pub async fn reading_switch(&self, plugin: &str) -> CapabilityResult<ReadingSwitch> {
+        let mut c = self.access.db.acquire().await?;
+        let asks = kinds_of(&mut c, DECLARED, plugin).await?;
+        let permitted = kinds_of(&mut c, PERMITTED, plugin).await?;
+        let people = sqlx::query_scalar(PEOPLE)
+            .bind(plugin)
+            .fetch_one(&mut *c)
+            .await?;
+        Ok(ReadingSwitch {
+            is_allowed: !permitted.is_empty(),
+            asks,
+            people,
+        })
+    }
+}
+
+pub async fn drop_readings(c: &mut PgConnection, plugin: &str) -> CapabilityResult<()> {
+    sqlx::query(DROP_OF_APP).bind(plugin).execute(c).await?;
+    Ok(())
+}

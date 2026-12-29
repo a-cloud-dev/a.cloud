@@ -11,7 +11,7 @@ import { barredOf } from './pageActions.ts'
 import type { PartProps } from './part.ts'
 
 const SQUARE_SIZE = 24
-const UNSEEN: ReadonlySet<TreeNode['type']> = new Set(['Spacer', 'Hotkey', 'Toast', 'Dialog', 'CommandPicker', 'FilePicker'])
+const UNSEEN: ReadonlySet<TreeNode['type']> = new Set(['Spacer', 'Hotkey', 'Toast', 'Dialog', 'CommandPicker', 'FilePicker', 'ReadingRequest'])
 
 export function From({ name }: { name: string }) {
   const t = useT()
