@@ -1,5 +1,7 @@
 use crate::common::{Harness, PASSWORD, basic, files};
+use acloud_base::audit;
 use acloud_core::iam::By;
+use acloud_core::testing::aging::{age_attempts, age_known_places, known_places};
 use acloud_core::users::PasswordBy;
 use axum::http::StatusCode;
 use sqlx::PgPool;
@@ -56,8 +58,7 @@ async fn a_day_allows_a_hundred_wrong_passwords_of_strangers(pool: PgPool) {
     let mut answered = 0;
     for number in 0..130 {
         if number % 25 == 0 {
-            sqlx::query("UPDATE login_attempts SET started = started - 3600 WHERE key LIKE 'guess-hour|%' OR key LIKE 'addr|%'")
-                .execute(&pool)
+            age_attempts(&pool, 3600, &["guess-hour|%", "addr|%"])
                 .await
                 .unwrap();
         }
@@ -109,33 +110,23 @@ async fn refused_passwords_reach_the_trail_once_an_hour(pool: PgPool) {
         harness.send_with(Some(&wrong), "GET", &url, &[], "").await;
     }
 
-    let noted: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM audit_events WHERE action = 'auth.login' AND outcome = 'fail'",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(noted, 1);
+    let mut connection = harness.cloud.base.connection().await.unwrap();
+    let csv = audit::export(&mut connection, &audit::Filter::default())
+        .await
+        .unwrap();
+    let written = String::from_utf8(csv).unwrap();
+    assert_eq!(written.matches("auth.login,fail").count(), 1, "{written}");
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
 async fn a_place_ends_with_disabling_and_after_ninety_days(pool: PgPool) {
     let harness = Harness::new(pool.clone()).await;
-    let count = || async {
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM account_places")
-            .fetch_one(&pool)
-            .await
-            .unwrap()
-    };
     harness.guess_from("192.0.2.10", PASSWORD).await;
-    assert_eq!(count().await, 1);
+    assert_eq!(known_places(&pool).await.unwrap(), 1);
 
-    sqlx::query("UPDATE account_places SET seen_at = seen_at - 91 * 86400")
-        .execute(&pool)
-        .await
-        .unwrap();
+    age_known_places(&pool, 91 * 86_400).await.unwrap();
     let pruned = harness.cloud.identity.guesses.prune_places().await.unwrap();
-    assert_eq!((pruned, count().await), (1, 0));
+    assert_eq!((pruned, known_places(&pool).await.unwrap()), (1, 0));
 
     let (root, _) = harness.second_user("root").await;
     harness.cloud.users.set_admin(root.id, true).await.unwrap();
@@ -146,7 +137,7 @@ async fn a_place_ends_with_disabling_and_after_ninety_days(pool: PgPool) {
         .set_disabled(&By::System("test"), harness.user.id, true)
         .await
         .unwrap();
-    assert_eq!(count().await, 0);
+    assert_eq!(known_places(&pool).await.unwrap(), 0);
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -157,9 +148,5 @@ async fn an_account_keeps_its_thirty_two_newest_networks(pool: PgPool) {
         let replica = harness.replica();
         replica.guess_from(&address, &replica.secret.clone()).await;
     }
-    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM account_places")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(kept, 32);
+    assert_eq!(known_places(&pool).await.unwrap(), 32);
 }
