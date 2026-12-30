@@ -159,7 +159,7 @@ export function NavActionPart({ session, node }: PartProps<'NavAction'>) {
   const { props, events } = node
   const run = sends(session, node)('press')
   const choices = useChoices(session, node, props.items)
-  const entries = props.items && events.includes('choose') ? choices : undefined
+  const entries = props.items && (events.includes('choose') || choices.some((entry) => 'href' in entry && entry.href !== undefined)) ? choices : undefined
   useAppPrimary(run || entries ? { label: props.label, icon: PLUGIN_ICON_GLYPHS[props.icon ?? 'plus'], run, entries } : null, entries && JSON.stringify(props.items))
   return null
 }

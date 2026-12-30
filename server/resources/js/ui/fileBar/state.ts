@@ -29,7 +29,7 @@ export function createFileState(first: Told = { title: '' }) {
 
 type FileState = ReturnType<typeof createFileState>
 
-export type BarItem = FileBarPlainItem & { items?: BarItem[]; signal?: Signal; signalLabel?: string }
+export type BarItem = FileBarPlainItem & { items?: BarItem[]; signal?: Signal; signalLabel?: string; href?: string }
 export type BarAction = Omit<FileBarPlainAction, 'icon' | 'items'> & { items?: BarItem[]; icon?: FileBarPlainAction['icon']; href?: string; target?: string; fills?: boolean; variant?: 'filled' | 'outlined' | 'danger' | 'text' }
 export type BarTarget = { state: FileState; press: (id: string) => void }
 

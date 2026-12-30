@@ -7,6 +7,7 @@ import { AttachedFiles } from '@/ui/AttachedFiles'
 import { Lightbox } from '@/ui/Lightbox'
 import type { MenuEntry } from '@/ui/Menu'
 import { menuEntries } from './actions.tsx'
+import { linkOf } from './linkOf.ts'
 import { filesAddress } from './filesAddress.ts'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
@@ -44,8 +45,8 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
     const leading: MenuEntry[] = place === undefined ? [] : [{ id: 'host:files', label: t('plugin.file.inFiles'), icon: FolderIcon, onSelect: () => session.follow(place) }]
     const own = menuEntries({ items: menu }, (item) => {
       if (item.copy !== undefined) void copy(item.copy)
-      choose?.(item.id, id)
-    })
+      if (item.to === undefined) choose?.(item.id, id)
+    }, (to) => linkOf(session, to))
     return {
       id,
       name,

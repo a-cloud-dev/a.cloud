@@ -1,4 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
+import { Link } from '@inertiajs/react'
+import { isOutside } from '@a-cloud/ui/outside'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
 import { keepMovedFocus, returnFocusInto } from './dom/returnFocus'
 import { useFrameEntered } from './hooks/useFrameEntered'
@@ -6,6 +8,7 @@ import { useIsPhone } from './hooks/useMediaQuery'
 import { glyph, type LucideIcon } from './Icon'
 import { surfaceClass } from './shadcn/popover'
 import { cn } from './shadcn/utils'
+import { OutsideLink } from './OutsideLink'
 import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
 
 export type MenuItemEntry = {
@@ -21,6 +24,7 @@ export type MenuItemEntry = {
   checked?: boolean
   selected?: boolean
   submenu?: MenuEntry[]
+  href?: string
   onHighlight?: (on: boolean) => void
   onSelect?: () => void
 }
@@ -56,6 +60,8 @@ function Body({ entry }: { entry: MenuItemEntry }) {
     </>
   )
 }
+
+const linked = (href: string, inner: ReactElement) => (isOutside(href) ? <OutsideLink href={href}>{inner}</OutsideLink> : <Link href={href}>{inner}</Link>)
 
 type Inside = { enter: (id: string) => void; left: string | null }
 
@@ -127,6 +133,13 @@ function Entries({ parts: P, entries, inside }: { parts: Parts; entries: readonl
         )
       case 'item':
       case undefined: {
+        const href = entry.disabled ? undefined : entry.href
+        const inner = (
+          <>
+            <Leading entry={entry} reserve={reserve} />
+            <Body entry={entry} />
+          </>
+        )
         const highlight = {
           onFocus: () => entry.onHighlight?.(true),
           onBlur: () => entry.onHighlight?.(false),
@@ -171,7 +184,8 @@ function Entries({ parts: P, entries, inside }: { parts: Parts; entries: readonl
         return (
           <P.Item
             key={entry.id}
-            className={cn(itemClass, entry.selected && entry.checked === undefined && 'font-medium')}
+            asChild={href !== undefined}
+            className={cn(itemClass, 'no-underline', entry.selected && entry.checked === undefined && 'font-medium')}
             disabled={entry.disabled}
             role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={entry.checked}
@@ -182,8 +196,7 @@ function Entries({ parts: P, entries, inside }: { parts: Parts; entries: readonl
             }}
             {...highlight}
           >
-            <Leading entry={entry} reserve={reserve} />
-            <Body entry={entry} />
+            {href === undefined ? inner : linked(href, inner)}
           </P.Item>
         )
       }
