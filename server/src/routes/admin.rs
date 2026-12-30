@@ -45,17 +45,7 @@ pub fn routes(route: &mut Router) {
         .middleware(administrators)
         .group(app_pages);
     route.middleware(administrators).group(store_routes);
-    for widens in [widening::accounts, widening::instance, widening::apps] {
-        route
-            .prefix("/admin")
-            .middleware(administrators)
-            .middleware(confirmed)
-            .group(widens);
-    }
-    route
-        .middleware(administrators)
-        .middleware(confirmed)
-        .group(widening::store);
+    route.middleware(administrators).group(widening::routes);
 }
 
 fn app_pages(route: &mut Router) {

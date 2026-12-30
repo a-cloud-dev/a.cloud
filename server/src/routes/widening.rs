@@ -1,6 +1,8 @@
 use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
+use crate::http::middleware::confirmed;
+
 use crate::http::handlers::{
     admin_ai, admin_allow, admin_apps, admin_component_servers, admin_component_settings,
     admin_components as components, admin_invitations, admin_network, admin_search,
@@ -9,7 +11,14 @@ use crate::http::handlers::{
     team_folder_groups, team_folders, user_deletions, user_passwords, users,
 };
 
-pub fn accounts(route: &mut Router) {
+pub fn routes(route: &mut Router) {
+    route.prefix("/admin").middleware(confirmed).group(accounts);
+    route.prefix("/admin").middleware(confirmed).group(instance);
+    route.prefix("/admin").middleware(confirmed).group(apps);
+    route.middleware(confirmed).group(store);
+}
+
+fn accounts(route: &mut Router) {
     route.post("/users", users::store);
     route.post("/users/import", admin_users::import);
     route.put("/users/{id}/groups", admin_users::set_groups);
@@ -31,7 +40,7 @@ pub fn accounts(route: &mut Router) {
     );
 }
 
-pub fn instance(route: &mut Router) {
+fn instance(route: &mut Router) {
     route.put("/settings", admin_settings::update);
     route.post("/sso/providers", admin_sso::store);
     route.put("/sso/providers/{id}", admin_sso::update);
@@ -47,7 +56,7 @@ pub fn instance(route: &mut Router) {
     route.post("/store/registries", admin_store_registry::add_registry);
 }
 
-pub fn apps(route: &mut Router) {
+fn apps(route: &mut Router) {
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
     route
         .post("/apps/{id}/version", admin_apps::set_version)
@@ -106,7 +115,7 @@ pub fn apps(route: &mut Router) {
         .middleware(LimitBody::bytes(4 * 1024));
 }
 
-pub fn store(route: &mut Router) {
+fn store(route: &mut Router) {
     route
         .post("/store/apps/{id}/install", store_install::install)
         .middleware(LimitBody::bytes(64 * 1024))
