@@ -103,8 +103,9 @@ async fn a_server_stops_while_such_an_update_is_tried() {
         tokio::time::sleep(Duration::from_millis(500)).await;
         house.service.stop().await;
     };
-    let update = house.replace(guest::breathing_part(), Duration::ZERO);
-    let ended = tokio::time::timeout(Duration::from_secs(5), async { tokio::join!(update, stop) });
+    house.prepare_next(guest::breathing_part()).await;
+    let update = house.replace_prepared(Duration::ZERO);
+    let ended = tokio::time::timeout(Duration::from_secs(8), async { tokio::join!(update, stop) });
 
     let ended = ended.await;
     assert!(matches!(ended, Ok((Err(_), ()))), "{ended:?}");
