@@ -308,7 +308,7 @@ export type IdentityView = { id: number, provider: string, email: string | null,
 
 export type ImportProblemView = { field: string, code: string, detail: string, };
 
-export type ImportRowView = { line: number, username: string, displayName: string, email: string | null, groups: Array<string>, quotaBytes: number | null, problems: Array<ImportProblemView>, created: boolean, generatedPassword: string | null, };
+export type ImportRowView = { line: number, username: string, displayName: string, email: string | null, title: string, department: string, groups: Array<string>, quotaBytes: number | null, problems: Array<ImportProblemView>, created: boolean, generatedPassword: string | null, };
 
 export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: boolean, };
 
@@ -594,7 +594,7 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
-export type UnmanagedResourceView = { id: number, app: string, kind: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
+export type UnmanagedResourceView = { id: number, app: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
 
 export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 

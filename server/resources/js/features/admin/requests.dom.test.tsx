@@ -14,7 +14,7 @@ const SEARCH: SearchSettings = {
   vectorsAvailable: true,
   embedderAvailable: true,
 }
-const ROW: ImportRowView = { line: 2, username: 'ben', displayName: 'Ben', email: null, groups: [], quotaBytes: null, problems: [], created: false, generatedPassword: null }
+const ROW: ImportRowView = { line: 2, username: 'ben', displayName: 'Ben', email: null, title: '', department: '', groups: [], quotaBytes: null, problems: [], created: false, generatedPassword: null }
 
 beforeEach(startPage)
 

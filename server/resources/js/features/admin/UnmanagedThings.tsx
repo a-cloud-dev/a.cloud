@@ -15,7 +15,7 @@ type Props = { things: UnmanagedResourceView[]; users: AdminUser[] }
 const STATES = { handingOver: 'admin.users.unmanaged.handingOver', deleting: 'admin.users.unmanaged.deleting' } as const
 const DELAYS = { noAnswer: 'admin.users.unmanaged.noAnswer', appIsOff: 'admin.users.unmanaged.appIsOff' } as const
 
-const nameOf = (thing: UnmanagedResourceView) => [`${thing.app}: ${thing.left?.name ?? thing.kind}`, thing.number].filter(Boolean).join(' ')
+const nameOf = (thing: UnmanagedResourceView) => [thing.left?.name ? `${thing.app}: ${thing.left.name}` : thing.app, thing.number].filter(Boolean).join(' ')
 const isOpen = (thing: UnmanagedResourceView) => thing.left === null || thing.left.state === 'undecided'
 
 function HandOver({ thing, users, onClose }: { thing: UnmanagedResourceView; users: AdminUser[]; onClose: () => void }) {
@@ -58,13 +58,13 @@ const takeBack = (thing: UnmanagedResourceView) => router.delete(`/admin/iam/plu
 function useDetail() {
   const t = useT()
   const format = useFormat()
-  const about = ({ app, kind, left, createdAt, sharedWith }: UnmanagedResourceView) => {
+  const about = ({ app, left, createdAt, sharedWith }: UnmanagedResourceView) => {
     if (left === null) {
       const date = format.date(createdAt)
       return sharedWith.length > 0 ? t('admin.users.unmanaged.with', { date, people: sharedWith.join(', ') }) : t('admin.users.unmanaged.since', { date })
     }
     if (left.state !== 'undecided') return [t(STATES[left.state]), left.delay ? t(DELAYS[left.delay], { app }) : null, left.mayBeDone ? t('admin.users.unmanaged.mayBeDone') : null].filter(Boolean).join('. ')
-    return [left.name === null ? null : kind, left.size === null ? null : format.bytes(left.size), t('admin.users.unmanaged.kept', { date: format.date(left.at) })].filter(Boolean).join(' · ')
+    return [left.size === null ? null : format.bytes(left.size), t('admin.users.unmanaged.kept', { date: format.date(left.at) })].filter(Boolean).join(' · ')
   }
   return (thing: UnmanagedResourceView) => (thing.isUnanswered ? `${about(thing)}. ${t(DELAYS.noAnswer, { app: thing.app })}` : about(thing))
 }

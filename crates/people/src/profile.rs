@@ -4,6 +4,7 @@ use sqlx::{PgConnection, PgPool};
 
 use std::time::Duration;
 
+use crate::line::one_line;
 use crate::throttle::Throttle;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -192,7 +193,7 @@ impl Profiles {
         display_name: &str,
         email: Option<&str>,
     ) -> Result<()> {
-        let name = display_name.trim();
+        let name = one_line(display_name);
         if name.is_empty() || name.chars().count() > 128 {
             return Err(Error::invalid("displayName", "use 1 to 128 characters"));
         }

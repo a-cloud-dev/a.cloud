@@ -39,6 +39,10 @@ test('the page of an installed plugin shows its table and its form changes it', 
     const second = await page.context().newPage()
     await second.goto('/apps/page-probe')
     await expect(second.getByText('No notes yet')).toBeVisible()
+    const areByHand: boolean[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/apps/page-probe/notes')) areByHand.push(request.headers()['x-plugin-by-hand'] === '1')
+    })
     const title = page.getByLabel('Title')
     await page.getByRole('button', { name: 'Add' }).click()
     await expect(page.getByText('a note needs a title')).toBeVisible()
@@ -46,6 +50,10 @@ test('the page of an installed plugin shows its table and its form changes it', 
     await page.getByRole('button', { name: 'Add' }).click()
     await expect(page.getByRole('link', { name: 'Lamp', exact: true })).toBeVisible()
     await expect(title).toHaveValue('')
+    await title.fill('Vase')
+    await title.press('Enter')
+    await expect(page.getByRole('link', { name: 'Vase', exact: true })).toBeVisible()
+    expect(areByHand).toEqual([true, true, true])
     await expect(second.getByRole('link', { name: 'Lamp', exact: true })).toBeVisible()
     await second.close()
     await page.getByRole('link', { name: 'Lamp', exact: true }).click()

@@ -3,7 +3,7 @@ use acloud_apps::ComponentPageRef;
 use acloud_core::Cloud;
 use acloud_platform::now_millis;
 use acloud_rights::zones::ClientAddress;
-use acloud_runtime::{Absence, Identity};
+use acloud_runtime::{Absence, Caller, Identity};
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -15,7 +15,8 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::http::handlers::plugin_api::{caller, pressing, refuse_other_sites};
+use crate::http::handlers::at_hand::at_hand;
+use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
@@ -90,11 +91,11 @@ async fn visit(
     (cloud, runtime): (&Cloud, &Engine),
     plugin: &str,
     rest: &str,
-    caller: acloud_runtime::Caller,
+    caller: Caller,
     incoming: Incoming,
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
-    let caller = pressing(caller, &incoming.parts.method);
+    let caller = at_hand(caller, &incoming.parts);
     let asked = asked(&incoming.parts.headers);
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
@@ -154,7 +155,7 @@ async fn visit(
 async fn opened(
     flight: &Flight,
     plugin: &str,
-    caller: &acloud_runtime::Caller,
+    caller: &Caller,
     is_visit: bool,
 ) -> Result<Option<ComponentPageRef>> {
     if is_visit && !is_loaded_soon(flight).await {
@@ -222,7 +223,7 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
 }
 
-fn person(caller: &acloud_runtime::Caller) -> Option<i64> {
+fn person(caller: &Caller) -> Option<i64> {
     match &caller.identity {
         Identity::User(user) => user.parse().ok(),
         Identity::Service(_) => None,
@@ -301,12 +302,7 @@ struct Shown {
     is_new: bool,
 }
 
-fn respond(
-    shown: Shown,
-    asked: Asked,
-    answer: PageAnswer,
-    caller: &acloud_runtime::Caller,
-) -> Result<Response> {
+fn respond(shown: Shown, asked: Asked, answer: PageAnswer, caller: &Caller) -> Result<Response> {
     match answer {
         PageAnswer::Page(page) if asked == Asked::Visit => show(shown, page, caller),
         PageAnswer::Redirect(path) if asked == Asked::Visit => address(&shown.plugin.id, &path)
@@ -324,7 +320,7 @@ fn respond(
     }
 }
 
-fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
+fn show(shown: Shown, page: ShownPage, caller: &Caller) -> Result<Response> {
     let Shown {
         plugin,
         watching,

@@ -61,7 +61,7 @@ export const enAdminUsers = {
   'admin.user.allActivity': 'Open the audit log',
   'admin.import.title': 'Import people from a file',
   'admin.import.lead': 'One person per line. Paste the content or choose a CSV file. The first line names the columns.',
-  'admin.import.columns': 'Columns: username (required), displayName, email, title, department, password, groups (separated by ;), quotaGB. Without a password, one is generated.',
+  'admin.import.columns': 'Columns: username (required), displayName, email, title (job title), department, password, groups (separated by ;), quotaGB. Without a password, one is generated.',
   'admin.import.paste': 'CSV content',
   'admin.import.file': 'Choose a file',
   'admin.import.sample': 'username,displayName,email,title,department,groups,quotaGB\nada,Ada Lovelace,ada@example.org,Head of research,Research,Engineering,5',

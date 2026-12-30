@@ -5347,6 +5347,9 @@ tests = [
   "crates/core/tests/it/position.rs::what_single_sign_on_delivers_is_not_written_by_hand",
   "crates/core/tests/it/position.rs::a_provider_that_no_longer_delivers_lets_go",
   "crates/core/tests/it/position.rs::unlinking_lets_go_of_what_was_delivered",
+  "crates/core/tests/it/position.rs::a_name_never_turns_the_text_around_it",
+  "crates/sso/src/claims.rs::a_title_is_the_first_text_of_a_list_and_another_type_is_unclear",
+  "crates/sso/src/flow.rs::a_sign_in_waits_for_rights_but_not_for_a_job_title",
   "crates/core/tests/it/position.rs::people_change_their_own_only_where_the_administrator_lets_them",
   "server/tests/position.rs::an_administrator_gives_people_a_title_and_a_department",
   "server/tests/position.rs::people_see_their_title_and_change_it_only_when_they_may",
@@ -5362,7 +5365,7 @@ control = "Job title and Department in the dialog, column and filter Department"
 [[feature]]
 id = "plugins.profiles"
 area = "plugins"
-title = "Apps read job titles and departments with the right to names, and change them with a right of its own, only while an administrator uses the app"
+title = "Apps read job titles and departments with the right to names, and change them with a right of its own, only when an administrator clicks or presses Enter in the app"
 status = "done"
 endpoints = []
 tests = [
@@ -5370,7 +5373,11 @@ tests = [
   "crates/platform/tests/suite/profiles.rs::an_administrator_changes_a_title_in_an_app_and_the_log_names_both",
   "crates/platform/tests/suite/profiles.rs::nobody_but_an_administrator_at_the_app_changes_a_title",
   "crates/platform/tests/suite/profiles.rs::a_title_is_not_changed_inside_a_transaction_and_what_sign_on_delivers_stays",
+  "crates/platform/tests/suite/profiles.rs::a_title_is_changed_only_from_where_the_administration_opens",
+  "crates/platform/tests/suite/profiles.rs::a_guest_learns_no_titles",
   "crates/platform/src/profiles.rs::only_a_person_at_the_app_itself_gets_through",
+  "server/resources/js/remote/host/hand.dom.test.tsx::a change an app sends by itself is not by hand",
+  "server/resources/js/remote/host/hand.dom.test.tsx::headers an app names never leave",
   "server/tests/component_http/chart.rs::an_app_gives_a_title_only_when_an_administrator_presses_in_it",
 ]
 [feature.ui]

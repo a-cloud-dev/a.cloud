@@ -134,7 +134,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const visits = createVisits({
     start: (message) => {
       const over = running.begin()
-      return navigate(target(message.path) ?? location.href, message, gifts.asked).then((errors) => {
+      return navigate(target(message.path) ?? location.href, message, presses.mark(message.method), gifts.asked).then((errors) => {
         answeredBy(over, errors)
         return errors
       })
@@ -160,7 +160,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     const recent = within(calls, CALLS_PER_WINDOW)
     if (!recent) return fail('too many calls')
     calls = recent
-    const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
+    const only: Record<string, string> = { ...(message.only && { 'X-Plugin-Only': message.only.join(',') }), ...presses.mark(message.method) }
     const over = running.begin()
     void editors.wordsFirst(plugin.id, message.method).then(() => callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } })).then(({ value, errors }) => {
       post({ t: 'visited', i: message.i, id: message.id, errors, value })

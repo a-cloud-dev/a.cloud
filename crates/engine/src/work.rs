@@ -123,7 +123,7 @@ impl Core {
                 identity: Identity::Service(delivery.plugin.as_str().into()),
                 read_only: false,
                 is_guest: false,
-                is_by_hand: false,
+                by_hand: None,
             },
             files: Vec::new(),
         };

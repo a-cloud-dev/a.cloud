@@ -22,7 +22,7 @@ use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::confirm;
 use crate::identity::login::Arrival;
-use crate::support::{Account, data_export, retention};
+use crate::support::{Account, by, data_export, retention};
 
 const AVATAR_UPLOAD_LIMIT: usize = 1024 * 1024;
 
@@ -60,7 +60,7 @@ pub struct DeleteInput {
 pub async fn update(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    Valid(input): Valid<ProfileInput>,
+    input: ValidRequest<ProfileInput>,
 ) -> Result<Redirect> {
     let user = account.user.id;
     if cloud.identity.links.list(user).await?.is_empty() {
@@ -70,11 +70,17 @@ pub async fn update(
             .await?;
     }
     let position = PositionChange {
-        title: input.title,
-        department: input.department,
+        title: input.title.clone(),
+        department: input.department.clone(),
     };
     if position != PositionChange::default() {
-        position::set_own(&cloud.db, user, &position).await?;
+        position::set_own(
+            &cloud.db,
+            &by::person(&cloud, user, by::client(input.request())),
+            user,
+            &position,
+        )
+        .await?;
     }
     cloud
         .profiles

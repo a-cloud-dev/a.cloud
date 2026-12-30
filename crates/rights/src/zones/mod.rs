@@ -152,15 +152,20 @@ impl Access {
     }
 }
 
-const FILES_CLOSED_IN: &str = "SELECT EXISTS (SELECT FROM exposure_policies p \
+const APP_CLOSED_IN: &str = "SELECT EXISTS (SELECT FROM exposure_policies p \
      LEFT JOIN network_zones required ON required.id = p.min_zone_id \
      LEFT JOIN network_zones held ON held.id = $1 \
-     WHERE p.target_kind = 'app' AND p.target_id = 'files' \
+     WHERE p.target_kind = 'app' AND p.target_id = $2 \
      AND COALESCE(held.rank, -2147483648) < COALESCE(required.rank, 2147483647))";
 
-pub async fn are_files_closed_in(connection: &mut PgConnection, zone: &str) -> Result<bool> {
-    Ok(sqlx::query_scalar(FILES_CLOSED_IN)
+pub async fn is_app_closed_in(
+    connection: &mut PgConnection,
+    app: &str,
+    zone: &str,
+) -> Result<bool> {
+    Ok(sqlx::query_scalar(APP_CLOSED_IN)
         .bind(zone)
+        .bind(app)
         .fetch_one(connection)
         .await?)
 }

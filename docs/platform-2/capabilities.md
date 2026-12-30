@@ -28,7 +28,7 @@ The interfaces an app may import from the platform, and the rules they follow. T
 | `transactions` | `begin`, `commit`, `rollback` and savepoints |
 | `live` | Tells open pages that something changed, never what |
 | `directory` | Names of people and groups, and the job titles and departments of people. An approval of its own, because a list of all people is personal data |
-| `profiles` | Changes the job title and the department of people, only while an administrator uses the app |
+| `profiles` | Changes the job title and the department of people, only when an administrator clicks or presses Enter in the app |
 | `mail-submission` | Sends a message through the outgoing mail server of the cloud |
 | `peers` | Whether another app is installed |
 | `webhooks` | Outside services report to the app, see [outside](outside.md) |

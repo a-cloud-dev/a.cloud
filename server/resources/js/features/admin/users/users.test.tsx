@@ -71,13 +71,14 @@ test('pending invitations list the person, their groups and a revoke action', ()
 test('the import counts ready lines, explains each problem in words and exports the result', () => {
   const t = translatorFor('en')
   const rows = [
-    { line: 2, username: 'ann', displayName: 'Ann', email: null, groups: [], quotaBytes: null, problems: [], created: true, generatedPassword: 'abc,def' },
-    { line: 3, username: 'bad name', displayName: '', email: null, groups: [], quotaBytes: null, problems: [{ field: 'username', code: 'invalid_username', detail: 'bad name' }], created: false, generatedPassword: null },
+    { line: 2, username: 'ann', displayName: 'Ann', email: null, title: '=Head', department: 'Sales, north', groups: [], quotaBytes: null, problems: [], created: true, generatedPassword: 'abc,def' },
+    { line: 3, username: 'bad name', displayName: '', email: null, title: '', department: '', groups: [], quotaBytes: null, problems: [{ field: 'username', code: 'invalid_username', detail: 'bad name' }], created: false, generatedPassword: null },
   ]
   expect(readyCount(rows)).toBe(1)
   expect(problemText(t, { field: 'groups', code: 'unknown_group', detail: 'Ops' })).toBe('The group “Ops” does not exist')
   expect(problemText(t, { field: 'username', code: 'exists', detail: 'ann' })).toBe('“ann” already exists')
   const csv = resultCsv({ rows, created: 1 })
-  expect(csv.split('\n')[1]).toBe('ann,Ann,,created,"abc,def"')
-  expect(csv.split('\n')[2]).toBe('bad name,,,not created,')
+  expect(csv.split('\n')[0]).toBe('username,displayName,email,title,department,result,generatedPassword')
+  expect(csv.split('\n')[1]).toBe('ann,Ann,,\'=Head,"Sales, north",created,"abc,def"')
+  expect(csv.split('\n')[2]).toBe('bad name,,,,,not created,')
 })

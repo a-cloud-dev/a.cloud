@@ -1,9 +1,10 @@
-use acloud_base::Error;
-use acloud_core::identity::{Provider, Resolution, SecretChange, SsoClaims};
+use acloud_base::audit::{Filter, search};
+use acloud_base::{Ask, Ctx, Error};
+use acloud_core::identity::{Provider, Resolution, SecretChange, SsoClaims, Told};
 use acloud_core::users::import::parse;
 use acloud_core::users::{User, UserFilter, UserUpdate};
-use acloud_people::By;
 use acloud_people::position::{PositionChange, set_own};
+use acloud_people::{By, Client};
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
@@ -138,7 +139,7 @@ async fn what_single_sign_on_delivers_is_not_written_by_hand(db: PgPool) {
     })
     .await;
     let mut c = claims("ann", None, false);
-    c.title = Some("Head of\nsales".to_owned());
+    c.title = Told::Text("Head of\nsales".to_owned());
 
     let ann = signed_in(&w, &p, &c).await;
 
@@ -149,7 +150,7 @@ async fn what_single_sign_on_delivers_is_not_written_by_hand(db: PgPool) {
     let beside = written(&w, ann.id, &position("Head of sales", "Sales")).await;
     assert_eq!(beside.unwrap().department, "Sales");
 
-    c.title = None;
+    c.title = Told::Nothing;
     let ann = signed_in(&w, &p, &c).await;
 
     assert_eq!((&*ann.title, ann.title_from), ("", None));
@@ -166,7 +167,7 @@ async fn a_provider_that_no_longer_delivers_lets_go(db: PgPool) {
     };
     let p = provider(&w, named).await;
     let mut c = claims("ann", None, false);
-    c.title = Some("Cook".to_owned());
+    c.title = Told::Text("Cook".to_owned());
     let held = async || w.cloud.users.find(ann_of(&w).await).await.unwrap();
     signed_in(&w, &p, &c).await;
     assert_eq!(held().await.title_from, Some(p.id));
@@ -203,7 +204,7 @@ async fn unlinking_lets_go_of_what_was_delivered(db: PgPool) {
     let p = provider(&w, |f| f.claim_title = Some("title".to_owned())).await;
     let ann = user(&w, "ann").await;
     let mut c = claims("ann-sub", None, false);
-    c.title = Some("Cook".to_owned());
+    c.title = Told::Text("Cook".to_owned());
     let linked = resolve(&w, &p, &c, Some(ann)).await;
     assert!(matches!(linked, Resolution::SignedIn { .. }));
     let links = &w.cloud.identity.links;
@@ -224,13 +225,67 @@ async fn people_change_their_own_only_where_the_administrator_lets_them(db: PgPo
     let ann = user(&w, "ann").await;
     let change = position("Cook", "Kitchen");
 
-    let refused = set_own(&w.db, ann, &change).await;
+    let client = Client {
+        address: "198.51.100.7".to_owned(),
+        agent: "a browser".to_owned(),
+    };
+    let herself = By::Person(Ctx::person(ann, &w.cloud.iam), client);
+
+    let refused = set_own(&w.db, &herself, ann, &change).await;
 
     assert!(matches!(refused, Err(Error::Forbidden)));
     sqlx::query("INSERT INTO settings (key, value) VALUES ('instance.own_position', 'true')")
         .execute(&w.db)
         .await
         .unwrap();
-    set_own(&w.db, ann, &change).await.unwrap();
+    for _ in 0..2 {
+        set_own(&w.db, &herself, ann, &change).await.unwrap();
+    }
     assert_eq!(w.cloud.users.find(ann).await.unwrap().title, "Cook");
+    let filter = Filter {
+        action: Some("person.position".to_owned()),
+        ..Filter::default()
+    };
+    let mut c = w.db.acquire().await.unwrap();
+    let rows = search(&mut c, &filter, &Ask::first(5)).await.unwrap().items;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].actor_id, &*rows[0].ip),
+        (Some(ann), "198.51.100.7")
+    );
+    assert_eq!(rows[0].details["titleBefore"], "");
+    assert!(!rows[0].details.contains_key("app"));
+}
+
+#[sqlx::test]
+async fn a_name_never_turns_the_text_around_it(db: PgPool) {
+    let w = world(db);
+    let turned = "\u{202e}Ann\u{2066} Lee";
+    let ann = user(&w, "ann").await;
+    let shown = async || w.cloud.users.find(ann).await.unwrap().display_name;
+
+    w.cloud
+        .profiles
+        .set_identity(ann, turned, None)
+        .await
+        .unwrap();
+    assert_eq!(shown().await, "Ann Lee");
+
+    let change = UserUpdate {
+        display_name: "Ann\u{202e} Smith".to_owned(),
+        email: None,
+        is_admin: true,
+        is_disabled: false,
+        quota_bytes: None,
+    };
+    let by = By::System("test");
+    w.cloud.users.update(&by, ann, &change).await.unwrap();
+    assert_eq!(shown().await, "Ann Smith");
+
+    let p = provider(&w, |f| f.auto_create = true).await;
+    let mut c = claims("bob-sub", None, false);
+    c.display_name = Some("\u{202e}Bob".to_owned());
+    assert_eq!(signed_in(&w, &p, &c).await.display_name, "Bob");
+    c.display_name = Some("Bob\u{2067} Ray".to_owned());
+    assert_eq!(signed_in(&w, &p, &c).await.display_name, "Bob Ray");
 }
