@@ -236,6 +236,12 @@ test = "crates/nextcloud/tests/dav :: chunking::chunks_assemble_into_one_file"
 differs = "Upstream needs a distributed cache and the Destination header on MKCOL; a.cloud keeps upload state on disk and reads Destination only for quota"
 
 [[dav]]
+behaviour = "MKCOL of an upload whose Destination the person may not write to is 403; without a Destination the pieces of the upload are limited to 100 MiB"
+upstream = "apps/dav/lib/Upload/ChunkingV2Plugin.php; nextcloud/desktop src/libsync/propagateuploadng.cpp, android-library 2abe2eba ChunkedFileUploadRemoteOperation.kt, nextcloudkit bc191169 NextcloudKit+Upload.swift (all send Destination on MKCOL)"
+test = "crates/nextcloud/tests/dav :: whole_files::pieces_are_not_taken_for_a_place_one_may_not_write_to"
+differs = "Upstream has no limit of its own for an upload without Destination"
+
+[[dav]]
 behaviour = "PROPFIND on an upload folder lists .file and the stored chunks for resuming"
 upstream = "apps/dav/lib/Upload/UploadFolder.php"
 test = "crates/nextcloud/tests/dav :: chunking::resume_lists_the_chunks_already_stored"

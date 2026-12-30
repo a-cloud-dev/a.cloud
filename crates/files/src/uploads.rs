@@ -97,6 +97,10 @@ impl Uploads {
     }
 
     pub async fn begin(&self, upload: Upload<'_>) -> Result<()> {
+        self.begin_capped(upload, None).await
+    }
+
+    pub async fn begin_capped(&self, upload: Upload<'_>, cap: Option<i64>) -> Result<()> {
         upload.check()?;
         let mut connection = self.db.connection().await?;
         let open: i64 = sqlx::query_scalar("SELECT count(*) FROM open_uploads WHERE person = $1")
@@ -107,12 +111,13 @@ impl Uploads {
             return Err(Error::QuotaExceeded);
         }
         let begun = sqlx::query(
-            "INSERT INTO open_uploads (person, name, changed_at) VALUES ($1, $2, $3)
+            "INSERT INTO open_uploads (person, name, changed_at, cap) VALUES ($1, $2, $3, $4)
              ON CONFLICT DO NOTHING",
         )
         .bind(upload.person)
         .bind(upload.name)
         .bind(unix_now())
+        .bind(cap)
         .execute(&mut *connection)
         .await?;
         if begun.rows_affected() == 0 {
@@ -133,8 +138,9 @@ impl Uploads {
         E: Into<StreamError>,
     {
         validate("chunk", chunk)?;
-        self.require_open(upload, chunk).await?;
-        let mut reservation = match space.limit {
+        let cap = self.require_open(upload, chunk).await?;
+        let limit = space.limit.into_iter().chain(cap).min();
+        let mut reservation = match limit {
             Some(limit) => {
                 let piece = Sending::Piece {
                     of: upload,
@@ -156,9 +162,9 @@ impl Uploads {
         stored
     }
 
-    async fn require_open(&self, upload: Upload<'_>, chunk: &str) -> Result<()> {
+    async fn require_open(&self, upload: Upload<'_>, chunk: &str) -> Result<Option<i64>> {
         upload.check()?;
-        let (is_open, siblings): (bool, i64) = sqlx::query_as(SIBLINGS)
+        let (is_open, siblings, cap): (bool, i64, Option<i64>) = sqlx::query_as(SIBLINGS)
             .bind(upload.person)
             .bind(upload.name)
             .bind(chunk)
@@ -170,7 +176,7 @@ impl Uploads {
         if siblings >= MAX_CHUNKS {
             return Err(Error::QuotaExceeded);
         }
-        Ok(())
+        Ok(cap)
     }
 
     async fn receive<S, E>(

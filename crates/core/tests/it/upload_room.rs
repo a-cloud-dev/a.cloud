@@ -254,3 +254,23 @@ async fn the_sweep_forgets_a_whole_file_of_a_stopped_server(pool: PgPool) {
 
     assert_eq!(reserved(&pool).await, 0);
 }
+
+#[sqlx::test]
+async fn an_upload_with_a_limit_of_its_own_keeps_no_more(pool: PgPool) {
+    let dir = tempfile::tempdir().unwrap();
+    let uploads = server(&pool, dir.path()).await;
+    uploads.begin_capped(UPLOAD, Some(100)).await.unwrap();
+    let wide = Space {
+        limit: None,
+        declared: None,
+    };
+
+    uploads
+        .put_chunk(UPLOAD, "1", whole(60), wide)
+        .await
+        .unwrap();
+    let past = uploads.put_chunk(UPLOAD, "2", whole(60), wide).await;
+
+    assert!(matches!(past, Err(Error::QuotaExceeded)));
+    assert_eq!(files_in(&dir.path().join("pieces")), 1);
+}

@@ -140,3 +140,46 @@ async fn an_upload_that_is_not_allowed_stores_nothing(pool: PgPool) {
 
     assert_eq!(files_below(&root), before);
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn pieces_are_not_taken_for_a_place_one_may_not_write_to(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let (bob, secret) = harness.second_user("bob").await;
+    let bob_auth = basic("bob", &secret);
+    harness.send("MKCOL", &files("docs"), &[], "").await;
+    let (cloud, alice) = (&harness.cloud, harness.user.id);
+    let docs = cloud.files().resolve(alice, &["docs".to_owned()]).await;
+    let terms = Terms {
+        permissions: Permissions::READ,
+        expires_at: None,
+        password: None,
+    };
+    let docs = docs.unwrap().node.id;
+    let shares = cloud.shares();
+    let shared = shares.create(alice, docs, Grantee::Person(bob.id), terms);
+    shared.await.unwrap();
+    let bob = Some(bob_auth.as_str());
+    let into_docs = ("destination", "/remote.php/dav/files/bob/docs/new.bin");
+
+    let refused = harness
+        .send_with(
+            bob,
+            "MKCOL",
+            "/remote.php/dav/uploads/bob/up-1",
+            &[into_docs],
+            "",
+        )
+        .await;
+    let unnamed = harness
+        .send_with(bob, "MKCOL", "/remote.php/dav/uploads/bob/up-2", &[], "")
+        .await;
+
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.text());
+    assert_eq!(unnamed.status, StatusCode::CREATED);
+    let limits: Vec<(String, Option<i64>)> =
+        sqlx::query_as("SELECT name, cap FROM open_uploads ORDER BY name")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(limits, [("up-2".to_owned(), Some(100 * MB as i64))]);
+}
