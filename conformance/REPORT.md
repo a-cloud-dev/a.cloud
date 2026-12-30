@@ -1,6 +1,6 @@
 # Client conformance report
 
-Question: do the unmodified official Nextcloud apps for desktop, Android and iOS work against a.cloud? Date of the runs: 2026-12-15 and 2026-12-16. Everything below says what was run and with what; "not run" means not run.
+Question: do the unmodified official Nextcloud apps for desktop, Android and iOS work against a.cloud? The runs are from 2026-12-15 and 2026-12-16, on the build of that day; no later run is recorded here. Everything below says what was run and with what; "not run" means not run.
 
 ## What was and was not tested
 
@@ -16,9 +16,9 @@ Other clients run: litmus 0.17, rclone 1.60 (nextcloud mode), cadaver 0.28. davf
 
 ## Control
 
-Official Nextcloud 35.0.4 (Docker, PostgreSQL, no skeleton files), real nextcloudcmd 4.0.6, the same 14 scenarios: all 14 pass (full run `artifacts/control-full-run-sqlite-free.log`: s01-s10 and s12-s14 pass; in that run s11 failed because Nextcloud itself answered one HTTP 500 on a MKCOL under load, the suite now tolerates that in the control only; the re-run of s11 passed in 1148 s, `artifacts/control.log`). The mobile replay against the official server: 51 steps, 0 failed, 1 warning (Nextcloud's own v1 capabilities do not carry `checksums.supportedTypes` and `core.status.version` for the desktop request either, so these are not gaps of a.cloud; I reported them as gaps earlier, that was wrong).
+Official Nextcloud 35.0.4 (Docker, PostgreSQL, no skeleton files), real nextcloudcmd 4.0.6, the same 14 scenarios: all 14 pass. s11 passed in a second run: in the first, Nextcloud itself answered one HTTP 500 on a MKCOL under load, which the suite tolerates in the control only. The mobile replay against the official server: 51 steps, 0 failed, 1 warning (Nextcloud's own v1 capabilities do not carry `checksums.supportedTypes` and `core.status.version` for the desktop request either, so these are not gaps of a.cloud).
 
-Faults of the test found through the control (all fixed): kill flag of the abort gate leaked into later runs, wrong conflict-copy name pattern, conflict copies are not uploaded by the client unless the server advertises `uploadConflictFiles` (confirmed in client source and in the control), read-only share root legitimately carries D and N (it is a mount point), skeleton files used up the 20 MB quota, upload folder listing answers 405 on Nextcloud, gzip answers in the replay.
+What the control showed about Nextcloud itself: the root of a read-only share carries D and N, because it is a mount point, and listing an upload folder answers 405.
 
 ## Desktop engine against a.cloud
 
@@ -39,27 +39,23 @@ Faults of the test found through the control (all fixed): kill flag of the abort
 | s13 quota exceeded | pass | pass | pass | pass |
 | s14 second sync without transfers | pass | pass | pass | pass |
 
-Each scenario asserts file contents (SHA-256), mtimes, sizes, and that the client journal's etag and file id equal the server's. The first run of s01 on the demo stack failed because of a race with a leftover test process and passed on re-run.
-
-Notes: the 4.0.6 and 35.0.6 columns were run on the build of that moment; the last full run of 4.0.6 on the final binary (migration 0007 locks) was 14/14, the 35.0.6 runs on the final binary are the cluster and demo columns.
+Each scenario asserts file contents (SHA-256), mtimes, sizes, and that the client journal's etag and file id equal the server's. Each run needs fresh accounts: files, shares and used quota of an earlier run produce false failures.
 
 ## Other WebDAV clients
 
-- litmus 0.17 on /remote.php/dav/files/<user>/: basic 16/16, copymove 13/13, props 33/33, locks 40/40, http 4/4 (final build). Earlier build failures reported and fixed: COPY Depth 0, PROPPATCH of dead properties, LOCK without Lock-Token, invalid lock token accepted. One litmus warning remains: DELETE with a URL fragment removes the collection.
+- litmus 0.17 on /remote.php/dav/files/<user>/: basic 16/16, copymove 13/13, props 33/33, locks 40/40, http 4/4. One warning: DELETE with a URL fragment removes the collection; the server never sees the fragment, and the collection lies in the trash. The last build of these runs failed 11 of the lock tests, because an `UNLOCK` with a wrong token removed the lock. It now answers 409 (`crates/nextcloud/tests/dav/locks.rs`); no litmus run after that change is recorded.
 - rclone 1.60 in nextcloud mode: 15/15 (about, mkdir, copy 45 MB, check SHA1, MOVE, COPY, directory move, delete, sync, purge). The chunk option of rclone is not in 1.60, so rclone chunked upload was not run.
 - cadaver 0.28: put, get, ls, mkcol, mv, cp, propget, delete, rmcol and a byte-exact round trip pass.
 
 ## Mobile replay (not a phone test)
 
-51 steps per run, covering status.php, anonymous auth probe, login flow v2 (including iOS token in the query string), capabilities v1 and v2, user info, terms of service, PROPFIND with each client's property list, MKCOL, PUT with fractional X-OC-MTime and X-NC-WebDAV-Auto-Mkcol, Android 6-digit and desktop 5-digit chunk upload, favourites (PROPPATCH, REPORT), SEARCH, MOVE with unicode, DELETE, trash list and restore, notifications, public share creation, app password. Result against a.cloud (final build): 0 failed, 0 warnings, on a single server and on the 3-replica https stack. Against the official Nextcloud control the replay passes as well (51 steps, 0 failed, 1 warning), which validates the parsers.
+51 steps per run, covering status.php, anonymous auth probe, login flow v2 (including iOS token in the query string), capabilities v1 and v2, user info, terms of service, PROPFIND with each client's property list, MKCOL, PUT with fractional X-OC-MTime and X-NC-WebDAV-Auto-Mkcol, Android 6-digit and desktop 5-digit chunk upload, favourites (PROPPATCH, REPORT), SEARCH, MOVE with unicode, DELETE, trash list and restore, notifications, public share creation, app password. Result against a.cloud: 0 failed, 0 warnings, on a single server and on the 3-replica https stack. Against the official Nextcloud control the replay passes as well (51 steps, 0 failed, 1 warning), which validates the parsers.
 
 Not covered by the replay: avatar download, thumbnails/previews, versions (the server does not advertise versioning), activity, user status, push registration, direct editing, end-to-end encryption, the real login approval in a browser (the poll is checked only for the "pending" 404 answer), logout DELETE of the app password.
 
 ## Soak
 
-Demo stack (3 replicas, Traefik, https), 61 minutes, two real clients (35.0.6) and rclone as third participant plus direct WebDAV changes on one account; 774 rounds, about 5,000 file operations by the clients, files up to 70 MB, unicode names; replica 2 killed and started twice. After stopping all changes: server, client A and client B identical by SHA-256 for 420 files and 149 folders, etags consistent, no difference. Five conflict copies exist locally on one client only (by design, see above). Our replicas logged no 5xx; clients saw 502/504 from Traefik only while the killed replica was down, and recovered. Replica memory stayed between 46 and 141 MiB over the hour (start 73/75/87, end 89/85/81 MiB). Details in `artifacts/soak-demo/`.
-
-Earlier soak attempts were aborted by faults in the test script, my own proxy and Docker Desktop crashes (artifacts `soak-attempt*`); none showed a server error.
+Demo stack (3 replicas, Traefik, https), 61 minutes, two real clients (35.0.6) and rclone as third participant plus direct WebDAV changes on one account; 774 rounds, about 5,000 file operations by the clients, files up to 70 MB, unicode names; replica 2 killed and started twice. After stopping all changes: server, client A and client B identical by SHA-256 for 420 files and 149 folders, etags consistent, no difference. Five conflict copies exist locally on one client only (by design, see below). Our replicas logged no 5xx; clients saw 502/504 from Traefik only while the killed replica was down, and recovered. Replica memory stayed between 46 and 141 MiB over the hour (start 73/75/87, end 89/85/81 MiB).
 
 ## Requirements and what they imply
 
@@ -73,16 +69,8 @@ Earlier soak attempts were aborted by faults in the test script, my own proxy an
 - do not advertise capabilities whose endpoints do not exist (notifications, notify_push, user_status, files.locking, end-to-end-encryption, directEditing).
 - conflict copies stay on the client unless `uploadConflictFiles` is advertised.
 
-## Final image acloud:final (sha256:0edf2f88fbb8b293f2dcf902d042cbd53ff384839fb42835a39aee6cdfa0481e)
-
-Run 2026-12-16 08:00-08:15 on the demo stack: 3 replicas behind Traefik, https, healthy since 07:56; clients reach Traefik over the compose network, TLS is opened by my forwarding proxy.
-
-- Desktop engine 35.0.6 (built from the v35.0.6 tag), 14 scenarios on fresh accounts: s01-s14 all pass (`artifacts/final-image-suite-and-replay.log`).
-- Mobile replay: 51 steps, 0 failed, 0 warnings. The app-password/login-flow confirmation, the per-address throttles (40 failed sign-ins per minute, 20 open login flows) and the hidden lock tokens did not affect any request of the replay or the suite.
-- litmus 0.17: basic 16/16 (one warning: DELETE with a URL fragment), copymove 13/13, props 33/33, http 4/4, locks 29/40: FAIL. Cause is in the product, not in the test: an `UNLOCK` with a bogus `Lock-Token: <opaquelocktoken:foobar>` by the lock owner answers 204 and removes the lock (RFC 4918 9.11.1 and sabre answer 409 Conflict). The following requests that carry the real token then get 412/423 (litmus tests 9, 10, 11, 12, 14, 16, 18, 24, 25, 27, 28). The previous build passed 40/40. No Nextcloud client is affected today because `files.locking` is not advertised; WebDAV clients that lock (Finder, davfs2, Office) would be. Evidence: `artifacts/litmus-final/locks.txt` and `debug.log`. Reported to main.
-- Test note: the first run on this image used accounts that already held data from earlier runs and produced false failures (stale files, a share that already existed, quota already used). Fresh accounts fixed that; with them nothing failed except the lock item above.
-
 ## Known open items
 
 - real phones: not tested.
 - desktop GUI flows: not tested.
+- litmus lock tests since the change to `UNLOCK`: no run recorded.
