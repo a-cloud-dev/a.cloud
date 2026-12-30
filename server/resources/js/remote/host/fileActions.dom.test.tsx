@@ -6,6 +6,8 @@ import { httpApi, HttpFailure } from '@/http/client'
 import { later } from '@/ui/timers'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), usePage: () => ({ props: { me: { id: 1 } } }) }))
+
 const file: FileEntry = {
   id: 42,
   name: 'Plan.txt',
@@ -162,5 +164,19 @@ describe('the actions of a file an app shows', () => {
     await wait()
 
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(named)
+  })
+
+  test.each([
+    [{ kind: 'folder', id: 7, name: 'Invoices' }, 'from “Invoices”, shared by Ben,'],
+    [{ kind: 'shared', id: null, name: '' }, 'from “Shared with me”, shared by Ben,'],
+  ] as const)('say who shared a file of another person, in %j', async (place, said) => {
+    answer = async () => ({ ...file, place, owner: { id: 9, username: 'ben', displayName: 'Ben' } })
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+    await open(container)
+    await act(async () => void item('Move to trash')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wait()
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(said)
   })
 })

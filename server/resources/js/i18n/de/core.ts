@@ -20,6 +20,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.signedOut.body': 'Melde dich in einem neuen Tab an und lade diesen Teil dann neu. Was du auf dieser Seite geschrieben hast, bleibt stehen.',
   'plugin.file.trash': '„{name}“ in den Papierkorb legen?',
   'plugin.file.trashFrom': '„{name}“ aus „{folder}“ in den Papierkorb legen?',
+  'plugin.file.trashShared': '„{name}“ aus „{folder}“, geteilt von {person}, in den Papierkorb legen?',
   'plugin.file.actions': 'Dateiaktionen',
   'plugin.file.gone': 'Diese Datei steht dir nicht mehr zur Verfügung.',
   'plugin.failed.part': 'Dieser Teil der Seite konnte nicht angezeigt werden.',

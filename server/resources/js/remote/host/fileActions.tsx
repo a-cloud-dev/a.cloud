@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import type { FileEntry } from '@/types/api'
@@ -94,17 +95,19 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
   )
 }
 
-function useFolderName(place: FileEntry['place']): string | null {
+function useTrashQuestion({ name, owner, place }: FileEntry): string {
   const t = useT()
-  if (!place) return null
-  if (place.kind === 'root') return t('nav.myFiles')
-  return place.kind === 'shared' ? t('nav.shared') : place.name
+  const { me } = usePage<{ me?: { id: number } | null }>().props
+  if (!place) return t('plugin.file.trash', { name })
+  const folder = place.kind === 'root' ? t('nav.myFiles') : place.kind === 'shared' ? t('nav.shared') : place.name
+  const isOfAnother = place.kind !== 'team' && me != null && owner.id !== me.id
+  if (!isOfAnother) return t('plugin.file.trashFrom', { name, folder })
+  return t('plugin.file.trashShared', { name, folder, person: owner.displayName })
 }
 
 function TrashQuestion({ entry, onClose }: { entry: FileEntry; onClose: () => void }) {
   const t = useT()
-  const folder = useFolderName(entry.place)
-  const question = folder === null ? t('plugin.file.trash', { name: entry.name }) : t('plugin.file.trashFrom', { name: entry.name, folder })
+  const question = useTrashQuestion(entry)
   const trash = () => {
     onClose()
     trashEntries([entry])
