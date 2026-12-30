@@ -243,9 +243,14 @@ impl Room {
     }
 
     pub(crate) async fn breathe(&self) {
-        self.state().busy_since = None;
+        let has_waited = *self.ready.borrow();
+        if has_waited {
+            self.state().busy_since = None;
+        }
         tokio::time::sleep(BREATH).await;
-        self.state().busy_since = Some(Instant::now());
+        if has_waited {
+            self.state().busy_since = Some(Instant::now());
+        }
     }
 
     fn take(&self) -> Vec<Event> {

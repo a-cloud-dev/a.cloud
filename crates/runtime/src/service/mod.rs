@@ -262,8 +262,17 @@ impl Service {
 
     pub(crate) async fn replace(&self, loaded: Arc<Loaded>, next: Replacement) -> Result<()> {
         let share = self.share.clone();
+        let limit = next.limits.event_time;
         let part = Part::start(self.core.clone(), loaded, next.host, next.limits, share);
-        part.becomes_ready().await?;
+        let ready = tokio::select! {
+            biased;
+            () = self.stop.cancelled() => Err(Error::Cancelled),
+            ready = ready_in_time(&part, limit) => ready,
+        };
+        if let Err(error) = ready {
+            part.end().await;
+            return Err(error);
+        }
         let Some(old) = self.take_over(&part) else {
             part.end().await;
             return Err(Error::Cancelled);
@@ -294,8 +303,9 @@ impl Service {
     ) -> Result<()> {
         core.room_for_a_part()?;
         let share = Share::new(&limits);
+        let limit = limits.event_time;
         let part = Part::start(core, loaded, Arc::new(NoHost), limits, share);
-        let begun = part.becomes_ready().await;
+        let begun = ready_in_time(&part, limit).await;
         part.end().await;
         begun.map_err(|error| Error::Incompatible(error.to_string()))
     }
@@ -334,6 +344,13 @@ impl Drop for Service {
     fn drop(&mut self) {
         self.stop.cancel();
     }
+}
+
+async fn ready_in_time(part: &Part, event_time: Duration) -> Result<()> {
+    let limit = event_time.saturating_mul(2);
+    tokio::time::timeout(limit, part.becomes_ready())
+        .await
+        .unwrap_or(Err(Error::Deadline))
 }
 
 async fn open(address: SocketAddr) -> Result<(TcpListener, SocketAddr)> {

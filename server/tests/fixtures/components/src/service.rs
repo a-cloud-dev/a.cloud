@@ -60,6 +60,9 @@ struct Part;
 impl exports::acloud::service::part::Guest for Part {
     fn run() {
         assert!(!cfg!(feature = "broken"), "cannot begin");
+        while cfg!(feature = "breathing") {
+            server::breathe();
+        }
         #[cfg(feature = "dated")]
         dated::ask_for_a_room();
         let mut talks: HashMap<u64, Talk> = HashMap::new();

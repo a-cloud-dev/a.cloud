@@ -10,6 +10,11 @@ pub fn broken_part() -> &'static [u8] {
     PART.get_or_init(|| build("broken", "service,broken"))
 }
 
+pub fn breathing_part() -> &'static [u8] {
+    static PART: OnceLock<Vec<u8>> = OnceLock::new();
+    PART.get_or_init(|| build("breathing", "service,breathing"))
+}
+
 fn build(name: &str, features: &str) -> Vec<u8> {
     let source =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../server/tests/fixtures/components");
