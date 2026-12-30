@@ -38,6 +38,7 @@ pub fn configure() -> ApplicationBuilder {
             routing
                 .web(routes::web::routes)
                 .routes(routes::hooks::routes)
+                .routes(routes::manage::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
                 .health("/up");

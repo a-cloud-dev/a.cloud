@@ -1,0 +1,228 @@
+use acloud_apps::management::{Owned, adopt};
+use acloud_core::Cloud;
+use acloud_core::iam::{By, Client};
+use acloud_core::testing::committed;
+use acloud_people::managers::open_key;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::recorded::newest;
+use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
+use crate::component_http::world::World;
+
+pub const EVERYTHING: [&str; 4] = ["apps:read", "apps:write", "apps:approve", "sources:write"];
+const HARBOUR: &str = "harbour";
+const DAYS: &str = "[config.instance.days]\ntype = \"integer\"\ndefault = \"7\"\n";
+
+pub fn harbour(version: &'static str) -> Release {
+    Release {
+        sections: DAYS,
+        ..release(HARBOUR, version, Fixture::Tail)
+    }
+}
+
+impl World {
+    pub async fn manager_key(&self, manager: &str, abilities: &[&str], more: Value) -> String {
+        let mut wanted = json!({
+            "manager": manager, "name": "ci", "abilities": abilities, "days": 30,
+        });
+        for (field, value) in more.as_object().into_iter().flatten() {
+            wanted[field] = value.clone();
+        }
+        let (status, body) = self
+            .admin_send("POST", "/admin/managers/keys", wanted)
+            .await;
+        assert_eq!(status, 201, "{body}");
+        let made: Value = serde_json::from_str(&body).expect("a key");
+        made["secret"].as_str().expect("a secret").to_owned()
+    }
+
+    pub async fn ask(&self, key: &str, path: &str) -> (u16, Value) {
+        let response = self
+            .app
+            .get(path)
+            .header("x-acloud-zone", "admin")
+            .header("authorization", format!("Bearer {key}"))
+            .await;
+        let body = serde_json::from_str(&response.text()).unwrap_or_default();
+        (response.status().as_u16(), body)
+    }
+
+    async fn taken_by(&self, key: &str, what: Owned<'_>) {
+        let cloud = self.app.resolve::<Cloud>().await;
+        let opened = committed(&cloud, async |tx| open_key(tx, key, "127.0.0.1").await)
+            .await
+            .expect("the key opens");
+        let key = opened.on("office").expect("a set");
+        let by = By::Manager(&cloud.iam, key, Client::default());
+        committed(&cloud, async |tx| adopt(tx, what, &by).await)
+            .await
+            .expect("taken in");
+    }
+}
+
+#[tokio::test]
+async fn a_key_is_shown_once_and_opens_only_the_door_for_machines() {
+    let world = World::new().await;
+    let key = world
+        .manager_key("terraform-prod", &["apps:read"], json!({}))
+        .await;
+
+    let (status, view) = world.ask(&key, "/manage/v1/key").await;
+
+    assert_eq!((status, &view["manager"]), (200, &json!("terraform-prod")));
+    assert_eq!(view["abilities"], json!(["apps:read"]));
+    for elsewhere in ["/admin/managers/keys", "/admin/users", "/mcp", "/files"] {
+        let (status, _) = world.ask(&key, elsewhere).await;
+        assert!(!(200..300).contains(&status), "{elsewhere}: {status}");
+    }
+    let (status, _) = world.ask(&format!("{key}x"), "/manage/v1/key").await;
+    assert_eq!(status, 401);
+    let (status, _) = world.ask("acm_an-agent", "/manage/v1/key").await;
+    assert_eq!(status, 401);
+    let outside = world
+        .manager_key(
+            "elsewhere",
+            &["apps:read"],
+            json!({"networks": ["192.0.2.0/24"]}),
+        )
+        .await;
+    assert_eq!(world.ask(&outside, "/manage/v1/key").await.0, 401);
+    let trail: Vec<String> = newest(&world, 50)
+        .await
+        .iter()
+        .filter(|event| event.action.starts_with("manager."))
+        .map(|event| format!("{event:?}"))
+        .collect();
+    assert!(trail.iter().any(|event| event.contains("terraform-prod")));
+    assert!(!trail.iter().any(|event| event.contains(&key)));
+}
+
+#[tokio::test]
+async fn too_many_wrong_keys_from_one_network_are_not_looked_at() {
+    let world = World::new().await;
+    let key = world
+        .manager_key("terraform-prod", &["apps:read"], json!({}))
+        .await;
+    for _ in 0..10 {
+        assert_eq!(world.ask("acmanage_wrong", "/manage/v1/key").await.0, 401);
+    }
+
+    assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 429);
+}
+
+#[tokio::test]
+async fn only_an_administrator_who_confirmed_makes_a_key() {
+    let world = World::new().await;
+    let wanted = json!({"manager": "home", "name": "ci", "abilities": ["apps:read"], "days": 30});
+    let unconfirmed = world
+        .app
+        .post("/admin/managers/keys")
+        .acting_as(&world.admin)
+        .header("x-acloud-zone", "admin")
+        .header("accept", "application/json")
+        .json(wanted.clone())
+        .await;
+    assert!(unconfirmed.status().as_u16() >= 400);
+    for (field, value) in [
+        ("days", json!(366)),
+        ("manager", json!("No Name")),
+        ("abilities", json!([])),
+        ("networks", json!(["nowhere"])),
+    ] {
+        let mut wrong = wanted.clone();
+        wrong[field] = value;
+        let (status, body) = world
+            .admin_send("POST", "/admin/managers/keys", wrong)
+            .await;
+        assert_eq!(status, 422, "{field}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn a_managed_app_answers_an_administrator_with_the_sentence_of_the_page() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[harbour("1.0.0")]);
+    world.subscribe(&shelf).await;
+    world.take_offer(HARBOUR).await;
+    let key = world
+        .manager_key("terraform-prod", &EVERYTHING, json!({}))
+        .await;
+    world.taken_by(&key, Owned::App(HARBOUR)).await;
+    world.taken_by(&key, Owned::Source(REGISTRY)).await;
+
+    let trust = format!("/admin/store/registries/{REGISTRY}/component-trust");
+    let settings = format!("/admin/plugins/{HARBOUR}/component-settings");
+    let secrets = format!("/admin/plugins/{HARBOUR}/component-secrets");
+    let enabled = format!("/admin/apps/{HARBOUR}/enabled");
+    let app = format!("/admin/apps/{HARBOUR}");
+    let server = json!({"need": "a", "host": "a.example.org", "port": 443, "inNetwork": false});
+    let servers = format!("/admin/plugins/{HARBOUR}/component-servers");
+    for (method, path, body) in [
+        ("PUT", &enabled, json!({"enabled": false})),
+        ("PUT", &settings, json!({"values": {"days": 3}})),
+        (
+            "PUT",
+            &secrets,
+            json!({"name": "a", "value": null, "host": null}),
+        ),
+        ("PUT", &servers, server),
+        ("DELETE", &app, json!({})),
+        ("PUT", &trust, json!({"trusted": false})),
+    ] {
+        let (status, answer) = world.admin_send(method, path, body).await;
+        assert_eq!(status, 409, "{method} {path}: {answer}");
+        assert!(
+            answer.contains("is managed by terraform-prod. Change it in the file."),
+            "{answer}"
+        );
+    }
+
+    let emergency = format!("/admin/apps/{HARBOUR}/emergency");
+    let withdraw = json!({"reason": "sends to wrong people", "withdraw": {"kind": "app"}});
+    let (status, body) = world.admin_send("POST", &emergency, withdraw).await;
+    assert_eq!(status, 302, "{body}");
+    let (status, _) = world.admin_send("DELETE", &emergency, json!({})).await;
+    assert_eq!(status, 302);
+    let management = format!("/admin/apps/{HARBOUR}/management");
+    let (status, _) = world.admin_send("DELETE", &management, json!({})).await;
+    assert_eq!(status, 302);
+    let (status, body) = world
+        .admin_send("PUT", &settings, json!({"values": {"days": 3}}))
+        .await;
+    assert_eq!(status, 302, "{body}");
+}
+
+#[tokio::test]
+async fn an_administration_closed_to_the_outside_is_closed_to_keys_too() {
+    let world = World::new().await;
+    let key = world
+        .manager_key("terraform-prod", &["apps:read"], json!({}))
+        .await;
+    let zones = json!({"zones": [
+        {"id": "public", "label": "Public", "rank": 0, "cidrs": [], "proxyHeaderValue": "public"},
+        {"id": "admin", "label": "Admin", "rank": 20, "cidrs": ["10.9.0.0/24"], "proxyHeaderValue": "admin"},
+    ]});
+    let (status, body) = world.admin_send("PUT", "/admin/network/zones", zones).await;
+    assert_eq!(status, 302, "{body}");
+    let policies = json!({"policies": [{
+        "targetKind": "app", "targetId": "admin", "minZoneId": "admin", "outsideUi": "lock",
+        "maskMetadata": true, "allowCrossZoneWriteOnly": false,
+    }]});
+    let (status, body) = world
+        .admin_send("PUT", "/admin/network/policies", policies)
+        .await;
+    assert_eq!(status, 302, "{body}");
+
+    let outside = world
+        .app
+        .get("/manage/v1/key")
+        .header("x-acloud-zone", "public")
+        .header("authorization", format!("Bearer {key}"))
+        .await;
+
+    assert_eq!(outside.status(), 403, "{}", outside.text());
+    assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 200);
+}

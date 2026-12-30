@@ -29,6 +29,7 @@ mod live_seats;
 mod live_sessions;
 mod live_shell;
 mod load;
+mod managed;
 mod once;
 mod one_request;
 mod page_bundles;

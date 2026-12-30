@@ -3426,6 +3426,38 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "plugins.managed"
+area = "plugins"
+title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
+status = "planned"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/management", "DELETE /admin/managers/{id}/management"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
+  "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
+  "crates/core/tests/component_activation/managed.rs::a_change_of_others_reaches_a_managed_app_only_through_the_same_connections",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_the_manager_until_it_is_handed_back",
+  "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
+  "server/tests/component_http/managed.rs::a_managed_app_answers_an_administrator_with_the_sentence_of_the_page",
+]
+
+[[feature]]
+id = "plugins.managers.keys"
+area = "plugins"
+title = "An administrator makes keys for a manager of apps: shown once, for at most a year, with chosen abilities, networks and apps; a key ends when it is revoked or its maker is no longer an administrator, and no agent makes or uses one"
+status = "planned"
+ui = { route = "/admin/store", control = "Make a key, Revoke" }
+endpoints = ["POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "GET /manage/v1/key"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may",
+  "crates/core/tests/component_activation/managed.rs::a_manager_is_no_administrator_and_no_agent_makes_a_key",
+  "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
+  "server/tests/component_http/managed.rs::too_many_wrong_keys_from_one_network_are_not_looked_at",
+  "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
+  "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
+]
+
+[[feature]]
 id = "plugins.settings.admin"
 area = "plugins"
 title = "An administrator enters the settings an app declares, with name, hint and example in the own language; an app names what it still needs after its installation and in the list of apps"

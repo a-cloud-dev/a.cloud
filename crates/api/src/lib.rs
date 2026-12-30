@@ -17,6 +17,7 @@ mod identity;
 mod installing;
 mod instance;
 mod live;
+mod managers;
 mod notifications;
 mod opening;
 mod outgoing;
@@ -110,6 +111,11 @@ pub use live::{
     LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,
     LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
     LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest,
+};
+pub use managers::{
+    CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest, EmergencyRequest,
+    ManageKeyView, ManagedThing, ManagementStopView, ManagementView, ManagerAbility,
+    ManagerKeyState, ManagerKeyView, ManagerView, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,

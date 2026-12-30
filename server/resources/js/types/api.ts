@@ -214,6 +214,8 @@ export type CreateGroupRequest = { name: string, };
 
 export type CreateInvitationRequest = { email: string, displayName: string, groupIds: Array<number>, quotaBytes: number | null, validDays: number, };
 
+export type CreateManagerKeyRequest = { manager: string, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, days: number, };
+
 export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
 
 export type CreateShareRequest = { grantee: NewShareGrantee, role: Role, expiresAt: number | null, password: string | null, };
@@ -227,6 +229,8 @@ export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
 export type CreatedAppToken = { token: AppTokenView, secret: string, qr: string | null, };
 
 export type CreatedInvitation = { invitation: InvitationView, link: string, };
+
+export type CreatedManagerKey = { id: number, secret: string, };
 
 export type Crumb = { id: number, name: string, };
 
@@ -249,6 +253,10 @@ export type DeviceStoreReach = "open" | "off" | "denied" | "gone";
 export type DeviceStoresRequest = { signIns: Array<string>, apps: Array<string>, };
 
 export type DeviceStoresView = { signIn: DeviceSignIn | null, ended: Array<string>, apps: { [key in string]: DeviceStoreApp }, };
+
+export type EmergencyReasonRequest = { reason: string, };
+
+export type EmergencyRequest = { reason: string, withdraw: WithdrawnThing, };
 
 export type EnrolledUser = { id: number, username: string, };
 
@@ -401,6 +409,22 @@ export type LoginFlowView = { clientName: string, };
 export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: string | null, };
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
+
+export type ManageKeyView = { manager: string, key: string, abilities: Array<ManagerAbility>, apps: Array<string>, expiresAt: number, };
+
+export type ManagedThing = { id: string, name: string, };
+
+export type ManagementStopView = { by: string | null, at: number, what: string, isWholeApp: boolean, why: string, };
+
+export type ManagementView = { manager: string, set: string, since: number, lastRunAt: number | null, keyEndedAt: number | null, stop: ManagementStopView | null, };
+
+export type ManagerAbility = "apps:read" | "apps:write" | "apps:approve" | "sources:write" | "pools:write";
+
+export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft";
+
+export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
+
+export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, };
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, showsPosition: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
@@ -663,6 +687,8 @@ export type UserFilterView = { role: string, status: string, group: number | nul
 export type UserGroupsRequest = { groupIds: Array<number>, };
 
 export type WaitingItem = { "kind": "shared", id: string, fileId: number, name: string, by: string, at: number, isDir: boolean, } | { "kind": "notice", id: string, noticeKind: string, details: { [key in string]: string }, at: number, } | { "kind": "storage", id: string, usedBytes: number, quotaBytes: number, };
+
+export type WithdrawnThing = { "kind": "app" } | { "kind": "permission", capability: string, resource: string | null, } | { "kind": "connection", consumerDigest: string, interface: string, provider: string, providerDigest: string, } | { "kind": "event", consumerDigest: string, source: string, name: string, };
 
 export type ZoneRestrictedError = { code: string, target: string, requiredZone: string, zoneLabel: string, };
 
