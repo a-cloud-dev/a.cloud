@@ -1,3 +1,5 @@
+use acloud_core::Cloud;
+use acloud_core::testing::aging::age_versions;
 use laravel::testing::prelude::*;
 
 use crate::component_http::fixtures::Fixture;
@@ -94,4 +96,37 @@ async fn an_unloadable_active_generation_is_reported_and_refuses_calls() {
     let view = world.engine(&second, "").await["runtime"].clone();
     assert!(view["failure"].is_string(), "{view}");
     assert!(view["serving"].is_null(), "{view}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_was_away_takes_the_live_version_after_the_old_ones_went() {
+    let (world, digests) = World::serving().await;
+    let away = world.database.process().await;
+    let answer = world::call(&away, &world.member, "lamp").await;
+    assert_eq!(answer, (200, FIRST.to_owned()));
+    for (version, fixture) in [
+        ("1.0.1", Fixture::UpgradedTail),
+        ("1.0.2", Fixture::Tail),
+        ("1.0.3", Fixture::UpgradedTail),
+    ] {
+        let next = upgraded(&world, &digests, version, fixture).await;
+        let (status, body) = world.activate(&next).await;
+        assert_eq!(status, 302, "{body}");
+    }
+    let cloud = world.app.resolve::<Cloud>().await;
+    age_versions(&cloud.db).await.expect("older");
+    world.app.tick("sweep-storage").await.expect("swept");
+
+    let (status, body) = world.rollback(1).await;
+    assert_eq!(status, 422, "{body}");
+    let back = world::call(&away, &world.member, "lamp").await;
+    assert_eq!(back, (200, SECOND.to_owned()));
+    let new = world.database.process().await;
+    let answer = world::call(&new, &world.member, "lamp").await;
+    assert_eq!(answer, (200, SECOND.to_owned()));
+    for app in [&away, &new] {
+        app::testing::stop_component_runtime(app)
+            .await
+            .expect("stop the other process");
+    }
 }

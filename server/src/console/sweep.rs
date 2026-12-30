@@ -1,5 +1,7 @@
+use acloud_apps::remove_outdated;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::jobs::Job;
 use acloud_files::locks;
 use laravel::prelude::Inject;
@@ -13,18 +15,19 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
+            let versions = remove_outdated(&cloud.base, &By::System("sweep-storage")).await?;
             let blobs = cloud.blobs.sweep().await?;
             let uploads = cloud.uploads.sweep().await?;
             let mut tx = cloud.base.begin();
             let locks = locks::sweep(&mut tx).await?;
             tx.commit().await?;
             let failed = purge_unreachable(&cloud).await;
-            Ok((blobs, uploads, locks, failed))
+            Ok((versions, blobs, uploads, locks, failed))
         })
         .await?;
     let mut failed = Vec::new();
-    if let Some((blobs, uploads, locks, unpurged)) = swept {
-        tracing::info!(blobs, uploads, locks, "storage swept");
+    if let Some((versions, blobs, uploads, locks, unpurged)) = swept {
+        tracing::info!(versions, blobs, uploads, locks, "storage swept");
         failed = unpurged;
     }
     prune_records(&cloud).await?;

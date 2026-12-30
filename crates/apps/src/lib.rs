@@ -32,6 +32,7 @@ mod switch;
 mod to_install;
 mod tools;
 mod turn;
+mod versions;
 
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
@@ -69,6 +70,7 @@ pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
+pub use versions::{remove_outdated, require_stored};
 
 pub use serving::{
     ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,

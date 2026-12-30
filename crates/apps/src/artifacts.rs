@@ -17,6 +17,7 @@ use super::generations::lock_scope;
 use super::model::is_registry_key;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
+use super::versions::remember;
 use acloud_rights::audit::record_by;
 
 #[derive(Clone, Copy)]
@@ -124,6 +125,7 @@ pub(super) async fn stage_on(
     if !insert_artifact(tx, staging).await? {
         return Ok(None);
     }
+    remember(tx, artifact).await?;
     insert_interfaces(tx, staging).await?;
     insert_migrations(tx, staging).await?;
     store_files(tx, artifact, staging.files).await?;

@@ -20,6 +20,12 @@ The first staged artifact pins a plugin id to its signing authority, in the data
 
 The host plans outside a transaction, type checks and prepares the workloads, then activates with the revision it saw. Activation locks the scope, the apps and the authorities in that order, resolves again and writes the new generation and the active pointer in one transaction. Approval changes and activations move the revision. Any failure leaves the earlier generation active. Rollback writes the members and edges of a retained generation as a new generation and fails if one of its approvals, a signature trust or an app is gone. The active generation and `KEPT_EARLIER_GENERATIONS` (5) before it are kept. An app with an artifact in a retained generation cannot be deleted.
 
+## Old versions
+
+The hourly clean-up `sweep-storage` removes stored versions nobody needs: the artifact, the approvals of that version and the generations that contain it, and then its files. Of an app it keeps the live version and the one that was live before the last change that lasted, everything used within a day, and every version that was staged and never went live, however old. An app that is switched off keeps its last version and the one before. So the way back is to the version before, not to any of the last five, and the page of an app offers only what is still stored. The number and the digest of a removed version stay in `plugin_component_versions`: the same number with other content is refused as before, the same content may be staged again.
+
+A server that was away takes the live version from the database when it comes back and needs no older file. A restored backup brings its old versions together with their files, and the clean-up removes them again after a day. An app that was removed with its data kept starts without earlier versions when it is installed again.
+
 ## Revocation
 
 Entries and hops are answered from a leased snapshot of the current state (`platform-2/fast-calls.md`). Disabling an app, removing an approval or distrusting an authority refuses the next hop of every generation. Undoing the change does not restore it: the generation remembers the epochs and the approval it was built from, so a new activation is needed.

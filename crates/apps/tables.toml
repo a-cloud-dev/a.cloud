@@ -17,6 +17,7 @@ apps = [
     "plugin_component_revoked_edges",
     "plugin_component_scopes",
     "plugin_component_subscriptions",
+    "plugin_component_versions",
     "plugin_data_owners",
     "plugin_registries",
     "plugins",

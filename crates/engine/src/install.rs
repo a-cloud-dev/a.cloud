@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_apps::{
     ArtifactRef, Code, ComponentArtifact, ComponentError, ComponentInstall, ComponentPlan,
     ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PackageFile,
-    PluginArtwork, RequestedCapability, Returned, Schema, prepare,
+    PluginArtwork, RequestedCapability, Returned, Schema, prepare, require_stored,
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
@@ -115,16 +115,20 @@ impl Core {
         self.ready((app, operator), is_first.then_some(&install.staging))
             .await?;
         self.try_new_parts(prepared).await?;
-        self.stored(install, planned, &by).await
+        self.stored(app, (install, planned), &by).await
     }
 
     async fn stored(
         &self,
-        install: &ComponentInstall<'_>,
-        planned: &ComponentPlan,
+        app: &Install,
+        (install, planned): (&ComponentInstall<'_>, &ComponentPlan),
         by: &By<'_>,
     ) -> Result<Generation, Failure> {
         let mut tx = self.cloud.base.begin();
+        if matches!(app.code, Code::Stored(_)) {
+            let wanted = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
+            require_stored(&mut tx, install.scope, &wanted, by).await?;
+        }
         let (generation, returned) = acloud_apps::install(&mut tx, install, planned, by).await?;
         settle(&mut tx, &returned).await?;
         tx.commit().await?;
