@@ -20,6 +20,14 @@ async fn compare_at(env: &Env, person: i64) -> i64 {
         .unwrap()
 }
 
+async fn wanted(env: &Env, person: i64) -> Option<i64> {
+    sqlx::query_scalar("SELECT due_at FROM plugin_kind_wanted WHERE person_id = $1")
+        .bind(person)
+        .fetch_optional(&env.cloud.db)
+        .await
+        .unwrap()
+}
+
 fn denial(person: i64) -> RuleFields {
     RuleFields {
         name: "keep out".into(),
@@ -38,25 +46,22 @@ async fn several_changes_make_one_comparison_for_the_people_they_concern() {
     let env = Env::new().await;
     allow(&env, env.ada, false).await;
     allow(&env, env.bob, false).await;
-    let (of_ada, of_bob) = (
-        compare_at(&env, env.ada).await,
-        compare_at(&env, env.bob).await,
-    );
+    let of_ada = wanted(&env, env.ada).await;
     let by_admin = env.cloud.by(env.ada);
 
     let rule = env.cloud.iam.create_rule(&by_admin, &denial(env.bob)).await;
     rule.unwrap();
-    let due = compare_at(&env, env.bob).await;
-    assert!(due < of_bob);
-    assert_eq!(compare_at(&env, env.ada).await, of_ada);
+    let due = wanted(&env, env.bob).await;
+    assert!(due.is_some());
+    assert_eq!(wanted(&env, env.ada).await, of_ada);
 
     let team = groups::create(&env.cloud, "team").await.unwrap();
     groups::set_members(&env.cloud, team.id, &[env.bob])
         .await
         .unwrap();
 
-    assert_eq!(compare_at(&env, env.bob).await, due);
-    assert_eq!(compare_at(&env, env.ada).await, of_ada);
+    assert_eq!(wanted(&env, env.bob).await, due);
+    assert_eq!(wanted(&env, env.ada).await, of_ada);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -226,11 +231,69 @@ async fn memberships_written_again_unchanged_concern_nobody() {
         .await
         .unwrap();
     allow(&env, env.ada, false).await;
-    let before = compare_at(&env, env.ada).await;
+    let before = (compare_at(&env, env.ada).await, wanted(&env, env.ada).await);
 
     groups::set_memberships(&env.cloud, env.ada, &[team.id])
         .await
         .unwrap();
 
-    assert_eq!(compare_at(&env, env.ada).await, before);
+    assert_eq!((compare_at(&env, env.ada).await, wanted(&env, env.ada).await), before);
+}
+
+const HELD: i64 = 4711;
+const HOLD_AT_THE_END: &str = "CREATE FUNCTION public.held_comparison() RETURNS trigger
+    LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(4711); RETURN NEW; END $$;
+    CREATE TRIGGER held_comparison BEFORE UPDATE ON public.plugin_kind_grants FOR EACH ROW
+    WHEN (OLD.sweep_after = 0 AND NEW.sweep_after IS NULL)
+    EXECUTE FUNCTION public.held_comparison()";
+const IS_HELD: &str = "SELECT EXISTS (SELECT 1 FROM pg_locks l
+    JOIN pg_database d ON d.oid = l.database AND d.datname = current_database()
+    WHERE l.locktype = 'advisory' AND l.objid = 4711 AND NOT l.granted)";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_changed_while_a_comparison_runs_is_compared_again() {
+    let env = Env::new().await;
+    let home = root(&env, env.ada).await;
+    let node = file(&env, env.ada, home, "one.pdf", "1").await;
+    allow(&env, env.ada, false).await;
+    let start = since(&env, env.ada, None).await;
+    sqlx::query("UPDATE plugin_kind_grants SET compare_at = 0")
+        .execute(&env.cloud.db)
+        .await
+        .unwrap();
+    sqlx::raw_sql(HOLD_AT_THE_END)
+        .execute(&env.cloud.owner)
+        .await
+        .unwrap();
+    let mut holder = env.cloud.db.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(HELD)
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+
+    let meanwhile = async {
+        while !sqlx::query_scalar::<_, bool>(IS_HELD)
+            .fetch_one(&env.cloud.db)
+            .await
+            .unwrap()
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let by_admin = env.cloud.by(env.ada);
+        let denied = denial(env.ada);
+        let rule = env.cloud.iam.create_rule(&by_admin, &denied);
+        let made = tokio::time::timeout(Duration::from_secs(10), rule).await;
+        made.expect("a rule change waits for no comparison")
+            .unwrap();
+        holder.rollback().await.unwrap();
+    };
+    let both = async { tokio::join!(compare(&env), meanwhile) };
+    tokio::time::timeout(Duration::from_secs(60), both)
+        .await
+        .expect("the comparison is paused and goes on");
+    compare(&env).await;
+    let after = since(&env, env.ada, Some(&start.cursor)).await;
+
+    assert_eq!(after.gone, [node]);
 }

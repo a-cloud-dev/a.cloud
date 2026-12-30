@@ -8,6 +8,7 @@ CREATE TABLE public.plugin_kind_grants (
     refused_at bigint,
     look_at bigint NOT NULL DEFAULT 0,
     compare_at bigint NOT NULL DEFAULT 0,
+    compared bigint NOT NULL DEFAULT 0,
     sweep_after bigint,
     counter bigint NOT NULL DEFAULT 0,
     nudged bigint NOT NULL DEFAULT 0,
@@ -22,6 +23,12 @@ CREATE TABLE public.plugin_kind_grants (
 CREATE INDEX plugin_kind_grants_person ON public.plugin_kind_grants (person_id);
 
 CREATE INDEX plugin_kind_grants_plugin ON public.plugin_kind_grants (plugin_id);
+
+CREATE TABLE public.plugin_kind_wanted (
+    person_id bigint PRIMARY KEY,
+    generation bigint NOT NULL,
+    due_at bigint NOT NULL
+);
 
 CREATE TABLE public.plugin_kind_seen (
     tenant text NOT NULL,
@@ -60,10 +67,14 @@ CREATE FUNCTION public.compare_read_files_of(people bigint[]) RETURNS void
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
-    UPDATE public.plugin_kind_grants SET compare_at = due.at
-    FROM (SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint + 60000000) AS due (at)
-    WHERE given_at IS NOT NULL AND compare_at > due.at
-        AND (people IS NULL OR person_id = ANY (people));
+    INSERT INTO public.plugin_kind_wanted AS wanted (person_id, generation, due_at)
+    SELECT person, 1, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint + 60000000
+    FROM unnest(coalesce(people, ARRAY[0]::bigint[])) AS person
+    ORDER BY person
+    ON CONFLICT (person_id) DO UPDATE SET
+        generation = wanted.generation + 1,
+        due_at = CASE WHEN wanted.due_at > excluded.due_at - 60000000
+            THEN wanted.due_at ELSE excluded.due_at END;
 $$;
 
 CREATE FUNCTION public.rule_changes_what_apps_read() RETURNS trigger
