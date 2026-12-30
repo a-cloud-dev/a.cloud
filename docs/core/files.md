@@ -16,9 +16,9 @@
 
 `find` names files, by ids or by a path, and returns them in the order asked. What does not exist or may not be seen is missing.
 
-`list(c, ctx, of, view, ask)` returns every kind of list. `Of` says which one, `View` sorts and filters, `Ask` says where the page starts and how long it is. Without a sort, each list has its own order: recent files by change, the trash by deletion, a search by relevance, everything else by name with folders first.
+`list(c, ctx, of, view, ask)` returns every kind of list. `Of` says which one, `View` sorts and filters, `Ask` says where the page starts and how long it is. Without a sort, each list has its own order: recent files, the timeline and a search by change, the trash by deletion, everything else by name. Folders come first only when a sort or a filter is chosen. Recent files and a search end at 1,000 entries.
 
-The cursor holds the values the last entry was sorted by, and its id. The next page is therefore right even when files arrive, or that entry was renamed or deleted meanwhile. The total is counted only when `Ask` wants it. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV sorts by `By::Id`, which never changes.
+The cursor of a folder is the name of the last entry. With a sort or a filter it holds the values that entry was sorted by, and its id. The next page is therefore right even when files arrive, or that entry was renamed or deleted meanwhile. The other lists without a sort count how many entries were shown. The total is counted only when `Ask` wants it. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV does not page: `whole` reads the folder in one piece.
 
 Over WebDAV a single folder with far more than 100,000 entries is refused with 507, because an answer is made in memory and bounded to 128 MiB.
 
@@ -46,7 +46,7 @@ Every account that owns files has a home, its topmost folder. `homes::open` make
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.
 
-The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets`, `plugin_blobs` and `plugin_artwork`, to keep every blob apps still name. These tables belong to apps.
+The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets`, `plugin_component_files`, `plugin_blobs` and `plugin_artwork`, to keep every blob apps still name. These tables belong to apps.
 
 ## Content
 
@@ -70,4 +70,4 @@ Two installations never share one bucket and prefix. Equal content has the same 
 
 A zip of several files is written while it is sent (`server/src/support/archive.rs`): no temporary file, no copy, at most one read and one piece of about 64 KB in memory per download, besides the list of up to 100,000 names. The rights to a file are asked again when its turn comes; one that may no longer be read is named in the note at the end. If a source fails, the connection breaks without the end of the archive. Entries carry their sizes after the content, and files from 4 GB, archives from 4 GB and more than 65,535 entries use zip64.
 
-The S3 client in `crates/s3` follows no redirect. Every body is signed with its SHA-256, so the store refuses one that changed on the way. After parts are joined or copied the size of the object is asked and must be the size that was sent. A stored file needs an `ETag` in the answer, joined parts need `CompleteMultipartUploadResult`, and a range needs status 206, so a sign-in page or an empty answer never counts as stored. It sends files over 64 MB in parts, one after the other; the size of a part doubles after every 2,500 up to eight times, but never beyond the share of one person. Copies inside the store go in parts as well. Parts are read from the file in blocks of 64 KB. If a part fails or the person leaves, the parts are removed at once. The hourly sweep removes what a crash left behind, once it is seven days old. For that the key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`; without them the sweep only logs a warning. All of this was tried against the stand-in in `acloud_s3::testing`, never against a real S3 service.
+The S3 client in `crates/s3` follows no redirect. Every body is signed with its SHA-256, so the store refuses one that changed on the way. After parts are joined or copied the size of the object is asked and must be the size that was sent. A stored file needs an `ETag` in the answer, joined parts need `CompleteMultipartUploadResult`, and a range needs status 206, so a sign-in page or an empty answer never counts as stored. It sends files over 64 MB in parts, one after the other; the size of a part doubles after every 2,500 up to eight times, but never beyond the share of one person. Copies inside the store go in parts as well. Parts are read from the file in blocks of 64 KB. If a part fails or the person leaves, the parts are removed at once. The hourly sweep removes what a crash left behind, once it is seven days old. For that the key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`; without them the sweep only logs a warning. The tests run against the stand-in in `acloud_s3::testing`; those against a real S3 server are in `docs/services.md`.
