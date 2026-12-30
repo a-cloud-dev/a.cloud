@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { draw, field, startPage, type } from '@/test-page'
+import { answerErrors, answerWith, draw, field, startPage, type } from '@/test-page'
 import { Retention } from './Retention'
 
 const leaveField = () => act(async () => void field('Days to keep entries (0 keeps everything)').dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
@@ -25,5 +25,16 @@ test('another number is sent', async () => {
 
   await leaveField()
 
-  expect(put).toHaveBeenCalledWith('/admin/audit/settings', { retentionDays: 30 }, { preserveScroll: true })
+  expect(put).toHaveBeenCalledWith('/admin/audit/settings', { retentionDays: 30 }, expect.objectContaining({ preserveScroll: true }))
+})
+
+test('a number the server did not take gives way to the stored one', async () => {
+  answerWith(() => answerErrors({ confirmation: 'confirmation_required' }))
+  await draw(<Retention days={365} />)
+  await type('Days to keep entries (0 keeps everything)', '1')
+
+  await leaveField()
+  await act(() => new Promise<void>((done) => setTimeout(done, 30)))
+
+  expect(field('Days to keep entries (0 keeps everything)').value).toBe('365')
 })

@@ -206,7 +206,27 @@ impl Guesses {
     }
 
     pub async fn know(&self, person: i64, places: &[Place]) -> Result<()> {
-        remember(&self.db, person, places).await
+        let mut connection = self.db.acquire().await?;
+        remember(&mut connection, person, places).await
+    }
+
+    pub async fn know_by_app_password(
+        &self,
+        person: i64,
+        token_id: i64,
+        places: &[Place],
+    ) -> Result<()> {
+        let mut held = self.db.begin().await?;
+        let lives: Option<i64> =
+            sqlx::query_scalar("SELECT id FROM app_tokens WHERE id = $1 FOR KEY SHARE")
+                .bind(token_id)
+                .fetch_optional(&mut *held)
+                .await?;
+        if lives.is_some() {
+            remember(&mut held, person, places).await?;
+        }
+        held.commit().await?;
+        Ok(())
     }
 
     pub async fn prune_places(&self) -> Result<u64> {
@@ -236,7 +256,7 @@ fn budgets(subject: &str, known: Option<Place>) -> Vec<(Attempts, String)> {
     budgets
 }
 
-pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> {
+pub async fn remember(c: &mut PgConnection, person: i64, places: &[Place]) -> Result<()> {
     if places.is_empty() {
         return Ok(());
     }
@@ -250,7 +270,7 @@ pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> 
         .bind(now)
         .bind(now - SEEN_AGAIN_AFTER)
         .bind(PLACES_OF_A_KIND)
-        .execute(db)
+        .execute(c)
         .await?;
     Ok(())
 }

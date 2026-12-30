@@ -26,10 +26,6 @@ const FREE: &[(&str, &str)] = &[
         "reads a registry again",
     ),
     (
-        "DELETE /admin/plugins/{id}/component-keys",
-        "deletes a signing key of an app for good, which only takes away",
-    ),
-    (
         "DELETE /admin/plugins/{id}/component-servers",
         "closes a server",
     ),

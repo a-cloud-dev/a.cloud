@@ -305,7 +305,7 @@ impl Tokens {
         if second_factor_applies(&self.db, user.id).await? {
             return Err(Error::Unauthorized);
         }
-        guesses::remember(&self.db, user.id, &places).await?;
+        guesses::remember(&mut *self.db.acquire().await?, user.id, &places).await?;
         Ok((user, By::Password(hash)))
     }
 }
