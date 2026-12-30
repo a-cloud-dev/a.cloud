@@ -27,6 +27,7 @@ export const KIT_CASES: Record<string, Case> = {
   'entries-week': schedule('week'),
   'entries-month': schedule('month'),
   'entries-list': schedule('list', { days: 7 }),
+  folder: { children: [2], wires: [[2, 'FilePicker', { label: 'Choose a folder', open: true, kind: 'folder', write: 'needed' }, ['choose', 'close'], []]] },
   crew: {
     children: [2, 20],
     wires: [

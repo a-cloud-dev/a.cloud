@@ -5590,3 +5590,75 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FileActions"
+
+[[feature]]
+id = "shell.late-stylesheet"
+area = "shell"
+title = "A page is drawn once its stylesheet is there, and without it where it fails or takes longer than three seconds"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sheet.spec.ts::a page whose stylesheet comes late is not drawn before it, and nothing jumps",
+  "server/resources/e2e-plugins/sheet.spec.ts::a page whose stylesheet fails is drawn at once without it",
+  "server/resources/e2e-plugins/sheet.spec.ts::a page waits three seconds for its stylesheet, is drawn then, and takes it when it comes",
+  "server/resources/e2e/kit.spec.ts::a long tree opens at the current page although the stylesheet comes late",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Every page"
+
+[[feature]]
+id = "plugins.surface-menu-links"
+area = "plugins"
+title = "An entry in the menu of a drawing leads to an address and opens in a tab"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::an entry that leads somewhere is a link, and one that leaves the app opens no menu",
+  "server/resources/e2e-plugins/surface-links.spec.ts::an entry of a menu that leads somewhere opens in a tab of its own with a key, and here with a press",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu of a drawing"
+
+[[feature]]
+id = "plugins.agenda-dot"
+area = "plugins"
+title = "The dot of a calendar entry in the agenda stands beside its title"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e/kit.spec.ts::the dot of an entry in the agenda stands beside its title",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Agenda"
+
+[[feature]]
+id = "search.hits-of-apps"
+area = "search"
+title = "A hit of an app shows its title, the words, and the app with its icon, never an address"
+status = "done"
+endpoints = ["GET /search/results", "GET /search"]
+tests = [
+  "server/resources/js/features/search/hits.dom.test.tsx::a hit of an app shows its title, the words, and the app with its icon, never an address",
+  "server/resources/js/features/search/hits.dom.test.tsx::a hit of an app that is gone shows no address either",
+  "server/resources/js/features/search/hits.dom.test.tsx::the short list under the field shows title and app of a hit, never its address",
+  "server/resources/js/features/search/hits.dom.test.tsx::one hit is one result, in %s with %i",
+]
+[feature.ui]
+route = "/search/results"
+control = "Hit of an app"
+
+[[feature]]
+id = "plugins.new-folder-phone"
+area = "plugins"
+title = "On a phone the name of a new folder has the whole width of the dialog, with its button below"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e/kit.spec.ts::on a phone the name of a new folder has the whole width, with its button below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "New folder"

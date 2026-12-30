@@ -247,3 +247,40 @@ test('an entry of a menu that leads somewhere opens in a tab of its own with the
   await page.getByRole('menuitem', { name: 'Berth' }).click(browserName === 'webkit' ? { modifiers: ['Meta'] } : { button: 'middle' })
   expect((await opened).url()).toContain('/berths/4')
 })
+
+test('a long tree opens at the current page although the stylesheet comes late', async ({ page }) => {
+  await page.route('**/*.css', async (route) => {
+    await new Promise((done) => setTimeout(done, 1500))
+    await route.continue()
+  })
+  await open(page, 'pages', DESK)
+  await expect(row(page, 'Quay 30, berth 50')).toBeInViewport()
+  await expect(row(page, 'Quay 1')).toHaveCount(0)
+})
+
+test('the dot of an entry in the agenda stands beside its title', async ({ page }) => {
+  for (const width of [PHONE, DESK]) {
+    await open(page, 'entries-list', width)
+    const entry = page.locator('[data-occ]').filter({ hasText: 'Handover' }).first()
+    await expect(entry).toBeVisible()
+    const [dot, title] = [await box(entry.locator('.rounded-full')), await box(entry.getByText('Handover', { exact: true }).first())]
+    expect(Math.abs(dot.y + dot.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1)
+  }
+})
+
+test('on a phone the name of a new folder has the whole width, with its button below', async ({ page }) => {
+  await page.route('**/account/app-files/**', (route) => route.fulfill({ json: { entries: [], next: null } }))
+  for (const theme of ['light', 'dark']) {
+    await page.setViewportSize({ width: PHONE, height: 844 })
+    await page.goto(`/elements.html?case=folder&lang=de&theme=${theme}`)
+    const name = page.getByRole('textbox', { name: 'Neuer Ordner in Meine Dateien' })
+    const button = page.getByRole('button', { name: 'Erstellen und Änderungen erlauben' })
+    await expect(name).toBeVisible()
+    await page.screenshot({ path: `../artifacts/ui/elements/kit-folder-${PHONE}-${theme}.png` })
+    const [field, below, label] = [await box(name), await box(button), await box(page.getByText('Neuer Ordner in Meine Dateien'))]
+    expect(field.width).toBeGreaterThan(240)
+    expect(below.y).toBeGreaterThanOrEqual(field.y + field.height)
+    expect(label.height).toBeLessThan(24)
+    expect(label.y + label.height).toBeLessThanOrEqual(field.y + 1)
+  }
+})
