@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { noteCrossing } from './crossing'
 import { later } from '../timers'
 import { openInTab } from './openTab'
 
@@ -18,6 +19,8 @@ export function followLink(href: string): void {
   if (hash !== undefined && (route === '' || route === `${location.pathname}${location.search}`)) {
     history.replaceState(history.state, '', href)
     scrollToAddress(document, hash)
-  } else if (INSIDE.test(href)) router.visit(href)
-  else openInTab(href)
+  } else if (INSIDE.test(href)) {
+    noteCrossing(route ?? href)
+    router.visit(href)
+  } else openInTab(href)
 }

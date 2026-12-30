@@ -47,6 +47,7 @@ function One({ letter }: { letter?: Letter }) {
       {letter.copy ? <FileLink label={letter.copy_name ?? 'File'} file="copy" /> : null}
       <Row wrap>
         <Begin what="event" with={known} />
+        <Button to="/apps/planner/hasty?day=1">Plan quickly</Button>
         <Button onPress={() => setPicking(true)}>Attach from Files</Button>
         <Menu label="More" items={[{ id: 'reply', label: 'Reply' }, { id: 'begin', separator: true, begin: { with: known } }]} />
       </Row>

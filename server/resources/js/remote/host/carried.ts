@@ -1,9 +1,8 @@
 import type { BegunMessage } from '@a-cloud/ui/begin'
 import { giveToTab, takeFromOpener } from '@/ui/dom/handover'
-import type { PluginIconName } from '@/ui/pluginIcons'
 
-export type Giver = { app: string | null; name: string; address: string; logo?: string | null; icon: PluginIconName }
-export type Carried = { app: string; message: BegunMessage; nodes: Record<string, number>; from: Giver; isTab: boolean }
+export type Giver = { app: string | null; name: string; address: string; logo?: string | null; icon: string }
+export type Carried = { app: string; message: BegunMessage | null; nodes: Record<string, number>; from: Giver; isTab: boolean }
 
 const WAITS_MS = 30_000
 
@@ -18,8 +17,11 @@ export function carry(next: Carried | null, address: string): void {
   since = performance.now()
 }
 
-export function passed(address: string): void {
-  if (address !== awaited) waiting = null
+export const isAwaited = (address: string): boolean => waiting !== null && address === awaited
+
+export function passed(address: string, app: string | null): void {
+  if (!waiting || address === awaited) return
+  waiting = waiting.app === app ? { ...waiting, message: null, nodes: {} } : null
 }
 
 export function take(app: string): Carried | null {

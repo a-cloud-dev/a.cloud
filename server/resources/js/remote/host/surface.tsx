@@ -69,13 +69,16 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     ask: (asked) => ask(asked, reach),
     open: reach.open,
     download: reach.download,
-    live: rooms.act,
+    live: (op, ...rest) => op === 'leave' ? rooms.act(op, ...rest) : session.begun.free().then(() => rooms.act(op, ...rest)),
     store: store.act,
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
     ...surfaceKeys(session, reach.isFocused),
-    writing: writing.wrote,
+    writing: () => {
+      writing.wrote()
+      session.begun.look()
+    },
     left: writing.left,
     stood: (places) => stands(session, current(session, id)?.name, places),
     scrolled: scrolledInFrame,

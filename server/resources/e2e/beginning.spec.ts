@@ -74,7 +74,7 @@ for (const viewport of WIDTHS) {
       await expect(page.getByLabel('Title')).toHaveValue(subject)
       await expect(page.getByLabel('People')).toHaveValue('lena@example.com')
       await expect(page.getByLabel('Description')).toHaveValue('Shall we meet about the offer?')
-      await expect(page.getByText('From Letters')).toBeVisible()
+      await expect(page.getByText('Planner · From Letters')).toBeVisible()
       expect(page.url()).toMatch(/\/apps\/planner\/new\?view=form$/)
       expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('Shall we meet')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -89,7 +89,7 @@ for (const viewport of WIDTHS) {
       await page.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
       expect(sent).toEqual(['POST /apps/planner'])
-      await expect(page.getByText('From Letters')).toBeHidden()
+      await expect(page.getByText('Planner · From Letters')).toBeHidden()
       await picture(page, info, 'saved', width)
       await page.getByRole('link', { name: subject }).click()
       await expect(page).toHaveURL(new RegExp(`${letter}$`))
@@ -147,6 +147,57 @@ for (const viewport of WIDTHS) {
     })
   })
 }
+
+const eventsOf = async (page: Page): Promise<number> => {
+  await page.goto('/apps/planner')
+  await expect(page.getByRole('heading', { name: 'Events' })).toBeVisible()
+  return page.getByRole('link', { name: 'Hasty' }).count()
+}
+
+test('an app cannot store by itself, not from another page of its own and not behind a plain link', async ({ page }, info) => {
+  const before = await eventsOf(page)
+  await writeLetter(page, 'Haste')
+  const letter = page.url()
+  const sent = sentBy(page)
+  const ways = [
+    async () => {
+      await page.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Create task' }).click()
+    },
+    () => page.getByRole('link', { name: 'Plan quickly' }).click(),
+  ]
+  for (const way of ways) {
+    await page.goto(letter)
+    await way()
+    await expect(page.getByText('Nothing was stored')).toBeVisible()
+    await expect(page.getByText('Planner · From Letters')).toBeVisible()
+    expect(sent).toEqual([])
+  }
+  await picture(page, info, 'hasty', 1440)
+  expect(await eventsOf(page)).toBe(before)
+
+  await page.goto(letter)
+  await page.getByRole('link', { name: 'Plan quickly' }).click()
+  await expect(page.getByText('Nothing was stored')).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
+})
+
+test('a save that fails takes the file back', async ({ page }) => {
+  const name = 'taken-back.txt'
+  await putFile(page, await rootFolderId(page), name, 'the offer')
+  await page.goto('/files')
+  await row(page, new RegExp(name)).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Create event' }).click()
+  await expect(page.getByText('Planner can open this file once you save.')).toBeVisible()
+  const back = page.waitForResponse((answer) => answer.url().endsWith('/begun/back'))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  expect((await back).status()).toBeLessThan(400)
+  await expect(page.getByText('an event needs a day')).toBeVisible()
+  await page.goto('/account/app-files')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByText(name)).toHaveCount(0)
+})
 
 test('an app that is switched off leaves no trace', async ({ page }, info) => {
   await writeLetter(page, 'Alone')

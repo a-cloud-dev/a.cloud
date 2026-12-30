@@ -73,6 +73,25 @@ test('an entry of a menu shows the key that does the same', async () => {
   })
 })
 
+test('a menu of beginnings that fit nowhere opens like every other and is closed by the person', async () => {
+  const ask = await surface()
+  const answered = vi.fn()
+
+  void ask({ t: 'menu', id: 1, clicked: true, anchor: { x: 1, y: 1, width: 0, height: 0 }, keyboard: true, label: 'More', entries: [{ id: 'begin', begin: { with: { title: 'x' } } }] }).then(answered)
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    expect(document.querySelector('[role="menuitem"]')?.textContent).toBe('No app here takes this')
+  })
+  expect(document.querySelector('[role="menuitem"]')?.hasAttribute('data-disabled')).toBe(true)
+  expect(answered).not.toHaveBeenCalled()
+
+  await act(async () => void document.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    expect(answered).toHaveBeenCalledWith(null)
+  })
+})
+
 test('an entry with something to copy copies it in the press and still answers', async () => {
   const ask = await surface()
 

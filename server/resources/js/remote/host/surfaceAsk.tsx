@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '@/i18n'
 import { isInFront } from '@/ui/dom/frameReach'
 import { giveFocus } from '@/ui/dom/returnFocus'
 import { frame as nextFrame } from '@/ui/timers'
@@ -94,7 +95,21 @@ const placed = (style: Omit<Box, 'ceiling'>) => <span aria-hidden className="poi
 
 function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, beginning, answer }: AnchoredProps<MenuAsked> & { copy: Copy; beginning: Beginning }) {
   useStartAtFirst(asked.keyboard)
+  const t = useT()
   const items = itemsOf(asked)
+  const entries = menuEntries({ items }, (item) => {
+    if (item.copy !== undefined) void copy(item.copy)
+    answer(item.id)
+  }, (item) =>
+    beginMenu(
+      beginning.entries(item.id, item.begin).map(({ run, ...entry }) => ({
+        ...entry,
+        run: () => {
+          answer(null)
+          run()
+        },
+      })),
+    ))
   return createPortal(
     <Menu
       open
@@ -103,19 +118,7 @@ function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, beginning, answ
       keepBelow={ceiling}
       onOpenChange={(open) => (open ? undefined : answer(null))}
       trigger={placed(place)}
-      entries={menuEntries({ items }, (item) => {
-        if (item.copy !== undefined) void copy(item.copy)
-        answer(item.id)
-      }, (item) =>
-        beginMenu(
-          beginning.entries(item.id, item.begin).map(({ run, ...entry }) => ({
-            ...entry,
-            run: () => {
-              answer(null)
-              run()
-            },
-          })),
-        ))}
+      entries={entries.length > 0 ? entries : [{ id: 'begin:none', label: t('begin.none'), disabled: true, onSelect: () => undefined }]}
     />,
     document.body,
   )
@@ -153,7 +156,6 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     const isGranted = grant.take()
     const element = frame.current
     if (!element || !isInFront(element)) return null
-    if (asked.t === 'menu' && !asked.entries.some((entry) => !isAskedBegin(entry) || beginning.offers(entry.begin).length > 0)) return null
     const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
     if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
     const astray = asked.t === 'dialog' ? fieldsAstray(asked) : []

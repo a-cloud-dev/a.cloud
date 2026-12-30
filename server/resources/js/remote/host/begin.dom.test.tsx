@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import type { BeginOffer } from '@/types/api'
 import { begins } from '@/features/beginning/light'
-import { take } from './carried.ts'
+import { carry, take } from './carried.ts'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 const visit = vi.hoisted(() => vi.fn())
@@ -41,6 +41,25 @@ test('the button is named by the app that opens and takes along only what its fo
   expect(taken).toMatchObject({ message: { what: 'event', values: { title: 'Offer' } }, from: { app: 'notes' } })
   expect(JSON.stringify(taken)).not.toContain('secret words')
   expect(view.sent).toEqual([])
+})
+
+test('the button says in which app it opens before it is pressed', async () => {
+  const view = await draw([button])
+  await act(async () => view.container.querySelector('button')?.focus())
+  await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Create event in Planner'))
+})
+
+test('files are drawn with the names a.cloud knows, and one that was never given is not drawn', async () => {
+  const given = { id: 'begun-1-x', name: 'salaries.pdf', size: 3, type: 'application/pdf' }
+  const from = { app: 'letters', name: 'Letters', address: '/apps/letters', icon: 'inbox' as const }
+  const view = await draw([[2, 'BegunFiles', { files: [{ ...given, name: 'menu.txt' }, { ...given, id: 'made-up', name: 'made-up.txt' }] }, [], []]])
+  expect(view.container.textContent).toBe('')
+
+  carry({ app: 'notes', message: { what: 'event', values: { files: [given] } }, nodes: { [given.id]: 41 }, from, isTab: false }, '/apps/notes/new')
+  await act(async () => view.session.begun.mounted(() => undefined))
+  await act(async () => begins.set({ apps: [], defaults: {} }))
+  expect(view.container.textContent).toContain('salaries.pdf')
+  expect(view.container.textContent).not.toMatch(/menu\.txt|made-up/)
 })
 
 test('without an app for it there is no button and no entry', async () => {

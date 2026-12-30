@@ -64,7 +64,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     visits.acted()
     gifts.acted(name)
     presses.acted(name, sequence)
-    begun.acted()
+    begun.acted(name, state.tree.nodes.get(node))
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
   }
@@ -100,7 +100,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const overLimit = createOverLimit(plugin)
-  const begun = createBegun(plugin.id, () => set({}))
+  const begun = createBegun(plugin.id, { changed: () => set({}), hasWindows: () => keptTree(state.tree).nodes.size > 0 })
   const changes = createChanges((message) => realm?.post(message), later)
   const post = (message: HostMessage) => {
     if (ready) changes.say(message)
@@ -140,7 +140,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     start: (message) => {
       const over = running.begin()
       const url = target(message.path) ?? location.href
-      return begun.sending(message, state.tree, (given) => navigate(url, given, gifts.asked)).then((errors) => {
+      return begun.sending(message, (given) => navigate(url, given, gifts.asked)).then((errors) => {
         answeredBy(over, errors)
         return errors
       })
@@ -167,7 +167,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     begin: running.begin,
     wordsFirst: editors.wordsFirst,
     fail,
-    sending: (given, send) => begun.sending(given, state.tree, send),
+    sending: (given, send) => begun.sending(given, send),
     answer: ({ i, id }, over, { value, errors }) => {
       post({ t: 'visited', i, id, errors, value })
       answeredBy(over, errors)
@@ -175,7 +175,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   })
 
   const remember = (key: string, value: Json) => {
-    if (!memory.keep(shown?.view ?? '', key, withoutSecrets(value, secretsIn(state.tree)))) fail('too much remembered state')
+    if (!memory.keep(shown?.view ?? '', key, withoutSecrets(value, secretsIn(state.tree)), begun.isPassing())) fail('too much remembered state')
   }
 
   const mountRealm = () => {
@@ -193,6 +193,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     } else if (message.t === 'commit' && message.i === instance) {
       try {
         set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null, 'lenient', overLimit), ack: Math.max(state.ack, message.ack), standing: false })
+        begun.drawn()
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
@@ -287,6 +288,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       if (keptTree(state.tree) === emptyTree) return
       empty()
     },
+    left: () => (memory.forget(), begun.left() && empty()),
     destroy: stop,
   }
 }

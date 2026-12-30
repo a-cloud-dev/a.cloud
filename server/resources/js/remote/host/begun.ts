@@ -1,68 +1,34 @@
-import type { Errors, GuestMessage, Json } from '@a-cloud/ui/protocol'
-import type { Tree } from '@a-cloud/ui/check'
-import { arrival, take, type Carried } from './carried.ts'
-import { httpApi } from '@/http/client'
+import type { Errors } from '@a-cloud/ui/protocol'
+import type { TreeNode } from '@a-cloud/ui/check'
 import { tNow } from '@/i18n'
-import { isPressedInFrame, realInputs } from '@/ui/dom/realInput'
 import { notifyError } from '@/ui/dom/snackbar'
+import { arrival, take, type Carried } from './carried.ts'
+import { createHanding, type Sent } from './handing.ts'
+import { createTouch, isSaving } from './touch.ts'
 
-type Sent = Extract<GuestMessage, { t: 'visit' | 'call' }>
-type Data = Record<string, Json>
-
-const PRESS_LASTS_MS = 5000
 const REFUSED: Errors = { visit: 'begun' }
 
-const swapped = (value: Json, given: ReadonlyMap<string, string>): Json => {
-  if (typeof value === 'string') return given.get(value) ?? value
-  if (Array.isArray(value)) return value.map((one) => swapped(one, given))
-  return typeof value === 'object' && value !== null ? swappedIn(value, given) : value
-}
-
-const swappedIn = (data: Data, given: ReadonlyMap<string, string>): Data => Object.fromEntries(Object.entries(data).map(([name, value]) => [name, swapped(value, given)]))
-
-const shownFiles = (tree: Tree): Set<string> => new Set([...tree.nodes.values()].flatMap((node) => (node.type === 'BegunFiles' ? node.props.files.map(({ id }) => id) : [])))
-
-export function createBegun(app: string, changed: () => void) {
-  let carried: Carried | null = null
+export function createBegun(app: string, { changed, hasWindows }: { changed: () => void; hasWindows: () => boolean }) {
+  const touch = createTouch(changed)
+  const handing = createHanding(app)
+  let current: Carried | null = null
   let isNew = false
   let isComing = false
-  let isTouched = true
-  let isSaved = false
-  let [turn, since, before] = [0, 0, 0]
-  let given = new Map<string, string>()
+  let isShown = false
+  let hadWindows = false
+  let turn = 0
 
   const begin = (next: Carried | null) => {
-    carried = next
-    isNew = next !== null
-    isTouched = next === null
-    isSaved = false
-    given = new Map()
-    since = performance.now()
-    before = realInputs()
-  }
-
-  const isPressed = () => realInputs() > before || (performance.now() - since > PRESS_LASTS_MS && isPressedInFrame())
-
-  const handOver = async (id: string, { message, nodes, from }: Carried): Promise<void> => {
-    const node = nodes[id]
-    if (given.has(id) || node === undefined) return
-    const answer = await httpApi.handOver(app, { what: message.what, node, from: from.app })
-    given.set(id, answer.id)
-  }
-
-  const withFiles = async <T extends Sent>(message: T, tree: Tree, now: Carried, send: (message: T) => Promise<Errors>): Promise<Errors> => {
-    const written = JSON.stringify([message.data ?? null, message.files ?? []])
-    const wanted = Object.keys(now.nodes).filter((id) => written.includes(`"${id}"`))
-    if (wanted.length === 0) return send(message)
-    const shown = shownFiles(tree)
-    try {
-      if (!wanted.every((id) => shown.has(id))) throw new Error('only files shown in BegunFiles are handed over')
-      await Promise.all(wanted.map((id) => handOver(id, now)))
-    } catch (cause) {
-      console.warn(`plugin ${app}: ${String(cause)}`)
-      return { files: tNow('begin.refused') }
+    if (next === null) {
+      if (touch.isTouched()) isShown = false
+      return
     }
-    return send({ ...message, data: message.data && swappedIn(message.data, given), files: message.files?.map((id) => given.get(id) ?? id) })
+    hadWindows = hasWindows()
+    current = next
+    isNew = true
+    isShown = true
+    handing.add(next)
+    touch.begin()
   }
 
   return {
@@ -71,38 +37,57 @@ export function createBegun(app: string, changed: () => void) {
       const mine = turn
       const coming = arrival()
       isComing = coming !== null
-      begin(coming ? null : take(app))
-      void coming?.then(() => {
+      if (!coming) return begin(take(app))
+      void coming.then(() => {
         if (mine !== turn) return
         isComing = false
-        begin(take(app))
-        if (!carried) notifyError(tNow('begin.lost'))
+        const arrived = take(app)
+        begin(arrived)
+        if (!arrived) notifyError(tNow('begin.lost'))
         changed()
         again()
       })
     },
     isComing: () => isComing,
     once: () => {
-      if (!carried || !isNew) return {}
+      if (!current?.message || !isNew) return {}
       isNew = false
-      return { begun: carried.message }
+      return { begun: current.message }
     },
-    acted: () => {
-      isTouched ||= isPressed()
+    drawn: touch.drawn,
+    look: touch.look,
+    free: touch.free,
+    acted: (name: string, node: TreeNode | undefined) => {
+      if (handing.isEmpty()) return
+      if (touch.did(name) && isSaving(name, node)) handing.pressed()
     },
-    sending: <T extends Sent>(message: T, tree: Tree, send: (message: T) => Promise<Errors>): Promise<Errors> => {
-      if (!carried || message.method === 'get') return send(message)
-      if (!isTouched) return Promise.resolve(REFUSED)
-      return withFiles(message, tree, carried, send).then((errors) => {
-        if (message.t === 'visit' && !message.background && Object.keys(errors).length === 0) {
-          isSaved = true
-          changed()
-        }
-        return errors
-      })
+    sending: async <T extends Sent>(message: T, send: (message: T, isHeld: boolean) => Promise<Errors>): Promise<Errors> => {
+      touch.look()
+      const isHeld = !touch.isTouched()
+      if (message.method === 'get') return send(message, isHeld)
+      if (isHeld) return REFUSED
+      if (handing.isEmpty()) return send(message, false)
+      const errors = await handing.sending(message, (given) => send(given, false))
+      if (message.t === 'visit' && !message.background && Object.keys(errors).length === 0) {
+        isShown = false
+        changed()
+      }
+      return errors
     },
-    holdsBack: () => carried !== null && !isTouched,
-    shown: () => (isSaved ? null : carried),
-    now: () => carried,
+    left: (): boolean => {
+      isShown = false
+      if (touch.isTouched() || hadWindows) return false
+      touch.end()
+      handing.end()
+      current = null
+      return true
+    },
+    holdsBack: () => !touch.isTouched(),
+    isPassing: () => !handing.isEmpty(),
+    shown: () => (isShown ? current : null),
+    now: () => current,
+    file: handing.file,
+    whatOf: handing.whatOf,
+    rows: handing.rows,
   }
 }

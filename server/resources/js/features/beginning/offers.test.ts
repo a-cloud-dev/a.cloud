@@ -59,6 +59,13 @@ test('words cannot pretend to be something else and long ones are cut', () => {
   expect(shownFile('begun-1', { name: 'exe\u202Efdp.txt', size: 3, mime: 'text/plain' }).name).toBe('exefdp.txt')
 })
 
+test('people go along only as an id or an address, and nothing hides in them', () => {
+  const people = ['7', 'le\u200Bna@example.com', 'Lena Berg', 'Lena <lena@example.com>', 'x', '\u2060']
+  expect(fitted(event, { people }, link)).toMatchObject({ values: { people: ['7', 'lena@example.com'] } })
+  expect(fitted(event, { people: ['Lena Berg'] }, link)).toMatchObject({ values: {} })
+  expect(fitted(event, { title: 'O\u200Bf\u2063f\uFEFFer' }, link)).toMatchObject({ values: { title: 'Offer' } })
+})
+
 test('too many people or files begin nothing', () => {
   expect(fitted(event, { people: Array.from({ length: 51 }, (_, index) => String(index)) }, link)).toEqual({ tooMuch: 'people' })
   expect(fitted(event, { files: Array.from({ length: 21 }, (_, index) => ({ node: index + 1 })) }, link)).toEqual({ tooMuch: 'files' })

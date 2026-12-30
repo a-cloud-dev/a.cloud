@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { InstalledApp } from '@/types/api'
+import { carry, take } from './carried.ts'
+import { arrivedByLink, watchArrivals } from './arrivals.ts'
+import { watchCrossings } from './crossings.ts'
+import { linkOf } from './linkOf.ts'
+import { sessions } from './openSessions.ts'
+import { createSession } from './session.ts'
+
+type Event = { detail: { visit: { method: string; url: URL; prefetch: boolean; headers: Record<string, string> } } | { page: { url: string } } }
+const heard = vi.hoisted(() => new Set<{ name: string; run: (event: Event) => void }>())
+const tell = (wanted: string, event: Event) => heard.forEach(({ name, run }) => name === wanted && run(event))
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  router: {
+    on: (name: string, run: (event: Event) => void) => {
+      const one = { name, run }
+      heard.add(one)
+      return () => heard.delete(one)
+    },
+  },
+}))
+
+const app = (id: string) => ({ id, name: id.toUpperCase(), icon: 'inbox' as const, nav: [], bundle: '/x.js', digest: 'x' })
+const letters = createSession(app('letters'), () => ({ post: () => undefined, destroy: () => undefined }))
+const go = (address: string, more: { method?: string; prefetch?: boolean } = {}) => {
+  const visit = { method: 'get', prefetch: false, headers: {}, url: new URL(address, location.origin), ...more }
+  tell('before', { detail: { visit } })
+  return visit.headers
+}
+const landed = (url: string) => tell('navigate', { detail: { page: { url } } })
+const HELD = { 'X-Begun': 'held' }
+
+let stops: (() => void)[] = []
+beforeEach(() => {
+  history.replaceState(null, '', '/apps/letters/3')
+  sessions.set('letters', letters)
+  stops = [watchArrivals(), watchCrossings()]
+})
+afterEach(() => {
+  stops.forEach((stop) => stop())
+  sessions.clear()
+  carry(null, '')
+  vi.restoreAllMocks()
+})
+
+test('a link an app shows into another app arrives as begun there, without values', () => {
+  const to = linkOf(letters, '/apps/mail/?compose=new&title=secret') ?? ''
+  expect(go(to, { prefetch: true })).toEqual(HELD)
+  expect(take('mail')).toBeNull()
+
+  expect(go(to)).toEqual(HELD)
+  landed(to)
+  expect(take('mail')).toMatchObject({ message: null, from: { app: 'letters', name: 'LETTERS', address: '/apps/letters/3' } })
+})
+
+test('the whole address of this cloud is no way around it', () => {
+  const to = linkOf(letters, `${location.origin}/apps/mail/?compose=new`)
+  expect(to).toBe('/apps/mail?compose=new')
+  expect(go(to ?? '')).toEqual(HELD)
+  expect(linkOf(letters, `${location.origin}/apps/letters/9`)).toBe('/apps/letters/9')
+})
+
+test('opening an app from the shell, its start page and pages of the app itself stay as always', () => {
+  expect(go('/apps/mail/7')).toEqual({})
+  expect(go(linkOf(letters, '/apps/mail') ?? '')).toEqual({})
+  expect(go(linkOf(letters, '/9') ?? '')).toEqual({})
+  linkOf(letters, '/apps/mail/7')
+  history.replaceState(null, '', '/apps/mail/1')
+  expect(go('/apps/mail/7')).toEqual({})
+  history.replaceState(null, '', '/home')
+  expect(go('/apps/mail/7')).toEqual({})
+  expect(take('mail')).toBeNull()
+})
+
+test('an app that leads on to another page of its own keeps the guard and loses the values', () => {
+  const from = { app: 'letters', name: 'Letters', address: '/apps/letters/3', icon: 'inbox' as const }
+  const begun = { app: 'mail', message: { what: 'mail', values: { title: 'x' } }, nodes: { a: 1 }, from, isTab: false }
+  carry(begun, '/apps/mail/new')
+  expect(go('/apps/mail/new')).toEqual(HELD)
+  landed('/apps/mail/other')
+  expect(take('mail')).toMatchObject({ message: null, nodes: {} })
+  carry(begun, '/apps/mail/new')
+  landed('/files')
+  expect(take('mail')).toBeNull()
+})
+
+test('leaving for another place tells every app that is left', () => {
+  const left = vi.spyOn(letters, 'left')
+  landed('/apps/letters/4')
+  expect(left).not.toHaveBeenCalled()
+  landed('/files')
+  expect(left).toHaveBeenCalled()
+})
+
+test('a link opened in a tab of its own is held as well', () => {
+  const apps: InstalledApp[] = [{ id: 'letters', name: 'Letters', logo: null, apps: [{ id: 'letters', name: 'Letters', icon: 'inbox', href: '/apps/letters' }] }]
+  const before = vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${location.origin}/apps/letters/3`)
+  history.replaceState(null, '', '/apps/mail/?compose=new')
+  arrivedByLink(apps)
+  expect(take('mail')).toMatchObject({ message: null, from: { app: 'letters', icon: 'inbox' } })
+  history.replaceState(null, '', '/apps/mail')
+  arrivedByLink(apps)
+  expect(take('mail')).toBeNull()
+  before.mockReturnValue('https://elsewhere.example/apps/letters/3')
+  history.replaceState(null, '', '/apps/mail/?compose=new')
+  arrivedByLink(apps)
+  expect(take('mail')).toBeNull()
+})

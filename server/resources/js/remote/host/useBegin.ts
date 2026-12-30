@@ -7,7 +7,7 @@ import { isPluginIcon, type PluginIconName } from '@/ui/pluginIcons'
 import { wouldLose } from './leaving.tsx'
 import type { Session } from './session.ts'
 
-export type BeginEntry = { id: string; label: string; icon: PluginIconName | undefined; run: () => void }
+export type BeginEntry = { id: string; label: string; icon: PluginIconName | undefined; run: () => void; app: string | undefined }
 
 const hasOpenFile = (session: Session): boolean => [...session.state().tree.nodes.values()].some(({ type }) => type === 'FileBar')
 
@@ -36,7 +36,7 @@ export function useBegin(session: Session): Beginning {
     entries: (id, wanted) =>
       byKind(offered(wanted)).flatMap((kind) => {
         const offer = kind[0]?.offer
-        return offer ? [{ id: `${id}:${offer.what}`, label: offer.name, icon: isPluginIcon(offer.icon) ? offer.icon : undefined, run: () => run(kind, wanted.with) }] : []
+        return offer ? [{ id: `${id}:${offer.what}`, label: offer.name, icon: isPluginIcon(offer.icon) ? offer.icon : undefined, run: () => run(kind, wanted.with), app: kind.length === 1 ? kind[0]?.app.name : undefined }] : []
       }),
   }
 }

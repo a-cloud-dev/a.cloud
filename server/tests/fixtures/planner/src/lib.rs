@@ -21,6 +21,12 @@ struct Events {
 struct New {}
 
 #[acloud::view]
+struct Hasty {}
+
+#[acloud::view]
+struct HastyOn {}
+
+#[acloud::view]
 struct One {
     event: Event,
     linked: Option<String>,
@@ -32,7 +38,7 @@ mod screens {
     use acloud::pages::{Answer, invalid, redirect, show};
     use acloud::prelude::*;
 
-    use super::{Event, Events, New, NewEvent, One};
+    use super::{Event, Events, Hasty, HastyOn, New, NewEvent, One};
 
     #[data]
     struct Planned {
@@ -55,6 +61,16 @@ mod screens {
     #[get("/new", read_only)]
     fn new() -> Result<Answer> {
         show(&New {})
+    }
+
+    #[get("/hasty", read_only)]
+    fn hasty() -> Result<Answer> {
+        show(&Hasty {})
+    }
+
+    #[get("/hasty/on", read_only)]
+    fn hasty_on() -> Result<Answer> {
+        show(&HastyOn {})
     }
 
     #[post("/")]

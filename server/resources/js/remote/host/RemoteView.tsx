@@ -46,7 +46,7 @@ function Begun({ session, children }: { session: Session; children: ReactNode })
   if (!isBegun) return children
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {shown ? <BegunLine from={shown.from} isTab={shown.isTab} /> : null}
+      {shown ? <BegunLine app={session.plugin.name} from={shown.from} isTab={shown.isTab} /> : null}
       <div className="min-h-0 flex-1">{children}</div>
     </div>
   )

@@ -13,10 +13,13 @@ const isMoment = (given: Given): given is { at: string; zone: string } | { day: 
 export const nodesOf = (given: Given | undefined): number[] =>
   Array.isArray(given) ? given.flatMap((one) => (typeof one === 'object' ? [Number(one.node)] : [])) : []
 
+const PERSON = /^(\d{1,19}|[^\s@<>"(),:;[\]\\]+@[^\s@<>"(),:;[\]\\]+)$/u
+
 const peopleOf = (given: Given): string[] | undefined => {
   if (!Array.isArray(given) || given.length === 0) return undefined
   const people = given.flatMap((one) => (typeof one === 'string' ? [lineOf(one, BEGIN_LIMITS.line)] : []))
-  return people.length === given.length ? [...new Set(people.filter((one) => one !== ''))] : undefined
+  const known = [...new Set(people.filter((one) => PERSON.test(one)))]
+  return people.length === given.length && known.length > 0 ? known : undefined
 }
 
 function valueOf(type: BeginTakes, given: Given, link: (to: string) => string | null): Value | undefined {

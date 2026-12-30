@@ -1,19 +1,74 @@
-type Pressed = { isTrusted: boolean; key?: string }
+type Trusted = { isTrusted: boolean }
+type Key = Trusted & { key?: string; code: string; repeat: boolean }
+export type RealInput = { down: number; at: number; target: EventTarget | null }
 
-const SILENT: ReadonlySet<string | undefined> = new Set([undefined, '', 'Unidentified', 'Process', 'Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'])
-const BACK = '[data-slot="begun-line"]'
+const SILENT: ReadonlySet<string | undefined> = new Set([undefined, '', 'Unidentified', 'Process', 'Tab', 'Escape', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'])
 
-let count = 0
+export function createInputs() {
+  const held = new Map<string, number>()
+  let pointer: number | null = null
+  let last: RealInput | null = null
+  let stirred = -Infinity
+  return {
+    keyDown: ({ isTrusted, key, code, repeat }: Key, target: EventTarget | null, now: number) => {
+      if (!isTrusted) return
+      stirred = now
+      if (repeat || SILENT.has(key)) return
+      const down = held.get(code) ?? now
+      held.set(code, down)
+      last = { down, at: now, target }
+    },
+    keyUp: ({ code }: { code: string }) => void held.delete(code),
+    pointerDown: ({ isTrusted }: Trusted, now: number) => {
+      if (!isTrusted) return
+      stirred = now
+      pointer = now
+    },
+    pointerUp: ({ isTrusted }: Trusted, target: EventTarget | null, now: number) => {
+      if (!isTrusted || pointer === null) return
+      last = { down: pointer, at: now, target }
+      pointer = null
+    },
+    pointerCancel: () => {
+      pointer = null
+    },
+    letGo: () => held.clear(),
+    last: () => last,
+    stirred: () => stirred,
+  }
+}
 
-export const isRealPress = ({ isTrusted, key }: Pressed, isKey: boolean): boolean => isTrusted && (!isKey || !SILENT.has(key))
+const inputs = createInputs()
+const listeners = new Set<(input: RealInput) => void>()
 
-const isBack = (target: EventTarget | null): boolean => target instanceof Element && target.closest(BACK) !== null
-
-export const realInputs = (): number => count
+const tell = (): void => {
+  const input = inputs.last()
+  if (input) listeners.forEach((listener) => listener(input))
+}
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', (event) => void (isRealPress(event, false) && !isBack(event.target) && (count += 1)), true)
-  document.addEventListener('keydown', (event) => void (isRealPress(event, true) && !isBack(event.target) && (count += 1)), true)
+  const now = () => performance.now()
+  document.addEventListener('pointerdown', (event) => inputs.pointerDown(event, now()), true)
+  document.addEventListener('pointercancel', inputs.pointerCancel, true)
+  document.addEventListener('pointerup', (event) => {
+    inputs.pointerUp(event, event.target, now())
+    tell()
+  }, true)
+  document.addEventListener('keydown', (event) => {
+    inputs.keyDown(event, event.target, now())
+    tell()
+  }, true)
+  document.addEventListener('keyup', inputs.keyUp, true)
+  window.addEventListener('blur', inputs.letGo)
+}
+
+export const lastInput = inputs.last
+
+export const lastStir = inputs.stirred
+
+export function onInput(listener: (input: RealInput) => void): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
 }
 
 export const isPressedNow = (): boolean => navigator.userActivation?.isActive === true

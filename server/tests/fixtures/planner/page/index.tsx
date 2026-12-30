@@ -1,5 +1,5 @@
-import { Begin, BegunFiles, Button, DateField, definePlugin, Form, List, ListItem, Page, Text, TextField, useBegun, useForm, useState } from '@a-cloud/ui'
-import { post, type Event } from './generated.ts'
+import { Begin, BegunFiles, Button, DateField, definePlugin, Form, List, ListItem, Page, Text, TextField, useBegun, useEffect, useForm, useState, useVisit } from '@a-cloud/ui'
+import { get, post, type Event } from './generated.ts'
 
 function Events({ events = [] }: { events?: Event[] }) {
   return (
@@ -36,6 +36,28 @@ function New() {
   )
 }
 
+function Hasty() {
+  const visit = useVisit()
+  useEffect(() => void visit('get', get('/hasty/on')), [])
+  return <Page title="One moment" />
+}
+
+function HastyOn() {
+  const visit = useVisit()
+  const [said, say] = useState('')
+  const store = async () => {
+    const errors = await visit('post', post('/'), { title: 'Hasty', text: '', day: '2027-01-14', people: '', about: '', about_to: '', file: null })
+    if (Object.keys(errors).length > 0) say('Nothing was stored')
+  }
+  useEffect(() => void store(), [])
+  return (
+    <Page title="Hasty task">
+      <Text>{said}</Text>
+      <Button onPress={() => void store()}>Save</Button>
+    </Page>
+  )
+}
+
 function One({ event, linked }: { event?: Event; linked?: string | null }) {
   if (!event) return null
   return (
@@ -49,4 +71,4 @@ function One({ event, linked }: { event?: Event; linked?: string | null }) {
   )
 }
 
-definePlugin({ views: { Events, New, One } })
+definePlugin({ views: { Events, New, Hasty, HastyOn, One } })

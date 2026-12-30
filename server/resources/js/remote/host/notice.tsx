@@ -3,7 +3,7 @@ import { useCardInFront } from '@/ui/cardsInFront'
 import { Notice } from '@/ui/Notice'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { AvatarMark } from './marks.tsx'
-import { followLink } from './linkOf.ts'
+import { followLink, linkOf } from './linkOf.ts'
 import { sends, type PartProps } from './part.ts'
 
 export function RemoteNotice({ session, node }: PartProps<'Notice'>) {
@@ -12,7 +12,8 @@ export function RemoteNotice({ session, node }: PartProps<'Notice'>) {
   const on = sends(session, node)
   const act = (id: string) => {
     const to = props.actions?.find((action) => action.id === id)?.to
-    if (to !== undefined) followLink(session, to)
+    const href = linkOf(session, to)
+    if (href !== null) followLink(session, href)
     on('action', () => id)?.()
   }
   const t = useT()

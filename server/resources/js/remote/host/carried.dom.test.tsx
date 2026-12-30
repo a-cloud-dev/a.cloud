@@ -24,7 +24,7 @@ test('it is taken once and only by the app it is for', () => {
 
 test('a visit elsewhere or a long wait drops it', () => {
   carry(carried, '/apps/planner/new')
-  passed('/files')
+  passed('/files', null)
   expect(take('planner')).toBeNull()
 
   vi.useFakeTimers({ toFake: ['performance'] })

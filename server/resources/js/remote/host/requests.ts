@@ -1,6 +1,7 @@
 import type { Errors, GuestMessage, Json, Method } from '@a-cloud/ui/protocol'
 import { callPlugin } from '@/http/pluginCall'
 import { CALLS_PER_WINDOW } from '../limits.ts'
+import { READING } from './reading.ts'
 import { headers } from './navigate.ts'
 import { within } from './rate.ts'
 
@@ -11,7 +12,7 @@ type Deps = {
   plugin: string
   target: (path: string) => string | null
   begin: () => Over
-  sending: (call: Call, send: (call: Call) => Promise<Errors>) => Promise<Errors>
+  sending: (call: Call, send: (call: Call, isHeld: boolean) => Promise<Errors>) => Promise<Errors>
   wordsFirst: (plugin: string, method: Method) => Promise<unknown>
   fail: (reason: string) => void
   answer: (call: Call, over: Over, said: { value: Json | undefined; errors: Errors }) => void
@@ -28,9 +29,9 @@ export function createRequests({ plugin, target, begin, sending, wordsFirst, fai
     const only: Record<string, string> = call.only ? { 'X-Plugin-Only': call.only.join(',') } : {}
     const over = begin()
     let value: Json | undefined
-    const send = async (given: Call) => {
+    const send = async (given: Call, isHeld: boolean) => {
       await wordsFirst(plugin, given.method)
-      const said = await callPlugin({ method: given.method, url, data: given.data, headers: { ...headers(given.files), ...only } })
+      const said = await callPlugin({ method: given.method, url, data: given.data, headers: { ...headers(given.files), ...only, ...(isHeld && READING) } })
       value = said.value
       return said.errors
     }
