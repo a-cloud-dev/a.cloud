@@ -21,6 +21,7 @@ function RemoteDateField({ session, node }: PartProps<'DateField'>) {
   const [value, change] = useDraft(session, id, props.value, listens)
   return (
     <DateField
+      autoFocus={props.autoFocus}
       plain={inProperty}
       placeholder={'\u2014'}
       label={props.label}

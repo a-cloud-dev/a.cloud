@@ -30,7 +30,7 @@ export function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField
     onToggle: turn,
     onCreate: events.includes('create') ? (name: string) => void session.emit(id, 'create', name) : undefined,
   }
-  if (props.open === undefined) return <MultiSelectField {...shared} compact={props.compact} disabled={isDisabled} hideLabel={inProperty} plain={inProperty} />
+  if (props.open === undefined) return <MultiSelectField {...shared} compact={props.compact} autoFocus={props.autoFocus} disabled={isDisabled} hideLabel={inProperty} plain={inProperty} />
   if (!props.open || (dismissed !== null && session.sequence() <= dismissed)) return null
   const close = () => {
     if (events.includes('close')) session.emit(id, 'close', null)

@@ -21,21 +21,22 @@ type Props = {
   onCreate?: (name: string) => void
   name?: string
   disabled?: boolean
+  autoFocus?: boolean
 }
 
 const FACE = 'flex min-h-control w-full cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50'
 const PLAIN = 'border-transparent hover:bg-accent disabled:hover:bg-transparent in-data-[slot=property-value]:-ml-[9px]'
 
-export function MultiSelectField({ label, hideLabel, plain, compact, options, value, some = [], onToggle, onCreate, name, disabled }: Props) {
+export function MultiSelectField({ label, hideLabel, plain, compact, options, value, some = [], onToggle, onCreate, name, disabled, autoFocus }: Props) {
   const [open, setOpen] = useState(false)
   const labelId = useId()
   const selected = options.filter((option) => value.includes(option.id))
   const toggle = (id: string) => onToggle(id, !value.includes(id))
   const popup = onCreate ? 'dialog' : 'listbox'
   const trigger = compact ? (
-    <MenuButton disabled={disabled} aria-haspopup={popup} aria-expanded={open}>{label}</MenuButton>
+    <MenuButton autoFocus={autoFocus} disabled={disabled} aria-haspopup={popup} aria-expanded={open}>{label}</MenuButton>
   ) : (
-    <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${labelId}-value`} aria-haspopup={popup} aria-expanded={open} className={cn(FACE, plain ? PLAIN : 'border-input bg-background')}>
+    <button type="button" autoFocus={autoFocus} disabled={disabled} aria-labelledby={`${labelId} ${labelId}-value`} aria-haspopup={popup} aria-expanded={open} className={cn(FACE, plain ? PLAIN : 'border-input bg-background')}>
       <span id={`${labelId}-value`} className="flex min-w-0 flex-1 flex-wrap gap-1">
         {selected.map((option) => (
           <span key={option.id} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-muted px-1.5 text-sm">

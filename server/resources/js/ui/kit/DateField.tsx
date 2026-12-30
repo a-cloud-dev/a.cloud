@@ -10,7 +10,7 @@ import { CalendarDaysIcon } from 'lucide-react'
 
 const MonthPicker = lazyView(() => import('../MonthPicker').then((module) => module.MonthPicker), <div className="h-60" />)
 
-type Props = { plain?: boolean; placeholder?: string; label: string; value: string | null; onChange: (iso: string | null) => void; openLabel?: string; min?: string; error?: string | null; disabled?: boolean }
+type Props = { plain?: boolean; placeholder?: string; label: string; value: string | null; onChange: (iso: string | null) => void; openLabel?: string; min?: string; error?: string | null; disabled?: boolean; autoFocus?: boolean }
 
 type State = { text: string | null; anchor: HTMLElement | null }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
@@ -26,7 +26,7 @@ function formatPretty(locale: DateLocale, ymd: Ymd): string {
   return fmt.format(Date.UTC(ymd.year, ymd.month - 1, ymd.day))
 }
 
-export function DateField({ plain, placeholder, label, value, onChange, openLabel, min, error, disabled }: Props) {
+export function DateField({ plain, placeholder, label, value, onChange, openLabel, min, error, disabled, autoFocus }: Props) {
   const t = useT()
   const locale = useLocale()
   const [state, patch] = useReducer(merge, { text: null, anchor: null })
@@ -51,6 +51,8 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
         <InlineInput
           variant="plain"
           width="100%"
+          className="min-w-32"
+          autoFocus={autoFocus}
           label={label}
           disabled={disabled}
           placeholder={placeholder}
@@ -63,6 +65,8 @@ export function DateField({ plain, placeholder, label, value, onChange, openLabe
       ) : (
         <TextField
           data-date
+          className="min-w-36 pointer-coarse:min-w-40"
+          autoFocus={autoFocus}
           label={label}
           placeholder={placeholder}
           value={text}
