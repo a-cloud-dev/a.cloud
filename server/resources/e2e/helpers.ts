@@ -67,14 +67,21 @@ export async function createPerson(admin: APIRequestContext, person: Person): Pr
   const token = (await admin.storageState()).cookies.find((entry) => entry.name === 'XSRF-TOKEN')?.value
   if (!token) throw new Error('no XSRF cookie')
   const headers = { 'X-XSRF-TOKEN': decodeURIComponent(token), Accept: 'application/json' }
+  const create = () =>
+    admin.post('/admin/users', {
+      headers,
+      data: { username: person.login, displayName: person.name, email: null, password: person.password, isAdmin: false, quotaBytes: null },
+      maxRedirects: 0,
+    })
+  const first = await create()
+  if (first.status() !== 422 || !(await first.text()).includes('confirmation_required')) {
+    expect(first.status(), await first.text()).toBeLessThan(400)
+    return
+  }
   const confirmed = await admin.post('/account/security/confirm', { headers, data: { currentPassword: ADMIN.password } })
   expect(confirmed.status(), await confirmed.text()).toBe(204)
-  const created = await admin.post('/admin/users', {
-    headers,
-    data: { username: person.login, displayName: person.name, email: null, password: person.password, isAdmin: false, quotaBytes: null },
-    maxRedirects: 0,
-  })
-  expect(created.status(), await created.text()).toBeLessThan(400)
+  const second = await create()
+  expect(second.status(), await second.text()).toBeLessThan(400)
 }
 
 export async function makeFolder(page: Page, parentId: number, name: string): Promise<number> {

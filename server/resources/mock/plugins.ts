@@ -6,7 +6,7 @@ import * as v from 'valibot'
 import { pageManifest, type PageManifest } from '@a-cloud/ui/manifest'
 import { realmDocument } from '../js/remote/realm/document.ts'
 import type { PageResult, Session } from './pages.ts'
-import { closeRooms, loadAgain } from './rooms.ts'
+import { closeRooms, loadAgain, loseStreams } from './rooms.ts'
 import { pluginSurface, SURFACE_ASSETS } from './surfaces.ts'
 import { createPluginData, pluginAction, pluginData, pluginTotal } from './pluginData.ts'
 
@@ -95,7 +95,9 @@ export function pluginAsset(request: IncomingMessage, response: ServerResponse, 
   }
   if (path === '/__mock/plugins/update') {
     edition += 1
-    isDeveloped = new URL(request.url ?? '/', 'http://local').searchParams.has('development')
+    const asked = new URL(request.url ?? '/', 'http://local').searchParams
+    isDeveloped = asked.has('development')
+    if (asked.has('unheard')) loseStreams()
     closeRooms('updated')
     loadAgain()
     response.writeHead(204).end()
