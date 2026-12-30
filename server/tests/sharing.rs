@@ -63,14 +63,23 @@ async fn password_protected_links_open_only_after_unlocking(app: Application) {
         .has("view.folder");
 
     let id = created.json()["id"].as_i64().expect("id");
+    a_new_password_locks_it_again(&app, &alice, (id, &token), &unlocked).await;
+}
+
+async fn a_new_password_locks_it_again(
+    app: &Application,
+    alice: &app::support::Account,
+    (id, token): (i64, &str),
+    unlocked: &laravel::testing::TestResponse,
+) {
     app.put(format!("/shares/{id}"))
-        .acting_as(&alice)
+        .acting_as(alice)
         .json(json!({"role": "viewer", "expiresAt": null, "password": {"kind": "set", "password": "link-password-2"}}))
         .await
         .assert_ok();
 
     app.get(format!("/s/{token}"))
-        .with_cookies_from(&unlocked)
+        .with_cookies_from(unlocked)
         .await
         .assert_ok()
         .assert_inertia()
