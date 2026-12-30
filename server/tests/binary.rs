@@ -5,6 +5,7 @@ use crate::running;
 use client::Request;
 use running::{HOST, PASSWORD, Running, basic, command};
 
+use std::io::Write;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -97,17 +98,21 @@ async fn login_flow_ends_in_a_webdav_put(server: &mut Running) {
 }
 
 async fn created_users_can_log_in(server: &mut Running) {
-    let created = command(&server.environment)
+    let mut creating = command(&server.environment)
         .args([
             "user:create",
             "bob",
             "--display-name",
             "Bob",
-            "--password",
-            PASSWORD,
+            "--password-stdin",
         ])
-        .status()
-        .expect("run user:create");
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("start user:create");
+    let mut typed = creating.stdin.take().expect("its input");
+    writeln!(typed, "{PASSWORD}").expect("type the password");
+    drop(typed);
+    let created = creating.wait().expect("run user:create");
     assert!(created.success(), "user:create exited with {created}");
 
     let rows = Request::get("/admin/audit/export?action=admin.user.create");
