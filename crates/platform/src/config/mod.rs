@@ -129,21 +129,22 @@ impl Settings {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let entered = enter(&mut tx, plugin, by).await?;
-        write_on(&mut tx, (scope, plugin), changes, entered.by()).await?;
+        write_on(&mut tx, (scope, plugin), changes, by).await?;
         tx.commit().await?;
         Ok(())
     }
 }
 
-async fn write_on(
+pub async fn write_on(
     connection: &mut PgConnection,
     (scope, plugin): (&str, &str),
     changes: &[SettingChange],
-    by: Administrator<'_>,
+    by: &By<'_>,
 ) -> CapabilityResult<()> {
+    let entered = enter(connection, plugin, by).await?;
     for (name, value) in changes {
-        write_one(connection, (scope, plugin, name), value.as_ref(), by).await?;
+        let at = (scope, plugin, name.as_str());
+        write_one(connection, at, value.as_ref(), entered.by()).await?;
     }
     Ok(())
 }

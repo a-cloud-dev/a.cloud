@@ -21,6 +21,19 @@ An app or a source that somebody set up by hand is taken over only by a key with
 
 Keys are made and revoked under "Managed from a file" in the administration. The page also shows apps that were stopped and since removed, with the way to hand them back.
 
+## Plan and apply
+
+1. `GET /manage/v1/state?set=main` gives the present state in the form of the file, `GET /manage/v1/apps/{id}/settings` the settings an app offers. Values of secrets are never given out.
+2. `POST /manage/v1/plan` says what would change and changes nothing. It checks names, kinds and limits against the signed package of exactly the wanted version and lists every mistake at once. When the version changes it names dropped, renamed and newly required settings.
+3. `POST /manage/v1/apply` carries out exactly the plan whose `seen` it is given. If anything changed since, it answers 409 with the code `changed` and does nothing.
+
+- All apps of the file switch together or none does. New sources are saved just before that, in a step of their own.
+- An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
+- An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
+- Only the permissions, connections and events named in the file are given.
+- A plan cannot tell whether the value of a secret changed. It says that the secret is written again.
+- Pools are refused for now.
+
 ## What is locked
 
 An app in the file belongs to the file as a whole: version, on and off, settings, secrets, servers, permissions, the connections and events it uses. No administrator and no other manager changes it. What people set for themselves stays open, and so do the connections other apps have to it.

@@ -6,6 +6,7 @@ mod fixtures;
 mod about;
 mod admin;
 mod agenda;
+mod apps_from_file;
 mod badge_news;
 mod badges;
 #[cfg(test)]

@@ -17,11 +17,13 @@ mod kept_encodings;
 mod left;
 mod live;
 pub mod management;
+mod many;
 mod model;
 mod order;
 pub mod pages;
 mod permanent;
 mod permit;
+mod placing;
 mod reach;
 pub mod registries;
 mod resolve;
@@ -60,6 +62,7 @@ pub use inventory::{
 pub use kept_encodings::{KeptEncoding, kept_encodings};
 pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::digest_of;
+pub use many::{ComponentSet, Switched, switch_set};
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use pages::{
     Bundle, Coding, ComponentPage, ComponentPageRef, LivePage, Opened, SentBundle, page_versions,

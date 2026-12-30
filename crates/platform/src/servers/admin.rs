@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use sqlx::{PgConnection, Postgres};
+use sqlx::PgConnection;
 
 use super::{ApprovedServer, Servers};
 use acloud_apps::door::enter;
@@ -130,7 +130,7 @@ async fn refuse_entered(
 }
 
 async fn note_approval(
-    tx: &mut sqlx::Transaction<'_, Postgres>,
+    tx: &mut PgConnection,
     (tenant, plugin): (&str, &str),
     (server, replaced): (&ApprovedServer, Option<String>),
     by: Administrator<'_>,
@@ -159,97 +159,127 @@ pub async fn approved(
 impl Servers {
     pub async fn approve(
         &self,
-        (tenant, plugin): (&str, &str),
+        at: (&str, &str),
         server: &ApprovedServer,
         by: &By<'_>,
     ) -> CapabilityResult<()> {
-        checked(server)?;
         let mut tx = self.db.begin().await?;
-        let entered = enter(&mut tx, plugin, by).await?;
-        entered.require_approval(|| format!("{}:{}", server.host, server.port))?;
-        let by = entered.by();
-        acloud_store::lock_app(&mut tx, plugin).await?;
-        refuse_entered(&mut tx, (tenant, plugin), server).await?;
-        let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
-        let own = format!("{}:{}", server.host, server.port);
-        let replaced = replaced.filter(|names| *names != own);
-        sqlx::query(KEEP)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(&server.need)
-            .bind(&server.host)
-            .bind(server.port)
-            .bind(server.in_network)
-            .bind(&server.ca)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query(FORGET_UNBOUND_SECRETS)
-            .bind(tenant)
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
-        let kept: Vec<ApprovedServer> = sqlx::query_as(KEPT)
-            .bind(tenant)
-            .bind(plugin)
-            .fetch_all(&mut *tx)
-            .await?;
-        if kept.len() > MAX_ENTRIES {
-            return Err(CapabilityError::Limit("64 servers at most".into()));
-        }
-        note_approval(&mut tx, (tenant, plugin), (server, replaced), by).await?;
+        approve_on(&mut tx, at, server, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 
     pub async fn allow_in_network(
         &self,
-        (tenant, plugin): (&str, &str),
-        (host, port): (&str, i32),
+        at: (&str, &str),
+        server: (&str, i32),
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let entered = enter(&mut tx, plugin, by).await?;
-        entered.require_approval(|| format!("{host}:{port}"))?;
-        let by = entered.by();
-        acloud_store::lock_app(&mut tx, plugin).await?;
-        let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(host)
-            .bind(port)
-            .fetch_optional(&mut *tx)
-            .await?;
-        let server =
-            allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
-        note_approval(&mut tx, (tenant, plugin), (&server, None), by).await?;
+        allow_on(&mut tx, at, server, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 
     pub async fn remove(
         &self,
-        (tenant, plugin): (&str, &str),
-        (host, port): (&str, i32),
+        at: (&str, &str),
+        server: (&str, i32),
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let by = enter(&mut tx, plugin, by).await?.by();
-        acloud_store::lock_app(&mut tx, plugin).await?;
-        sqlx::query(FORGET)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(host)
-            .bind(port)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query(FORGET_UNBOUND_SECRETS)
-            .bind(tenant)
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
-        let details = json!({ "scope": tenant, "host": host, "port": port });
-        record_by(&mut tx, by, "component.server.remove", plugin, details).await?;
+        remove_on(&mut tx, at, server, by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
+}
+
+pub async fn approve_on(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    server: &ApprovedServer,
+    by: &By<'_>,
+) -> CapabilityResult<()> {
+    checked(server)?;
+    let entered = enter(tx, plugin, by).await?;
+    entered.require_approval(|| format!("{}:{}", server.host, server.port))?;
+    let by = entered.by();
+    acloud_store::lock_app(tx, plugin).await?;
+    refuse_entered(tx, (tenant, plugin), server).await?;
+    let replaced = make_room(tx, (tenant, plugin), &server.need).await?;
+    let own = format!("{}:{}", server.host, server.port);
+    let replaced = replaced.filter(|names| *names != own);
+    sqlx::query(KEEP)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(&server.need)
+        .bind(&server.host)
+        .bind(server.port)
+        .bind(server.in_network)
+        .bind(&server.ca)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(FORGET_UNBOUND_SECRETS)
+        .bind(tenant)
+        .bind(plugin)
+        .execute(&mut *tx)
+        .await?;
+    let kept: Vec<ApprovedServer> = sqlx::query_as(KEPT)
+        .bind(tenant)
+        .bind(plugin)
+        .fetch_all(&mut *tx)
+        .await?;
+    if kept.len() > MAX_ENTRIES {
+        return Err(CapabilityError::Limit("64 servers at most".into()));
+    }
+    note_approval(tx, (tenant, plugin), (server, replaced), by).await?;
+    Ok(())
+}
+
+pub async fn allow_on(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    (host, port): (&str, i32),
+    by: &By<'_>,
+) -> CapabilityResult<()> {
+    let entered = enter(tx, plugin, by).await?;
+    entered.require_approval(|| format!("{host}:{port}"))?;
+    let by = entered.by();
+    acloud_store::lock_app(tx, plugin).await?;
+    let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(host)
+        .bind(port)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let server =
+        allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
+    note_approval(tx, (tenant, plugin), (&server, None), by).await?;
+    Ok(())
+}
+
+pub async fn remove_on(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    (host, port): (&str, i32),
+    by: &By<'_>,
+) -> CapabilityResult<()> {
+    let by = enter(tx, plugin, by).await?.by();
+    acloud_store::lock_app(tx, plugin).await?;
+    sqlx::query(FORGET)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(host)
+        .bind(port)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(FORGET_UNBOUND_SECRETS)
+        .bind(tenant)
+        .bind(plugin)
+        .execute(&mut *tx)
+        .await?;
+    let details = json!({ "scope": tenant, "host": host, "port": port });
+    record_by(tx, by, "component.server.remove", plugin, details).await?;
+    Ok(())
 }

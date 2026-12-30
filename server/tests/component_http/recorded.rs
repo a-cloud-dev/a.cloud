@@ -231,7 +231,7 @@ async fn calls_of_managers(world: &World) -> BTreeSet<String> {
     for one in first {
         called.insert(is_recorded(world, one).await.1);
     }
-    world.taken_by(&key, Owned::App(PLUGIN)).await;
+    called.extend(calls_with_a_key(world, &key).await);
     let end = "DELETE /admin/managers/{id}/management";
     called.insert(is_recorded(world, on(end, manager, &Value::Null)).await.1);
     let another = json!({ "manager": manager, "name": "second", "abilities": ["apps:read"],
@@ -246,6 +246,40 @@ async fn calls_of_managers(world: &World) -> BTreeSet<String> {
             .1,
     );
     called
+}
+
+async fn calls_with_a_key(world: &World, key: &str) -> BTreeSet<String> {
+    let adopt = "POST /manage/v1/adopt";
+    let taken = json!({ "set": "main", "sources": [], "apps": [PLUGIN] });
+    is_recorded_for_a_key(world, key, call(adopt, &taken)).await;
+    let (_, mut wanted) = world.ask(key, "/manage/v1/state").await;
+    assert_eq!(wanted["apps"][PLUGIN]["enabled"], false, "{wanted}");
+    wanted["apps"][PLUGIN]["enabled"] = json!(true);
+    let (status, plan) = world
+        .tell(key, "/manage/v1/plan", json!({ "wanted": wanted }))
+        .await;
+    assert_eq!(status, 200, "{plan}");
+    let apply = "POST /manage/v1/apply";
+    let body = json!({ "wanted": wanted, "seen": plan["seen"] });
+    is_recorded_for_a_key(world, key, call(apply, &body)).await;
+    BTreeSet::from([adopt.to_owned(), apply.to_owned()])
+}
+
+async fn is_recorded_for_a_key(world: &World, key: &str, call: Call) {
+    let expected = written_by_the_core()[call.route];
+    let before = newest(world, 1).await[0].id;
+    let body = serde_json::from_slice(&call.body).expect("a body");
+    let (status, answer) = world.tell(key, &call.path, body).await;
+    assert!(status < 400, "{} {status} {answer}", call.route);
+    let written = newest(world, 20).await.into_iter();
+    let written: Vec<_> = written.filter(|row| row.id > before).collect();
+    assert!(
+        written.iter().any(|row| row.action == expected),
+        "{} left no {expected}: {written:?}",
+        call.route
+    );
+    let by_the_key = |row: &Recorded| format!("{row:?}").contains("terraform-prod");
+    assert!(written.iter().all(by_the_key), "{written:?}");
 }
 
 pub async fn newest(world: &World, count: u16) -> Vec<Recorded> {

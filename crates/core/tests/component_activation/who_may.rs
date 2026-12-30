@@ -1,7 +1,7 @@
 use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
-    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSubscription, Cutover,
-    Expected, Schema, To, switch, turn, uninstall,
+    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet, ComponentSubscription,
+    Cutover, Expected, Schema, To, switch, switch_set, turn, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
@@ -107,6 +107,17 @@ async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestRe
         let outcome = switch(&mut tx, SCOPE, to, expected, Cutover::Drain, by).await;
         tried.push((name, outcome.map(drop)));
     }
+    let set = ComponentSet {
+        scope: SCOPE,
+        expected_revision,
+        named: &[],
+        installs: &[],
+        on: std::slice::from_ref(&chain.app.plugin),
+        off: &[],
+        removed: &[],
+    };
+    let mut tx = world.cloud.base.begin();
+    tried.push(("switch_set", switch_set(&mut tx, &set, by).await.map(drop)));
     Ok(tried)
 }
 

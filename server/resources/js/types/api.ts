@@ -412,7 +412,17 @@ export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: str
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
 
+export type ManageAdoptRequest = { set: string, sources: Array<string>, apps: Array<string>, };
+
+export type ManageApplyRequest = { seen: string, wanted: WantedState, };
+
 export type ManageKeyView = { manager: string, key: string, abilities: Array<ManagerAbility>, apps: Array<string>, expiresAt: number, };
+
+export type ManagePlanRequest = { wanted: WantedState, };
+
+export type ManagePlanView = { seen: string, revision: number, isChanging: boolean, sources: Array<string>, apps: Array<PlannedApp>, notes: Array<string>, };
+
+export type ManageProblem = { code: string, sentence: string, parts: { [key in string]: string }, problems: Array<string>, };
 
 export type ManagedThing = { id: string, name: string, };
 
@@ -452,6 +462,10 @@ export type NotificationPreference = { app: string, enabled: boolean, };
 
 export type NotificationPreferenceRequest = { app: string, enabled: boolean, };
 
+export type OfferedSetting = { name: string, kind: string, default: unknown, required: boolean, meaning: string, isSecret: boolean, };
+
+export type OfferedSettings = { app: string, version: string, settings: Array<OfferedSetting>, };
+
 export type OpenFileRequest = { app: string, always: boolean, address?: string, };
 
 export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
@@ -487,6 +501,10 @@ export type PasswordUpdate = { "kind": "keep" } | { "kind": "clear" } | { "kind"
 export type Person = { id: number, username: string, displayName: string, };
 
 export type PlaceKind = "root" | "folder" | "team" | "shared";
+
+export type PlannedAction = "install" | "update" | "change" | "remove" | "nothing";
+
+export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<string>, notes: Array<string>, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
@@ -693,6 +711,18 @@ export type UserFilterView = { role: string, status: string, group: number | nul
 export type UserGroupsRequest = { groupIds: Array<number>, };
 
 export type WaitingItem = { "kind": "shared", id: string, fileId: number, name: string, by: string, at: number, isDir: boolean, } | { "kind": "notice", id: string, noticeKind: string, details: { [key in string]: string }, at: number, } | { "kind": "storage", id: string, usedBytes: number, quotaBytes: number, };
+
+export type WantedApp = { version: string, source: string | null, enabled: boolean, permissions: Array<string>, connections: Array<string>, events: Array<string>, settings: Record<string, unknown>, secrets: { [key in string]: WantedSecret }, servers: Array<WantedServer>, pool: string | null, most: number | null, };
+
+export type WantedPool = { servers: number, };
+
+export type WantedSecret = { value: string | null, host: string, };
+
+export type WantedServer = { need: string, host: string, port: number, in_network: boolean, };
+
+export type WantedSource = { name: string, url: string, public_key: string, };
+
+export type WantedState = { set: string, sources: { [key in string]: WantedSource }, pools: { [key in string]: WantedPool }, apps: { [key in string]: WantedApp }, remove: boolean, };
 
 export type WithdrawnThing = { "kind": "app" } | { "kind": "permission", capability: string, resource: string | null, } | { "kind": "connection", consumerDigest: string, interface: string, provider: string, providerDigest: string, } | { "kind": "event", consumerDigest: string, source: string, name: string, };
 

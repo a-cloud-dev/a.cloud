@@ -1,5 +1,6 @@
 mod accounts;
 pub mod agent_tools;
+pub(crate) mod app_file;
 pub(crate) mod app_passwords;
 pub(crate) mod beginning;
 pub(crate) mod catalog;

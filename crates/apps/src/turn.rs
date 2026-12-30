@@ -59,15 +59,16 @@ pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), Com
             .collect();
         reactivate(connection, found, &remaining, &entered).await?;
     }
-    remove(connection, plugin).await?;
-    record_by(
-        connection,
-        entered.by,
-        "component.uninstall",
-        plugin,
-        json!({}),
-    )
-    .await?;
+    take_away(connection, plugin, &entered).await
+}
+
+pub(super) async fn take_away(
+    c: &mut PgConnection,
+    plugin: &str,
+    entered: &Entered<'_>,
+) -> Result<(), ComponentError> {
+    remove(c, plugin).await?;
+    record_by(c, entered.by, "component.uninstall", plugin, json!({})).await?;
     Ok(())
 }
 

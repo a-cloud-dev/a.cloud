@@ -141,7 +141,7 @@ fn needs_update(plugin: String, reason: &str) -> Failure {
     Failure::from(laravel::Error::from(input))
 }
 
-pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
+pub(crate) fn runtime_failure(error: RuntimeFailure) -> Failure {
     use acloud_runtime::Error as Engine;
 
     let status = match error {

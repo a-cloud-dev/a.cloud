@@ -18,7 +18,7 @@ pub mod admin_audit;
 mod admin_component_engine;
 pub mod admin_component_servers;
 pub mod admin_component_settings;
-mod admin_component_views;
+pub(crate) mod admin_component_views;
 pub mod admin_components;
 pub mod admin_health;
 pub mod admin_invitations;

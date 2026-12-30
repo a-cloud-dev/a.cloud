@@ -52,7 +52,7 @@ pub use search::entry_page;
 pub use blobs::{
     AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
 };
-pub use config::{Settings, declared_settings};
+pub use config::{Settings, declared_settings, write_on as configure_on};
 pub use directory::{Directory, Party, PartyRef, Position};
 pub use farewells::clear_farewells;
 pub use files::{

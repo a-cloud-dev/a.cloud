@@ -3452,6 +3452,22 @@ tests = [
 ]
 
 [[feature]]
+id = "plugins.managers.file"
+area = "plugins"
+title = "A program with a key plans what a file wants, sees every mistake in plain sentences, and applies exactly the plan it saw: all apps of the file switch together or not at all"
+status = "done"
+ui = { route = "/admin/managers", control = "A program with a key plans and applies the file" }
+endpoints = ["GET /manage/v1/state", "GET /manage/v1/apps/{id}/settings", "POST /manage/v1/plan", "POST /manage/v1/apply", "POST /manage/v1/adopt"]
+tests = [
+  "server/tests/component_http/apps_from_file.rs::a_file_installs_changes_and_removes_an_app",
+  "server/tests/component_http/apps_from_file.rs::a_plan_names_everything_that_is_wrong_in_plain_sentences",
+  "server/tests/component_http/apps_from_file.rs::only_the_plan_that_was_seen_is_applied",
+  "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
+  "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
+  "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+]
+
+[[feature]]
 id = "plugins.managers.keys"
 area = "plugins"
 title = "An administrator makes keys for a manager of apps: shown once, for at most a year, with chosen abilities, networks and apps; a key ends when it is revoked or its maker is no longer an administrator, and no agent makes or uses one"

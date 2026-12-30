@@ -21,4 +21,9 @@ pub fn routes(route: &mut Router) {
 
 fn door_of_keys(route: &mut Router) {
     route.get("/key", manage::key);
+    route.get("/state", manage::state);
+    route.get("/apps/{id}/settings", manage::settings);
+    route.post("/plan", manage::plan);
+    route.post("/apply", manage::apply);
+    route.post("/adopt", manage::adopt);
 }
