@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage } from '@a-cloud/ui/protocol'
 import { asOwnVisit } from '@/ui/dom/ownVisits'
+import { sayFileIsMade } from './fileNotice.ts'
 import type { Give } from './gifts.ts'
 import { fileAddress, filesOf } from './pageFiles.ts'
 
@@ -10,6 +11,7 @@ export const navigate = (url: string, { method, data, only, files, background, d
   new Promise((resolve) => {
     const give = download === undefined ? undefined : asked?.()
     let errors: Errors = download === undefined ? {} : { download: 'missing' }
+    const quiet = download === undefined ? undefined : sayFileIsMade()
     asOwnVisit(() => router.visit(url, {
       method,
       data,
@@ -33,6 +35,9 @@ export const navigate = (url: string, { method, data, only, files, background, d
       onHttpException: ({ status }) => {
         errors = { visit: `failed ${status}` }
       },
-      onFinish: () => resolve(errors),
+      onFinish: () => {
+        quiet?.()
+        resolve(errors)
+      },
     }))
   })

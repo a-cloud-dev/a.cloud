@@ -29,6 +29,7 @@ import { stoodBefore, stands } from './surfaceStanding.ts'
 import { useCopy } from './useCopy.ts'
 import { useBegin } from './useBegin.ts'
 import { surfaceKeys } from './surfaceKeys.ts'
+import { surfacePreview } from './surfacePreview.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
@@ -81,6 +82,7 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     height,
     started: answered,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
+    preview: async (name, size) => surfacePreview(fileOf(session, id, name), size),
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
     upload: async (name, blob) => session.begun.holdsBack() ? Promise.reject(new Error('nothing is sent before the person does something in the form')) : uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),

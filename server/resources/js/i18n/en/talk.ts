@@ -1,5 +1,6 @@
 export const enTalk = {
   'choice.find': 'Find or create',
+  'choice.look': 'Find',
   'choice.create': 'Create “{name}”',
   'plugin.comment.edited': 'edited',
   'emoji.choose': 'Choose an emoji',

@@ -16,6 +16,15 @@ const footFrom = (session: Session, ids: readonly Child[]): number => ids.findLa
 
 const QUIET: ReadonlySet<string> = new Set(['Text', 'Hotkey', 'Dialog', 'CommandPicker', 'FilePicker', 'Toast', 'Print'])
 
+const HOLDS_FOOT: ReadonlySet<string> = new Set(['Form', 'Stack'])
+
+export function hasOwnFoot(session: Session, ids: readonly Child[]): boolean {
+  const last = ids.at(-1)
+  if (last === undefined || typeof last === 'string') return false
+  const node = session.node(last)
+  return isAction(session, last) || (node !== undefined && HOLDS_FOOT.has(node.type) && hasOwnFoot(session, node.children))
+}
+
 export function windowFoot(session: Session, ids: readonly Child[]): ReadonlySet<Child> {
   const foot = new Set<Child>()
   let rowed = false

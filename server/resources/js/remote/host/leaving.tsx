@@ -51,6 +51,6 @@ const leaves = ({ method, url, only, prefetch }: PendingVisit, here: string): bo
 function AskingGuard({ session, unsaved }: Page) {
   const here = usePage().url
   const loses = () => losesWords(session) || (unsaved !== undefined && (unsaved || session.typing()))
-  const { asked, stay, leave } = useLeaving({ visit: (visit) => leaves(visit, here) && loses(), closing: loses, back: (url) => !samePage(url, here) && loses() })
+  const { asked, stay, leave } = useLeaving({ visit: (visit) => leaves(visit, here) && loses(), closing: loses, back: (url) => !samePage(url, here) && loses(), departures: session.departures })
   return asked ? <Question name={session.plugin.name} onLeave={leave} onStay={stay} /> : null
 }

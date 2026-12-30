@@ -5,12 +5,12 @@ import { cn } from './shadcn/utils'
 const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/comment:opacity-100 group-focus-within/comment:opacity-100 has-data-[state=open]:opacity-100 can-hover:opacity-0'
 const ANSWERS = 'mt-3 flex flex-col gap-4 pl-8 in-data-[slot=comment-answers]:pl-0'
 
-type Props = { author: string; face: ReactNode; at?: ReactNode; edited?: boolean; marks?: ReactNode; quote?: string; current?: boolean; kept?: ReactNode; revealed?: ReactNode; children: ReactNode; answers?: ReactNode }
+type Props = { place?: string; author: string; face: ReactNode; at?: ReactNode; edited?: boolean; marks?: ReactNode; quote?: string; current?: boolean; kept?: ReactNode; revealed?: ReactNode; children: ReactNode; answers?: ReactNode }
 
-export function Comment({ author, face, at, edited = false, marks, quote, current = false, kept, revealed, children, answers }: Props) {
+export function Comment({ author, face, at, edited = false, marks, quote, current = false, kept, revealed, children, answers, place }: Props) {
   const t = useT()
   return (
-    <article data-slot="comment" aria-label={author} aria-current={current || undefined} className="min-w-0">
+    <article data-slot="comment" data-place={place} aria-label={author} aria-current={current || undefined} className="min-w-0">
       <div className={cn('group/comment grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2', current && '-mx-2 rounded-md bg-selected px-2 pb-2')}>
         <span className="flex h-control items-center">{face}</span>
         <div className="min-w-0">

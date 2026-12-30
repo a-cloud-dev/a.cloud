@@ -9,7 +9,7 @@ type FaceControl = { label: string; icon: keyof typeof PLUGIN_ICON_GLYPHS; size?
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { control: FaceControl; state: RibbonValue; menu?: boolean; pressed?: boolean; tooltip?: boolean }
 
 const LARGE = 'h-full min-w-12 max-w-24 flex-col justify-start gap-1 px-1.5 pt-2 text-xs leading-tight whitespace-normal [&>span]:line-clamp-2 [&>span]:whitespace-normal'
-const SMALL = 'h-7 min-w-7'
+const SMALL = 'h-7 min-w-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 export const Face = forwardRef<HTMLButtonElement, Props>(function Face({ control, state, menu, pressed, tooltip = true, className, ...rest }, ref) {
   const Glyph = PLUGIN_ICON_GLYPHS[control.icon]

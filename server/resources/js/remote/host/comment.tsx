@@ -1,3 +1,4 @@
+import { placeOf } from '@/ui/dom/bringIntoSight'
 import { formatMoment } from '@a-cloud/ui/moment'
 import { EllipsisVerticalIcon } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -25,6 +26,7 @@ export function RemoteComment({ session, node, children = [] }: PartProps<'Comme
   const answers = children.filter((_, index) => isAnswer(index))
   return (
     <Comment
+      place={placeOf(session.plugin.id, node.id)}
       author={author}
       face={<AvatarMark session={session} name={author} {...avatar} quiet showName={false} />}
       at={at === undefined ? undefined : (

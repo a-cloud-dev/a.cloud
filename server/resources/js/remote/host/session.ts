@@ -1,9 +1,7 @@
 import type { PluginRef } from './pluginRef.ts'
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
-import { callPlugin } from '@/http/pluginCall'
 import type { Realm } from '../realm/realm.ts'
-import { CALLS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createPicks } from './picks.ts'
 import { createPlaces } from './places.ts'
@@ -12,21 +10,24 @@ import { createVisits, type Visit } from './visits.ts'
 import { later } from '@/ui/timers'
 import { createChanges } from './changes.ts'
 import { createMoves } from './moves.ts'
+import { createRequests } from './requests.ts'
+import { createDepartures } from './departures.ts'
 import { createEditors } from './editors.ts'
+import { createMemory } from './memory.ts'
+import { hushed, secretsIn, withoutSecrets } from './secrets.ts'
+import { bringIntoSight, placeOf } from '@/ui/dom/bringIntoSight'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { inTurn } from './inTurn.ts'
 import { lateFor } from './lateParts.ts'
-import { within } from './rate.ts'
 import { createRunning } from './running.ts'
 import { createGifts } from './gifts.ts'
 import { createOverLimit } from './overLimit.ts'
 import { createPresses } from './presses.ts'
 import { createBegun } from './begun.ts'
-import { createRemembered } from './remembered.ts'
-import { headers, navigate } from './navigate.ts'
+import { navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
@@ -44,7 +45,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let instance = 0
   let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
-  let calls: number[] = []
   const running = createRunning()
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
@@ -91,6 +91,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const presses = createPresses()
   const surfaces = createSurfaceRoutes()
   const editors = createEditors()
+  const departures = createDepartures()
+  const memory = createMemory(plugin.id)
 
   const set = (changes: Partial<State>) => {
     state = { ...state, ...changes }
@@ -117,7 +119,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     state = { ...state, visiting: false, ack: sequence }
   }
 
-  const fail = (reason: string) => {
+  const fail = (said: string) => {
+    const reason = hushed(said, secretsIn(state.tree))
     console.warn(`plugin ${plugin.id}: ${reason}`)
     stop()
     set({ tree: emptyTree, failure: reason })
@@ -131,6 +134,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     return url
   }
 
+  const answer = ({ i, id }: Visit, errors: Errors) => post({ t: 'visited', i, id, errors })
+
   const visits = createVisits({
     start: (message) => {
       const over = running.begin()
@@ -140,7 +145,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
         return errors
       })
     },
-    answer: (message, errors) => post({ t: 'visited', i: message.i, id: message.id, errors }),
+    answer,
     visiting: (is) => {
       if (!is) settling.start()
       set({ visiting: is })
@@ -151,37 +156,32 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   })
 
   const visit = (message: Visit) => {
-    if (isAway) return post({ t: 'visited', i: message.i, id: message.id, errors: { visit: 'away' } })
-    if (target(message.path) !== null) visits.add(message)
+    if (isAway) return answer(message, { visit: 'away' })
+    if (target(message.path) === null) return
+    departures.ask(message.asks, () => visits.add(message), (errors) => answer(message, errors))
   }
 
-  const call = (message: Extract<GuestMessage, { t: 'call' }>) => {
-    const url = target(message.path)
-    if (url === null) return
-    const recent = within(calls, CALLS_PER_WINDOW)
-    if (!recent) return fail('too many calls')
-    calls = recent
-    const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
-    const over = running.begin()
-    let value: Json | undefined
-    const ask = async (given: typeof message) => {
-      await editors.wordsFirst(plugin.id, given.method)
-      const answer = await callPlugin({ method: given.method, url, data: given.data, headers: { ...headers(given.files), ...only } })
-      value = answer.value
-      return answer.errors
-    }
-    void begun.sending(message, state.tree, ask).then((errors) => {
-      post({ t: 'visited', i: message.i, id: message.id, errors, value })
+  const call = createRequests({
+    plugin: plugin.id,
+    target,
+    begin: running.begin,
+    wordsFirst: editors.wordsFirst,
+    fail,
+    sending: (given, send) => begun.sending(given, state.tree, send),
+    answer: ({ i, id }, over, { value, errors }) => {
+      post({ t: 'visited', i, id, errors, value })
       answeredBy(over, errors)
-    })
-  }
+    },
+  })
 
-  const remembered = createRemembered(plugin.id, fail)
+  const remember = (key: string, value: Json) => {
+    if (!memory.keep(shown?.view ?? '', key, withoutSecrets(value, secretsIn(state.tree)))) fail('too much remembered state')
+  }
 
   const mountRealm = () => {
     if (!shown || begun.isComing()) return
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered: remembered.of(view), kit: UI_LEVEL, narrow, ...begun.once() })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered: memory.open(view), kit: UI_LEVEL, narrow, ...begun.once() })
   }
 
   const speaks = ({ i, node }: { i: number; node: number }) => i === instance || keptTree(state.tree).nodes.has(node)
@@ -201,11 +201,13 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     } else if (message.t === 'call' && (message.i === instance || message.kept)) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
-      remembered.keep(shown?.view ?? '', message.key, message.value)
+      remember(message.key, message.value)
     } else if (message.t === 'surface' && speaks(message)) {
       surfaces.send(message.node, message.type, message.data, presses.passedOn(state.ack))
     } else if (message.t === 'surfaceFocus' && speaks(message)) {
       surfaces.focus(message.node)
+    } else if (message.t === 'show' && speaks(message)) {
+      bringIntoSight(placeOf(plugin.id, message.node))
     } else if (message.t === 'flush' && speaks(message)) {
       void editors.flush(message.node).then((answer) => post({ t: 'visited', i: message.i, id: message.id, ...answer }))
     }
@@ -238,6 +240,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     surface: surfaces.attach,
     byFrame: presses.byFrame,
     editor: editors.attach,
+    departures,
     focusSurface: () => {
       for (const [id, node] of state.tree.nodes) if (node.type === 'Surface') return surfaces.focus(id)
     },

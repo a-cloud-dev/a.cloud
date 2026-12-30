@@ -16,13 +16,13 @@ export function SignalIcon({ signal, label, children }: { signal: Signal; label?
   )
 }
 
-export function Tag({ children, signal, icon, strong, filled }: { children: ReactNode; signal?: Signal; icon?: ReactNode; strong?: boolean; filled?: boolean }) {
+export function Tag({ children, signal, icon, strong, filled, cut }: { children: ReactNode; signal?: Signal; icon?: ReactNode; strong?: boolean; filled?: boolean; cut?: string }) {
   const plain = strong ? 'bg-accent text-foreground' : 'bg-muted text-muted-foreground'
   return (
-    <span data-slot="tag" className={cn(CHIP, 'gap-1 px-1.5 whitespace-nowrap', filled ? AVATAR_BG[signal ?? 'gray'] : plain, '[&_svg]:size-3')}>
+    <span data-slot="tag" className={cn(CHIP, 'gap-1 px-1.5 whitespace-nowrap', filled ? AVATAR_BG[signal ?? 'gray'] : plain, cut && 'max-w-full shrink', '[&_svg]:size-3')}>
       {signal && !filled ? <Dot signal={signal} small /> : null}
       {icon}
-      {children}
+      {cut ? <span title={cut} className="truncate">{children}</span> : children}
     </span>
   )
 }

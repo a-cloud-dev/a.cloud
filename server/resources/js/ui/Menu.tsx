@@ -32,7 +32,7 @@ type Parts = typeof DropdownPrimitive | typeof ContextPrimitive
 const contentClass = cn(surfaceClass, 'max-h-(--radix-popper-available-height) max-w-(--radix-popper-available-width) min-w-44 overflow-y-auto p-1')
 
 const itemClass =
-  'relative flex min-h-control cursor-default items-center gap-2 rounded-sm px-2 text-sm text-popover-foreground outline-none select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[state=open]:bg-accent data-[danger]:text-destructive'
+  'relative flex min-h-control pointer-coarse:min-h-11 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-popover-foreground outline-none select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[state=open]:bg-accent data-[danger]:text-destructive'
 
 function hasLeading(entries: readonly MenuEntry[]): boolean {
   return entries.some((entry) => (entry.kind === undefined || entry.kind === 'item') && (entry.icon !== undefined || entry.checked !== undefined))

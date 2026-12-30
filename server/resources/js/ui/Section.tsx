@@ -6,15 +6,15 @@ import { cn } from './shadcn/utils'
 
 const FOLDED = 'folded'
 
-type Props = { title: string; hint?: string; facts?: ReactNode; actions?: ReactNode; children: ReactNode; framed?: boolean; collapsible?: boolean; divided?: boolean; className?: string; remember?: string; fold?: { open: boolean; short?: string; onFold: (open: boolean) => void } }
+type Props = { place?: string; title: string; hint?: string; facts?: ReactNode; actions?: ReactNode; children: ReactNode; framed?: boolean; collapsible?: boolean; divided?: boolean; className?: string; remember?: string; fold?: { open: boolean; short?: string; onFold: (open: boolean) => void } }
 
-export function Section({ title, hint, facts, actions, children, framed = false, collapsible = false, divided = false, className, remember, fold }: Props) {
+export function Section({ title, hint, facts, actions, children, framed = false, collapsible = false, divided = false, className, remember, fold, place }: Props) {
   const [unfolded, setUnfolded] = useState(true)
   const kept = useStoredValue(remember ?? '', '')
   const open = fold ? fold.open : remember ? kept !== FOLDED : unfolded
   const toggle = () => (remember ? writeStored(remember, open ? FOLDED : '') : setUnfolded(!open))
   return (
-    <section data-slot="section" aria-label={title} className={cn('grid min-w-0 content-start gap-2', fold && 'grid-cols-1', framed && 'gap-3 rounded-md border border-border bg-card p-4', divided && 'gap-1 not-last:mb-6', className)}>
+    <section data-slot="section" data-place={place} aria-label={title} className={cn('grid min-w-0 content-start gap-2', fold && 'grid-cols-1', framed && 'gap-3 rounded-md border border-border bg-card p-4', divided && 'gap-1 not-last:mb-6', className)}>
       <header className={cn('flex min-h-control flex-wrap items-center gap-2', divided && 'border-b border-border')}>
         {fold ? (
           <FoldTitle title={title} {...fold} />
