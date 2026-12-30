@@ -195,6 +195,32 @@ test('an app cannot store by itself, not from another page of its own and not be
   await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
 })
 
+test('a link in a file, with the whole address of this cloud, is held like one of an app', async ({ page, baseURL }) => {
+  const name = 'links.md'
+  await putFile(page, await rootFolderId(page), name, `[Plan it](${baseURL}/apps/planner/hasty?day=1)`)
+  await page.goto('/files')
+  await row(page, new RegExp(name)).dblclick()
+  const sent = sentBy(page)
+  await page.getByRole('link', { name: 'Plan it' }).click()
+  await expect(page.getByText('Nothing was stored')).toBeVisible()
+  await expect(page.getByText('Planner · From Files')).toBeVisible()
+  expect(sent).toEqual([])
+})
+
+test('a value of an untouched form does not get into the address, not on its own path either', async ({ page }) => {
+  await writeLetter(page, 'Told to nobody')
+  const sent = sentBy(page)
+  await page.getByRole('button', { name: 'Create event' }).first().click()
+  await expect(page.getByLabel('Title')).toHaveValue('Told to nobody')
+  await lookAt(page)
+  const staying = page.waitForRequest((request) => new URL(request.url()).pathname === '/apps/planner/new')
+  await page.getByRole('link', { name: 'Look for this title' }).click()
+  expect((await staying).url()).toMatch(/\/apps\/planner\/new$/)
+  await expect(page).toHaveURL(/\/apps\/planner\/new$/)
+  await expect(page.getByText('Planner · From Letters')).toBeVisible()
+  expect(sent).toEqual([])
+})
+
 test('an untouched form ends when the person goes to another page of the app, and Back does not bring it back', async ({ page }) => {
   await writeLetter(page, 'Leaving at once')
   const sent = sentBy(page)

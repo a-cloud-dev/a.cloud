@@ -32,6 +32,7 @@ function New() {
         <BegunFiles files={files} onRemove={remove} />
         <Button type="submit" variant="filled" disabled={form.processing}>Save</Button>
       </Form>
+      <Button to={`/new?q=${encodeURIComponent(form.data.title)}`} variant="text">Look for this title</Button>
       <Button to={`/?q=${encodeURIComponent(form.data.title)}`} variant="text">Leave for the list</Button>
     </Page>
   )
