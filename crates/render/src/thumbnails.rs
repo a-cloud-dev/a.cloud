@@ -13,6 +13,7 @@ const MAX_PIXELS: u64 = 50_000_000;
 const MAX_DECODE_ALLOCATION: u64 = 1024 * 1024 * 1024;
 const MAX_SIDE: u32 = 20_000;
 const PER_VISITOR: usize = 2;
+const MEGAPIXELS_AT_ONCE: u32 = 100;
 const PICTURES: [&str; 6] = [
     "image/jpeg",
     "image/png",
@@ -66,6 +67,7 @@ type Turns<K> = Mutex<HashMap<K, Weak<Semaphore>>>;
 pub struct Thumbnails {
     root: PathBuf,
     permits: Arc<Semaphore>,
+    memory: Arc<Semaphore>,
     renders: Turns<String>,
     visitors: Turns<Visitor>,
 }
@@ -79,6 +81,7 @@ impl Thumbnails {
         Self {
             root,
             permits: Arc::new(Semaphore::new(workers)),
+            memory: Arc::new(Semaphore::new(MEGAPIXELS_AT_ONCE as usize)),
             renders: Mutex::default(),
             visitors: Mutex::default(),
         }
@@ -132,16 +135,34 @@ impl Thumbnails {
             .map_err(|_| ThumbnailError::WorkerStopped)?;
         let bytes = match kind {
             Some(kind) => render_in_child(kind, source.as_ref(), size).await?,
-            None => holding(permit, move || render(source.as_ref(), size)).await??,
+            None => self.picture(permit, source, size).await?,
         };
         store(cached, &bytes).await?;
 
         Ok(bytes)
     }
+
+    async fn picture(
+        &self,
+        permit: OwnedSemaphorePermit,
+        source: impl AsRef<Path> + Send + Sync + 'static,
+        size: u32,
+    ) -> Result<Vec<u8>, ThumbnailError> {
+        let source = Arc::new(source);
+        let measured = Arc::clone(&source);
+        let megapixels = tokio::task::spawn_blocking(move || measure((*measured).as_ref()))
+            .await
+            .map_err(|_| ThumbnailError::WorkerStopped)??;
+        let memory = Arc::clone(&self.memory)
+            .acquire_many_owned(megapixels)
+            .await
+            .map_err(|_| ThumbnailError::WorkerStopped)?;
+        holding((permit, memory), move || render((*source).as_ref(), size)).await?
+    }
 }
 
-async fn holding<T: Send + 'static>(
-    permit: OwnedSemaphorePermit,
+async fn holding<T: Send + 'static, P: Send + 'static>(
+    permit: P,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, ThumbnailError> {
     let worker = tokio::task::spawn_blocking(move || {
@@ -187,7 +208,7 @@ async fn store(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     tokio::fs::rename(&staging, path).await
 }
 
-fn render(source: &Path, size: u32) -> Result<Vec<u8>, ThumbnailError> {
+fn measure(source: &Path) -> Result<u32, ThumbnailError> {
     let length = std::fs::metadata(source)?.len();
     if length > MAX_SOURCE_BYTES {
         return Err(ThumbnailError::Unsupported);
@@ -195,9 +216,15 @@ fn render(source: &Path, size: u32) -> Result<Vec<u8>, ThumbnailError> {
     let (width, height) = open(source)?
         .into_dimensions()
         .map_err(|_| ThumbnailError::Unsupported)?;
-    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_PIXELS {
         return Err(ThumbnailError::Unsupported);
     }
+    let megapixels = pixels.div_ceil(1_000_000).max(1);
+    u32::try_from(megapixels).map_err(|_| ThumbnailError::Unsupported)
+}
+
+fn render(source: &Path, size: u32) -> Result<Vec<u8>, ThumbnailError> {
     let mut reader = open(source)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
@@ -217,6 +244,23 @@ fn open(source: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::File>>,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn pictures_wait_until_there_is_memory_for_them() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let source = folder.path().join("small.png");
+        image::RgbImage::new(4, 4).save(&source).expect("a picture");
+        let thumbnails = Thumbnails::new(folder.path().join("made"));
+        let all = thumbnails.memory.acquire_many(MEGAPIXELS_AT_ONCE).await;
+        let cached = folder.path().join("made.webp");
+        let short = std::time::Duration::from_millis(300);
+
+        let early = tokio::time::timeout(short, thumbnails.draw(source.clone(), &cached, 2, None));
+        assert!(early.await.is_err(), "drawn without any memory left");
+        drop(all);
+
+        assert!(thumbnails.draw(source, &cached, 2, None).await.is_ok());
+    }
 
     #[test]
     fn documents_are_only_offered_a_thumbnail_when_a_renderer_exists() {
