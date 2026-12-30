@@ -102,7 +102,7 @@ export default function ShareDialog({ entry, onClose }: Props) {
         if (share) remove(share)
       }}
       onLink={changeLink}
-      onCopyLink={() => void copyLink(address).then((ok) => (ok ? notify(t('share.linkCopied')) : notifyError(t('error.generic'))))}
+      onCopyLink={() => void copyLink(address).then((ok) => (ok ? notify(t(link ? 'share.linkCopied' : 'share.linkCopiedRestricted')) : notifyError(t('error.generic'))))}
       onClose={onClose}
     />
   )

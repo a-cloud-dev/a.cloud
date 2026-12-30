@@ -68,7 +68,7 @@ describe('link access', () => {
     const html = show({ isOpen: true, expires: null, hasPassword: false, rules: { passwordRequired: true, expiryDays: 1 } })
 
     expect(html).toContain('Links on this server need a password.')
-    expect(html).toContain('Without a date of your own they end after 1 day.')
+    expect(html).toContain('Links end after 1 day unless you choose another date.')
     expect(html).toMatch(/type="password"/)
   })
 })

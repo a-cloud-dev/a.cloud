@@ -76,8 +76,10 @@ export const deApps: Record<keyof typeof enApps, string> = {
   'share.role.editorHint': 'Kann ändern',
   'share.passwordProtect': 'Mit Passwort schützen',
   'share.linkNeedsPassword': 'Links auf diesem Server brauchen ein Passwort.',
-  'share.linkExpiry.one': 'Ohne eigenes Datum enden sie nach 1 Tag.',
-  'share.linkExpiry.other': 'Ohne eigenes Datum enden sie nach {n} Tagen.',
+  'share.linkExpiry.one': 'Links enden nach 1 Tag, wenn du kein anderes Datum wählst.',
+  'share.linkExpiry.other': 'Links enden nach {n} Tagen, wenn du kein anderes Datum wählst.',
   'share.createLink': 'Link erstellen',
+  'share.linkPending': 'Der Link entsteht, sobald du ein Passwort festlegst.',
+  'share.linkCopiedRestricted': 'Link für Personen mit Zugriff kopiert',
   'share.pickDate': 'Datum wählen',
 }

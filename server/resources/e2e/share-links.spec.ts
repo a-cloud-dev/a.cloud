@@ -27,7 +27,7 @@ test('a link is made where the server demands a password and an end', async ({ p
   await anyoneWithTheLink(page)
 
   await expect(dialog.getByText('Links on this server need a password.')).toBeVisible()
-  await expect(dialog.getByText('Without a date of your own they end after 7 days.')).toBeVisible()
+  await expect(dialog.getByText('Links end after 7 days unless you choose another date.')).toBeVisible()
   await dialog.getByLabel('New password').fill('open sesame')
   await dialog.getByRole('button', { name: 'Create link' }).click()
   await expect(dialog.getByRole('switch', { name: 'Protect with a password' })).toBeChecked()
@@ -46,3 +46,25 @@ test('a link offers no role that visitors do not get', async ({ page }) => {
   await expect(dialog.getByRole('switch', { name: 'Protect with a password' })).toBeVisible()
   await expect(dialog.getByRole('region', { name: 'General access' }).getByText('Viewer', { exact: true })).toHaveCount(0)
 })
+
+for (const width of [320, 375]) {
+  test(`a link that waits for its password fits ${width} px and says it is not made yet`, async ({ page, context, cloud }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await signIn(page)
+    rule(cloud.databaseUrl, 'links.password_required', 'true')
+    const dialog = await shareDialog(page)
+    await page.setViewportSize({ width, height: 800 })
+
+    await anyoneWithTheLink(page)
+
+    const make = await dialog.getByRole('button', { name: 'Create link' }).boundingBox()
+    const done = await dialog.getByRole('button', { name: 'Done' }).boundingBox()
+    if (!make || !done) throw new Error('the buttons are not shown')
+    expect(Math.round(make.x + make.width)).toBeLessThanOrEqual(Math.round(done.x + done.width))
+    await expect(dialog.getByText('The link is made when you set a password.')).toBeVisible()
+    await expect(dialog.getByText('Only people with access can open with this link.')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Copy link' }).click()
+    await expect(page.getByText('Link for people with access copied')).toBeVisible()
+    rule(cloud.databaseUrl, 'links.password_required', 'false')
+  })
+}

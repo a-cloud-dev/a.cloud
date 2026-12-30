@@ -17,7 +17,7 @@ const CLOSED = 'closed'
 function PasswordForm({ label, action, autoFocus, onPassword }: { label: string; action: string; autoFocus: boolean; onPassword: (password: string) => void }) {
   return (
     <form
-      className="flex items-end gap-2"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault()
         const value = new FormData(event.currentTarget).get('password')
@@ -118,7 +118,7 @@ export function LinkAccess(props: Props) {
               { value: OPEN, label: t('share.anyoneWithLink'), text: t('share.anyoneWithLink') },
             ]}
           />
-          <p className="text-xs text-muted-foreground">{link.isOpen ? t('share.anyoneHint') : t('share.restrictedHint')}</p>
+          <p className="text-xs text-muted-foreground">{t(link.isOpen ? 'share.anyoneHint' : asking ? 'share.linkPending' : 'share.restrictedHint')}</p>
         </div>
       </div>
       {link.isOpen ? <LinkSettings {...props} /> : asking ? <NewLink {...props} /> : null}
