@@ -1,6 +1,7 @@
 use acloud_people::gone::{self, Standing};
 use sqlx::PgConnection;
 
+use crate::resources::Grantee;
 use crate::{Call, Error, Principal, Result, Rights};
 
 macro_rules! known_to_the_app {
@@ -33,6 +34,8 @@ const MET: &str = "WITH met AS (
     SELECT username, display_name, time_zone, language FROM users
     WHERE id = $1 AND NOT is_disabled";
 const DIRECTORY: &str = "acloud:platform/directory";
+const GROUP_SHARED_WITH: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares
+    WHERE tenant = $1 AND plugin_id = $2 AND group_id = $3)";
 pub const MAX_LOOKUP: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +58,54 @@ pub struct Actor {
 pub struct Person {
     pub id: String,
     pub display_name: String,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Naming {
+    person: i64,
+    has_directory: bool,
+}
+
+impl Naming {
+    pub(crate) async fn of(rights: &Rights, by: &Call, person: i64) -> Result<Self> {
+        let has_directory = match rights.require(by, DIRECTORY).await {
+            Ok(()) => true,
+            Err(Error::Denied) => false,
+            Err(error) => return Err(error),
+        };
+        Ok(Self {
+            person,
+            has_directory,
+        })
+    }
+
+    pub(crate) async fn knows(
+        self,
+        c: &mut PgConnection,
+        by: &Call,
+        grantee: Grantee,
+    ) -> Result<bool> {
+        if self.has_directory {
+            return Ok(true);
+        }
+        match grantee {
+            Grantee::Everyone => Ok(true),
+            Grantee::User(id) if id == self.person => Ok(true),
+            Grantee::User(id) => Ok(sqlx::query_scalar::<_, i64>(KNOWN_TO_THE_APP)
+                .bind([id])
+                .bind(&by.tenant)
+                .bind(&by.plugin)
+                .fetch_optional(c)
+                .await?
+                .is_some()),
+            Grantee::Group(id) => Ok(sqlx::query_scalar(GROUP_SHARED_WITH)
+                .bind(&by.tenant)
+                .bind(&by.plugin)
+                .bind(id)
+                .fetch_one(c)
+                .await?),
+        }
+    }
 }
 
 pub async fn actor(rights: &Rights, by: &Call, named: &mut Option<Actor>) -> Result<Actor> {
@@ -137,12 +188,12 @@ pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Pe
         )));
     }
     let wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
-    let has_directory = rights.require(by, DIRECTORY).await.is_ok();
+    let naming = Naming::of(rights, by, person).await?;
     let found: Vec<(i64, String)> = sqlx::query_as(NAMED)
         .bind(wanted)
         .bind(&by.tenant)
         .bind(&by.plugin)
-        .bind(has_directory)
+        .bind(naming.has_directory)
         .bind(person)
         .fetch_all(rights.db())
         .await?;

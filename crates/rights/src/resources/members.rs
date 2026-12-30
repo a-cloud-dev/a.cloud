@@ -5,6 +5,7 @@ use crate::{Error, Result};
 use acloud_base::secret::unix_now;
 
 pub const MAX_SHARES_PER_RESOURCE: i64 = 200;
+pub(super) const UNKNOWN_GRANTEE: &str = "unknown grantee";
 
 async fn require_room(
     connection: &mut PgConnection,
@@ -23,7 +24,7 @@ async fn require_room(
     .fetch_one(&mut *connection)
     .await?;
     if !exists {
-        return Err(Error::Invalid("unknown grantee".into()));
+        return Err(Error::Invalid(UNKNOWN_GRANTEE.into()));
     }
     let (count, is_change): (i64, bool) = sqlx::query_as(
         "SELECT count(*), coalesce(bool_or(user_id IS NOT DISTINCT FROM $5

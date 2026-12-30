@@ -4,9 +4,14 @@ use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
-use super::{Member, Resource, audited, check_reference, lock_resource, owned};
+use super::{
+    Grantee, Member, Resource, audited, check_reference, lock_resource, owned, require_named,
+};
+use crate::identity::Naming;
 use crate::{Call, Error, Result};
 use acloud_base::secret::unix_now;
+
+const UNKNOWN_OWNER: &str = "unknown new owner";
 
 async fn insert_resource(
     connection: &mut PgConnection,
@@ -64,7 +69,11 @@ impl Resources {
             declared.require(kind, &member.actions)?;
         }
         let resource = owned(invocation, kind, id);
+        let naming = Naming::of(&self.rights, invocation, user).await?;
         let mut tx = self.db.begin().await?;
+        for member in members {
+            require_named(&mut tx, (naming, invocation), member.grantee).await?;
+        }
         insert_resource(&mut tx, &invocation.tenant, &resource, None).await?;
         add_members(&mut tx, invocation, &resource, members, user).await?;
         require_manager_left(&mut tx, invocation, &resource).await?;
@@ -83,11 +92,16 @@ impl Resources {
         let user = self.rights.person(invocation).await?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
+        let naming = Naming::of(&self.rights, invocation, user).await?;
         let mut tx = self.db.begin().await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
         let held = standing.held(&mut tx, user).await?;
         if !(held.is_owner() && held.may_manage()) {
             return Err(Error::Denied);
+        }
+        let grantee = Grantee::User(new_owner);
+        if !naming.knows(&mut tx, invocation, grantee).await? {
+            return Err(Error::Invalid(UNKNOWN_OWNER.into()));
         }
         move_owner(&mut tx, &invocation.tenant, &resource, new_owner).await?;
         let details = json!({"kind": kind, "id": id, "owner": new_owner});
@@ -149,7 +163,7 @@ pub(super) async fn move_owner(
     .execute(connection)
     .await?;
     if moved.rows_affected() == 0 {
-        return Err(Error::Invalid("unknown new owner".into()));
+        return Err(Error::Invalid(UNKNOWN_OWNER.into()));
     }
     Ok(())
 }
