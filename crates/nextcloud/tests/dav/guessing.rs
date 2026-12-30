@@ -257,9 +257,8 @@ async fn codes_answered(harness: &Harness, pool: &PgPool, networks: &[String]) -
     let mut answered = 0;
     for number in 0..150 {
         if number % 25 == 0 {
-            age_attempts(pool, 900, &["2fa|%", "2fa-strangers|%"])
-                .await
-                .unwrap();
+            let aged = age_attempts(pool, 900, &["2fa|%", "2fa-strangers|%"]).await;
+            assert!(aged.is_ok(), "{aged:?}");
         }
         let factors = &harness.cloud.identity.factors;
         let network = &networks[number % networks.len()];
