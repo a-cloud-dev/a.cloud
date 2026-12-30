@@ -4,6 +4,7 @@ mod client_body;
 mod ctx;
 mod db;
 pub mod error;
+pub mod formulas;
 mod like;
 pub mod listener;
 pub mod net;
