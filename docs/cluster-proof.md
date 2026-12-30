@@ -20,6 +20,10 @@ cargo xtask cluster down
 | `dxflrs/garage:v2.6.0` | 27 MB | AGPL-3.0 |
 | `traefik:v3.6` | 50 MB | MIT |
 
+## State
+
+On 30 December 2026 this proof found ten things that break with several servers, among them an earlier server that could not start on a newer database, page files of the other version, a password rule that counted only after a restart, and requests lost while a server came or went. All ten are changed in the code, each with a test. The proof itself has not run since: it needs images of the version that holds the changes. Until it says yes, several servers stay a trial.
+
 ## Checks
 
 `cluster check <name>` runs one, `all` runs every one but `update`.
