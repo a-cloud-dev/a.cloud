@@ -48,7 +48,7 @@ use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
-pub use connection_room::most_connections;
+pub use connection_room::{most_connections, request_connections};
 pub use kept_encodings::KeptEncodings;
 pub use server_login::ServerLogin;
 

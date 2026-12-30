@@ -3,10 +3,10 @@ use std::sync::{Arc, OnceLock};
 
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::Result;
-use crate::connection_room::accepted;
+use crate::connection_room::{accepted, too_many};
 use crate::jobs::{Job, NAMESPACE};
 use crate::secret::random_token;
+use crate::{Error, Result};
 
 const JOINED: &str = "server-";
 const APART: &str = "worker-";
@@ -22,6 +22,7 @@ const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, conne
     ON CONFLICT (name) DO UPDATE SET seen_at = excluded.seen_at,
         steady_since = CASE WHEN cloud_servers.seen_at > excluded.seen_at - $6
             THEN cloud_servers.steady_since ELSE excluded.steady_since END";
+const HAS_TABLE: &str = "SELECT to_regclass('public.cloud_servers') IS NOT NULL";
 const GONE: &str = "SELECT name FROM cloud_servers
     WHERE seen_at < extract(epoch FROM now()) - $1 AND EXISTS (
         SELECT 1 FROM cloud_servers own
@@ -70,6 +71,14 @@ fn sum(lines: &[(String, i32)]) -> usize {
         .iter()
         .map(|(_, open)| usize::try_from(*open).unwrap_or(0));
     each.sum()
+}
+
+pub(crate) async fn connections_of_others(c: &mut PgConnection) -> Result<usize> {
+    let has_table: bool = sqlx::query_scalar(HAS_TABLE).fetch_one(&mut *c).await?;
+    if !has_table {
+        return Ok(0);
+    }
+    Ok(sum(&others(c, "").await?))
 }
 
 impl Servers {
@@ -130,6 +139,9 @@ impl Servers {
             connections: sum(&others) + line.connections,
             accepted: accepted(&mut tx).await?,
         };
+        if let Some(reason) = too_many(together) {
+            return Err(Error::invalid("DB_MAX_CONNECTIONS", reason));
+        }
         write(&mut tx, &name, &line).await?;
         tx.commit().await?;
         self.own.living.store(together.servers, Ordering::Relaxed);

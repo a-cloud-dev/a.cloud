@@ -11,7 +11,7 @@ use tokio::net::TcpListener;
 use super::running;
 use crate::config::set_runtime_override;
 use crate::http::server::{self, ServeOptions};
-use crate::services::{OWNER_CONNECTION, page_files};
+use crate::services::{OWNER_CONNECTION, page_files, wait_for_connections};
 
 const NOTICE: Duration = Duration::from_secs(5);
 
@@ -34,6 +34,7 @@ impl Serve {
         if let Some(lack) = Protection::of_this_kernel().lack() {
             tracing::warn!("{lack}");
         }
+        wait_for_connections();
         let cloud = laravel::resolve::<Cloud>().await?;
         if migrate(app, &cloud, console).await? != 0 {
             return Ok(1);

@@ -1,9 +1,10 @@
 use std::io::Write;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use acloud_core::transfers::Transfers;
-use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections};
+use acloud_core::{Cloud, CloudConfig as CoreConfig, most_connections, request_connections};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_files::blobs::Remote;
 use acloud_mail::Relay;
@@ -123,10 +124,24 @@ fn ready_apps(app: &laravel::container::Container) -> laravel::Result<ReadyApps>
 async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Cloud> {
     let config = app.config().section::<CloudConfig>();
     let cluster = app.config().section::<ClusterConfig>();
+    let patience = if IS_SERVING.load(Ordering::SeqCst) {
+        UNTIL_A_DEAD_SERVER_IS_KNOWN
+    } else {
+        Duration::ZERO
+    };
+    let wanted = (config.db_max_connections, SESSION_CONNECTIONS);
+    let requests = request_connections(&config.database_url, wanted, patience).await?;
+    if requests < config.db_max_connections {
+        tracing::warn!(
+            requests,
+            wanted = config.db_max_connections,
+            "the other servers leave fewer connections to PostgreSQL: raise PG_MAX_CONNECTIONS"
+        );
+    }
     let core = CoreConfig {
         database_url: config.database_url.clone(),
         data: config.data_dir.clone(),
-        max_connections: config.db_max_connections,
+        max_connections: requests,
         app_key: app
             .config()
             .app
@@ -144,7 +159,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
-    require_room(&cloud, config.db_max_connections).await?;
+    require_room(&cloud, requests).await?;
     use_server_login(app, &cloud).await?;
     super::seals::renew(&cloud, app.config()).await?;
     cloud.readers.use_reader(Arc::new(Documents));
@@ -164,9 +179,18 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
 const STORE_FILE: &str = "store.id";
 const STORE_ID_LENGTH: usize = 24;
 
-pub(crate) fn connections(config: &laravel::config::Config) -> usize {
-    let requests = config.section::<CloudConfig>().db_max_connections;
-    most_connections(requests, SESSION_CONNECTIONS)
+pub(crate) fn connections(cloud: &Cloud) -> usize {
+    most_connections(
+        cloud.db.options().get_max_connections(),
+        SESSION_CONNECTIONS,
+    )
+}
+
+static IS_SERVING: AtomicBool = AtomicBool::new(false);
+const UNTIL_A_DEAD_SERVER_IS_KNOWN: Duration = Duration::from_secs(17);
+
+pub(crate) fn wait_for_connections() {
+    IS_SERVING.store(true, Ordering::SeqCst);
 }
 
 pub(crate) fn store_of(config: &laravel::config::Config) -> laravel::Result<String> {

@@ -71,3 +71,20 @@ async fn exports_are_counted_over_all_servers(db: PgPool) {
 
     assert!(matches!(fourth, Err(Error::Throttled)));
 }
+
+#[sqlx::test]
+async fn a_server_that_no_longer_fits_into_the_database_is_refused(db: PgPool) {
+    let (one, two) = (world(db.clone()), world(db));
+    let accepted = one.cloud.accepted_connections().await.unwrap();
+    let most = Line {
+        connections: accepted - 10,
+        ..line("s3:all/")
+    };
+    one.cloud.servers.join(most).await.unwrap();
+
+    let refused = two.cloud.servers.join(line("s3:all/")).await;
+
+    let reason = refused.unwrap_err().to_string();
+    assert!(reason.contains("PG_MAX_CONNECTIONS"), "{reason}");
+    assert_eq!(one.cloud.servers.stay().await.unwrap(), 1);
+}

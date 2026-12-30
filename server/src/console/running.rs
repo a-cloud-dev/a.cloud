@@ -15,7 +15,7 @@ pub(super) async fn join(app: &Application, cloud: &Cloud) -> laravel::Result<()
             version: env!("CARGO_PKG_VERSION").to_owned(),
             zone: config.section::<ClusterConfig>().effective_zone(),
             store: store_of(config)?,
-            connections: connections(config),
+            connections: connections(cloud),
         })
         .await?;
     tracing::info!(
