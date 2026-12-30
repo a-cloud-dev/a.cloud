@@ -20,6 +20,7 @@ pub use acloud_people::profile;
 pub mod seals;
 pub mod security_overview;
 mod server_login;
+pub mod servers;
 pub mod sources;
 pub mod storage_summary;
 pub mod teams;
@@ -93,6 +94,7 @@ pub struct Cloud {
     pub proof: Proof,
     pub readers: sources::Readers,
     pub search: Search,
+    pub servers: servers::Servers,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
@@ -311,6 +313,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
+        servers: servers::Servers::new(db.clone()),
         teams: Teams::new(base.clone()),
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),

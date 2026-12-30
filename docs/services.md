@@ -77,6 +77,12 @@ Everything but the listeners is closed after 30 to 60 seconds without use. A nin
 
 A listener that loses its connection assumes that it missed something: it drops what it kept and reads again. Nothing depends on a notice for security: a right that was taken away is gone on every server after 4 seconds at most (`platform-2/fast-calls.md`).
 
+## Servers that run
+
+Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted.
+
+A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. Whatever stands in front of the servers has to ask `/up` at least every 2 seconds. A server alone stops at once.
+
 ## Two versions side by side
 
 A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1520_servers_bears_0_8_4.sql` leaves everything that 0.8.4 reads and writes as it is, `1530_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.

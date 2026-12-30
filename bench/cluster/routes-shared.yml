@@ -17,8 +17,8 @@ http:
         healthCheck:
           path: /up
           hostname: localhost
-          interval: 10s
-          timeout: 3s
+          interval: 2s
+          timeout: 2s
         servers:
           - url: http://server-1:8080
           - url: http://server-2:8080

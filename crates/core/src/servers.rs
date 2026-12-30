@@ -1,0 +1,180 @@
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+
+use sqlx::{Connection, PgConnection, PgPool};
+
+use crate::Result;
+use crate::connection_room::accepted;
+use crate::jobs::{Job, NAMESPACE};
+use crate::secret::random_token;
+
+const JOINED: &str = "server-";
+const APART: &str = "worker-";
+const NAME_LENGTH: usize = 16;
+const COUNTED_SECONDS: i64 = 15;
+const GONE_SECONDS: i64 = 40;
+
+const LOCK: &str = "SELECT pg_advisory_xact_lock($1, $2)";
+const OTHERS: &str = "SELECT store, connections FROM cloud_servers
+    WHERE name <> $1 AND seen_at > extract(epoch FROM now()) - $2";
+const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, connections, steady_since, seen_at)
+    VALUES ($1, $2, $3, $4, $5, extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint)
+    ON CONFLICT (name) DO UPDATE SET seen_at = excluded.seen_at,
+        steady_since = CASE WHEN cloud_servers.seen_at > excluded.seen_at - $6
+            THEN cloud_servers.steady_since ELSE excluded.steady_since END";
+const FORGET_GONE: &str = "DELETE FROM cloud_servers
+    WHERE seen_at < extract(epoch FROM now()) - $1";
+const WORK_IS_FREE: &str = "SELECT pg_notify('acloud_plugin_work', '')";
+const LEAVE: &str = "DELETE FROM cloud_servers WHERE name = $1";
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub version: String,
+    pub zone: Option<String>,
+    pub store: String,
+    pub connections: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Together {
+    pub servers: usize,
+    pub connections: usize,
+    pub accepted: usize,
+}
+
+#[derive(Clone)]
+pub struct Servers {
+    db: PgPool,
+    own: Arc<Own>,
+}
+
+struct Own {
+    token: String,
+    line: OnceLock<Line>,
+    is_joined: AtomicBool,
+    is_leaving: AtomicBool,
+    living: AtomicUsize,
+}
+
+async fn others(c: &mut PgConnection, own: &str) -> Result<Vec<(String, i32)>> {
+    Ok(sqlx::query_as(OTHERS)
+        .bind(own)
+        .bind(COUNTED_SECONDS)
+        .fetch_all(c)
+        .await?)
+}
+
+fn sum(lines: &[(String, i32)]) -> usize {
+    let each = lines
+        .iter()
+        .map(|(_, open)| usize::try_from(*open).unwrap_or(0));
+    each.sum()
+}
+
+impl Servers {
+    pub(crate) fn new(db: PgPool) -> Self {
+        Self {
+            db,
+            own: Arc::new(Own {
+                token: random_token(NAME_LENGTH),
+                line: OnceLock::new(),
+                is_joined: AtomicBool::new(false),
+                is_leaving: AtomicBool::new(false),
+                living: AtomicUsize::new(1),
+            }),
+        }
+    }
+
+    pub fn name(&self) -> String {
+        let kind = if self.is_joined() { JOINED } else { APART };
+        format!("{kind}{}", self.own.token)
+    }
+
+    fn is_joined(&self) -> bool {
+        self.own.is_joined.load(Ordering::SeqCst)
+    }
+
+    pub fn is_leaving(&self) -> bool {
+        self.own.is_leaving.load(Ordering::SeqCst)
+    }
+
+    pub fn begin_to_leave(&self) {
+        self.own.is_leaving.store(true, Ordering::SeqCst);
+    }
+
+    pub fn living(&self) -> usize {
+        self.own.living.load(Ordering::Relaxed).max(1)
+    }
+
+    pub async fn join(&self, line: Line) -> Result<Together> {
+        let name = format!("{JOINED}{}", self.own.token);
+        let mut own = self.db.acquire().await?;
+        let mut tx = own.begin().await?;
+        sqlx::query(LOCK)
+            .bind(NAMESPACE)
+            .bind(Job::JoiningServers.key())
+            .execute(&mut *tx)
+            .await?;
+        let others = others(&mut tx, &name).await?;
+        let together = Together {
+            servers: others.len() + 1,
+            connections: sum(&others) + line.connections,
+            accepted: accepted(&mut tx).await?,
+        };
+        write(&mut tx, &name, &line).await?;
+        tx.commit().await?;
+        self.own.living.store(together.servers, Ordering::Relaxed);
+        let _ = self.own.line.set(line);
+        self.own.is_joined.store(true, Ordering::SeqCst);
+        Ok(together)
+    }
+
+    pub async fn stay(&self) -> Result<usize> {
+        let line = self.own.line.get().filter(|_| self.is_joined());
+        let Some(line) = line else {
+            return Ok(self.living());
+        };
+        let name = self.name();
+        let mut c = self.db.acquire().await?;
+        write(&mut c, &name, line).await?;
+        let gone = sqlx::query(FORGET_GONE)
+            .bind(GONE_SECONDS)
+            .execute(&mut *c)
+            .await?;
+        if gone.rows_affected() > 0 {
+            sqlx::query(WORK_IS_FREE).execute(&mut *c).await?;
+        }
+        let living = others(&mut c, &name).await?.len() + 1;
+        self.own.living.store(living, Ordering::Relaxed);
+        Ok(living)
+    }
+
+    pub async fn together(&self) -> Result<Together> {
+        let mut c = self.db.acquire().await?;
+        let all = others(&mut c, "").await?;
+        Ok(Together {
+            servers: all.len(),
+            connections: sum(&all),
+            accepted: accepted(&mut c).await?,
+        })
+    }
+
+    pub async fn leave(&self) -> Result<()> {
+        let name = self.name();
+        self.own.is_joined.store(false, Ordering::SeqCst);
+        sqlx::query(LEAVE).bind(name).execute(&self.db).await?;
+        Ok(())
+    }
+}
+
+async fn write(c: &mut PgConnection, name: &str, line: &Line) -> Result<()> {
+    sqlx::query(SEEN)
+        .bind(name)
+        .bind(&line.version)
+        .bind(&line.zone)
+        .bind(&line.store)
+        .bind(i32::try_from(line.connections).unwrap_or(i32::MAX))
+        .bind(COUNTED_SECONDS)
+        .execute(c)
+        .await?;
+    Ok(())
+}

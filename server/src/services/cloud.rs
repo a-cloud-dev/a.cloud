@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -157,6 +158,33 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     cloud.transfers =
         Transfers::limited(config.transfers_per_account, config.transfers_per_address);
     Ok(cloud)
+}
+
+const STORE_FILE: &str = "store.id";
+const STORE_ID_LENGTH: usize = 24;
+
+pub(crate) fn connections(config: &laravel::config::Config) -> usize {
+    let requests = config.section::<CloudConfig>().db_max_connections;
+    most_connections(requests, SESSION_CONNECTIONS)
+}
+
+pub(crate) fn store_of(config: &laravel::config::Config) -> laravel::Result<String> {
+    if let Some(s3) = config.section::<ClusterConfig>().s3_config() {
+        return Ok(format!("s3:{}/{}", s3.bucket, s3.prefix));
+    }
+    let file = config.section::<CloudConfig>().data_dir.join(STORE_FILE);
+    let fresh = laravel::str::random(STORE_ID_LENGTH);
+    let made = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&file)
+        .and_then(|mut new| new.write_all(fresh.as_bytes()));
+    if let Err(error) = made
+        && error.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(error.into());
+    }
+    Ok(format!("local:{}", std::fs::read_to_string(&file)?.trim()))
 }
 
 async fn require_room(cloud: &Cloud, requests: u32) -> laravel::Result<()> {

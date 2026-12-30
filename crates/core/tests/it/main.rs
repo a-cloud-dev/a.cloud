@@ -62,6 +62,7 @@ mod rights;
 mod seals;
 mod second_factor;
 mod second_factor_cache;
+mod servers;
 mod sharing;
 mod sharing_2;
 mod sign_in_steps;

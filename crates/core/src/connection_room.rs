@@ -1,6 +1,7 @@
 use crate::error::Result;
 use crate::{Cloud, OWNER_CONNECTIONS};
 use acloud_store::Limits;
+use sqlx::PgConnection;
 
 const LISTENERS: u32 = 2;
 const MIGRATOR: u32 = 1;
@@ -16,9 +17,13 @@ pub fn most_connections(requests: u32, sessions: u32) -> usize {
     (pools + single) as usize + Limits::default().max_open
 }
 
+pub(crate) async fn accepted(c: &mut PgConnection) -> Result<usize> {
+    let accepted: i32 = sqlx::query_scalar(ACCEPTED).fetch_one(c).await?;
+    Ok(usize::try_from(accepted).unwrap_or(0))
+}
+
 impl Cloud {
     pub async fn accepted_connections(&self) -> Result<usize> {
-        let accepted: i32 = sqlx::query_scalar(ACCEPTED).fetch_one(&self.db).await?;
-        Ok(usize::try_from(accepted).unwrap_or(0))
+        accepted(&mut *self.db.acquire().await?).await
     }
 }

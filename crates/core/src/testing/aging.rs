@@ -10,6 +10,16 @@ pub async fn expire_share(db: &PgPool, share_id: i64) -> Result<()> {
     Ok(())
 }
 
+pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query(
+        "UPDATE cloud_servers SET seen_at = seen_at - $1, steady_since = steady_since - $1",
+    )
+    .bind(seconds)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn age_page_files(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query("UPDATE page_files SET seen_at = seen_at - $1")
         .bind(seconds)
