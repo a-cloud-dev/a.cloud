@@ -12,17 +12,19 @@ import { SearchField } from '@/ui/kit'
 import { useDebouncedCallback } from '@/ui/hooks/debounce'
 import { useListKeys } from '@/ui/hooks/useListKeys'
 import { closes } from '@/ui/closes'
+import { lazyView } from '@/ui/lazyView'
 import { noUserDialog, reduceUserDialog } from './adminDialogState'
 import { DeletedAccounts } from './DeletedAccounts'
 import { UnmanagedThings } from './UnmanagedThings'
 import { UserDialogs } from './UserDialogs'
-import { ImportDialog } from './users/ImportDialog'
-import { InviteDialog } from './users/InviteDialog'
 import { Invitations } from './users/Invitations'
 import { UsersFilters } from './users/UsersFilters'
 import { UsersTable } from './users/UsersTable'
 import { isActive, NO_FILTERS, visitUsers } from './users/usersQuery'
 import { ChevronLeftIcon, ChevronRightIcon, FileUpIcon, MailPlusIcon, UserPlusIcon } from 'lucide-react'
+
+const ImportDialog = lazyView(() => import('./users/ImportDialog').then((module) => module.ImportDialog), null)
+const InviteDialog = lazyView(() => import('./users/InviteDialog').then((module) => module.InviteDialog), null)
 
 const PAGE_SIZE = 100
 
