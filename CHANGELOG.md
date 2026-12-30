@@ -2,142 +2,43 @@
 
 ## [0.8.4](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.3...v0.8.4) (2026-12-30)
 
+### Security
+
+Please update. 0.8.4 comes out of an audit of sign-in, rights, files, apps and deployment.
+
+* Wrong passwords have one limit per account across the web, WebDAV and the Nextcloud interface. A stranger cannot lock you out of places and browsers you already use.
+* Wrong second-factor codes have a limit per day, and you are told about them.
+* Whatever opens a way in, and whatever cannot be taken back, asks for the password again.
+* A public link asks again after its password changed, and wrong guesses are counted.
+* Another website cannot write through the Nextcloud interface.
+* An app without the right to the directory names only people it already met, and gives things only to them.
+* A removed app loses the files it was given.
+* An agent sees only names it was granted.
+* Pictures of files are drawn in a separate, confined process.
+* No export contains a cell that a spreadsheet runs as a formula.
 
 ### Features
 
-* a person puts a file an app shows into their trash, asked by its name ([08348c4](https://github.com/a-cloud-dev/a.cloud/commit/08348c4a33166b52603054cf1f380f59ba3e5595))
-* a press in one app opens a filled form in another ([029e9ad](https://github.com/a-cloud-dev/a.cloud/commit/029e9ad1ccc182e333edb26f7e6fcab7920a40ec))
-* administrators give people a title and a department ([75f181d](https://github.com/a-cloud-dev/a.cloud/commit/75f181d67333868c899bcfb26d2bd1311eec29f7))
-* administrators hand over or delete what apps leave of a person who is gone ([d33dc6c](https://github.com/a-cloud-dev/a.cloud/commit/d33dc6c75e6ba49fd3f1f286eae5a00ba2fa7f1c))
-* an app asks which of the files it kept it may still read ([b0ae286](https://github.com/a-cloud-dev/a.cloud/commit/b0ae28630e2443a9ffd43d4ecb19385313904412))
-* an app gets the small picture of a picture it may read ([0d1b499](https://github.com/a-cloud-dev/a.cloud/commit/0d1b49995a7248e21cd77d9b7e09f30df710e271))
-* an app learns which of the files it may read are new, changed or gone ([85b13c6](https://github.com/a-cloud-dev/a.cloud/commit/85b13c676cc4895270ed9a2ab41ed4811ca92049))
-* an app may read all of a person's files of a kind once they agree ([a405c7e](https://github.com/a-cloud-dev/a.cloud/commit/a405c7e5f24756bf053fc3d9cb1bcc0b179ef91f))
-* an app reads files that its own package brings ([e84c81c](https://github.com/a-cloud-dev/a.cloud/commit/e84c81c413a7ab6c1e153221563404c29b273d97))
-* apps declare what begins in them, and a file is handed over only by saving ([a499329](https://github.com/a-cloud-dev/a.cloud/commit/a4993293cda68da9ec6486894e841cb695f25657))
-* job titles and departments show only while an app needs them ([53ee826](https://github.com/a-cloud-dev/a.cloud/commit/53ee8264224e8b657a07a623bfa2695994481249))
-* old versions of apps go with the hourly clean-up ([daf97e9](https://github.com/a-cloud-dev/a.cloud/commit/daf97e9bd3c9ae3302e3fbf46c8a5cf664877510))
-* people have a job title and a department ([1649fcf](https://github.com/a-cloud-dev/a.cloud/commit/1649fcf7d9cd094dc86b15482ce293b99e658a5f))
-* **plugins:** a file made on demand has 30 seconds, and a surface gets small pictures ([4af9e50](https://github.com/a-cloud-dev/a.cloud/commit/4af9e504cf080eeac3b901338b5aa95ef2e7dce5))
-* **plugins:** a visit asks before something is lost, a page shows a place, a secret stays nowhere ([a58846e](https://github.com/a-cloud-dev/a.cloud/commit/a58846eeb05499ae524abe9c0f392d4ba6463a2a))
-* **plugins:** the host takes kit 0.142.0 ([337a81c](https://github.com/a-cloud-dev/a.cloud/commit/337a81c0347ee0914e4e4ad55d7b23bb18077808))
-* **plugins:** the host takes the second part of kit 0.142.0 ([4f31f83](https://github.com/a-cloud-dev/a.cloud/commit/4f31f83ec94602cf661cc71b9d91d60b43e863dc))
-* the permanent part can take a breath in long work ([ac00453](https://github.com/a-cloud-dev/a.cloud/commit/ac0045399600c314e4eccaf3f115c106eb28626f))
-* **ui:** a choice of several is compact, opens by itself and shows what only some have ([aeaf19a](https://github.com/a-cloud-dev/a.cloud/commit/aeaf19ad0a782d2fb518cb82ad46d1eb98a4ace2))
-* **ui:** a suggested person who cannot be chosen says why ([77ec815](https://github.com/a-cloud-dev/a.cloud/commit/77ec81579c7f791291ccb41d2882d58b969e6e6a))
-* **ui:** a tree of 5,000 pages draws the rows in sight ([281f576](https://github.com/a-cloud-dev/a.cloud/commit/281f57685bd10a7b75c07f67224c7e654d378755))
-* **ui:** an entry in the menu of a surface leads to an address ([9d6a531](https://github.com/a-cloud-dev/a.cloud/commit/9d6a531b5c15f97562149500a642c051c6c05a4b))
-* **ui:** calendar entries show an icon before the title, and the title keeps the room ([d9ef13d](https://github.com/a-cloud-dev/a.cloud/commit/d9ef13d1ccc93b36113600f51a5201641f3f86f4))
-* **ui:** dates and choices take the focus, and a date is never cut ([8b389c4](https://github.com/a-cloud-dev/a.cloud/commit/8b389c43f988fe7d0e6c6e14ced8835f77433e19))
-* **ui:** dialogs close in the words of the app, and a finger has 44 pixels ([6051d92](https://github.com/a-cloud-dev/a.cloud/commit/6051d922d5fa7ab7dbfa95d81ff7f21614e2d52a))
-* **ui:** entries of a menu lead to an address and open in a tab ([a359363](https://github.com/a-cloud-dev/a.cloud/commit/a3593634e1ff6de337f24bb686239e5ad77c3a40))
-* **ui:** long names and states are cut and told in full ([efda388](https://github.com/a-cloud-dev/a.cloud/commit/efda3887810f09a1037a2db8768fabf6dabb7835))
-* **ui:** sharing a file as a plain button ([6838596](https://github.com/a-cloud-dev/a.cloud/commit/6838596041eb5013c6d8eac551696fe59179b2d1))
-* **ui:** subtasks, titles typed in place, rows that are files and a star without a box ([23efb5e](https://github.com/a-cloud-dev/a.cloud/commit/23efb5eaeed95c00ad0d07a47abcfce463d0b427))
-
+* with an app that needs it, such as an org chart, people have a job title and a department, also from single sign-on and in the import of people; without one nothing of it is shown
+* a button in one app opens a filled form in another; nothing is sent before you save
+* an app may read all your files of a kind, such as PDFs, after you agree; you can take it back at any time under "Account → Files in apps"
+* administrators hand over or delete what apps keep of a person who is gone
+* apps bring files of their own in their package
 
 ### Bug Fixes
 
-* a busy feed leaves the turn to the next one ([08d4cb8](https://github.com/a-cloud-dev/a.cloud/commit/08d4cb8980c4668496ab0ab62f6bf5a0c678d5a2))
-* a full list holds everything of a person who is gone ([b7300ef](https://github.com/a-cloud-dev/a.cloud/commit/b7300efe8ac0df4ee4578f5e3a6ca2a5f46ba0fd))
-* a permanent part that only breathes is refused and holds nothing up ([392939b](https://github.com/a-cloud-dev/a.cloud/commit/392939b36d54b76a2ca25152f43fedcc35b10d7a))
-* a press that leads on frees nothing, files go with the first request, and every own address is held ([49301fb](https://github.com/a-cloud-dev/a.cloud/commit/49301fb93cdbbeff8d0a608d8e7f33419f9c8d29))
-* a rule change during a comparison is compared again ([7419ede](https://github.com/a-cloud-dev/a.cloud/commit/7419ede69280d86477d0d0e23261e0b2b61113ac))
-* a thing left behind is never lost and a removed app stops nobody's clean-up ([decaad6](https://github.com/a-cloud-dev/a.cloud/commit/decaad6bf69c007831f7f70ee0cfb2c12ea5bfb4))
-* a version needs three numbers, and one that has none can still be updated ([075830a](https://github.com/a-cloud-dev/a.cloud/commit/075830a2da7931af557aeea9e771636a88dcb640))
-* **admin:** long work of administrators ends with a true answer ([2a97ce0](https://github.com/a-cloud-dev/a.cloud/commit/2a97ce0b65ec018e2dd2f951b7f305b0d5d8dbb7))
-* an agent's job does not overwrite the person's job of the same key ([fc9e7a0](https://github.com/a-cloud-dev/a.cloud/commit/fc9e7a06ca1eb140e591f1b05eb89421467b0aa8))
-* an app changes a title only after a real press of the administrator ([5a25155](https://github.com/a-cloud-dev/a.cloud/commit/5a25155f9e3212c6cb60a09a561f991ce397f23a))
-* an app gets the picture of a photo, drawn as Files draws it, in the child and in turns ([13201f8](https://github.com/a-cloud-dev/a.cloud/commit/13201f82f63044e58ddc717ff09961d0b4adfe0f))
-* an update never guesses which old versions of an app may go ([44a09a5](https://github.com/a-cloud-dev/a.cloud/commit/44a09a5c2ba9b6120ab83d8a61a4534cfe592be4))
-* **apps:** a begun form in a tab of its own is filled in Safari as well ([e165520](https://github.com/a-cloud-dev/a.cloud/commit/e165520e57e6a3823429fd3fbd2916599ed3055a))
-* **apps:** a window says where it was begun from at every width, and files go when you send or save ([5e4d814](https://github.com/a-cloud-dev/a.cloud/commit/5e4d8145e0b6e7a4358dc9218894921f00bb0ead))
-* **apps:** another page of the app ends an untouched form, plain links read as always, and only sending hands files over ([e0cff1b](https://github.com/a-cloud-dev/a.cloud/commit/e0cff1be2caf8e94b35dfa9ff66c0297eabc8267))
-* **apps:** only a begun form reads strictly, and a refused read is an ordinary error the author can find ([db98719](https://github.com/a-cloud-dev/a.cloud/commit/db98719e667c5b43095a6de2e0254a4051674d53))
-* **apps:** the guard of a begun form belongs to its opening, and files go only with a real save ([b5aaf30](https://github.com/a-cloud-dev/a.cloud/commit/b5aaf30418e33d1448407d1e2798977a6305e428))
-* **apps:** values that arrived in a new tab are not replaced by its link ([1befaa4](https://github.com/a-cloud-dev/a.cloud/commit/1befaa40404cfe15caf5a66da24f9e85465230ab))
-* **begin:** a form is filled as long as its line stands, and only the person frees it ([dac1483](https://github.com/a-cloud-dev/a.cloud/commit/dac14834d42d2ce4dfb187c0759e482c0a37af77))
-* **begin:** this cloud's own links are held on every page and with either scheme ([c143fd0](https://github.com/a-cloud-dev/a.cloud/commit/c143fd00b7bf3f84181d3b475bd367357ca4c07d))
-* begun files go all or none, can be taken back and leave a line; held pages only read; an update that takes copies says so ([4817022](https://github.com/a-cloud-dev/a.cloud/commit/481702220878033296cab15e7aff968a708fc244))
-* each table is written by the crate that owns it, and the licence list is current ([8857b09](https://github.com/a-cloud-dev/a.cloud/commit/8857b09d704ea5ab08a85de8ac12a0f418a908b0))
-* jobs of agent and person are cancelled apart, comparisons come within a minute and lock in order ([138c152](https://github.com/a-cloud-dev/a.cloud/commit/138c15248994821a57df05474bda32a138fda661))
-* large deletions of team folders and app data may take ten minutes ([c8883cb](https://github.com/a-cloud-dev/a.cloud/commit/c8883cbb048a97913b917faf87a426f840710fe6))
-* one app cannot take every place for drawing pictures ([5b116e4](https://github.com/a-cloud-dev/a.cloud/commit/5b116e475fdc87d3954ba898709ada176a146083))
-* one statement for the names an app may read, and emptying the bin is recorded by the handler ([6fb5c0d](https://github.com/a-cloud-dev/a.cloud/commit/6fb5c0dc519ce99230046e1a2fc66ffc4c08878a))
-* remembering where someone signs in costs one statement and no layer ([d7c5be9](https://github.com/a-cloud-dev/a.cloud/commit/d7c5be991d679a5204eda49637fa9c8a75b3f8e7))
-* **search:** a hit of an app shows its title, app and icon, never an address, and one hit is one result ([c115a75](https://github.com/a-cloud-dev/a.cloud/commit/c115a75942d5e673d456a470a2efb75f4634bf09))
-* **security:** a foreign origin cannot write through the Nextcloud interface ([1060aac](https://github.com/a-cloud-dev/a.cloud/commit/1060aac92cdec2522fd3fb39fb22456f0bfadc38))
-* **security:** a forgotten browser is handed a new secret ([5f22c37](https://github.com/a-cloud-dev/a.cloud/commit/5f22c37e3549b593a7d45c8178622ec391809941))
-* **security:** a link asks again after its password changed, and counts wrong guesses ([a596d3b](https://github.com/a-cloud-dev/a.cloud/commit/a596d3b3152a7b874459432becaa9b0f27f6db38))
-* **security:** a lock needs the right to change the file ([18ec048](https://github.com/a-cloud-dev/a.cloud/commit/18ec0482a38874853737f6a99e261a3a8638d90b))
-* **security:** a network known from an app password counts for less ([87d9450](https://github.com/a-cloud-dev/a.cloud/commit/87d945074a3d92b93e6d22bd8ede9e99afeb65ef))
-* **security:** a new factor or password keeps the sign-in tied to its provider ([ba4cacc](https://github.com/a-cloud-dev/a.cloud/commit/ba4cacc55ebc68843d9172614062d610fb2db7d3))
-* **security:** a proxy nobody trusts is no known network ([9902077](https://github.com/a-cloud-dev/a.cloud/commit/990207721fa4679d567ba2062c10f33c05f3c7e4))
-* **security:** a removed app loses the files it was given ([77f7a3f](https://github.com/a-cloud-dev/a.cloud/commit/77f7a3f07f38a856b0306b79ea7f9cc125c79e52))
-* **security:** a saved AI key does not follow to another endpoint ([c49c0f6](https://github.com/a-cloud-dev/a.cloud/commit/c49c0f6dab4091515ed3117c66f4ed50b9ddee83))
-* **security:** a signed report is remembered for 90 days ([1142ffd](https://github.com/a-cloud-dev/a.cloud/commit/1142ffd6c4ed31996a5de07928057bfe02e3c7d5))
-* **security:** a store over http and an event bus without a password are no longer taken silently ([2d9f7ad](https://github.com/a-cloud-dev/a.cloud/commit/2d9f7adfc79e8ec16acfb33ef5772a8208e9ba10))
-* **security:** an agent sees only names it was granted, and its call limit holds in parallel ([5bb4c15](https://github.com/a-cloud-dev/a.cloud/commit/5bb4c1531760a3b474bbb692fd88c2ba03754636))
-* **security:** an endpoint stored without https gets no text, and the page says so ([d861b59](https://github.com/a-cloud-dev/a.cloud/commit/d861b59f4390d4d99725649c04d3c696a7e1b14e))
-* **security:** an upload that is not allowed stores nothing ([0e7fb48](https://github.com/a-cloud-dev/a.cloud/commit/0e7fb48880e7e13298711b4f5c4a704033bb997c))
-* **security:** another website cannot write through the Nextcloud interface ([45fb314](https://github.com/a-cloud-dev/a.cloud/commit/45fb31473507c6418480a37ab896df41a6913a17))
-* **security:** destroying files for good leaves a row in the trail ([96a3409](https://github.com/a-cloud-dev/a.cloud/commit/96a340932c09d2213dea14546253cf8d98746f68))
-* **security:** handing out access asks the administrator again ([666e143](https://github.com/a-cloud-dev/a.cloud/commit/666e143b9d22146060dbbe31ae61a3067e83562f))
-* **security:** key deletion asks too, and two loose ends of the sign-in work ([d1a3d5e](https://github.com/a-cloud-dev/a.cloud/commit/d1a3d5ef853b2b170611f25c99caf1119b010d32))
-* **security:** known networks share one limit of a day ([38c3dcd](https://github.com/a-cloud-dev/a.cloud/commit/38c3dcd111e5edaf8ca0d8764e3f7ed6f5d175d4))
-* **security:** loose ends of the audit: kept people, left grants, old reports, waiting pictures, lock refresh and one lock order ([499b3e0](https://github.com/a-cloud-dev/a.cloud/commit/499b3e01d241dbadbeea0ba6f73fb8d0f8f7ed03))
-* **security:** no export writes a cell that a spreadsheet runs as a formula ([bb4d5ad](https://github.com/a-cloud-dev/a.cloud/commit/bb4d5ade7ae1c71a4e009c5af580d0c00abf1bcb))
-* **security:** one network cannot use up the guesses at a link for everybody ([3f8e514](https://github.com/a-cloud-dev/a.cloud/commit/3f8e51465b69ca6f7708ff2e7116c71eb093152d))
-* **security:** only a higher version is offered as an update ([52b6034](https://github.com/a-cloud-dev/a.cloud/commit/52b60341d26b2e282a45a3c7a81e60b9d3793878))
-* **security:** pictures are decoded within one budget of memory ([c49e851](https://github.com/a-cloud-dev/a.cloud/commit/c49e8515281e3138a3d75aa94ad1fa6bf831f6f0))
-* **security:** pieces are not stored for a place that may not be written ([b1cdbcd](https://github.com/a-cloud-dev/a.cloud/commit/b1cdbcd7f866f961bf4301e154bface650052780))
-* **security:** recovery codes end with the last passkey ([35dd9e5](https://github.com/a-cloud-dev/a.cloud/commit/35dd9e56095bd91b2eca004de300995528ce875e))
-* **security:** retries of a removed app password count once ([8a35475](https://github.com/a-cloud-dev/a.cloud/commit/8a35475b9fd1e4476efc29de316132a9b16f5d7f))
-* **security:** strangers cannot lock a person out of the password sign-in ([60f3e5c](https://github.com/a-cloud-dev/a.cloud/commit/60f3e5c28f4aeb83e1490932011a97b139d19c17))
-* **security:** strangers cannot use up the codes of the owner ([412b530](https://github.com/a-cloud-dev/a.cloud/commit/412b530a315533a366bff3bd9972af2205c251ed))
-* **security:** the answer address of single sign-on is rate limited ([c1237bc](https://github.com/a-cloud-dev/a.cloud/commit/c1237bccea79f13922f7bf5ba0576be0e7718f4c))
-* **security:** the guarded routes read as routes to verify ([b8c1ed7](https://github.com/a-cloud-dev/a.cloud/commit/b8c1ed7c0a68c17e28bae2d5457502d35cf7ea68))
-* **security:** the key of the local embedder stays local, and texts leave only over https ([2147c70](https://github.com/a-cloud-dev/a.cloud/commit/2147c705adae9e1277505feda249bab5063037f8))
-* **security:** the password of a new user is not given on the command line ([01ea3f4](https://github.com/a-cloud-dev/a.cloud/commit/01ea3f4168fd15f653b2570bc079ac8f75878d91))
-* **security:** the pause names no time it cannot keep ([21ee0b5](https://github.com/a-cloud-dev/a.cloud/commit/21ee0b5e3a269ce5b3d9814f999cb14180c230b8))
-* **security:** the reader's last six: ids without the directory, wider networks, one lock order, met people, unnamed places, the parsed endpoint ([0eb0458](https://github.com/a-cloud-dev/a.cloud/commit/0eb045870b76cc46ad14f02fc9cf045d5956fd67))
-* **security:** the request to confirm stays out of the forms behind it ([85ad7b6](https://github.com/a-cloud-dev/a.cloud/commit/85ad7b6052b1ec4ab4498b2f1980582da07811f4))
-* **security:** the scripts give passwords on standard input ([59aa092](https://github.com/a-cloud-dev/a.cloud/commit/59aa092ffd3af419c3d96c3f4b900f921ad4a4a2))
-* **security:** the trail no longer holds the token of a client's login ([b7b6932](https://github.com/a-cloud-dev/a.cloud/commit/b7b69324ef3c73919ead04d199daa1f08caaef84))
-* **security:** what cannot be taken back asks the administrator again ([0c2e19a](https://github.com/a-cloud-dev/a.cloud/commit/0c2e19a445019ed63c0120a0ed12ba2e3c1c1f94))
-* **security:** whatever opens a way in asks the administrator again ([42df0a9](https://github.com/a-cloud-dev/a.cloud/commit/42df0a952c277d47f303a8e2cf544699efb2622d))
-* **security:** who only uses single sign-on can get past the confirmation ([ba688b7](https://github.com/a-cloud-dev/a.cloud/commit/ba688b71211df205a28b1ec2741ed34a32466c57))
-* **security:** without the directory an app gives a thing only to people it already knows ([4181be7](https://github.com/a-cloud-dev/a.cloud/commit/4181be7fce72b16cc3e09525a7cd117314ac5851))
-* **security:** without the directory an app names only people it met ([426439a](https://github.com/a-cloud-dev/a.cloud/commit/426439a8ae311b54a0a1560a493c8f14f2ec76ce))
-* **security:** wrong second-factor codes have a limit per day and are told ([228c241](https://github.com/a-cloud-dev/a.cloud/commit/228c24156bc887856f4149d0f8042e893c7706df))
-* **shell:** a page is drawn once its stylesheet is there, and without it after three seconds ([c1fdd15](https://github.com/a-cloud-dev/a.cloud/commit/c1fdd152297eaf6df362c5d7cacd72575eef4a47))
-* the consent is audited with who and from where, the queue keeps the keys of people, budgets hold ([6562cd5](https://github.com/a-cloud-dev/a.cloud/commit/6562cd5c30a224d1846ba699c099b7972bb69b68))
-* the feed of read files names only what the app could read and cannot stall the server ([9bf37ef](https://github.com/a-cloud-dev/a.cloud/commit/9bf37efafa8cc38721960ef1d5322ecfb0bcac53))
-* the log names only the declared form, never the page of a person ([e0ac224](https://github.com/a-cloud-dev/a.cloud/commit/e0ac2240aa7f622395601beead2236023ac79b3a))
-* the setting for public links says what turning it off does ([9f1f92f](https://github.com/a-cloud-dev/a.cloud/commit/9f1f92f31c0912928be8bb7983de625b1c48d8b8))
-* the small picture crosses into the app as bytes, and the cloud offers what 0.8.4 packages ask for ([e1c2ef2](https://github.com/a-cloud-dev/a.cloud/commit/e1c2ef2b0823c5e1ab1df83025926f96d855f111))
-* the trash question names the folder, and an app asks to read once per opening ([3377671](https://github.com/a-cloud-dev/a.cloud/commit/3377671041b99ffe38c9962cb8f1881748c9cba4))
-* the trash question says who shared the file ([a2d765e](https://github.com/a-cloud-dev/a.cloud/commit/a2d765e17480c2e6135b55533d8a1cfd600d15ba))
-* **ui:** a table on a phone cuts long words in their column and tells them on a press ([8a6dbcb](https://github.com/a-cloud-dev/a.cloud/commit/8a6dbcbf49d4a79e698d64f82edd5d8e5519c414))
-* **ui:** on a phone the name of a new folder has the whole width ([81d3f9d](https://github.com/a-cloud-dev/a.cloud/commit/81d3f9dca800ca36e81c600af7d223e23735255c))
-* **ui:** small round pictures stay small on a phone, the row keeps its height ([cf364f3](https://github.com/a-cloud-dev/a.cloud/commit/cf364f370093fa2bda8ea9eaa2b47da311c7fcc9))
-* **ui:** the dot of an entry in the agenda stands beside its title ([d508698](https://github.com/a-cloud-dev/a.cloud/commit/d5086980c10809a5ef1c60a3c3a088dc3a433593))
-* **ui:** the names of apps follow the language of the page ([bf982b4](https://github.com/a-cloud-dev/a.cloud/commit/bf982b4ed15a959f6cdd2e71a718498616725a87))
-* what waits for an app of a person who is gone does not wait for ever ([d9598b4](https://github.com/a-cloud-dev/a.cloud/commit/d9598b440110a6aed6b20c5ee9a454760b19f835))
+* installing, updating and removing large apps no longer breaks off after 30 seconds
+* deleting a person who cannot be deleted in time leaves the account whole and says so
+* old versions of apps are cleared up every hour
 
+### Before you update
 
-### Performance
-
-* **apps:** the main interface loads only what it needs of beginning in another app ([73c64fb](https://github.com/a-cloud-dev/a.cloud/commit/73c64fb0f3ec817981a70da4c1054e464ae0d41c))
-* **files:** what only a press needs loads after it ([0191bf1](https://github.com/a-cloud-dev/a.cloud/commit/0191bf13774591e5c89f8f8d800efb98fc8c96f9))
-* the people page loads its two dialogs when they open ([2fbbaa5](https://github.com/a-cloud-dev/a.cloud/commit/2fbbaa57a9d39a85fe8d473c8fab2cffad4ff139))
-* what an app may read is asked once per app, not once per file ([4021fc8](https://github.com/a-cloud-dev/a.cloud/commit/4021fc8bb30c268ced2539665896a8f797d725be))
-
-
-### Refactoring
-
-* **apps:** every page loads the light part of beginning, forms and menus the whole ([6a8e79c](https://github.com/a-cloud-dev/a.cloud/commit/6a8e79c4c152a4ee4a9ce3034c54f8875e7fc380))
-* drop the import the moved routes left behind ([5cf0cf1](https://github.com/a-cloud-dev/a.cloud/commit/5cf0cf14e3c40f9d4b9289e018254cf1ee0994ad))
+* The large file with all servers (`docker-compose.enterprise.yml`) now needs `NATS_PASSWORD`.
+* A store for files over plain http needs `S3_ALLOW_HTTP=true`.
+* `create-user --password` is gone. Use `--password-stdin`.
+* Changing the address of the AI service removes the saved key. Enter it again.
+* Rolling back an app works to the version before, not up to five versions back.
+* Versions of apps stored before this update stay until the app is removed.
 
 ## [0.8.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.2...v0.8.3) (2026-12-29)
 
