@@ -1,3 +1,4 @@
+use acloud_base::secret::unix_now;
 use acloud_base::{Ctx, Result};
 use sqlx::PgConnection;
 
@@ -22,6 +23,7 @@ pub use write::{change, share, unshare};
 
 query!(OF_NODES, "shares/of_nodes.sql");
 query!(GIVEN, "shares/given.sql");
+query!(RECEIVED, "shares/received.sql");
 
 pub const SHARE_LINK: &str = "files.share.link";
 
@@ -58,6 +60,7 @@ pub enum Of<'a> {
     Ids(&'a [i64]),
     Nodes(&'a [i64]),
     Given,
+    Received,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +102,10 @@ pub async fn list(c: &mut PgConnection, ctx: &Ctx<'_>, of: Of<'_>) -> Result<Vec
         }
         Of::Given => {
             let query = sqlx::query_as(GIVEN.as_str()).bind(me);
+            query.fetch_all(c).await?
+        }
+        Of::Received => {
+            let query = sqlx::query_as(RECEIVED.as_str()).bind(me).bind(unix_now());
             query.fetch_all(c).await?
         }
     };

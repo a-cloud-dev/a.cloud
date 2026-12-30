@@ -50,6 +50,12 @@ impl<'a> Teller<'a> {
                 told.extend(file_fields(entry, trail, has_preview));
             }
             told.extend(grantee_fields(&share.with));
+            let owns_it = known
+                .get(&share.node_id)
+                .is_some_and(|entry| entry.owner.id == self.person);
+            if share.sharer.id != self.person && !owns_it {
+                told.extend(received_fields(&told));
+            }
             Value::Object(told)
         });
         Ok(told.collect())
@@ -117,6 +123,14 @@ fn file_fields(entry: &Entry, trail: &[Crumb], has_preview: bool) -> Fields {
         "file_target": format!("/{}", entry.name),
         "item_size": node.size,
         "item_mtime": node.mtime,
+    }))
+}
+
+fn received_fields(told: &Fields) -> Fields {
+    fields(json!({
+        "can_edit": false,
+        "can_delete": false,
+        "file_target": told.get("path"),
     }))
 }
 
