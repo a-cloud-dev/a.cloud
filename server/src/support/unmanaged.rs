@@ -34,7 +34,6 @@ fn shown((app, one, more_of_app): (String, Unmanaged, i64), now: i64) -> Unmanag
     UnmanagedResourceView {
         id: one.number,
         app,
-        kind: one.kind,
         number: (is_number && (one.left.is_none() || one.is_unanswered)).then_some(one.id),
         created_at: one.created_at,
         shared_with: one.shared_with,

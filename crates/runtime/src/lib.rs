@@ -53,5 +53,5 @@ pub use service::{
     ServiceLoad, ServicePort, ServiceSpec, ServiceState, SignInForm, Target, Trust,
 };
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
-pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};
+pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Press, Scope, TenantId, Zone};
 pub use wasmtime::component::{Val, types::Type};

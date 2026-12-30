@@ -96,7 +96,7 @@ fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
     );
     Caller {
         is_guest: by.is_some() && person.is_none(),
-        is_by_hand: false,
+        by_hand: None,
         scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
         tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
         zone: Zone::new(zone),

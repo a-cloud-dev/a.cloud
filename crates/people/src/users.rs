@@ -17,6 +17,7 @@ pub use team_accounts::{
 
 use std::sync::Arc;
 
+use crate::line::one_line;
 use crate::{By, Homes};
 use acloud_base::passwords::hash_password;
 pub use acloud_base::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
@@ -246,10 +247,9 @@ impl Users {
 }
 
 pub async fn insert(homes: &dyn Homes, tx: &mut Tx, new: &NewUser, password: &str) -> Result<User> {
-    let display_name = match new.display_name.trim() {
-        "" => &new.username,
-        name => name,
-    };
+    let display_name = Some(one_line(&new.display_name))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| new.username.clone());
     let c = tx.conn().await?;
     let is_held: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1))",

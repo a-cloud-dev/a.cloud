@@ -71,6 +71,12 @@ pub enum Identity {
     Service(std::sync::Arc<str>),
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Press {
+    pub address: String,
+    pub agent: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
     pub scope: Scope,
@@ -79,7 +85,7 @@ pub struct Caller {
     pub identity: Identity,
     pub read_only: bool,
     pub is_guest: bool,
-    pub is_by_hand: bool,
+    pub by_hand: Option<Press>,
     pub agent_key: Option<i64>,
     pub is_unattended: bool,
 }

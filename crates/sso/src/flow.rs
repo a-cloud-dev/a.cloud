@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use acloud_base::secret::{random_token, unix_now};
+use acloud_outbound::Client;
 use acloud_people::identity::{Provider, SsoClaims};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -29,6 +30,7 @@ pub struct Pending {
 
 pub struct Completed {
     claims: Map<String, Value>,
+    is_complete: bool,
     pub issuer: String,
     pub id_token: String,
     pub provider_sid: Option<String>,
@@ -37,7 +39,7 @@ pub struct Completed {
 
 impl Completed {
     pub fn claims_for(&self, provider: &Provider) -> Option<SsoClaims> {
-        claims::map(provider, &self.issuer, &self.claims)
+        claims::map(provider, &self.issuer, (&self.claims, self.is_complete))
     }
 }
 
@@ -109,16 +111,20 @@ impl Oidc {
             leeway: LEEWAY_SECONDS,
         };
         let mut verified = self.verify_with(&discovery, &id_token, &rules).await?;
-        if let Some(access) = tokens.access_token.as_deref() {
-            self.supplement(&discovery, provider, access, &mut verified)
-                .await?;
-        }
+        let is_complete = match tokens.access_token.as_deref() {
+            Some(access) => {
+                self.supplement(&discovery, provider, access, &mut verified)
+                    .await?
+            }
+            None => true,
+        };
         let provider_sid = verified
             .get("sid")
             .and_then(Value::as_str)
             .map(str::to_owned);
         Ok(Completed {
             claims: verified,
+            is_complete,
             issuer: discovery.issuer.clone(),
             id_token,
             provider_sid,
@@ -132,33 +138,59 @@ impl Oidc {
         provider: &Provider,
         access: &str,
         verified: &mut Map<String, Value>,
-    ) -> Result<(), OidcError> {
-        if !lacks_configured_claims(provider, verified) {
-            return Ok(());
+    ) -> Result<bool, OidcError> {
+        let lacks_what_counts = lacks(verified, what_counts(provider));
+        if !lacks_what_counts && !lacks(verified, what_is_shown(provider)) {
+            return Ok(true);
         }
-        let extra = userinfo(&self.http, discovery, access).await?;
-        let same_subject = extra.get("sub") == verified.get("sub");
-        if !same_subject {
-            return Err(OidcError::Provider(
-                "the user info belongs to another subject".to_owned(),
-            ));
+        match user_info(&self.http, discovery, access, verified).await {
+            Ok(extra) => {
+                for (name, value) in extra {
+                    verified.entry(name).or_insert(value);
+                }
+                Ok(true)
+            }
+            Err(error) if lacks_what_counts => Err(error),
+            Err(error) => {
+                tracing::warn!(provider = provider.id, %error, "signed in without title and department");
+                Ok(false)
+            }
         }
-        for (name, value) in extra {
-            verified.entry(name).or_insert(value);
-        }
-        Ok(())
     }
 }
 
-fn lacks_configured_claims(provider: &Provider, verified: &Map<String, Value>) -> bool {
-    let wanted = [
+async fn user_info(
+    http: &Client,
+    discovery: &Discovery,
+    access: &str,
+    verified: &Map<String, Value>,
+) -> Result<Map<String, Value>, OidcError> {
+    let extra = userinfo(http, discovery, access).await?;
+    if extra.get("sub") == verified.get("sub") {
+        return Ok(extra);
+    }
+    Err(OidcError::Provider(
+        "the user info belongs to another subject".to_owned(),
+    ))
+}
+
+fn what_counts(provider: &Provider) -> [Option<&str>; 4] {
+    [
         Some(provider.claim_email.as_str()),
         provider.claim_groups.as_deref(),
         provider.claim_admin.as_deref(),
         provider.claim_quota.as_deref(),
+    ]
+}
+
+fn what_is_shown(provider: &Provider) -> [Option<&str>; 2] {
+    [
         provider.claim_title.as_deref(),
         provider.claim_department.as_deref(),
-    ];
+    ]
+}
+
+fn lacks<const N: usize>(verified: &Map<String, Value>, wanted: [Option<&str>; N]) -> bool {
     wanted
         .into_iter()
         .flatten()
@@ -177,5 +209,40 @@ fn checked(
         Ok(pending)
     } else {
         Err(OidcError::InvalidState)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_outbound::Policy;
+    use serde_json::json;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_sign_in_waits_for_rights_but_not_for_a_job_title() {
+        let oidc = Oidc::new(Policy::chosen_by_an_administrator()).expect("a client");
+        let nobody = "http://127.0.0.1:9";
+        let discovery: Discovery = serde_json::from_value(json!({
+            "issuer": nobody,
+            "authorization_endpoint": nobody,
+            "token_endpoint": nobody,
+            "jwks_uri": nobody,
+            "userinfo_endpoint": nobody,
+        }))
+        .expect("a discovery");
+        let provider = crate::tests::provider();
+        let told = async |claims: Value| {
+            let mut claims = claims.as_object().cloned().expect("claims");
+            let asked = oidc.supplement(&discovery, &provider, "x", &mut claims);
+            asked.await
+        };
+
+        let all = json!({"sub": "ann", "email": "ann@example.test", "job": "Cook"});
+        assert!(matches!(told(all).await, Ok(true)));
+        let without_a_title = json!({"sub": "ann", "email": "ann@example.test"});
+        assert!(matches!(told(without_a_title).await, Ok(false)));
+        let without_an_address = json!({"sub": "ann", "job": "Cook"});
+        assert!(told(without_an_address).await.is_err());
     }
 }

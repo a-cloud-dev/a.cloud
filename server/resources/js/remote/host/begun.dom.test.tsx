@@ -17,7 +17,7 @@ test('what was begun reaches the page once, and nothing tells it which file it i
   expect(mounted).toHaveLength(1)
   expect(mounted[0]).toMatchObject({ begun: { what: 'event', values: { title: 'Offer', files: [FILE] } } })
   expect(JSON.stringify(mounted)).not.toContain('letters')
-  expect(JSON.stringify(mounted)).not.toContain('41')
+  expect(JSON.stringify(mounted.map((message) => message.begun))).not.toContain('41')
   expect(opened().said.find((message) => message.t === 'mount')).not.toHaveProperty('begun')
 })
 

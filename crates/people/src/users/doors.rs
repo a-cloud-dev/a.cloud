@@ -3,6 +3,7 @@ use super::{
 };
 use crate::By;
 use crate::guesses;
+use crate::line::one_line;
 use crate::position::{PositionChange, place};
 use crate::sessions::{end_all, end_sign_ins, hold, put_back};
 use crate::tokens::EndedAccess;
@@ -62,7 +63,7 @@ impl Users {
              AND (email_confirmed OR lower(email) IS DISTINCT FROM lower($3)) WHERE id = $1 AND NOT is_team RETURNING *",
         )
         .bind(id)
-        .bind(&update.display_name)
+        .bind(one_line(&update.display_name))
         .bind(email)
         .bind(update.is_admin)
         .bind(update.is_disabled)

@@ -1,4 +1,4 @@
-use acloud_people::identity::{Provider, SsoClaims};
+use acloud_people::identity::{Provider, SsoClaims, Told};
 use serde_json::{Map, Value};
 
 const MAX_GROUPS: usize = 500;
@@ -50,6 +50,39 @@ pub fn text(claims: &Map<String, Value>, path: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+fn first_text(value: &Value) -> Option<&str> {
+    match value {
+        Value::Null => Some(""),
+        Value::String(text) => Some(text.trim()),
+        Value::Array(items) if items.is_empty() => Some(""),
+        Value::Array(items) => {
+            let texts = items.iter().filter_map(Value::as_str).map(str::trim);
+            let texts: Vec<_> = texts.collect();
+            let first = texts.iter().find(|text| !text.is_empty());
+            first.or(texts.first()).copied()
+        }
+        _ => None,
+    }
+}
+
+fn told(claims: &Map<String, Value>, claim: &str, is_complete: bool) -> Told {
+    let Some(value) = lookup(claims, claim) else {
+        return if is_complete {
+            Told::Nothing
+        } else {
+            Told::Unclear
+        };
+    };
+    match first_text(value) {
+        Some("") => Told::Nothing,
+        Some(text) => Told::Text(text.to_owned()),
+        None => {
+            tracing::warn!(claim, "a claim is no text, so what was delivered stays");
+            Told::Unclear
+        }
+    }
+}
+
 pub fn parse_quota(value: &Value) -> Option<i64> {
     match value {
         Value::Number(number) => number.as_i64().filter(|bytes| *bytes >= 0),
@@ -77,7 +110,11 @@ fn parse_quota_text(text: &str) -> Option<i64> {
     (bytes.is_finite() && (0.0..9.0e18).contains(&bytes)).then_some(bytes as i64)
 }
 
-pub fn map(provider: &Provider, issuer: &str, claims: &Map<String, Value>) -> Option<SsoClaims> {
+pub fn map(
+    provider: &Provider,
+    issuer: &str,
+    (claims, is_complete): (&Map<String, Value>, bool),
+) -> Option<SsoClaims> {
     let subject = claims.get("sub").and_then(Value::as_str)?.to_owned();
     let email = text(claims, &provider.claim_email);
     let verified = is_true(claims.get("email_verified")) || is_true(claims.get("xms_edov"));
@@ -97,7 +134,8 @@ pub fn map(provider: &Provider, issuer: &str, claims: &Map<String, Value>) -> Op
         })
     });
 
-    let optional = |claim: Option<&str>| claim.and_then(|claim| text(claims, claim));
+    let optional =
+        |claim: Option<&str>| claim.map_or(Told::Nothing, |claim| told(claims, claim, is_complete));
 
     Some(SsoClaims {
         issuer: issuer.to_owned(),
@@ -170,5 +208,28 @@ mod tests {
         assert!(is_true(Some(&json!(true))));
         assert!(!is_true(Some(&json!("false"))));
         assert!(!is_true(None));
+    }
+
+    #[test]
+    fn a_title_is_the_first_text_of_a_list_and_another_type_is_unclear() {
+        let title = |value: Value| {
+            let provider = crate::tests::provider();
+            let claims = object(json!({"sub": "ann", "job": value}));
+            map(&provider, "https://idp.example.test", (&claims, true))
+                .expect("claims")
+                .title
+        };
+        let text = |text: &str| Told::Text(text.to_owned());
+
+        assert_eq!(title(json!(" Cook ")), text("Cook"));
+        assert_eq!(title(json!(["", "Cook", "Boss"])), text("Cook"));
+        for nothing in [json!(""), json!([]), json!([""]), Value::Null] {
+            assert_eq!(title(nothing), Told::Nothing);
+        }
+        for unclear in [json!(7), json!(true), json!({"a": "Cook"}), json!([7])] {
+            assert_eq!(title(unclear), Told::Unclear);
+        }
+        assert_eq!(told(&Map::new(), "job", true), Told::Nothing);
+        assert_eq!(told(&Map::new(), "job", false), Told::Unclear);
     }
 }

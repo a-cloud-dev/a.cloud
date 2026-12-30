@@ -3,6 +3,7 @@ use acloud_base::secret::{digest, random_token, unix_now};
 use acloud_base::{Error, Result, Tx};
 use sqlx::PgConnection;
 
+use crate::line::one_line;
 use crate::users::{NewUser, User, insert, validate_username};
 use crate::{By, Homes, groups};
 
@@ -99,7 +100,7 @@ pub async fn invite(
     let invitation: Invitation = sqlx::query_as(INSERT)
         .bind(digest(&token).as_slice())
         .bind(email)
-        .bind(new.display_name.trim())
+        .bind(one_line(new.display_name))
         .bind(new.group_ids)
         .bind(new.quota_bytes)
         .bind(maker)

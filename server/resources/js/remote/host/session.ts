@@ -140,7 +140,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     start: (message) => {
       const over = running.begin()
       const url = target(message.path) ?? location.href
-      return begun.sending(message, (given) => navigate(url, given, gifts.asked)).then((errors) => {
+      const mark = presses.mark(message.method)
+      return begun.sending(message, (given) => navigate(url, given, mark, gifts.asked)).then((errors) => {
         answeredBy(over, errors)
         return errors
       })
@@ -165,6 +166,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const call = createRequests({
     plugin: plugin.id,
     target,
+    mark: presses.mark,
     begin: running.begin,
     wordsFirst: editors.wordsFirst,
     fail,

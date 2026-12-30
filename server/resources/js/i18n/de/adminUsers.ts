@@ -61,7 +61,7 @@ export const deAdminUsers = {
   'admin.user.allActivity': 'Audit-Log öffnen',
   'admin.import.title': 'Personen aus einer Datei importieren',
   'admin.import.lead': 'Eine Person pro Zeile. Füge den Inhalt ein oder wähle eine CSV-Datei. Die erste Zeile benennt die Spalten.',
-  'admin.import.columns': 'Spalten: username (Pflicht), displayName, email, title, department, password, groups (getrennt mit ;), quotaGB. Ohne Passwort wird eines erzeugt.',
+  'admin.import.columns': 'Spalten: username (Pflicht), displayName, email, title (Position), department (Abteilung), password, groups (getrennt mit ;), quotaGB. Ohne Passwort wird eines erzeugt.',
   'admin.import.paste': 'CSV-Inhalt',
   'admin.import.file': 'Datei wählen',
   'admin.import.sample': 'username,displayName,email,title,department,groups,quotaGB\nada,Ada Lovelace,ada@example.org,Leiterin Forschung,Forschung,Entwicklung,5',

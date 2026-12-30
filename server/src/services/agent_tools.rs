@@ -53,7 +53,7 @@ fn caller((user, key): (i64, i64), from: &Parts, read_only: bool) -> Option<Call
         identity: Identity::User(user.to_string().into()),
         read_only,
         is_guest: false,
-        is_by_hand: false,
+        by_hand: None,
         agent_key: Some(key),
         is_unattended: false,
     })

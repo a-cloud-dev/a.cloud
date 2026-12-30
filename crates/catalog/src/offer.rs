@@ -13,9 +13,9 @@ use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
 use super::events;
 use super::package::Package;
+use super::permissions::{declared, described, explain};
 use super::standing::Standing;
 use super::turned_off;
-use super::views::{declared, described, explain};
 
 const REACHES_OUT: [&str; 5] = [
     "http",

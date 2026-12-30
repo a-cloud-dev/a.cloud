@@ -210,7 +210,7 @@ impl Served {
             identity: Identity::User(user.to_string().into()),
             read_only: false,
             is_guest: false,
-            is_by_hand: false,
+            by_hand: None,
             agent_key: None,
             is_unattended: false,
         })

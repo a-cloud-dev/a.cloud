@@ -12,8 +12,8 @@ use acloud_runtime::Absence;
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use super::permissions::permissions_of;
 use super::sync::owner;
-use super::views::permissions_of;
 
 pub struct Offered {
     pub registry: PluginRegistry,

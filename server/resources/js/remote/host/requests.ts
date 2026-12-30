@@ -11,6 +11,7 @@ type Over = () => boolean
 type Deps = {
   plugin: string
   target: (path: string) => string | null
+  mark: (method: Method) => Record<string, string>
   begin: () => Over
   sending: (call: Call, send: (call: Call, isHeld: boolean) => Promise<Errors>) => Promise<Errors>
   wordsFirst: (plugin: string, method: Method) => Promise<unknown>
@@ -18,7 +19,7 @@ type Deps = {
   answer: (call: Call, over: Over, said: { value: Json | undefined; errors: Errors }) => void
 }
 
-export function createRequests({ plugin, target, begin, sending, wordsFirst, fail, answer }: Deps) {
+export function createRequests({ plugin, target, mark, begin, sending, wordsFirst, fail, answer }: Deps) {
   let calls: number[] = []
   return (call: Call): void => {
     const url = target(call.path)
@@ -26,7 +27,7 @@ export function createRequests({ plugin, target, begin, sending, wordsFirst, fai
     const recent = within(calls, CALLS_PER_WINDOW)
     if (!recent) return fail('too many calls')
     calls = recent
-    const only: Record<string, string> = call.only ? { 'X-Plugin-Only': call.only.join(',') } : {}
+    const only: Record<string, string> = { ...(call.only && { 'X-Plugin-Only': call.only.join(',') }), ...mark(call.method) }
     const over = begin()
     let value: Json | undefined
     const send = async (given: Call, isHeld: boolean) => {

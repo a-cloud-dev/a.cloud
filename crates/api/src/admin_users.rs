@@ -88,6 +88,8 @@ pub struct ImportRowView {
     pub username: String,
     pub display_name: String,
     pub email: Option<String>,
+    pub title: String,
+    pub department: String,
     pub groups: Vec<String>,
     #[ts(type = "number | null")]
     pub quota_bytes: Option<i64>,

@@ -1,4 +1,5 @@
 import { ASK_AGAIN_MS } from '../limits.ts'
+import { createHand } from './hand.ts'
 
 const PRESSES: ReadonlySet<string> = new Set(['press', 'choose', 'action', 'second', 'command', 'submit', 'file', 'back', 'title'])
 
@@ -7,10 +8,14 @@ export const isPress = (name: string): boolean => PRESSES.has(name) && navigator
 export function createPresses() {
   let last: { sequence: number; at: number } | null = null
   let isByFrame = false
+  const hand = createHand()
   return {
     acted: (name: string, sequence: number) => {
-      if (!isByFrame && isPress(name)) last = { sequence, at: performance.now() }
+      if (isByFrame) return
+      hand.did(name)
+      if (isPress(name)) last = { sequence, at: performance.now() }
     },
+    mark: hand.mark,
     byFrame: (run: () => void) => {
       isByFrame = true
       try {

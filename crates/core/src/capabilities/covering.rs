@@ -5,7 +5,7 @@ use sqlx::PgConnection;
 use crate::iam::Lenses;
 use crate::secret::unix_now;
 use acloud_files::Permissions;
-use acloud_rights::zones::are_files_closed_in;
+use acloud_rights::zones::is_app_closed_in;
 
 const COVERING: &str = include_str!("../../sql/plugins/covering_file_grants.sql");
 const COVERING_BY_KIND: &str = include_str!("../../sql/plugins/covering_kind_grants.sql");
@@ -160,5 +160,5 @@ pub async fn covers_by_kind(
 }
 
 pub async fn files_open_from(c: &mut PgConnection, zone: &str) -> crate::Result<bool> {
-    Ok(!are_files_closed_in(c, zone).await?)
+    Ok(!is_app_closed_in(c, "files", zone).await?)
 }

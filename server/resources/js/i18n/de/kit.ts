@@ -15,4 +15,11 @@ export const deKit: Record<keyof typeof enKit, string> = {
   'plugin.list.in': 'Einrücken',
   'plugin.list.out': 'Ausrücken',
   'plugin.file.made': 'Deine Datei wird erstellt. Der Download startet von selbst.',
+  'ribbon.fold': 'Menüband einklappen',
+  'ribbon.unfold': 'Menüband anzeigen',
+  'ribbon.mixed': 'gemischt',
+  'ribbon.options': '{label}: weitere Optionen',
+  'ribbon.size': '{columns} × {rows}',
+  'ribbon.decrease': '{label}: weniger',
+  'ribbon.increase': '{label}: mehr',
 }

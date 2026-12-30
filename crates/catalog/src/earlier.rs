@@ -9,9 +9,9 @@ use futures_util::future::join_all;
 
 use super::agreed::edges;
 use super::connections::{Connected, Wiring, connect};
+use super::permissions::{declared, described};
 use super::standing::Standing;
 use super::stored::{Intact, PackageFault, examined};
-use super::views::{declared, described};
 
 pub async fn versions(
     standing: &Standing,

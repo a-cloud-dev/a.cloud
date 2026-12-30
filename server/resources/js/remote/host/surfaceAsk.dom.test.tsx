@@ -1,5 +1,5 @@
 import { act, useRef } from 'react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { draw, press, startPage } from '@/test-page'
 import type { DialogAsked, MenuAsked } from '../surface/protocol.ts'
 import type { Beginning } from './useBegin.ts'
@@ -12,6 +12,8 @@ const copy = vi.fn(async () => undefined)
 const link = (to: string | undefined) => (to?.startsWith('/letters/') ? `/apps/easel${to}` : null)
 const beginning: Beginning = { offers: () => [], run: () => undefined, entries: () => [] }
 const reach = { clickArrived: async () => clicks }
+
+beforeAll(() => import('./surfaceDialog.tsx'))
 
 beforeEach(() => {
   clicks = true

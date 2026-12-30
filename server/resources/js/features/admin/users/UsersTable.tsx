@@ -29,7 +29,7 @@ function Row({ user, self, onAct }: { user: AdminUser; self: boolean; onAct: (ki
           <Avatar name={user.displayName} id={user.id} size={28} />
           <div className="min-w-0">
             <p className="truncate text-base">{user.displayName}</p>
-            {user.title ? <p className="truncate text-sm">{user.title}</p> : null}
+            {user.title ? <p className="truncate text-sm text-muted-foreground">{user.title}</p> : null}
             {user.email ? <p className="truncate text-sm text-muted-foreground">{user.email}</p> : <p className="truncate text-sm text-muted-foreground md:hidden">{user.username}</p>}
             {user.email && !user.emailConfirmed ? (
               <span className="flex flex-wrap items-center gap-2">

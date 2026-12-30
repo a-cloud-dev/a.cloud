@@ -11,8 +11,8 @@ function cell(typed: string): string {
 }
 
 export function resultCsv(result: ImportUsersResult): string {
-  const lines = result.rows.map((row) => [row.username, row.displayName, row.email ?? '', row.created ? 'created' : 'not created', row.generatedPassword ?? ''].map(cell).join(','))
-  return ['username,displayName,email,result,generatedPassword', ...lines].join('\n')
+  const lines = result.rows.map((row) => [row.username, row.displayName, row.email ?? '', row.title, row.department, row.created ? 'created' : 'not created', row.generatedPassword ?? ''].map(cell).join(','))
+  return ['username,displayName,email,title,department,result,generatedPassword', ...lines].join('\n')
 }
 
 export function problemText(t: Translator, problem: ImportProblemView): string {
