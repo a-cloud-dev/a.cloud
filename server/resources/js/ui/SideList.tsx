@@ -8,6 +8,7 @@ import { NavSection } from './kit/NavSection'
 import { InStrip } from './navStrip'
 import { IN_REACH } from './StripItem'
 import { Tooltip } from './kit/Tooltip'
+import { nameWhenCut } from './dom/nameWhenCut'
 import { cn } from './shadcn/utils'
 import type { Signal } from './theme/signal'
 import { glyph, type LucideIcon } from './Icon'
@@ -42,7 +43,7 @@ function CheckRow({ entry, hasSign }: { entry: Ticked; hasSign: boolean }) {
     <label data-slot="nav-item" className={cn(navItemClass, 'cursor-pointer', hasSign && 'pr-16')}>
       <CheckboxBase checked={entry.check?.checked} onCheckedChange={(next) => entry.check?.onChange(next === true)} aria-label={entry.label} signal={entry.signal} />
       {entry.icon ? glyph(entry.icon, 16) : null}
-      <span className="flex-1 truncate">{entry.label}</span>
+      <span onPointerEnter={(event) => nameWhenCut(event.currentTarget, entry.label)} className="flex-1 truncate">{entry.label}</span>
       {entry.count ? <span className="text-xs text-subtle tabular-nums">{entry.count}</span> : null}
     </label>
   )

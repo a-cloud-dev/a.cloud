@@ -43,10 +43,10 @@ export function useNavName(label: string, count?: number | null, strong?: boolea
   return strong ? t('shell.nav.unread', { label }) : label
 }
 
-export function StripItem({ href, onPress, pressed, icon, label, active, count, strong, className, trailing, sign }: StripItemProps) {
+export function StripItem({ href, onPress, pressed, stays, icon, label, active, count, strong, className, trailing, sign }: StripItemProps) {
   const name = useNavName(label, count, strong)
   const item = (
-    <NavTarget href={href} onPress={onPress} active={active} pressed={pressed} aria-label={name} title={label} data-slot="nav-item" className={cn(stripClass, className)}>
+    <NavTarget href={href} onPress={onPress} active={active} pressed={pressed} stays={stays} aria-label={name} title={label} data-slot="nav-item" className={cn(stripClass, className)}>
       <StripFace icon={icon} label={label} count={count} strong={strong} />
     </NavTarget>
   )
