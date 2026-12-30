@@ -2,12 +2,14 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use acloud_core::users::UserUpdate;
+use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use axum::body::{Body, Bytes};
 use axum::http::StatusCode;
 use futures_util::{StreamExt, stream};
 use sqlx::PgPool;
 
-use crate::common::{Harness, files};
+use crate::common::{Harness, basic, files};
 
 const MB: usize = 1024 * 1024;
 const QUOTA: i64 = 3 * 1024 * 1024;
@@ -93,4 +95,48 @@ async fn a_file_on_its_way_counts_against_the_quota_on_every_server(pool: PgPool
             StatusCode::CREATED
         )
     );
+}
+
+fn files_below(folder: &std::path::Path) -> usize {
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok())
+        .map(|found| match found.path().is_dir() {
+            true => files_below(&found.path()),
+            false => 1,
+        })
+        .sum()
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_upload_that_is_not_allowed_stores_nothing(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let (bob, secret) = harness.second_user("bob").await;
+    let bob_auth = basic("bob", &secret);
+    harness.send("MKCOL", &files("docs"), &[], "").await;
+    harness.put(&files("docs/a.txt"), "abc").await;
+    let (cloud, alice) = (&harness.cloud, harness.user.id);
+    let docs = cloud.files().resolve(alice, &["docs".to_owned()]).await;
+    let terms = Terms {
+        permissions: Permissions::READ,
+        expires_at: None,
+        password: None,
+    };
+    let docs = docs.unwrap().node.id;
+    let shares = cloud.shares();
+    let shared = shares.create(alice, docs, Grantee::Person(bob.id), terms);
+    shared.await.unwrap();
+    let staging = cloud.blobs.staging_directory();
+    let root = staging.parent().unwrap().to_path_buf();
+    let before = files_below(&root);
+
+    for name in ["new.txt", "a.txt"] {
+        let path = format!("/remote.php/dav/files/bob/docs/{name}");
+        let body = "stored before anybody asked";
+        let refused = harness.send_with(Some(&bob_auth), "PUT", &path, &[], body);
+        assert_eq!(refused.await.status, StatusCode::FORBIDDEN, "{name}");
+    }
+
+    assert_eq!(files_below(&root), before);
 }

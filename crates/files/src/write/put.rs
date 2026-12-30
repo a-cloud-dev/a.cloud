@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use super::{Clash, Condition, Draft, Put, To, Written, child, first_free, mime_for};
 use crate::blobs::release;
-use crate::held::{Held, bump, hold};
+use crate::held::{Held, bump, hold, look};
 use crate::history::{record, record_running};
 use crate::limits::{require_bytes, require_nodes};
 use crate::locks::{Spot, require_free};
@@ -47,6 +47,23 @@ pub async fn put(tx: &mut Tx, ctx: &Ctx<'_>, put: &Put<'_>) -> Result<Written> {
         entry: only(find(c, ctx, Which::Ids(&[id])).await?)?,
         is_created,
     })
+}
+
+pub async fn require_writable(
+    c: &mut PgConnection,
+    ctx: &Ctx<'_>,
+    (folder, name): (i64, &str),
+    replaces: bool,
+) -> Result<()> {
+    let held = look(c, ctx, folder).await?;
+    let old = match replaces {
+        true => child(c, folder, name).await?,
+        false => None,
+    };
+    match old {
+        Some(old) => look(c, ctx, old.id).await?.require(Permissions::UPDATE),
+        None => held.require(Permissions::CREATE),
+    }
 }
 
 pub async fn require_admitted(

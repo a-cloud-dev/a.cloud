@@ -3,7 +3,7 @@ use acloud_base::Error;
 use acloud_base::client_body;
 use acloud_core::Cloud;
 use acloud_files::uploads::Space;
-use acloud_files::{Clash, To, no_room, room};
+use acloud_files::{Clash, To, no_room, require_writable, room};
 use acloud_rights::zones::ClientAddress;
 use axum::Extension;
 use axum::body::Body;
@@ -53,7 +53,12 @@ pub async fn store(
         .transfers
         .acquire(Some(user_id), &client_of(address))?;
     let ctx = drive::person(&cloud, user_id);
-    let limit = room(&mut *cloud.base.connection().await?, &ctx, upload.parent_id).await?;
+    let mut c = cloud.base.connection().await?;
+    let limit = room(&mut c, &ctx, upload.parent_id).await?;
+    let replaces = matches!(upload.on_conflict, Some(Conflict::Replace));
+    let target = (upload.parent_id, upload.name.as_str());
+    require_writable(&mut c, &ctx, target, replaces).await?;
+    drop(c);
     let space = Space {
         limit,
         declared: headers

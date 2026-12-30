@@ -5,7 +5,7 @@ use axum::response::Response;
 
 use acloud_files::locks::{Spot, require_free};
 use acloud_files::uploads::Space;
-use acloud_files::{Put, To, Written, no_room, room};
+use acloud_files::{Put, To, Written, no_room, require_writable, room};
 
 use crate::dav::conditions::{check_write, needs_lookup, write_guard};
 use crate::dav::error::DavError;
@@ -105,6 +105,11 @@ pub(crate) async fn room_in(call: &Call, folder: i64) -> Result<Option<i64>, Dav
     Ok(room(&mut c, &call.ctx(), folder).await?)
 }
 
+async fn may_write(call: &Call, folder: i64, name: &str) -> Result<(), DavError> {
+    let mut c = call.cloud().base.connection().await?;
+    Ok(require_writable(&mut c, &call.ctx(), (folder, name), true).await?)
+}
+
 pub(crate) async fn placed(call: &Call, put: &Put<'_>) -> Result<Written, DavError> {
     let mut tx = call.cloud().base.begin();
     let written = acloud_files::put(&mut tx, &call.ctx(), put).await?;
@@ -122,6 +127,9 @@ async fn store_and_put(
     let headers = call.headers();
     let limit = room_in(call, parent_id).await?;
     if let Err(error) = check_declared_size(limit, headers) {
+        return Err(refuse(body, error).await);
+    }
+    if let Err(error) = may_write(call, parent_id, name).await {
         return Err(refuse(body, error).await);
     }
     let _transfer = call.transfer()?;

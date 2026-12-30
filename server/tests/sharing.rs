@@ -287,3 +287,36 @@ async fn who_is_given_a_folder_by_a_nextcloud_client_is_told_once(app: Applicati
     let expected = format!("{} shared Client with you", alice.user.display_name);
     assert_eq!(told(&app, bob.user.id).await, [expected]);
 }
+
+#[laravel::test(app = support::app)]
+async fn an_upload_into_a_folder_one_may_only_read_stores_nothing(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let bob = support::member(&app, "bob", false).await;
+    let folder = shared_folder(&app, &alice).await;
+    let grantee = json!({"kind": "user", "id": bob.user.id});
+    share_with(&app, &alice, folder, grantee).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let staging = cloud.blobs.staging_directory();
+    let root = staging.parent().expect("a folder").to_path_buf();
+    let before = files_below(&root);
+
+    app.put(format!("/files?parentId={folder}&name=new.txt"))
+        .acting_as(&bob)
+        .body("stored before anybody asked")
+        .await
+        .assert_forbidden();
+
+    assert_eq!(files_below(&root), before);
+}
+
+fn files_below(folder: &std::path::Path) -> usize {
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|found| match found.path().is_dir() {
+            true => files_below(&found.path()),
+            false => 1,
+        })
+        .sum()
+}
