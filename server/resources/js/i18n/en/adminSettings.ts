@@ -23,7 +23,7 @@ export const enAdminSettings = {
   'admin.settings.sharing': 'Sharing links',
   'admin.settings.sharingBody': 'Links let anyone with the address open a file or folder, without an account. This is enforced by a rule on the Permissions page.',
   'admin.settings.links': 'Allow public links',
-  'admin.settings.linksBody': 'When off, nobody can create a new link. The rule "External sharing is off" is added on the Permissions page. Existing links keep working until they expire or are removed.',
+  'admin.settings.linksBody': 'When off, nobody can create a new link. The rule "External sharing is off" is added on the Permissions page. Existing links cannot be opened while it is off.',
   'admin.settings.expiry': 'Expire new links after (days)',
   'admin.settings.expiryHint': '0 means links never expire unless the person sets a date.',
   'admin.settings.password': 'Require a password on links',
