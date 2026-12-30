@@ -11,3 +11,10 @@ icon = "check"
 path = "/hasty"
 names = { en = "Create task", de = "Aufgabe erstellen" }
 takes = { title = "line" }
+
+[[begins]]
+what = "page"
+icon = "check"
+path = "/tidy"
+names = { en = "New page", de = "Neue Seite" }
+takes = { title = "line" }

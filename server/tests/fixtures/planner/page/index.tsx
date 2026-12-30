@@ -32,9 +32,12 @@ function New() {
         <BegunFiles files={files} onRemove={remove} />
         <Button type="submit" variant="filled" disabled={form.processing}>Save</Button>
       </Form>
+      <Button to={`/?q=${encodeURIComponent(form.data.title)}`} variant="text">Leave for the list</Button>
     </Page>
   )
 }
+
+const Tidy = () => <Page title="Tidied" />
 
 function Hasty() {
   const visit = useVisit()
@@ -71,4 +74,4 @@ function One({ event, linked }: { event?: Event; linked?: string | null }) {
   )
 }
 
-definePlugin({ views: { Events, New, Hasty, HastyOn, One } })
+definePlugin({ views: { Events, New, Hasty, Tidy, HastyOn, One } })

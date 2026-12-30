@@ -135,7 +135,7 @@ for (const viewport of WIDTHS) {
       }
 
       await begin('Create event')
-      await expect(page.getByText('Planner can open this file once you save.')).toBeVisible()
+      await expect(page.getByText('Planner can open this file when you send or save.')).toBeVisible()
       await picture(page, info, 'linked', width)
       expect(await given()).toBe(0)
 
@@ -147,7 +147,7 @@ for (const viewport of WIDTHS) {
       await picture(page, info, 'given', width)
 
       await begin('Send by letter')
-      await expect(page.getByText('Letters gets a copy once you save.')).toBeVisible()
+      await expect(page.getByText('Letters gets a copy when you send or save.')).toBeVisible()
       await picture(page, info, 'copied', width)
       await lookAt(page)
       await page.getByLabel('To', { exact: true }).fill('lena@example.com')
@@ -195,13 +195,53 @@ test('an app cannot store by itself, not from another page of its own and not be
   await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
 })
 
+test('an untouched form ends when the person goes to another page of the app, and Back does not bring it back', async ({ page }) => {
+  await writeLetter(page, 'Leaving at once')
+  const sent = sentBy(page)
+  await page.getByRole('button', { name: 'Create event' }).first().click()
+  await expect(page.getByLabel('Title')).toHaveValue('Leaving at once')
+  await lookAt(page)
+  const opening = page.waitForRequest((request) => new URL(request.url()).pathname === '/apps/planner')
+  await page.getByRole('link', { name: 'Leave for the list' }).click()
+  const asked = await opening
+  expect(asked.headers()).not.toHaveProperty('x-begun')
+  expect(asked.url()).toMatch(/\/apps\/planner$/)
+  await expect(page.getByRole('heading', { name: 'Events' })).toBeVisible()
+  await expect(page.getByText('Planner · From Letters')).toBeHidden()
+
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Title')).toHaveValue('')
+  await expect(page.getByText('Planner · From Letters')).toBeHidden()
+  expect(sent).toEqual([])
+})
+
+test('a page that writes while its form is only begun fails with an ordinary error', async ({ page }) => {
+  await writeLetter(page, 'Tidy')
+  const warned: string[] = []
+  page.on('console', (message) => void (message.type() === 'warning' && warned.push(message.text())))
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'New page' }).click()
+  await expect(page.getByText('Something went wrong')).toBeVisible()
+  await expect(page.getByText('You do not have permission')).toBeHidden()
+  expect(warned.some((text) => text.includes('plugin planner: GET /tidy failed.'))).toBe(true)
+
+  await page.goto('/apps/planner/tidy')
+  await expect(page.getByText('Tidied')).toBeVisible()
+  await page.goto('/apps/letters')
+  await page.getByRole('link', { name: 'Tidy' }).first().click()
+  await page.getByRole('link', { name: 'Tidy up' }).click()
+  await expect(page.getByText('Tidied')).toBeVisible()
+  await expect(page.getByText('Planner · From Letters')).toBeHidden()
+})
+
 test('a save that fails takes the file back', async ({ page }) => {
   const name = 'taken-back.txt'
   await putFile(page, await rootFolderId(page), name, 'the offer')
   await page.goto('/files')
   await row(page, new RegExp(name)).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Create event' }).click()
-  await expect(page.getByText('Planner can open this file once you save.')).toBeVisible()
+  await expect(page.getByText('Planner can open this file when you send or save.')).toBeVisible()
   const back = page.waitForResponse((answer) => answer.url().endsWith('/begun/back'))
   await lookAt(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()

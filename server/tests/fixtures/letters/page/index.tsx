@@ -48,6 +48,7 @@ function One({ letter }: { letter?: Letter }) {
       <Row wrap>
         <Begin what="event" with={known} />
         <Button to="/apps/planner/hasty?day=1">Plan quickly</Button>
+        <Button to="/apps/planner/tidy">Tidy up</Button>
         <Button onPress={() => setPicking(true)}>Attach from Files</Button>
         <Menu label="More" items={[{ id: 'reply', label: 'Reply' }, { id: 'begin', separator: true, begin: { with: known } }]} />
       </Row>
