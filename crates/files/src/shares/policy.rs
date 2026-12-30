@@ -37,13 +37,17 @@ impl LinkPolicy {
     }
 }
 
+pub async fn link_policy(c: &mut PgConnection) -> Result<LinkPolicy> {
+    let keys = [LinkPolicy::ON, LinkPolicy::DAYS, LinkPolicy::PASSWORD];
+    Ok(LinkPolicy::of(&settings(c, &keys).await?))
+}
+
 pub(super) async fn require_link(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,
     has_password: bool,
 ) -> Result<Option<i64>> {
-    let keys = [LinkPolicy::ON, LinkPolicy::DAYS, LinkPolicy::PASSWORD];
-    let policy = LinkPolicy::of(&settings(c, &keys).await?);
+    let policy = link_policy(c).await?;
     if !policy.is_on {
         return Err(Error::Forbidden);
     }

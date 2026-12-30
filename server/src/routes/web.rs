@@ -150,6 +150,7 @@ fn sharing(route: &mut Router) {
     route.post("/files/{id}/shares", file_shares::store);
     route.put("/shares/{id}", shares::update);
     route.delete("/shares/{id}", shares::destroy);
+    route.get("/share-rules", share_targets::rules);
     route.get("/share-targets", share_targets::index);
 }
 

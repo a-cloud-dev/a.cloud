@@ -10,13 +10,14 @@ import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notify, notifyError } from '@/ui/dom/snackbar'
 import { useDebounced } from '@/ui/hooks/debounce'
 import { dateInputValue, expiryFromInput } from './expiry'
+import { useLinkRules } from './useLinkRules'
 import { roleOptions } from './roles'
 import { granteeOf, groupTargets, keyOf, personTargets } from './targets'
 import { useShareList } from './useShareList'
 import { useShareTargets } from './useShareTargets'
 
 type Props = { entry: FileEntry; onClose: () => void }
-type Changes = Partial<{ role: Role; expiresAt: number | null; password: { kind: 'set'; password: string } | { kind: 'clear' } }>
+type Changes = Partial<{ expiresAt: number | null; password: { kind: 'set'; password: string } | { kind: 'clear' } }>
 
 const roleOf = (value: string): Role => (value === 'editor' ? 'editor' : 'viewer')
 
@@ -28,7 +29,6 @@ function entryOf({ grantee, role }: ShareView, group: string): AccessEntry | nul
 }
 
 function changesOf(change: Exclude<AccessLinkChange, { kind: 'open' }>): Changes {
-  if (change.kind === 'role') return { role: roleOf(change.role) }
   if (change.kind === 'expires') return { expiresAt: change.expires === null ? null : expiryFromInput(change.expires) }
   return { password: change.password === null ? { kind: 'clear' } : { kind: 'set', password: change.password } }
 }
@@ -36,6 +36,7 @@ function changesOf(change: Exclude<AccessLinkChange, { kind: 'open' }>): Changes
 export default function ShareDialog({ entry, onClose }: Props) {
   const t = useT()
   const list = useShareList(entry.id)
+  const rules = useLinkRules()
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<Role>('viewer')
   const settled = useDebounced(query.trim(), 160)
@@ -44,7 +45,7 @@ export default function ShareDialog({ entry, onClose }: Props) {
   const entries = list.shares.map((share) => entryOf(share, group)).filter((item) => item !== null)
   const shareOf = (key: string) => list.shares.find((share) => entryOf(share, group)?.key === key)
   const link = list.shares.find((share) => share.grantee.kind === 'link')
-  const save = (share: ShareView, changes: Changes) => {
+  const save = (share: ShareView, changes: Changes & { role?: Role }) => {
     httpApi
       .updateShare(share.id, {
         role: changes.role ?? share.role,
@@ -59,7 +60,7 @@ export default function ShareDialog({ entry, onClose }: Props) {
   const changeLink = (change: AccessLinkChange) => {
     if (change.kind !== 'open') {
       if (link) save(link, changesOf(change))
-    } else if (change.isOpen) httpApi.createShare(entry.id, { grantee: { kind: 'link' }, role: 'viewer', expiresAt: null, password: null }).then(list.add, notifyFailure)
+    } else if (change.isOpen) httpApi.createShare(entry.id, { grantee: { kind: 'link' }, role: 'viewer', expiresAt: null, password: change.password ?? null }).then(list.add, notifyFailure)
     else if (link) remove(link)
   }
   const add = (key: string) => {
@@ -84,10 +85,10 @@ export default function ShareDialog({ entry, onClose }: Props) {
       newRole={role}
       link={{
         isOpen: link !== undefined,
-        role: link?.role ?? 'viewer',
         expires: dateInputValue(link?.expiresAt ?? null) || null,
         earliest: dateInputValue(toApiTime(new Date())),
         hasPassword: link?.grantee.kind === 'link' && link.grantee.hasPassword,
+        rules: rules ?? undefined,
       }}
       onQuery={setQuery}
       onNewRole={(value) => setRole(roleOf(value))}
@@ -101,7 +102,7 @@ export default function ShareDialog({ entry, onClose }: Props) {
         if (share) remove(share)
       }}
       onLink={changeLink}
-      onCopyLink={() => void copyLink(address).then((ok) => (ok ? notify(t('share.linkCopied')) : notifyError(t('error.generic'))))}
+      onCopyLink={() => void copyLink(address).then((ok) => (ok ? notify(t(link ? 'share.linkCopied' : 'share.linkCopiedRestricted')) : notifyError(t('error.generic'))))}
       onClose={onClose}
     />
   )

@@ -4,6 +4,9 @@ use crate::files::upload;
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::testing::aging::refuse_deleting;
+use acloud_core::testing::groups;
+use acloud_files::Permissions;
+use acloud_files::shares::{Grantee, Terms};
 use app::support::Account;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -210,4 +213,91 @@ async fn an_error_of_the_database_leaves_the_files_after_it_alone(app: Applicati
     let mut left: Vec<i64> = left.into_iter().map(|entry| entry.node.id).collect();
     left.sort_unstable();
     assert_eq!(left, ids[1..]);
+}
+
+async fn trashed(app: &Application, account: &Account, ids: &[i64]) -> TestResponse {
+    app.post("/files/actions")
+        .acting_as(account)
+        .from("/files")
+        .json(json!({ "action": "trash", "ids": ids }))
+        .follow_redirects()
+        .await
+}
+
+struct Borrowed {
+    ada: Account,
+    ben: Account,
+    of_ada: Vec<i64>,
+    own: i64,
+    in_team: i64,
+}
+
+async fn borrowed(app: &Application) -> Borrowed {
+    let ada = support::member(app, "ada", false).await;
+    let ben = support::member(app, "ben", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let files = cloud.files();
+    let root = files.root(ada.user.id).await.expect("root").node.id;
+    let plans = files.create_dir(ada.user.id, root, "Plans").await;
+    let plans = plans.expect("plans").node.id;
+    let terms = Terms {
+        permissions: Permissions::ALL,
+        expires_at: None,
+        password: None,
+    };
+    let with = Grantee::Person(ben.user.id);
+    let shared = cloud.shares().create(ada.user.id, plans, with, terms).await;
+    shared.expect("a share");
+    let mut of_ada = Vec::new();
+    for name in ["one", "two"] {
+        let made = files.create_dir(ben.user.id, plans, name).await;
+        of_ada.push(made.expect("a folder in the share").node.id);
+    }
+    let own = made(app, &ben, "own.txt").await;
+    let team = cloud.teams.create("Crew", None).await.expect("a team");
+    let crew = groups::create(&cloud, "crew").await.expect("a group").id;
+    groups::set_members(&cloud, crew, &[ben.user.id])
+        .await
+        .expect("a member");
+    let given = cloud.teams.set_group(team.id, crew, Permissions::ALL);
+    given.await.expect("rights");
+    let in_team = files.create_dir(ben.user.id, team.node_id, "notes").await;
+    let in_team = in_team.expect("a team folder").node.id;
+
+    Borrowed {
+        ada,
+        ben,
+        of_ada,
+        own,
+        in_team,
+    }
+}
+
+#[laravel::test(app = support::app)]
+async fn a_delete_says_whether_it_can_be_undone_and_else_whose_trash_it_went_to(app: Application) {
+    let Borrowed {
+        ada,
+        ben,
+        of_ada,
+        own,
+        in_team,
+    } = borrowed(&app).await;
+
+    for (ids, restorable, owner) in [
+        (vec![of_ada[0]], false, json!("ada")),
+        (vec![own], true, Value::Null),
+        (vec![in_team], true, Value::Null),
+    ] {
+        trashed(&app, &ben, &ids)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .flash("trashed.restorable", restorable)
+            .flash("trashed.owner", owner);
+    }
+    trashed(&app, &ada, &[of_ada[1]])
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("trashed.restorable", true);
 }

@@ -1,6 +1,7 @@
 use crate::support::{groups_of, shows_position};
-use acloud_api::ShareTargets;
+use acloud_api::{LinkRules, ShareTargets};
 use acloud_core::Cloud;
+use acloud_files::shares::link_policy;
 use acloud_people::groups::Which;
 use laravel::prelude::*;
 
@@ -39,4 +40,17 @@ pub async fn index(
         .collect();
 
     Ok(Json(ShareTargets { people, groups }))
+}
+
+pub async fn rules(
+    Authenticated(_account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+) -> Result<Json<LinkRules>> {
+    let mut c = cloud.base.connection().await?;
+    let policy = link_policy(&mut c).await?;
+
+    Ok(Json(LinkRules {
+        password_required: policy.needs_password,
+        expiry_days: policy.days,
+    }))
 }

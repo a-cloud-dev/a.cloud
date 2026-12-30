@@ -48,3 +48,17 @@ test('undo is offered only where a move changes no owner', () => {
   expect(moved(1, 40)).toBeUndefined()
   expect(moved(40, 1)).toBeUndefined()
 })
+
+test('a delete offers undo only where the server says it works, and else names whose trash it is', () => {
+  const told = (trashed: { restorable: boolean; owner: string | null }) => {
+    vi.mocked(toast).mockClear()
+    trashEntries([entry(2, 'a.txt')])
+    visit.mock.calls.at(-1)?.[1].onSuccess({ flash: { trashed } })
+    return vi.mocked(toast).mock.calls[0]
+  }
+
+  expect(told({ restorable: true, owner: null })?.[1]?.action).toMatchObject({ label: 'Undo' })
+  expect(told({ restorable: false, owner: 'Ada' })?.[0]).toBe('Moved to Ada’s trash')
+  expect(told({ restorable: false, owner: 'Ada' })?.[1]?.action).toBeUndefined()
+  expect(told({ restorable: false, owner: null })?.[0]).toBe('Moved to the trash of their owners')
+})

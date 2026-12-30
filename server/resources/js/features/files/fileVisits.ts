@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
-import type { Errors, RequestPayload } from '@inertiajs/core'
-import type { FileEntry, FilesAction, FilesActionRequest } from '@/types/api'
+import type { Errors, Page, RequestPayload } from '@inertiajs/core'
+import type { FileEntry, FilesAction, FilesActionRequest, TrashNotice } from '@/types/api'
 import { currentTranslator, tNow, tNowPlural } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { notify, notifyError } from '@/ui/dom/snackbar'
@@ -33,7 +33,7 @@ function problemOf(errors: Errors, entries: readonly FileEntry[]): string {
   return tNow('toast.refused', { names: refused.map((entry) => entry.name).join(', '), reason })
 }
 
-function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: string) => void): void {
+function visitStep(step: Step, onSuccess: (page?: Page) => void, onFailure: (problem: string) => void): void {
   const { ids, update } = step
   const keepsRows = isPastFirstPage() && update !== undefined && !step.bringsBack
   const fail = (problem: string) => {
@@ -68,7 +68,7 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: strin
 
 type Extra = Pick<FilesActionRequest, 'parentId' | 'names'>
 
-function act(action: FilesAction, entries: readonly FileEntry[], onDone: () => void, extra: Partial<Extra> = {}, shown: Pick<Step, 'update' | 'bringsBack'> = {}): void {
+function act(action: FilesAction, entries: readonly FileEntry[], onDone: (page?: Page) => void, extra: Partial<Extra> = {}, shown: Pick<Step, 'update' | 'bringsBack'> = {}): void {
   const data = { action, ids: entries.map((entry) => entry.id), ...extra }
   visitStep({ method: 'post', url: '/files/actions', data, entries, ids: idSet(entries), ...shown }, onDone, () => undefined)
 }
@@ -82,9 +82,15 @@ export function restoreEntries(entries: readonly FileEntry[]): void {
   act('restore', entries, () => notify(tNowPlural('toast.restored', entries.length)), {}, { update: () => null, bringsBack: true })
 }
 
+function notifyTrashed(entries: readonly FileEntry[], notice: TrashNotice | undefined): void {
+  const count = entries.length
+  if (notice?.restorable) notify(tNowPlural('toast.trashed', count), { action: { label: tNow('common.undo'), run: () => restoreEntries(entries) } })
+  else if (notice?.owner) notify(tNowPlural('toast.trashedTo', count, { owner: notice.owner }))
+  else notify(tNowPlural('toast.trashedToOwners', count))
+}
+
 export function trashEntries(entries: readonly FileEntry[]): void {
-  const undo = { label: tNow('common.undo'), run: () => restoreEntries(entries) }
-  act('trash', entries, () => notify(tNowPlural('toast.trashed', entries.length), { action: undo }), {}, { update: () => null })
+  act('trash', entries, (page) => notifyTrashed(entries, page?.flash.trashed), {}, { update: () => null })
 }
 
 export function purgeEntries(entries: readonly FileEntry[]): void {
