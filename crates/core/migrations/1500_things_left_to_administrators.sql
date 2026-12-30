@@ -10,6 +10,8 @@ CREATE TABLE public.plugin_resources_kept (
     CHECK ((to_person IS NOT NULL) = (decided IS NOT DISTINCT FROM 'given'))
 );
 
+ALTER TABLE public.plugin_resources_left ADD COLUMN is_held boolean NOT NULL DEFAULT false;
+
 CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
     LANGUAGE sql
     SET search_path TO 'pg_catalog', 'pg_temp'
@@ -21,6 +23,7 @@ CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
             (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS micros
         FROM public.plugin_resources_kept k
         JOIN public.plugin_resources r USING (number)
+        JOIN public.plugins p ON p.id = r.plugin_id
         WHERE k.number = of_number AND k.decided IS NOT NULL
     ),
     waiting AS (
@@ -54,10 +57,16 @@ CREATE FUNCTION public.plugin_resource_decided() RETURNS trigger
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 BEGIN
+    DELETE FROM public.plugin_work w USING public.plugin_resources r
+    WHERE r.number = NEW.number
+      AND (w.scope, w.tenant, w.plugin_id, w.kind, w.job_key)
+          = (r.tenant, r.tenant, r.plugin_id, 'event', r.number::text)
+      AND w.name IN ('thing.handed-over', 'thing.deleted')
+      AND w.payload ->> 'source' = 'platform';
     PERFORM public.tell_app_of_decision(NEW.number);
     RETURN NULL;
 END $$;
 
-CREATE TRIGGER decided_tells_the_app AFTER UPDATE OF decided ON public.plugin_resources_kept
-    FOR EACH ROW WHEN (NEW.decided IS NOT NULL AND NEW.decided IS DISTINCT FROM OLD.decided)
+CREATE TRIGGER decided_tells_the_app AFTER UPDATE OF decided, to_person ON public.plugin_resources_kept
+    FOR EACH ROW WHEN ((NEW.decided, NEW.to_person) IS DISTINCT FROM (OLD.decided, OLD.to_person))
     EXECUTE FUNCTION public.plugin_resource_decided();

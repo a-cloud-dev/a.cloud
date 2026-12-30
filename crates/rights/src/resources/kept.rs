@@ -4,14 +4,14 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use super::declared::declared_on;
-use super::left::{Left, is_here};
-use super::ownership::{delete, insert_resource, move_owner};
+use super::left::Left;
+use super::ownership::{delete, insert_resource};
 use super::{Resource, check_reference};
-use crate::audit::{record, record_by};
-use crate::{AppRights, Call, Error, Principal, Result};
-use acloud_people::{Administrator, By};
+use crate::audit::record;
+use crate::{Call, Error, Principal, Result};
 
 const LONGEST_NAME: usize = 120;
+pub const LEFT_PER_APP: i64 = 1000;
 pub(super) const DECIDED: &str = "an administrator has already decided";
 
 const HEARS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_subscriptions
@@ -31,15 +31,14 @@ const KEEP: &str = "INSERT INTO plugin_resources_kept AS k (number, name, size, 
         left_at = CASE WHEN k.decided IS NULL THEN k.left_at ELSE excluded.left_at END,
         decided = NULL, to_person = NULL, decided_at = NULL
     WHERE (k.name, k.size, k.decided) IS DISTINCT FROM (excluded.name, excluded.size, NULL)";
-const IS_TO_BE_DELETED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_kept
-    WHERE number = $1 AND decided = 'delete')";
-const LOCK: &str = "SELECT r.tenant, r.plugin_id, r.kind, r.resource_id, k.decided IS NOT NULL
-    FROM plugin_resources r JOIN plugin_resources_kept k USING (number)
-    WHERE number = $1 FOR UPDATE OF r";
-const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources WHERE number = $1)";
-const DECIDE: &str = "UPDATE plugin_resources_kept
-    SET decided = $2, to_person = $3, decided_at = $4 WHERE number = $1";
-const NOT_LEFT: &str = "DELETE FROM plugin_resources_left WHERE number = $1";
+const STATE: &str = "SELECT decided FROM plugin_resources_kept WHERE number = $1";
+const COUNT: &str = "SELECT count(*) FROM plugin_resources_kept k
+    JOIN plugin_resources r USING (number) WHERE (r.tenant, r.plugin_id) = ($1, $2)";
+const IS_CHOSEN_FOR: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_left l
+        JOIN people_gone g USING (person)
+        JOIN users u ON u.id = g.to_user AND NOT u.is_disabled
+        WHERE l.number = $1)
+    AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept WHERE number = $1)";
 const OWNER: &str = "SELECT owner_id FROM plugin_resources
     WHERE (tenant, plugin_id, kind, resource_id) = ($1, $2, $3, $4)";
 const LOCK_DECISION: &str = "SELECT r.number, k.name, r.owner_id, k.to_person
@@ -93,6 +92,34 @@ fn plain(name: &str) -> Option<String> {
     Some(without_hidden(short.trim_end())).filter(|name| !name.is_empty())
 }
 
+async fn is_first(
+    conn: &mut PgConnection,
+    by: &Call,
+    (number, resource): (i64, &Resource),
+) -> Result<bool> {
+    let state: Option<Option<Decision>> = sqlx::query_scalar(STATE)
+        .bind(number)
+        .fetch_optional(&mut *conn)
+        .await?;
+    match state {
+        Some(Some(Decision::Delete)) => Err(Error::Conflict(DECIDED.into())),
+        Some(decided) => Ok(decided.is_some()),
+        None => {
+            let count: i64 = sqlx::query_scalar(COUNT)
+                .bind(&by.tenant)
+                .bind(&resource.owner)
+                .fetch_one(conn)
+                .await?;
+            if count >= LEFT_PER_APP {
+                return Err(Error::Limit(format!(
+                    "administrators have to decide about {LEFT_PER_APP} things of this app first"
+                )));
+            }
+            Ok(true)
+        }
+    }
+}
+
 async fn keep(
     conn: &mut PgConnection,
     by: &Call,
@@ -101,25 +128,19 @@ async fn keep(
 ) -> Result<()> {
     let size = leaves.size.map(i64::try_from).transpose();
     let size = size.map_err(|_| Error::Invalid("this size is too large".into()))?;
-    let is_to_be_deleted: bool = sqlx::query_scalar(IS_TO_BE_DELETED)
-        .bind(number)
-        .fetch_one(&mut *conn)
-        .await?;
-    if is_to_be_deleted {
-        return Err(Error::Conflict(DECIDED.into()));
-    }
+    let is_first = is_first(conn, by, (number, resource)).await?;
     sqlx::query(NOBODYS)
         .bind(number)
         .execute(&mut *conn)
         .await?;
-    let kept = sqlx::query(KEEP)
+    sqlx::query(KEEP)
         .bind(number)
         .bind(plain(&leaves.name))
         .bind(size)
         .bind(unix_now())
         .execute(&mut *conn)
         .await?;
-    if kept.rows_affected() == 0 {
+    if !is_first {
         return Ok(());
     }
     note(conn, &by.tenant, resource, "component.leave").await
@@ -180,7 +201,16 @@ pub async fn leave_later(
     declared_on(conn, by, &resource.kind).await?;
     let number = match find(conn, by, resource).await? {
         Some((_, true)) => return Err(Error::Conflict("others still have it".into())),
-        Some((number, false)) => number,
+        Some((number, false)) => {
+            let is_chosen_for: bool = sqlx::query_scalar(IS_CHOSEN_FOR)
+                .bind(number)
+                .fetch_one(&mut *conn)
+                .await?;
+            if is_chosen_for {
+                return Err(Error::Conflict("somebody was chosen to get it".into()));
+            }
+            number
+        }
         None => {
             insert_resource(conn, &by.tenant, resource, None).await?;
             let added = find(conn, by, resource).await?;
@@ -222,6 +252,9 @@ pub async fn end(
     let Some(found) = found else {
         return Ok(Ended::Nothing);
     };
+    if decision == Decision::Given && found.owner_id.is_none() {
+        return Ok(Ended::Nothing);
+    }
     if decision == Decision::Delete {
         delete(conn, &by.tenant, resource).await?;
         note(conn, &by.tenant, resource, "component.unregister").await?;
@@ -241,107 +274,6 @@ pub async fn end(
             None => Ended::Nothing,
         },
     )
-}
-
-fn refused(reason: &str) -> acloud_base::Error {
-    acloud_base::Error::invalid("manager", reason)
-}
-
-pub(super) struct Waiting {
-    number: i64,
-    tenant: String,
-    resource: Resource,
-}
-
-pub(super) async fn lock_kept(
-    conn: &mut PgConnection,
-    number: i64,
-) -> acloud_base::Result<Option<Waiting>> {
-    let found: Option<(String, String, String, String, bool)> = sqlx::query_as(LOCK)
-        .bind(number)
-        .fetch_optional(conn)
-        .await?;
-    match found {
-        Some((_, _, _, _, true)) => Err(refused(DECIDED)),
-        Some((tenant, owner, kind, id, false)) => Ok(Some(Waiting {
-            number,
-            tenant,
-            resource: Resource { owner, kind, id },
-        })),
-        None => Ok(None),
-    }
-}
-
-impl Waiting {
-    pub(super) async fn give(
-        &self,
-        conn: &mut PgConnection,
-        by: Administrator<'_>,
-        to: i64,
-    ) -> acloud_base::Result<()> {
-        let is_moved = is_here(conn, to).await.unwrap_or(false)
-            && move_owner(conn, &self.tenant, &self.resource, to)
-                .await
-                .is_ok();
-        if !is_moved {
-            return Err(refused("name an active account"));
-        }
-        let decided = (Decision::Given, Some(to));
-        self.note_decision(conn, by, decided, "iam.plugin_resource.manager")
-            .await
-    }
-
-    async fn note_decision(
-        &self,
-        conn: &mut PgConnection,
-        by: Administrator<'_>,
-        (decision, to): (Decision, Option<i64>),
-        action: &str,
-    ) -> acloud_base::Result<()> {
-        sqlx::query(DECIDE)
-            .bind(self.number)
-            .bind(decision)
-            .bind(to)
-            .bind(unix_now())
-            .execute(&mut *conn)
-            .await?;
-        sqlx::query(NOT_LEFT)
-            .bind(self.number)
-            .execute(&mut *conn)
-            .await?;
-        let details = json!({"tenant": self.tenant, "kind": self.resource.kind,
-            "id": self.resource.id, "user": to});
-        record_by(conn, by, action, &self.resource.owner, details).await
-    }
-}
-
-impl AppRights {
-    pub async fn delete_left(&self, by: &By<'_>, number: i64) -> acloud_base::Result<()> {
-        self.iam.manager(by).await?;
-        let (mut tx, administrator) = by.begin_administering(&self.db).await?;
-        let Some(waiting) = lock_kept(&mut tx, number).await? else {
-            let exists: bool = sqlx::query_scalar(EXISTS)
-                .bind(number)
-                .fetch_one(&mut *tx)
-                .await?;
-            return Err(if exists {
-                refused("only what an app left to administrators can be deleted here")
-            } else {
-                acloud_base::Error::NotFound
-            });
-        };
-        let decided = (Decision::Delete, None);
-        waiting
-            .note_decision(
-                &mut tx,
-                administrator,
-                decided,
-                "iam.plugin_resource.delete",
-            )
-            .await?;
-        tx.commit().await?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]

@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use acloud_base::notices::{Notice, notify};
 use acloud_base::{Db, Tx};
-use acloud_rights::resources::{Decision, Ended, Left, Resource, Settled, end, settle};
+use acloud_rights::resources::{
+    Decision, Ended, LEFT_PER_APP, Left, Resource, Settled, end, settle,
+};
 use acloud_rights::{Call, Error, Principal, Result};
 
 use crate::search::indexing::forget_about;
@@ -26,8 +28,12 @@ const DECIDED: &str = "SELECT payload -> 'subject' ->> 'kind', payload -> 'subje
       AND claimed_until > (extract(epoch FROM clock_timestamp()) * 1000000)::bigint
       AND failed_at IS NULL
     FOR SHARE";
-const TELL_AGAIN: &str = "SELECT tell_app_of_decision(number) FROM plugin_resources_kept
-    WHERE decided IS NOT NULL ORDER BY number";
+const UNANSWERED: &str = "SELECT number FROM plugin_resources_kept
+    JOIN plugin_resources r USING (number) JOIN plugins p ON p.id = r.plugin_id
+    WHERE decided = 'delete' OR (decided = 'given' AND r.owner_id IS NOT NULL)
+    ORDER BY number";
+const TELL_AGAIN: &str = "SELECT tell_app_of_decision($1)";
+const TELL_HELD: &str = include_str!("../../sql/tell_held.sql");
 const LANGUAGE: &str = "SELECT language FROM users WHERE id = $1";
 const DUE: &str = include_str!("../../sql/left_due.sql");
 
@@ -97,9 +103,40 @@ async fn tell_receiver(tx: &mut Tx, app: &str, to: i64, name: Option<&str>) -> R
     Ok(notify(tx, &[to], &notice).await?)
 }
 
-async fn tell_again(mut tx: Tx) -> Result<()> {
-    sqlx::query(TELL_AGAIN).execute(tx.conn().await?).await?;
+async fn tell_again(db: &Db, number: i64) -> Result<()> {
+    let mut tx = db.begin();
+    let told = sqlx::query(TELL_AGAIN).bind(number);
+    told.execute(tx.conn().await?).await?;
     Ok(tx.commit().await?)
+}
+
+async fn tell_held(db: &Db) -> Result<()> {
+    let mut tx = db.begin();
+    let told = sqlx::query(TELL_HELD).bind(LEFT_PER_APP);
+    told.execute(tx.conn().await?).await?;
+    Ok(tx.commit().await?)
+}
+
+async fn tell_apps_again(db: &Db) -> Option<Error> {
+    let mut failure = tell_held(db).await.err();
+    let unanswered: Result<Vec<i64>> = async {
+        let mut tx = db.begin();
+        let asked = sqlx::query_scalar(UNANSWERED);
+        Ok(asked.fetch_all(tx.conn().await?).await?)
+    }
+    .await;
+    match unanswered {
+        Ok(numbers) => {
+            for number in numbers {
+                if let Err(error) = tell_again(db, number).await {
+                    tracing::error!(number, %error, "an app does not hear a decision again");
+                    failure = Some(error);
+                }
+            }
+        }
+        Err(error) => failure = Some(error),
+    }
+    failure
 }
 
 async fn due(tx: &mut Tx, after: i64, only: Option<i64>) -> Result<Vec<i64>> {
@@ -112,8 +149,8 @@ async fn due(tx: &mut Tx, after: i64, only: Option<i64>) -> Result<Vec<i64>> {
 }
 
 pub async fn clear_farewells(db: &Db) -> Result<u64> {
-    let (mut cleared, mut after, mut failure) = (0, 0, None);
-    tell_again(db.begin()).await?;
+    let (mut cleared, mut after) = (0, 0);
+    let mut failure = tell_apps_again(db).await;
     loop {
         let found = due(&mut db.begin(), after, None).await?;
         for number in &found {

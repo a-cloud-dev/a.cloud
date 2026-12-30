@@ -119,6 +119,24 @@ async fn leave(
     forget_about(tx, &by.tenant, &thing).await
 }
 
+async fn leave_in_event(
+    mut tx: Tx,
+    by: &Call,
+    event: &str,
+    (thing, leaves): (Resource, Leaves),
+) -> CapabilityResult<()> {
+    match leave(&mut tx, by, Some(event), (thing.clone(), leaves)).await {
+        Err(full @ Error::Limit(_)) => {
+            let left = told(&mut tx, by, event).await?;
+            left.hold_back(tx.conn().await?, &thing).await?;
+            tx.commit().await?;
+            Err(full)
+        }
+        Ok(()) => Ok(tx.commit().await?),
+        Err(error) => Err(error),
+    }
+}
+
 #[async_trait]
 impl Capability for Farewells {
     const ABOUT: About = About {
@@ -129,6 +147,7 @@ impl Capability for Farewells {
 
     async fn call(&self, turn: &mut Turn<'_>, call: FarewellCall) -> Answer {
         let by = turn.call;
+        turn.refuse_guests()?;
         let mut tx = self.host.begin();
         let answer = match call {
             FarewellCall::GivenTo { event } => {
@@ -167,8 +186,8 @@ impl Capability for Farewells {
                 id,
                 leaves,
             } => {
-                leave(&mut tx, by, Some(&event), (thing(by, kind, id), leaves)).await?;
-                None
+                let about = (thing(by, kind, id), leaves);
+                return leave_in_event(tx, by, &event, about).await.map(|()| None);
             }
             FarewellCall::LeaveLater { kind, id, leaves } => {
                 leave(&mut tx, by, None, (thing(by, kind, id), leaves)).await?;

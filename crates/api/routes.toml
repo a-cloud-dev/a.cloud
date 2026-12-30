@@ -251,6 +251,7 @@ instance = "InstanceInfo"
 "DELETE /shares/{id}" = { output = "204", access = "session", trail = { action = "share.delete", object = "share" } }
 "PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", trail = { action = "admin.plugin_resource.manager", object = "plugin_resource" } }
 "DELETE /admin/iam/plugin-resources/{id}" = { output = "the app that left the thing to administrators deletes it; anything else is refused", access = "admin", trail = { action = "admin.plugin_resource.delete", object = "plugin_resource" } }
+"DELETE /admin/iam/plugin-resources/{id}/decision" = { output = "what was decided about a thing an app left waits for a decision again, as long as the app has not answered", access = "admin", trail = { action = "admin.plugin_resource.take_back", object = "plugin_resource" } }
 "POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin", trail = { none = "changes nothing" } }
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin", trail = { none = "changes nothing" } }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }

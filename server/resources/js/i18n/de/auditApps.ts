@@ -39,6 +39,8 @@ export const deAuditApps = {
   'audit.sentence.admin.plugin_resource.delete': '{actor} hat gelöscht, was eine App aufbewahrt hatte: „{object}“',
   'audit.action.admin.plugin_resource.manager': 'Verwalter für eine Plugin-Ressource benannt',
   'audit.sentence.admin.plugin_resource.manager': '{actor} hat einen neuen Verwalter für die Plugin-Ressource „{object}“ benannt',
+  'audit.action.admin.plugin_resource.take_back': 'Entscheidung über Aufbewahrtes zurückgenommen',
+  'audit.sentence.admin.plugin_resource.take_back': '{actor} hat die Entscheidung über „{object}“ zurückgenommen',
   'audit.action.admin.plugin.subscription': 'Ereignis erlaubt oder verboten',
   'audit.sentence.admin.plugin.subscription': '{actor} hat ein Ereignis eines Plugins erlaubt oder verboten',
   'audit.action.admin.app.allow': 'Abgeschaltetes wieder erlaubt',

@@ -108,6 +108,7 @@ fn administration(route: &mut Router) {
         iam::name_plugin_manager,
     );
     route.delete("/iam/plugin-resources/{id}", iam::delete_left_thing);
+    route.delete("/iam/plugin-resources/{id}/decision", iam::take_back);
     route.post("/iam/check", iam::check);
     route.post("/iam/who-can", iam::who_can);
     route.get("/iam/users/{id}/access", iam::what_can);

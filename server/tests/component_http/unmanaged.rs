@@ -1,3 +1,5 @@
+use acloud_base::Ask;
+use acloud_base::audit::{Filter, search};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::testing::plugin_fill::leave_to_administrators;
@@ -92,4 +94,21 @@ async fn an_administrator_deletes_what_an_app_left_and_nobody_else_does() {
     let named = json!({"kind": "user", "id": carol.user.id});
     let manager = format!("{route}/manager");
     assert_eq!(world.admin_send("PUT", &manager, named).await.0, 422);
+    let decision = format!("{route}/decision");
+    let by_carol = world.app.delete(&decision).acting_as(&carol).await;
+    by_carol.assert_forbidden();
+    let taken = world.admin_send("DELETE", &decision, json!({})).await;
+    assert_eq!(taken.0, 302);
+    let open = listed(&world).await;
+    assert_eq!(open[0]["left"]["state"], "undecided");
+    let mut c = cloud.connection().await.expect("a connection");
+    for action in ["delete", "take_back"] {
+        let filter = Filter {
+            action: Some(format!("admin.plugin_resource.{action}")),
+            outcome: Some("ok".to_owned()),
+            ..Filter::default()
+        };
+        let trail = search(&mut c, &filter, &Ask::first(9)).await.expect("read");
+        assert_eq!(trail.items[0].object_label, "notes: anna@example.org");
+    }
 }

@@ -35,6 +35,7 @@ async fn may_not_administer(w: &World, by: &By<'_>, kept: i64, rights: &AppRight
     refused(w.cloud.iam.list_rules(by).await);
     refused(rights.name_plugin_manager(by, 1, Principal::User(1)).await);
     refused(rights.delete_left(by, 1).await);
+    refused(rights.take_back(by, 1).await);
     refused(rights.unmanaged(by).await);
     refused(w.cloud.access.save_zones(by, &[vpn()]).await);
     refused(w.cloud.access.save_policies(by, &[]).await);

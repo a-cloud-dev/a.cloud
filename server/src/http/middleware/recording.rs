@@ -9,7 +9,7 @@ use crate::identity::audit::{Actor, Object, record};
 use crate::identity::login::Arrival;
 use crate::identity::shared::shared;
 use crate::identity::trail::{self, Matched};
-use crate::support::{Account, groups_of};
+use crate::support::{Account, groups_of, unmanaged};
 
 const LABEL_FIELDS: [&str; 6] = [
     "username",
@@ -118,6 +118,7 @@ async fn label_of(cloud: &Cloud, matched: &Matched, request: &Request) -> String
             .await
             .ok()
             .map(|provider| provider.label),
+        ("plugin_resource", Ok(number)) => unmanaged::label(cloud, number).await.ok().flatten(),
         _ => None,
     };
     known

@@ -77,6 +77,15 @@ test('a decision stands and the row says what it waits for', async () => {
   expect(() => control('Delete')).toThrow()
 })
 
+test('a decision can be taken back while the app has not answered', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<UnmanagedThings things={[decided('deleting', null)]} users={[ANNA]} />)
+
+  await press('Take back')
+
+  expect(seen[0]).toMatchObject({ method: 'delete', url: expect.stringContaining('/admin/iam/plugin-resources/42/decision') })
+})
+
 test('the rest of a long list is counted for its app', async () => {
   await draw(<UnmanagedThings things={[{ ...MAIL, moreOfApp: 12 }, PLAN]} users={[ANNA]} />)
 

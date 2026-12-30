@@ -40,6 +40,9 @@ const LISTED: &str = concat!(
     ORDER BY r.plugin_id, r.place"
 );
 
+const SAID_OF: &str = "SELECT r.plugin_id, coalesce(k.name, r.kind) FROM plugin_resources r
+    LEFT JOIN plugin_resources_kept k USING (number) WHERE number = $1";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unmanaged {
     pub number: i64,
@@ -93,6 +96,13 @@ impl From<Row> for Unmanaged {
 }
 
 impl AppRights {
+    pub async fn said_of(&self, number: i64) -> Result<Option<(String, String)>> {
+        Ok(sqlx::query_as(SAID_OF)
+            .bind(number)
+            .fetch_optional(&self.db)
+            .await?)
+    }
+
     pub async fn unmanaged(&self, by: &By<'_>) -> Result<Vec<Unmanaged>> {
         self.iam.manager(by).await?;
         let kinds = self.plugin_kinds().await?;

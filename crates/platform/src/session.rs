@@ -22,6 +22,7 @@ struct Ready {
     invocation: Invocation,
     transaction: PlatformTransaction,
     read_only: bool,
+    is_guest: bool,
     zone: String,
     caller: Option<String>,
     named: Option<Actor>,
@@ -41,7 +42,7 @@ impl Session {
         capabilities: Host,
         host: &Stores,
         invocation: Result<Invocation, Fault>,
-        (files, read_only, zone, chain): (Vec<String>, bool, &str, &[PluginId]),
+        (files, (read_only, is_guest), zone, chain): (Vec<String>, (bool, bool), &str, &[PluginId]),
         routes: Routes,
     ) -> Self {
         let mode = if read_only {
@@ -58,6 +59,7 @@ impl Session {
             ),
             invocation,
             read_only,
+            is_guest,
             zone: zone.to_owned(),
             caller: calling(chain),
             named: None,
@@ -87,6 +89,7 @@ async fn run(
     let mut turn = Turn {
         call: &ready.invocation,
         caller: ready.caller.as_deref(),
+        is_guest: ready.is_guest,
         transaction: &mut ready.transaction,
         blobs,
         requests,

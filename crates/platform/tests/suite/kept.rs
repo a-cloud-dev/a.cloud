@@ -22,7 +22,7 @@ const SECOND: i64 = 1_000_000;
 const HALF_A_DAY: i64 = 12 * 3600;
 
 impl Leaving {
-    async fn left(&self) {
+    pub(crate) async fn left(&self) {
         self.remove(Fate::Keep).await;
         let (told, event) = self.told().await;
         let said = self
@@ -32,24 +32,24 @@ impl Leaving {
         self.done(&told).await;
     }
 
-    async fn done(&self, told: &[Delivery]) {
+    pub(crate) async fn done(&self, told: &[Delivery]) {
         for one in told {
             self.env.capabilities.work.done(one).await.unwrap();
         }
     }
 
-    async fn shown(&self) -> Vec<Unmanaged> {
+    pub(crate) async fn shown(&self) -> Vec<Unmanaged> {
         let by = self.env.cloud.by(self.env.ada);
         self.env.cloud.app_rights.unmanaged(&by).await.unwrap()
     }
 
-    async fn one(&self, id: &str) -> Unmanaged {
+    pub(crate) async fn one(&self, id: &str) -> Unmanaged {
         let found = self.shown().await;
         let named = found.into_iter().find(|one| one.id == id);
         named.expect("the thing is shown")
     }
 
-    async fn give(&self, id: &str, to: i64) -> Result<(), Error> {
+    pub(crate) async fn give(&self, id: &str, to: i64) -> Result<(), Error> {
         let number = store::resource_number(&self.env.cloud.db, SCOPE, NOTES, id)
             .await
             .unwrap();
@@ -60,7 +60,7 @@ impl Leaving {
             .await
     }
 
-    async fn delete(&self, id: &str, by: i64) -> Result<(), Error> {
+    pub(crate) async fn delete(&self, id: &str, by: i64) -> Result<(), Error> {
         let number = store::resource_number(&self.env.cloud.db, SCOPE, NOTES, id)
             .await
             .unwrap();
@@ -68,7 +68,7 @@ impl Leaving {
         rights.delete_left(&self.env.cloud.by(by), number).await
     }
 
-    async fn heard(&self, at: i64) -> Option<(Delivery, String)> {
+    pub(crate) async fn heard(&self, at: i64) -> Option<(Delivery, String)> {
         let found = claimed(&self.env, at).await;
         let mut things = found
             .into_iter()
@@ -83,7 +83,7 @@ impl Leaving {
     }
 }
 
-fn about(one: &Delivery) -> String {
+pub(crate) fn about(one: &Delivery) -> String {
     match &one.work {
         Work::Event {
             source,
@@ -98,7 +98,7 @@ fn about(one: &Delivery) -> String {
     }
 }
 
-async fn trail(world: &Leaving, action: &str) -> usize {
+pub(crate) async fn trail(world: &Leaving, action: &str) -> usize {
     let filter = Filter {
         action: Some(action.into()),
         ..Filter::default()

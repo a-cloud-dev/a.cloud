@@ -1,7 +1,7 @@
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::kept::lock_kept;
+use super::decisions::lock_kept;
 use super::managed::Managed;
 use super::members::NewShare;
 use super::ownership::move_owner;

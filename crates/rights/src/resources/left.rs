@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
+use acloud_base::secret::unix_now;
 use acloud_people::gone::{Receiver, receiver};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use super::kept::DECIDED;
+use super::decisions::{reopen, set_decision};
+use super::kept::{DECIDED, Decision};
 use super::managed::Managed;
 use super::members::NewShare;
 use super::ownership::{delete, move_owner};
@@ -18,7 +20,8 @@ const THINGS: &str = concat!(
     FROM plugin_resources_left l JOIN plugin_resources r USING (number)
     WHERE l.person = $1 AND r.tenant = $2 AND r.plugin_id = $3 AND r.number > $4
       AND r.owner_id IS NULL
-      AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number)
+      AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k
+                      WHERE k.number = r.number AND k.decided IS DISTINCT FROM 'given')
       AND NOT (r.shared AND ",
     include_str!("../../sql/is_managed.sql"),
     ") ORDER BY r.number LIMIT $5"
@@ -41,7 +44,9 @@ const LOCK_NUMBER: &str = "SELECT tenant, plugin_id, kind, resource_id, shared, 
                   = (r.tenant, r.plugin_id, r.kind, r.resource_id)) AS is_shared_out,
         ARRAY(SELECT g.to_user FROM plugin_resources_left l JOIN people_gone g USING (person)
               WHERE l.number = r.number AND g.to_user IS NOT NULL ORDER BY g.gone_at DESC)
-            AS receivers
+            AS receivers,
+        EXISTS (SELECT 1 FROM plugin_resources_kept k
+                WHERE k.number = r.number AND k.decided = 'given') AS is_handed_over
     FROM plugin_resources r WHERE number = $1 FOR UPDATE OF r";
 const IS_MANAGED: &str = concat!(
     "SELECT ",
@@ -59,7 +64,10 @@ const IS_HERE: &str =
 const SETTLED: &str = "WITH kept AS (DELETE FROM plugin_resources_kept WHERE number = $1)
     DELETE FROM plugin_resources_left WHERE number = $1";
 const IS_DECIDED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_kept
-    WHERE number = $1 AND decided IS NOT NULL)";
+    WHERE number = $1 AND decided = 'delete')";
+const HOLD: &str = "UPDATE plugin_resources_left l SET is_held = true FROM plugin_resources r
+    WHERE r.number = l.number AND l.person = $1
+      AND (r.tenant, r.plugin_id, r.kind, r.resource_id) = ($2, $3, $4, $5)";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
@@ -109,6 +117,7 @@ struct Locked {
     was_alone: Option<bool>,
     is_shared_out: bool,
     receivers: Vec<i64>,
+    is_handed_over: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -183,6 +192,18 @@ impl Place<'_> {
             "id": self.resource.id, "owner": owner,
             "reason": "the person it belonged to is gone"});
         Ok(record(conn, None, action, &self.resource.owner, details).await?)
+    }
+
+    async fn hand_on(&self, conn: &mut PgConnection, to: Option<i64>) -> Result<Settled> {
+        let Some(to) = to else {
+            reopen(conn, self.number, Some(unix_now())).await?;
+            self.note(conn, "component.leave", None).await?;
+            return Ok(Settled::Open);
+        };
+        self.give(conn, to).await?;
+        set_decision(conn, self.number, (Decision::Given, Some(to))).await?;
+        self.note(conn, "component.transfer", Some(to)).await?;
+        Ok(Settled::Given)
     }
 
     async fn settled(&self, conn: &mut PgConnection) -> Result<()> {
@@ -306,6 +327,18 @@ impl Left<'_> {
         Ok(self.alone(conn, resource).await?.number)
     }
 
+    pub async fn hold_back(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
+        sqlx::query(HOLD)
+            .bind(self.person)
+            .bind(&self.by.tenant)
+            .bind(&resource.owner)
+            .bind(&resource.kind)
+            .bind(&resource.id)
+            .execute(conn)
+            .await?;
+        Ok(())
+    }
+
     pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
         let place = self.alone(conn, resource).await?;
         delete(conn, place.tenant, resource).await?;
@@ -333,6 +366,13 @@ pub async fn settle(conn: &mut PgConnection, number: i64, may_give: bool) -> Res
         is_shared: found.shared,
     };
     let is_settled = found.owner_id.is_some() || is_managed(conn, number).await? && found.shared;
+    let receiver = match found.receivers.first() {
+        Some(to) if may_give && is_here(conn, *to).await? => Some(*to),
+        _ => None,
+    };
+    if found.is_handed_over && !is_settled && !found.is_shared_out {
+        return place.hand_on(conn, receiver).await;
+    }
     if !is_settled && !found.is_shared_out && (!found.shared || found.was_alone == Some(true)) {
         delete(conn, place.tenant, &resource).await?;
         place.note(conn, "component.unregister", None).await?;
@@ -341,13 +381,13 @@ pub async fn settle(conn: &mut PgConnection, number: i64, may_give: bool) -> Res
             resource,
         });
     }
-    let outcome = match found.receivers.first() {
-        Some(to) if may_give && !is_settled && is_here(conn, *to).await? => {
+    let outcome = match receiver {
+        Some(to) if !is_settled => {
             if found.shared && place.actions(conn).await?.is_none() {
                 return Ok(Settled::Waiting);
             }
-            place.give(conn, *to).await?;
-            place.note(conn, "component.transfer", Some(*to)).await?;
+            place.give(conn, to).await?;
+            place.note(conn, "component.transfer", Some(to)).await?;
             Settled::Given
         }
         _ => Settled::Open,

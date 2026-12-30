@@ -273,6 +273,18 @@ pub async fn delete_left_thing(
     Ok(Redirect::back())
 }
 
+pub async fn take_back(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    arrived: Request,
+) -> Result<Redirect> {
+    let by = by::person(&cloud, account.user.id, by::client(&arrived));
+    cloud.app_rights.take_back(&by, id).await?;
+
+    Ok(Redirect::back())
+}
+
 pub async fn name_plugin_manager(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,

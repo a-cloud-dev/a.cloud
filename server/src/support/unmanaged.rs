@@ -6,6 +6,7 @@ use acloud_rights::resources::{Decision, Kept, Unmanaged};
 
 use crate::support::by::Operator;
 
+const AUDIT_LANGUAGE: &str = "en";
 const TIME_TO_ANSWER: i64 = 24 * 60 * 60;
 
 fn left(kept: Kept, is_on: bool, now: i64) -> LeftThingView {
@@ -39,6 +40,14 @@ fn shown((app, one, more_of_app): (String, Unmanaged, i64), now: i64) -> Unmanag
         left: one.left.map(|kept| left(kept, one.is_on, now)),
         more_of_app,
     }
+}
+
+pub async fn label(cloud: &Cloud, number: i64) -> laravel::Result<Option<String>> {
+    let Some((plugin, name)) = cloud.app_rights.said_of(number).await? else {
+        return Ok(None);
+    };
+    let app = name_of(&mut *cloud.connection().await?, &plugin, AUDIT_LANGUAGE).await?;
+    Ok(Some(format!("{app}: {name}")))
 }
 
 pub async fn list(

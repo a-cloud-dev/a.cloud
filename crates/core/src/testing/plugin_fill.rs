@@ -276,3 +276,20 @@ pub async fn leave_to_administrators(db: &PgPool, id: &str, name: &str, size: i6
     .await?;
     Ok(())
 }
+
+pub async fn leave_many(db: &PgPool, plugin: &str, count: i64) -> Result<()> {
+    sqlx::query(
+        "WITH made AS (
+             INSERT INTO plugin_resources
+                 (tenant, plugin_id, kind, resource_id, owner_id, shared, created_at)
+             SELECT 'default', $1, 'page', 'many-' || n, NULL, false, 1700000000
+             FROM generate_series(1, $2) n RETURNING number)
+         INSERT INTO plugin_resources_kept (number, name, left_at)
+         SELECT number, 'One of many', 1700000000 FROM made",
+    )
+    .bind(plugin)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(())
+}

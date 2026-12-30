@@ -302,7 +302,7 @@ impl PlatformProvider for Platform {
             core_invocation(invocation),
             (
                 invocation.files.clone(),
-                invocation.caller.read_only,
+                (invocation.caller.read_only, invocation.caller.is_guest),
                 invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),

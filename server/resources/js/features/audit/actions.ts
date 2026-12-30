@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = [
   'admin.plugin.rollback',
   'admin.plugin_resource.delete',
   'admin.plugin_resource.manager',
+  'admin.plugin_resource.take_back',
   'admin.team_folder.create',
   'admin.team_folder.update',
   'admin.team_folder.delete',

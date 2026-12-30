@@ -52,6 +52,8 @@ function DeleteLeft({ thing, onClose }: { thing: UnmanagedResourceView; onClose:
   return <ConfirmDialog title={t('admin.users.unmanaged.deleteAsk', { name: nameOf(thing) })} description={t('admin.users.unmanaged.deleteBody', { app: thing.app })} confirmLabel={t('admin.users.unmanaged.delete')} onConfirm={remove} onCancel={onClose} />
 }
 
+const takeBack = (thing: UnmanagedResourceView) => router.delete(`/admin/iam/plugin-resources/${thing.id}/decision`, { preserveScroll: true, preserveState: true })
+
 function useDetail() {
   const t = useT()
   const format = useFormat()
@@ -92,7 +94,11 @@ export function UnmanagedThings({ things, users }: Props) {
                     {t('admin.users.unmanaged.open')}
                   </Button>
                 </>
-              ) : null}
+              ) : (
+                <Button variant="text" onClick={() => takeBack(thing)}>
+                  {t('admin.users.unmanaged.takeBack')}
+                </Button>
+              )}
             </li>
             {thing.moreOfApp > 0 ? <li className="px-4 pb-2 text-sm text-muted-foreground">{t('admin.users.unmanaged.more', { n: thing.moreOfApp, app: thing.app })}</li> : null}
           </Fragment>
