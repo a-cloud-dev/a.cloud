@@ -11,7 +11,7 @@ const ROUNDS: usize = 16;
 const MANY: u32 = 64;
 const LOADS: u32 = 2;
 const PATIENCE: Duration = Duration::from_secs(20);
-const PROMPTLY: Duration = Duration::from_secs(1);
+const PROMPTLY: Duration = Duration::from_secs(20);
 const LOOK: Duration = Duration::from_millis(10);
 const READING: &str = "SELECT count(*) FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock'

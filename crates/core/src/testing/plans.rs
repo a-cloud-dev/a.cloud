@@ -104,6 +104,27 @@ pub async fn looks_into(c: &mut PgConnection, table: &str) -> sqlx::Result<i64> 
     .await
 }
 
+pub async fn rows_read(c: &mut PgConnection, table: &str) -> sqlx::Result<i64> {
+    sqlx::query_scalar(
+        "SELECT (COALESCE(seq_tup_read, 0) + COALESCE(idx_tup_fetch, 0))::bigint
+         FROM pg_stat_xact_user_tables WHERE relname = $1",
+    )
+    .bind(table)
+    .fetch_one(c)
+    .await
+}
+
+pub async fn share_everything_below(db: &PgPool, folder: i64) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO shares (node_id, sharer_id, token, permissions, created_at)
+         SELECT id, owner_id, 'tok' || id, 1, 0 FROM nodes WHERE parent_id = $1",
+    )
+    .bind(folder)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn fill_folder(db: &PgPool, folder: i64, count: i32) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO nodes (owner_id, parent_id, name, is_dir, mime, etag, mtime, created_at)

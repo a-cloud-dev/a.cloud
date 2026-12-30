@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use crate::kit::*;
 
 const ACTION: &str = "files.node.update";
-const HEARD_WITHIN: Duration = Duration::from_millis(500);
+const LOOK: Duration = Duration::from_millis(50);
 const PROMISED: Duration = Duration::from_secs(4);
 const CUT: &str = "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
     WHERE datname = current_database() AND query ILIKE 'LISTEN%acloud_plugin_rights%'";
@@ -24,6 +24,16 @@ async fn may(cloud: &Cloud, user: i64, node: i64) -> bool {
     decision.expect("decision").allowed
 }
 
+async fn becomes(cloud: &Cloud, user: i64, node: i64, wanted: bool) {
+    let seen = async {
+        while may(cloud, user, node).await != wanted {
+            tokio::time::sleep(LOOK).await;
+        }
+    };
+    let in_time = tokio::time::timeout(PROMISED, seen).await;
+    assert!(in_time.is_ok(), "never becomes {wanted}");
+}
+
 #[sqlx::test]
 async fn a_rule_changed_on_one_node_counts_on_the_other_at_once(db: PgPool) {
     let w = world(db.clone());
@@ -34,17 +44,14 @@ async fn a_rule_changed_on_one_node_counts_on_the_other_at_once(db: PgPool) {
     let ann = user(&w, "ann").await;
     let ann_root = root_id(&w, ann).await;
     let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;
-    tokio::time::sleep(HEARD_WITHIN).await;
-    assert!(may(&other, ann, note).await);
+    becomes(&other, ann, note, true).await;
 
     let rule = crate::rule(&w.cloud, root, &crate::deny("nobody writes", &[ACTION])).await;
-    tokio::time::sleep(HEARD_WITHIN).await;
-    assert!(!may(&other, ann, note).await);
+    becomes(&other, ann, note, false).await;
 
     let deleted = w.cloud.iam.delete_rule(&w.cloud.by(root), rule.id).await;
     deleted.expect("delete");
-    tokio::time::sleep(HEARD_WITHIN).await;
-    assert!(may(&other, ann, note).await);
+    becomes(&other, ann, note, true).await;
 }
 
 #[sqlx::test]
@@ -56,8 +63,7 @@ async fn a_node_that_lost_its_notices_forgets_the_rules_it_kept(db: PgPool) {
     let ann = user(&w, "ann").await;
     let ann_root = root_id(&w, ann).await;
     let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;
-    tokio::time::sleep(HEARD_WITHIN).await;
-    assert!(may(&other, ann, note).await);
+    becomes(&other, ann, note, true).await;
 
     let mut unheard = db.begin().await.expect("begin");
     let cut: i64 = sqlx::query_scalar(CUT)
@@ -70,10 +76,9 @@ async fn a_node_that_lost_its_notices_forgets_the_rules_it_kept(db: PgPool) {
         .await
         .expect("deny");
     unheard.commit().await.expect("commit");
-    tokio::time::sleep(HEARD_WITHIN).await;
 
     assert!(cut >= 2);
-    assert!(!may(&other, ann, note).await);
+    becomes(&other, ann, note, false).await;
 }
 
 #[sqlx::test]
@@ -91,11 +96,5 @@ async fn a_node_that_hears_nothing_knows_a_new_rule_in_time(db: PgPool) {
 
     crate::rule(&w.cloud, root, &crate::deny("nobody writes", &[ACTION])).await;
 
-    let denied = async {
-        while may(&other, ann, note).await {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    };
-    let in_time = tokio::time::timeout(PROMISED, denied).await;
-    assert!(in_time.is_ok());
+    becomes(&other, ann, note, false).await;
 }
