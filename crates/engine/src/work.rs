@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_platform::{Claim, Delivery, MAX_REPORT_BYTES, Work};
@@ -26,14 +25,6 @@ const AT_ONCE: i64 = 16;
 const AT_ONCE_PER_PLUGIN: i64 = 4;
 const REPORT_VALUE_BYTES: usize = MAX_REPORT_BYTES + 64 * 1024;
 const HANDLER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
-
-fn now_micros() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| i64::try_from(elapsed.as_micros()).ok())
-        .unwrap_or_default()
-}
 
 fn text(value: &str) -> Val {
     Val::String(value.to_owned())
@@ -198,10 +189,8 @@ impl Core {
                     reason,
                     "work failed"
                 );
-                capabilities
-                    .work
-                    .failed(delivery, &reason, now_micros())
-                    .await?;
+                let now = capabilities.work.now().await?;
+                capabilities.work.failed(delivery, &reason, now).await?;
             }
         }
         Ok(())
@@ -224,7 +213,7 @@ impl Core {
         }
         let busy = self.not_to_disturb(&running);
         let claim = Claim {
-            now: now_micros(),
+            now: self.services.capabilities.work.now().await?,
             running: &busy,
             per_plugin: AT_ONCE_PER_PLUGIN,
             limit: 1,
@@ -281,15 +270,18 @@ impl Core {
 
 impl Flight {
     pub(super) async fn watch_reading(&self) {
-        let gifts = &self.core.services.capabilities.gifts;
-        gifts
-            .watch_reading(DEFAULT_COMPONENT_SCOPE, now_micros())
-            .await;
+        let host = &self.core.services.capabilities;
+        match host.work.now().await {
+            Ok(now) => {
+                host.gifts.watch_reading(DEFAULT_COMPONENT_SCOPE, now).await;
+            }
+            Err(error) => tracing::warn!(%error, "cannot ask the database for the time"),
+        }
     }
 
     pub(super) async fn deliver_work(&self) -> Result<(), Failure> {
-        let now = now_micros();
         let host = &self.core.services.capabilities;
+        let now = host.work.now().await?;
         self.core
             .rest
             .turn(

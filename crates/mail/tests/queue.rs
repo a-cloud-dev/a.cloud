@@ -146,3 +146,41 @@ async fn a_sender_must_be_an_address(db: PgPool) {
     let c = &mut *db.acquire().await.unwrap();
     assert!(server(c).await.unwrap().is_none());
 }
+
+const LATE: &str = "CREATE SCHEMA late;
+    CREATE FUNCTION late.now() RETURNS timestamptz LANGUAGE sql STABLE
+        AS 'SELECT pg_catalog.now() - interval ''1 hour''';";
+
+async fn an_hour_behind_this_server(db: &PgPool) -> PgPool {
+    change(db, LATE).await;
+    let order = [("search_path", "late,pg_catalog,public")];
+    let options = db.connect_options().as_ref().clone().options(order);
+    PgPool::connect_with(options).await.unwrap()
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_server_with_a_fast_clock_leaves_a_claimed_message_to_its_worker(db: PgPool) {
+    queued(&db, &["a@example.net"]).await;
+    let db = an_hour_behind_this_server(&db).await;
+    change(
+        &db,
+        "UPDATE outgoing_messages SET send_at = 0, state = 'sending',
+            claimed_until = extract(epoch FROM now())::bigint + 200",
+    )
+    .await;
+
+    assert!(claimed(&db).await.is_none());
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn who_lost_the_claim_on_a_message_settles_nothing(db: PgPool) {
+    let id = queued(&db, &["a@example.net"]).await;
+    let lost = claimed(&db).await.unwrap();
+    let holds = claim_again(&db).await;
+
+    answered(&db, &lost, vec![Reply::Refused("550 no".to_owned())]).await;
+
+    assert_eq!(state(&db, id).await.0, "sending");
+    answered(&db, &holds, vec![Reply::Accepted]).await;
+    assert_eq!(state(&db, id).await.0, "sent");
+}

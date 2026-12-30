@@ -1,3 +1,4 @@
+pub mod clock;
 pub mod filing;
 pub mod haste;
 pub mod history;

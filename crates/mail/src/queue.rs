@@ -1,4 +1,5 @@
 use acloud_base::Result;
+use acloud_base::clock::seconds;
 use acloud_base::secret::unix_now;
 use sqlx::PgConnection;
 
@@ -24,8 +25,9 @@ const SUBMISSIONS: &str = "SELECT id, state, send_at, subject, recipients AS add
 const CANCEL: &str = "DELETE FROM outgoing_messages
     WHERE user_id = $1 AND plugin_id = $2 AND id = $3 AND state = 'waiting'";
 const SETTLE: &str = "UPDATE outgoing_messages SET state = $2, statuses = $3, details = $4,
-        error = $5, claimed_until = $6, content = CASE WHEN $2 = 'sending' THEN content END
-    WHERE id = $1";
+        error = $5, content = CASE WHEN $2 = 'sending' THEN content END,
+        claimed_until = coalesce(extract(epoch FROM now())::bigint + $6, 0)
+    WHERE id = $1 AND attempts = $7 AND state = 'sending'";
 const FAIL_OVERDUE: &str = "UPDATE outgoing_messages
     SET state = 'failed', statuses = array_replace(statuses, 'pending', 'failed'),
         error = 'the app was removed when this was due', content = NULL
@@ -108,7 +110,7 @@ pub async fn put(
     if order.key.is_empty() || order.key.len() > MAX_KEY {
         return Err(Error::Invalid("a key has 1 to 128 bytes"));
     }
-    let now = unix_now();
+    let now = seconds(c).await?;
     let undo = i64::from(order.undo_seconds.min(MAX_UNDO_SECONDS));
     let send_at = order.send_at.unwrap_or(now).max(now + undo);
     if send_at > now + MAX_AHEAD_SECONDS {
@@ -231,10 +233,8 @@ impl Due {
 }
 
 pub async fn claim(c: &mut PgConnection) -> Result<Option<Due>> {
-    let now = unix_now();
     Ok(sqlx::query_as(CLAIM)
-        .bind(now)
-        .bind(now + CLAIM_SECONDS)
+        .bind(CLAIM_SECONDS)
         .fetch_optional(c)
         .await?)
 }
@@ -268,7 +268,8 @@ pub async fn settle(c: &mut PgConnection, due: &Due, attempt: Attempt) -> Result
         .bind(statuses)
         .bind(details)
         .bind(error)
-        .bind(retry.map_or(0, |delay| unix_now() + delay))
+        .bind(retry)
+        .bind(due.attempts)
         .execute(c)
         .await?;
     Ok(())
