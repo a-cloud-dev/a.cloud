@@ -20,6 +20,7 @@ use crate::{app_key, routes, services};
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
+const SEEN_EVERY_SECONDS: u64 = 5;
 const STORE_TICK_SECONDS: u64 = 300;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
@@ -82,6 +83,14 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
     ticks
         .every(seconds(1), crate::console::app_reading)
         .name("app-reading")
+        .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(SEEN_EVERY_SECONDS), crate::console::stay)
+        .name("stay")
+        .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(SEEN_EVERY_SECONDS), crate::console::take_over)
+        .name("take-over")
         .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     ticks

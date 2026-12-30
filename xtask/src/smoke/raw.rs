@@ -37,11 +37,18 @@ pub fn exchange(method: &str, url: &str, headers: &[(String, String)], body: &[u
     let mut stream =
         TcpStream::connect(&address).map_err(|e| Error::new(format!("{method} {url}: {e}")))?;
     stream.set_read_timeout(Some(TIMEOUT)).ok();
+    let host = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("host"))
+        .map_or(authority, |(_, value)| value.as_str());
     let mut head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {}\r\n",
         body.len()
     );
-    for (name, value) in headers {
+    for (name, value) in headers
+        .iter()
+        .filter(|(name, _)| !name.eq_ignore_ascii_case("host"))
+    {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");

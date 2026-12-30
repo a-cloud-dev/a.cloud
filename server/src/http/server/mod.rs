@@ -3,6 +3,7 @@ pub mod file_zone;
 mod idle;
 mod listener;
 mod pace;
+mod readiness;
 mod served;
 mod wrong_keys;
 
@@ -54,6 +55,10 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
         combined = combined.layer(from_fn_with_state(doors, served::answer));
     }
     combined
+        .layer(from_fn_with_state(
+            cloud.clone(),
+            readiness::refuse_when_leaving,
+        ))
         .layer(from_fn_with_state(
             files,
             file_zone::keep_files_in_their_zone,

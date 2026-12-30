@@ -4,7 +4,7 @@ use super::{Room, State};
 use crate::service::{
     Guest, Person,
     event::{Entry, Event},
-    limits::ServiceLimits,
+    limits::{ServiceLimits, share_of},
     shared::Counted,
 };
 
@@ -139,7 +139,7 @@ impl State {
         {
             return None;
         }
-        let most = limits.max_sign_ins_per_address;
+        let most = share_of(&limits.servers, limits.max_sign_ins_per_address);
         let counted = self.sign_ins_per_network.enter(found.address, most)?;
         found.is_signing_in = true;
         self.sign_ins += 1;

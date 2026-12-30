@@ -34,6 +34,7 @@ async fn work_queued_for_an_agent_stays_the_agents() {
 
     let running = std::collections::BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         now: now() + 1_000_000,
         running: &running,
         per_plugin: 10,
@@ -71,6 +72,7 @@ async fn an_agents_job_leaves_the_persons_job_of_the_same_key() {
 
     let running = std::collections::BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         now: now() + 1_000_000,
         running: &running,
         per_plugin: 10,

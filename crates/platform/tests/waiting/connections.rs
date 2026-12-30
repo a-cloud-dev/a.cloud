@@ -84,6 +84,7 @@ async fn publish(world: &World, plugin: &str) -> TestResult {
 async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
     let running = BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         now: SOON,
         running: &running,
         per_plugin: 10,

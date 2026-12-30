@@ -5,6 +5,7 @@ pub use acloud_files::disk_space;
 use acloud_search::{Backlog, backlog};
 
 use crate::Cloud;
+use crate::connection_room::least_connections;
 use crate::secret::unix_now;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -41,6 +42,7 @@ pub async fn checks(cloud: &Cloud, data_dir: &Path) -> Vec<Check> {
         blob_store(data_dir).await,
         search_outbox(cloud).await,
         outgoing(cloud).await,
+        servers(cloud).await,
     ]
 }
 
@@ -63,6 +65,26 @@ pub async fn plugin_storage(cloud: &Cloud) -> Check {
             Status::Error,
             vec![("error", error.to_string())],
         ),
+    }
+}
+
+async fn servers(cloud: &Cloud) -> Check {
+    match cloud.servers.together().await {
+        Ok(together) => {
+            let room = together.accepted.saturating_sub(together.connections);
+            let status = if together.servers > 1 && room < least_connections() {
+                Status::Warning
+            } else {
+                Status::Ok
+            };
+            let facts = vec![
+                ("servers", together.servers.to_string()),
+                ("open", together.connections.to_string()),
+                ("accepted", together.accepted.to_string()),
+            ];
+            Check::new("servers", status, facts)
+        }
+        Err(error) => Check::new("servers", Status::Error, vec![("error", error.to_string())]),
     }
 }
 

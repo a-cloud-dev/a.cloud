@@ -157,7 +157,7 @@ pub async fn export(
     let transfer = cloud
         .transfers
         .acquire(Some(user.id), &client_of(address))?;
-    cloud.profiles.allow_export(user.id)?;
+    cloud.profiles.allow_export(user.id).await?;
     let preferences = cloud.notifications.enabled_apps(user.id).await?;
     let readings = gifts(&cloud)
         .readings_given_by(acloud_apps::DEFAULT_COMPONENT_SCOPE, user.id)

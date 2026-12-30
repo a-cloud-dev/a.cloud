@@ -35,7 +35,7 @@ pub use listing::{
     Age, By, Counts, Kind, Location, Of, Search, Timeline, Top, Usage, View, Which, Within, counts,
     find, list, locations, paths, readers, room, select, usage, whole,
 };
-pub use trash::{empty_my_trash, purge, restore, trash};
+pub use trash::{empty_my_trash, may_restore, purge, restore, trash};
 pub use write::{
     Clash, Condition, Draft, Put, Relocation, Target, To, Written, create_folders, put, relocate,
     require_admitted, require_writable, set_my_stars, touch,

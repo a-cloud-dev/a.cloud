@@ -1,3 +1,4 @@
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, LazyLock};
 
 use aws_lc_rs::encoding::{AsDer, Pkcs8V1Der, PublicKeyX509Der};
@@ -109,11 +110,11 @@ pub async fn made_by(c: &mut PgConnection, plugin: &str) -> acloud_base::Result<
 }
 
 impl OwnKeys {
-    pub(crate) fn new(db: PgPool, vault: Vault) -> Self {
+    pub(crate) fn new(db: PgPool, vault: Vault, servers: Arc<AtomicUsize>) -> Self {
         Self {
             db,
             vault,
-            allowance: Allowance::default(),
+            allowance: Allowance::among(servers),
         }
     }
 

@@ -73,5 +73,11 @@ export const enApps = {
   'share.role.viewerHint': 'Can view',
   'share.role.editorHint': 'Can edit',
   'share.passwordProtect': 'Protect with a password',
+  'share.linkNeedsPassword': 'Links on this server need a password.',
+  'share.linkExpiry.one': 'Links end after 1 day unless you choose another date.',
+  'share.linkExpiry.other': 'Links end after {n} days unless you choose another date.',
+  'share.createLink': 'Create link',
+  'share.linkPending': 'The link is made when you set a password.',
+  'share.linkCopiedRestricted': 'Link for people with access copied',
   'share.pickDate': 'Pick a date',
 } as const

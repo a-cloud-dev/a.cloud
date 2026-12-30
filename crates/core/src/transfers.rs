@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acloud_files::blobs::{BlobStream, ReadShare, ReadShares};
 use futures_util::StreamExt;
 
+use crate::servers::Servers;
 use crate::{Error, Result};
 
 const PER_ACCOUNT: usize = 32;
@@ -32,6 +33,7 @@ pub struct Transfers {
     counts: Arc<Mutex<Counts>>,
     shares: Arc<ReadShares<Reader>>,
     limits: Limits,
+    servers: Option<Servers>,
 }
 
 impl Default for Transfers {
@@ -59,6 +61,26 @@ impl Transfers {
             counts: Arc::default(),
             shares: Arc::default(),
             limits: Limits { account, address },
+            servers: None,
+        }
+    }
+
+    #[must_use]
+    pub fn among(self, servers: Servers) -> Self {
+        Self {
+            servers: Some(servers),
+            ..self
+        }
+    }
+
+    fn limits(&self) -> Limits {
+        let share = |limit| match &self.servers {
+            Some(servers) => servers.share_of(limit),
+            None => limit,
+        };
+        Limits {
+            account: share(self.limits.account),
+            address: share(self.limits.address),
         }
     }
 
@@ -68,12 +90,13 @@ impl Transfers {
     }
 
     pub fn acquire(&self, account: Option<i64>, address: &str) -> Result<TransferGuard> {
+        let limits = self.limits();
         let mut counts = self.counts.lock().unwrap_or_else(PoisonError::into_inner);
         let by_address = counts.addresses.get(address).copied().unwrap_or(0);
         let by_account = account
             .and_then(|id| counts.accounts.get(&id).copied())
             .unwrap_or(0);
-        if by_address >= self.limits.address || by_account >= self.limits.account {
+        if by_address >= limits.address || by_account >= limits.account {
             return Err(Error::Throttled);
         }
         *counts.addresses.entry(address.to_owned()).or_default() += 1;

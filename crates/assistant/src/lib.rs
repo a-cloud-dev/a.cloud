@@ -3,7 +3,6 @@ mod drawing;
 pub mod export;
 mod fault;
 mod finding;
-mod pending;
 mod probe;
 mod providers;
 pub mod settings;

@@ -1,10 +1,10 @@
 import type { HealthCheckView, HealthStatus } from '@/types/api'
 import type { MessageKey, Translator } from '@/i18n'
 
-type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'compiler' | 'search' | 'outgoing' | 'connections' | 'appCertificate' | 'appPorts' | 'pluginStorage' | 'sandbox' | 'forwarding' | 'version'
+type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'compiler' | 'search' | 'outgoing' | 'servers' | 'connections' | 'appCertificate' | 'appPorts' | 'pluginStorage' | 'sandbox' | 'forwarding' | 'version'
 type Part = 'title' | 'ok' | 'warning' | 'error' | 'fix'
 
-const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'compiler', 'search', 'outgoing', 'connections', 'appCertificate', 'appPorts', 'pluginStorage', 'sandbox', 'forwarding', 'version']
+const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'compiler', 'search', 'outgoing', 'servers', 'connections', 'appCertificate', 'appPorts', 'pluginStorage', 'sandbox', 'forwarding', 'version']
 
 export function knownId(id: string): CheckId | null {
   return IDS.find((candidate) => candidate === id) ?? null
@@ -69,6 +69,9 @@ export function paramsOf(check: HealthCheckView, format: Format, t: Translator):
     address: factOf(check, 'address'),
     version: factOf(check, 'version'),
     apps: numberOf(check, 'apps'),
+    servers: numberOf(check, 'servers'),
+    open: numberOf(check, 'open'),
+    accepted: numberOf(check, 'accepted'),
     uptime: duration(numberOf(check, 'uptimeSeconds'), t),
   }
 }

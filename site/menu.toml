@@ -181,5 +181,6 @@ page = [
   { path = "ready-apps", from = "core:docs/platform-2/ready-apps.md" },
   { path = "repositories", from = "core:docs/platform-2/repositories.md" },
   { path = "home", from = "core:docs/home.md", title = "Start page" },
+  { path = "several-servers", from = "core:docs/cluster-proof.md", title = "The proof with several servers" },
   { path = "ci", from = "core:docs/ci.md" },
 ]

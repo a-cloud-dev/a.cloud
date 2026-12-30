@@ -364,6 +364,8 @@ export type LeftThingState = "undecided" | "handingOver" | "deleting";
 
 export type LeftThingView = { name: string | null, size: number | null, at: number, state: LeftThingState, delay: LeftThingDelay | null, mayBeDone: boolean, };
 
+export type LinkRules = { passwordRequired: boolean, expiryDays: number | null, };
+
 export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 
 export type LiveJoinAnswer = { member: string, };
@@ -629,6 +631,8 @@ export type ThemeRequest = { theme: string, };
 export type TokenUsageView = { id: number, displayName: string, appPasswords: number, agentTokens: number, };
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
+
+export type TrashNotice = { restorable: boolean, owner: string | null, };
 
 export type UnmanagedResourceView = { id: number, app: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
 

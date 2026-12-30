@@ -197,6 +197,40 @@ async fn no_change_of_rights_waits_for_it(stopped: &Running) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_server_says_that_it_leaves_and_serves_on_until_the_others_took_over() {
+    let staying = Running::start().await;
+    let mut leaving = staying.beside().await;
+    let up = async || {
+        let asked = leaving.exchange(Request::get("/up")).await;
+        asked.map(|reply| reply.status).unwrap_or_default()
+    };
+    assert_eq!(up().await, 200);
+
+    let sent = Command::new("kill")
+        .args(["-TERM", &leaving.child.id().to_string()])
+        .status();
+    assert!(sent.expect("kill").success());
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    assert_eq!(up().await, 503);
+    let page = leaving.exchange(Request::get("/status.php")).await;
+    assert_eq!(page.expect("served to the end").status, 200);
+    assert_eq!(
+        staying
+            .exchange(Request::get("/up"))
+            .await
+            .expect("up")
+            .status,
+        200
+    );
+    let stopped = Instant::now() + Duration::from_secs(20);
+    while leaving.child.try_wait().expect("poll").is_none() {
+        assert!(Instant::now() < stopped, "it never stopped");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_command_list_shows_every_application_command() {
     let environment = vec![
         ("PATH", std::env::var("PATH").unwrap_or_default()),

@@ -35,7 +35,7 @@ And in this setup:
 - Not all uploads get a part at once. If `S3_PARTS_AT_ONCE` is not set, as many parts fit as half of the free room in `/data` holds at the start, between 4 and 256. Here it is 8, and 16 on the internal server. One person has at most a quarter of them; the others wait, nobody is refused. A file that ends within a sixty-fourth of a part does not wait.
 - A file has at most 10,000 parts, and parts grow up to the share of one person. So a file can have about 214 GB on the internal server here and 136 GB on the public one, and at least 625 GB with parts of 64 MB.
 - An upload whose bytes stop for `SERVER_IDLE_TIMEOUT` (75 seconds) is ended and gives its part back. The same happens to one that sends less than 1 KB a second over twice that time; only the time in which the server waits for bytes counts.
-- The pieces of a large upload lie in S3, so any server for files can take the next one. Several servers for files at once have not been tried as a whole; run one.
+- The pieces of a large upload lie in S3, so any server for files can take the next one. Several servers for files at once have not been tried as a whole; run one. The proof for it is `cargo xtask cluster` (`cluster-proof.md`).
 - Agents (`/mcp`) are not served, no service has the role `mcp`.
 
 For real use take `deploy/compose.yml`.
@@ -66,16 +66,61 @@ What one process of the cloud opens at most, however many apps and permanent par
 | Requests and jobs | 12 (`DB_MAX_CONNECTIONS`) |
 | Sessions and the cache of the framework | 4 |
 | Listeners, always open: events, rights | 2 |
+| Sign of life, always open | 1 |
 | Migrations and stores of plugins | 4 |
 | Clearing files nobody uses | 2 |
 | All plugins together | 8 |
-| **Together** | **32** |
+| **Together** | **33** |
 
-Everything but the listeners is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
+Everything but the listeners and the sign of life is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
 
-`max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for two replicas. Three need `PG_MAX_CONNECTIONS=110`. `docker-compose.enterprise.yml` starts five processes and sets 180. A process that could open more than PostgreSQL accepts does not start and says both numbers. It knows only its own sum: with several processes, multiply it yourself. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
+One limit is set for eight servers: PostgreSQL gives the login of an app at most 32 connections, four for each server. From nine servers on, an app that uses all of them on every server is refused its queries. The cure for now is not to run more than eight servers on one database.
+
+`max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for two replicas. Three need `PG_MAX_CONNECTIONS=110`. `docker-compose.enterprise.yml` starts five processes and sets 180. The servers count together: one that starts beside others takes what they leave, with at least 4 connections for requests, and says so. If even that does not fit, it does not start and names both numbers. It keeps its size until its next start. The page Health in the administration shows the sum. A server that died still counts for 15 seconds; a new one waits that long before it takes less. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
 
 A listener that loses its connection assumes that it missed something: it drops what it kept and reads again. Nothing depends on a notice for security: a right that was taken away is gone on every server after 4 seconds at most (`platform-2/fast-calls.md`).
+
+## Servers that run
+
+Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. This has a connection of its own, so a server whose connections are all busy still counts as running. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away. If the clock of the database was set back, lines from the future do not count and are deleted.
+
+Servers that run side by side need the same files. With `BLOB_BACKEND=local` each has its own disk, so a second one is refused with a sentence that says so, unless both use the same `DATA_DIR`.
+
+A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. A server alone stops at once.
+
+### Updating several servers
+
+One server alone needs none of this. With several, two things have to be right, or visitors get errors while a server stops:
+
+- What stands in front asks each server for `/up` at least every 2 seconds and sends nobody to one that does not answer 200.
+- Whatever stops a server waits 40 seconds before it ends it by force: 5 for the notice, up to 20 for running requests (`SERVER_SHUTDOWN_TIMEOUT`), the rest for closing. The Compose files here say so with `stop_grace_period: 40s`.
+
+In a Traefik file:
+
+```yaml
+http:
+  services:
+    acloud:
+      loadBalancer:
+        healthCheck:
+          path: /up
+          hostname: cloud.example.com
+          interval: 2s
+          timeout: 2s
+        servers:
+          - url: http://server-1:8080
+          - url: http://server-2:8080
+```
+
+`hostname` is the host name of `APP_URL`. Then replace one server after the other and go on when the new one answers `/up` with 200.
+
+## Two versions side by side
+
+A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1540_one_more_table_bears_0_9_0.sql` leaves everything that 0.9.0 reads and writes as it is and names the oldest release that can go on beside it, `1550_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
+
+**The update from 0.8.4 stops all servers once.** 0.8.4 does not know these names: a running one goes on, but one that restarts on the newer database refuses with "migration 1520 was previously applied but is missing". So stop all servers, start one of the new version, wait until `/up` answers 200, then start the others. From the next version on, one server after the other can be replaced as long as no step needs all servers new.
+
+A page of one version asks for scripts, styles and fonts that only this version has. Each server puts its own into the table `page_files` before it takes requests, and answers from there for names it does not have itself. A version nobody runs is forgotten after 7 days, so a tab that was open during an update goes on too. The table is not part of a backup.
 
 ## Not built
 

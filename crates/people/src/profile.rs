@@ -2,12 +2,9 @@ use jiff::Timestamp;
 use jiff::tz::TimeZoneDatabase;
 use sqlx::{PgConnection, PgPool};
 
-use std::time::Duration;
-
 use crate::line::one_line;
-use crate::throttle::Throttle;
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{Attempts, Db, Error, Result};
 
 fn is_time_zone(name: &str) -> bool {
     TimeZoneDatabase::bundled()
@@ -59,10 +56,9 @@ pub const MAX_AVATAR_BYTES: usize = 512 * 1024;
 #[derive(Clone)]
 pub struct Profiles {
     db: PgPool,
-    exports: Throttle,
 }
 
-const EXPORTS_PER_HOUR: u32 = 3;
+const EXPORTS_PER_HOUR: Attempts = Attempts::new(3, 3600);
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct ExportedFile {
@@ -90,18 +86,13 @@ pub async fn avatar_version(c: &mut PgConnection, user: i64) -> Result<Option<i6
 }
 
 impl Profiles {
-    pub fn new(db: PgPool) -> Self {
-        Self {
-            db,
-            exports: Throttle::new(EXPORTS_PER_HOUR, Duration::from_secs(3600)),
-        }
+    pub const fn new(db: PgPool) -> Self {
+        Self { db }
     }
 
-    pub fn allow_export(&self, user: i64) -> Result<()> {
-        let key = user.to_string();
-        self.exports.check(&key)?;
-        self.exports.record_failure(&key);
-        Ok(())
+    pub async fn allow_export(&self, user: i64) -> Result<()> {
+        let db = Db::new(self.db.clone());
+        EXPORTS_PER_HOUR.count(&db, &format!("export:{user}")).await
     }
 
     pub async fn exported_ids(&self, user: i64) -> Result<Vec<i64>> {

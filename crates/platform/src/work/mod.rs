@@ -11,6 +11,7 @@ use sqlx::PgPool;
 use sqlx::error::DatabaseError;
 use sqlx::types::Json;
 
+use acloud_base::clock::DatabaseClock;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
@@ -177,11 +178,17 @@ pub(crate) fn require_queue_room(waiting: usize, adding: usize) -> CapabilityRes
 #[derive(Clone)]
 pub struct WorkQueue {
     db: PgPool,
+    clock: DatabaseClock,
 }
 
 impl WorkQueue {
-    pub const fn new(db: PgPool) -> Self {
-        Self { db }
+    pub fn new(db: PgPool) -> Self {
+        let clock = DatabaseClock::new(db.clone());
+        Self { db, clock }
+    }
+
+    pub async fn now(&self) -> CapabilityResult<i64> {
+        Ok(self.clock.micros().await?)
     }
 
     pub async fn job(&self, by: &Invocation, job: NewJob) -> CapabilityResult<Effect> {
