@@ -28,6 +28,7 @@ pub struct Filter {
 fn is_newer(offered: &str, installed: &str) -> bool {
     match (Version::parse(offered), Version::parse(installed)) {
         (Ok(offered), Ok(installed)) => offered > installed,
+        (Ok(_), Err(_)) => true,
         _ => false,
     }
 }
@@ -378,5 +379,11 @@ mod tests {
         assert!(!is_newer("1.0.0", "1.0.1"));
         assert!(!is_newer("1.0.0", "1.0.0"));
         assert!(!is_newer("latest", "1.0.0"));
+    }
+
+    #[test]
+    fn whatever_differs_from_an_unreadable_version_is_offered() {
+        assert!(is_newer("1.0.0", "2026-12"));
+        assert!(!is_newer("2026-12", "2026-12"));
     }
 }
