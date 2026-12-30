@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enter } from './shell.ts'
+import { timePasses } from '../e2e/support/moments.ts'
+import { enter, requestLog } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
   await enter(page)
@@ -23,20 +24,26 @@ const toBoard = (page: Page) => page.getByRole('link', { name: 'Board', exact: t
 
 const board = (page: Page) => expect(page.getByRole('heading', { level: 1, name: 'Board' })).toBeVisible()
 
+const LONGER_THAN_SAVING_WAITS_MS = 10_000
+
+const saves = async (page: Page) => (await requestLog(page)).filter((line) => line === 'POST /apps/showcase/draft').length
+
 test('words typed right before leaving are in the text, and the app hears them once', async ({ page }) => {
+  await page.clock.install()
   await draft(page)
   await slow(page, 'line=700')
   await write(page, 'Pier 4 opens at noon')
   await toBoard(page)
   await board(page)
-  await page.waitForTimeout(3000)
   await slow(page, '')
 
   await draft(page)
   await expect(editor(page)).toContainText('Pier 4 opens at noon')
   await expect(page.getByText('Kept 1 times: "text":"Pier 4 opens at noon"')).toBeVisible()
-  await page.waitForTimeout(3000)
-  await expect(page.getByText('Kept 1 times')).toBeVisible()
+  await timePasses(page, LONGER_THAN_SAVING_WAITS_MS)
+  await toBoard(page)
+  await board(page)
+  expect(await saves(page)).toBe(1)
 })
 
 test('words typed right before a reload are in the text', async ({ page }) => {
@@ -60,7 +67,6 @@ test('words typed right before the tab closes are in the text', async ({ page, c
   await closed
 
   const next = await context.newPage()
-  await next.waitForTimeout(3000)
   await draft(next)
   await expect(editor(next)).toContainText('Pier 4 opens at noon')
 })

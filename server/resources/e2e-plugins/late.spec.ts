@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const LATE_MS = 300
@@ -70,7 +71,7 @@ test('a tick stays while the server answers late', async ({ page }) => {
   })
   await page.keyboard.press('Space')
   await kept(page, '"ready":true')
-  await page.waitForTimeout(200)
+  await painted(page)
   const seen = await page.evaluate(() => Reflect.get(window, 'seen').join())
   expect(seen).toMatch(/^(false,)*(true,)*true$/)
 })

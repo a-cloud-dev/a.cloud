@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { putFile, rootFolderId, row, signIn, xsrf } from './helpers'
+import { chooseDay, lookAt, writeLetter } from './support/begun'
 import { faultsOf } from './support/faults'
 import { openPairShelf } from './support/probe'
 import { sentBy } from './support/sent'
@@ -30,33 +31,11 @@ test.beforeAll(async ({ browser, cloud }) => {
   await context.close()
 })
 
+test.beforeEach(({ page }) => page.clock.install())
+
 test.afterAll(() => shelf.close())
 
 const picture = (page: Page, info: TestInfo, name: string, width: number) => page.screenshot({ path: info.outputPath(`${name}-${width}.png`), animations: 'disabled' })
-
-async function writeLetter(page: Page, subject: string): Promise<void> {
-  await page.goto('/apps/letters/new')
-  await page.getByLabel('Subject').fill(subject)
-  await page.getByLabel('To', { exact: true }).fill('lena@example.com')
-  await page.getByLabel('Text').fill('Shall we meet about the offer?')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page).toHaveURL(/\/apps\/letters\/\d+$/)
-}
-
-const FIRST_MOMENT = 600
-
-const lookAt = async (page: Page): Promise<void> => {
-  await expect(page.getByRole('button', { name: /^(Save|Send)$/ })).toBeVisible()
-  await page.waitForTimeout(FIRST_MOMENT)
-}
-
-async function chooseDay(page: Page): Promise<void> {
-  await lookAt(page)
-  const day = page.getByLabel('Day', { exact: true })
-  await day.fill('1/14/2027')
-  await day.press('Tab')
-  await expect(day).toHaveValue('01/14/2027')
-}
 
 for (const viewport of WIDTHS) {
   const { width } = viewport

@@ -6,8 +6,6 @@ import { install, type Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'earlier-edition' })
 
-const APART_MS = 2000
-
 type Offer = { registryId: string; sha256: string; revision: number; turnsOn: boolean; permissions: { permission: unknown }[]; connections: { edge: unknown }[]; subscriptions: { isAvailable: boolean; subscription: unknown }[] }
 type StorePage = { props: { app: { offer: Offer } } }
 
@@ -22,7 +20,7 @@ test.afterAll(() => shelf.close())
 
 async function update(page: Page, edition: string) {
   shelf.turnTo(edition)
-  const headers = { 'x-xsrf-token': await xsrf(page), accept: 'application/json' }
+  const headers = { 'x-xsrf-token': await xsrf(page), accept: 'application/json', referer: page.url() }
   const synced = await page.request.post(`/admin/store/registries/${shelf.name.toLowerCase().replaceAll(' ', '-')}/sync`, { headers, data: {} })
   expect(synced.status(), await synced.text()).toBe(200)
   const html = await (await page.request.get('/store/apps/page-probe?install=true')).text()
@@ -54,10 +52,7 @@ test('a page two updates back gets the surfaces and files it asks for only then,
   await expect(more.getByRole('button', { name: 'Ask for more' })).toBeVisible()
 
   await update(page, '0.2.0')
-  const secondAt = Date.now()
-  await page.waitForTimeout(APART_MS)
   await update(page, '0.3.0')
-  test.info().annotations.push({ type: 'apart', description: `${Date.now() - secondAt} ms` })
 
   await expect(page.getByText('Edition 0.1.0')).toBeVisible()
   await more.getByRole('button', { name: 'Ask for more' }).click()

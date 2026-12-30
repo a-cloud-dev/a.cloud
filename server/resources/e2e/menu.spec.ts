@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { GALLERY } from './support/gallery'
+import { settled } from './support/moments'
 
 test.use({ baseURL: GALLERY })
 
@@ -14,11 +15,6 @@ async function centre(locator: Locator): Promise<{ x: number; y: number }> {
   const box = await locator.boundingBox()
   if (!box) throw new Error('not on screen')
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-async function settled(page: Page): Promise<void> {
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished)))
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }
 
 test('a menu reopened while it fades out stays open and takes the keyboard', async ({ page }) => {

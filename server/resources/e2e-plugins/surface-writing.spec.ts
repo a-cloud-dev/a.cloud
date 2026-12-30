@@ -1,12 +1,11 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test'
-import { enter, requestLog } from './shell.ts'
+import { enter, requestLog, update, updateArrives } from './shell.ts'
 
 const WORDS = 'the crane is booked for monday and the pier stays open until the tide turns'
 const RUNS = 10
 
 test.beforeEach(({ page }) => enter(page))
 
-const update = (page: Page) => page.request.post('/__mock/plugins/update')
 const frame = (page: Page, name: string): FrameLocator => page.frameLocator(`iframe[title="${name}"]`)
 const editions = async (page: Page) => new Set((await requestLog(page)).filter((line) => line.includes('/easel/bundle/'))).size
 
@@ -62,8 +61,7 @@ for (const [name, role] of [
     const place = frame(page, 'Sheet').getByRole(role, { name })
     await place.click()
     await page.keyboard.type('pier', { delay: 40 })
-    await update(page)
-    await page.waitForTimeout(700)
+    await updateArrives(page)
     await page.keyboard.type(' four', { delay: 40 })
     await expect(place).toHaveText('pier four')
     expect(await editions(page)).toBe(1)
@@ -93,8 +91,7 @@ test('a composition holds the update back from its first letter', async ({ page,
   const keyboard = await page.context().newCDPSession(page)
   await keyboard.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 })
 
-  await update(page)
-  await page.waitForTimeout(700)
+  await updateArrives(page)
 
   expect(await editions(page)).toBe(1)
 })

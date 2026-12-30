@@ -18,14 +18,13 @@ async function pickFiles(page: import('@playwright/test').Page, menuItem: string
 test('cancelling a running upload leaves no file behind', async ({ page }) => {
   const { folderId } = await seedWorkspace(page, 'Cancel')
   await page.goto(`/files/folders/${folderId}`)
-  await page.route('**/files?parentId=*', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 8000))
-    await route.abort()
-  })
+  await page.route('**/files?parentId=*', () => {})
+  const cut = page.waitForEvent('requestfailed', (request) => request.url().includes('/files?parentId='))
   await pickFiles(page, 'File upload', [{ name: 'slow.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(200_000, 1) }])
   const card = page.getByRole('region', { name: 'Uploads' })
   await card.getByRole('button', { name: 'Cancel upload' }).click()
   await expect(card.getByText('Cancelled')).toBeVisible()
+  await cut
   await page.unroute('**/files?parentId=*')
   await expect(row(page, /slow\.bin/)).toHaveCount(0)
 })

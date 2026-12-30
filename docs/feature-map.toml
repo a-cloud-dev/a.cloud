@@ -2716,7 +2716,7 @@ tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
-  "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/e2e-plugins/surface-touch.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
   "server/resources/e2e-plugins/surface-again.spec.ts::asks again with the reason, however long the person took, as often as they confirm",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets one question for one confirmation",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets none once five seconds have passed",

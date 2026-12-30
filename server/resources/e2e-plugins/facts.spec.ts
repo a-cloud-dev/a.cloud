@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { enter, painted } from './shell.ts'
+import { painted } from '../e2e/support/moments.ts'
+import { enter } from './shell.ts'
 
 for (const width of [1440, 375])
   test(`the names of facts in a dialog of a surface stand there whole beside their values, on ${width} pixels`, async ({ page }) => {

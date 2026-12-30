@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { GALLERY as BASE } from './support/gallery'
+import { settled } from './support/moments'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const SHOTS = resolve(ROOT, '../artifacts/ui/gallery')
@@ -77,11 +78,11 @@ for (const theme of ['light', 'dark'] as const) {
           const trigger = page.locator(`[data-demo="${name}"] button[aria-haspopup], [data-demo="${name}"] button[aria-label="Colours"], [data-demo="${name}"] button[aria-label="Table size"]`).first()
           if ((await trigger.count()) === 0) continue
           await trigger.click()
-          await page.waitForTimeout(250)
+          await settled(page)
           expect(await unreadable(page), `${name} open`).toEqual([])
           await page.screenshot({ path: `${SHOTS}/${name.toLowerCase().replace(/ /g, '-')}-${theme}-${density}-${lang}.png` })
           await page.keyboard.press('Escape')
-          await page.waitForTimeout(150)
+          await settled(page)
         }
         await context.close()
       })

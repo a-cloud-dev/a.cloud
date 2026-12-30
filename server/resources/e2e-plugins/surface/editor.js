@@ -12,17 +12,12 @@ export default async function editor(surface) {
   canvas.width = 600
   canvas.height = 80
   const context = canvas.getContext('2d')
-  const delays = []
   const draw = () => {
     context.clearRect(0, 0, canvas.width, canvas.height)
     context.fillStyle = surface.theme.tokens.foreground
     context.font = '20px Inter'
     context.fillText(page.textContent, 8, 40)
   }
-  page.addEventListener('keydown', (event) => {
-    const pressed = event.timeStamp
-    requestAnimationFrame(() => requestAnimationFrame(() => delays.push(performance.now() - pressed)))
-  })
   page.addEventListener('input', draw)
   const button = (name, run) => {
     const element = document.createElement('button')
@@ -62,7 +57,6 @@ export default async function editor(surface) {
     button('Read', async () => surface.send('read', new TextDecoder().decode(await surface.read('sample')))),
     button('Store', async () => surface.send('stored', await surface.upload('note.png', new Blob(['drawn'], { type: 'image/png' })))),
     button('Font', font),
-    button('Delays', () => surface.send('delays', delays.map((delay) => Math.round(delay * 10) / 10))),
     button('Link', () => surface.open('https://elsewhere.test/left')),
     button('Save', () => surface.download('sample')),
     button('Export', () => surface.download('export.txt', new Blob([page.textContent], { type: 'text/plain' }))),

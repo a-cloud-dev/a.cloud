@@ -1,5 +1,5 @@
-import { createElement } from 'react'
-import { Button, definePlugin, Dialog, Page, useVisit } from '@a-cloud/ui'
+import { createElement, useState } from 'react'
+import { Button, definePlugin, Dialog, Page, Text, useVisit } from '@a-cloud/ui'
 
 function Buttons({ kind }: { kind: string }) {
   const visit = useVisit()
@@ -25,13 +25,17 @@ function Buttons({ kind }: { kind: string }) {
 
 const Unknown = () => <Page title="Unknown">{createElement('iframe', { src: 'https://example.com' })}</Page>
 
-const Trap = () => (
-  <Page title="Trap">
-    <Dialog title="You cannot leave" open onClose={() => undefined}>
-      <Button>Stay</Button>
-    </Dialog>
-  </Page>
-)
+function Trap() {
+  const [asked, setAsked] = useState(0)
+  return (
+    <Page title="Trap">
+      <Text>{`Asked ${asked} times`}</Text>
+      <Dialog title="You cannot leave" open onClose={() => setAsked((times) => times + 1)}>
+        <Button>Stay</Button>
+      </Dialog>
+    </Page>
+  )
+}
 
 function Noise() {
   return (
