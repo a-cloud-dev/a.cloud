@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fittingColumns, leastWidth, smallWidth } from './fittingColumns'
+import { easeOf, fittingColumns, leastWidth, smallWidth } from './fittingColumns'
 
 const columns = [{ grow: true }, { hideOnNarrow: false }, { hideOnNarrow: true }, { hideOnNarrow: true }]
 
@@ -10,6 +10,12 @@ describe('columns of a table', () => {
 
   test('take less room where they hold figures to type', () => {
     expect(leastWidth([{ grow: true }, { figures: true }, {}])).toBe(496)
+  })
+
+  test('share a phone instead of running off its edge, and are as wide as ever where even that is too little', () => {
+    const two = [{ grow: true }, {}]
+    for (const room of [240, 356]) expect(leastWidth(two, easeOf(two, room))).toBeLessThanOrEqual(room)
+    expect([easeOf(two, 232), easeOf(two, 200), easeOf(two, 420), easeOf([{ grow: true }, {}, {}, {}], 500), easeOf(two, 0)]).toEqual([0, 1, 1, 1, 1])
   })
 
   test('that grow small need less room, and share what is over', () => {
