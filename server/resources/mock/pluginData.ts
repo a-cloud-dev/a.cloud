@@ -1,3 +1,4 @@
+import { QUAY_FILES } from './quays.ts'
 import { harbourBoard } from './harbourData.ts'
 type Note = { id: number; title: string; body: string; kind: string; done: boolean }
 type Card = { id: string; column: string; title: string; meta: string }
@@ -87,6 +88,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
   if (id === 'easel' && route === '/grows') return { view: 'Grows', data: {} }
   if (id === 'easel' && route === '/leafed') return { view: 'Leafed', data: { moved: query.has('moved') } }
   if (id === 'easel' && route === '/labels') return { view: 'Labels', data: { many: query.has('many') } }
+  if (id === 'easel' && route === '/quays') return { view: 'Quays', data: {}, files: QUAY_FILES }
   if (id === 'easel' && route === '/remarks') return { view: 'Remarks', data: {} }
   if (id === 'easel' && route === '/crew') return { view: 'Crew', data: { beside: query.has('beside') } }
   if (id === 'easel' && route === '/backlog') return { view: 'Backlog', data: {} }

@@ -5304,3 +5304,148 @@ tests = ["server/resources/js/remote/host/tables.dom.test.tsx::turning a page re
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Paging"
+
+[[feature]]
+id = "plugins.dialog-words"
+area = "plugins"
+title = "A dialog of an app says no and closes in the words of the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::says no in its own word when it has one",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::can also be closed when it holds a control that is no button of its end",
+  "server/resources/e2e/kit.spec.ts::a dialog says no and closes in the words of the app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog"
+
+[[feature]]
+id = "plugins.several-turns"
+area = "plugins"
+title = "Choices that only some of the marked things have show a dash, in a compact button or a window the app opens"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/multiSelect.dom.test.tsx::a press tells the one choice that turned, and what only some have becomes a full tick",
+  "server/resources/js/remote/host/multiSelect.dom.test.tsx::opened by the app it is a window that says when it closes",
+  "server/resources/e2e/kit.spec.ts::labels that only some have show a dash",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MultiSelectField"
+
+[[feature]]
+id = "plugins.secret"
+area = "plugins"
+title = "A secret is typed hidden, shown when asked, and kept nowhere in the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/secrets.dom.test.tsx::a secret is hidden until somebody asks to see it, and no browser fills or keeps it",
+  "server/resources/js/remote/host/secrets.dom.test.tsx::what an app remembers and what a report says hold no secret",
+  "server/resources/e2e-plugins/quays.spec.ts::a secret is hidden, shown when asked, and left nowhere in the browser",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField with secret"
+
+[[feature]]
+id = "plugins.visit-asks"
+area = "plugins"
+title = "A visit of an app asks before something written is lost"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/sessionAsks.dom.test.tsx::a visit that asks waits for the person, and who stays has sent nothing",
+  "server/resources/e2e-plugins/quays.spec.ts::a visit that asks goes at once, and once something is written it waits for the person",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Leave question"
+
+[[feature]]
+id = "plugins.show-place"
+area = "plugins"
+title = "An app brings a part of its page into sight"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/sessionAsks.dom.test.tsx::an app shows a part of its page: once it is drawn, and only when it is out of sight",
+  "server/resources/e2e-plugins/quays.spec.ts::an app brings a part of its page into sight",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "usePlace"
+
+[[feature]]
+id = "plugins.file-made"
+area = "plugins"
+title = "A file an app makes on demand has 30 seconds, and the shell says that it is being made"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileNotice.dom.test.tsx::a file that takes a while is announced until it is there",
+  "server/resources/e2e-plugins/quays.spec.ts::a file that takes twelve seconds is announced and then saved, one for a press",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Snackbar while a file is made"
+
+[[feature]]
+id = "plugins.surface-preview"
+area = "plugins"
+title = "A surface shows small pictures of the files it may read"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/surfacePreview.dom.test.tsx::a file that may not be read has no picture either",
+  "server/resources/e2e-plugins/quays.spec.ts::a surface gets small pictures of the files it may read, in two sizes of the cloud",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Pictures in a surface"
+
+[[feature]]
+id = "plugins.long-tree"
+area = "plugins"
+title = "A tree of 5,000 pages opens at the current one, draws the rows in sight and is walked with the keys"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/tree/longTree.dom.test.tsx::the keys reach a row that was not drawn, and come back",
+  "server/resources/e2e/kit.spec.ts::a tree of 5,000 pages opens at the current one and draws what is in sight",
+  "server/resources/e2e/kit.spec.ts::the keys walk a long tree from end to end, and a wheel draws what comes",
+  "server/resources/e2e/kit.spec.ts::a long tree is never empty while it opens, opens again or jumps",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Tree"
+
+[[feature]]
+id = "plugins.phone-elements"
+area = "plugins"
+title = "On a phone rows tell all they say, wide actions have a line, tool groups are named above, and a finger has 44 pixels"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::on a phone a row tells all it says, and a wide action has a line of its own",
+  "server/resources/e2e/kit.spec.ts::on a phone the name of a group stands above its tools",
+  "server/resources/e2e/kit.spec.ts::a finger has 44 pixels on every button",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem, Ribbon and buttons"
+
+[[feature]]
+id = "plugins.cut-status"
+area = "plugins"
+title = "A long status in a table is cut and told in full"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a long status in a table is cut and told in full",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"

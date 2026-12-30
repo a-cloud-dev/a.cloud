@@ -12,12 +12,13 @@ import { SideColumn } from '@/features/shell/SideColumn'
 import { useBarPart } from '@/ui/appBar'
 import { CASES, type Case } from './elementCases'
 import { GUIDE_CASES } from './guideCases'
+import { KIT_CASES } from './kitCases'
 
 const params = new URLSearchParams(window.location.search)
 document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light'
 setLocale('en')
 
-const all: Record<string, Case> = { ...GUIDE_CASES, ...CASES }
+const all: Record<string, Case> = { ...GUIDE_CASES, ...KIT_CASES, ...CASES }
 const shown = all[params.get('case') ?? 'rows'] ?? { children: [], wires: [] }
 const tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], shown.children], ...shown.wires], roots: [1] }, () => true)
 const real = createSession({ id: 'notes', name: 'Notes', icon: 'note', nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' })
