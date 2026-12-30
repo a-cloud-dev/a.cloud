@@ -5522,3 +5522,71 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Top bar"
+
+[[feature]]
+id = "plugins.entry-icons"
+area = "plugins"
+title = "An entry of a calendar has an icon before its title, which goes first where there is little room"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::an entry of a calendar has its icon, and keeps its title where there is no room for both",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.blocked-people"
+area = "plugins"
+title = "A suggestion that cannot be chosen says why, to eyes and ears"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/people.dom.test.tsx::says why, and neither Enter nor a press nor its whole name takes it",
+  "server/resources/js/remote/host/people.dom.test.tsx::does not hold back Tab, nor the others beside it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PeopleField"
+
+[[feature]]
+id = "plugins.menu-links"
+area = "plugins"
+title = "An entry of a menu that leads somewhere is a link and opens in a tab with the middle button"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::an entry of a menu that leads somewhere opens in a tab of its own with the middle button or a key",
+  "server/resources/js/remote/host/menuLinks.dom.test.tsx::an entry of a menu that leads somewhere is a link and tells nothing, the others are told",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu"
+
+[[feature]]
+id = "plugins.small-faces"
+area = "plugins"
+title = "Round pictures of a list stay small on a phone, and the row keeps the height of a finger"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a round picture of a row stays small on a phone, and the row is as high as a finger needs",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps round pictures as large as their size says, and small ones large enough to see",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.share-button"
+area = "plugins"
+title = "An app shows one button to share a file"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::is one button when only sharing is wanted, and nothing for whoever may not",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FileActions"

@@ -6,7 +6,7 @@ import { GALLERY } from './support/gallery'
 const PHONE = 375
 const DESK = 1440
 const FINGER = 44
-const CASES = ['asking', 'sharing', 'callouts', 'phone', 'tasks', 'files', 'days', 'labels', 'labels-open', 'secret', 'ribbon', 'pages']
+const CASES = ['asking', 'sharing', 'callouts', 'phone', 'tasks', 'files', 'days', 'labels', 'labels-open', 'secret', 'ribbon', 'pages', 'entries-week', 'entries-month', 'entries-list', 'crew', 'guests']
 
 test.use({ baseURL: GALLERY })
 
@@ -27,6 +27,9 @@ for (const theme of ['light', 'dark'])
         await open(page, name, width, theme)
         if (name === 'ribbon' && width === PHONE) await page.getByRole('button', { name: 'Tools' }).click()
         if (name === 'labels') await page.getByRole('button', { name: 'Labels' }).click()
+        if (name === 'crew') await page.getByRole('button', { name: 'More' }).click()
+        if (name.startsWith('entries')) await expect(page.locator('[data-occ]').first()).toBeVisible()
+        if (name === 'guests') await page.getByRole('combobox', { name: 'Guests' }).fill('cr')
         if (name === 'days') await expect(page.getByRole('textbox', { name: 'From' })).toBeFocused()
         await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished.catch(() => undefined))))
         expect(await inside(page)).toBe(true)
@@ -211,4 +214,36 @@ test('the keys walk a long tree from end to end, and a wheel draws what comes', 
   await row(page, 'Quay 1').hover()
   await page.mouse.wheel(0, 1500)
   await expect.poll(async () => page.getByRole('treeitem').evaluateAll((rows) => rows.some((each) => each.getBoundingClientRect().bottom > innerHeight - 60))).toBe(true)
+})
+
+test('an entry of a calendar has its icon, and keeps its title where there is no room for both', async ({ page }) => {
+  await open(page, 'entries-week', DESK)
+  const entry = (title: string) => page.locator('[data-occ]').filter({ hasText: title })
+  for (const title of ['Lea is on leave', 'Call the pilots', 'Handover']) await expect(entry(title).locator('svg')).toBeVisible()
+  for (const title of ['Crane', 'Ropes', 'Paint']) {
+    await expect(entry(title).getByText(title)).toBeVisible()
+    await expect(entry(title).locator('svg')).toBeHidden()
+  }
+  await open(page, 'entries-list', PHONE)
+  await expect(entry('Lea is on leave').first().locator('svg')).toBeVisible()
+})
+
+test('a round picture of a row stays small on a phone, and the row is as high as a finger needs', async ({ browser, browserName }) => {
+  test.skip(browserName === 'firefox', 'it draws no phone')
+  const phone = await browser.newContext({ baseURL: GALLERY, hasTouch: true, isMobile: true, viewport: { width: PHONE, height: 844 } })
+  const page = await phone.newPage()
+  await open(page, 'crew', PHONE)
+  const row = page.getByRole('listitem').filter({ hasText: 'Mira Holt' })
+  expect((await box(row.locator('[data-lead]'))).width).toBe(28)
+  expect((await box(row)).height).toBeGreaterThanOrEqual(FINGER)
+  expect((await box(row)).height).toBeLessThanOrEqual(FINGER + 2)
+  await phone.close()
+})
+
+test('an entry of a menu that leads somewhere opens in a tab of its own with the middle button or a key', async ({ page, context, browserName }) => {
+  await open(page, 'crew', DESK)
+  await page.getByRole('button', { name: 'More' }).click()
+  const opened = context.waitForEvent('page')
+  await page.getByRole('menuitem', { name: 'Berth' }).click(browserName === 'webkit' ? { modifiers: ['Meta'] } : { button: 'middle' })
+  expect((await opened).url()).toContain('/berths/4')
 })

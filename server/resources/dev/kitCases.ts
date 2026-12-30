@@ -12,7 +12,33 @@ const command = (id: string, label: string, icon: string, more: object = {}) => 
 const star = (pressed: boolean) => [{ id: 'star', icon: 'star', label: 'Star', pressed }, { id: 'plan', icon: 'calendar', label: 'Plan' }]
 const task = (id: number, title: string, more: object = {}): Case['wires'][number] => [id, 'ListItem', { id: String(id), title, checked: false, actions: star(id === 10), trailing: [{ kind: 'date', value: '2026-07-01' }], ...more }, ['check', 'action', 'rename', 'indent'], []]
 
+const booked = (id: string, title: string, icon: string, from: string, to: string, more: object = {}) => ({ id, title, icon, start: `2027-01-${from}:00Z`, end: `2027-01-${to}:00Z`, ...more })
+const booking = [
+  booked('leave', 'Lea is on leave', 'bookmark', '05T00:00', '05T00:00', { start: '2027-01-05', end: '2027-01-07', allDay: true, signal: 'green' }),
+  booked('call', 'Call the pilots about the tide', 'phone', '05T09:00', '05T11:00'),
+  booked('short', 'Handover', 'comment', '06T09:00', '06T09:30', { signal: 'amber' }),
+  booked('one', 'Crane', 'link', '07T09:00', '07T10:00'),
+  booked('two', 'Ropes', 'file', '07T09:00', '07T10:00', { signal: 'violet' }),
+  booked('three', 'Paint', 'star', '07T09:00', '07T10:00', { signal: 'green' }),
+]
+const schedule = (view: string, more: object = {}): Case => ({ children: [2], wires: [[2, 'Calendar', { label: 'Harbour', view, date: '2027-01-05', timeZone: 'UTC', entries: booking, ...more }, ['open'], []]] })
+
 export const KIT_CASES: Record<string, Case> = {
+  'entries-week': schedule('week'),
+  'entries-month': schedule('month'),
+  'entries-list': schedule('list', { days: 7 }),
+  crew: {
+    children: [2, 20],
+    wires: [
+      [2, 'List', { label: 'Crew' }, [], [10, 11, 12]],
+      ...['Mira Holt', 'Tomas Reed', 'Ana Sousa'].map((name, at): Case['wires'][number] => [10 + at, 'ListItem', { title: name, description: at === 1 ? 'Pilot of the north quay' : undefined, leading: [{ kind: 'avatar', name }] }, ['press'], []]),
+      [20, 'Menu', { label: 'More', items: [{ id: 'berth', label: 'Berth', icon: 'bookmark', to: '/berths/4' }, { id: 'map', label: 'Map', icon: 'link', to: 'https://maps.example.org/' }, { id: 'drop', label: 'Delete', icon: 'trash', danger: true }] }, ['choose'], []],
+    ],
+  },
+  guests: {
+    children: [2],
+    wires: [[2, 'PeopleField', { label: 'Guests', value: [], found: { query: 'cr', people: [{ id: 'crew', title: 'Crew', description: 'crew@harbour.example', blocked: '104 people, at most 99' }, { id: 'cruz', title: 'Cruz Vega', description: 'cruz@harbour.example' }] } }, ['change', 'search'], []]],
+  },
   pages: {
     rail: true,
     children: [2],
