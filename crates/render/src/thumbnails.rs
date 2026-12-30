@@ -129,35 +129,40 @@ impl Thumbnails {
         size: u32,
         kind: Option<Kind>,
     ) -> Result<Vec<u8>, ThumbnailError> {
-        let permit = Arc::clone(&self.permits)
-            .acquire_owned()
-            .await
-            .map_err(|_| ThumbnailError::WorkerStopped)?;
         let bytes = match kind {
-            Some(kind) => render_in_child(kind, source.as_ref(), size).await?,
-            None => self.picture(permit, source, size).await?,
+            Some(kind) => {
+                let _place = self.place().await?;
+                render_in_child(kind, source.as_ref(), size).await?
+            }
+            None => self.picture(source, size).await?,
         };
         store(cached, &bytes).await?;
 
         Ok(bytes)
     }
 
+    async fn place(&self) -> Result<OwnedSemaphorePermit, ThumbnailError> {
+        Arc::clone(&self.permits)
+            .acquire_owned()
+            .await
+            .map_err(|_| ThumbnailError::WorkerStopped)
+    }
+
     async fn picture(
         &self,
-        permit: OwnedSemaphorePermit,
         source: impl AsRef<Path> + Send + Sync + 'static,
         size: u32,
     ) -> Result<Vec<u8>, ThumbnailError> {
         let source = Arc::new(source);
         let measured = Arc::clone(&source);
-        let megapixels = tokio::task::spawn_blocking(move || measure((*measured).as_ref()))
-            .await
-            .map_err(|_| ThumbnailError::WorkerStopped)??;
+        let megapixels =
+            holding(self.place().await?, move || measure((*measured).as_ref())).await??;
         let memory = Arc::clone(&self.memory)
             .acquire_many_owned(megapixels)
             .await
             .map_err(|_| ThumbnailError::WorkerStopped)?;
-        holding((permit, memory), move || render((*source).as_ref(), size)).await?
+        let place = self.place().await?;
+        holding((place, memory), move || render((*source).as_ref(), size)).await?
     }
 }
 
@@ -260,6 +265,28 @@ mod tests {
         drop(all);
 
         assert!(thumbnails.draw(source, &cached, 2, None).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_picture_that_waits_for_memory_holds_no_place() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let source = folder.path().join("small.png");
+        image::RgbImage::new(4, 4).save(&source).expect("a picture");
+        let thumbnails = Thumbnails::new(folder.path().join("made"));
+        let _all = thumbnails.memory.acquire_many(MEGAPIXELS_AT_ONCE).await;
+        let cached = folder.path().join("made.webp");
+        let places = thumbnails.permits.available_permits();
+        let wait = std::time::Duration::from_millis(300);
+
+        let drawing = tokio::time::timeout(wait, thumbnails.draw(source, &cached, 2, None));
+        let looking = async {
+            tokio::time::sleep(wait / 2).await;
+            thumbnails.permits.available_permits()
+        };
+        let (drawn, free) = tokio::join!(drawing, looking);
+
+        assert!(drawn.is_err());
+        assert_eq!(free, places);
     }
 
     #[test]

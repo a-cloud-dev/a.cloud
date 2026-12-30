@@ -336,8 +336,9 @@ async fn end_but(
 }
 
 pub async fn end_all(c: &mut PgConnection, person: i64) -> Result<EndedAccess> {
+    let ended = end_access_of(c, person).await?;
     end_sign_ins(c, person).await?;
-    end_access_of(c, person).await
+    Ok(ended)
 }
 
 pub async fn end_sign_ins(c: &mut PgConnection, person: i64) -> Result<()> {

@@ -470,3 +470,53 @@ async fn a_link_whose_guesses_are_spent_still_hears_a_new_network(db: PgPool) {
     assert_eq!(guesses(&w, &token, 4, 10).await, 10);
     assert!(right_password(&w, &token, 1, "link-password-2").await);
 }
+
+#[sqlx::test]
+async fn ending_access_while_an_app_password_is_noted_does_not_deadlock(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let (token, _) = w.cloud.tokens.issue(ann, "phone").await.unwrap();
+    sqlx::query(
+        "INSERT INTO account_places (user_id, place, kind, seen_at)
+         VALUES ($1, '\\x01', 'app-network', 0)",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
+    let mut noting = w.db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM app_tokens WHERE id = $1 FOR KEY SHARE")
+        .bind(token.id)
+        .execute(&mut *noting)
+        .await
+        .unwrap();
+    let pool = w.db.clone();
+    let ending = tokio::spawn(async move {
+        let mut tx = pool.begin().await.unwrap();
+        acloud_people::sessions::end_all(&mut tx, ann).await?;
+        tx.commit().await?;
+        Ok::<_, Error>(())
+    });
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock')",
+        )
+        .fetch_one(&w.db)
+        .await
+        .unwrap();
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+
+    let noted = sqlx::query("UPDATE account_places SET seen_at = 1 WHERE user_id = $1")
+        .bind(ann)
+        .execute(&mut *noting)
+        .await;
+
+    assert!(noted.is_ok(), "{noted:?}");
+    noting.commit().await.unwrap();
+    ending.await.unwrap().unwrap();
+}

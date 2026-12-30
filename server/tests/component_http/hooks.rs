@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::testing::hooks::{age_repeats, hook_rows, queued_hooks};
+use acloud_core::testing::hooks::{
+    add_old_repeats, age_repeats, hook_rows, old_repeats, queued_hooks,
+};
 use acloud_platform::{Delivery, Work, WorkQueue};
 use hmac::{Hmac, Mac};
 use laravel::testing::prelude::*;
@@ -107,6 +109,22 @@ async fn a_signed_report_reaches_the_handler_once() {
         202
     );
     assert_eq!(queued(&hooked).await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_clears_old_memory_in_small_steps() {
+    let hooked = opened().await;
+    let cloud = hooked.world.app.resolve::<Cloud>().await;
+    let signature = signed(SECRET, PUSH);
+    let first = post(&hooked, &hooked.path, Some(&signature), PUSH).await;
+    add_old_repeats(&cloud.db, 250).await.expect("old rows");
+    let other = b"another report";
+    let signature = signed(SECRET, other);
+
+    let second = post(&hooked, &hooked.path, Some(&signature), other).await;
+
+    assert_eq!((first, second), (202, 202));
+    assert_eq!(old_repeats(&cloud.db).await.expect("count"), 150);
 }
 
 #[tokio::test(flavor = "multi_thread")]
