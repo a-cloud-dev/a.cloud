@@ -1,4 +1,4 @@
-UPDATE outgoing_messages SET state = 'sending', claimed_until = extract(epoch FROM now())::bigint + $1, attempts = attempts + 1
+UPDATE outgoing_messages SET state = 'sending', claimed_by = $2, claimed_until = extract(epoch FROM now())::bigint + $1, attempts = attempts + 1
 WHERE id = (
     SELECT o.id FROM outgoing_messages o JOIN users u ON u.id = o.user_id
     WHERE o.state IN ('waiting', 'sending') AND o.send_at <= extract(epoch FROM now())

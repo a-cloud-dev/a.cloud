@@ -181,6 +181,7 @@ async fn better_ranked_entries_of_others_do_not_crowd_out_what_the_viewer_may_se
 async fn claim_sources(env: &Env) -> Vec<Delivery> {
     let running = BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         running: &running,
         now: now_micros(),
         per_plugin: 100,

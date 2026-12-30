@@ -7,7 +7,7 @@ mod key_check;
 mod open_network;
 mod outgoing_messages;
 mod plugin_work;
-mod running;
+pub(crate) mod running;
 mod search_backfill;
 mod search_work;
 mod serve;

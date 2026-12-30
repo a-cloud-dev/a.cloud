@@ -16,6 +16,7 @@ async fn jobs(env: &Env) -> Vec<String> {
     let later = i64::try_from(now).unwrap() + 3_600_000_000;
     env.capabilities.prepare_work(SCOPE, later).await.unwrap();
     let claim = Claim {
+        by: "worker-test",
         now: later,
         running: &BTreeMap::new(),
         per_plugin: 100,

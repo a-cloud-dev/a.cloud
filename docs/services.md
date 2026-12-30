@@ -79,7 +79,7 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 ## Servers that run
 
-Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted.
+Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away.
 
 A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. A server alone stops at once.
 

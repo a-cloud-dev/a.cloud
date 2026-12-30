@@ -24,6 +24,7 @@ mod client;
 mod component_http;
 mod compression;
 mod csp;
+mod dead_servers;
 mod deploy;
 mod device_stores;
 mod file_actions;

@@ -21,7 +21,12 @@ pub fn now() -> i64 {
 
 pub async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
+    waiting(env, at).await
+}
+
+pub async fn waiting(env: &Env, at: i64) -> Vec<Delivery> {
     let claim = Claim {
+        by: "worker-test",
         now: at,
         running: &BTreeMap::new(),
         per_plugin: 100,
@@ -372,4 +377,21 @@ async fn the_time_of_the_work_is_the_time_of_the_database() {
     let behind = now() - WorkQueue::new(late).now().await.unwrap();
 
     assert!((behind - HOUR).abs() < 60 * SECOND, "{behind}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn work_of_a_server_that_is_gone_is_taken_over_at_once() {
+    let env = Env::new().await;
+    env.notes(&[&["enqueue", "digest", "1", "", ""]]).await;
+    let work = &env.capabilities.work;
+    let lost = claimed(&env, now()).await.remove(0);
+
+    assert_eq!(work.release(&["server-other".to_owned()]).await.unwrap(), 0);
+    assert!(claimed(&env, now()).await.is_empty());
+    assert_eq!(work.release(&["worker-test".to_owned()]).await.unwrap(), 1);
+
+    let holds = claimed(&env, now()).await.remove(0);
+    assert_eq!((holds.id, holds.attempt), (lost.id, 2));
+    work.done(&lost).await.unwrap();
+    assert_eq!(work.release(&["worker-test".to_owned()]).await.unwrap(), 1);
 }

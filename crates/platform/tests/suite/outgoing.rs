@@ -30,7 +30,7 @@ fn id_of(line: &str) -> String {
 
 async fn claimed(env: &Env) -> Option<Due> {
     let c = &mut *env.cloud.connection().await.unwrap();
-    acloud_mail::claim(c).await.unwrap()
+    acloud_mail::claim(c, "worker-test").await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]

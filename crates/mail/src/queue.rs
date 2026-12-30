@@ -6,6 +6,8 @@ use sqlx::PgConnection;
 use crate::{Error, Letter};
 
 const CLAIM: &str = include_str!("../sql/claim.sql");
+const RELEASE: &str = "UPDATE outgoing_messages SET claimed_until = 0, claimed_by = NULL
+    WHERE claimed_by = ANY($1) AND state = 'sending'";
 const PUT: &str = "INSERT INTO outgoing_messages (user_id, plugin_id, key, subject, recipients,
         statuses, details, content, send_at, created_at)
     VALUES ($1, $2, $3, $4, $5, array_fill('pending'::text, ARRAY[cardinality($5)]),
@@ -25,7 +27,7 @@ const SUBMISSIONS: &str = "SELECT id, state, send_at, subject, recipients AS add
 const CANCEL: &str = "DELETE FROM outgoing_messages
     WHERE user_id = $1 AND plugin_id = $2 AND id = $3 AND state = 'waiting'";
 const SETTLE: &str = "UPDATE outgoing_messages SET state = $2, statuses = $3, details = $4,
-        error = $5, content = CASE WHEN $2 = 'sending' THEN content END,
+        error = $5, claimed_by = NULL, content = CASE WHEN $2 = 'sending' THEN content END,
         claimed_until = coalesce(extract(epoch FROM now())::bigint + $6, 0)
     WHERE id = $1 AND attempts = $7 AND state = 'sending'";
 const FAIL_OVERDUE: &str = "UPDATE outgoing_messages
@@ -232,11 +234,17 @@ impl Due {
     }
 }
 
-pub async fn claim(c: &mut PgConnection) -> Result<Option<Due>> {
+pub async fn claim(c: &mut PgConnection, by: &str) -> Result<Option<Due>> {
     Ok(sqlx::query_as(CLAIM)
         .bind(CLAIM_SECONDS)
+        .bind(by)
         .fetch_optional(c)
         .await?)
+}
+
+pub async fn release(c: &mut PgConnection, gone: &[String]) -> Result<u64> {
+    let released = sqlx::query(RELEASE).bind(gone).execute(c).await?;
+    Ok(released.rows_affected())
 }
 
 fn given_up(status: String) -> String {

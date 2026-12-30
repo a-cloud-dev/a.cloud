@@ -1,4 +1,3 @@
-use acloud_core::testing::clock::an_hour_behind_this_server;
 use acloud_search::testing::{claim, fail};
 use acloud_search::{GivenUp, Kind, Op, Ref, backlog, given_up, touch, try_again};
 use sqlx::PgPool;
@@ -15,7 +14,7 @@ async fn queue(w: &World, id: i64, op: Op) {
     tx.commit().await.unwrap();
 }
 
-async fn pending(w: &World) -> i64 {
+pub async fn pending(w: &World) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM search_outbox WHERE claimed_by IS NULL")
         .fetch_one(&w.db)
         .await
@@ -382,49 +381,4 @@ async fn given_up_jobs_are_counted_by_reason_and_get_their_tries_again(db: PgPoo
     assert_eq!(again, 3);
     assert_eq!(backlog(&mut c).await.unwrap().dead, 0);
     assert_eq!(claim(&w.cloud.base, "one", 10).await.unwrap().len(), 4);
-}
-
-async fn one_job(w: &World) {
-    let alice = user(w, "alice").await;
-    let root = root_id(w, alice).await;
-    sqlx::query("DELETE FROM search_outbox")
-        .execute(&w.db)
-        .await
-        .unwrap();
-    file(w, alice, root, "one.txt", "one").await;
-    sqlx::query("UPDATE search_outbox SET run_after = 0")
-        .execute(&w.db)
-        .await
-        .unwrap();
-}
-
-#[sqlx::test]
-async fn a_server_with_a_fast_clock_leaves_claimed_jobs_to_their_worker(db: PgPool) {
-    one_job(&world(db.clone())).await;
-    let late = world(an_hour_behind_this_server(&db).await.unwrap());
-    sqlx::query(
-        "UPDATE search_outbox SET claimed_by = 'other', claimed_at = extract(epoch FROM now())",
-    )
-    .execute(&late.db)
-    .await
-    .unwrap();
-
-    let taken = claim(&late.cloud.base, "fast", 10).await.unwrap();
-
-    assert!(taken.is_empty(), "{taken:?}");
-}
-
-#[sqlx::test]
-async fn who_lost_the_claim_on_a_job_settles_nothing(db: PgPool) {
-    let w = world(db);
-    one_job(&w).await;
-    let lost = claim(&w.cloud.base, "slow", 10).await.unwrap();
-    sqlx::query("UPDATE search_outbox SET claimed_by = 'other'")
-        .execute(&w.db)
-        .await
-        .unwrap();
-
-    fail(&w.cloud.base, &lost[0], "late").await.unwrap();
-
-    assert_eq!(pending(&w).await, 0);
 }

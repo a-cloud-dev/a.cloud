@@ -3,7 +3,8 @@
 use acloud_base::Db;
 use acloud_base::secret::unix_now;
 use acloud_mail::{
-    Due, Letter, MAX_ATTEMPTS, Order, Owner, Reply, Server, claim, put, server, set_server, settle,
+    Due, Letter, MAX_ATTEMPTS, Order, Owner, Reply, Server, claim, put, release, server,
+    set_server, settle,
 };
 use sqlx::PgPool;
 
@@ -45,7 +46,9 @@ async fn change(db: &PgPool, statement: &str) {
 }
 
 async fn claimed(db: &PgPool) -> Option<Due> {
-    claim(&mut db.acquire().await.unwrap()).await.unwrap()
+    claim(&mut db.acquire().await.unwrap(), "server-one")
+        .await
+        .unwrap()
 }
 
 async fn answered(db: &PgPool, due: &Due, attempt: Vec<Reply>) {
@@ -192,4 +195,24 @@ async fn who_lost_the_claim_on_a_message_settles_nothing(db: PgPool) {
     assert_eq!(state(&db, id).await.0, "sending");
     answered(&db, &holds, vec![Reply::Accepted]).await;
     assert_eq!(state(&db, id).await.0, "sent");
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_message_of_a_server_that_is_gone_is_taken_over_at_once(db: PgPool) {
+    let id = queued(&db, &["a@example.net"]).await;
+    let lost = claimed(&db).await.unwrap();
+    let mut c = db.acquire().await.unwrap();
+
+    assert_eq!(
+        release(&mut c, &["server-two".to_owned()]).await.unwrap(),
+        0
+    );
+    assert!(claimed(&db).await.is_none());
+    assert_eq!(
+        release(&mut c, &["server-one".to_owned()]).await.unwrap(),
+        1
+    );
+
+    let holds = claimed(&db).await.unwrap();
+    assert_eq!((holds.id, holds.id), (id, lost.id));
 }

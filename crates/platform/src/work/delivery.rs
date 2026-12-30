@@ -45,11 +45,13 @@ const SUPERSEDED: &str = "DELETE FROM plugin_work old
           = (old.scope, old.tenant, old.plugin_id, old.kind, old.name, old.job_key)
       AND (old.kind <> 'job' OR newer.agent_key IS NOT DISTINCT FROM old.agent_key)
       AND newer.id <> old.id AND newer.claimed_until IS NULL AND newer.failed_at IS NULL)";
+const RELEASE: &str = "UPDATE plugin_work SET claimed_until = 0, claimed_by = NULL
+    WHERE claimed_by = ANY($1) AND claimed_until IS NOT NULL AND failed_at IS NULL";
 const RETRY: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, run_at = $2, error = left($3, 500)
+    SET claimed_until = NULL, claimed_by = NULL, run_at = $2, error = left($3, 500)
     WHERE id = $1 AND attempts = $4 AND claimed_until IS NOT NULL";
 const GIVE_UP: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, failed_at = $2, error = left($3, 500),
+    SET claimed_until = NULL, claimed_by = NULL, failed_at = $2, error = left($3, 500),
         payload = CASE kind WHEN 'webhook' THEN '{}'::jsonb ELSE payload END
     WHERE id = $1 AND attempts = $4 AND claimed_until IS NOT NULL";
 
@@ -82,6 +84,7 @@ pub enum Work {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Claim<'a> {
+    pub by: &'a str,
     pub now: i64,
     pub running: &'a BTreeMap<String, i64>,
     pub per_plugin: i64,
@@ -274,9 +277,15 @@ impl WorkQueue {
             .bind(&plugins)
             .bind(&running)
             .bind(claim.per_plugin)
+            .bind(claim.by)
             .fetch_all(&self.db)
             .await?;
         Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())
+    }
+
+    pub async fn release(&self, gone: &[String]) -> CapabilityResult<u64> {
+        let released = sqlx::query(RELEASE).bind(gone).execute(&self.db).await?;
+        Ok(released.rows_affected())
     }
 
     pub async fn done(&self, delivery: &Delivery) -> CapabilityResult<()> {

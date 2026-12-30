@@ -34,6 +34,7 @@ const DROP_STALE_TWINS: &str = "DELETE FROM search_outbox o
 const RELEASE_STALE: &str = "UPDATE search_outbox
     SET claimed_by = NULL, claimed_at = NULL, attempts = attempts + 1
     WHERE claimed_by IS NOT NULL AND claimed_at < extract(epoch FROM now()) - $1";
+const RELEASE: &str = "UPDATE search_outbox SET claimed_at = 0 WHERE claimed_by = ANY($1)";
 const BACKLOG: &str =
     "SELECT count(*) FILTER (WHERE claimed_by IS NULL AND attempts < $1) AS pending,
         count(*) FILTER (WHERE claimed_by IS NOT NULL) AS claimed,
@@ -102,6 +103,11 @@ pub struct Backlog {
     pub pending: i64,
     pub claimed: i64,
     pub dead: i64,
+}
+
+pub async fn release(c: &mut PgConnection, gone: &[String]) -> Result<u64> {
+    let released = sqlx::query(RELEASE).bind(gone).execute(c).await?;
+    Ok(released.rows_affected())
 }
 
 pub async fn touch(tx: &mut Tx, refs: &[Ref], op: Op) -> Result<()> {

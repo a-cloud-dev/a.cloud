@@ -18,6 +18,27 @@ pub async fn age_confirmations(db: &PgPool, seconds: i64) -> Result<()> {
     Ok(())
 }
 
+pub async fn steady_for(db: &PgPool, server: &str, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE cloud_servers SET steady_since = steady_since - $2 WHERE name = $1")
+        .bind(server)
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn a_server_gone_for(db: &PgPool, server: &str, seconds: i64) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO cloud_servers (name, version, store, connections, seen_at, steady_since)
+         VALUES ($1, '0.8.5', 's3:all/', 1, extract(epoch FROM now()) - $2, 0)",
+    )
+    .bind(server)
+    .bind(seconds)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query(
         "UPDATE cloud_servers SET seen_at = seen_at - $1, steady_since = steady_since - $1",

@@ -212,7 +212,9 @@ impl Core {
             return Ok(None);
         }
         let busy = self.not_to_disturb(&running);
+        let by = self.services.servers.name();
         let claim = Claim {
+            by: &by,
             now: self.services.capabilities.work.now().await?,
             running: &busy,
             per_plugin: AT_ONCE_PER_PLUGIN,

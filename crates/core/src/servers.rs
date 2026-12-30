@@ -22,10 +22,12 @@ const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, conne
     ON CONFLICT (name) DO UPDATE SET seen_at = excluded.seen_at,
         steady_since = CASE WHEN cloud_servers.seen_at > excluded.seen_at - $6
             THEN cloud_servers.steady_since ELSE excluded.steady_since END";
-const FORGET_GONE: &str = "DELETE FROM cloud_servers
-    WHERE seen_at < extract(epoch FROM now()) - $1";
+const GONE: &str = "SELECT name FROM cloud_servers
+    WHERE seen_at < extract(epoch FROM now()) - $1 AND EXISTS (
+        SELECT 1 FROM cloud_servers own
+        WHERE own.name = $2 AND own.steady_since <= extract(epoch FROM now()) - $3)";
+const FORGET: &str = "DELETE FROM cloud_servers WHERE name = ANY($1)";
 const WORK_IS_FREE: &str = "SELECT pg_notify('acloud_plugin_work', '')";
-const LEAVE: &str = "DELETE FROM cloud_servers WHERE name = $1";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub version: String,
@@ -136,13 +138,6 @@ impl Servers {
         let name = self.name();
         let mut c = self.db.acquire().await?;
         write(&mut c, &name, line).await?;
-        let gone = sqlx::query(FORGET_GONE)
-            .bind(GONE_SECONDS)
-            .execute(&mut *c)
-            .await?;
-        if gone.rows_affected() > 0 {
-            sqlx::query(WORK_IS_FREE).execute(&mut *c).await?;
-        }
         let living = others(&mut c, &name).await?.len() + 1;
         self.own.living.store(living, Ordering::Relaxed);
         Ok(living)
@@ -158,11 +153,25 @@ impl Servers {
         })
     }
 
+    pub async fn gone(&self) -> Result<Vec<String>> {
+        Ok(sqlx::query_scalar(GONE)
+            .bind(GONE_SECONDS)
+            .bind(self.name())
+            .bind(COUNTED_SECONDS)
+            .fetch_all(&self.db)
+            .await?)
+    }
+
+    pub async fn forget(&self, gone: &[String]) -> Result<()> {
+        sqlx::query(FORGET).bind(gone).execute(&self.db).await?;
+        sqlx::query(WORK_IS_FREE).execute(&self.db).await?;
+        Ok(())
+    }
+
     pub async fn leave(&self) -> Result<()> {
         let name = self.name();
         self.own.is_joined.store(false, Ordering::SeqCst);
-        sqlx::query(LEAVE).bind(name).execute(&self.db).await?;
-        Ok(())
+        self.forget(&[name]).await
     }
 }
 

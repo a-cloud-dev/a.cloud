@@ -34,6 +34,6 @@ chosen AS (
     FOR UPDATE SKIP LOCKED
 )
 UPDATE plugin_work
-SET claimed_until = $3, attempts = attempts + 1
+SET claimed_until = $3, claimed_by = $8, attempts = attempts + 1
 WHERE id IN (SELECT id FROM chosen)
 RETURNING id, tenant, plugin_id, kind, name, payload, attempts, agent_key
