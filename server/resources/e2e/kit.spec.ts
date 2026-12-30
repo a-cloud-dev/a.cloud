@@ -3,16 +3,20 @@ import { expect, test, type Page } from '@playwright/test'
 import { box, open, SHOTS } from './support/elements'
 import { GALLERY } from './support/gallery'
 
-const PHONE = 390
+const PHONE = 375
 const DESK = 1440
 const FINGER = 44
-const CASES = ['asking', 'sharing', 'callouts', 'phone', 'labels', 'labels-open', 'secret', 'ribbon', 'pages']
+const CASES = ['asking', 'sharing', 'callouts', 'phone', 'tasks', 'files', 'days', 'labels', 'labels-open', 'secret', 'ribbon', 'pages']
 
 test.use({ baseURL: GALLERY })
 
 test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true })
 })
+
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="#2563eb" d="M0 0h64v64H0z"/><path fill="#f59e0b" d="M0 32h64v32H0z"/></svg>'
+
+test.beforeEach(({ page }) => page.route('**/thumbnail*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: PICTURE })))
 
 const inside = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
@@ -59,11 +63,79 @@ test('on a phone a row tells all it says, and a wide action has a line of its ow
 })
 
 test('a long status in a table is cut and told in full', async ({ page }) => {
-  await open(page, 'phone', DESK)
+  await open(page, 'phone', PHONE)
   const cell = page.getByRole('cell', { name: 'Waiting for the approval of the harbour master' })
   const tag = cell.locator('[data-slot=tag]')
   expect((await box(tag)).width).toBeLessThanOrEqual((await box(cell)).width)
   await expect(tag.getByTitle('Waiting for the approval of the harbour master')).toBeVisible()
+  const table = page.locator('[data-slot=data-table] .scroll-thin')
+  expect(await table.evaluate((holder) => holder.scrollWidth - holder.clientWidth)).toBeLessThanOrEqual(0)
+  await tag.click()
+  await expect(page.getByRole('dialog', { name: 'State' })).toHaveText('Waiting for the approval of the harbour master')
+  await page.keyboard.press('Escape')
+  await page.getByText('free').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a title is typed where it stands and the row keeps the keys', async ({ page }) => {
+  await open(page, 'tasks', DESK)
+  const row = page.getByRole('listitem').filter({ hasText: 'Order the rope' })
+  await row.getByRole('button', { name: 'Order the rope', exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Order the rope' })
+  await expect(field).toBeFocused()
+  await page.keyboard.type(' today')
+  await page.keyboard.press('Enter')
+  const title = page.getByRole('button', { name: 'Order the rope today', exact: true })
+  await expect(title).toBeFocused()
+  await page.keyboard.press('F2')
+  await page.keyboard.type(' or not')
+  await page.keyboard.press('Escape')
+  await expect(title).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('button', { name: /^Ask Mira/ })).toBeFocused()
+})
+
+test('a date ends at the edge until its row is pointed at, and a star has no box', async ({ page, browserName }) => {
+  await open(page, 'tasks', DESK)
+  const row = page.getByRole('listitem').filter({ hasText: 'Order the rope' })
+  const gap = async () => {
+    const [whole, date] = [await box(row), await box(row.locator('time'))]
+    return whole.x + whole.width - date.x - date.width
+  }
+  expect(await gap()).toBeLessThanOrEqual(13)
+  await row.hover()
+  await expect(row.getByRole('button', { name: 'Plan' })).toBeInViewport()
+  expect(await gap()).toBeGreaterThan(60)
+  await page.mouse.move(0, 0)
+  await row.getByRole('button', { name: 'Order the rope', exact: true }).focus()
+  if (browserName !== 'webkit') {
+    await page.keyboard.press('Tab')
+    await expect(row.getByRole('button', { name: 'Star' })).toBeFocused()
+  }
+  const star = page.getByRole('button', { name: 'Star', pressed: true })
+  expect(await star.evaluate((button) => getComputedStyle(button).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+})
+
+test('a file stands with its sign or a small picture and its menu leads to Files', async ({ page }) => {
+  await open(page, 'files', PHONE)
+  const row = (name: string) => page.getByRole('list', { name: 'Files', exact: true }).getByRole('listitem').filter({ hasText: name })
+  await expect(row('Crew plan').locator('[data-kind=text]')).toBeVisible()
+  await expect(row('Berths').locator('[data-kind=pdf]')).toBeVisible()
+  const picture = await box(row('North quay').locator('img'))
+  expect([picture.width, picture.height]).toEqual([20, 20])
+  await expect(row('North quay').getByRole('link')).toHaveAttribute('href', /\/files\/search\?q=North\+quay\.jpg&open=8/)
+  await row('North quay').hover()
+  await row('North quay').getByRole('button', { name: 'Actions of North quay.jpg' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Open in Files', 'Remove'])
+})
+
+test('a date is never cut, however little room its row has', async ({ page }) => {
+  await open(page, 'days', PHONE)
+  const field = page.getByRole('textbox', { name: 'From' })
+  await expect(field).toBeFocused()
+  expect(await field.evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
+  const row = page.locator('[data-slot=row]').filter({ has: field })
+  expect(await row.evaluate((holder) => holder.scrollWidth - holder.clientWidth)).toBeLessThanOrEqual(0)
 })
 
 test('a finger has 44 pixels on every button', async ({ browser, browserName }, info) => {

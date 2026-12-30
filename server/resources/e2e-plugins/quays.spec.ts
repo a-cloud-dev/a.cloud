@@ -62,3 +62,18 @@ test('a secret is hidden, shown when asked, and left nowhere in the browser', as
   await expect(secret(page)).toHaveAttribute('type', 'text')
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state]))).not.toContain(KEY)
 })
+
+test('a task is renamed where it stands and moved out and in with the keys', async ({ page }) => {
+  const title = (name: string) => page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name, exact: true })
+  const left = async () => (await title('Order the chain').boundingBox())?.x ?? 0
+  await title('Order the rope').click()
+  await page.getByRole('textbox', { name: 'Order the rope' }).fill('Order the chain')
+  await page.keyboard.press('Enter')
+  await expect(title('Order the chain')).toBeFocused()
+  const before = await left()
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expect.poll(left).toBe(before - 28)
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect.poll(left).toBe(before)
+  await expect(title('Order the chain')).toBeFocused()
+})

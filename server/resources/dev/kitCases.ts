@@ -9,6 +9,9 @@ const pages = branches.flatMap((branch) => [branch, ...Array.from({ length: LEAV
 const labels = ['ports', 'stores', 'pilots', 'winter'].map((name) => ({ value: name, label: name }))
 const command = (id: string, label: string, icon: string, more: object = {}) => ({ kind: 'button', id, label, icon, ...more })
 
+const star = (pressed: boolean) => [{ id: 'star', icon: 'star', label: 'Star', pressed }, { id: 'plan', icon: 'calendar', label: 'Plan' }]
+const task = (id: number, title: string, more: object = {}): Case['wires'][number] => [id, 'ListItem', { id: String(id), title, checked: false, actions: star(id === 10), trailing: [{ kind: 'date', value: '2026-07-01' }], ...more }, ['check', 'action', 'rename', 'indent'], []]
+
 export const KIT_CASES: Record<string, Case> = {
   pages: {
     rail: true,
@@ -48,6 +51,37 @@ export const KIT_CASES: Record<string, Case> = {
       [30, 'Row', { gap: 2 }, [], [31, 32]],
       [31, 'Button', {}, ['press'], ['Save']],
       [32, 'IconButton', { icon: 'close', label: 'Put away' }, ['press'], []],
+    ],
+  },
+  tasks: {
+    children: [2],
+    wires: [
+      [2, 'List', { label: 'Tasks' }, [], [10, 11, 12, 13]],
+      task(10, 'Repair the crane on the north quay before the big ship comes in'),
+      task(11, 'Order the rope', { indent: true }),
+      task(12, 'Ask Mira which rope the crane of the north quay takes and how long it has to be', { indent: true }),
+      [13, 'ListItem', { id: '13', title: 'Paint the pier', checked: false, actions: star(false), to: '/tasks/13' }, ['check', 'action', 'rename'], []],
+    ],
+  },
+  files: {
+    children: [2, 20],
+    wires: [
+      [2, 'List', { label: 'Files' }, [], [10, 11, 12, 13]],
+      [10, 'ListItem', { title: 'Crew plan.txt', node: '7', version: 'a1' }, ['remove'], []],
+      [11, 'ListItem', { title: 'North quay.jpg', node: '8', version: 'a1' }, ['remove'], []],
+      [12, 'ListItem', { title: 'Berths.pdf', node: '9' }, [], []],
+      [13, 'ListItem', { title: 'Depths of the harbour basin and the channel in spring and in autumn.xlsx', node: '10' }, ['remove', 'press'], []],
+      [20, 'Attachments', { label: 'Attached files', as: 'rows', files: [{ id: 'a', name: 'North quay.jpg', node: '8', version: 'a1' }, { id: 'b', name: 'Berths.pdf', node: '9', size: 48_000 }] }, ['remove'], []],
+    ],
+  },
+  days: {
+    children: [2, 10],
+    wires: [
+      [2, 'Row', { gap: 2 }, [], [3, 4, 5]],
+      [3, 'DateField', { label: 'From', value: '2026-12-30', autoFocus: true }, ['change'], []],
+      [4, 'TextField', { label: 'Berth', value: 'North quay 1' }, ['change'], []],
+      [5, 'TextField', { label: 'Boat', value: 'Seagull' }, ['change'], []],
+      [10, 'MultiSelectField', { label: 'Labels', values: ['ports'], options: labels }, ['change'], []],
     ],
   },
   labels: {

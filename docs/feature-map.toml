@@ -2599,7 +2599,7 @@ title = "An app shows the pictures of files in rows and as tiles, drawn by the c
 status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
-  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files as tiles and rows, and loads only what comes into sight",
+  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files on tiles and the signs of documents in rows, and loads only what is in sight",
   "server/resources/js/remote/host/preview.dom.test.tsx::knows the type by the name when the title does not say it",
   "server/resources/e2e/plugin-pictures.spec.ts::an app shows the picture of a file, and only its icon to whoever may not see the file",
 ]
@@ -5445,7 +5445,80 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/e2e/kit.spec.ts::a long status in a table is cut and told in full",
+  "server/resources/js/ui/fittingColumns.test.ts::share a phone instead of running off its edge, and are as wide as ever where even that is too little",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Table"
+
+[[feature]]
+id = "plugins.subtasks"
+area = "plugins"
+title = "A row is typed where it stands and moves one step in and out with Shift and the arrows or its menu"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a title is typed where it stands and the row keeps the keys",
+  "server/resources/e2e-plugins/quays.spec.ts::a task is renamed where it stands and moved out and in with the keys",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::Shift and the arrows move a row in and out by one step only",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::an empty title is not sent, a new one once",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::a row that is opened keeps its press and is renamed from its menu",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.file-rows"
+area = "plugins"
+title = "A row that is a file has its sign or a small picture, opens it, and leads to Files from its menu"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a file stands with its sign or a small picture and its menu leads to Files",
+  "server/resources/js/remote/host/preview.dom.test.tsx::is the sign of a text or a sheet in a row, where nobody could read a page",
+  "server/resources/js/remote/host/attachments.dom.test.tsx::a file of Files opens there, says so in its menu, and shows its small picture",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem and Attachments"
+
+[[feature]]
+id = "plugins.row-edge"
+area = "plugins"
+title = "Dates end at the edge until their row is pointed at, and a star that is on has no box"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a date ends at the edge until its row is pointed at, and a star has no box",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.whole-dates"
+area = "plugins"
+title = "A date field never cuts its date and may be the first field"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a date is never cut, however little room its row has",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DateField"
+
+[[feature]]
+id = "plugins.names-in-language"
+area = "plugins"
+title = "The names of the apps are in the language of the page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/spokenNames.dom.test.tsx::a German page that came with English names of the apps asks for the German ones, once",
+  "server/resources/js/spokenNames.dom.test.tsx::choosing German in the menu brings the names along, and nobody signed out is asked",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Top bar"
