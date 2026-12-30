@@ -66,12 +66,25 @@ impl HttpEmbedder {
                 "an http or https endpoint is required",
             ));
         }
+        if settings.remote && base.starts_with("http://") && !is_this_machine(&base) {
+            return Err(Error::invalid("endpoint", "an https endpoint is required"));
+        }
         Ok(base.trim_end_matches('/').to_owned())
     }
 
     fn base_url(&self, settings: &EmbeddingSettings) -> Result<String> {
         Ok(format!("{}/embeddings", self.base(settings)?))
     }
+}
+
+fn is_this_machine(url: &str) -> bool {
+    let after = url.strip_prefix("http://").unwrap_or(url);
+    let authority = after.split('/').next().unwrap_or_default();
+    ["127.0.0.1", "localhost", "[::1]"].iter().any(|host| {
+        authority
+            .strip_prefix(host)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
+    })
 }
 
 fn request(url: &str, key: Option<&str>, model: &str, texts: &[String]) -> Result<Vec<Vec<f32>>> {

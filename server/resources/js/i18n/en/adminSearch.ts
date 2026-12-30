@@ -20,6 +20,8 @@ export const enAdminSearch = {
   'admin.search.remote': 'A remote service. The text of indexed items is sent to it.',
   'admin.search.noEmbedder': 'No built-in model on this server',
   'admin.search.noEmbedderBody': 'This server was not set up with a model of its own, so only a remote service can be used.',
+  'admin.search.notEncrypted': 'This address does not use https',
+  'admin.search.notEncryptedBody': 'Text is only sent over https. Enter an address that begins with https and save.',
   'admin.search.remoteBody': 'Use a service that speaks the common embeddings interface. You are asked to confirm before anything is sent.',
   'admin.search.endpoint': 'Service address',
   'admin.search.endpointHint': 'For example https://api.example.org/v1',
