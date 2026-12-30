@@ -20,7 +20,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     visit: (address: string, options: Options = {}) => {
       const visit = { method: options.method ?? 'get', url: new URL(address, location.origin), prefetch: false, async: options.async ?? false, headers: {} }
       if ([...inertia.before].map((run) => run({ detail: { visit } })).includes(false)) return
-      inertia.went.push({ address, headers: visit.headers, options })
+      inertia.went.push({ address: `${visit.url.pathname}${visit.url.search}${visit.url.hash}`, headers: visit.headers, options })
     },
   },
 }))
@@ -176,4 +176,93 @@ test("a letter of one's own that was open before is not thrown away with the for
   expect(await went()).toEqual([{ address: '/apps/planner/sent', headers: {} }])
   expect(page.destroyed).not.toHaveBeenCalled()
   expect(await page.send('post')).toEqual({ visit: 'begun' })
+})
+
+const waitsFor = async (page: ReturnType<typeof opened>) => {
+  const joined = vi.fn()
+  void page.session.begun.free().then(joined)
+  await Promise.resolve()
+  return joined
+}
+
+test('a press that leads on lets nothing go that waited for the person', async () => {
+  const page = shownIn(begun())
+  const joined = await waitsFor(page)
+  page.input()
+  page.act(NEXT, 'press')
+  await went()
+  expect(joined).not.toHaveBeenCalled()
+  page.visit('/sent')
+  await went()
+  world.now += 60_000
+  page.input()
+  page.act(TITLE, 'change', 'typed')
+  await went()
+  expect(joined).not.toHaveBeenCalled()
+})
+
+test('what waited goes on once a press is known not to have led on: by typing, by what the app stores, or a while after the last press', async () => {
+  vi.useFakeTimers()
+  const pressed = async () => {
+    const page = shownIn(begun())
+    const joined = await waitsFor(page)
+    page.input()
+    page.act(NEXT, 'press')
+    return { ...page, joined }
+  }
+  const typed = await pressed()
+  typed.act(TITLE, 'change', 'typed')
+  const again = await pressed()
+  world.now += 100
+  again.input()
+  again.act(NEXT, 'press')
+  const stored = await pressed()
+  stored.visit('/', 'post')
+  const waited = await pressed()
+  await went()
+  expect([typed, again, stored, waited].map(({ joined }) => joined.mock.calls.length)).toEqual([1, 0, 1, 0])
+  vi.advanceTimersByTime(3000)
+  await went()
+  expect([again, waited].map(({ joined }) => joined.mock.calls.length)).toEqual([1, 1])
+  vi.useRealTimers()
+})
+
+test('a pressed button that leads on beside an older letter leaves the refusal where it is', async () => {
+  const page = shownIn(opened())
+  page.windows(21)
+  carry(carried(), '/apps/planner/new')
+  page.mount()
+  page.windows(21, 22)
+  world.now += 1000
+  const joined = await waitsFor(page)
+  page.input()
+  page.act(NEXT, 'press')
+  page.visit('/sent')
+  expect(await went()).toEqual([{ address: '/apps/planner/sent', headers: {} }])
+  expect(await page.send('post')).toEqual({ visit: 'begun' })
+  expect(joined).not.toHaveBeenCalled()
+})
+
+test('behind a plain link, what waited on the page that is left goes on only when the next one stands', async () => {
+  carry({ ...carried(), message: null, nodes: {}, isLink: true }, '/apps/planner/new?title=x')
+  const page = shownIn(opened())
+  world.now += 1000
+  const joined = await waitsFor(page)
+  page.input()
+  page.act(NEXT, 'press')
+  page.visit('/sent')
+  await went()
+  expect(joined).not.toHaveBeenCalled()
+  page.mount('Sent')
+  await vi.waitFor(() => expect(joined).toHaveBeenCalled())
+})
+
+test('a begun value is taken out of a query on the same path as well', async () => {
+  const { session, input, visit } = shownIn(begun())
+  visit('/new?draft=Offer')
+  input()
+  session.follow('/apps/planner/new?q=My%20Offer&tab=2')
+  visit('/new?tab=2')
+  expect((await went()).map(({ address }) => address)).toEqual(['/apps/planner/new', '/apps/planner/new', '/apps/planner/new?tab=2'])
+  expect(session.begun.now()).not.toBeNull()
 })

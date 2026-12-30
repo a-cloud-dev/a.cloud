@@ -4,9 +4,9 @@ import { carry, type Carried } from './carried.ts'
 import { prepareLateParts } from './lateParts.ts'
 import { createSession } from './session.ts'
 
-type Input = { down: number; at: number; target: null }
+type Input = { down: number; at: number; target: Element | null }
 const world = vi.hoisted(() => {
-  const input: { last: { down: number; at: number; target: null } | null; stirred: number; inFrame: boolean } = { last: null, stirred: -Infinity, inFrame: false }
+  const input: { last: { down: number; at: number; target: Element | null } | null; stirred: number; inFrame: boolean } = { last: null, stirred: -Infinity, inFrame: false }
   return { input, now: 0, handOver: vi.fn(), takeBack: vi.fn(), call: vi.fn() }
 })
 
@@ -32,20 +32,30 @@ export const carried = (app = 'planner', files = [FILE]): Carried => ({
 })
 export const [TITLE, SAVE, FORM, KEYS, OTHER] = [2, 4, 5, 6, 7]
 export const [BOLD, PINNED, MORE, PLAIN, NEXT] = [11, 12, 13, 14, 15]
+export const [ASK, DANGER, SNOOZE, LATER, TOOL, LOOSE, SEARCH] = [30, 31, 32, 34, 35, 36, 37]
 const nodes: WireNode[] = [
-  [1, 'Page', { title: 'New' }, [], [FORM]],
-  [FORM, 'Form', {}, ['submit'], [TITLE, 3, SAVE, KEYS, OTHER, 10, PINNED, MORE, PLAIN, NEXT]],
+  [1, 'Page', { title: 'New' }, [], [FORM, ASK, DANGER, 33, LOOSE]],
+  [FORM, 'Form', {}, ['submit'], [TITLE, 3, SAVE, KEYS, OTHER, 10, PINNED, MORE, PLAIN, NEXT, SNOOZE, SEARCH]],
   [TITLE, 'TextField', { label: 'Title', value: 'Offer' }, ['change'], []],
   [3, 'BegunFiles', { files: [FILE] }, ['remove'], []],
   [KEYS, 'Hotkey', { keys: 'mod+enter', label: 'Save' }, ['press'], []],
   [OTHER, 'Hotkey', { keys: 'j', label: 'Next' }, ['press'], []],
   [SAVE, 'Button', { type: 'submit' }, ['press'], ['Save']],
-  [10, 'SelectionBar', { count: 1 }, [], [BOLD]],
+  [10, 'SelectionBar', { count: 1 }, [], [BOLD, TOOL]],
   [BOLD, 'IconButton', { icon: 'check', label: 'Bold' }, ['press'], []],
   [PINNED, 'IconButton', { icon: 'pin', label: 'Pin', pressed: false }, ['press'], []],
   [MORE, 'Button', { expanded: false }, ['press'], ['More']],
   [PLAIN, 'Button', {}, ['press'], ['Send later']],
   [NEXT, 'Button', {}, ['press'], ['Sent']],
+  [ASK, 'Dialog', { title: 'Without a title?', open: false, confirm: { label: 'Send' } }, ['confirm', 'close'], []],
+  [DANGER, 'Dialog', { title: 'Delete it?', open: false, confirm: { label: 'Delete', danger: true } }, ['confirm', 'close'], []],
+  [SNOOZE, 'MomentPicker', { label: 'Remind me', choices: [] }, ['choose'], []],
+  [33, 'Row', {}, [], [LATER, 38]],
+  [LATER, 'MomentPicker', { label: 'Send later', choices: [] }, ['choose'], []],
+  [38, 'Button', { variant: 'filled' }, ['press'], ['Send']],
+  [TOOL, 'Button', { type: 'submit' }, ['press'], ['Apply']],
+  [LOOSE, 'Button', { type: 'submit' }, ['press'], ['Look']],
+  [SEARCH, 'SearchField', { label: 'Search', value: '' }, ['submit'], []],
 ]
 
 export function opened() {
@@ -77,7 +87,7 @@ export function opened() {
       return answer.errors
     })
   }
-  const input = (down = world.now, at = down) => (world.input.last = { down, at, target: null })
+  const input = (down = world.now, at = down, target: Element | null = null) => (world.input.last = { down, at, target })
   const act = (node: number, name: string, detail: Json = null) => session.emit(node, name, detail)
   const visit = (path: string, method: 'get' | 'post' = 'get') => say({ t: 'visit', i: instance, id: (id += 1), method, path })
   return { session, said, send, visit, windows, mount, input, act, destroyed, ready: () => say({ t: 'ready' }), remember: (value: Json) => say({ t: 'remember', i: instance, key: 'k', value }) }

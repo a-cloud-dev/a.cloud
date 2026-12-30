@@ -10,7 +10,39 @@ export function cameFrom(): URL | null {
   return before.origin === window.location.origin ? before : null
 }
 
+const IN_APP = /^\/apps\/([^/?#]+)/
+const APP_NAME = /^[a-z][a-z0-9-]{0,63}$/
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+export function appOf(pathname: string): string | null {
+  const name = decoded(IN_APP.exec(pathname)?.[1] ?? '')
+  return APP_NAME.test(name) ? name : null
+}
+
+const written = ({ pathname, search, hash }: URL): string => {
+  const app = appOf(pathname)
+  return `${app === null ? pathname : pathname.replace(IN_APP, `/apps/${app}`)}${search}${hash}`
+}
+
 export function ownAddress(address: string): string | null {
-  const url = URL.canParse(address) ? new URL(address) : null
-  return url?.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null
+  if (!URL.canParse(address) && !/^[/\\]{2}/.test(address)) return null
+  const url = new URL(address, window.location.origin)
+  return url.origin === window.location.origin ? written(url) : null
+}
+
+export function insideApps(href: string): string | null {
+  const inside = ownAddress(/^\/(?![/\\])/.test(href) ? `${window.location.origin}${href}` : href)
+  return inside !== null && appOf(inside) !== null ? inside : null
+}
+
+export function heldAddress(address: string): string {
+  const url = new URL(address, window.location.origin)
+  return `${url.pathname}${url.search}`
 }

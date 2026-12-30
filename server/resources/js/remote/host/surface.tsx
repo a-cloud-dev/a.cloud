@@ -23,6 +23,8 @@ import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/
 import { Filled } from './named.ts'
 import { Owner } from './owner.ts'
 import { holdsWork } from './renewal.ts'
+import { openOwn } from './linkOf.ts'
+import { surfaceHeld } from './surfaceHeld.ts'
 import { surfaceStore } from './surfaceStore.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
@@ -47,8 +49,7 @@ type Wiring = {
   id: number
   fail: (reason: string) => void
   started: number
-  rooms: ReturnType<typeof surfaceRooms>
-  store: ReturnType<typeof surfaceStore>
+  held: ReturnType<typeof surfaceHeld>
   reach: ReturnType<typeof surfaceReach>
   ask: Ask
   writing: FrameWriting
@@ -64,13 +65,13 @@ function fileOf(session: Session, id: number, name: string): string {
   return url
 }
 
-function handlers({ session, id, fail, started, rooms, store, reach, ask, writing, answered, painted, height }: Wiring): SurfaceHandlers {
+function handlers({ session, id, fail, started, held, reach, ask, writing, answered, painted, height }: Wiring): SurfaceHandlers {
   return {
     ask: (asked) => ask(asked, reach),
     open: reach.open,
     download: reach.download,
-    live: (op, ...rest) => op === 'leave' ? rooms.act(op, ...rest) : session.begun.free().then(() => rooms.act(op, ...rest)),
-    store: store.act,
+    live: held.live,
+    store: held.store,
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
@@ -88,7 +89,7 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     preview: async (name, size) => surfacePreview(fileOf(session, id, name), size),
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
-    upload: async (name, blob) => session.begun.holdsBack() ? Promise.reject(new Error('nothing is sent before the person does something in the form')) : uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
+    upload: async (name, blob) => session.begun.mayWrite() ? uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined) : Promise.reject(new Error('nothing is sent before the person does something in the form')),
     painted: () => {
       painted()
       performance.measure(`surface:${current(session, id)?.name}`, { start: started })
@@ -125,7 +126,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
 
   const open = (frame: Window, element: HTMLIFrameElement) => {
     shown.current = element
-    const reach = surfaceReach({ frame: () => shown.current, focused: () => host.current?.focus(), fileUrl: (name) => fileOf(session, id, name) })
+    const reach = surfaceReach({ frame: () => shown.current, focused: () => host.current?.focus(), fileUrl: (name) => fileOf(session, id, name), open: (address) => openOwn(session, address) })
     const closed = new AbortController()
     release.current.push(() => closed.abort())
     void surfaceFonts().then((fonts) => {
@@ -134,11 +135,12 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
       const files = Object.keys(current(session, id)?.files ?? {})
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
       const store = surfaceStore(person, session.plugin.id)
+      const held = surfaceHeld(session, rooms, store)
       const writing = watchFrameWriting(session, element)
-      release.current.push(rooms.leaveAll, store.close, writing.stop)
+      release.current.push(held.leave, rooms.leaveAll, store.close, writing.stop)
       const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), fits, stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, rooms, store, reach, ask: asking.ask, writing, answered, painted: () => setReady(true), height: setMeasured }))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys(), coreKeys: coreKeys(), fits, stood: stoodBefore(session, props.name) }, handlers({ session, id, fail, started, held, reach, ask: asking.ask, writing, answered, painted: () => setReady(true), height: setMeasured }))
       host.current = opened
       const deliver = (type: string, data: Json, isPressed: boolean) => {
         if (isPressed) asking.allow()

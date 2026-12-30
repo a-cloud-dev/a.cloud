@@ -3,6 +3,7 @@ import styles from '../surface.module.css'
 import { css, drawnColor, drawnFont, drawnNumber } from './drawn'
 import { fontStack } from './fonts'
 import { isActiveHref } from '@/href'
+import { insideApps } from '../../dom/address'
 
 function readStyle(dom: HTMLElement) {
   const { color, fontFamily, fontSize } = dom.style
@@ -52,7 +53,7 @@ export const MARKS: Record<string, MarkSpec> = {
     toDOM: (mark) => {
       const href = String(mark.attrs.href)
       if (!isActiveHref(href)) return ['span', { 'data-href': href }, 0]
-      return ['a', { href, title: mark.attrs.title ?? undefined, rel: 'noopener noreferrer nofollow', target: '_blank' }, 0]
+      return ['a', { href, title: mark.attrs.title ?? undefined, rel: insideApps(href) === null ? 'noopener noreferrer nofollow' : 'noopener nofollow', target: '_blank' }, 0]
     },
   },
   comment: { attrs: { id: { default: '' } }, inclusive: false, toDOM: (mark) => ['span', { class: styles.commented, 'data-comment': String(mark.attrs.id) }, 0] },

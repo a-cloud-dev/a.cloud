@@ -66,6 +66,7 @@ export function createBegun(app: string, { changed, windows }: Deps) {
 
   return {
     mounted: (again: () => void) => {
+      touch.arrived()
       turn += 1
       const mine = turn
       const coming = arrival()
@@ -90,18 +91,20 @@ export function createBegun(app: string, { changed, windows }: Deps) {
     drawn: touch.drawn,
     look: touch.look,
     free: touch.free,
+    mayWrite: touch.mayWrite,
     acted: (name: string, tree: Tree, node: number) => {
-      if (handing.isEmpty() || !touch.did(name)) return
-      const saving = savingBy(name, tree, node)
-      if (saving) handing.pressed(saving)
+      const input = handing.isEmpty() ? null : touch.did(name)
+      const saving = input && savingBy(name, tree, node, input.target)
+      if (saving) handing.pressed(saving, input)
     },
     sending: async <T extends Sent>(message: T, send: (message: T, isHeld: boolean) => Promise<Errors>): Promise<Errors> => {
-      touch.look()
-      if (message.method === 'get') return handing.followed(() => reading(message, send))
-      if (!touch.isTouched()) return REFUSED
-      touch.sent()
+      if (message.method === 'get') {
+        handing.passed()
+        return reading(message, send)
+      }
+      if (!touch.mayWrite()) return REFUSED
       if (handing.isEmpty()) return send(message, false)
-      const errors = await handing.followed(() => handing.sending(message, (given) => send(given, false)))
+      const errors = await handing.sending(message, (given) => send(given, false))
       if (message.t === 'visit' && !message.background && Object.keys(errors).length === 0) {
         isShown = false
         named = new Map([...named].filter(([, of]) => of !== current))
@@ -112,12 +115,15 @@ export function createBegun(app: string, { changed, windows }: Deps) {
     leadsOn: (isOwn: boolean): Lead => {
       if (!current || !touch.leadsOn(isOwn)) return 'held'
       if (current.message && before.size === 0) return 'ends'
-      if (current.message) return 'free'
+      if (current.message) {
+        touch.settle()
+        return 'free'
+      }
       isShown = false
       touch.release()
       return 'free'
     },
-    addressFor: (url: URL): string => withoutValues(url, current?.message?.values ?? {}),
+    addressFor: (url: URL): string => withoutValues(url, touch.isTouched() ? {} : (current?.message?.values ?? {})),
     left: (): boolean => {
       isShown = false
       if (touch.isTouched() || before.size > 0) return false

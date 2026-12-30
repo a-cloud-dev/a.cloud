@@ -1,6 +1,6 @@
 import { goOutside } from '@/ui/dom/outside'
 import { isOutside } from '@a-cloud/ui/outside'
-import { ownAddress } from '@/ui/dom/address'
+import { insideApps, ownAddress } from '@/ui/dom/address'
 import { noteCrossing } from '@/ui/dom/crossing'
 import { pageOf } from './path.ts'
 import type { Session } from './session.ts'
@@ -8,9 +8,17 @@ import type { Session } from './session.ts'
 const IN_APP = /^\/apps\/([a-z][a-z0-9-]{0,63})(?=[/?#]|$)/
 
 export function followLink(session: Session, href: string) {
-  const address = (ownAddress(href) === null ? null : linkOf(session, href)) ?? href
+  const inside = ownAddress(href) === null ? null : insideApps(href)
+  const address = inside === null ? href : linkOf(session, href)
+  if (address === null) return
   if (isOutside(address)) goOutside(address)
   else session.follow(address)
+}
+
+export function openOwn(session: Session, href: string): boolean {
+  if (ownAddress(href) === null || insideApps(href) === null) return false
+  followLink(session, href)
+  return true
 }
 
 export function linkOf(session: Session, to: string | undefined): string | null {
@@ -20,7 +28,7 @@ export function linkOf(session: Session, to: string | undefined): string | null 
   if (isOutside(to)) return to
   const other = inOtherApp(session.plugin.id, to)
   if (other === null) return session.link(to)
-  noteCrossing(other.split('#', 1)[0] ?? other, session.plugin.id)
+  noteCrossing(other, session.plugin.id)
   return other
 }
 

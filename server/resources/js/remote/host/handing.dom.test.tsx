@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { begun, BOLD, carried, FILE, FORM, KEYS, MORE, OTHER, PINNED, PLAIN, REFUSED, SAVE, SECOND, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
+import { ASK, begun, BOLD, carried, DANGER, FILE, FORM, KEYS, LATER, LOOSE, MORE, OTHER, PINNED, PLAIN, REFUSED, SAVE, SEARCH, SECOND, SNOOZE, TITLE, TOOL, theWorld, startAnew } from './begunPage.dom.tsx'
 import { carry } from './carried.ts'
 
 const world = theWorld()
@@ -92,36 +92,69 @@ test('a second opening keeps the files of the first', async () => {
 })
 
 test.each([
-  ['a toolbar', BOLD],
-  ['a switch', PINNED],
-  ['something that unfolds', MORE],
-])('a press on a button of %s hands nothing over', async (_name, node) => {
+  ['a press on a button of a toolbar', BOLD, 'press'],
+  ['a press on a switch', PINNED, 'press'],
+  ['a press on something that unfolds', MORE, 'press'],
+  ['a submit in a toolbar', TOOL, 'press'],
+  ['a search', SEARCH, 'submit'],
+  ['agreeing to delete something', DANGER, 'confirm'],
+  ['choosing a moment as a value', SNOOZE, 'choose'],
+])('%s hands nothing over', async (_name, node, event) => {
   const { send, act, input } = begun()
   input()
-  act(node, 'press')
+  act(node, event)
   expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
   expect(world.handOver).not.toHaveBeenCalled()
 })
 
-test('a button that does not submit hands over what it sends itself, not what a timer sends later', async () => {
+test('a submit in a toolbar hands nothing over by the form around it either', async () => {
+  const { send, act, input } = begun()
+  const bar = document.createElement('div')
+  bar.setAttribute('role', 'toolbar')
+  const button = bar.appendChild(document.createElement('button'))
+  input(world.now, world.now, button)
+  act(FORM, 'submit')
+  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+})
+
+test.each([
+  ['agreeing to send', ASK, 'confirm'],
+  ['choosing when to send, beside the button that sends', LATER, 'choose'],
+])('%s hands over', async (_name, node, event) => {
   const { send, act, input } = begun()
   input()
-  act(PLAIN, 'press')
-  world.now += 1500
-  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
-
-  input()
-  act(PLAIN, 'press')
-  world.call.mockImplementationOnce(async () => {
-    world.now += 4000
-    return { errors: {}, value: null }
-  })
-  await send('post', { title: 'draft' })
-  world.now += 500
+  act(node, event)
   expect(await send('post', { files: [FILE.id] })).toEqual({})
 })
 
-test('a request that was on its way when the button was pressed is waited for', async () => {
+test('files go with the first request of a press or not at all', async () => {
+  for (const method of ['get', 'post'] as const) {
+    const { send, act, input } = begun()
+    input()
+    act(SAVE, 'press')
+    await send(method, { title: 'draft' })
+    act(SAVE, 'press')
+    expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+    input()
+    act(SAVE, 'press')
+    expect(await send('post', { files: [FILE.id] })).toEqual({})
+  }
+})
+
+test('a button that does not submit in a form hands over only what it sends at once', async () => {
+  for (const node of [PLAIN, LOOSE]) {
+    const { send, act, input } = begun()
+    input()
+    act(node, 'press')
+    world.now += 1500
+    expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+    input()
+    act(node, 'press')
+    expect(await send('post', { files: [FILE.id] })).toEqual({})
+  }
+})
+
+test('a request that was on its way when the button was pressed neither counts nor buys time', async () => {
   const { send, act, input } = begun()
   input()
   act(TITLE, 'change', 'typed')
@@ -134,5 +167,8 @@ test('a request that was on its way when the button was pressed is waited for', 
   world.now += 4000
   done()
   await draft
+  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+  input()
+  act(PLAIN, 'press')
   expect(await send('post', { files: [FILE.id] })).toEqual({})
 })

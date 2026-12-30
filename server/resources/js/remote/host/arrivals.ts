@@ -1,17 +1,25 @@
 import { router } from '@inertiajs/react'
 import type { InstalledApp } from '@/types/api'
-import { cameFrom } from '@/ui/dom/address'
-import { awaitsForm, carry, isAwaited, passed } from './carried.ts'
+import { appOf, cameFrom } from '@/ui/dom/address'
+import { FILES, fromOf } from '@/ui/dom/crossing'
+import { awaitsForm, carry, isAwaited, passed, type Giver } from './carried.ts'
+import { isInFiles, textPlace } from './textPlace.ts'
 import { READING } from './reading.ts'
 
-const IN_APP = /^\/apps\/([a-z][a-z0-9-]{0,63})(?=\/|$)/
-
-export const appOf = (pathname: string): string | null => IN_APP.exec(pathname)?.[1] ?? null
+function linkedByText(url: URL): Giver | null {
+  const [here, from] = [appOf(location.pathname), fromOf(`${url.pathname}${url.search}`)]
+  if (from === undefined || url.search === '' || here === appOf(url.pathname)) return null
+  return textPlace(from === '' && here === null ? FILES : from, `${location.pathname}${location.search}`)
+}
 
 export function watchArrivals(): () => void {
   const stops = [
     router.on('before', ({ detail: { visit } }) => {
-      if (visit.method === 'get' && awaitsForm(`${visit.url.pathname}${visit.url.search}`)) Object.assign(visit.headers, READING)
+      const address = `${visit.url.pathname}${visit.url.search}`
+      if (visit.method !== 'get') return
+      if (awaitsForm(address)) Object.assign(visit.headers, READING)
+      const [to, from] = [appOf(visit.url.pathname), linkedByText(visit.url)]
+      if (to !== null && from && !visit.prefetch && !isAwaited(address)) carry({ app: to, message: null, nodes: {}, from, isTab: false, isLink: true }, address)
     }),
     router.on('navigate', ({ detail: { page } }) => {
       const { pathname, search } = new URL(page.url, location.origin)
@@ -24,8 +32,11 @@ export function watchArrivals(): () => void {
 export function arrivedByLink(apps: readonly InstalledApp[] | undefined): void {
   const [here, before] = [new URL(location.href), cameFrom()]
   const [to, from] = [appOf(here.pathname), before && appOf(before.pathname)]
-  const app = apps?.find(({ id }) => id === from)
   const address = `${here.pathname}${here.search}`
-  if (!before || to === null || !app || from === to || here.search === '' || isAwaited(address)) return
-  carry({ app: to, message: null, nodes: {}, from: { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: `${before.pathname}${before.search}` }, isTab: false, isLink: true }, address)
+  if (!before || to === null || from === to || here.search === '' || isAwaited(address)) return
+  const app = apps?.find(({ id }) => id === from)
+  const place = `${before.pathname}${before.search}`
+  const giver = app ? { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: place } : isInFiles(before.pathname) ? textPlace(FILES, place) : null
+  if (!giver) return
+  carry({ app: to, message: null, nodes: {}, from: giver, isTab: false, isLink: true }, address)
 }

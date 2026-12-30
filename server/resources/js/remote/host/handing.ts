@@ -3,12 +3,14 @@ import type { Errors, GuestMessage, Json } from '@a-cloud/ui/protocol'
 import type { BegunFileView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { tNow } from '@/i18n'
+import type { RealInput } from '@/ui/dom/realInput'
 import type { Carried } from './carried.ts'
 import type { Saving } from './saving.ts'
 
 export type Sent = Extract<GuestMessage, { t: 'visit' | 'call' }>
 type Data = Record<string, Json>
 type Opening = { carried: Carried; files: ReadonlyMap<string, BegunFile>; given: ReadonlyMap<string, string> }
+type Press = { at: number; submits: boolean; shown: ReadonlySet<string>; input: RealInput }
 type Handed = { opening: Opening; answers: readonly { ref: string; file: BegunFileView }[] }
 
 const SAVE_LASTS_MS = 10_000
@@ -29,9 +31,8 @@ const filesOf = ({ message }: Carried): Map<string, BegunFile> =>
 
 export function createHanding(app: string) {
   let openings: readonly Opening[] = []
-  let saved: { at: number; last: number; submits: boolean; shown: ReadonlySet<string> } | null = null
-  let running: ReadonlySet<symbol> = new Set()
-  let awaited: ReadonlySet<symbol> = new Set()
+  let pressed: Press | null = null
+  let used: RealInput | null = null
   const rows = new Set<() => readonly string[]>()
 
   const given = (): Map<string, string> => new Map(openings.flatMap((opening) => [...opening.given]))
@@ -60,26 +61,12 @@ export function createHanding(app: string) {
     }
   }
 
-  const isSaving = (): boolean => {
-    if (saved === null || performance.now() - saved.at >= SAVE_LASTS_MS) return false
-    return saved.submits || awaited.size > 0 || performance.now() - saved.last < SENDS_WITHIN_MS
-  }
-
-  const mayHand = (refs: readonly string[]): boolean => isSaving() && refs.every((ref) => saved?.shown.has(ref))
-
-  const without = (all: ReadonlySet<symbol>, one: symbol): ReadonlySet<symbol> => new Set([...all].filter((other) => other !== one))
-
-  const followed = async <T>(send: () => Promise<T>): Promise<T> => {
-    const mine = Symbol('request')
-    running = new Set([...running, mine])
-    if (isSaving()) awaited = new Set([...awaited, mine])
-    try {
-      return await send()
-    } finally {
-      if (saved && awaited.has(mine)) saved = { ...saved, last: performance.now() }
-      running = without(running, mine)
-      awaited = without(awaited, mine)
-    }
+  const passed = (): Press | null => {
+    const press = pressed
+    pressed = null
+    if (press === null) return null
+    used = press.input
+    return performance.now() - press.at < (press.submits ? SAVE_LASTS_MS : SENDS_WITHIN_MS) ? press : null
   }
 
   const handAll = async (wanted: ReadonlySet<string>): Promise<readonly Handed[]> => {
@@ -93,13 +80,14 @@ export function createHanding(app: string) {
   }
 
   const sending = async <T extends Sent>(message: T, send: (message: T) => Promise<Errors>): Promise<Errors> => {
+    const press = passed()
     const written = JSON.stringify([message.data ?? null, message.files ?? []])
     const before = given()
     const wanted = openings.flatMap(({ files }) => [...files.keys()]).filter((ref) => !before.has(ref) && written.includes(`"${ref}"`))
     let handed: readonly Handed[] = []
     if (wanted.length > 0) {
       try {
-        if (!mayHand(wanted)) throw new Error('files are handed over by a press on a button, while BegunFiles shows them')
+        if (!press || !wanted.every((ref) => press.shown.has(ref))) throw new Error('files are handed over with the first request of a press that saves, while BegunFiles shows them')
         handed = await handAll(new Set(wanted))
       } catch (cause) {
         console.warn(`plugin ${app}: ${String(cause)}`)
@@ -130,17 +118,14 @@ export function createHanding(app: string) {
         return () => void rows.delete(shown)
       },
     },
-    pressed: (saving: Saving) => {
-      const now = performance.now()
-      saved = saving && { at: now, last: now, submits: saving === 'submits', shown: new Set([...rows].flatMap((shown) => shown())) }
-      awaited = saving ? running : new Set()
+    pressed: (saving: Exclude<Saving, null>, input: RealInput) => {
+      if (input !== used) pressed = { at: performance.now(), submits: saving === 'submits', shown: new Set([...rows].flatMap((shown) => shown())), input }
     },
-    followed,
+    passed,
     sending,
     end: () => {
       openings = []
-      saved = null
-      awaited = new Set()
+      pressed = null
     },
   }
 }

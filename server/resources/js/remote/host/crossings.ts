@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react'
+import { appOf } from '@/ui/dom/address'
 import { fromOf } from '@/ui/dom/crossing'
 import { isOwnVisit } from '@/ui/dom/ownVisits'
-import { appOf } from './arrivals.ts'
 import { carry, isAwaited, type Giver } from './carried.ts'
 import { READING } from './reading.ts'
 import { windowIds } from './kept.ts'
@@ -58,6 +58,7 @@ export function watchCrossings(): () => void {
         openAnew(session, address)
         return false
       }
+      if (session && !isAwaited(`${url.pathname}${url.search}`)) url.href = new URL(session.begun.addressFor(url), url).href
       const address = `${url.pathname}${url.search}`
       const from = isAwaited(address) ? null : linkedFrom(to, url)
       if (lead === 'held' && session?.begun.isStrict()) Object.assign(visit.headers, READING)

@@ -4,6 +4,7 @@ import { carry, take } from './carried.ts'
 import { arrivedByLink, watchArrivals } from './arrivals.ts'
 import { watchCrossings } from './crossings.ts'
 import { linkOf } from './linkOf.ts'
+import { ASSISTANT, FILES, noteCrossing } from '@/ui/dom/crossing'
 import { sessions } from './openSessions.ts'
 import { createSession } from './session.ts'
 
@@ -119,4 +120,39 @@ test('a link opened in a tab of its own is held as well', () => {
   history.replaceState(null, '', '/apps/mail/?compose=new')
   arrivedByLink(apps)
   expect(take('mail')).toBeNull()
+})
+
+test('a link in an answer of the assistant or in a shown file is held in another app, and names where it stood', () => {
+  for (const [place, from, name] of [['/files', FILES, 'Files'], ['/apps/letters/3', FILES, 'Files'], ['/home', ASSISTANT, 'AI Assistant']] as const) {
+    history.replaceState(null, '', place)
+    noteCrossing('/apps/mail?compose=new', from)
+    go('/apps/mail?compose=new')
+    expect(take('mail')).toMatchObject({ message: null, isLink: true, from: { app: null, name, address: place } })
+  }
+})
+
+test('a link in any text the cloud itself shows is held as well', () => {
+  history.replaceState(null, '', '/files')
+  noteCrossing('/apps/mail?compose=new')
+  go('/apps/mail?compose=new')
+  expect(take('mail')).toMatchObject({ isLink: true })
+})
+
+test('it is held also before any app was opened', () => {
+  stops.forEach((stop) => stop())
+  sessions.clear()
+  stops = [watchArrivals()]
+  history.replaceState(null, '', '/files')
+  noteCrossing('/apps/mail?compose=new', FILES)
+  expect(go('/apps/mail?compose=new', { prefetch: true })).toEqual({})
+  expect(take('mail')).toBeNull()
+  go('/apps/mail?compose=new')
+  expect(take('mail')).toMatchObject({ isLink: true, from: { name: 'Files' } })
+})
+
+test('a link out of Files opened in a tab of its own is held as well', () => {
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${location.origin}/files`)
+  history.replaceState(null, '', '/apps/mail/?compose=new')
+  arrivedByLink([])
+  expect(take('mail')).toMatchObject({ isLink: true, from: { app: null, name: 'Files' } })
 })

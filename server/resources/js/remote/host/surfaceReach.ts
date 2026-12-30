@@ -1,10 +1,10 @@
 import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn, whenClickedIn } from '@/ui/dom/frameReach'
 
-type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string }
+type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string; open: (address: string) => boolean }
 
 export const UNASKED = 'only right after a click or key press in the surface'
 
-export function surfaceReach({ frame, focused, fileUrl }: Reached) {
+export function surfaceReach({ frame, focused, fileUrl, open }: Reached) {
   const clicked = () => {
     const shown = frame()
     if (!shown || !wasClickedIn(shown)) throw new Error(UNASKED)
@@ -25,7 +25,7 @@ export function surfaceReach({ frame, focused, fileUrl }: Reached) {
     },
     open: async (address: string) => {
       clicked()
-      openOutside(address)
+      if (!open(address)) openOutside(address)
     },
     download: async (name: string, blob?: Blob) => {
       const url = blob ? null : fileUrl(name)

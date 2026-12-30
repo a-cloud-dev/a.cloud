@@ -1,4 +1,5 @@
 import { isPressedInFrame, lastInput, lastStir, onInput, type RealInput } from '@/ui/dom/realInput'
+import { later } from '@/ui/timers'
 
 export const HELD_TEXT = 'data-begun-held'
 
@@ -14,16 +15,37 @@ export function createTouch(changed: () => void) {
   let waiting: (() => void)[] = []
   let stop = () => {}
   let leading: RealInput | null = null
+  let forget = () => {}
 
-  const isReal = (input: RealInput | null): boolean => input !== null && input.down >= since + CALM_MS && performance.now() - input.at < INPUT_LASTS_MS
+  const isReal = (input: RealInput | null): input is RealInput => input !== null && input.down >= since + CALM_MS && performance.now() - input.at < INPUT_LASTS_MS
 
-  const touch = () => {
-    isTouched = true
-    stop()
+  const flush = () => {
     const free = waiting
     waiting = []
     free.forEach((run) => run())
+  }
+
+  const settle = () => {
+    forget()
+    leading = null
+  }
+
+  const release = () => {
+    settle()
+    stop()
+    isTouched = true
     changed()
+  }
+
+  const touch = () => {
+    release()
+    flush()
+  }
+
+  const maybeLeads = (input: RealInput) => {
+    forget()
+    leading = input
+    forget = later(touch, INPUT_LASTS_MS)
   }
 
   const isInFrame = (): boolean => {
@@ -31,12 +53,16 @@ export function createTouch(changed: () => void) {
     return now - since > PRESS_LASTS_MS && now - lastStir() > PRESS_LASTS_MS && isPressedInFrame()
   }
 
+  const look = () => {
+    if (!isTouched && isInFrame()) touch()
+  }
+
   return {
     begin: () => {
+      settle()
       stop()
       since = Infinity
       isTouched = false
-      leading = null
       stop = onInput((input) => {
         if (isReal(input) && input.target instanceof Element && input.target.closest(`[${HELD_TEXT}]`)) touch()
       })
@@ -44,28 +70,33 @@ export function createTouch(changed: () => void) {
     drawn: () => {
       if (since === Infinity) since = performance.now()
     },
-    did: (name: string): boolean => {
+    did: (name: string): RealInput | null => {
       const input = lastInput()
-      if (NOT_DONE.has(name) || !isReal(input)) return false
-      leading = !isTouched && LEADS.has(name) ? input : null
-      if (!isTouched) touch()
-      return true
+      if (NOT_DONE.has(name) || !isReal(input)) return null
+      if (isTouched) flush()
+      else if (LEADS.has(name)) maybeLeads(input)
+      else touch()
+      return input
     },
-    sent: () => {
-      leading = null
+    mayWrite: (): boolean => {
+      look()
+      if (leading) touch()
+      return isTouched
     },
     leadsOn: (isOwn: boolean): boolean => {
       const input = lastInput()
-      return isReal(input) && (leading === input || (!isOwn && !isTouched))
+      return !isTouched && isReal(input) && (leading === input || !isOwn)
     },
-    release: touch,
-    look: () => {
-      if (!isTouched && isInFrame()) touch()
+    settle,
+    release,
+    arrived: () => {
+      if (isTouched && waiting.length > 0) later(flush, 0)
     },
+    look,
     end: () => {
+      settle()
       stop()
       isTouched = true
-      leading = null
       waiting = []
     },
     isTouched: () => isTouched,
