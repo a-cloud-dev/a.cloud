@@ -27,6 +27,10 @@ impl Attempts {
     }
 
     pub async fn count(self, db: &Db, key: &str) -> Result<()> {
+        self.tally(db, key).await.map(|_| ())
+    }
+
+    pub async fn tally(self, db: &Db, key: &str) -> Result<i32> {
         let attempts: i32 = sqlx::query_scalar(COUNT)
             .bind(key)
             .bind(unix_now())
@@ -39,7 +43,7 @@ impl Attempts {
         if attempts > self.limit {
             return Err(Error::Throttled);
         }
-        Ok(())
+        Ok(attempts)
     }
 
     pub async fn clean_up(db: &Db) -> Result<()> {
