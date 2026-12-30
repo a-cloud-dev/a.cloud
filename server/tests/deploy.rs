@@ -31,6 +31,14 @@ fn the_default_compose_file_trusts_no_proxy_and_the_traefik_file_only_its_own_su
 }
 
 #[test]
+fn the_event_bus_of_the_trial_with_several_servers_takes_nobody_without_a_password() {
+    let cluster = deploy_file("docker-compose.enterprise.yml");
+    assert!(cluster.contains("EVENT_BUS_URL: nats://acloud:${NATS_PASSWORD:?"));
+    assert!(cluster.contains(r#""--user", "acloud", "--pass", "${NATS_PASSWORD:?"#));
+    assert!(!cluster.contains("8222"));
+}
+
+#[test]
 fn every_image_in_the_deployment_files_is_pinned_by_digest() {
     for name in ["Dockerfile", "compose.yml", "compose.demo.yml"] {
         for line in deploy_file(name).lines() {
