@@ -13,6 +13,23 @@ use sqlx::PgPool;
 use support::{call, connect, put, start, text, token};
 
 #[sqlx::test(migrations = "../core/migrations")]
+async fn a_key_for_the_whole_drive_sees_no_name_of_what_others_shared(pool: PgPool) {
+    let fixture = start(pool).await;
+    let (cloud, user) = (&fixture.cloud, fixture.user);
+    let root = cloud.files().root(user).await.unwrap().node.id;
+    put(cloud, user, root, "own.txt", "mine").await;
+    shared_with(cloud, user, "their-plans.txt").await.unwrap();
+    let client = connect(&fixture, &token(&fixture, READ, &[root]).await).await;
+
+    let listed = call(&client, "list_folder", json!({"folder_id": root})).await;
+
+    assert!(text(&listed).contains("1 items"), "{}", text(&listed));
+    let data = listed.structured_content.unwrap().to_string();
+    assert!(data.contains("own.txt"), "{data}");
+    assert!(!data.contains("their-plans"), "{data}");
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_key_bound_to_a_folder_gets_nothing_outside_it(pool: PgPool) {
     let fixture = start(pool).await;
     let (cloud, user) = (&fixture.cloud, fixture.user);

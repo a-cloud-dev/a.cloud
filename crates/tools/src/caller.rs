@@ -81,7 +81,15 @@ impl Caller<'_> {
         let mut c = self.cloud.base.connection().await?;
         let ask = Ask::first(most);
         let page = list(&mut c, &self.acting(), of, &View::default(), &ask).await?;
-        Ok(page.items)
+        let Who::Key(session) = self.who else {
+            return Ok(page.items);
+        };
+        let ids: Vec<i64> = page.items.iter().map(|entry| entry.node.id).collect();
+        let allowed = self.cloud.agents.allowed_among(session, &ids).await?;
+        let items = page.items.into_iter();
+        Ok(items
+            .filter(|entry| allowed.contains(&entry.node.id))
+            .collect())
     }
 
     async fn within(

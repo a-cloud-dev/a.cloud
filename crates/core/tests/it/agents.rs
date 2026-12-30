@@ -197,15 +197,19 @@ async fn calls_are_recorded_with_the_agent_name_and_rate_limited(db: PgPool) {
         ("claude", "read_text_file")
     );
 
-    assert!(!w.cloud.agents.is_over_limit(&session).await.unwrap());
-    for _ in 1..CALLS_PER_MINUTE {
-        w.cloud
-            .agents
-            .record(&session, "list_folder", "x", "ok")
-            .await
-            .unwrap();
+    let mut tasks = Vec::new();
+    for _ in 0..2 * CALLS_PER_MINUTE {
+        let (agents, base) = (w.cloud.agents.clone(), w.cloud.base.clone());
+        let session = session.clone();
+        tasks.push(tokio::spawn(async move {
+            agents.take_call(&base, &session).await.is_ok()
+        }));
     }
-    assert!(w.cloud.agents.is_over_limit(&session).await.unwrap());
+    let mut taken = 0;
+    for task in tasks {
+        taken += i32::from(task.await.unwrap());
+    }
+    assert_eq!(taken, CALLS_PER_MINUTE);
 }
 
 #[sqlx::test]

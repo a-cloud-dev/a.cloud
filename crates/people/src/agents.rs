@@ -15,7 +15,7 @@ use crate::Homes;
 pub const READ: i32 = 1;
 pub const WRITE: i32 = 2;
 pub const MAX_DAYS: i64 = 365;
-pub const CALLS_PER_MINUTE: i64 = 120;
+pub const CALLS_PER_MINUTE: i32 = 120;
 const SECRET_PREFIX: &str = "acm_";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

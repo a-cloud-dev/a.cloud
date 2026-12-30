@@ -119,9 +119,9 @@ impl AgentServer {
         session: &AgentSession,
         name: &str,
     ) -> Result<(), &'static str> {
-        match self.cloud.agents.is_over_limit(session).await {
-            Ok(false) => Ok(()),
-            Ok(true) => {
+        match self.cloud.agents.take_call(&self.cloud.base, session).await {
+            Ok(()) => Ok(()),
+            Err(acloud_base::Error::Throttled) => {
                 self.audit(session, name, "rate limit", "limited").await;
                 Err("rate limit reached, try again in a minute")
             }
