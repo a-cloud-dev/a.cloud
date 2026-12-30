@@ -53,7 +53,7 @@ curl -fs -H "Host: host.docker.internal:${PORT}" "http://127.0.0.1:${PORT}/statu
 make_user() {
   local name="$1" password
   password="$(openssl rand -hex 12)"
-  "$BIN" user:create "$name" --password "$password" ${2:-} >/dev/null
+  printf '%s\n' "$password" | "$BIN" user:create "$name" --password-stdin ${2:-} >/dev/null
   echo "$name:$password"
 }
 export SUITE_USER_ALICE="$(make_user alice --admin)"

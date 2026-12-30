@@ -89,7 +89,7 @@ provision() {
     local system=$1
     case $system in
         acloud)
-            dc exec -T acloud /app/acloud user:create bench --admin --password "$BENCH_ADMIN_PASSWORD"
+            printf '%s\n' "$BENCH_ADMIN_PASSWORD" | dc exec -T acloud /app/acloud user:create bench --admin --password-stdin
             BASE=http://acloud:8080
             AUTH=
             ;;

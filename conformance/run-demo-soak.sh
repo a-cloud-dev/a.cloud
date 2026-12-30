@@ -17,7 +17,7 @@ if [[ "${RESUME:-0}" != "1" ]]; then
   rm -rf "$OUT"/* "$WORK"/*
   PW="$(openssl rand -hex 12)"
   USER="soakrun$(date +%H%M)"
-  docker exec acloud-demo-acloud-1 /app/acloud user:create "$USER" --password "$PW" >/dev/null 2>&1
+  printf '%s\n' "$PW" | docker exec -i acloud-demo-acloud-1 /app/acloud user:create "$USER" --password-stdin >/dev/null 2>&1
   echo "$USER:$PW" > "$RUN_ROOT/soak-user"
   memory start
   : > "$OUT/events.txt"

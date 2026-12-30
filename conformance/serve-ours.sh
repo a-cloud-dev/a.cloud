@@ -24,7 +24,7 @@ start)
   : > "$STATE/users.env"
   for name in alice bob; do
     password="$(openssl rand -hex 12)"
-    "$BIN" user:create "$name" --password "$password" >/dev/null
+    printf '%s\n' "$password" | "$BIN" user:create "$name" --password-stdin >/dev/null
     echo "SUITE_USER_${name^^}=$name:$password" >> "$STATE/users.env"
   done
   echo "url=http://host.docker.internal:$PORT state=$STATE"
