@@ -6,6 +6,7 @@ import { Dialog } from '@/ui/Dialog'
 import { SelectField } from '@/ui/Fields'
 import { RadioList } from '@/ui/RadioList'
 import { DeletionPlan } from './DeletionPlan'
+import { tellErrors } from './users/suspension'
 
 type Props = { user: AdminUser; users: AdminUser[]; teams: TeamFolderView[]; onClose: () => void }
 
@@ -24,6 +25,7 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
       data: { mode, targetId: mode === 'keep' || target === '' ? null : target },
       preserveScroll: true,
       onSuccess: onClose,
+      onError: tellErrors(t),
     })
   return (
     <Dialog

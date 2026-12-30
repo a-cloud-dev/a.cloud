@@ -1,4 +1,5 @@
 pub mod filing;
+pub mod haste;
 pub mod history;
 pub mod library;
 pub mod locks;

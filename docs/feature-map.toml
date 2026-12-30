@@ -384,7 +384,7 @@ area = "admin"
 title = "Import people from a CSV file: every line is checked and explained before anything is created, generated passwords are shown once, and a single bad line can stop the whole import"
 status = "done"
 endpoints = ["POST /admin/users/import"]
-tests = ["crates/core/tests/it/admin_users.rs::the_import_previews_every_problem_before_it_creates_anything", "crates/core/tests/it/admin_users.rs::imported_people_without_a_password_get_a_generated_one_that_works", "server/tests/admin_users.rs::the_import_previews_then_creates", "server/resources/js/features/admin/users/users.test.tsx::the import counts ready lines, explains each problem in words and exports the result"]
+tests = ["crates/core/tests/it/people_import.rs::the_import_previews_every_problem_before_it_creates_anything", "crates/core/tests/it/people_import.rs::imported_people_without_a_password_get_a_generated_one_that_works", "crates/core/tests/it/people_import.rs::an_import_that_breaks_off_tells_who_was_created_and_a_repeat_creates_the_rest", "server/tests/admin_users.rs::the_import_previews_then_creates", "server/resources/js/features/admin/users/users.test.tsx::the import counts ready lines, explains each problem in words and exports the result"]
 [feature.ui]
 route = "/admin/users"
 control = "Import button, Import people from a file dialog"
@@ -659,7 +659,7 @@ area = "admin"
 title = "Delete a user without losing files: transfer them or keep the account recoverable"
 status = "done"
 endpoints = ["GET /admin/users", "GET /admin/users/{id}/deletion", "DELETE /admin/users/{id}", "POST /admin/users/{id}/restore", "DELETE /admin/users/{id}/purge"]
-tests = ["server/tests/user_deletion.rs::the_plan_tells_the_administrator_what_will_happen", "server/tests/user_deletion.rs::deleting_keeps_the_account_listed_and_restorable", "server/tests/user_deletion.rs::files_can_go_to_a_person_and_a_target_is_required", "server/tests/user_deletion.rs::files_can_go_to_a_team_folder", "crates/core/tests/it/user_deletion.rs::transferring_to_a_person_keeps_files_versions_shares_and_links_working", "crates/core/tests/it/user_deletion.rs::keeping_the_account_hides_it_and_restores_everything_within_the_period"]
+tests = ["crates/core/tests/it/long_deletions.rs::erasing_a_person_ends_in_the_time_of_other_statements_and_then_deletes_nothing", "server/tests/user_deletion.rs::an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administrator_is_told", "server/resources/js/features/admin/DeletedAccounts.dom.test.tsx::an account that could not be deleted in time says so and that nothing was deleted", "crates/core/tests/it/long_deletions.rs::others_sign_in_work_and_withdraw_access_while_a_person_is_erased", "server/tests/user_deletion.rs::the_plan_tells_the_administrator_what_will_happen", "server/tests/user_deletion.rs::deleting_keeps_the_account_listed_and_restorable", "server/tests/user_deletion.rs::files_can_go_to_a_person_and_a_target_is_required", "server/tests/user_deletion.rs::files_can_go_to_a_team_folder", "crates/core/tests/it/user_deletion.rs::transferring_to_a_person_keeps_files_versions_shares_and_links_working", "crates/core/tests/it/user_deletion.rs::keeping_the_account_hides_it_and_restores_everything_within_the_period"]
 [feature.ui]
 route = "/admin/users"
 control = "Row menu, Delete, with plan and choice; Deleted accounts list"
@@ -5128,6 +5128,7 @@ tests = [
   "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
   "server/tests/component_http/preparing.rs::a_withdrawn_right_ends_connections_in_time_while_apps_are_being_prepared",
   "server/tests/component_http/preparing.rs::the_port_of_an_app_that_is_ready_late_opens_at_once",
+  "server/tests/component_http/preparing.rs::an_administrator_is_told_the_truth_about_an_activation_that_takes_long",
   "server/tests/component_http/preparing.rs::work_waits_for_an_app_that_is_being_prepared_and_loses_no_attempt",
   "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
   "server/tests/idle.rs::a_silent_client_is_cut",

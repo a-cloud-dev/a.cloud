@@ -51,20 +51,34 @@ pub fn routes(route: &mut Router) {
     route.middleware(administrators).group(store_routes);
 }
 
+fn takes_long() -> Timeout {
+    Timeout::after(10.minutes())
+}
+
+fn removes_a_person() -> Timeout {
+    Timeout::after(2.minutes())
+}
+
 fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
-    route.delete("/apps/{id}", admin_apps::remove);
-    route.delete(
-        "/apps/{id}/data",
-        crate::http::handlers::admin_app_data::delete_left,
-    );
+    route
+        .delete("/apps/{id}", admin_apps::remove)
+        .middleware(takes_long());
+    route
+        .delete(
+            "/apps/{id}/data",
+            crate::http::handlers::admin_app_data::delete_left,
+        )
+        .middleware(takes_long());
     route.put("/apps/{id}/opens", admin_app_opens::set);
     route.put("/apps/{id}/begins", admin_app_begins::set);
     route
         .post("/apps/{id}/version", admin_apps::set_version)
-        .middleware(Timeout::after(10.minutes()));
-    route.post("/apps/{id}/allow", admin_allow::allow);
+        .middleware(takes_long());
+    route
+        .post("/apps/{id}/allow", admin_allow::allow)
+        .middleware(takes_long());
 }
 
 fn store_routes(route: &mut Router) {
@@ -74,13 +88,15 @@ fn store_routes(route: &mut Router) {
     route
         .post("/store/apps/{id}/install", store_install::install)
         .middleware(LimitBody::bytes(64 * 1024))
-        .middleware(Timeout::after(10.minutes()));
+        .middleware(takes_long());
 }
 
 fn administration(route: &mut Router) {
     route.get("/", dashboard::home);
     route.get("/users", users::index);
-    route.post("/users/import", admin_users::import);
+    route
+        .post("/users/import", admin_users::import)
+        .middleware(takes_long());
     route.get("/users/{id}", admin_users::show);
     route.put("/users/{id}/groups", admin_users::set_groups);
     route.delete("/users/{id}/sessions", admin_users::end_sessions);
@@ -96,10 +112,14 @@ fn administration(route: &mut Router) {
     route.put("/users/{id}", users::update);
     route.put("/users/{id}/suspension", admin_users::suspend);
     route.post("/users/{id}/email-confirmation", admin_users::confirm_email);
-    route.delete("/users/{id}", users::destroy);
+    route
+        .delete("/users/{id}", users::destroy)
+        .middleware(removes_a_person());
     route.get("/users/{id}/deletion", user_deletions::plan);
     route.post("/users/{id}/restore", user_deletions::restore);
-    route.delete("/users/{id}/purge", user_deletions::purge);
+    route
+        .delete("/users/{id}/purge", user_deletions::purge)
+        .middleware(removes_a_person());
     route.put("/users/{id}/password", user_passwords::update);
     route.post("/iam/rules", iam::store);
     route.put("/iam/rules/{id}", iam::update);
@@ -131,7 +151,9 @@ fn administration_tenants(route: &mut Router) {
     route.put("/team-folders/{id}", team_folders::update);
     route.delete("/team-folders/{id}", team_folders::destroy);
     route.post("/team-folders/{id}/restore", team_folders::restore);
-    route.delete("/team-folders/{id}/purge", team_folders::purge);
+    route
+        .delete("/team-folders/{id}/purge", team_folders::purge)
+        .middleware(takes_long());
     route.put("/team-folders/{id}/groups", team_folder_groups::update);
     route.delete(
         "/team-folders/{id}/groups/{group}",
@@ -237,8 +259,10 @@ fn component_routes(route: &mut Router) {
         .middleware(LimitBody::bytes(4 * 1024));
     route
         .post("/plugins/components/activate", components::activate)
-        .middleware(LimitBody::bytes(64 * 1024));
+        .middleware(LimitBody::bytes(64 * 1024))
+        .middleware(takes_long());
     route
         .post("/plugins/components/rollback", components::rollback)
-        .middleware(LimitBody::bytes(4 * 1024));
+        .middleware(LimitBody::bytes(4 * 1024))
+        .middleware(takes_long());
 }

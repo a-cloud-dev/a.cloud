@@ -1,7 +1,6 @@
 use acloud_base::Error;
 use acloud_core::testing::invitations;
 use acloud_core::users::UserFilter;
-use acloud_core::users::import::parse;
 use acloud_people::invitations::NewInvitation;
 use sqlx::PgPool;
 
@@ -127,108 +126,6 @@ async fn a_person_moves_between_groups_in_one_step(db: PgPool) {
         .map(|g| g.name)
         .collect();
     assert_eq!(now, ["b"]);
-}
-
-#[sqlx::test]
-async fn the_import_previews_every_problem_before_it_creates_anything(db: PgPool) {
-    let w = world(db);
-    user(&w, "taken").await;
-    acloud_core::testing::groups::create(&w.cloud, "Staff")
-        .await
-        .unwrap();
-    let text = "username,displayName,email,groups,quotaGB,password\n\
-                ann,Ann A,ann@example.org,staff,2,a-long-enough-password\n\
-                taken,T,,,,\n\
-                bad name,B,,,,\n\
-                dup,D,not-an-email,nogroup,x,short\n\
-                ann,Again,,,,\n";
-    let rows = parse(text).unwrap();
-    let preview = w
-        .cloud
-        .users
-        .import(
-            &acloud_core::iam::By::System("test"),
-            rows.clone(),
-            true,
-            false,
-        )
-        .await
-        .unwrap();
-    assert!(preview.iter().all(|outcome| !outcome.created));
-    let codes = |i: usize| {
-        preview[i]
-            .row
-            .problems
-            .iter()
-            .map(|p| p.code)
-            .collect::<Vec<_>>()
-    };
-    assert!(codes(0).is_empty());
-    assert_eq!(codes(1), ["exists"]);
-    assert_eq!(codes(2), ["invalid_username"]);
-    assert_eq!(
-        codes(3),
-        [
-            "invalid_quota",
-            "invalid_email",
-            "invalid_password",
-            "unknown_group"
-        ]
-    );
-    assert_eq!(codes(4), ["duplicate"]);
-    assert_eq!(w.cloud.users.count().await.unwrap(), 1);
-
-    let all_or_nothing = w
-        .cloud
-        .users
-        .import(
-            &acloud_core::iam::By::System("test"),
-            rows.clone(),
-            false,
-            true,
-        )
-        .await
-        .unwrap();
-    assert!(all_or_nothing.iter().all(|outcome| !outcome.created));
-    assert_eq!(w.cloud.users.count().await.unwrap(), 1);
-
-    let done = w
-        .cloud
-        .users
-        .import(&acloud_core::iam::By::System("test"), rows, false, false)
-        .await
-        .unwrap();
-    assert!(done[0].created && done[0].generated_password.is_none());
-    assert!(!done[1].created);
-    assert_eq!(w.cloud.users.count().await.unwrap(), 2);
-    let ann = w.cloud.users.find_by_username("ann").await.unwrap();
-    assert_eq!(
-        acloud_core::testing::groups::of_user(&w.cloud, ann.id)
-            .await
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_eq!(ann.quota_bytes, Some(2_000_000_000));
-}
-
-#[sqlx::test]
-async fn imported_people_without_a_password_get_a_generated_one_that_works(db: PgPool) {
-    let w = world(db);
-    let rows = parse("username\nnew.person\n").unwrap();
-    let done = w
-        .cloud
-        .users
-        .import(&acloud_core::iam::By::System("test"), rows, false, false)
-        .await
-        .unwrap();
-    let password = done[0].generated_password.clone().unwrap();
-    assert!(password.len() >= 16);
-    w.cloud
-        .users
-        .verify_password("new.person", &password)
-        .await
-        .unwrap();
 }
 
 #[sqlx::test]

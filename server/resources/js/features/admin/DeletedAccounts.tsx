@@ -3,6 +3,7 @@ import type { DeletedAccountView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
+import { tellErrors } from './users/suspension'
 
 const keep = { preserveScroll: true, preserveState: true } as const
 
@@ -22,7 +23,7 @@ export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }
             <Button variant="outlined" onClick={() => router.post(`/admin/users/${account.id}/restore`, {}, keep)}>
               {t('admin.users.kept.restore')}
             </Button>
-            <Button variant="danger" onClick={() => router.delete(`/admin/users/${account.id}/purge`, keep)}>
+            <Button variant="danger" onClick={() => router.delete(`/admin/users/${account.id}/purge`, { ...keep, onError: tellErrors(t) })}>
               {t('admin.users.kept.purge')}
             </Button>
           </li>

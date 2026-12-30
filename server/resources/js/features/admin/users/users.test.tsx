@@ -77,6 +77,8 @@ test('the import counts ready lines, explains each problem in words and exports 
   expect(readyCount(rows)).toBe(1)
   expect(problemText(t, { field: 'groups', code: 'unknown_group', detail: 'Ops' })).toBe('The group “Ops” does not exist')
   expect(problemText(t, { field: 'username', code: 'exists', detail: 'ann' })).toBe('“ann” already exists')
+  expect(problemText(t, { field: 'username', code: 'failed', detail: 'cut' })).toContain('could not create “cut”')
+  expect(problemText(t, { field: 'username', code: 'not_tried', detail: 'dan' })).toContain('“dan” was not created')
   const csv = resultCsv({ rows, created: 1 })
   expect(csv.split('\n')[1]).toBe('ann,Ann,,created,"abc,def"')
   expect(csv.split('\n')[2]).toBe('bad name,,,not created,')

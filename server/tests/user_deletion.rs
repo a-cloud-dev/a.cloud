@@ -5,6 +5,7 @@ use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
+use acloud_core::testing::haste::deleting_people_runs_out_of_time;
 use acloud_core::users::deletion::Fate;
 use laravel::testing::prelude::*;
 
@@ -162,4 +163,40 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].actor_id, Some(admin.user.id));
     assert_eq!(entries[0].object_label, "leaver");
+}
+
+#[laravel::test(app = support::app)]
+async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administrator_is_told(
+    app: Application,
+) {
+    let admin = support::member(&app, "root", true).await;
+    let heir = support::member(&app, "heir", false).await;
+    let (leaver, _) = leaver_with_a_file(&app, "leaver").await;
+    let (closed, _) = leaver_with_a_file(&app, "closed").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let kept = cloud.users.remove(&by, closed, Fate::Keep, 30).await;
+    kept.expect("closed");
+    deleting_people_runs_out_of_time(&cloud.owner)
+        .await
+        .expect("time");
+
+    app.delete(format!("/admin/users/{leaver}"))
+        .acting_as(&admin)
+        .from("/admin/users")
+        .json(json!({"mode": "user", "targetId": heir.user.id}))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "account_not_deleted");
+    app.delete(format!("/admin/users/{closed}/purge"))
+        .acting_as(&admin)
+        .from("/admin/users")
+        .await
+        .assert_redirect_back()
+        .assert_invalid_messages(&[("user", "account_not_deleted")]);
+
+    for person in [leaver, closed] {
+        let plan = cloud.users.deletion_plan(person).await.expect("plan");
+        assert_eq!(plan.folders, 1);
+    }
 }

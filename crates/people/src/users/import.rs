@@ -37,6 +37,13 @@ pub struct Outcome {
     pub generated_password: Option<String>,
 }
 
+impl Outcome {
+    fn refuse(&mut self, code: &'static str) {
+        let username = self.row.username.clone();
+        self.row.problems.push(problem("username", code, username));
+    }
+}
+
 fn problem(field: &'static str, code: &'static str, detail: impl Into<String>) -> Problem {
     Problem {
         field,
@@ -212,7 +219,8 @@ impl Users {
     ) -> Result<Vec<Outcome>> {
         let known = self.check(&mut rows).await?;
         let blocked = all_or_nothing && rows.iter().any(|row| !row.problems.is_empty());
-        let mut outcomes = Vec::with_capacity(rows.len());
+        let mut outcomes: Vec<Outcome> = Vec::with_capacity(rows.len());
+        let mut has_failed = false;
         for row in rows {
             let mut outcome = Outcome {
                 row,
@@ -223,40 +231,54 @@ impl Users {
                 outcomes.push(outcome);
                 continue;
             }
-            let row = &outcome.row;
-            let password = row
-                .password
-                .clone()
-                .unwrap_or_else(|| random_token(GENERATED_PASSWORD_LENGTH));
-            let new = NewUser {
-                username: row.username.clone(),
-                display_name: row.display_name.clone(),
-                email: row.email.clone(),
-                password: password.clone(),
-                is_admin: false,
-                quota_bytes: row.quota_bytes,
-            };
-            let ids = group_ids(&known, &row.groups);
-            let created = self.create_in_groups(by, new, &ids).await;
-            match created {
-                Ok(_) => {
-                    outcome.created = true;
-                    outcome.generated_password = row.password.is_none().then_some(password);
+            if has_failed {
+                outcome.refuse("not_tried");
+            } else if let Err(error) = self.create_row(by, &known, &mut outcome).await {
+                if outcomes.iter().all(|earlier| !earlier.created) {
+                    return Err(error);
                 }
-                Err(Error::Invalid { field, reason }) => outcome
-                    .row
-                    .problems
-                    .push(problem(field, "rejected", reason)),
-                Err(error) if error.is_unique_violation() => outcome.row.problems.push(problem(
-                    "username",
-                    "exists",
-                    outcome.row.username.clone(),
-                )),
-                Err(error) => return Err(error),
+                tracing::error!(%error, line = outcome.row.line, "an import of people broke off");
+                outcome.refuse("failed");
+                has_failed = true;
             }
             outcomes.push(outcome);
         }
         Ok(outcomes)
+    }
+
+    async fn create_row(
+        &self,
+        by: &By<'_>,
+        known: &[(String, i64)],
+        outcome: &mut Outcome,
+    ) -> Result<()> {
+        let row = &outcome.row;
+        let password = row
+            .password
+            .clone()
+            .unwrap_or_else(|| random_token(GENERATED_PASSWORD_LENGTH));
+        let new = NewUser {
+            username: row.username.clone(),
+            display_name: row.display_name.clone(),
+            email: row.email.clone(),
+            password: password.clone(),
+            is_admin: false,
+            quota_bytes: row.quota_bytes,
+        };
+        let ids = group_ids(known, &row.groups);
+        match self.create_in_groups(by, new, &ids).await {
+            Ok(_) => {
+                outcome.created = true;
+                outcome.generated_password = row.password.is_none().then_some(password);
+            }
+            Err(Error::Invalid { field, reason }) => outcome
+                .row
+                .problems
+                .push(problem(field, "rejected", reason)),
+            Err(error) if error.is_unique_violation() => outcome.refuse("exists"),
+            Err(error) => return Err(error),
+        }
+        Ok(())
     }
 }
 

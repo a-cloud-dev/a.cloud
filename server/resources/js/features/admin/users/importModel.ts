@@ -31,6 +31,10 @@ export function problemText(t: Translator, problem: ImportProblemView): string {
       return t('admin.import.problem.unknown_group', { detail })
     case 'invalid_quota':
       return t('admin.import.problem.invalid_quota', { detail })
+    case 'failed':
+      return t('admin.import.problem.failed', { detail })
+    case 'not_tried':
+      return t('admin.import.problem.not_tried', { detail })
     default:
       return t('admin.import.problem.rejected', { detail })
   }

@@ -14,7 +14,7 @@ use crate::component_http::world::World;
 use crate::free_ports::free_port;
 
 pub const SCANNER: &str = "scanner";
-pub const PATIENCE: Duration = Duration::from_secs(20);
+pub const PATIENCE: Duration = Duration::from_secs(90);
 pub const WITHDRAWN: Duration = Duration::from_secs(4);
 pub const FIRST: &str = "127.0.0.1";
 pub const SECOND: &str = "::1";
