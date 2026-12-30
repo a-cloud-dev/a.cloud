@@ -25,8 +25,8 @@ async fn news_nobody_takes_are_dropped_and_reported_once() {
     let mut listener = house.enter().await;
     let mut busy = house.enter().await;
     assert_eq!(listener.ask("listen milk").await, "listening");
-    busy.say("rest 600").await;
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    busy.send(b"echo now\nrest 2000\n").await;
+    assert_eq!(busy.hear().await, "now");
     for number in 0..5 {
         house.service.tell("milk", &number.to_string());
     }

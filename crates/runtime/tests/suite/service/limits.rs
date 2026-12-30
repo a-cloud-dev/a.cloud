@@ -137,14 +137,20 @@ async fn data_the_part_has_not_taken_is_bounded() {
         others.push(house.enter().await);
     }
     let mut busy = house.enter().await;
-    busy.say("rest 1000").await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    busy.send(b"echo now\nrest 3000\n").await;
+    assert_eq!(busy.hear().await, "now");
     for client in &mut others {
         client.send(&vec![b'a'; 8 * KIB]).await;
     }
+    let filled = async {
+        while house.service.load().waiting_in == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, filled).await.unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
     let waiting = house.service.load().waiting_in;
-    assert!(waiting > 0 && waiting <= 8 * KIB, "{waiting}");
+    assert!(waiting <= 8 * KIB, "{waiting}");
     assert_eq!(busy.hear().await, "rested");
     for client in &mut others {
         assert_eq!(client.ask("").await, "what?");

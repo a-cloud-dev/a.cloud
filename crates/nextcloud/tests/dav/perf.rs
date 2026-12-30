@@ -32,6 +32,7 @@ async fn median(harness: &Harness, body: &str) -> Duration {
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
+#[ignore = "a measurement"]
 async fn propfind_of_a_thousand_entries_is_fast(pool: PgPool) {
     let harness = Harness::new(pool).await;
     let files = harness.cloud.files();

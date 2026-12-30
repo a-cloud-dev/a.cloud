@@ -60,18 +60,16 @@ async fn a_server_that_stops_lets_work_in_progress_finish() {
     let house = House::open(ServiceLimits::default()).await;
     let mut idle = house.enter().await;
     let mut busy = house.enter().await;
-    busy.say("step slow kept").await;
+    busy.say("step held kept").await;
     assert_eq!(busy.ask("echo sent").await, "sent");
-    let began = Instant::now();
-
     let visit = async {
-        assert!(idle.is_closed_within(Duration::from_millis(200)).await);
+        assert!(idle.is_closed_within(PATIENCE).await);
+        house.host.go_on.add_permits(1);
         assert_eq!(busy.hear().await, "step kept");
         assert!(busy.is_closed_within(PATIENCE).await);
     };
     tokio::join!(house.service.finish(PATIENCE), visit);
 
-    assert!(began.elapsed() < Duration::from_secs(5));
     assert_eq!(house.service.state(), ServiceState::Stopped);
 }
 

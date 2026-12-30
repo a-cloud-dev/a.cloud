@@ -258,11 +258,11 @@ async fn a_server_that_stays_busy_goes_on_trying_slowly_and_starts_the_app_in_th
     let first = started(&world, "g", &[("a", &app)]).await;
     until(|| runs(around.path()) > 7).await;
     let early = runs(around.path());
-    tokio::time::sleep(waits.rest * 5).await;
-    let later = runs(around.path());
+    let since = Instant::now();
+    until(|| runs(around.path()) >= early + 4).await;
 
     assert!(first[0].is_preparing());
-    assert!((1..=5).contains(&(later - early)), "{early} {later}");
+    assert!(since.elapsed() >= waits.rest * 3, "{:?}", since.elapsed());
     let before = world.runtime.preparations_ended();
     fs::remove_file(&busy).unwrap();
     preparation_ended(&world, before).await;
@@ -282,10 +282,10 @@ async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_
     let mut pauses = Vec::new();
 
     for (generation, tried) in [("g", 1), ("h", 2)] {
+        let since = Instant::now();
         assert!(started(&world, generation, &[("a", &app)]).await[0].is_left_out());
         assert_eq!(runs(around.path()), tried);
         let refused = world.runtime.preparations_ended();
-        let since = Instant::now();
         preparation_ended(&world, refused).await;
         pauses.push(since.elapsed());
     }
@@ -293,7 +293,8 @@ async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_
     let refused = world.runtime.preparations_ended();
     tokio::time::sleep(waits.rest * 10).await;
 
-    assert!(pauses[1] > pauses[0] * 3, "{pauses:?}");
+    assert!(pauses[0] >= waits.rest, "{pauses:?}");
+    assert!(pauses[1] >= waits.rest * 6, "{pauses:?}");
     assert_eq!(world.runtime.preparations_ended(), refused);
     assert!(started(&world, "j", &[("a", &app)]).await[0].is_left_out());
     assert_eq!(runs(around.path()), 3);

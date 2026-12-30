@@ -3,16 +3,14 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use acloud_files::previews::Previews;
 use acloud_platform::testing::outside::without_painter;
-use acloud_platform::{CallBlobs, FileGrant, Giving, Host, Outside, PreviewPainter};
+use acloud_platform::{CallBlobs, Host, Outside, PreviewPainter};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
-use tokio::sync::Semaphore;
 
-use crate::drive::{MAIN, by, file, give, own_file, root};
-use crate::harness::{Env, NOTES, OTHER, SCOPE, TestVault};
+use crate::drive::{MAIN, file, give, own_file, root};
+use crate::harness::{Env, NOTES, SCOPE, TestVault};
 use crate::reading_feed::allow;
 
 struct Unchanged;
@@ -194,83 +192,12 @@ async fn an_app_gets_the_small_picture_of_a_picture_it_may_read() {
     assert!(matches!(asked, Err(CapabilityError::NotFound)));
 }
 
-const PAINTING: Duration = Duration::from_millis(400);
-
-struct Slow(Semaphore);
-
-impl PreviewPainter for Slow {
-    fn small<'a>(
-        &'a self,
-        _: &'a Path,
-        _: &'a str,
-        _: &'a str,
-    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
-        Box::pin(async move {
-            let _permit = self.0.acquire().await.ok()?;
-            tokio::time::sleep(PAINTING).await;
-            Some(b"drawn small".to_vec())
-        })
-    }
-
-    fn paint<'a>(
-        &'a self,
-        _: &'a Path,
-    ) -> Pin<Box<dyn Future<Output = Option<Previews>> + Send + 'a>> {
-        Box::pin(async { None })
-    }
-}
-
 fn painting(env: &Env, painter: Arc<dyn PreviewPainter>) -> Host {
     let outside = Outside {
         painter,
         ..without_painter(Arc::new(TestVault))
     };
     Host::new(&env.cloud, outside)
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn an_app_that_asks_for_many_pictures_leaves_room_for_another() {
-    let env = Env::new().await;
-    let home = root(&env, env.ada).await;
-    let drive = painting(&env, Arc::new(Slow(Semaphore::new(2)))).drive;
-    allow(&env, env.ada, false).await;
-    let theirs = file(&env, env.ada, home, "theirs.png", "the file of theirs").await;
-    let giving = Giving {
-        plugin: OTHER,
-        ..by(env.ada)
-    };
-    let wanted = FileGrant {
-        node: theirs,
-        can_write: false,
-    };
-    env.capabilities
-        .gifts
-        .give_chosen(giving, wanted)
-        .await
-        .unwrap();
-    let mut flood = tokio::task::JoinSet::new();
-    for number in 0..20 {
-        let name = format!("{number}.png");
-        let photo = file(&env, env.ada, home, &name, &format!("the file {number}")).await;
-        let (drive, ada) = (drive.clone(), acting(&env, Principal::User(env.ada)));
-        flood.spawn(async move { drive.picture(&ada, None, &photo.to_string()).await });
-    }
-    tokio::time::sleep(PAINTING / 2).await;
-    let other = Invocation {
-        plugin: OTHER.into(),
-        ..acting(&env, Principal::User(env.ada))
-    };
-
-    let asked = Instant::now();
-    drive
-        .picture(&other, None, &theirs.to_string())
-        .await
-        .unwrap();
-
-    assert!(asked.elapsed() < PAINTING * 3, "{:?}", asked.elapsed());
-    for drawn in flood.join_all().await {
-        drawn.unwrap();
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

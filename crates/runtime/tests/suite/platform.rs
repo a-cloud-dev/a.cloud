@@ -27,6 +27,7 @@ const OFFERED: &str = "begin: func() -> result<_, error>; commit: func() -> resu
 
 #[derive(Default)]
 struct Counters {
+    opened: AtomicUsize,
     denied: AtomicBool,
     closed: AtomicUsize,
     dropped: AtomicUsize,
@@ -78,6 +79,7 @@ impl PlatformProvider for Provided {
     }
 
     fn session(&self, _: &Invocation) -> Box<dyn PlatformSession> {
+        self.counters.opened.fetch_add(1, Ordering::SeqCst);
         Box::new(Session {
             open: false,
             counters: self.counters.clone(),
@@ -211,13 +213,17 @@ async fn a_session_ends_with_its_invocation_however_it_ends() {
         matches!(spun, Err(Error::Deadline | Error::Budget(_))),
         "{spun:?}"
     );
+    let opened = || harness.counters.opened.load(Ordering::SeqCst);
+    let before = opened();
     let token = CancellationToken::new();
     let cancel = token.clone();
     let request = harness
         .runtime
         .invoke(call("g", "a", "front", 3), budget(), token);
     let (outcome, ()) = tokio::join!(request, async move {
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        while opened() == before {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         cancel.cancel();
     });
     assert!(outcome.is_err());
