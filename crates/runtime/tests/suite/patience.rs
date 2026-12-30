@@ -51,6 +51,13 @@ async fn started(world: &World, id: &str, plugins: &[(&str, &[u8])]) -> Vec<Prep
     world.runtime.prepare(spec).await.unwrap()
 }
 
+async fn refused_until_its_pause_is_over(world: &World, id: &str, app: &[u8]) {
+    let before = world.runtime.preparations_ended();
+    let refused = started(world, id, &[("a", app)]).await;
+    assert!(refused[0].is_left_out() && !refused[0].is_preparing());
+    until(|| world.runtime.preparations_ended() >= before + 2).await;
+}
+
 async fn preparation_ended(world: &World, before: u64) {
     tokio::time::timeout(SOON, async {
         while world.runtime.preparations_ended() == before {
@@ -273,6 +280,7 @@ async fn a_server_that_stays_busy_goes_on_trying_slowly_and_starts_the_app_in_th
 async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_an_installation() {
     let around = tempfile::tempdir().unwrap();
     let waits = Waits {
+        start: SOON,
         rest: Duration::from_millis(300),
         ..WAITS
     };
@@ -283,10 +291,8 @@ async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_
 
     for (generation, tried) in [("g", 1), ("h", 2)] {
         let since = Instant::now();
-        assert!(started(&world, generation, &[("a", &app)]).await[0].is_left_out());
+        refused_until_its_pause_is_over(&world, generation, &app).await;
         assert_eq!(runs(around.path()), tried);
-        let refused = world.runtime.preparations_ended();
-        preparation_ended(&world, refused).await;
         pauses.push(since.elapsed());
     }
     assert!(started(&world, "i", &[("a", &app)]).await[0].is_left_out());
@@ -312,15 +318,14 @@ async fn a_refused_app_is_reported_again_once_the_refusal_is_forgotten() {
         once.display()
     );
     let waits = Waits {
+        start: SOON,
         rest: Duration::from_millis(500),
         ..WAITS
     };
     let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
     let app = fixtures::plus("front", 2);
 
-    assert!(started(&world, "g", &[("a", &app)]).await[0].is_left_out());
-    let refused = world.runtime.preparations_ended();
-    preparation_ended(&world, refused).await;
+    refused_until_its_pause_is_over(&world, "g", &app).await;
 
     assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
 }
@@ -352,9 +357,14 @@ async fn an_app_another_server_has_prepared_starts_although_it_was_refused_here(
         "if [ -e {} ]; then kill -ABRT $$; fi; exec {COMPILER}",
         refusing.display()
     );
-    let here = world_with(apps(around.path(), &script)).await;
+    let waits = Waits {
+        start: SOON,
+        ..WAITS
+    };
+    let here = world_with(apps(around.path(), &script).with_waits(waits)).await;
     let app = fixtures::plus("front", 2);
-    assert!(started(&here, "g", &[("a", &app)]).await[0].is_left_out());
+    let refused = started(&here, "g", &[("a", &app)]).await;
+    assert!(refused[0].is_left_out() && !refused[0].is_preparing());
     fs::remove_file(&refusing).unwrap();
     let elsewhere = world_with(apps(around.path(), &script)).await;
     elsewhere.prepare("g", &[("a", &app)], &[]).await.unwrap();
