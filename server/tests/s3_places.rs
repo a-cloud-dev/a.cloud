@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -13,6 +14,16 @@ use crate::s3_parts::{HOLIDAY, cloud, cloud_with, of, patterned, store};
 
 const PATIENCE: Duration = Duration::from_millis(500);
 const LONG: Duration = Duration::from_secs(20);
+
+async fn staged(folder: &Path, parts: usize) -> anyhow::Result<()> {
+    let reached = async {
+        while std::fs::read_dir(folder).map_or(0, Iterator::count) < parts {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let waited = tokio::time::timeout(LONG, reached).await;
+    waited.context("the parts never reached the disk")
+}
 
 #[tokio::test]
 async fn parts_on_the_disk_wait_for_each_other_and_nobody_is_refused() -> anyhow::Result<()> {
@@ -46,7 +57,11 @@ async fn a_small_file_does_not_wait_for_a_slow_large_one() -> anyhow::Result<()>
         futures_util::StreamExt::chain(of(&patterned(20_000)), futures_util::stream::pending());
     let slow = cloud.blobs.store(halted, None, ());
     tokio::pin!(slow);
-    assert!(tokio::time::timeout(PATIENCE, &mut slow).await.is_err());
+    let staging = shelf.data.path().join("staging");
+    tokio::select! {
+        _ = &mut slow => anyhow::bail!("a halted upload ended"),
+        reached = staged(&staging, 1) => reached?,
+    }
 
     let small = patterned(700);
     let stored = tokio::time::timeout(Duration::from_secs(20), store(&cloud.blobs, &small));
@@ -82,10 +97,11 @@ async fn a_person_with_many_slow_uploads_does_not_stop_another() -> anyhow::Resu
     let slow = chunks.iter().map(|chunk| halted(&cloud, HOLIDAY, chunk));
     let slow = futures_util::future::join_all(slow);
     tokio::pin!(slow);
-    assert!(tokio::time::timeout(PATIENCE, &mut slow).await.is_err());
-
-    let staged = std::fs::read_dir(shelf.data.path().join("staging"))?;
-    assert_eq!(staged.count(), 2);
+    let staging = shelf.data.path().join("staging");
+    tokio::select! {
+        _ = &mut slow => anyhow::bail!("a halted upload ended"),
+        reached = staged(&staging, 2) => reached?,
+    }
     let content = patterned(130_000);
     let sent = cloud
         .uploads
@@ -96,6 +112,7 @@ async fn a_person_with_many_slow_uploads_does_not_stop_another() -> anyhow::Resu
     }
     let joined = tokio::time::timeout(LONG, cloud.uploads.assemble(other, None, None)).await??;
     assert_eq!(joined.size, 130_000);
+    assert_eq!(std::fs::read_dir(&staging)?.count(), 2);
     Ok(())
 }
 
