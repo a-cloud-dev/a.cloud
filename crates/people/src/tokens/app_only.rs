@@ -127,7 +127,7 @@ impl Tokens {
                 .await?;
         }
         if let Some(found) = &claimed {
-            let places: Vec<Place> = Place::network(client).into_iter().collect();
+            let places: Vec<Place> = Place::app_network(client).into_iter().collect();
             guesses::remember(&self.db, found.user.id, &places).await?;
         }
         Ok(claimed)

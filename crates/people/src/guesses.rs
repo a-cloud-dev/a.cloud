@@ -13,8 +13,10 @@ const HOUR_OF_STRANGERS: Attempts = Attempts::new(30, ONE_HOUR);
 const DAY_OF_STRANGERS: Attempts = Attempts::new(100, ONE_DAY);
 const HOUR_OF_ONE_PLACE: Attempts = Attempts::new(30, ONE_HOUR);
 const DAY_OF_ALL_NETWORKS: Attempts = Attempts::new(100, ONE_DAY);
+const DAY_OF_APP_NETWORKS: Attempts = Attempts::new(100, ONE_DAY);
 const NETWORK: &str = "network";
 const BROWSER: &str = "browser";
+const APP_NETWORK: &str = "app-network";
 const NOTES_OF_AN_HOUR: Attempts = Attempts::new(1, ONE_HOUR);
 const KNOWN_FOR: i64 = 90 * ONE_DAY;
 const SEEN_AGAIN_AFTER: i64 = ONE_HOUR;
@@ -29,7 +31,10 @@ const REMEMBER: &str = "WITH oldest AS (
      )
      INSERT INTO account_places AS known (user_id, place, kind, seen_at)
      SELECT $1, new.place, new.kind, $4 FROM unnest($2::bytea[], $3::text[]) AS new (place, kind)
-     ON CONFLICT (user_id, place) DO UPDATE SET seen_at = $4 WHERE known.seen_at <= $5";
+     ON CONFLICT (user_id, place) DO UPDATE SET
+       seen_at = $4,
+       kind = CASE WHEN known.kind = 'app-network' THEN EXCLUDED.kind ELSE known.kind END
+     WHERE known.seen_at <= $5 OR (known.kind = 'app-network' AND EXCLUDED.kind <> 'app-network')";
 const PERSON: &str = concat!(
     "SELECT found.id, COALESCE(found.id::text, 'x:' || lower($1)) FROM (SELECT ",
     person_named!("$1"),
@@ -51,6 +56,14 @@ impl Place {
         }
         address.parse::<std::net::IpAddr>().ok()?;
         Some(Self::of(NETWORK, &address_key(address)))
+    }
+
+    #[must_use]
+    pub fn app_network(address: &str) -> Option<Self> {
+        Self::network(address).map(|place| Self {
+            kind: APP_NETWORK,
+            ..place
+        })
     }
 
     #[must_use]
@@ -148,11 +161,6 @@ impl Guesses {
         .await
     }
 
-    pub async fn is_familiar(&self, login: &str, places: &[Place]) -> Result<bool> {
-        let (person, _) = self.person(login).await?;
-        Ok(self.known(person, places).await?.is_some())
-    }
-
     async fn person(&self, login: &str) -> Result<(Option<i64>, String)> {
         Ok(sqlx::query_as(PERSON)
             .bind(login)
@@ -162,24 +170,28 @@ impl Guesses {
 
     async fn known(&self, person: Option<i64>, places: &[Place]) -> Result<Option<Place>> {
         let keys: Vec<&[u8]> = places.iter().map(|place| place.key.as_slice()).collect();
-        let found: Option<Vec<u8>> = sqlx::query_scalar(
-            "SELECT place FROM account_places
+        let found: Option<(Vec<u8>, String)> = sqlx::query_as(
+            "SELECT place, kind FROM account_places
              WHERE user_id = $1 AND place = ANY($2) AND seen_at > $3 AND NOT forgotten
-             ORDER BY kind = 'browser' DESC LIMIT 1",
+             ORDER BY array_position(ARRAY['browser', 'network', 'app-network'], kind) LIMIT 1",
         )
         .bind(person)
         .bind(keys)
         .bind(unix_now() - KNOWN_FOR)
         .fetch_optional(&self.db)
         .await?;
-        Ok(places
-            .iter()
-            .find(|place| found.as_deref() == Some(place.key.as_slice()))
-            .copied())
+        Ok(found.and_then(|(key, kind)| {
+            let kind = [BROWSER, NETWORK, APP_NETWORK]
+                .into_iter()
+                .find(|known| *known == kind)?;
+            let place = places.iter().find(|place| place.key.as_slice() == key)?;
+            Some(Place { kind, ..*place })
+        }))
     }
 
-    pub async fn knows(&self, person: i64, places: &[Place]) -> Result<bool> {
-        Ok(self.known(Some(person), places).await?.is_some())
+    pub async fn has_signed_in_from(&self, person: i64, places: &[Place]) -> Result<bool> {
+        let known = self.known(Some(person), places).await?;
+        Ok(known.is_some_and(|place| place.kind != APP_NETWORK))
     }
 
     pub async fn has_forgotten(&self, person: i64, place: &Place) -> Result<bool> {
@@ -218,6 +230,9 @@ fn budgets(subject: &str, known: Option<Place>) -> Vec<(Attempts, String)> {
     if place.kind == NETWORK {
         budgets.push((DAY_OF_ALL_NETWORKS, networks_key(subject)));
     }
+    if place.kind == APP_NETWORK {
+        budgets.push((DAY_OF_APP_NETWORKS, app_networks_key(subject)));
+    }
     budgets
 }
 
@@ -241,9 +256,9 @@ pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> 
 }
 
 pub async fn forget_places(c: &mut PgConnection, people: &[i64]) -> Result<()> {
-    sqlx::query("DELETE FROM account_places WHERE user_id = ANY($1) AND kind = $2")
+    sqlx::query("DELETE FROM account_places WHERE user_id = ANY($1) AND kind <> $2")
         .bind(people)
-        .bind(NETWORK)
+        .bind(BROWSER)
         .execute(&mut *c)
         .await?;
     sqlx::query("UPDATE account_places SET forgotten = true, seen_at = $2 WHERE user_id = ANY($1)")
@@ -259,6 +274,7 @@ pub async fn lift(base: &Db, person: i64) -> Result<()> {
     Attempts::forget(base, &hour_key(&subject)).await?;
     Attempts::forget(base, &day_key(&subject)).await?;
     Attempts::forget(base, &networks_key(&subject)).await?;
+    Attempts::forget(base, &app_networks_key(&subject)).await?;
     lift_code_pause(base, person).await
 }
 
@@ -272,6 +288,10 @@ fn day_key(subject: &str) -> String {
 
 fn networks_key(subject: &str) -> String {
     format!("guess-networks|{subject}")
+}
+
+fn app_networks_key(subject: &str) -> String {
+    format!("guess-app-networks|{subject}")
 }
 
 fn hex(bytes: &[u8]) -> String {

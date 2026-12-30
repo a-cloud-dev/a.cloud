@@ -50,7 +50,7 @@ impl Factors {
     pub async fn guess(&self, user_id: i64, address: &str) -> Result<Guess> {
         let places: Vec<Place> = Place::network(address).into_iter().collect();
         let is_stranger = !Guesses::new(self.db.clone())
-            .knows(user_id, &places)
+            .has_signed_in_from(user_id, &places)
             .await?;
         let own = format!("2fa|{user_id}");
         let all = if is_stranger {

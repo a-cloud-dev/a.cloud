@@ -193,7 +193,12 @@ async fn revoking_an_app_password_forgets_the_networks(pool: PgPool) {
     tokens.revoke(harness.user.id, listed[0].id).await.unwrap();
 
     assert_eq!(known_places(&pool).await.unwrap(), 1);
-    assert!(guesses.knows(harness.user.id, &browser).await.unwrap());
+    assert!(
+        guesses
+            .has_signed_in_from(harness.user.id, &browser)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -214,7 +219,12 @@ async fn a_forgotten_browser_secret_never_counts_again(pool: PgPool) {
         .unwrap();
     guesses.know(harness.user.id, &browser).await.unwrap();
 
-    assert!(!guesses.knows(harness.user.id, &browser).await.unwrap());
+    assert!(
+        !guesses
+            .has_signed_in_from(harness.user.id, &browser)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
@@ -231,4 +241,88 @@ async fn an_old_device_with_a_removed_app_password_counts_once(pool: PgPool) {
 
     let status = harness.guess_from("203.0.113.9", PASSWORD).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+async fn claim_from_ten_networks(harness: &Harness) -> Vec<String> {
+    let networks: Vec<String> = (1..=10).map(|number| format!("192.0.2.{number}")).collect();
+    for network in &networks {
+        let replica = harness.replica();
+        let status = replica.guess_from(network, &harness.secret.clone()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    networks
+}
+
+async fn codes_answered(harness: &Harness, pool: &PgPool, networks: &[String]) -> u32 {
+    let mut answered = 0;
+    for number in 0..150 {
+        if number % 25 == 0 {
+            age_attempts(pool, 900, &["2fa|%", "2fa-strangers|%"])
+                .await
+                .unwrap();
+        }
+        let factors = &harness.cloud.identity.factors;
+        let network = &networks[number % networks.len()];
+        answered += u32::from(factors.guess(harness.user.id, network).await.is_ok());
+    }
+    answered
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_app_password_makes_no_network_that_may_guess_more_codes(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let networks = claim_from_ten_networks(&harness).await;
+
+    assert_eq!(codes_answered(&harness, &pool, &networks).await, 100);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn app_password_networks_cannot_use_up_those_of_completed_sign_ins(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let home = "203.0.113.20";
+    assert_eq!(
+        harness.guess_from(home, PASSWORD).await,
+        StatusCode::NOT_FOUND
+    );
+    let networks = claim_from_ten_networks(&harness).await;
+    for network in &networks {
+        for _ in 0..12 {
+            harness.guess_from(network, "wrong password").await;
+        }
+    }
+    let spent = harness.guess_from(&networks[0], "wrong password").await;
+    assert_eq!(spent, StatusCode::TOO_MANY_REQUESTS);
+    spend_the_budget_of_strangers(&harness).await;
+
+    let owner = harness.replica().guess_from(home, PASSWORD).await;
+
+    assert_eq!(owner, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_completed_sign_in_lifts_a_network_for_good(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let home = "203.0.113.20";
+    let claim = harness.replica();
+    claim.guess_from(home, &harness.secret.clone()).await;
+    assert_eq!(
+        harness.guess_from(home, PASSWORD).await,
+        StatusCode::NOT_FOUND
+    );
+    let again = harness.replica();
+    again.guess_from(home, &harness.secret.clone()).await;
+    let guesses = &harness.cloud.identity.guesses;
+    let place = [Place::network(home).unwrap()];
+    assert!(
+        guesses
+            .has_signed_in_from(harness.user.id, &place)
+            .await
+            .unwrap()
+    );
+
+    let tokens = &harness.cloud.tokens;
+    let listed = tokens.list(harness.user.id).await.unwrap();
+    tokens.revoke(harness.user.id, listed[0].id).await.unwrap();
+
+    assert_eq!(known_places(&pool).await.unwrap(), 1);
 }
