@@ -5,6 +5,7 @@ import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
+import { nameWhenCut } from '../dom/nameWhenCut'
 import { useReveal } from './useReveal'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
@@ -40,12 +41,7 @@ function zoneOf(event: DragEvent<HTMLElement>): TreeZone {
   return zoneAt(event.clientY - box.top, box.height)
 }
 
-const BESIDE_THE_PAGE = 'nav, aside, [role="dialog"]'
-
-function nameWhenCut(element: HTMLElement, name: string): void {
-  if (element.scrollWidth > element.clientWidth) element.setAttribute('title', name)
-  else element.removeAttribute('title')
-}
+const BESIDE_THE_PAGE = 'nav, aside, [role="dialog"], [data-beside]'
 
 function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
