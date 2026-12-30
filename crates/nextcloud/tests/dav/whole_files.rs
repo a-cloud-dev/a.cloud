@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use acloud_core::testing::uploads::upload_caps;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, Terms};
@@ -176,10 +177,6 @@ async fn pieces_are_not_taken_for_a_place_one_may_not_write_to(pool: PgPool) {
 
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.text());
     assert_eq!(unnamed.status, StatusCode::CREATED);
-    let limits: Vec<(String, Option<i64>)> =
-        sqlx::query_as("SELECT name, cap FROM open_uploads ORDER BY name")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
+    let limits = upload_caps(&pool).await.unwrap();
     assert_eq!(limits, [("up-2".to_owned(), Some(100 * MB as i64))]);
 }
