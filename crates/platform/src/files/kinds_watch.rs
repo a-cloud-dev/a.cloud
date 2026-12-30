@@ -18,8 +18,10 @@ const ONLY_ONE: &str = "SELECT pg_try_advisory_xact_lock(hashtextextended('kind-
 const STATE: &str = "SELECT sweep_after, counter, nudged FROM plugin_kind_grants
     WHERE (tenant, plugin_id, person_id) = ($1, $2, $3) AND given_at IS NOT NULL";
 const BEGUN: &str = "UPDATE plugin_kind_grants SET compare_at = $4, sweep_after = 0,
-        compared = (SELECT coalesce(sum(generation), 0) FROM plugin_kind_wanted
-            WHERE person_id IN (0, $3))
+        compared_everyone = coalesce((SELECT generation FROM plugin_kind_wanted
+            WHERE person_id = 0), 0),
+        compared_own = coalesce((SELECT generation FROM plugin_kind_wanted
+            WHERE person_id = $3), 0)
     WHERE (tenant, plugin_id, person_id) = ($1, $2, $3)";
 const REACHED: &str = "UPDATE plugin_kind_grants
     SET look_at = $4, sweep_after = $5, nudged = $6, failures = 0, retry_at = 0

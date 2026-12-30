@@ -91,6 +91,7 @@ mod peers;
 mod people;
 #[cfg(test)]
 mod previews;
+mod previews_turns;
 #[cfg(test)]
 mod reading;
 #[cfg(test)]
@@ -101,6 +102,8 @@ mod reading_compare;
 mod reading_cures;
 #[cfg(test)]
 mod reading_feed;
+mod reading_jobs;
+mod reading_rules;
 #[cfg(test)]
 mod reading_still;
 #[cfg(test)]

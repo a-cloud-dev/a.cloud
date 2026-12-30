@@ -8,7 +8,8 @@ CREATE TABLE public.plugin_kind_grants (
     refused_at bigint,
     look_at bigint NOT NULL DEFAULT 0,
     compare_at bigint NOT NULL DEFAULT 0,
-    compared bigint NOT NULL DEFAULT 0,
+    compared_everyone bigint NOT NULL DEFAULT 0,
+    compared_own bigint NOT NULL DEFAULT 0,
     sweep_after bigint,
     counter bigint NOT NULL DEFAULT 0,
     nudged bigint NOT NULL DEFAULT 0,
@@ -67,14 +68,22 @@ CREATE FUNCTION public.compare_read_files_of(people bigint[]) RETURNS void
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
+    SELECT pg_advisory_xact_lock(hashtextextended('plugin_kind_wanted', 0));
     INSERT INTO public.plugin_kind_wanted AS wanted (person_id, generation, due_at)
     SELECT person, 1, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint + 60000000
     FROM unnest(coalesce(people, ARRAY[0]::bigint[])) AS person
     ORDER BY person
     ON CONFLICT (person_id) DO UPDATE SET
         generation = wanted.generation + 1,
-        due_at = CASE WHEN wanted.due_at > excluded.due_at - 60000000
-            THEN wanted.due_at ELSE excluded.due_at END;
+        due_at = CASE
+            WHEN wanted.due_at > excluded.due_at - 60000000 THEN wanted.due_at
+            WHEN EXISTS (SELECT 1 FROM public.plugin_kind_grants k
+                WHERE k.given_at IS NOT NULL AND CASE WHEN wanted.person_id = 0
+                    THEN k.compared_everyone < wanted.generation
+                    ELSE k.person_id = wanted.person_id
+                        AND k.compared_own < wanted.generation END)
+                THEN wanted.due_at
+            ELSE excluded.due_at END;
 $$;
 
 CREATE FUNCTION public.rule_changes_what_apps_read() RETURNS trigger
@@ -206,6 +215,7 @@ BEGIN
             DELETE FROM public.plugin_work
             WHERE scope = of_scope AND tenant = of_tenant AND plugin_id = of_plugin
               AND kind = 'job' AND name = effect ->> 'name' AND job_key = effect ->> 'key'
+              AND coalesce(agent_key, 0) = coalesce((effect ->> 'agent')::bigint, 0)
               AND claimed_until IS NULL;
         ELSIF effect ->> 'kind' = 'notify' THEN
             PERFORM public.plugin_notify(of_plugin, of_tenant, effect ->> 'key', effect -> 'payload');

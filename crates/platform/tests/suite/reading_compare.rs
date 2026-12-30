@@ -237,7 +237,10 @@ async fn memberships_written_again_unchanged_concern_nobody() {
         .await
         .unwrap();
 
-    assert_eq!((compare_at(&env, env.ada).await, wanted(&env, env.ada).await), before);
+    assert_eq!(
+        (compare_at(&env, env.ada).await, wanted(&env, env.ada).await),
+        before
+    );
 }
 
 const HELD: i64 = 4711;

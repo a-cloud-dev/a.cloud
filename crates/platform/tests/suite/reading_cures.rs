@@ -6,7 +6,7 @@ use acloud_core::testing::plugin_store as store;
 use acloud_core::testing::plugin_work::break_read_feed;
 use acloud_files::Permissions;
 use acloud_platform::testing::outside::without_painter;
-use acloud_platform::{Asking, Claim, Host, NewJob, Work};
+use acloud_platform::{Asking, Host};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 use sqlx::{Connection, PgConnection};
 
@@ -206,40 +206,6 @@ async fn only_unattended_work_names_a_person() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn work_queued_for_an_agent_stays_the_agents() {
-    let env = Env::new().await;
-    let by_agent = Invocation {
-        agent_key: Some(7),
-        ..person(&env, env.ada)
-    };
-    let queue = &env.capabilities.work;
-    let wanted = NewJob {
-        name: "digest".into(),
-        input: "{}".into(),
-        run_at: None,
-        key: None,
-    };
-    let effect = queue.job(&by_agent, wanted).await.unwrap();
-    queue.apply(&by_agent, &[effect]).await.unwrap();
-
-    let running = std::collections::BTreeMap::new();
-    let claim = Claim {
-        now: now() + 1_000_000,
-        running: &running,
-        per_plugin: 10,
-        limit: 10,
-    };
-    let claimed = queue.claim(SCOPE, claim).await.unwrap();
-    let jobs: Vec<_> = claimed
-        .iter()
-        .filter(|one| matches!(one.work, Work::Job { .. }))
-        .map(|one| one.agent_key)
-        .collect();
-
-    assert_eq!(jobs, [Some(7)]);
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn a_feed_that_fails_holds_nobody_up() {
     let env = Env::new().await;
     let home = root(&env, env.ada).await;
@@ -326,44 +292,4 @@ async fn after_a_restore_the_app_starts_anew_and_is_told_again() {
     drop(database);
     let mut admin = env.cloud.db.acquire().await.unwrap();
     store::drop_roles(&mut admin, &roles).await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn an_agents_job_leaves_the_persons_job_of_the_same_key() {
-    let env = Env::new().await;
-    let by_person = person(&env, env.ada);
-    let by_agent = Invocation {
-        agent_key: Some(7),
-        ..by_person.clone()
-    };
-    let queue = &env.capabilities.work;
-    for (by, input) in [(&by_person, "1"), (&by_agent, "2"), (&by_agent, "3")] {
-        let wanted = NewJob {
-            name: "digest".into(),
-            input: input.into(),
-            run_at: None,
-            key: Some("week".into()),
-        };
-        let effect = queue.job(by, wanted).await.unwrap();
-        queue.apply(by, &[effect]).await.unwrap();
-    }
-
-    let running = std::collections::BTreeMap::new();
-    let claim = Claim {
-        now: now() + 1_000_000,
-        running: &running,
-        per_plugin: 10,
-        limit: 10,
-    };
-    let claimed = queue.claim(SCOPE, claim).await.unwrap();
-    let mut jobs: Vec<_> = claimed
-        .iter()
-        .filter_map(|one| match &one.work {
-            Work::Job { input } => Some((input.clone(), one.agent_key)),
-            _ => None,
-        })
-        .collect();
-    jobs.sort();
-
-    assert_eq!(jobs, [("1".to_owned(), None), ("3".to_owned(), Some(7))]);
 }
