@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useSyncExternalStore, type ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
-import { BegunLine } from '@/features/beginning/light'
+import { BegunLine } from '@/features/beginning'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'

@@ -1,5 +1,5 @@
 import type { FileEntry } from '@/types/api'
-import { begin, byKind, offers, type Giving } from '@/features/beginning/light'
+import { begin, byKind, offers, type Giving } from '@/features/beginning'
 import { httpApi } from '@/http/client'
 import type { Translator } from '@/i18n'
 import type { MenuEntry } from '@/ui/Menu'

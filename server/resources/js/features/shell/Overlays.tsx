@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { router, usePage, usePoll } from '@inertiajs/react'
 import { visibleApps } from '@/apps/registry'
-import { BeginHost } from '@/features/beginning/shellParts'
+import { BeginHost } from '@/features/beginning/light'
 import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/theme'

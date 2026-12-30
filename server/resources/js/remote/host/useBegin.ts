@@ -1,5 +1,6 @@
 import type { BeginValues, BeginWanted } from '@a-cloud/ui/begin'
-import { begin, begins, byKind, offers, type Giving, type Offered } from '@/features/beginning/light'
+import { begin, byKind, offers, type Giving, type Offered } from '@/features/beginning'
+import { begins } from '@/features/beginning/light'
 import { httpApi } from '@/http/client'
 import { useStore } from '@/store'
 import { placeNow } from '@/ui/dom/address'

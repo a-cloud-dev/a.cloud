@@ -31,7 +31,7 @@ export const deepFeature = {
 export const BARREL_EDGES = {
   account: ['security', 'sso'],
   auth: ['sso'],
-  files: ['share', 'upload', 'viewer'],
+  files: ['beginning', 'share', 'upload', 'viewer'],
   public: ['viewer'],
   sessions: ['account'],
   sso: ['account'],

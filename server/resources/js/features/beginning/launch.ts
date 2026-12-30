@@ -49,6 +49,3 @@ export function begin(offered: readonly Offered[], given: BeginValues, giving: G
 }
 
 export const offers = (wanted: BeginWanted, from: string | null): Offered[] => offersFor(begins.get(), wanted, from)
-
-export const keepDefault = (what: string, app: string | null, done: () => void = () => undefined): void =>
-  router.put('/account/begins', { what, app }, { preserveScroll: true, preserveState: true, onFinish: done })
