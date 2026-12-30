@@ -98,6 +98,7 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
       small
       icon={PLUGIN_ICON_GLYPHS[action.icon]}
       filled={action.pressed}
+      tone={action.pressed ? (action.icon === 'star' ? 'favorite' : 'standing') : 'default'}
       aria-pressed={action.pressed}
       label={action.label}
       disabled={action.disabled || !listens}
@@ -107,9 +108,9 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
   )
 }
 
-type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; listens: boolean; send: (action: string) => void }
+type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; listens: boolean; send: (action: string) => void; beside?: number }
 
-export function rowActions({ label, actions, listens, send }: RowActions) {
+export function rowActions({ label, actions, listens, send, beside = 0 }: RowActions) {
   const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
   const stays = (action: PluginAction) => action.pressed === true || action.text !== undefined
   const kept = actions.filter(stays)
@@ -119,6 +120,6 @@ export function rowActions({ label, actions, listens, send }: RowActions) {
   return {
     kept: kept.length > 0 ? kept.map(button) : undefined,
     revealed: revealed.length > 0 ? revealed.map(button) : undefined,
-    folded: revealed.length > (always ? 0 : 1) ? { label, entries, always } : undefined,
+    folded: revealed.length > 0 && (always || revealed.length + beside > 1) ? { label, entries, always } : undefined,
   }
 }

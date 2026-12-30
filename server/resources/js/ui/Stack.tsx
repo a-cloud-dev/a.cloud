@@ -40,7 +40,7 @@ export function Stack({ children, gap = 2, columns, aside, place }: StackProps) 
   )
 }
 
-const FIELDS_SHARE = '[&>[data-slot=people-field]]:flex-1 [&>[data-slot=field]]:min-w-0 [&>[data-slot=field]:not([data-fit])]:flex-1 [&>[data-slot=field]:has([data-date])]:grow-[1.5] [&>:has(>[data-slot=field])]:min-w-0 [&>:has(>[data-slot=field])]:flex-1 has-[>[data-slot=field]]:[&>button]:self-end has-[>*>[data-slot=field]]:[&>button]:self-end'
+const FIELDS_SHARE = '[&>[data-slot=people-field]]:flex-1 [&>[data-slot=field]]:min-w-0 [&>[data-slot=field]:not([data-fit])]:flex-1 [&>[data-slot=field]:has([data-date])]:grow-[1.5] [&>[data-slot=field]:has([data-date])]:min-w-36 pointer-coarse:[&>[data-slot=field]:has([data-date])]:min-w-40 [&>:has(>[data-slot=field])]:min-w-0 [&>:has(>[data-slot=field])]:flex-1 has-[>[data-slot=field]]:[&>button]:self-end has-[>*>[data-slot=field]]:[&>button]:self-end'
 
 const BUTTONS_ON_THE_LINE = 'has-[>[data-line]]:[&>button]:mt-1 has-[>[data-line]]:[&>button]:self-start!'
 

@@ -9,5 +9,8 @@ export const enKit = {
   'size.unlimited': 'No limit',
   'size.invalid': 'Enter a number above 0, or leave the field empty',
   'size.unit': 'Unit',
+  'plugin.file.inFiles': 'Open in Files',
+  'plugin.list.in': 'Indent',
+  'plugin.list.out': 'Outdent',
   'plugin.file.made': 'Your file is being made. The download starts by itself.',
 } as const
