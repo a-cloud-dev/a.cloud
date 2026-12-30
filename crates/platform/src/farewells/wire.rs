@@ -5,7 +5,7 @@ use acloud_rights::{Call, Error, Result as CapabilityResult};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
-use super::{decided, settled, told};
+use super::{decided, held_back, settled, told};
 use crate::Host;
 use crate::access::entry;
 use crate::capability::{About, Answer, Capability, Turn, Wire, calls};
@@ -127,8 +127,7 @@ async fn leave_in_event(
 ) -> CapabilityResult<()> {
     match leave(&mut tx, by, Some(event), about).await {
         Err(full @ Error::Limit(_)) => {
-            let left = told(&mut tx, by, event).await?;
-            left.hold_back(tx.conn().await?).await?;
+            held_back(&mut tx, by, event).await?;
             tx.commit().await?;
             Err(full)
         }

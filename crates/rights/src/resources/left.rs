@@ -48,7 +48,7 @@ const LOCK_NUMBER: &str = "SELECT tenant, plugin_id, kind, resource_id, shared, 
         EXISTS (SELECT 1 FROM plugin_resources_kept k
                 WHERE k.number = r.number AND k.decided = 'given') AS is_handed_over,
         EXISTS (SELECT 1 FROM plugin_resources_left l
-                WHERE l.number = r.number AND l.is_held) AS is_held
+                WHERE l.number = r.number AND l.held_at IS NOT NULL) AS is_held
     FROM plugin_resources r WHERE number = $1 FOR UPDATE OF r";
 const IS_MANAGED: &str = concat!(
     "SELECT ",
@@ -358,11 +358,11 @@ pub async fn settle(conn: &mut PgConnection, number: i64, may_give: bool) -> Res
         Some(to) if may_give && is_here(conn, *to).await? => Some(*to),
         _ => None,
     };
-    if found.is_handed_over && !is_settled && !found.is_shared_out {
-        return place.hand_on(conn, receiver).await;
-    }
     if found.is_held && !is_settled {
         return Ok(Settled::Waiting);
+    }
+    if found.is_handed_over && !is_settled && !found.is_shared_out {
+        return place.hand_on(conn, receiver).await;
     }
     if !is_settled && !found.is_shared_out && (!found.shared || found.was_alone == Some(true)) {
         delete(conn, place.tenant, &resource).await?;

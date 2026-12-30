@@ -57,7 +57,7 @@ const takeBack = (thing: UnmanagedResourceView) => router.delete(`/admin/iam/plu
 function useDetail() {
   const t = useT()
   const format = useFormat()
-  return ({ app, kind, left, createdAt, sharedWith }: UnmanagedResourceView) => {
+  const about = ({ app, kind, left, createdAt, sharedWith }: UnmanagedResourceView) => {
     if (left === null) {
       const date = format.date(createdAt)
       return sharedWith.length > 0 ? t('admin.users.unmanaged.with', { date, people: sharedWith.join(', ') }) : t('admin.users.unmanaged.since', { date })
@@ -65,6 +65,7 @@ function useDetail() {
     if (left.state !== 'undecided') return [t(STATES[left.state]), left.delay ? t(DELAYS[left.delay], { app }) : null, left.mayBeDone ? t('admin.users.unmanaged.mayBeDone') : null].filter(Boolean).join('. ')
     return [left.name === null ? null : kind, left.size === null ? null : format.bytes(left.size), t('admin.users.unmanaged.kept', { date: format.date(left.at) })].filter(Boolean).join(' · ')
   }
+  return (thing: UnmanagedResourceView) => (thing.isUnanswered ? `${about(thing)}. ${t(DELAYS.noAnswer, { app: thing.app })}` : about(thing))
 }
 
 export function UnmanagedThings({ things, users }: Props) {

@@ -15,13 +15,22 @@ const LISTED: &str = concat!(
     " AND NOT (r.shared AND ",
     include_str!("../../sql/is_managed.sql"),
     ")
-        UNION ALL
+        UNION
         SELECT k.number, k.left_at FROM plugin_resources_kept k
         JOIN plugin_resources r USING (number) JOIN plugins p ON p.id = r.plugin_id
+        UNION
+        SELECT r.number, r.created_at FROM plugin_resources r JOIN plugins p ON p.id = r.plugin_id
+        WHERE NOT EXISTS (SELECT 1 FROM plugin_resource_shares s
+                WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
+                      = (r.tenant, r.plugin_id, r.kind, r.resource_id)) AND ",
+    include_str!("../../sql/has_not_answered.sql"),
+    "
     ),
     placed AS (
         SELECT r.*, f.since, count(*) OVER (PARTITION BY r.plugin_id) AS of_app,
-            row_number() OVER (PARTITION BY r.plugin_id ORDER BY f.since, r.number) AS place
+            row_number() OVER (PARTITION BY r.plugin_id ORDER BY (",
+    include_str!("../../sql/has_not_answered.sql"),
+    ") DESC, f.since, r.number) AS place
         FROM found f JOIN plugin_resources r USING (number)
     )
     SELECT r.number, r.plugin_id AS plugin, r.kind, r.resource_id AS id, r.created_at, r.of_app,
@@ -34,7 +43,14 @@ const LISTED: &str = concat!(
               WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
                     = (r.tenant, r.plugin_id, r.kind, r.resource_id) AND NOT s.everyone
               ORDER BY s.id LIMIT 5) AS shared_with,
-        k.name, k.size, k.left_at, k.decided, k.decided_at,
+        k.name, k.size, k.decided, k.decided_at,
+        coalesce(k.left_at, (SELECT min(l.held_at) FROM plugin_resources_left l
+            WHERE l.number = r.number AND NOT EXISTS (SELECT 1 FROM plugin_resource_shares s
+                WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
+                      = (r.tenant, r.plugin_id, r.kind, r.resource_id)))) AS left_at,
+        ",
+    include_str!("../../sql/has_not_answered.sql"),
+    " AS is_unanswered,
         k.decided IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM plugin_work w
             WHERE (w.scope, w.tenant, w.plugin_id, w.kind, w.job_key)
@@ -59,6 +75,7 @@ pub struct Unmanaged {
     pub shared_with: Vec<String>,
     pub of_app: i64,
     pub is_on: bool,
+    pub is_unanswered: bool,
     pub left: Option<Kept>,
 }
 
@@ -72,6 +89,7 @@ struct Row {
     shared_with: Vec<String>,
     of_app: i64,
     is_on: bool,
+    is_unanswered: bool,
     name: Option<String>,
     size: Option<i64>,
     left_at: Option<i64>,
@@ -91,6 +109,7 @@ impl From<Row> for Unmanaged {
             shared_with: row.shared_with,
             of_app: row.of_app,
             is_on: row.is_on,
+            is_unanswered: row.is_unanswered,
             left: row.left_at.map(|left_at| Kept {
                 name: row.name,
                 size: row.size,

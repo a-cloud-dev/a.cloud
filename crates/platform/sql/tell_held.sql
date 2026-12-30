@@ -3,9 +3,10 @@ WITH due AS (
     FROM plugin_resources_left l
     JOIN plugin_resources r USING (number)
     JOIN plugins p ON p.id = r.plugin_id
-    WHERE l.is_held AND r.owner_id IS NULL
+    WHERE l.held_at IS NOT NULL AND r.owner_id IS NULL
       AND (l.told_again_at IS NULL OR l.told_again_at <= $2 - $3)
-      AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number)
+      AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k
+                      WHERE k.number = r.number AND k.decided IS DISTINCT FROM 'given')
       AND (SELECT count(*) FROM plugin_resources_kept k JOIN plugin_resources o USING (number)
            WHERE (o.tenant, o.plugin_id) = (r.tenant, r.plugin_id)) < $1
       AND NOT EXISTS (

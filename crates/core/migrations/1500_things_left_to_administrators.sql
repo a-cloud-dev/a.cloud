@@ -10,7 +10,7 @@ CREATE TABLE public.plugin_resources_kept (
     CHECK ((to_person IS NOT NULL) = (decided IS NOT DISTINCT FROM 'given'))
 );
 
-ALTER TABLE public.plugin_resources_left ADD COLUMN is_held boolean NOT NULL DEFAULT false,
+ALTER TABLE public.plugin_resources_left ADD COLUMN held_at bigint,
     ADD COLUMN told_again_at bigint;
 
 CREATE FUNCTION public.tell_app_of_decision(of_number bigint, is_again boolean) RETURNS void

@@ -5,6 +5,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use super::Resource;
+use super::held::keep_unanswered;
 use super::kept::{DECIDED, Decision};
 use super::left::is_here;
 use super::ownership::move_owner;
@@ -110,6 +111,7 @@ async fn missing(conn: &mut PgConnection, number: i64, reason: &str) -> Result<E
 
 pub(super) async fn lock_kept(conn: &mut PgConnection, number: i64) -> Result<Option<Waiting>> {
     lock_answers(conn, number).await?;
+    keep_unanswered(conn, number).await?;
     match lock(conn, number).await? {
         Some(found) if found.decided.is_some() => Err(refused(DECIDED)),
         found => Ok(found.map(|found| found.waiting(number))),

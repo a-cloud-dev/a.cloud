@@ -37,6 +37,10 @@ const UNANSWERED: &str = "SELECT number FROM plugin_resources_kept
 const LOCK: &str = "SELECT 1 FROM plugin_resources WHERE number = $1 FOR UPDATE";
 const TELL_AGAIN: &str = "SELECT tell_app_of_decision($1, true)";
 const TELL_HELD: &str = include_str!("../../sql/tell_held.sql");
+const FULL: &str =
+    "UPDATE plugin_work SET payload = payload || jsonb_build_object('full_at', attempts)
+    WHERE kind = 'event' AND name = 'person.removed' AND scope = $1 AND tenant = $2
+      AND plugin_id = $3 AND payload ->> 'source' = 'platform' AND payload ->> 'id' = $4";
 const LANGUAGE: &str = "SELECT language FROM users WHERE id = $1";
 const DUE: &str = include_str!("../../sql/left_due.sql");
 
@@ -53,6 +57,20 @@ async fn told<'a>(tx: &mut Tx, by: &'a Call, event: &str) -> Result<Left<'a>> {
         .await?;
     let person = person.ok_or(Error::Denied)?;
     Ok(Left { by, person })
+}
+
+async fn held_back(tx: &mut Tx, by: &Call, event: &str) -> Result<()> {
+    let left = told(tx, by, event).await?;
+    let conn = tx.conn().await?;
+    left.hold_back(conn).await?;
+    sqlx::query(FULL)
+        .bind(&by.scope)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .bind(event)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 async fn decided(tx: &mut Tx, by: &Call, event: &str) -> Result<(Resource, Decision)> {

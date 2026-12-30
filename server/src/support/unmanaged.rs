@@ -35,9 +35,10 @@ fn shown((app, one, more_of_app): (String, Unmanaged, i64), now: i64) -> Unmanag
         id: one.number,
         app,
         kind: one.kind,
-        number: (is_number && one.left.is_none()).then_some(one.id),
+        number: (is_number && (one.left.is_none() || one.is_unanswered)).then_some(one.id),
         created_at: one.created_at,
         shared_with: one.shared_with,
+        is_unanswered: one.is_unanswered,
         left: one.left.map(|kept| left(kept, one.is_on, now)),
         more_of_app,
     }
@@ -81,16 +82,43 @@ mod tests {
 
     const DAY: i64 = TIME_TO_ANSWER;
 
-    fn delay(decided: Option<Decision>, is_on: bool, now: i64) -> Option<LeftThingDelay> {
-        let kept = Kept {
+    fn kept(decided: Option<Decision>) -> Kept {
+        Kept {
             name: None,
             size: None,
             left_at: 0,
             decided,
             decided_at: decided.map(|_| 0),
             may_be_done: false,
+        }
+    }
+
+    fn delay(decided: Option<Decision>, is_on: bool, now: i64) -> Option<LeftThingDelay> {
+        left(kept(decided), is_on, now).delay
+    }
+
+    fn number(is_unanswered: bool) -> Option<String> {
+        let one = Unmanaged {
+            number: 1,
+            plugin: "notes".into(),
+            kind: "note".into(),
+            id: "7".into(),
+            created_at: 0,
+            shared_with: Vec::new(),
+            of_app: 1,
+            is_on: true,
+            is_unanswered,
+            left: Some(kept(None)),
         };
-        left(kept, is_on, now).delay
+        let view = shown(("Notes".into(), one, 0), DAY);
+        assert_eq!(view.is_unanswered, is_unanswered);
+        view.number
+    }
+
+    #[test]
+    fn what_an_app_never_named_is_told_apart_by_its_number() {
+        assert_eq!(number(true).as_deref(), Some("7"));
+        assert_eq!(number(false), None);
     }
 
     #[test]

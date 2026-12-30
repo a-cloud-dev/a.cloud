@@ -5,7 +5,7 @@ import { answerErrors, answerWith, control, draw, press, startPage } from '@/tes
 import { UnmanagedThings } from './UnmanagedThings'
 
 const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0 }
-const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', number: '3', createdAt: 1_700_000_000, sharedWith: ['Carol', 'Pilots'], left: null, moreOfApp: 0 }
+const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', number: '3', createdAt: 1_700_000_000, sharedWith: ['Carol', 'Pilots'], isUnanswered: false, left: null, moreOfApp: 0 }
 const MAIL: UnmanagedResourceView = { ...PLAN, id: 42, app: 'Mail', kind: 'mailbox', number: null, sharedWith: [], left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state: 'undecided', delay: null, mayBeDone: false } }
 const decided = (state: LeftThingState, delay: LeftThingDelay | null, mayBeDone = false): UnmanagedResourceView => ({ ...MAIL, left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state, delay, mayBeDone } })
 
@@ -98,4 +98,16 @@ test('the rest of a long list is counted for its app', async () => {
 
   expect(said()).toContain('and 12 more from Mail')
   expect(said()).not.toContain('more from Notes')
+})
+
+test('what an app never answered about says so and can be decided', async () => {
+  const lone: UnmanagedResourceView = { ...MAIL, isUnanswered: true, left: { name: null, size: null, at: 1_700_000_000, state: 'undecided', delay: null, mayBeDone: false } }
+  await draw(<UnmanagedThings things={[lone]} users={[ANNA]} />)
+
+  expect(said()).toMatch(/Mail: mailbox.*Kept since .*2023\. Mail has not answered yet/)
+  expect(control('Hand over')).toBeTruthy()
+  expect(control('Delete')).toBeTruthy()
+
+  await draw(<UnmanagedThings things={[{ ...PLAN, isUnanswered: true }]} users={[ANNA]} />)
+  expect(said()).toMatch(/shared with Carol, Pilots\. Notes has not answered yet/)
 })

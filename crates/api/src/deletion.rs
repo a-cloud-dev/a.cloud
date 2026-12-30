@@ -104,6 +104,7 @@ pub struct UnmanagedResourceView {
     #[ts(type = "number")]
     pub created_at: i64,
     pub shared_with: Vec<String>,
+    pub is_unanswered: bool,
     pub left: Option<LeftThingView>,
     #[ts(type = "number")]
     pub more_of_app: i64,
