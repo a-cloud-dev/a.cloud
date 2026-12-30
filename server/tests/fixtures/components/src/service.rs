@@ -60,6 +60,9 @@ struct Part;
 impl exports::acloud::service::part::Guest for Part {
     fn run() {
         assert!(!cfg!(feature = "broken"), "cannot begin");
+        while cfg!(feature = "breathing") {
+            server::breathe();
+        }
         #[cfg(feature = "dated")]
         dated::ask_for_a_room();
         let mut talks: HashMap<u64, Talk> = HashMap::new();
@@ -312,6 +315,16 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             server::connect("", "", 0, None);
             server::wait(None);
         },
+        "long-work" => {
+            for _ in 0..number() {
+                rest_for(100);
+                (0..200_000).for_each(|step| {
+                    std::hint::black_box(step);
+                });
+                server::breathe();
+            }
+            say(connection, "worked");
+        }
         "crunch" => {
             (0..number()).for_each(|step| {
                 std::hint::black_box(step);

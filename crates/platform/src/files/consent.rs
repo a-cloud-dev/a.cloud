@@ -122,7 +122,7 @@ impl FileGifts {
             return Err(CapabilityError::NotFound);
         }
         let holder = (by.tenant, by.plugin);
-        let access = self.access.access_of(holder, Some(by.person), node).await?;
+        let access = self.access.access_viewed(holder, by.person, node).await?;
         Ok(access.entry)
     }
 

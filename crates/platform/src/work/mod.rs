@@ -27,7 +27,8 @@ const DECLARED_EVENT: &str = "SELECT EXISTS (
 const WAITING: &str = "SELECT count(*) FROM plugin_work WHERE plugin_id = $1 AND failed_at IS NULL";
 const HAS_WAITING_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_work
     WHERE scope = $1 AND tenant = $2 AND plugin_id = $3 AND kind = 'job' AND name = $4
-      AND job_key = $5 AND claimed_until IS NULL AND failed_at IS NULL)";
+      AND job_key = $5 AND coalesce(agent_key, 0) = coalesce($6, 0)
+      AND claimed_until IS NULL AND failed_at IS NULL)";
 
 const MAX_WAITING: usize = 10_000;
 const MAX_INPUT: usize = 64 * 1024;
@@ -42,6 +43,8 @@ pub struct Effect {
     #[serde(skip_serializing_if = "Option::is_none")]
     run_at: Option<i64>,
     payload: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    agent: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +67,7 @@ impl Effect {
             key,
             run_at: None,
             payload,
+            agent: None,
         }
     }
 
@@ -138,6 +142,7 @@ fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResu
         key: None,
         run_at: None,
         payload: json!({"subject": {"kind": subject_kind, "id": subject_id}}),
+        agent: None,
     })
 }
 
@@ -149,7 +154,7 @@ pub fn withdrawn(subject_kind: &str, subject_id: &str) -> CapabilityResult<Effec
     Ok(Effect::new("withdraw", "withdraw", None, payload))
 }
 
-pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {
+pub fn cancelled(by: &Invocation, name: &str, key: &str) -> CapabilityResult<Effect> {
     check_name(name)?;
     check_id(key)?;
     Ok(Effect {
@@ -158,6 +163,7 @@ pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {
         key: Some(key.to_owned()),
         run_at: None,
         payload: Value::Null,
+        agent: by.agent_key,
     })
 }
 
@@ -198,6 +204,7 @@ impl WorkQueue {
             key: job.key,
             run_at: job.run_at,
             payload: json!({"input": job.input}),
+            agent: by.agent_key,
         })
     }
 
@@ -207,7 +214,8 @@ impl WorkQueue {
         name: &str,
         subject: (&str, &str),
     ) -> CapabilityResult<Effect> {
-        let effect = published(name, subject.0, subject.1)?;
+        let mut effect = published(name, subject.0, subject.1)?;
+        effect.agent = by.agent_key;
         if !self.declares(DECLARED_EVENT, by, name).await? {
             return Err(invalid("the manifest does not declare this event"));
         }
@@ -250,6 +258,7 @@ impl WorkQueue {
             .bind(&by.plugin)
             .bind(name)
             .bind(key)
+            .bind(by.agent_key)
             .fetch_one(&self.db)
             .await?)
     }

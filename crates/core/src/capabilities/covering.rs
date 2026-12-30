@@ -8,12 +8,14 @@ use acloud_files::Permissions;
 use acloud_rights::zones::are_files_closed_in;
 
 const COVERING: &str = include_str!("../../sql/plugins/covering_file_grants.sql");
+const COVERING_BY_KIND: &str = include_str!("../../sql/plugins/covering_kind_grants.sql");
 
 pub struct Asked<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
     pub acting: Option<i64>,
     pub node: i64,
+    pub with_kinds: bool,
 }
 
 #[derive(Clone, sqlx::FromRow)]
@@ -74,29 +76,45 @@ fn cover_of(row: &Row, lenses: &Lenses) -> Option<Cover> {
     })
 }
 
-pub async fn covers(
+async fn rows_of(
     conn: &mut PgConnection,
-    asked: &[Asked<'_>],
-) -> crate::Result<Vec<Option<Cover>>> {
-    let mut covers = vec![None; asked.len()];
+    query: &'static str,
+    asked: &[(usize, &Asked<'_>)],
+) -> crate::Result<Vec<Row>> {
     if asked.is_empty() {
-        return Ok(covers);
+        return Ok(Vec::new());
     }
-    let rows: Vec<Row> = sqlx::query_as(COVERING)
-        .bind(asked.iter().map(|one| one.node).collect::<Vec<_>>())
-        .bind(asked.iter().map(|one| one.tenant).collect::<Vec<_>>())
-        .bind(asked.iter().map(|one| one.plugin).collect::<Vec<_>>())
-        .bind(asked.iter().map(|one| one.acting).collect::<Vec<_>>())
+    let mut rows: Vec<Row> = sqlx::query_as(query)
+        .bind(asked.iter().map(|(_, one)| one.node).collect::<Vec<_>>())
+        .bind(asked.iter().map(|(_, one)| one.tenant).collect::<Vec<_>>())
+        .bind(asked.iter().map(|(_, one)| one.plugin).collect::<Vec<_>>())
+        .bind(asked.iter().map(|(_, one)| one.acting).collect::<Vec<_>>())
         .bind(unix_now())
         .fetch_all(&mut *conn)
         .await?;
+    for row in &mut rows {
+        let within = usize::try_from(row.place - 1).unwrap_or(usize::MAX);
+        let place = asked.get(within).map_or(usize::MAX, |(place, _)| *place);
+        row.place = i64::try_from(place).unwrap_or(i64::MAX);
+    }
+    Ok(rows)
+}
+
+async fn settle(
+    conn: &mut PgConnection,
+    rows: &[Row],
+    covers: &mut [Option<Cover>],
+) -> crate::Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
     let people: BTreeSet<i64> = rows
         .iter()
         .flat_map(|row| [row.grantor, row.viewer])
         .collect();
     let lenses = Lenses::load(conn, &people).await?;
-    for row in &rows {
-        let place = usize::try_from(row.place - 1).unwrap_or(usize::MAX);
+    for row in rows {
+        let place = usize::try_from(row.place).unwrap_or(usize::MAX);
         let Some(best) = covers.get_mut(place) else {
             continue;
         };
@@ -110,6 +128,34 @@ pub async fn covers(
             *best = Some(found);
         }
     }
+    Ok(())
+}
+
+pub async fn covers(
+    conn: &mut PgConnection,
+    asked: &[Asked<'_>],
+) -> crate::Result<Vec<Option<Cover>>> {
+    let mut covers = vec![None; asked.len()];
+    let all: Vec<(usize, &Asked<'_>)> = asked.iter().enumerate().collect();
+    let rows = rows_of(conn, COVERING, &all).await?;
+    settle(conn, &rows, &mut covers).await?;
+    let open: Vec<(usize, &Asked<'_>)> = all
+        .into_iter()
+        .filter(|(place, one)| one.with_kinds && covers.get(*place).is_some_and(Option::is_none))
+        .collect();
+    let rows = rows_of(conn, COVERING_BY_KIND, &open).await?;
+    settle(conn, &rows, &mut covers).await?;
+    Ok(covers)
+}
+
+pub async fn covers_by_kind(
+    conn: &mut PgConnection,
+    asked: &[Asked<'_>],
+) -> crate::Result<Vec<Option<Cover>>> {
+    let mut covers = vec![None; asked.len()];
+    let all: Vec<(usize, &Asked<'_>)> = asked.iter().enumerate().collect();
+    let rows = rows_of(conn, COVERING_BY_KIND, &all).await?;
+    settle(conn, &rows, &mut covers).await?;
     Ok(covers)
 }
 

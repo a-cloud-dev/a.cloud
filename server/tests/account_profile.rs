@@ -245,6 +245,8 @@ async fn seen_by_apps(cloud: &Cloud, user: i64) -> identity::Actor {
         plugin: "probe".to_owned(),
         digest: "0".repeat(64),
         principal: Principal::User(user),
+        agent_key: None,
+        is_unattended: false,
     };
     let actor = identity::actor(&cloud.known_rights, &invocation, &mut None).await;
     actor.expect("the actor")

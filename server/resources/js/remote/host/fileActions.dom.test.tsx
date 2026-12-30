@@ -1,9 +1,12 @@
+import { router } from '@inertiajs/react'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { FileEntry } from '@/types/api'
 import { httpApi, HttpFailure } from '@/http/client'
 import { later } from '@/ui/timers'
 import { cleanup, click, draw } from './testing.dom.tsx'
+
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), usePage: () => ({ props: { me: { id: 1 } } }) }))
 
 const file: FileEntry = {
   id: 42,
@@ -133,5 +136,60 @@ describe('the actions of a file an app shows', () => {
     expect(renamed).toHaveBeenCalledWith('notes', 42, 'Plan 2.txt')
     expect(document.querySelector('input')).toBeNull()
     expect(sent).toEqual([])
+  })
+
+  test('put a file into the trash only after the person said so by its name', async () => {
+    const posted = vi.spyOn(router, 'visit').mockImplementation(() => undefined)
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+    await open(container)
+    await act(async () => void item('Move to trash')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wait()
+
+    expect(document.body.textContent).toContain('“Plan.txt”')
+    expect(posted).not.toHaveBeenCalled()
+    await act(async () => new Promise<void>((resolve) => later(resolve, 800)))
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) => button.textContent === 'Move to trash')
+    await act(async () => confirm?.click())
+
+    expect(posted).toHaveBeenCalledWith('/files/actions', expect.objectContaining({ method: 'post', data: { action: 'trash', ids: [42] } }))
+  })
+
+  test('offer no trash to a person who may not delete the file', async () => {
+    answer = async () => ({ ...file, canDelete: false })
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+
+    expect(trigger(container)).toBeUndefined()
+  })
+
+  test.each([
+    [{ kind: 'folder', id: 7, name: 'Invoices' }, '“Invoices”'],
+    [{ kind: 'team', id: 3, name: 'Marketing' }, '“Marketing”'],
+    [{ kind: 'root', id: null, name: '' }, '“My files”'],
+    [{ kind: 'shared', id: null, name: '' }, '“Shared with me”'],
+  ] as const)('name the folder of the file in the trash question, for %j', async (place, named) => {
+    answer = async () => ({ ...file, place })
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+    await open(container)
+    await act(async () => void item('Move to trash')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wait()
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(named)
+  })
+
+  test.each([
+    [{ kind: 'folder', id: 7, name: 'Invoices' }, 'from “Invoices”, shared by Ben,'],
+    [{ kind: 'shared', id: null, name: '' }, 'from “Shared with me”, shared by Ben,'],
+  ] as const)('say who shared a file of another person, in %j', async (place, said) => {
+    answer = async () => ({ ...file, place, owner: { id: 9, username: 'ben', displayName: 'Ben' } })
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+    await open(container)
+    await act(async () => void item('Move to trash')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wait()
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(said)
   })
 })

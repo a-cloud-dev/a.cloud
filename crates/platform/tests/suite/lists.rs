@@ -49,6 +49,8 @@ pub fn acting(env: &Env, user: i64, tenant: &str) -> Invocation {
         plugin: NOTES.to_owned(),
         digest: blake3::hash(guest()).to_hex().to_string(),
         principal: Principal::User(user),
+        agent_key: None,
+        is_unattended: false,
     }
 }
 

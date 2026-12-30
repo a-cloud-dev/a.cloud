@@ -163,4 +163,9 @@ export const de = {
   'store.uninstall': 'Deinstallieren',
   'store.available': 'Version {version} ist verfügbar',
   'store.appsCrumb': 'Apps',
+  'store.reading.title': 'Alle {kinds} einer Person lesen',
+  'store.reading.people': 'Zugestimmt haben: {count}',
+  'store.reading.offTitle': 'Für alle abschalten?',
+  'store.reading.offBody': '{name} kann dann keine dieser Dateien mehr lesen. Zugestimmt haben: {count}. Die Zustimmungen werden vergessen und die App wird angewiesen, Gelesenes zu löschen.',
+  'store.reading.off': 'Abschalten',
 }

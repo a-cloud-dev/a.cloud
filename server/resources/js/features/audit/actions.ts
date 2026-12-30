@@ -105,6 +105,10 @@ export const AUDIT_ACTIONS = [
   'admin.sending.remove',
   'invitation.accept',
   'component.open_default',
+  'component.reading.give',
+  'component.reading.refuse',
+  'component.reading.take_back',
+  'component.reading.leave_agents',
   'component.server.approve',
   'component.server.remove',
   'agent.access.create',
@@ -115,7 +119,7 @@ type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
-  { id: 'files', prefixes: 'share.,file.' },
+  { id: 'files', prefixes: 'share.,file.,component.reading.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
   { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
 ] as const

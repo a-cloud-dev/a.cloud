@@ -16,6 +16,7 @@ use crate::http::handlers::admin_app_begins as begins;
 use crate::http::handlers::admin_app_data as app_data;
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
+use crate::http::handlers::admin_app_reading;
 use crate::http::handlers::admin_app_servers as servers;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
@@ -102,6 +103,7 @@ async fn app_data(
     let opens = opens::listed(&cloud, record).await?;
     let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
+    let reading = admin_app_reading::listed(&cloud, &id).await?;
     let app = AdminAppView {
         works_without,
         is_enabled: !card.is_off,
@@ -118,6 +120,7 @@ async fn app_data(
         settings: entry.settings(&found.language),
         opens,
         begins,
+        reading,
         revision: standing.revision,
     };
     let installations = installing::shown(user_id, &found).await?;

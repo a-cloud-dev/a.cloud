@@ -11,7 +11,7 @@ use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::support::{Account, drive, views};
+use crate::support::{Account, drive, places, views};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -49,7 +49,10 @@ pub(crate) async fn show(
     cloud: Inject<Cloud>,
 ) -> Result<Json<acloud_api::FileEntry>> {
     let entry = given(&cloud, &account, &zone, &plugin, node).await?;
-    Ok(Json(views::file_entry(&entry)))
+    let mut shown = [views::file_entry(&entry)];
+    places::fill(&cloud, account.user.id, &mut shown).await;
+    let [shown] = shown;
+    Ok(Json(shown))
 }
 
 pub(crate) async fn rename(

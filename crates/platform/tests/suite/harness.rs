@@ -10,7 +10,7 @@ use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::Host;
 use acloud_platform::testing::outside::without_painter;
-use acloud_platform::{Border, Outbound, Outward, Platform};
+use acloud_platform::{Border, Outbound, Outside, Outward, Platform, PreviewPainter};
 use acloud_rights::FREE_INTERFACES;
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
@@ -37,6 +37,7 @@ pub const HOSTS: [&str; 4] = [
     "private.example.test",
     "ungranted.example.test",
 ];
+pub const KINDS: [&str; 2] = ["application/pdf", "image/*"];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
 pub const INTERFACES: [&str; 20] = [
     "identity",
@@ -152,27 +153,40 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     artifact
 }
 
-async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
-    let signing = ComponentGrant {
+pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
+    ComponentSubscription {
+        consumer: artifact.plugin.clone(),
+        consumer_digest: artifact.digest.clone(),
+        source: source.to_owned(),
+        name: name.to_owned(),
+        approved: true,
+        text: None,
+        sender: None,
+        undeclared: false,
+    }
+}
+
+async fn permit(cloud: &Cloud, artifact: &ArtifactRef, capability: &str, resource: Option<&str>) {
+    let grant = ComponentGrant {
         plugin: &artifact.plugin,
-        capability: if name == "ticket_key" {
-            "signing"
-        } else {
-            "own-signing"
-        },
-        resource: Some(name),
+        capability,
+        resource,
     };
     committed(cloud, async |tx| {
-        acloud_apps::permit(
-            tx,
-            SCOPE,
-            acloud_apps::Change::Grant(signing, &artifact.digest),
-            &By::System("test"),
-        )
-        .await
+        let change = acloud_apps::Change::Grant(grant, &artifact.digest);
+        acloud_apps::permit(tx, SCOPE, change, &By::System("test")).await
     })
     .await
     .unwrap();
+}
+
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
+    let capability = if name == "ticket_key" {
+        "signing"
+    } else {
+        "own-signing"
+    };
+    permit(cloud, artifact, capability, Some(name)).await;
 }
 
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
@@ -183,46 +197,18 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");
-            if FREE_INTERFACES.contains(&capability.as_str()) {
-                continue;
+            if !FREE_INTERFACES.contains(&capability.as_str()) {
+                permit(cloud, artifact, &capability, None).await;
             }
-            let grant = ComponentGrant {
-                plugin: &artifact.plugin,
-                capability: &capability,
-                resource: None,
-            };
-            committed(cloud, async |tx| {
-                acloud_apps::permit(
-                    tx,
-                    SCOPE,
-                    acloud_apps::Change::Grant(grant, &artifact.digest),
-                    &By::System("test"),
-                )
-                .await
-            })
-            .await
-            .unwrap();
         }
         for name in ["ticket_key", "mail-a", "mail-b"] {
             grant_signing(cloud, artifact, name).await;
         }
+        for kind in KINDS {
+            permit(cloud, artifact, "read-all", Some(kind)).await;
+        }
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
-            let grant = ComponentGrant {
-                plugin: &artifact.plugin,
-                capability: "http",
-                resource: Some(host),
-            };
-            committed(cloud, async |tx| {
-                acloud_apps::permit(
-                    tx,
-                    SCOPE,
-                    acloud_apps::Change::Grant(grant, &artifact.digest),
-                    &By::System("test"),
-                )
-                .await
-            })
-            .await
-            .unwrap();
+            permit(cloud, artifact, "http", Some(host)).await;
         }
     }
     generation.generation
@@ -249,16 +235,29 @@ impl Env {
     }
 
     pub async fn with(sql_limits: StoreLimits, limits: Limits) -> Self {
-        Self::build(sql_limits, limits, Outbound::default(), None).await
+        Self::build(sql_limits, limits, Outbound::default(), None, plain()).await
     }
 
     pub async fn with_outbound(outbound: Outbound) -> Self {
-        Self::build(StoreLimits::default(), Limits::default(), outbound, None).await
+        Self::build(
+            StoreLimits::default(),
+            Limits::default(),
+            outbound,
+            None,
+            plain(),
+        )
+        .await
     }
 
     pub async fn behind(outbound: Outbound, outward: Outward) -> Self {
         let (sql, limits) = (StoreLimits::default(), Limits::default());
-        Self::build(sql, limits, outbound, Some(outward)).await
+        Self::build(sql, limits, outbound, Some(outward), plain()).await
+    }
+
+    pub async fn painted(painter: Arc<dyn PreviewPainter>) -> Self {
+        let outside = Outside { painter, ..plain() };
+        let (sql, limits) = (StoreLimits::default(), Limits::default());
+        Self::build(sql, limits, Outbound::default(), None, outside).await
     }
 
     async fn build(
@@ -266,6 +265,7 @@ impl Env {
         limits: Limits,
         outbound: Outbound,
         outward: Option<Outward>,
+        outside: Outside,
     ) -> Self {
         let (cloud, database, dir) = open_cloud().await;
         let border = outward.map(|outward| Border::new(Arc::new(outward), cloud.access.clone()));
@@ -277,7 +277,7 @@ impl Env {
         let generation = activate(&cloud, &artifacts).await;
         let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
         let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
-        let capabilities = Host::new(&cloud, without_painter(Arc::new(TestVault)));
+        let capabilities = Host::new(&cloud, outside);
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();
         let audit = Arc::new(Audit::default());
@@ -352,6 +352,8 @@ impl Env {
                 read_only: false,
                 is_guest: false,
                 is_by_hand: false,
+                agent_key: None,
+                is_unattended: false,
             },
             files: Vec::new(),
         }
@@ -378,4 +380,8 @@ impl Env {
             })
             .collect())
     }
+}
+
+fn plain() -> Outside {
+    without_painter(Arc::new(TestVault))
 }

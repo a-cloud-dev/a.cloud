@@ -1,5 +1,5 @@
 use acloud_base::audit::{Event, Outcome, append, text_details};
-use acloud_people::Administrator;
+use acloud_people::{Administrator, By};
 use serde_json::Value;
 use sqlx::PgConnection;
 
@@ -22,6 +22,16 @@ pub async fn record_by(
     details: Value,
 ) -> acloud_base::Result<()> {
     of_app(tx, by.event(action), plugin, details).await
+}
+
+pub async fn record_from(
+    tx: &mut PgConnection,
+    by: &By<'_>,
+    action: &str,
+    plugin: &str,
+    details: Value,
+) -> acloud_base::Result<()> {
+    of_app(tx, by.event(action, Outcome::Ok), plugin, details).await
 }
 
 async fn of_app(

@@ -56,8 +56,9 @@ pub use config::{Settings, declared_settings};
 pub use directory::{Directory, Party, PartyRef, Position};
 pub use farewells::clear_farewells;
 pub use files::{
-    DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter, Whose, begin_key,
+    Asking, ChangePage, DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage,
+    FolderGrant, GivenFile, GivenReading, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter,
+    Reader, Reading, ReadingState, ReadingSwitch, Whose, begin_key, drop_readings,
 };
 pub use host::{Host, Outside};
 pub use live::{
@@ -294,6 +295,8 @@ fn core_invocation(invocation: &Invocation) -> Result<CoreInvocation, Fault> {
         plugin: invocation.plugin.as_str().to_owned(),
         digest: invocation.digest.as_str().to_owned(),
         principal,
+        agent_key: invocation.caller.agent_key,
+        is_unattended: invocation.caller.is_unattended,
     })
 }
 

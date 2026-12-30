@@ -96,6 +96,8 @@ pub(crate) fn background(env: &Env) -> Invocation {
         plugin: NOTES.into(),
         digest: blake3::hash(crate::guest::guest()).to_hex().to_string(),
         principal: Principal::Service("job".into()),
+        agent_key: None,
+        is_unattended: true,
     }
 }
 
@@ -132,6 +134,8 @@ async fn a_number_nobody_chose_is_refused_whoever_owns_the_file() {
     let other_tenant = Invocation {
         tenant: "elsewhere".into(),
         principal: Principal::User(env.ada),
+        agent_key: None,
+        is_unattended: false,
         ..background(&env)
     };
     let refused = env

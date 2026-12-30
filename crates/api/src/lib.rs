@@ -22,6 +22,7 @@ mod opening;
 mod outgoing;
 mod plugins;
 mod preferences;
+mod reading;
 mod routes;
 mod search;
 mod security;
@@ -123,6 +124,10 @@ pub use plugins::{
     PluginRegistryView, PluginStoreView,
 };
 pub use preferences::{Preferences, ThemeRequest};
+pub use reading::{
+    AdminReadingRequest, AdminReadingView, GivenReadingView, ReadingAnswer, ReadingRequest,
+    ReadingStateView, ReadingView,
+};
 pub use routes::{ROUTES, Route, Trail};
 pub use search::{
     SearchAnswer, SearchBackfill, SearchBacklog, SearchChip, SearchDateCount,

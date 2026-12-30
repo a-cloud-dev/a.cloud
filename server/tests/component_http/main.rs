@@ -70,6 +70,7 @@ mod store_new_folder;
 mod store_open;
 mod store_peers;
 mod store_ports;
+mod store_read_all;
 mod store_reading;
 mod store_refusals;
 mod store_remove;

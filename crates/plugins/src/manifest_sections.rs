@@ -124,6 +124,13 @@ pub struct ConnectSection {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ReadsAllSection {
+    pub kinds: Vec<String>,
+    pub why: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LookupsSection {
     pub why: BTreeMap<String, String>,
 }

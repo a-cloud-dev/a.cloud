@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, revision: number, };
 
 export type AdminBeginRequest = { what: string, isDefault: boolean, };
 
@@ -19,6 +19,10 @@ export type AdminNote = { kind: string, details: { [key in string]: string }, };
 export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
+
+export type AdminReadingRequest = { allowed: boolean, };
+
+export type AdminReadingView = { kinds: Array<string>, isAllowed: boolean, people: number, };
 
 export type AdminRemovedAppView = { id: string, name: string, removedAt: number, size: number, };
 
@@ -48,7 +52,7 @@ export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
 export type AgentAppInput = { id: string, mayWrite: boolean, };
 
-export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, };
+export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, readsAll: Array<string>, };
 
 export type AgentCallView = { id: number, agentName: string, tool: string, summary: string, outcome: string, createdAt: number, };
 
@@ -278,6 +282,8 @@ export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Arr
 
 export type GivenFileView = { plugin: string, node: number, name: string | null, isDir: boolean, write: boolean, givenAt: number, };
 
+export type GivenReadingView = { plugin: string, kinds: Array<string>, withShared: boolean, givenAt: number, };
+
 export type GroupRuleRef = { id: number, name: string, effect: string, enabled: boolean, };
 
 export type GroupUsageView = { teamFolders: Array<string>, rules: Array<GroupRuleRef>, };
@@ -471,6 +477,14 @@ export type PublicPasswordRequest = { password: string, };
 export type PublicShare = { needsPassword: boolean, entry: FileEntry | null, };
 
 export type ReadNotificationsRequest = { id: string | null, app: string | null, };
+
+export type ReadingAnswer = { leftAgents: number, };
+
+export type ReadingRequest = { allow: boolean, kinds: Array<string>, withShared: boolean, };
+
+export type ReadingStateView = "notAsked" | "refused" | "given" | "switchedOff";
+
+export type ReadingView = { state: ReadingStateView, kinds: Array<string>, asks: Array<string>, withShared: boolean, why: string | null, inAgentKeys: boolean, };
 
 export type RecoveryCodes = { codes: Array<string>, };
 

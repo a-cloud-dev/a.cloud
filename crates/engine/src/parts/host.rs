@@ -102,6 +102,8 @@ fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
         zone: Zone::new(zone),
         identity,
         read_only: false,
+        agent_key: None,
+        is_unattended: by.is_none(),
     }
 }
 
@@ -360,5 +362,7 @@ mod tests {
         assert_eq!(known.identity, Identity::User("7".into()));
         assert_eq!(itself.zone, Zone::new(INTERNAL));
         assert!(stranger.is_guest && !known.is_guest && !itself.is_guest);
+        assert!(!stranger.is_unattended && !known.is_unattended);
+        assert!(itself.is_unattended);
     }
 }

@@ -5,7 +5,7 @@ use crate::http::middleware::confirmed;
 
 use crate::http::handlers::{
     admin_ai, admin_allow, admin_app_begins, admin_app_data, admin_app_keys, admin_app_opens,
-    admin_apps, admin_audit, admin_component_servers, admin_component_settings,
+    admin_app_reading, admin_apps, admin_audit, admin_component_servers, admin_component_settings,
     admin_components as components, admin_invitations, admin_network, admin_search,
     admin_second_factors, admin_security, admin_sending, admin_settings, admin_sso,
     admin_store_registry, admin_users, group_members, groups, iam, store_install,
@@ -44,6 +44,7 @@ fn for_good(route: &mut Router) {
         .middleware(takes_long());
     route.put("/apps/{id}/opens", admin_app_opens::set);
     route.put("/apps/{id}/begins", admin_app_begins::set);
+    route.put("/apps/{id}/reading", admin_app_reading::set);
     route.put("/audit/settings", admin_audit::update_settings);
     route.get("/audit/export", admin_audit::export);
     route

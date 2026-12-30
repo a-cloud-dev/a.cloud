@@ -25,6 +25,7 @@ fn pair(title: &str, department: &str) -> (String, String) {
 async fn let_people_change_their_own(app: &Application, admin: &app::support::Account) {
     app.put("/admin/settings")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .json(json!({
             "name": "a.cloud", "language": "en", "startPage": "home", "linksEnabled": true,
             "linkExpiryDays": 0, "linkPasswordRequired": false, "nextcloudClients": true,
@@ -46,6 +47,7 @@ async fn an_administrator_gives_people_a_title_and_a_department(app: Application
 
     app.post("/admin/users")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(new)
         .await
         .assert_redirect();

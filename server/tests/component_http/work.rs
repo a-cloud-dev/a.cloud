@@ -68,6 +68,8 @@ async fn invocation(world: &World, plugin: &str, digest: &str, principal: Princi
         digest: digest.into(),
         tenant: "default".into(),
         principal,
+        agent_key: None,
+        is_unattended: false,
     }
 }
 

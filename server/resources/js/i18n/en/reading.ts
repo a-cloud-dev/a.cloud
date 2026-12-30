@@ -1,0 +1,15 @@
+export const enReading = {
+  'reading.title': 'Let {name} read your files?',
+  'reading.body': '{name} can then read all your {kinds}, also new ones. It cannot change or delete them. You can take this back under your account, Files in apps.',
+  'reading.why': 'The app says: {why}',
+  'reading.withShared': 'Also files others shared with you and team folders',
+  'reading.leavesAgents': 'Your agents can no longer use this app. You can allow it again in your keys.',
+  'reading.notNow': 'Not now',
+  'reading.refuse': 'Do not allow',
+  'reading.allow': 'Allow',
+  'reading.kind.pdf': 'files named as PDF',
+  'reading.kind.image': 'pictures',
+  'reading.kind.video': 'videos',
+  'reading.kind.audio': 'audio files',
+  'reading.kind.type': 'files of the type {type}',
+} as const

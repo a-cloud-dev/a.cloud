@@ -12,6 +12,9 @@ macro_rules! known_to_the_app {
                 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
         OR EXISTS (SELECT 1 FROM plugin_file_grants
             WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id)
+        OR EXISTS (SELECT 1 FROM plugin_kind_grants
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id
+                AND given_at IS NOT NULL)
         OR EXISTS (SELECT 1 FROM plugin_people
             WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))"
     };

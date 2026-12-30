@@ -192,4 +192,9 @@ export const de = {
   'account.delete.confirmHint': 'Danach bitten wir dich zu bestätigen, dass du es bist, mit einem Passkey oder einem Code. Hast du beides nicht, melde dich ab, wieder an und lösche dein Konto innerhalb von fünf Minuten.',
   'account.delete.wrongPassword': 'Das Passwort stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
   'account.delete.wrongName': 'Der Benutzername stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
+  'account.appFiles.reading': 'Apps, die alle Dateien einer Art lesen',
+  'account.appFiles.readingBody': 'Nach dem Zurücknehmen kann die App nichts mehr lesen. Die App wird angewiesen, Behaltenes zu löschen; ob sie das getan hat, kann a.cloud nicht prüfen.',
+  'account.appFiles.own': 'deine eigenen Dateien',
+  'account.appFiles.withShared': 'auch geteilte Dateien und Teamordner',
+  'account.agents.readsAll': '{name} hat alle deine {kinds} gelesen. Der Agent kommt an das, was dabei gespeichert wurde.',
 } as const

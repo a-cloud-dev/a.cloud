@@ -3283,6 +3283,89 @@ route = "/account/app-files"
 control = "Account, Files in apps"
 
 [[feature]]
+id = "plugins.files.still"
+area = "plugins"
+title = "An app asks which of up to 500 files it kept it may still read, and inside an agent's call only the agent's folders answer"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/reading_still.rs::only_what_the_app_may_still_read_is_answered",
+  "crates/platform/tests/suite/reading_still.rs::inside_an_agents_call_only_its_folders_answer",
+  "crates/platform/tests/suite/reading_still.rs::a_guest_cannot_name_a_person_and_more_than_500_are_refused",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "no control of its own: the app asks before it shows what it kept"
+
+[[feature]]
+id = "plugins.files.small-picture"
+area = "plugins"
+title = "An app gets the small picture of a picture it may read, longest side 1024, drawn outside the app"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/previews.rs::an_app_gets_the_small_picture_of_a_picture_it_may_read"]
+[feature.ui]
+route = "/account/app-files"
+control = "no control of its own: the app asks for the picture"
+
+[[feature]]
+id = "plugins.service.breathe"
+area = "plugins"
+title = "The running part of an app takes a breath in long work, at the same share of the processor"
+status = "done"
+endpoints = []
+tests = ["crates/runtime/tests/suite/service/failures.rs::a_part_that_takes_a_breath_may_work_on_longer_than_one_event"]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "no control of its own: the running part of an app"
+
+[[feature]]
+id = "plugins.files.trash"
+area = "plugins"
+title = "A person puts a file an app shows into their trash after a question that names it, only where they may delete it"
+status = "done"
+endpoints = ["POST /files/actions", "GET /account/app-files/{plugin}/{node}"]
+tests = [
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::put a file into the trash only after the person said so by its name",
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::offer no trash to a person who may not delete the file",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "File actions, Move to trash"
+
+[[feature]]
+id = "plugins.files.read-all"
+area = "plugins"
+title = "An app may read all of a person's files of a kind once the person agrees, never change them; the person takes it back under Files in apps and the administrator switches it off for everybody"
+status = "done"
+endpoints = ["GET /account/app-files/{plugin}/reading", "PUT /account/app-files/{plugin}/reading", "DELETE /account/app-files/{plugin}/reading", "PUT /admin/apps/{id}/reading", "GET /account/app-files"]
+tests = [
+  "crates/platform/tests/suite/reading_cures.rs::a_file_the_app_could_never_read_is_never_named",
+  "crates/platform/tests/suite/reading_cures.rs::the_cursor_tells_nothing_about_other_people",
+  "crates/platform/tests/suite/reading_cures.rs::a_busy_feed_answers_at_once_and_one_connection_is_enough",
+  "crates/platform/tests/suite/reading_cures.rs::a_right_given_again_does_not_revive_a_consent",
+  "crates/platform/tests/suite/reading_cures.rs::only_unattended_work_names_a_person",
+  "crates/platform/tests/suite/reading_cures.rs::work_queued_for_an_agent_stays_the_agents",
+  "crates/platform/tests/suite/reading_cures.rs::a_feed_that_fails_holds_nobody_up",
+  "crates/platform/tests/suite/reading_cures.rs::after_a_restore_the_app_starts_anew_and_is_told_again",
+  "crates/platform/tests/suite/reading_compare.rs::several_changes_make_one_comparison_for_the_people_they_concern",
+  "crates/platform/tests/suite/reading_compare.rs::memberships_written_again_unchanged_concern_nobody",
+  "crates/platform/tests/suite/reading_feed.rs::new_changed_and_gone_files_are_told_once",
+  "crates/platform/tests/suite/reading_all.rs::nothing_is_read_before_the_person_agrees",
+  "crates/platform/tests/suite/reading_all.rs::only_own_files_of_the_kind_and_no_folder",
+  "crates/platform/tests/suite/reading_all.rs::shared_files_count_only_when_the_person_said_so_and_only_while_shared",
+  "crates/platform/tests/suite/reading_all.rs::a_job_names_the_person_and_an_answer_for_one_never_reads_the_others",
+  "crates/platform/tests/suite/reading_all.rs::an_agent_never_reads_by_the_grant",
+  "crates/platform/tests/suite/reading_all.rs::agreeing_takes_the_app_out_of_the_persons_agent_keys",
+  "server/tests/component_http/store_read_all.rs::a_person_agrees_and_takes_it_back_on_files_in_apps",
+  "server/tests/component_http/store_read_all.rs::the_administrator_switches_it_off_for_everybody_and_agreements_are_forgotten",
+  "server/resources/js/remote/host/readingAsk.test.ts::after \"no\" asks only on a press of the person",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps; the question of a.cloud on the page of an app"
+
+[[feature]]
 id = "plugins.files.shown"
 area = "plugins"
 title = "A page of an app shows a chosen Drive file, checked again on every request"

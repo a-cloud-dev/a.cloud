@@ -44,7 +44,7 @@ fn tools_of(app: &OfferingApp) -> Vec<AppTool> {
         .collect()
 }
 
-fn caller(user: i64, from: &Parts, read_only: bool) -> Option<Caller> {
+fn caller((user, key): (i64, i64), from: &Parts, read_only: bool) -> Option<Caller> {
     let trust = from.extensions.get::<TrustContext>()?;
     Some(Caller {
         scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
@@ -54,6 +54,8 @@ fn caller(user: i64, from: &Parts, read_only: bool) -> Option<Caller> {
         read_only,
         is_guest: false,
         is_by_hand: false,
+        agent_key: Some(key),
+        is_unattended: false,
     })
 }
 
@@ -72,8 +74,8 @@ fn unavailable() -> AppRefusal {
 
 #[async_trait]
 impl AppTools for InstalledTools {
-    async fn list(&self, user: i64, from: &Parts) -> Vec<AppTool> {
-        let Some(caller) = caller(user, from, true) else {
+    async fn list(&self, agent: (i64, i64), from: &Parts) -> Vec<AppTool> {
+        let Some(caller) = caller(agent, from, true) else {
             return Vec::new();
         };
         let runtime = self.app.resolve::<Engine>().await;
@@ -89,13 +91,13 @@ impl AppTools for InstalledTools {
 
     async fn call(
         &self,
-        user: i64,
+        agent: (i64, i64),
         from: &Parts,
         tool: &AppTool,
         input: String,
     ) -> Result<AppReply, AppRefusal> {
         check_tool_input(&tool.schema, &input).map_err(AppRefusal::Invalid)?;
-        let caller = caller(user, from, !tool.writes).ok_or_else(unavailable)?;
+        let caller = caller(agent, from, !tool.writes).ok_or_else(unavailable)?;
         let runtime = self.app.resolve::<Engine>().await;
         let flight = runtime.flight().await.map_err(|_| unavailable())?;
         let call = (tool.tool.clone(), input);
@@ -126,6 +128,7 @@ fn option_of(app: &OfferingApp, logo: Option<String>) -> AgentAppOption {
             .to_owned(),
         logo,
         can_write,
+        reads_all: Vec::new(),
     }
 }
 

@@ -167,7 +167,8 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     ], "signing": {"ticket_key": {}, "mail_key": {"kind": "rsa-sha256"}}, "lookups": {}, "connects": {
         "delivery": {"ports": [25], "hosts": "any"},
         "relay": {"ports": [465], "hosts": ["*.example.test"]},
-    }, "serves": [{"path": "/app"}]});
+    }, "serves": [{"path": "/app"}],
+        "reads_all": [{"kinds": ["application/pdf"], "why": {"en": "Lists them"}}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
@@ -277,6 +278,7 @@ fn named(capability: &str) -> Option<&'static str> {
         "serve" => Some("/app"),
         "signing" => Some("ticket_key"),
         "own-signing" => Some("mail_key"),
+        "read-all" => Some("application/pdf"),
         "outbound-any" => Some("25"),
         "outbound" => Some("*.example.test:465"),
         _ => None,
@@ -308,5 +310,40 @@ async fn every_change_of_a_right_raises_the_revision_once_and_a_repeated_one_doe
         assert_eq!(after - before, raised);
         before = after;
     }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_update_does_not_give_back_reading_that_was_switched_off(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let manifest = json!({"capabilities": {"scopes": ["acloud:platform/files"]},
+        "reads_all": [{"kinds": ["application/pdf"], "why": {"en": "Lists them"}}]});
+    let old = world.stage(spec("app").manifest(manifest.clone())).await?;
+    world.activate(&[&old]).await?;
+    let reading = grant("read-all", Some("application/pdf"));
+    for change in [true, false] {
+        committed(&world.cloud, async |tx| {
+            let change = if change {
+                acloud_apps::Change::Grant(grant("read-all", Some("application/pdf")), &old.digest)
+            } else {
+                acloud_apps::Change::Revoke(reading)
+            };
+            acloud_apps::permit(tx, SCOPE, change, &By::System("test")).await
+        })
+        .await?;
+    }
+
+    let new = world
+        .stage(spec("app").version("2.0.0").manifest(manifest))
+        .await?;
+    world.activate(&[&new]).await?;
+
+    assert!(!allowed(&world, 1, "read-all", Some("application/pdf")).await?);
+    let left: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM plugin_component_grants WHERE capability = 'read-all'",
+    )
+    .fetch_one(&world.db)
+    .await?;
+    assert_eq!(left, 0);
     Ok(())
 }

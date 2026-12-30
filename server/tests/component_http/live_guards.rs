@@ -104,6 +104,8 @@ impl Wiki {
             plugin: self.plugin.to_owned(),
             digest: self.digest.clone(),
             principal,
+            agent_key: None,
+            is_unattended: false,
         }
     }
 

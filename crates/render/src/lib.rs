@@ -7,6 +7,8 @@ mod thumbnails;
 
 use std::io::Read;
 
+use picture::render_original;
+
 pub use acloud_sandbox::Protection;
 pub use own::{PictureError, logo, square_avatar};
 pub use pdf::render_pdf;
@@ -23,6 +25,7 @@ pub enum Kind {
     Pdf,
     Text,
     Picture,
+    Original,
 }
 
 impl Kind {
@@ -31,6 +34,7 @@ impl Kind {
             Self::Pdf => "pdf",
             Self::Text => "text",
             Self::Picture => "picture",
+            Self::Original => "original",
         }
     }
 
@@ -39,6 +43,7 @@ impl Kind {
             "pdf" => Some(Self::Pdf),
             "text" => Some(Self::Text),
             "picture" => Some(Self::Picture),
+            "original" => Some(Self::Original),
             _ => None,
         }
     }
@@ -83,6 +88,11 @@ pub fn render_stream(kind: Kind, input: impl Read, size: u32) -> Result<Vec<u8>,
             let mut bytes = Vec::new();
             input.take(MAX_PICTURE_BYTES + 1).read_to_end(&mut bytes)?;
             render_picture(&bytes, size)
+        }
+        Kind::Original => {
+            let mut bytes = Vec::new();
+            input.take(MAX_SOURCE_BYTES + 1).read_to_end(&mut bytes)?;
+            render_original(&bytes, size)
         }
     }
 }

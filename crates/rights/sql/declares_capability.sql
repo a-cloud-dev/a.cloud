@@ -5,6 +5,10 @@ SELECT EXISTS (
     WHERE a.plugin_id = $1 AND a.digest = $2
       AND COALESCE(
           CASE
+              WHEN $3 = 'read-all' THEN EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements(a.manifest_json -> 'reads_all') r
+                  WHERE r -> 'kinds' ? $4)
               WHEN $3 IN ('inbound', 'inbound-plain') THEN EXISTS (
                   SELECT 1 FROM jsonb_array_elements(a.manifest_json -> 'ports') p
                   WHERE p ->> 'port' = $4

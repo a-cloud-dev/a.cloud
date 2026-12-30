@@ -41,6 +41,7 @@ import {
   RemoteDockWindow,
   RemoteFileActions,
   RemoteFilePicker,
+  RemoteReadingRequest,
   RemotePeopleField,
   RemotePicker,
   RemoteSelectionBar,
@@ -221,6 +222,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {footed(session, node.children, children)}
         </RemoteDialog>
       )
+    case 'ReadingRequest':
+      return <RemoteReadingRequest session={session} node={node} />
     case 'FilePicker':
       return <RemoteFilePicker session={session} node={node} />
     case 'Menu':

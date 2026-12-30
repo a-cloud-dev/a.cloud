@@ -110,6 +110,7 @@ interface connections {
     }
 
     wait: func(milliseconds: option<u32>) -> list<event>;
+    breathe: func();
     receive: func(connection: u64);
     send: func(connection: u64, bytes: list<u8>);
     secure: func(connection: u64, last: list<u8>);

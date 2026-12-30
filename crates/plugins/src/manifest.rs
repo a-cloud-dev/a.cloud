@@ -7,8 +7,8 @@ use crate::listing::Listing;
 use crate::manifest_sections::{
     AppSection, BeginsSection, ConnectSection, CreatesSection, DavSection, EventSection,
     JobSection, LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection,
-    ServeSection, ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection,
-    WorkerSection,
+    ReadsAllSection, ServeSection, ServerSection, SigningSection, SubscriptionSection, ToolSection,
+    WebhookSection, WorkerSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,6 +197,8 @@ pub struct PluginManifest {
     pub dav: Option<DavSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reads_all: Vec<ReadsAllSection>,
 }
 
 fn default_min_acloud() -> String {
@@ -271,7 +273,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 45] = [
+const KEYS: [&str; 46] = [
     "apps",
     "begins",
     "dav",
@@ -304,6 +306,7 @@ const KEYS: [&str; 45] = [
     "ports",
     "provides",
     "readme",
+    "reads_all",
     "resources",
     "runtime",
     "screenshots",

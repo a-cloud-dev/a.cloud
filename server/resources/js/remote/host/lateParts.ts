@@ -15,7 +15,7 @@ const FILES = [
   { file: comments, names: named('Comment') },
   { file: open, names: named('FileBar', 'Surface') },
   { file: pickers, names: named('ColourField', 'DateField', 'DropArea', 'FileField', 'MomentPicker', 'MultiSelectField', 'TimeField') },
-  { file: rare, names: named('Banner', 'Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'KeyHelp', 'NameField', 'PeopleField', 'Ribbon', 'SelectionBar') },
+  { file: rare, names: named('Banner', 'Board', 'CommandPicker', 'DockWindow', 'FileActions', 'FilePicker', 'KeyHelp', 'NameField', 'PeopleField', 'ReadingRequest', 'Ribbon', 'SelectionBar') },
   { file: tables, names: named('Table') },
 ]
 
@@ -38,6 +38,7 @@ export const RemoteFilePicker = rare.part((parts) => parts.RemoteFilePicker)
 export const RemoteKeyHelp = rare.part((parts) => parts.RemoteKeyHelp)
 export const RemoteNameField = rare.part((parts) => parts.RemoteNameField)
 export const RemotePeopleField = rare.part((parts) => parts.RemotePeopleField)
+export const RemoteReadingRequest = rare.part((parts) => parts.RemoteReadingRequest)
 export const RemoteSelectionBar = rare.part((parts) => parts.RemoteSelectionBar)
 export const RibbonPart = rare.part((parts) => parts.RibbonPart)
 

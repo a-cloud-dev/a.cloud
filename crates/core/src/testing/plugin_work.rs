@@ -1,3 +1,4 @@
+use sqlx::PgConnection;
 use sqlx::PgExecutor;
 
 use crate::Result;
@@ -30,5 +31,20 @@ pub async fn fill_work(db: &sqlx::PgPool, plugin: &str, count: i32) -> Result<()
     .bind(count)
     .execute(db)
     .await?;
+    Ok(())
+}
+
+pub async fn break_read_feed(db: &mut PgConnection, person: i64) -> Result<()> {
+    sqlx::query(
+        "CREATE FUNCTION refuse_read_feed() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN RAISE EXCEPTION 'this feed cannot be written'; END $$",
+    )
+    .execute(&mut *db)
+    .await?;
+    let trigger = format!(
+        "CREATE TRIGGER refuse_read_feed BEFORE INSERT ON plugin_kind_seen FOR EACH ROW
+         WHEN (NEW.person_id = {person}) EXECUTE FUNCTION refuse_read_feed()"
+    );
+    sqlx::query(&trigger).execute(&mut *db).await?;
     Ok(())
 }

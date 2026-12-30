@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { BegunBackRequest, BegunFileRequest, BegunFileView, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
+import type { BegunBackRequest, BegunFileRequest, BegunFileView, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest, ReadingAnswer, ReadingRequest, ReadingView } from '@/types/api'
 import { withQuery } from './url'
 import { noticeSignOut } from './signedOut'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
@@ -79,6 +79,8 @@ export const httpApi = {
   handOver: (plugin: string, body: BegunFileRequest) => call<BegunFileView[]>('post', `/account/app-files/${plugin}/begun`, body),
   takeBackBegun: (plugin: string, body: BegunBackRequest) => call<void>('post', `/account/app-files/${plugin}/begun/back`, body),
   chooseFile: (plugin: string, body: ChooseFileRequest) => call<void>('post', `/account/app-files/${plugin}`, body),
+  reading: (plugin: string) => call<ReadingView>('get', `/account/app-files/${plugin}/reading`),
+  chooseReading: (plugin: string, body: ReadingRequest) => call<ReadingAnswer>('put', `/account/app-files/${plugin}/reading`, body),
   chooseNewFolder: (plugin: string, body: ChooseNewFolderRequest) => call<FileEntry>('post', `/account/app-files/${plugin}/folders`, body),
   createToken: (body: CreateAppTokenRequest) => confirmed(() => call<CreatedAppToken>('post', '/account/apps', body)),
 }

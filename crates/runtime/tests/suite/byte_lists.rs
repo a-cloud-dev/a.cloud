@@ -6,6 +6,7 @@ const AS_A_BLOCK: [&str; 7] = [
     "platform/blobs.[method]upload.write",
     "platform/blobs.read",
     "platform/package-files.read",
+    "platform/files.picture",
     "platform/secrets.sign",
     "platform/webhook-handler.handle",
     "serve/handler.handle",

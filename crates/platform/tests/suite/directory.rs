@@ -178,6 +178,8 @@ async fn a_service_without_a_person_asks_the_directory_nothing() {
         plugin: NOTES.into(),
         digest: String::new(),
         principal: Principal::Service(NOTES.into()),
+        agent_key: None,
+        is_unattended: false,
     };
     let bob = [env.bob.to_string()];
     let name = ["bob".to_owned()];
@@ -315,6 +317,8 @@ async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
         plugin: plugin.into(),
         digest: String::new(),
         principal: Principal::Service(plugin.into()),
+        agent_key: None,
+        is_unattended: false,
     };
     let ask = async |who: &Invocation, group: i64| {
         let group = group.to_string();

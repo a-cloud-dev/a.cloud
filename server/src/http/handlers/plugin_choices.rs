@@ -1,4 +1,4 @@
-use acloud_api::{FileEntry, GivenFileView};
+use acloud_api::{FileEntry, GivenFileView, GivenReadingView};
 use acloud_core::Cloud;
 use acloud_platform::{FileGifts, FileGrant, Giving};
 use acloud_rights::Error as CapabilityError;
@@ -103,7 +103,7 @@ pub(crate) async fn index(
     Ok(inertia::render(
         "account/AppFiles",
         lazy_page(
-            &["given"],
+            &["given", "reading"],
             given_data(
                 Cloud::clone(&cloud),
                 caller(&account, &zone),
@@ -129,7 +129,20 @@ async fn given_data(cloud: Cloud, caller: acloud_runtime::Caller, user_id: i64) 
         })
         .collect();
 
-    Ok(json!({ "given": given }))
+    let reading: Vec<GivenReadingView> = gifts(&cloud)
+        .readings_given_by(caller.tenant.as_str(), user_id)
+        .await
+        .map_err(refused)?
+        .into_iter()
+        .map(|one| GivenReadingView {
+            plugin: one.plugin_id,
+            kinds: one.kinds,
+            with_shared: one.with_shared,
+            given_at: one.given_at,
+        })
+        .collect();
+
+    Ok(json!({ "given": given, "reading": reading }))
 }
 
 pub(crate) async fn destroy(

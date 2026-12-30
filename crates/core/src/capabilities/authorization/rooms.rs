@@ -197,6 +197,7 @@ async fn files_of(
                 plugin: room.watcher.plugin,
                 acting: Some(room.watcher.user),
                 node: *node,
+                with_kinds: true,
             });
         }
     }
