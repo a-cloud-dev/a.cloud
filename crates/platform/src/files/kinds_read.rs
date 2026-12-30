@@ -10,7 +10,7 @@ const MAX_ASKED: usize = 500;
 const READERS: &str = "SELECT g.person_id, g.kinds, g.with_shared, g.given_at
     FROM plugin_kind_grants g JOIN users u ON u.id = g.person_id AND NOT u.is_disabled
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.given_at IS NOT NULL AND g.person_id > $3
-      AND g.kinds && kinds_permitted_to($2)
+      AND g.kinds && (SELECT kinds_permitted_to($2))
     ORDER BY g.person_id LIMIT $4";
 const ASCENDING: &str = include_str!("../../sql/files_of_kind.sql");
 const DESCENDING: &str = include_str!("../../sql/files_of_kind_newest.sql");

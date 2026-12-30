@@ -2,9 +2,14 @@ WITH asked AS (
     SELECT * FROM unnest($1::bigint[], $2::text[], $3::text[], $4::bigint[])
         WITH ORDINALITY AS a (node, tenant, plugin, acting, place)
 ),
+apps AS MATERIALIZED (
+    SELECT named.plugin, kinds_permitted_to(named.plugin) AS permitted
+    FROM (SELECT DISTINCT plugin FROM asked) AS named
+),
 granted AS (
-    SELECT a.*, k.given_at, k.with_shared, k.kinds, kinds_permitted_to(a.plugin) AS permitted
+    SELECT a.*, k.given_at, k.with_shared, k.kinds, apps.permitted
     FROM asked a
+    JOIN apps ON apps.plugin = a.plugin
     JOIN plugin_kind_grants k
         ON (k.tenant, k.plugin_id, k.person_id) = (a.tenant, a.plugin, a.acting)
         AND k.given_at IS NOT NULL
