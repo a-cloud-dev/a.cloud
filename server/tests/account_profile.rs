@@ -7,6 +7,7 @@ use std::io::Cursor;
 use acloud_base::notices::Notice;
 use acloud_core::Cloud;
 use acloud_core::testing::notices::tell;
+use acloud_core::testing::plugin_fill::installed_stub;
 use acloud_rights::{Call as Invocation, Principal, identity};
 use app::support::Account;
 use laravel::testing::prelude::*;
@@ -238,6 +239,8 @@ async fn deleting_your_account_needs_the_password_keeps_the_data_for_the_grace_p
 }
 
 async fn seen_by_apps(cloud: &Cloud, user: i64) -> identity::Actor {
+    let probe = installed_stub(&cloud.db, "probe").await;
+    probe.expect("an installed app");
     let invocation = Invocation {
         scope: "default".to_owned(),
         generation: 1,
