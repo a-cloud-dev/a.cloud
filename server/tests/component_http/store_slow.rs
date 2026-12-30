@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::installations::State;
+use acloud_core::testing::aging;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -253,6 +255,26 @@ async fn another_server_shows_the_installation_and_how_it_ended() {
     assert_eq!(shown[0]["state"], "refused", "{shown}");
     assert!(shown[0]["reason"].is_string(), "{shown}");
     assert_eq!(seen(&world, &world.admin).await, json!([]));
+}
+
+#[tokio::test]
+async fn how_an_installation_ended_is_kept_once_the_database_is_back() {
+    let (world, shelf) = stocked().await;
+    let body = held(&world, &shelf).await;
+    post(&world.app, &world.admin, body, &[("x-inertia", "true")]).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    aging::hide_installations(&cloud.owner, true)
+        .await
+        .expect("away");
+    shelf.hold_packages(false);
+    tokio::time::sleep(Duration::from_secs(25)).await;
+
+    aging::hide_installations(&cloud.owner, false)
+        .await
+        .expect("back");
+
+    let running = async || cloud.installations.state(TAIL).await.expect("state");
+    eventually(async || running().await != Some(State::Running)).await;
 }
 
 #[tokio::test]

@@ -39,6 +39,16 @@ pub async fn a_server_gone_for(db: &PgPool, server: &str, seconds: i64) -> Resul
     Ok(())
 }
 
+pub async fn hide_installations(db: &PgPool, is_hidden: bool) -> Result<()> {
+    let statement = if is_hidden {
+        "ALTER TABLE app_installations RENAME TO app_installations_away"
+    } else {
+        "ALTER TABLE app_installations_away RENAME TO app_installations"
+    };
+    sqlx::query(statement).execute(db).await?;
+    Ok(())
+}
+
 pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query(
         "UPDATE cloud_servers SET seen_at = seen_at - $1, steady_since = steady_since - $1",

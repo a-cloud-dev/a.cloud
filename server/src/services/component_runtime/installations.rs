@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acloud_api::StoreOfferView;
 use acloud_core::Cloud;
@@ -13,7 +13,7 @@ use tokio::sync::watch;
 
 const LOOK: Duration = Duration::from_millis(250);
 const TELL_AGAIN: Duration = Duration::from_secs(2);
-const TELLINGS: usize = 10;
+const TOLD_WITHIN: Duration = Duration::from_secs(3600);
 const INTERNAL: u16 = 500;
 
 #[derive(Clone)]
@@ -152,7 +152,10 @@ impl Installations {
         });
         drop(task::spawn(async move {
             let verdict = working.await.unwrap_or_else(|_| Err(stopped_early()));
-            tell(&cloud, &asked, &server, &verdict).await;
+            if !is_told(&cloud, &asked, &server, &verdict).await {
+                done.send_replace(Some(verdict.clone()));
+                tell(&cloud, &asked, &server, &verdict).await;
+            }
             own.here().remove(&asked.app);
             done.send_replace(Some(verdict));
         }));
@@ -195,15 +198,21 @@ async fn elsewhere(cloud: &Cloud, app: &str) -> laravel::Result<Option<Verdict>>
     }
 }
 
-async fn tell(cloud: &Cloud, asked: &Asked, server: &str, verdict: &Verdict) {
+async fn is_told(cloud: &Cloud, asked: &Asked, server: &str, verdict: &Verdict) -> bool {
     let outcome = serde_json::to_value(Told::of(verdict)).unwrap_or(Value::Null);
-    for _ in 0..TELLINGS {
-        let told = cloud.installations.end(asked.wanted(), server, &outcome);
-        match told.await {
-            Ok(()) => return,
-            Err(error) => tracing::warn!(%error, app = asked.app, "cannot keep how it ended"),
-        }
+    let told = cloud.installations.end(asked.wanted(), server, &outcome);
+    told.await
+        .inspect_err(|error| tracing::warn!(%error, app = asked.app, "cannot keep how it ended"))
+        .is_ok()
+}
+
+async fn tell(cloud: &Cloud, asked: &Asked, server: &str, verdict: &Verdict) {
+    let until = Instant::now() + TOLD_WITHIN;
+    while Instant::now() < until {
         tokio::time::sleep(TELL_AGAIN).await;
+        if is_told(cloud, asked, server, verdict).await {
+            return;
+        }
     }
 }
 

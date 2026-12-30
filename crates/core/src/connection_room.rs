@@ -6,6 +6,7 @@ use sqlx::{Connection, PgConnection};
 use std::time::{Duration, Instant};
 
 const LISTENERS: u32 = 2;
+const SIGN_OF_LIFE: u32 = 1;
 const MIGRATOR: u32 = 1;
 const LOCK_OF_A_MIGRATION: u32 = 1;
 const LOCKS_OF_THE_SWEEP: u32 = 2;
@@ -17,7 +18,7 @@ const ACCEPTED: &str = "SELECT current_setting('max_connections')::int4
 
 pub fn most_connections(requests: u32, sessions: u32) -> usize {
     let pools = requests + sessions + OWNER_CONNECTIONS;
-    let single = LISTENERS + MIGRATOR + LOCK_OF_A_MIGRATION + LOCKS_OF_THE_SWEEP;
+    let single = LISTENERS + SIGN_OF_LIFE + MIGRATOR + LOCK_OF_A_MIGRATION + LOCKS_OF_THE_SWEEP;
     (pools + single) as usize + Limits::default().max_open
 }
 

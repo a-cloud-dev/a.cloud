@@ -22,7 +22,7 @@ cargo xtask cluster down
 
 ## State
 
-On 30 December 2026 this proof found ten things that break with several servers, among them an earlier server that could not start on a newer database, page files of the other version, a password rule that counted only after a restart, and requests lost while a server came or went. All ten are changed in the code, each with a test. The proof itself has not run since: it needs images of the version that holds the changes. Until it says yes, several servers stay a trial.
+On 30 December 2026 this proof found ten things that break with several servers, among them an earlier server that could not start on a newer database, page files of the other version, a password rule that counted only after a restart, and requests lost while a server came or went. All ten are changed in the code, each with a test. The proof itself has not run since: it needs images of the version that holds the changes. Until it says yes, several servers stay a trial. The part `update` is for versions after 0.8.4: that one cannot restart on a newer database, so the step from it stops all servers once (`services.md`).
 
 ## Checks
 

@@ -85,6 +85,7 @@ mod tests {
     use super::*;
 
     const FIRST_THAT_SAYS_IT: i64 = 1520;
+    const LAST_THAT_CANNOT_ASK: Release = [0, 8, 4];
     const ENDS_THE_EARLIER: &str = " needs all servers new";
 
     #[test]
@@ -105,12 +106,14 @@ mod tests {
             let name = &one.description;
             let names_a_release = name
                 .rsplit_once(BEARS)
-                .is_some_and(|(_, oldest)| release(oldest, ' ').is_some());
+                .and_then(|(_, oldest)| release(oldest, ' '))
+                .is_some_and(|oldest| oldest > LAST_THAT_CANNOT_ASK);
 
             assert!(
                 names_a_release || name.ends_with(ENDS_THE_EARLIER),
-                "{} {name}: end the file name with _bears_0_8_4, the oldest release that can work \
-                 with it, or with _needs_all_servers_new",
+                "{} {name}: end the file name with _bears_ and the oldest release that can work with \
+                 it, later than 0.8.4, which starts on no newer database, or with \
+                 _needs_all_servers_new",
                 one.version
             );
         }

@@ -1,7 +1,9 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
+use tokio::sync::Mutex;
 
 use crate::connection_room::{accepted, too_many};
 use crate::jobs::{Job, NAMESPACE};
@@ -13,18 +15,19 @@ const APART: &str = "worker-";
 const NAME_LENGTH: usize = 16;
 const COUNTED_SECONDS: i64 = 15;
 const GONE_SECONDS: i64 = 40;
+const BEAT_PATIENCE: Duration = Duration::from_secs(4);
 
 const LOCK: &str = "SELECT pg_advisory_xact_lock($1, $2)";
 const OTHERS: &str = "SELECT store, connections FROM cloud_servers
-    WHERE name <> $1 AND seen_at > extract(epoch FROM now()) - $2";
+    WHERE name <> $1 AND abs(seen_at - extract(epoch FROM now())) < $2";
 const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, connections, steady_since, seen_at)
     VALUES ($1, $2, $3, $4, $5, extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint)
     ON CONFLICT (name) DO UPDATE SET seen_at = excluded.seen_at,
-        steady_since = CASE WHEN cloud_servers.seen_at > excluded.seen_at - $6
+        steady_since = CASE WHEN abs(cloud_servers.seen_at - excluded.seen_at) < $6
             THEN cloud_servers.steady_since ELSE excluded.steady_since END";
 const HAS_TABLE: &str = "SELECT to_regclass('public.cloud_servers') IS NOT NULL";
 const GONE: &str = "SELECT name FROM cloud_servers
-    WHERE seen_at < extract(epoch FROM now()) - $1 AND EXISTS (
+    WHERE abs(seen_at - extract(epoch FROM now())) > $1 AND EXISTS (
         SELECT 1 FROM cloud_servers own
         WHERE own.name = $2 AND own.steady_since <= extract(epoch FROM now()) - $3)";
 const FORGET: &str = "DELETE FROM cloud_servers WHERE name = ANY($1)";
@@ -60,6 +63,11 @@ struct Own {
     is_joined: AtomicBool,
     is_leaving: AtomicBool,
     living: Arc<AtomicUsize>,
+    heart: Mutex<Option<PgConnection>>,
+}
+
+pub fn share_of(living: &AtomicUsize, limit: usize) -> usize {
+    limit.div_ceil(living.load(Ordering::Relaxed).max(1)).max(1)
 }
 
 async fn others(c: &mut PgConnection, own: &str) -> Result<Vec<(String, i32)>> {
@@ -95,6 +103,7 @@ impl Servers {
                 is_joined: AtomicBool::new(false),
                 is_leaving: AtomicBool::new(false),
                 living: Arc::new(AtomicUsize::new(1)),
+                heart: Mutex::new(None),
             }),
         }
     }
@@ -121,7 +130,7 @@ impl Servers {
     }
 
     pub fn share_of(&self, limit: usize) -> usize {
-        limit.div_ceil(self.living()).max(1)
+        share_of(&self.own.living, limit)
     }
 
     pub fn living(&self) -> usize {
@@ -158,15 +167,28 @@ impl Servers {
     }
 
     pub async fn stay(&self) -> Result<usize> {
+        let mut heart = self.own.heart.lock().await;
         let line = self.own.line.get().filter(|_| self.is_joined());
         let Some(line) = line else {
             return Ok(self.living());
         };
-        let name = self.name();
-        let mut c = self.db.acquire().await?;
-        write(&mut c, &name, line).await?;
-        let living = others(&mut c, &name).await?.len() + 1;
+        let beat = tokio::time::timeout(BEAT_PATIENCE, self.beat(&mut heart, line));
+        let living = beat.await.map_err(|_| Error::Busy)??;
         self.own.living.store(living, Ordering::Relaxed);
+        Ok(living)
+    }
+
+    async fn beat(&self, heart: &mut Option<PgConnection>, line: &Line) -> Result<usize> {
+        let name = self.name();
+        if let Some(mut c) = heart.take()
+            && let Ok(living) = seen(&mut c, &name, line).await
+        {
+            *heart = Some(c);
+            return Ok(living);
+        }
+        let mut c = self.db.connect_options().connect().await?;
+        let living = seen(&mut c, &name, line).await?;
+        *heart = Some(c);
         Ok(living)
     }
 
@@ -196,10 +218,17 @@ impl Servers {
     }
 
     pub async fn leave(&self) -> Result<()> {
+        let mut heart = self.own.heart.lock().await;
+        *heart = None;
         let name = self.name();
         self.own.is_joined.store(false, Ordering::SeqCst);
         self.forget(&[name]).await
     }
+}
+
+async fn seen(c: &mut PgConnection, name: &str, line: &Line) -> Result<usize> {
+    write(c, name, line).await?;
+    Ok(others(c, name).await?.len() + 1)
 }
 
 async fn write(c: &mut PgConnection, name: &str, line: &Line) -> Result<()> {

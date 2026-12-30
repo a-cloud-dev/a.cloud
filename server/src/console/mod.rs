@@ -20,7 +20,7 @@ pub use app_reading::app_reading;
 pub use app_store::app_store;
 pub use outgoing_messages::outgoing_messages;
 pub use plugin_work::plugin_work;
-pub use running::stay;
+pub use running::{stay, take_over};
 pub use search_work::search_work;
 pub use sweep::sweep;
 

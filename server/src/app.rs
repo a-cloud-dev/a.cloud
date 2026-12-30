@@ -85,6 +85,10 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .every(seconds(SEEN_EVERY_SECONDS), crate::console::stay)
         .name("stay")
         .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(SEEN_EVERY_SECONDS), crate::console::take_over)
+        .name("take-over")
+        .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     ticks
         .every(interval, crate::console::sweep)

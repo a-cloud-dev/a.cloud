@@ -58,7 +58,7 @@ async fn the_letter_of_a_server_that_died_goes_to_another_one(app: Application) 
         .expect("dead");
     letter_taken_by(&cloud, ann, "server-dead").await;
 
-    app.tick("stay").await.expect("the tick runs");
+    app.tick("take-over").await.expect("the tick runs");
 
     assert!(is_free(&cloud).await);
 }

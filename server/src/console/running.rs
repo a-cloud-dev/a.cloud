@@ -29,6 +29,10 @@ pub(super) async fn join(app: &Application, cloud: &Cloud) -> laravel::Result<()
 
 pub async fn stay(cloud: Inject<Cloud>) -> laravel::Result<()> {
     cloud.servers.stay().await?;
+    Ok(())
+}
+
+pub async fn take_over(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let gone = cloud.servers.gone().await?;
     if !gone.is_empty() {
         give_back(&cloud, &gone).await?;

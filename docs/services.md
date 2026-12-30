@@ -66,12 +66,15 @@ What one process of the cloud opens at most, however many apps and permanent par
 | Requests and jobs | 12 (`DB_MAX_CONNECTIONS`) |
 | Sessions and the cache of the framework | 4 |
 | Listeners, always open: events, rights | 2 |
+| Sign of life, always open | 1 |
 | Migrations and stores of plugins | 4 |
 | Clearing files nobody uses | 2 |
 | All plugins together | 8 |
-| **Together** | **32** |
+| **Together** | **33** |
 
-Everything but the listeners is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
+Everything but the listeners and the sign of life is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
+
+One limit is set for eight servers: PostgreSQL gives the login of an app at most 32 connections, four for each server. From nine servers on, an app that uses all of them on every server is refused its queries. The cure for now is not to run more than eight servers on one database.
 
 `max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for two replicas. Three need `PG_MAX_CONNECTIONS=110`. `docker-compose.enterprise.yml` starts five processes and sets 180. The servers count together: one that starts beside others takes what they leave, with at least 4 connections for requests, and says so. If even that does not fit, it does not start and names both numbers. It keeps its size until its next start. The page Health in the administration shows the sum. A server that died still counts for 15 seconds; a new one waits that long before it takes less. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
 
@@ -79,7 +82,7 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 ## Servers that run
 
-Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away.
+Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. This has a connection of its own, so a server whose connections are all busy still counts as running. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away. If the clock of the database was set back, lines from the future do not count and are deleted.
 
 Servers that run side by side need the same files. With `BLOB_BACKEND=local` each has its own disk, so a second one is refused with a sentence that says so, unless both use the same `DATA_DIR`.
 
@@ -113,7 +116,9 @@ http:
 
 ## Two versions side by side
 
-A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1520_servers_bears_0_8_4.sql` leaves everything that 0.8.4 reads and writes as it is, `1530_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
+A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1540_one_more_table_bears_0_9_0.sql` leaves everything that 0.9.0 reads and writes as it is and names the oldest release that can go on beside it, `1550_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
+
+**The update from 0.8.4 stops all servers once.** 0.8.4 does not know these names: a running one goes on, but one that restarts on the newer database refuses with "migration 1520 was previously applied but is missing". So stop all servers, start one of the new version, wait until `/up` answers 200, then start the others. From the next version on, one server after the other can be replaced as long as no step needs all servers new.
 
 A page of one version asks for scripts, styles and fonts that only this version has. Each server puts its own into the table `page_files` before it takes requests, and answers from there for names it does not have itself. A version nobody runs is forgotten after 7 days, so a tab that was open during an update goes on too. The table is not part of a backup.
 
