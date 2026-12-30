@@ -55,7 +55,7 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
                   >
                     {item.icon ? glyph(item.icon, 16) : null}
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.hint ? <span className="shrink-0 truncate text-xs text-muted-foreground">{item.hint}</span> : null}
+                    {item.hint ? <span className="max-w-1/2 shrink-0 truncate text-xs text-muted-foreground">{item.hint}</span> : null}
                     {item.actions && item.actions.length > 0 ? (
                       <span
                         className="flex shrink-0 items-center gap-0.5"

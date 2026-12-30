@@ -9,11 +9,10 @@ import { useStore } from '@/store'
 import { CommandPalette, type PaletteGroup, type PaletteItem } from '@/ui/CommandPalette'
 import { shownKeys } from '@/ui/fileBar/entries'
 import { createFileState, useFileValues, type OpenFile } from '@/ui/fileBar/state'
-import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { useAppBar } from '@/ui/appBar'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { Incomplete, KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
+import { Incomplete, KIND_LABEL, resultsHref, useOrigin } from '@/features/search/light'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openOverlay, useOverlay } from './overlayState'
 import { sought } from '@/ui/typedAhead'
@@ -56,6 +55,7 @@ export function Palette() {
   const recent = useRecent()
   const launcher = useLauncher()
   const assistantOpen = useAssistantOpen()
+  const originOf = useOrigin()
   const text = query.trim()
   const [longFor, setLongFor] = useState<string | null>(null)
   const longer = longFor === text
@@ -83,13 +83,10 @@ export function Palette() {
     ...found.groups.map((group) => ({
       id: group.kind,
       heading: t(KIND_LABEL[group.kind]),
-      items: group.hits.map((hit) => ({
-        id: String(hit.id),
-        label: hit.title,
-        icon: hit.kind === 'file' ? <FileTypeIcon mime="" name={hit.title} isDir={false} size={16} /> : KIND_ICON[hit.kind],
-        hint: hit.path,
-        onSelect: go(hit.open),
-      })),
+      items: group.hits.map((hit) => {
+        const { mark, where } = originOf(hit)
+        return { id: String(hit.id), label: hit.title, icon: mark, hint: where, onSelect: go(hit.open) }
+      }),
     })),
     { id: 'create', heading: t('shell.palette.create'), items: create },
     { id: 'go', heading: t('shell.palette.go'), items: apps },
