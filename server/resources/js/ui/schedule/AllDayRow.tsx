@@ -6,7 +6,7 @@ import type { BarSegment } from './bars'
 import { useScheduleText } from './context'
 import { gutterColumns } from './geometry'
 import { spokenTitle } from './items'
-import { AlsoBars, CheckMark, chipClass } from './chip'
+import { AlsoBars, CheckMark, chipClass, EntryIcon } from './chip'
 
 export const LANE_HEIGHT = 24
 export const COLLAPSED_LANES = 3
@@ -59,6 +59,7 @@ export const AllDayRow = memo(function AllDayRow({ second, days, names, bars, se
                   >
                     <span className="block truncate">
                       {entry.check ? <CheckMark check={entry.check} /> : null}
+                      <EntryIcon icon={entry.icon} />
                       {title}
                     </span>
                     <AlsoBars signals={entry.also} />

@@ -1,6 +1,7 @@
 import { useT } from '@/i18n'
 import { cn } from '../cn'
 import { ENTRY_GROUND } from '../theme/entryFill'
+import { EntryIcon } from './chip'
 import { useScheduleText } from './context'
 import { compareItems, type Item } from './items'
 
@@ -21,7 +22,7 @@ export function PaperEntries({ items, day, withEnd }: { items: readonly Item[]; 
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', ENTRY_GROUND[entry.color])} />
           <span className="min-w-0 wrap-anywhere">
             <span className="tabular-nums">{time}</span>
-            <span className="font-medium">{entry.title || t('plugin.calendar.untitled')}</span>
+            <span className="font-medium"><EntryIcon icon={entry.icon} className="size-3" />{entry.title || t('plugin.calendar.untitled')}</span>
             {entry.detail ? `, ${entry.detail}` : null}
           </span>
         </li>

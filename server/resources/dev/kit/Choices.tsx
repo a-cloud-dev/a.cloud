@@ -27,7 +27,7 @@ export function Choices() {
         <Wide><Select field label="Role" value={role} options={[{ value: 'viewer', label: 'Viewer' }, { value: 'editor', label: 'Editor' }]} onChange={setRole} /></Wide>
       </Cell>
       <Cell title="Several choices">
-        <Wide><MultiSelectField label="Groups" options={[{ id: 'design', label: 'Design' }, { id: 'sales', label: 'Sales' }]} value={groups} onChange={(next) => setGroups([...next])} /></Wide>
+        <Wide><MultiSelectField label="Groups" options={[{ id: 'design', label: 'Design' }, { id: 'sales', label: 'Sales' }]} value={groups} onToggle={(id, on) => setGroups(on ? [...groups, id] : groups.filter((group) => group !== id))} /></Wide>
       </Cell>
       <Cell title="Filters">
         <Row>

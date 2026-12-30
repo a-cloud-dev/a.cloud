@@ -11,6 +11,7 @@ import { MenuDot } from '@/ui/MenuDot'
 import { shownKeys } from '@/ui/fileBar/entries'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
+import { linkOf } from './linkOf.ts'
 import { sends, type PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { useCopy, type Copied } from './useCopy.ts'
@@ -19,16 +20,17 @@ type MenuItem = PropsOf<'Menu'>['items'][number]
 
 const leadOf = ({ icon, signal, signalLabel }: MenuItem) => (signal ? <MenuDot signal={signal} label={signalLabel} /> : icon && PLUGIN_ICON_GLYPHS[icon])
 
-export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void): MenuEntry[] {
+export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void, link: (to: string | undefined) => string | null = () => null): MenuEntry[] {
   return props.items.flatMap<MenuEntry>((item) => [
     ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
-    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select), danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
+    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select, link), href: link(item.to) ?? undefined, danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
   ])
 }
 
 export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: Copied) => Promise<void>) {
   return (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
+    if (item.to !== undefined) return
     if (item.file) return events.includes('file') ? session.picks.ask({ ...item.file, node: id, label: item.label, tell: (files) => session.emit(id, 'file', { id: item.id, files }) }) : undefined
     if (events.includes('choose')) session.emit(id, 'choose', item.id)
   }
@@ -36,7 +38,7 @@ export function chooseItem(session: Session, id: number, events: readonly string
 
 export function useChoices(session: Session, { id, events }: Pick<TreeNode, 'id' | 'events'>, items: MenuItem[] = []): MenuEntry[] {
   const copy = useCopy(session)
-  return menuEntries({ items }, chooseItem(session, id, events, copy))
+  return menuEntries({ items }, chooseItem(session, id, events, copy), (to) => linkOf(session, to))
 }
 
 export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
@@ -98,6 +100,7 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
       small
       icon={PLUGIN_ICON_GLYPHS[action.icon]}
       filled={action.pressed}
+      tone={action.pressed ? (action.icon === 'star' ? 'favorite' : 'standing') : 'default'}
       aria-pressed={action.pressed}
       label={action.label}
       disabled={action.disabled || !listens}
@@ -107,9 +110,9 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
   )
 }
 
-type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; listens: boolean; send: (action: string) => void }
+type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; listens: boolean; send: (action: string) => void; beside?: number }
 
-export function rowActions({ label, actions, listens, send }: RowActions) {
+export function rowActions({ label, actions, listens, send, beside = 0 }: RowActions) {
   const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
   const stays = (action: PluginAction) => action.pressed === true || action.text !== undefined
   const kept = actions.filter(stays)
@@ -119,6 +122,6 @@ export function rowActions({ label, actions, listens, send }: RowActions) {
   return {
     kept: kept.length > 0 ? kept.map(button) : undefined,
     revealed: revealed.length > 0 ? revealed.map(button) : undefined,
-    folded: revealed.length > (always ? 0 : 1) ? { label, entries, always } : undefined,
+    folded: revealed.length > 0 && (always || revealed.length + beside > 1) ? { label, entries, always } : undefined,
   }
 }

@@ -52,8 +52,8 @@ function NewEntry({ label, suggested, confirm, onCreate, typed }: Creating & { t
     void onCreate(name.trim()).finally(() => setState({ own: state.own, busy: false }))
   }
   return (
-    <form aria-label={label} className="flex items-end gap-2 pt-2" onSubmit={submit}>
-      <TextField label={label} className="min-w-0 flex-1" value={name} maxLength={255} onChange={(event) => setState({ own: event.target.value, busy: state.busy })} />
+    <form aria-label={label} className="flex items-end gap-2 pt-2 max-sm:flex-col max-sm:items-stretch" onSubmit={submit}>
+      <TextField label={label} className="min-w-0 sm:flex-1" value={name} maxLength={255} onChange={(event) => setState({ own: event.target.value, busy: state.busy })} />
       <Button type="submit" variant="outlined" icon={FolderPlusIcon} disabled={state.busy || name.trim() === ''}>{confirm}</Button>
     </form>
   )

@@ -30,6 +30,11 @@ describe('a dialog of an app without a button of its own', () => {
     expect(dialog()).toBeNull()
   })
 
+  test('can also be closed when it holds a control that is no button of its end', async () => {
+    await draw([[2, 'Dialog', { open: true, title: 'Share', cancel: 'Done' }, ['close'], [3]], [3, 'Switch', { label: 'Pilots may read it', checked: true }, ['change'], []]])
+    expect(buttons().map((one) => one.textContent)).toContain('Done')
+  })
+
   test('leaves the buttons to the app when something in it can be pressed', async () => {
     await draw(says([3, 'Button', {}, ['press'], ['Done']]))
     expect(buttons().map((one) => one.textContent)).toEqual(['Done'])
@@ -45,6 +50,11 @@ test('the window of keys opens and closes at the word of the app', async () => {
 })
 
 describe('a dialog of an app that asks', () => {
+  test('says no in its own word when it has one', async () => {
+    await draw([[2, 'Dialog', { open: true, title: 'Leave the harbour?', confirm: { label: 'Leave' }, cancel: 'Stay moored' }, ['close', 'confirm'], []]])
+    expect(buttons().map((one) => one.textContent)).toEqual(['Stay moored', 'Leave'])
+  })
+
   test('has the button it names and Cancel in the words of a.cloud', async () => {
     const view = await draw([asking({ label: 'Delete for good', danger: true })])
     expect(buttons().map((one) => one.textContent)).toEqual(['Cancel', 'Delete for good'])

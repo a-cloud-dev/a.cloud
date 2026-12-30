@@ -1,11 +1,14 @@
-import { DownloadIcon } from 'lucide-react'
+import { DownloadIcon, FolderIcon } from 'lucide-react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { triggerDownload } from '@/http/download'
+import { urls } from '@/http/url'
 import { useFormat, useT } from '@/i18n'
 import { AttachedFiles } from '@/ui/AttachedFiles'
 import { Lightbox } from '@/ui/Lightbox'
 import type { MenuEntry } from '@/ui/Menu'
 import { menuEntries } from './actions.tsx'
+import { linkOf } from './linkOf.ts'
+import { filesAddress } from './filesAddress.ts'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress } from './session.ts'
 import { useOpened } from './useOpened.ts'
@@ -32,25 +35,30 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
     return address === undefined ? undefined : () => triggerDownload(address, name)
   }
   const drawn = (file: Attached) => {
-    const { id, name, size, note } = file
+    const { id, name, size, note, node: given, version } = file
+    const place = given === undefined ? undefined : filesAddress(Number(given), name)
+    const saved = fileAddress(addresses, file.file)
     const isPicture = file.picture !== undefined
     const save = savesOf(file)
     const pressed = isPicture ? () => show(id) : open && (() => open(id))
-    const saving: MenuEntry[] = save && pressed ? [{ id: 'host:download', label: t('files.action.download'), icon: DownloadIcon, onSelect: save }] : []
+    const saving: MenuEntry[] = save && (pressed || place) ? [{ id: 'host:download', label: t('files.action.download'), icon: DownloadIcon, onSelect: save }] : []
+    const leading: MenuEntry[] = place === undefined ? [] : [{ id: 'host:files', label: t('plugin.file.inFiles'), icon: FolderIcon, onSelect: () => session.follow(place) }]
     const own = menuEntries({ items: menu }, (item) => {
       if (item.copy !== undefined) void copy(item.copy)
-      choose?.(item.id, id)
-    })
+      if (item.to === undefined) choose?.(item.id, id)
+    }, (to) => linkOf(session, to))
     return {
       id,
       name,
       type: file.type ?? (isPicture ? 'image/*' : ''),
       about: [size === undefined ? undefined : format.bytes(size), note].filter(Boolean).join(' · '),
       picture: fileAddress(addresses, file.picture),
-      href: pressed ? undefined : fileAddress(addresses, file.file),
+      preview: given !== undefined && version !== undefined ? urls.thumbnail({ id: Number(given), etag: version }) : undefined,
+      href: pressed ? undefined : (place ?? saved),
+      saves: place === undefined,
       onPress: pressed,
       onRemove: remove && (() => remove(id)),
-      entries: [...saving, ...own],
+      entries: [...leading, ...saving, ...own],
     }
   }
 

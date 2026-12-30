@@ -135,10 +135,11 @@ describe('the page that is open', () => {
     expect(seen).not.toHaveBeenCalled()
     column.append(container)
 
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 5000, 100, 29))
     await update(at('plan'))
 
     expect(seen.mock.contexts).toEqual([item('Plan')])
-    seen.mockRestore()
+    vi.restoreAllMocks()
     column.remove()
   })
 })

@@ -16,7 +16,7 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
 }
 
 const toolbarButtonClass =
-  "inline-flex h-control min-w-control cursor-pointer items-center justify-center gap-1 rounded-md text-sm whitespace-nowrap text-muted-foreground outline-none select-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-foreground data-[state=open]:bg-accent [&_svg]:shrink-0"
+  "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 inline-flex h-control min-w-control cursor-pointer items-center justify-center gap-1 rounded-md text-sm whitespace-nowrap text-muted-foreground outline-none select-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-foreground data-[state=open]:bg-accent [&_svg]:shrink-0"
 
 const nameOf = (label: string, text: string | undefined): string => (!text || label.toLowerCase().includes(text.toLowerCase()) ? label : `${label}: ${text}`)
 

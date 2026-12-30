@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
+import { placeOf } from '@/ui/dom/bringIntoSight'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
@@ -133,7 +134,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteListItem session={session} node={node}>{children}</RemoteListItem>
     case 'Stack':
       return (
-        <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
+        <Stack place={placeOf(session.plugin.id, id)} gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
           {node.props.aside && children.length > 1 ? children.slice(0, -1) : children}
         </Stack>
       )

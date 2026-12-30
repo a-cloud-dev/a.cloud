@@ -28,9 +28,11 @@ import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
 import { useCopy } from './useCopy.ts'
 import { surfaceKeys } from './surfaceKeys.ts'
+import { surfacePreview } from './surfacePreview.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
+import { linkOf } from './linkOf.ts'
 import { fileAddress, type Session } from './session.ts'
 
 type Props = PartProps<'Surface'>
@@ -80,6 +82,7 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     height,
     started: answered,
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
+    preview: async (name, size) => surfacePreview(fileOf(session, id, name), size),
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
     upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
@@ -114,7 +117,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const fits = props.height === 'content'
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
-  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session))
+  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session), (to) => linkOf(session, to))
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const open = (frame: Window, element: HTMLIFrameElement) => {

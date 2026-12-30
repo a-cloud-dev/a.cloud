@@ -198,3 +198,32 @@ describe('a field for people', () => {
     expect(view.sent.map(([name]) => name)).not.toContain('close')
   })
 })
+
+describe('a suggestion that cannot be chosen', () => {
+  const crew = { id: 'g-7', title: 'Crew', description: 'crew@example.com', blocked: '104 people, at most 99' }
+
+  test('says why, and neither Enter nor a press nor its whole name takes it', async () => {
+    const view = await field({ found: { query: 'crew', people: [crew] } })
+    await view.write('crew')
+    const [option] = view.options()
+
+    expect(option?.getAttribute('aria-disabled')).toBe('true')
+    expect(option?.textContent).toContain('104 people, at most 99')
+    await view.key('Enter')
+    await click(option)
+    await view.write('crew,')
+
+    expect(view.changes()).toEqual([])
+    expect(view.container.querySelector('[aria-live]')?.textContent).toBe('Crew: 104 people, at most 99')
+    expect(view.input()?.value).toBe('Crew')
+  })
+
+  test('does not hold back Tab, nor the others beside it', async () => {
+    const view = await field({ found: { query: 'an', people: [{ ...anna, blocked: 'On leave' }, andre] } })
+    await view.write('an')
+    expect((await view.key('Tab')).defaultPrevented).toBe(false)
+    await view.key('ArrowDown')
+    await view.key('Enter')
+    expect(view.changes()).toEqual([[andre]])
+  })
+})

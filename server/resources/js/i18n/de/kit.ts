@@ -11,4 +11,8 @@ export const deKit: Record<keyof typeof enKit, string> = {
   'size.unlimited': 'Ohne Grenze',
   'size.invalid': 'Gib eine Zahl über 0 ein oder lass das Feld leer',
   'size.unit': 'Einheit',
+  'plugin.file.inFiles': 'In Dateien öffnen',
+  'plugin.list.in': 'Einrücken',
+  'plugin.list.out': 'Ausrücken',
+  'plugin.file.made': 'Deine Datei wird erstellt. Der Download startet von selbst.',
 }

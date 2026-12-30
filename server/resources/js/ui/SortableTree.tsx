@@ -5,6 +5,8 @@ import { useFocusKeys } from './focus'
 import { useFingerDrag } from './drag'
 import { dropMove, rowsOf, stepMove, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
 import { TreeItem } from './tree/TreeItem'
+import { TreeRows } from './tree/TreeRows'
+import { useRowsInSight } from './tree/useRowsInSight'
 
 export type { TreeMove, TreeNode }
 
@@ -29,10 +31,12 @@ export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen
   const t = useT()
   const [focused, setFocused] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [aimed, setAimed] = useState<string | null>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const items = useFocusKeys(treeRef)
   useFingerDrag(treeRef)
   const rows = rowsOf(nodes, openKeys)
+  const sight = useRowsInSight(treeRef, rows.length)
   const reachable = [focused, currentKey].find((key) => rows.some((row) => row.node.key === key)) ?? rows[0]?.node.key
   const move = (next: TreeMove | null) => {
     if (!next || !onMove) return
@@ -41,7 +45,9 @@ export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen
   }
   const go = (event: KeyboardEvent<HTMLElement>, key: string | undefined) => {
     event.preventDefault()
-    if (key !== undefined) items.focus(key)
+    if (key === undefined) return
+    setAimed(key)
+    items.focus(key)
   }
   const press = (event: KeyboardEvent<HTMLElement>, row: TreeRow) => {
     const { node, open } = row
@@ -89,28 +95,29 @@ export function SortableTree({ nodes, openKeys, currentKey = null, label, onOpen
   }
   return (
     <div ref={treeRef} role="tree" aria-label={label} aria-description={onMove ? t('plugin.tree.moveKeys') : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
-      {rows.map((row) => (
-        <TreeItem
-          key={row.node.key}
-          row={row}
-          isCurrent={row.node.key === currentKey}
-          isReachable={row.node.key === reachable}
-          sortable={onMove !== undefined}
-          over={drag?.over?.key === row.node.key ? drag.over.zone : null}
-          onFocus={setFocused}
-          onKeyDown={press}
-          onOpen={onOpen}
-          onToggle={onToggle}
-          onLoad={onLoad}
-          onAdd={onAdd}
-          menu={menu?.(row.node, row.node.key === reachable)}
-          lifted={drag?.key === row.node.key}
-          onDragStart={start}
-          onDragOver={hover}
-          onDragLeave={() => setDrag(drag && { key: drag.key, over: null })}
-          onDrop={drop}
-        />
-      ))}
+      <TreeRows sight={sight} rows={rows} kept={[reachable, currentKey, drag?.key, aimed]}>
+        {(row) => (
+          <TreeItem
+            row={row}
+            isCurrent={row.node.key === currentKey}
+            isReachable={row.node.key === reachable}
+            sortable={onMove !== undefined}
+            over={drag?.over?.key === row.node.key ? drag.over.zone : null}
+            onFocus={setFocused}
+            onKeyDown={press}
+            onOpen={onOpen}
+            onToggle={onToggle}
+            onLoad={onLoad}
+            onAdd={onAdd}
+            menu={menu?.(row.node, row.node.key === reachable)}
+            lifted={drag?.key === row.node.key}
+            onDragStart={start}
+            onDragOver={hover}
+            onDragLeave={() => setDrag(drag && { key: drag.key, over: null })}
+            onDrop={drop}
+          />
+        )}
+      </TreeRows>
     </div>
   )
 }

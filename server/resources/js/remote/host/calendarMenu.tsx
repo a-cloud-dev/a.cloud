@@ -2,6 +2,8 @@ import type { MouseEvent } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { Menu } from '@/ui/Menu'
 import { menuEntries } from './actions.tsx'
+import { linkOf } from './linkOf.ts'
+import type { Session } from './session.ts'
 
 export type MenuAsked = { key: string; x: number; y: number }
 
@@ -12,9 +14,9 @@ export function entryAt({ target, clientX: x, clientY: y }: MouseEvent): MenuAsk
   return key ? { key, x, y } : null
 }
 
-type Props = { asked: MenuAsked; items: NonNullable<PropsOf<'Calendar'>['menu']>; onChoose: (item: string) => void; onClose: () => void }
+type Props = { session: Session; asked: MenuAsked; items: NonNullable<PropsOf<'Calendar'>['menu']>; onChoose: (item: string) => void; onClose: () => void }
 
-export function CalendarMenu({ asked, items, onChoose, onClose }: Props) {
+export function CalendarMenu({ session, asked, items, onChoose, onClose }: Props) {
   const at = <span aria-hidden="true" className="pointer-events-none fixed size-0" style={{ left: asked.x, top: asked.y }} />
-  return <Menu open trigger={at} entries={menuEntries({ items }, (item) => onChoose(item.id))} restoreFocus={false} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} />
+  return <Menu open trigger={at} entries={menuEntries({ items }, (item) => (item.to === undefined ? onChoose(item.id) : undefined), (to) => linkOf(session, to))} restoreFocus={false} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} />
 }

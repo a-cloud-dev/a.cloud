@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { nextStop } from './keys.ts'
 import { enter } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
@@ -72,7 +73,9 @@ test('of two surfaces side by side the one that is clicked gets its menu, also a
   await press(page, 'Menu').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(answered(page)).toHaveText('"edit"')
-  await expect(press(page, 'Menu')).toBeFocused()
+  await expect(page.locator('iframe[title="Drawing"]')).toBeFocused()
+  await nextStop(page)
+  await expect(press(page, 'Emoji')).toBeFocused()
 
   const other = page.frameLocator('iframe[title="Other drawing"]')
   await other.getByRole('button', { name: 'Menu', exact: true }).click()
@@ -153,7 +156,9 @@ test('a dialog with tabs takes lengths, mixed values, a suggestion and a colour,
   await expect(width).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(answered(page)).toHaveText('null')
-  await expect(press(page, 'Page')).toBeFocused()
+  await expect(page.locator('iframe[title="Drawing"]')).toBeFocused()
+  await nextStop(page)
+  await expect(press(page, 'Split')).toBeFocused()
 })
 
 test('a choice can ask on with a dialog, and a field focused after a choice keeps the keyboard', async ({ page }) => {

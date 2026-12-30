@@ -37,11 +37,13 @@ export function RemoteTitleField({ session, node }: PartProps<'TitleField'>) {
 
 const branches = (kept: string): string[] => kept.split('\n').filter((entry) => entry !== '')
 
-function useOpenBranches(key: string): [readonly string[], (branch: string, open: boolean) => void] {
+function useOpenBranches(key: string): [readonly string[], (changed: readonly string[], open: boolean) => void] {
   const open = branches(useStoredValue(key, ''))
-  const toggle = (branch: string, isOpen: boolean) => {
-    const rest = branches(readStored(key) ?? '').filter((entry) => entry !== branch)
-    writeStored(key, (isOpen ? [...rest, branch] : rest).join('\n'))
+  const toggle = (changed: readonly string[], isOpen: boolean) => {
+    const before = branches(readStored(key) ?? '')
+    const rest = before.filter((entry) => !changed.includes(entry))
+    const after = (isOpen ? [...rest, ...changed] : rest).join('\n')
+    if (after !== before.join('\n')) writeStored(key, after)
   }
   return [open, toggle]
 }
@@ -77,7 +79,7 @@ export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
   const way = wayTo(props.nodes, props.current)
   const shownWay = [props.current ?? '', ...way].join('\n')
-  const openWay = useEffectEvent(() => way.forEach((branch) => toggle(branch, true)))
+  const openWay = useEffectEvent(() => toggle(way, true))
   useEffect(() => openWay(), [shownWay])
   const listens = (name: string) => events.includes(name)
   const [held, move] = useMoved<typeof tree, Branch>(session, tree, {
@@ -86,6 +88,7 @@ export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
     apply: (now, detail) => (v.is(contract.Tree.events.move, detail) ? movedBranches(now, detail) : now),
   })
   if (props.nodes.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
+  const actionsOf = new Map(props.nodes.map((node) => [node.key, node.actions]))
   const parents = new Set(held.map((node) => node.parent))
   const nodes = held.map((node) => ({
     key: node.key,
@@ -108,12 +111,12 @@ export function RemoteTree({ session, node: tree }: PartProps<'Tree'>) {
         if (listens('open')) void session.emit(id, 'open', key)
         else if (href) session.follow(href)
       }}
-      onToggle={toggle}
+      onToggle={(key, isOpen) => toggle([key], isOpen)}
       onLoad={on('load', (key: string) => key)}
       onMove={listens('move') ? (next) => move({ key: next.key, parent: next.parentKey, before: next.beforeKey }) : undefined}
       onAdd={on('add', (key: string) => key)}
       menu={(node, isReachable) => {
-        const actions = props.nodes.find((entry) => entry.key === node.key)?.actions
+        const actions = actionsOf.get(node.key)
         if (!actions?.length || !listens('action')) return null
         const entries = actions.map<MenuEntry>((action) => ({
           id: action.id,

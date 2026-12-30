@@ -1,4 +1,5 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
+import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import type { ScheduleEntry, ScheduleGridProps, ScheduleSpan, ScheduleWorkHours } from '@/ui/ScheduleGrid'
 
 type Given = PropsOf<'Calendar'>
@@ -13,6 +14,7 @@ export const entryOf = (entry: Entry, changes: boolean): ScheduleEntry => ({
   ...spanOf(entry),
   key: entry.id,
   title: entry.title,
+  icon: entry.icon && PLUGIN_ICON_GLYPHS[entry.icon],
   color: entry.signal ?? 'blue',
   state: entry.state ?? 'firm',
   editable: changes && (entry.editable ?? true),

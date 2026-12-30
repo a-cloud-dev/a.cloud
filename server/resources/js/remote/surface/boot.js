@@ -270,6 +270,7 @@
       download: (name, blob) => reach({ t: 'download', name, blob }),
       send: (type, data = null) => tellShell({ t: 'send', type, data }),
       read: (name) => ask({ t: 'read', name }),
+      preview: (name, { size }) => ask({ t: 'preview', name, size: Math.min(1024, Math.max(1, Math.round(size))) }),
       fontList: () => ask({ t: 'fontList' }),
       font: (family, weight, style, text = null) => ask({ t: 'font', family, weight, style, text }),
       upload: (name, blob) => ask({ t: 'upload', name, blob }),

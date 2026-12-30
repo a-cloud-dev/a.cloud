@@ -18,6 +18,7 @@ export type SurfaceHandlers = {
   coreKey: (key: string) => void
   typed: (letter: string) => void
   read: (name: string) => Promise<ArrayBuffer>
+  preview: (name: string, size: number) => Promise<Blob | null>
   upload: (name: string, blob: Blob) => Promise<string>
   fontList: () => Promise<FontEntry[]>
   font: (wanted: FontWanted) => Promise<FontPart[] | null>
@@ -101,6 +102,8 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return handlers.typed(message.letter)
       case 'read':
         return answer(message.id, () => handlers.read(message.name))
+      case 'preview':
+        return void reply(message.id, () => handlers.preview(message.name, message.size))
       case 'fontList':
         return answer(message.id, () => handlers.fontList())
       case 'font':

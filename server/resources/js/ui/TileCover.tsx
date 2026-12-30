@@ -12,7 +12,7 @@ type FrameProps = { children: ReactNode; slot: string; large: boolean; filled?: 
 
 export function CoverFrame({ children, slot, large, filled = false }: FrameProps) {
   return (
-    <span data-slot={slot} className={cn(SHAPE, large ? 'aspect-4/3 w-full border-b border-border' : 'h-6 w-8 rounded-sm', filled && 'bg-muted')}>
+    <span data-slot={slot} className={cn(SHAPE, large ? 'aspect-4/3 w-full border-b border-border' : 'size-5 rounded-xs', filled && 'bg-muted')}>
       {children}
     </span>
   )

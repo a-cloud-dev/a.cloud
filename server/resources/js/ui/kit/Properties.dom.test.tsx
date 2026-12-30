@@ -13,7 +13,7 @@ test('a property keeps name and value in one line on a phone, and every value st
     root.render(
       <Properties label="Details">
         <Property label="Labels">
-          <MultiSelectField label="Labels" hideLabel plain options={[]} value={[]} onChange={() => undefined} />
+          <MultiSelectField label="Labels" hideLabel plain options={[]} value={[]} onToggle={() => undefined} />
         </Property>
       </Properties>,
     ),

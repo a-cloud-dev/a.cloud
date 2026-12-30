@@ -4,7 +4,8 @@ import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ActionCell, ActionHead } from './ActionCell'
 import { Paging, usePageStart, type Pages } from './Paging'
-import { fittingColumns, leastWidth, smallWidth } from './fittingColumns'
+import { useCutCells } from './CutCell'
+import { easeOf, fittingColumns, leastWidth, smallWidth, widthOf } from './fittingColumns'
 import { useElementSize } from './hooks/useElementSize'
 import { useIsNarrowTable } from './hooks/useMediaQuery'
 import { withRange } from './listMove'
@@ -52,7 +53,7 @@ const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
-function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth, small }: Props<R> & { narrow: boolean; actionsWidth: number; small: number }) {
+function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth, small, ease }: Props<R> & { narrow: boolean; actionsWidth: number; small: number; ease: number }) {
   const t = useT()
   const chosen = new Set(selection?.selected)
   const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
@@ -67,8 +68,8 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection, nar
         {columns.map((column, at) => (
           <TableHead
             key={column.key}
-            style={column.grow === 'small' ? { width: small } : undefined}
-            className={cn(column.grow ? undefined : column.figures ? 'w-24' : 'w-36', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
+            style={column.grow === true ? undefined : { width: column.grow ? small : widthOf(column, ease) }}
+            className={cn('truncate', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
             aria-sort={column.sort?.direction ? (column.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
           >
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
@@ -112,7 +113,7 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
         </TableCell>
       ) : null}
       {columns.map((column, index) => (
-        <TableCell key={column.key} className={cn('truncate', column.end && 'text-right tabular-nums', index === 0 && HELD, index === 0 && (selection ? 'left-10' : 'left-0'))}>
+        <TableCell key={column.key} data-column={index} className={cn('truncate', column.end && 'text-right tabular-nums', index === 0 && HELD, index === 0 && (selection ? 'left-10' : 'left-0'))}>
           {content(column, index === 0)}
         </TableCell>
       ))}
@@ -159,14 +160,16 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
     initialRect: FIRST_VIEW,
   })
   const shown = virtualizer.getVirtualItems()
-  const minWidth = leastWidth(columns) + extra
+  const ease = easeOf(columns, width - extra)
+  const minWidth = leastWidth(columns, ease) + extra
+  const cut = useCutCells(columns.map((column) => column.title))
   const span = columns.length + (actions ? 1 : 0) + (selection ? 1 : 0)
   return (
     <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
       <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
         <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
-          <Head {...props} columns={columns} narrow={narrow} actionsWidth={actionsWidth} small={smallWidth(columns, width - extra)} />
-          <tbody>
+          <Head {...props} columns={columns} narrow={narrow} actionsWidth={actionsWidth} small={smallWidth(columns, width - extra, ease)} ease={ease} />
+          <tbody onClick={cut.press}>
             <Gap height={shown[0]?.start ?? 0} span={span} />
             {shown.map((item) => {
               const row = rows[item.index]
@@ -176,6 +179,7 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
           </tbody>
         </table>
       </div>
+      {cut.shown}
       {entry ? <div className="border-t border-border px-3">{entry}</div> : null}
       {paging ? <Paging {...paging} ruled /> : null}
     </div>

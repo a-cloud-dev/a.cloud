@@ -83,3 +83,12 @@ test('nothing is taken away while it is disabled, and no files are nothing at al
   cleanup()
   expect((await place({ files: [], label: 'Attached files' })).container.querySelector('ul')).toBeNull()
 })
+
+test('a file of Files opens there, says so in its menu, and shows its small picture', async () => {
+  await place({ files: [{ id: '4', name: 'Pier.jpg', node: '41', version: 'a1' }] }, ['remove'])
+  expect(pressed('Pier.jpg')?.getAttribute('href')).toBe('/files/search?q=Pier.jpg&open=41')
+  expect(pressed('Pier.jpg')?.hasAttribute('download')).toBe(false)
+  expect(pressed('Pier.jpg')?.querySelector('img')?.getAttribute('src')).toBe('/files/41/thumbnail?size=256&v=a1')
+  await openMenu('Pier.jpg')
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent)).toEqual(['Open in Files', 'Remove'])
+})

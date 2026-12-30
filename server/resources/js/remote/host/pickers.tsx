@@ -3,26 +3,16 @@ import { uploadForPlugin } from '@/http/pluginCall'
 import { DropArea } from '@/ui/DropArea'
 import { DateField } from '@/ui/kit/DateField'
 import { formatTimeText, parseTimeText } from '@/ui/kit/dateText'
-import { MultiSelectField } from '@/ui/kit/MultiSelectField'
 import { SignalPicker } from '@/ui/kit/SignalPicker'
 import { TimeField } from '@/ui/kit/TimeField'
 import { UploadField } from '@/ui/UploadField'
 import { useDraft } from './draft.ts'
 import { RemoteMomentPicker } from './moment.tsx'
-import { leadOf } from './optionLead.tsx'
+import { RemoteMultiSelect } from './multiSelect.tsx'
 import type { PartProps } from './part.ts'
 import { InProperty } from './property.ts'
 import type { Session } from './session.ts'
 import { WindowFoot } from './windowRoom.ts'
-
-function RemoteMultiSelect({ session, node }: PartProps<'MultiSelectField'>) {
-  const { id, props, events } = node
-  const inProperty = use(InProperty)
-  const listens = events.includes('change')
-  const [values, change] = useDraft(session, id, props.values, listens)
-  const options = props.options.map((option) => ({ id: option.value, label: option.label, lead: leadOf(session, option) }))
-  return <MultiSelectField label={props.label} options={options} value={values} onChange={change} onCreate={events.includes('create') ? (name) => void session.emit(id, 'create', name) : undefined} disabled={props.disabled || !listens} hideLabel={inProperty} plain={inProperty} />
-}
 
 function RemoteDateField({ session, node }: PartProps<'DateField'>) {
   const { id, props, events } = node
@@ -31,6 +21,7 @@ function RemoteDateField({ session, node }: PartProps<'DateField'>) {
   const [value, change] = useDraft(session, id, props.value, listens)
   return (
     <DateField
+      autoFocus={props.autoFocus}
       plain={inProperty}
       placeholder={'\u2014'}
       label={props.label}

@@ -25,7 +25,7 @@ import { DateMark } from './dates.tsx'
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
-const TOUCHED = 40
+const TOUCHED = 28
 const MOST_DOTS = 10
 const DRAWN_SIZE = 20
 
@@ -108,12 +108,12 @@ export function MarkView({ session, mark, links, truncate = false, cell = false,
     case 'avatar':
       return <AvatarMark session={session} {...mark} quiet={isSaid(mark.name ?? mark.label, beside)} touch={touch} />
     case 'chip':
-      return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} tinted={mark.tinted} />, links)
+      return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} tinted={mark.tinted} cut={cell} />, links)
     case 'tag':
       return linked(
         session,
         mark.to,
-        <Tag signal={mark.signal} strong={mark.strong} filled={mark.filled} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
+        <Tag signal={mark.signal} strong={mark.strong} filled={mark.filled} cut={cell ? mark.label : undefined} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
           {mark.label}
         </Tag>,
         links,

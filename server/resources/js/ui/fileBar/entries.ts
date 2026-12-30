@@ -26,7 +26,7 @@ function itemEntry(item: BarItem, values: Values, press: Press): MenuItemEntry {
   const { disabled, pressed } = values.get(item.id) ?? {}
   const face = { id: item.id, label: item.label, icon: leadOf(item), danger: item.danger, disabled }
   if (item.items) return { ...face, submenu: itemEntries(item.items, values, press) }
-  return { ...face, shortcut: shownKeys(item.keys), checked: pressed, onSelect: () => press(item.id) }
+  return { ...face, href: item.href, shortcut: shownKeys(item.keys), checked: pressed, onSelect: () => press(item.id) }
 }
 
 export function itemEntries(items: readonly BarItem[], values: Values, press: Press): MenuEntry[] {

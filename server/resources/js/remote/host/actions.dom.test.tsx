@@ -91,8 +91,8 @@ describe('actions of a plugin page', () => {
     await click(remove)
 
     expect(star?.getAttribute('aria-pressed')).toBe('true')
-    expect(star?.closest('span')?.className).not.toContain('opacity')
-    expect(remove?.closest('span')?.className).toContain('opacity')
+    expect(star?.closest('[data-slot="row-actions"]')).toBeNull()
+    expect(remove?.closest('[data-slot="row-actions"]')?.className).toContain('absolute')
     expect(view.sent).toEqual([['action', 'remove']])
   })
 

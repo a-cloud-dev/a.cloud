@@ -2,6 +2,7 @@ const ENTRIES = [
   { id: 'edit', label: 'Edit', keys: 'e' },
   { id: 'today', label: 'Today', checked: true },
   { id: 'link', label: 'Copy link', copy: '/letters/7' },
+  { id: 'letter', label: 'Open the letter', to: '/long-letter' },
   { id: 'remove', label: 'Delete', danger: true },
 ]
 

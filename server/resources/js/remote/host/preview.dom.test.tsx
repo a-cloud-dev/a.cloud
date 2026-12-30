@@ -14,8 +14,13 @@ const kind = () => document.querySelector('[data-kind]')?.getAttribute('data-kin
 const fail = () => act(async () => void picture()?.dispatchEvent(new Event('error')))
 
 describe('the picture of a file', () => {
-  test('comes from where Files gets it, when it is in sight', async () => {
+  test('is the sign of a text or a sheet in a row, where nobody could read a page', async () => {
     await draw(list({}, {}))
+    expect([picture(), kind()]).toEqual([null, 'doc'])
+  })
+
+  test('comes from where Files gets it, when it is in sight', async () => {
+    await draw(list({}, { title: 'Quay.jpg' }))
     expect([picture()?.getAttribute('src'), picture()?.getAttribute('loading')]).toEqual(['/files/41/thumbnail?size=256&v=a%2F1', 'lazy'])
   })
 

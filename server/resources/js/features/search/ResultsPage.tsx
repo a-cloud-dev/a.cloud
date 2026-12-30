@@ -25,7 +25,7 @@ export function ResultsPage({ query, answer }: { query: string; answer: SearchAn
   const hits = answer.groups.flatMap((group) => group.hits)
   const total = answer.groups.reduce((sum, group) => sum + group.total, 0)
   return (
-    <Page title={t('search.page.title')} lead={query === '' ? undefined : t('search.page.count', { count: total, ms: answer.tookMs })} actions={<QueryField key={query} query={query} kinds={kinds} />}>
+    <Page title={t('search.page.title')} lead={query === '' ? undefined : t.plural('search.page.count', total, { ms: answer.tookMs })} actions={<QueryField key={query} query={query} kinds={kinds} />}>
       {answer.parsed.length > 0 ? (
         <ul aria-label={t('search.page.parsed')} className="mb-3 flex flex-wrap gap-1">
           {answer.parsed.map((chip) => (

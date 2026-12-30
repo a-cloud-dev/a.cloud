@@ -37,7 +37,7 @@ export function useTold(session: Session) {
       const { label, icon, items } = node.props
       const named = (item: string) => `${id}:${item}`
       const every = items.flatMap((item) => [item, ...(item.items ?? [])])
-      const still = ({ label, icon, danger, separator, keys, signal, signalLabel, ...item }: Item): BarItem => ({ id: named(item.id), label, icon, danger, separator, keys, signal, signalLabel, items: item.items?.map(still) })
+      const still = ({ label, icon, danger, separator, keys, signal, signalLabel, ...item }: Item): BarItem => ({ href: linkOf(session, item.to) ?? undefined, id: named(item.id), label, icon, danger, separator, keys, signal, signalLabel, items: item.items?.map(still) })
       const choose = chooseItem(session, node.id, node.events, copy)
       return {
         action: { id, label, icon, variant: 'outlined', items: items.map(still) },

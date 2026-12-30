@@ -4,14 +4,14 @@ import { closeNav } from './slot'
 import { isOutside } from '@a-cloud/ui/outside'
 import { OutsideLink } from './OutsideLink'
 
-export type NavAim = { href?: string; onPress?: () => void; active: boolean; pressed?: boolean }
+export type NavAim = { href?: string; onPress?: () => void; active: boolean; pressed?: boolean; stays?: boolean }
 
 type Shared = Pick<ComponentProps<'a'>, 'aria-label' | 'title' | 'className' | 'onPointerEnter' | 'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop'>
 type Props = NavAim & Shared & { 'data-slot'?: string; children: ReactNode }
 
 const opensElsewhere = (event: MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 
-export function NavTarget({ href, onPress, active, pressed, onPointerEnter, onDragEnter, onDragOver, onDragLeave, onDrop, ...rest }: Props) {
+export function NavTarget({ href, onPress, active, pressed, stays = pressed !== undefined, onPointerEnter, onDragEnter, onDragOver, onDragLeave, onDrop, ...rest }: Props) {
   if (href === undefined)
     return (
       <button
@@ -19,7 +19,7 @@ export function NavTarget({ href, onPress, active, pressed, onPointerEnter, onDr
         aria-current={active ? 'page' : undefined}
         aria-pressed={pressed}
         onClick={() => {
-          closeNav()
+          if (!stays) closeNav()
           onPress?.()
         }}
         {...rest}
@@ -27,7 +27,7 @@ export function NavTarget({ href, onPress, active, pressed, onPointerEnter, onDr
     )
   const press = (event: MouseEvent) => {
     if (opensElsewhere(event)) return
-    closeNav()
+    if (!stays) closeNav()
     if (!onPress) return
     event.preventDefault()
     onPress()

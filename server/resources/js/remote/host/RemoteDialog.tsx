@@ -5,6 +5,7 @@ import { cn } from '@/ui/cn'
 import { Dialog } from '@/ui/Dialog'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { LINES_TOUCH } from '@/ui/lineField'
+import { hasOwnFoot } from './footed.tsx'
 import { onlySays } from './onlySays.ts'
 import { sends, useTree, type PartProps } from './part.ts'
 
@@ -15,7 +16,8 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
   const [dismissed, setDismissed] = useState<number | null>(null)
   const form = useId()
   const saysOnly = onlySays(useTree(session), node.children)
-  const { confirm } = props
+  const { confirm, cancel } = props
+  const closes = cancel !== undefined || !hasOwnFoot(session, node.children)
   const body = cn('flex min-w-0 flex-col gap-3', LINES_TOUCH)
   const isEmpty = node.children.length === 0
   const run = () => {
@@ -40,8 +42,8 @@ export function RemoteDialog({ session, node, children }: PartProps<'Dialog'>) {
       title={props.title}
       description={props.description}
       note={t('plugin.from', { name: session.plugin.name })}
-      actions={props.confirm || !saysOnly ? undefined : <Button variant="filled" onClick={close}>{t('common.close')}</Button>}
-      confirm={confirm && { ...confirm, ...(isEmpty ? { run } : { form }) }}
+      actions={closes ? <Button variant={saysOnly ? 'filled' : undefined} onClick={close}>{cancel ?? t('common.close')}</Button> : undefined}
+      confirm={confirm && { ...confirm, cancel, ...(isEmpty ? { run } : { form }) }}
     >
       {isEmpty ? null : held}
     </Dialog>

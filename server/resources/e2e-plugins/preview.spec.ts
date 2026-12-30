@@ -15,7 +15,7 @@ async function pictures(page: Page): Promise<string[]> {
   return asked
 }
 
-test('a start page shows the pictures of files as tiles and rows, and loads only what comes into sight', async ({ page }) => {
+test('a start page shows the pictures of files on tiles and the signs of documents in rows, and loads only what is in sight', async ({ page }) => {
   const asked = await pictures(page)
   const tiles = page.getByRole('list', { name: 'Recent' }).getByRole('listitem')
   await expect(tiles).toHaveCount(10)
@@ -25,8 +25,10 @@ test('a start page shows the pictures of files as tiles and rows, and loads only
   expect(asked).toContain('/files/1/thumbnail?size=256&v=a1')
   expect(asked).not.toContain('/files/1120/thumbnail?size=256&v=a1')
 
-  await page.getByRole('list', { name: 'All' }).getByRole('listitem').last().scrollIntoViewIfNeeded()
-  await expect.poll(() => asked).toContain('/files/1120/thumbnail?size=256&v=a1')
+  const last = page.getByRole('list', { name: 'All' }).getByRole('listitem').last()
+  await last.scrollIntoViewIfNeeded()
+  await expect(last.locator('[data-kind]')).toBeVisible()
+  expect(asked).not.toContain('/files/1120/thumbnail?size=256&v=a1')
 })
 
 test('a tile leads to the file, and its menu does not', async ({ page }) => {

@@ -2628,7 +2628,7 @@ title = "An app shows the pictures of files in rows and as tiles, drawn by the c
 status = "done"
 endpoints = ["GET /apps/{plugin}"]
 tests = [
-  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files as tiles and rows, and loads only what comes into sight",
+  "server/resources/e2e-plugins/preview.spec.ts::a start page shows the pictures of files on tiles and the signs of documents in rows, and loads only what is in sight",
   "server/resources/js/remote/host/preview.dom.test.tsx::knows the type by the name when the title does not say it",
   "server/resources/e2e/plugin-pictures.spec.ts::an app shows the picture of a file, and only its icon to whoever may not see the file",
 ]
@@ -5333,3 +5333,361 @@ tests = ["server/resources/js/remote/host/tables.dom.test.tsx::turning a page re
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Paging"
+
+[[feature]]
+id = "plugins.dialog-words"
+area = "plugins"
+title = "A dialog of an app says no and closes in the words of the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::says no in its own word when it has one",
+  "server/resources/js/remote/host/dialogAsks.dom.test.tsx::can also be closed when it holds a control that is no button of its end",
+  "server/resources/e2e/kit.spec.ts::a dialog says no and closes in the words of the app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog"
+
+[[feature]]
+id = "plugins.several-turns"
+area = "plugins"
+title = "Choices that only some of the marked things have show a dash, in a compact button or a window the app opens"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/multiSelect.dom.test.tsx::a press tells the one choice that turned, and what only some have becomes a full tick",
+  "server/resources/js/remote/host/multiSelect.dom.test.tsx::opened by the app it is a window that says when it closes",
+  "server/resources/e2e/kit.spec.ts::labels that only some have show a dash",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MultiSelectField"
+
+[[feature]]
+id = "plugins.secret"
+area = "plugins"
+title = "A secret is typed hidden, shown when asked, and kept nowhere in the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/secrets.dom.test.tsx::a secret is hidden until somebody asks to see it, and no browser fills or keeps it",
+  "server/resources/js/remote/host/secrets.dom.test.tsx::what an app remembers and what a report says hold no secret",
+  "server/resources/e2e-plugins/quays.spec.ts::a secret is hidden, shown when asked, and left nowhere in the browser",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField with secret"
+
+[[feature]]
+id = "plugins.visit-asks"
+area = "plugins"
+title = "A visit of an app asks before something written is lost"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/sessionAsks.dom.test.tsx::a visit that asks waits for the person, and who stays has sent nothing",
+  "server/resources/e2e-plugins/quays.spec.ts::a visit that asks goes at once, and once something is written it waits for the person",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Leave question"
+
+[[feature]]
+id = "plugins.show-place"
+area = "plugins"
+title = "An app brings a part of its page into sight"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/sessionAsks.dom.test.tsx::an app shows a part of its page: once it is drawn, and only when it is out of sight",
+  "server/resources/e2e-plugins/quays.spec.ts::an app brings a part of its page into sight",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "usePlace"
+
+[[feature]]
+id = "plugins.file-made"
+area = "plugins"
+title = "A file an app makes on demand has 30 seconds, and the shell says that it is being made"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileNotice.dom.test.tsx::a file that takes a while is announced until it is there",
+  "server/resources/e2e-plugins/quays.spec.ts::a file that takes twelve seconds is announced and then saved, one for a press",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Snackbar while a file is made"
+
+[[feature]]
+id = "plugins.surface-preview"
+area = "plugins"
+title = "A surface shows small pictures of the files it may read"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/surfacePreview.dom.test.tsx::a file that may not be read has no picture either",
+  "server/resources/e2e-plugins/quays.spec.ts::a surface gets small pictures of the files it may read, in two sizes of the cloud",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Pictures in a surface"
+
+[[feature]]
+id = "plugins.long-tree"
+area = "plugins"
+title = "A tree of 5,000 pages opens at the current one, draws the rows in sight and is walked with the keys"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/tree/longTree.dom.test.tsx::the keys reach a row that was not drawn, and come back",
+  "server/resources/e2e/kit.spec.ts::a tree of 5,000 pages opens at the current one and draws what is in sight",
+  "server/resources/e2e/kit.spec.ts::the keys walk a long tree from end to end, and a wheel draws what comes",
+  "server/resources/e2e/kit.spec.ts::a long tree is never empty while it opens, opens again or jumps",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Tree"
+
+[[feature]]
+id = "plugins.phone-elements"
+area = "plugins"
+title = "On a phone rows tell all they say, wide actions have a line, tool groups are named above, and a finger has 44 pixels"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::on a phone a row tells all it says, and a wide action has a line of its own",
+  "server/resources/e2e/kit.spec.ts::on a phone the name of a group stands above its tools",
+  "server/resources/e2e/kit.spec.ts::a finger has 44 pixels on every button",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem, Ribbon and buttons"
+
+[[feature]]
+id = "plugins.cut-status"
+area = "plugins"
+title = "A long status in a table is cut and told in full"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a long status in a table is cut and told in full",
+  "server/resources/js/ui/fittingColumns.test.ts::share a phone instead of running off its edge, and are as wide as ever where even that is too little",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"
+
+[[feature]]
+id = "plugins.subtasks"
+area = "plugins"
+title = "A row is typed where it stands and moves one step in and out with Shift and the arrows or its menu"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a title is typed where it stands and the row keeps the keys",
+  "server/resources/e2e-plugins/quays.spec.ts::a task is renamed where it stands and moved out and in with the keys",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::Shift and the arrows move a row in and out by one step only",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::an empty title is not sent, a new one once",
+  "server/resources/js/remote/host/taskRow.dom.test.tsx::a row that is opened keeps its press and is renamed from its menu",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.file-rows"
+area = "plugins"
+title = "A row that is a file has its sign or a small picture, opens it, and leads to Files from its menu"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a file stands with its sign or a small picture and its menu leads to Files",
+  "server/resources/js/remote/host/preview.dom.test.tsx::is the sign of a text or a sheet in a row, where nobody could read a page",
+  "server/resources/js/remote/host/attachments.dom.test.tsx::a file of Files opens there, says so in its menu, and shows its small picture",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem and Attachments"
+
+[[feature]]
+id = "plugins.row-edge"
+area = "plugins"
+title = "Dates end at the edge until their row is pointed at, and a star that is on has no box"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a date ends at the edge until its row is pointed at, and a star has no box",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.whole-dates"
+area = "plugins"
+title = "A date field never cuts its date and may be the first field"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a date is never cut, however little room its row has",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DateField"
+
+[[feature]]
+id = "plugins.names-in-language"
+area = "plugins"
+title = "The names of the apps are in the language of the page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/spokenNames.dom.test.tsx::a German page that came with English names of the apps asks for the German ones, once",
+  "server/resources/js/spokenNames.dom.test.tsx::choosing German in the menu brings the names along, and nobody signed out is asked",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Top bar"
+
+[[feature]]
+id = "plugins.entry-icons"
+area = "plugins"
+title = "An entry of a calendar has an icon before its title, which goes first where there is little room"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::an entry of a calendar has its icon, and keeps its title where there is no room for both",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.blocked-people"
+area = "plugins"
+title = "A suggestion that cannot be chosen says why, to eyes and ears"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/people.dom.test.tsx::says why, and neither Enter nor a press nor its whole name takes it",
+  "server/resources/js/remote/host/people.dom.test.tsx::does not hold back Tab, nor the others beside it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PeopleField"
+
+[[feature]]
+id = "plugins.menu-links"
+area = "plugins"
+title = "An entry of a menu that leads somewhere is a link and opens in a tab with the middle button"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::an entry of a menu that leads somewhere opens in a tab of its own with the middle button or a key",
+  "server/resources/js/remote/host/menuLinks.dom.test.tsx::an entry of a menu that leads somewhere is a link and tells nothing, the others are told",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu"
+
+[[feature]]
+id = "plugins.small-faces"
+area = "plugins"
+title = "Round pictures of a list stay small on a phone, and the row keeps the height of a finger"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/kit.spec.ts::a round picture of a row stays small on a phone, and the row is as high as a finger needs",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps round pictures as large as their size says, and small ones large enough to see",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.share-button"
+area = "plugins"
+title = "An app shows one button to share a file"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::is one button when only sharing is wanted, and nothing for whoever may not",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FileActions"
+
+[[feature]]
+id = "shell.late-stylesheet"
+area = "shell"
+title = "A page is drawn once its stylesheet is there, and without it where it fails or takes longer than three seconds"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e-plugins/sheet.spec.ts::a page whose stylesheet comes late is not drawn before it, and nothing jumps",
+  "server/resources/e2e-plugins/sheet.spec.ts::a page whose stylesheet fails is drawn at once without it",
+  "server/resources/e2e-plugins/sheet.spec.ts::a page waits three seconds for its stylesheet, is drawn then, and takes it when it comes",
+  "server/resources/e2e/kit.spec.ts::a long tree opens at the current page although the stylesheet comes late",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Every page"
+
+[[feature]]
+id = "plugins.surface-menu-links"
+area = "plugins"
+title = "An entry in the menu of a drawing leads to an address and opens in a tab"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::an entry that leads somewhere is a link, and one that leaves the app opens no menu",
+  "server/resources/e2e-plugins/surface-links.spec.ts::an entry of a menu that leads somewhere opens in a tab of its own with a key, and here with a press",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Menu of a drawing"
+
+[[feature]]
+id = "plugins.agenda-dot"
+area = "plugins"
+title = "The dot of a calendar entry in the agenda stands beside its title"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e/kit.spec.ts::the dot of an entry in the agenda stands beside its title",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Agenda"
+
+[[feature]]
+id = "search.hits-of-apps"
+area = "search"
+title = "A hit of an app shows its title, the words, and the app with its icon, never an address"
+status = "done"
+endpoints = ["GET /search/results", "GET /search"]
+tests = [
+  "server/resources/js/features/search/hits.dom.test.tsx::a hit of an app shows its title, the words, and the app with its icon, never an address",
+  "server/resources/js/features/search/hits.dom.test.tsx::a hit of an app that is gone shows no address either",
+  "server/resources/js/features/search/hits.dom.test.tsx::the short list under the field shows title and app of a hit, never its address",
+  "server/resources/js/features/search/hits.dom.test.tsx::one hit is one result, in %s with %i",
+]
+[feature.ui]
+route = "/search/results"
+control = "Hit of an app"
+
+[[feature]]
+id = "plugins.new-folder-phone"
+area = "plugins"
+title = "On a phone the name of a new folder has the whole width of the dialog, with its button below"
+status = "done"
+endpoints = ["GET /apps/{plugin}"]
+tests = [
+  "server/resources/e2e/kit.spec.ts::on a phone the name of a new folder has the whole width, with its button below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "New folder"

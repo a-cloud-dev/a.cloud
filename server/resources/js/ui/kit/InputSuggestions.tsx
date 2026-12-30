@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Popover } from '../Popover'
 import { Option } from './Option'
 
-type InputSuggestion = { id: string; label: ReactNode }
+type InputSuggestion = { id: string; label: ReactNode; disabled?: boolean }
 
 type Props = {
   anchor: HTMLElement | null
@@ -18,7 +18,7 @@ export function InputSuggestions({ anchor, label, options, active, onPick, id, a
   return (
     <Popover focus="keep" target={anchor} open={options.length > 0} id={id} role="listbox" label={label} size={asWide ? 'match' : 'menu'} padding="list">
       {options.map((option, index) => (
-        <Option key={option.id} id={`${id}-${index}`} selected={index === active} active={index === active} onPick={() => onPick(index)}>
+        <Option key={option.id} id={`${id}-${index}`} selected={index === active} active={index === active} disabled={option.disabled} onPick={() => onPick(index)}>
           {option.label}
         </Option>
       ))}

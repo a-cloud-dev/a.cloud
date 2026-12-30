@@ -15,7 +15,7 @@ export function Callout({ tone = 'info', title, className, action, children }: P
       </span>
       <div className="grid min-w-0 flex-1 gap-0.5">
         {title ? <p className="font-medium">{title}</p> : null}
-        <div className="text-muted-foreground">{children}</div>
+        <div className="flex flex-col items-start gap-2 text-muted-foreground *:max-w-full">{children}</div>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

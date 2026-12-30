@@ -7,7 +7,7 @@ import { Seen } from '../Seen'
 import { cn } from '../cn'
 import { Dot } from '../kit/Dot'
 import { RowButton } from '../kit/RowButton'
-import { CheckMark } from './chip'
+import { CheckMark, EntryIcon } from './chip'
 import { useScheduleText } from './context'
 import { compareItems, spokenTitle, type Item } from './items'
 
@@ -70,9 +70,9 @@ export function EntryList({ days, today, items, emptyText, onOpen, onEnd, onChec
                     onClick={() => onOpen(key)}
                     {...ticks(item)}
                   >
-                    <Dot signal={entry.color} />
+                    <span className="inline-flex h-lh flex-none items-center"><Dot signal={entry.color} /></span>
                     <span className="flex-none text-sm text-muted-foreground max-md:order-2 max-md:w-full max-md:pl-5 md:w-36">{entry.allDay ? t('plugin.calendar.allDay') : fmt.timeRange(startMs, endMs)}</span>
-                    <span className={cn('min-w-0 flex-1 truncate font-medium max-md:order-1 max-md:basis-0', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{entry.check ? <CheckMark check={entry.check} /> : null}<span aria-hidden>{entry.title || t('plugin.calendar.untitled')}</span><span className="sr-only">{spokenTitle(entry, t)}</span></span>
+                    <span className={cn('min-w-0 flex-1 truncate font-medium max-md:order-1 max-md:basis-0', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{entry.check ? <CheckMark check={entry.check} /> : null}<EntryIcon icon={entry.icon} className="size-3.5" /><span aria-hidden>{entry.title || t('plugin.calendar.untitled')}</span><span className="sr-only">{spokenTitle(entry, t)}</span></span>
                     {entry.detail ? <span className="hidden max-w-56 truncate text-sm text-muted-foreground md:block">{entry.detail}</span> : null}
                   </RowButton>
                   {onAction && entry.actions && entry.actions.length > 0 ? (
