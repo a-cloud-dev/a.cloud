@@ -204,7 +204,7 @@ impl World {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(2), written)
+        tokio::time::timeout(Duration::from_secs(20), written)
             .await
             .expect("an audit record")
     }

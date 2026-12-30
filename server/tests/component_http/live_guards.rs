@@ -1,7 +1,8 @@
 use acloud_core::capabilities::authorization::room_rights;
 use acloud_rights::identity::actor;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
+use acloud_base::rights::WITHDRAWN_WITHIN;
 use acloud_core::Cloud;
 use acloud_core::capabilities::RoomRights;
 use acloud_core::iam::{Condition, Effect, RuleFields};
@@ -14,7 +15,6 @@ use crate::component_http::platform::{SCHEMA, release};
 use crate::component_http::world::World;
 
 const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nto_see = \"share\"\nlive = \"guarded\"\n";
-const AT_ONCE: Duration = Duration::from_secs(1);
 const NOTHING: RoomRights = RoomRights {
     read: false,
     write: false,
@@ -257,7 +257,7 @@ async fn who_loses_a_required_right_is_out_of_the_open_room_within_a_second() {
     let since = Instant::now();
     wiki.revoke(lock).await;
     assert_eq!(page.message("closed").await["reason"], "revoked");
-    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    assert!(since.elapsed() < WITHDRAWN_WITHIN, "{:?}", since.elapsed());
     wiki.share("note", "lock", &["edit"]).await;
     let mut page = editing
         .open(&editing.world.database.process().await.into_router())
@@ -269,7 +269,7 @@ async fn who_loses_a_required_right_is_out_of_the_open_room_within_a_second() {
     let since = Instant::now();
     wiki.revoke(space).await;
     assert_eq!(page.message("closed").await["reason"], "revoked");
-    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    assert!(since.elapsed() < WITHDRAWN_WITHIN, "{:?}", since.elapsed());
     let body = json!({ "member": member, "after": 1, "batch": "late", "ops": ["b"] });
     assert_eq!(editing.post("ops", body).await.0, 403);
 }
@@ -295,7 +295,7 @@ async fn a_thing_a_guard_names_and_that_is_deleted_closes_the_room() {
     removed.expect("unregistered");
 
     assert_eq!(page.message("closed").await["reason"], "revoked");
-    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    assert!(since.elapsed() < WITHDRAWN_WITHIN, "{:?}", since.elapsed());
     assert_eq!(wiki.rights().await, NOTHING);
     let body = json!({ "member": member, "after": 0, "batch": "late", "ops": ["a"] });
     assert_eq!(editing.post("ops", body).await.0, 403);

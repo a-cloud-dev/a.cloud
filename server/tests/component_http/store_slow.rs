@@ -125,7 +125,7 @@ async fn the_same_installation_asked_for_again_joins_the_running_one() {
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&world.app, &world.admin, body, &[]),
         async {
-            tokio::time::sleep(Duration::from_millis(800)).await;
+            begun(&world).await;
             shelf.hold_packages(false);
         }
     );
@@ -213,12 +213,13 @@ async fn two_nodes_end_in_one_generation_and_the_other_admin_is_told() {
     let second = world.database.process().await;
     let body = held(&world, &shelf).await;
     let revision = world.revision().await;
+    let before = shelf.downloads();
 
     let (a, b, ()) = tokio::join!(
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&second, &world.admin, body, &[]),
         async {
-            tokio::time::sleep(Duration::from_millis(800)).await;
+            eventually(async || shelf.downloads() - before == 2).await;
             shelf.hold_packages(false);
         }
     );
