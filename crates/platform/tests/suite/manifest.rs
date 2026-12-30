@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES};
 
-pub const SUBSCRIBED: [(&str, &str); 8] = [
+pub const SUBSCRIBED: [(&str, &str); 10] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),

@@ -44,6 +44,27 @@ fn invalid_component_action_declarations_are_rejected() {
 }
 
 #[test]
+fn a_version_has_three_numbers() {
+    for version in ["1.0", "v1.0.0", "2026-12-30", "1.0.0.1", "latest"] {
+        let raw = manifest("[]").replace("'2.0.0'", &format!("'{version}'"));
+        let refused = PluginManifest::parse_component_toml(&raw)
+            .err()
+            .map(|error| error.to_string());
+        assert!(
+            refused.is_some_and(|said| said.contains("like 1.2.0")),
+            "{version}"
+        );
+    }
+    for version in ["0.1.0", "1.2.0-rc.1", "1.2.0+build.7"] {
+        let raw = manifest("[]").replace("'2.0.0'", &format!("'{version}'"));
+        assert!(
+            PluginManifest::parse_component_toml(&raw).is_ok(),
+            "{version}"
+        );
+    }
+}
+
+#[test]
 fn a_package_in_the_old_format_is_refused_by_name() {
     for runtime in ["wasm", "http", "builtin"] {
         let raw = manifest("[]").replace("'component'", &format!("'{runtime}'"));

@@ -254,6 +254,12 @@ impl PluginManifest {
                 "plugin version must be 1..=32 characters".to_owned(),
             ));
         }
+        if semver::Version::parse(&self.version).is_err() {
+            return Err(PluginError::InvalidManifest(format!(
+                "plugin version `{}` needs three numbers, like 1.2.0",
+                self.version
+            )));
+        }
         self.listing.check()?;
         if let Some(name) = self
             .signing

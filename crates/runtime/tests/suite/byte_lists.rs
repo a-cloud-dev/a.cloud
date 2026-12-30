@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, path::PathBuf};
 
 use wit_parser::{Function, Resolve, Type, TypeDefKind, TypeId};
 
-const AS_A_BLOCK: [&str; 7] = [
+const AS_A_BLOCK: [&str; 8] = [
     "platform/blobs.[method]upload.write",
     "platform/blobs.read",
     "platform/package-files.read",

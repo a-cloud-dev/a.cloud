@@ -34,3 +34,9 @@ test('the backfill is started with one post', async () => {
   expect(seen).toHaveLength(1)
   expect(seen[0]).toMatchObject({ method: 'post', url: expect.stringContaining('/admin/search/backfill') })
 })
+
+test('a stored address without https is said to get no text', async () => {
+  const stored = { ...SETTINGS.embeddings, enabled: true, remote: true, endpoint: 'http://embed.example/v1', model: 'm' }
+  await draw(<EmbeddingsCard settings={{ ...SETTINGS, embeddings: stored }} />)
+  expect(document.body.textContent).toContain('This address does not use https')
+})

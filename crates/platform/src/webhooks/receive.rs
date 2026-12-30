@@ -23,9 +23,12 @@ const WAITING: &str = "SELECT count(*),
         count(*) FILTER (WHERE tenant = $2 AND name = $3 AND payload ->> 'about' = $4)
     FROM plugin_work
     WHERE plugin_id = $1 AND kind = 'webhook' AND failed_at IS NULL";
-const FORGET_OLD: &str = "DELETE FROM plugin_webhook_repeats WHERE key_hash = $1 AND at < $2";
-const REMEMBER: &str = "INSERT INTO plugin_webhook_repeats (key_hash, body_hash, at)
-    VALUES ($1, $2, $3) ON CONFLICT DO NOTHING";
+const FORGET_OLD: &str = "DELETE FROM plugin_webhook_repeats WHERE ctid = ANY(ARRAY(
+        SELECT ctid FROM plugin_webhook_repeats WHERE key_hash = $1 AND at < $2 LIMIT $3))";
+const REMEMBER: &str = "INSERT INTO plugin_webhook_repeats AS known (key_hash, body_hash, at)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (key_hash, body_hash) DO UPDATE SET at = excluded.at WHERE known.at < $4";
+const FORGOTTEN_AT_ONCE: i64 = 100;
 const QUEUE: &str = "INSERT INTO plugin_work
         (scope, tenant, plugin_id, kind, name, payload, run_at, created_at)
     VALUES ($1, $2, $3, 'webhook', $4, $5, $6, $6)";
@@ -170,12 +173,14 @@ async fn remember(
     sqlx::query(FORGET_OLD)
         .bind(&hook.found.key_hash)
         .bind(now - REMEMBERED_SECONDS)
+        .bind(FORGOTTEN_AT_ONCE)
         .execute(&mut *tx)
         .await?;
     let added = sqlx::query(REMEMBER)
         .bind(&hook.found.key_hash)
         .bind(body_hash)
         .bind(now)
+        .bind(now - REMEMBERED_SECONDS)
         .execute(&mut *tx)
         .await?
         .rows_affected();

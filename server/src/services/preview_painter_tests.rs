@@ -1,5 +1,3 @@
-#![expect(clippy::unwrap_used)]
-
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
@@ -42,7 +40,7 @@ async fn drawn(folder: &TempDir, content: &str, mime: &str, bytes: &[u8]) -> Opt
 
 async fn painted(folder: &Path, source: &Path, content: &str, mime: &str) -> Option<Vec<u8>> {
     let painter = ChildPainter::new(folder.join("thumbnails"));
-    assert!(painter.draws(mime, i64::try_from(8 << 20).unwrap()));
+    assert!(painter.draws(mime, 8 << 20));
     painter.small(source, content, mime).await
 }
 

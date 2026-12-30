@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used)]
+
 use acloud_platform::{Claim, NewJob, PlatformTransaction, Work};
 use acloud_rights::{Call as Invocation, Principal};
 use acloud_store::Mode;

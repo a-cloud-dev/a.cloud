@@ -13,7 +13,7 @@ use crate::dav::locks::{Subject, check_if};
 use crate::dav::meta::{body_length, lenient_mtime, total_length};
 use crate::dav::ops::destination_route;
 use crate::dav::propfind::{Depth, Plan};
-use crate::dav::put::{check_declared_size, placed, room_in, written_response};
+use crate::dav::put::{check_declared_size, may_write, placed, room_in, written_response};
 use crate::dav::render::Ctx;
 use crate::dav::resolve::{entry_at, find, parent_dir, split_name};
 use crate::dav::rows::ChunkRow;
@@ -23,6 +23,7 @@ use crate::dav::xml::request::refuse;
 const FINAL_NAME: &str = ".file";
 const MAX_ID_LENGTH: usize = 128;
 const MAX_CHUNK_NUMBER: u32 = 10_000;
+const MAX_UNPLACED_BYTES: i64 = 100 * 1024 * 1024;
 const INTERMEDIATE: &str = "Intermediate uploads must be finalized using MOVE";
 
 fn valid_id(id: &str) -> Result<&str, DavError> {
@@ -77,13 +78,31 @@ async fn upload_limit(call: &Call) -> Result<Option<i64>, DavError> {
     room_in(call, folder.node.id).await
 }
 
+async fn require_place(call: &Call) -> Result<Option<i64>, DavError> {
+    let Ok(destination) = destination_route(call) else {
+        return Ok(Some(MAX_UNPLACED_BYTES));
+    };
+    let (parent, name) = split_name(&destination.segments)?;
+    let Some(folder) = find(call, parent).await? else {
+        return Ok(Some(MAX_UNPLACED_BYTES));
+    };
+    may_write(call, folder.node.id, name).await?;
+    Ok(None)
+}
+
 pub(crate) async fn mkcol(call: Call) -> Result<Response, DavError> {
     match call.route.segments.as_slice() {
         [id] => {
             let id = valid_id(id)?;
             let limit = upload_limit(&call).await?;
             check_declared_size(limit, call.headers())?;
-            match call.cloud().uploads.begin(upload(&call, id)).await {
+            let cap = require_place(&call).await?;
+            match call
+                .cloud()
+                .uploads
+                .begin_capped(upload(&call, id), cap)
+                .await
+            {
                 Ok(()) => Ok(plain(StatusCode::CREATED)),
                 Err(Error::AlreadyExists(_)) => {
                     Err(DavError::method_not_allowed("The upload already exists"))

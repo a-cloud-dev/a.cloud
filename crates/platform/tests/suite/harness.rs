@@ -153,19 +153,6 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     artifact
 }
 
-pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
-    ComponentSubscription {
-        consumer: artifact.plugin.clone(),
-        consumer_digest: artifact.digest.clone(),
-        source: source.to_owned(),
-        name: name.to_owned(),
-        approved: true,
-        text: None,
-        sender: None,
-        undeclared: false,
-    }
-}
-
 async fn permit(cloud: &Cloud, artifact: &ArtifactRef, capability: &str, resource: Option<&str>) {
     let grant = ComponentGrant {
         plugin: &artifact.plugin,

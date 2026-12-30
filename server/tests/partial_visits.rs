@@ -12,7 +12,8 @@ use app::support::Account;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use tracing::field::{Field, Visit};
-use tracing::{Event, Metadata, Subscriber, span};
+use tracing::subscriber::NoSubscriber;
+use tracing::{Dispatch, Event, Metadata, Subscriber, span};
 
 #[derive(Clone, Default)]
 struct Statements(Arc<Mutex<Vec<String>>>);
@@ -61,6 +62,7 @@ async fn tables_read(app: &Application, account: &Account, path: &str, only: &[&
 
 async fn statements_of(request: impl IntoFuture) -> String {
     let statements = Statements::default();
+    let _second_so_that_no_other_test_decides_for_this_one = Dispatch::new(NoSubscriber::new());
     let listening = tracing::subscriber::set_default(statements.clone());
     request.await;
     drop(listening);

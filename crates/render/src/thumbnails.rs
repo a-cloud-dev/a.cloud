@@ -133,14 +133,14 @@ impl Thumbnails {
         size: u32,
         kind: Kind,
     ) -> Result<Vec<u8>, ThumbnailError> {
-        let _permit = Arc::clone(&self.permits)
-            .acquire_owned()
-            .await
-            .map_err(|_| ThumbnailError::WorkerStopped)?;
         let _memory = match kind {
             Kind::Original => Some(self.memory().await?),
             _ => None,
         };
+        let _permit = Arc::clone(&self.permits)
+            .acquire_owned()
+            .await
+            .map_err(|_| ThumbnailError::WorkerStopped)?;
         let bytes = render_in_child(kind, source.as_ref(), size).await?;
         store(cached, &bytes).await?;
 
@@ -205,6 +205,29 @@ mod tests {
 
         let later = tokio::time::timeout(std::time::Duration::from_secs(30), draw());
         assert!(later.await.is_ok(), "still waits although there is memory");
+    }
+
+    #[tokio::test]
+    async fn a_picture_that_waits_for_memory_holds_no_place() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let source = folder.path().join("small.png");
+        image::RgbImage::new(4, 4).save(&source).expect("a picture");
+        let thumbnails = Thumbnails::new(folder.path().join("made"));
+        let _all = thumbnails.originals.acquire_many(2).await;
+        let cached = folder.path().join("made.webp");
+        let places = thumbnails.permits.available_permits();
+        let wait = std::time::Duration::from_millis(300);
+
+        let drawing =
+            tokio::time::timeout(wait, thumbnails.draw(source, &cached, 2, Kind::Original));
+        let looking = async {
+            tokio::time::sleep(wait / 2).await;
+            thumbnails.permits.available_permits()
+        };
+        let (drawn, free) = tokio::join!(drawing, looking);
+
+        assert!(drawn.is_err());
+        assert_eq!(free, places);
     }
 
     #[test]

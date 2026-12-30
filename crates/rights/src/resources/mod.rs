@@ -23,6 +23,7 @@ use self::delegation::{Change, require_manager_left, require_may_change};
 use self::members::NewShare;
 use self::standing::Standing;
 use crate::audit::record;
+use crate::identity::Naming;
 use crate::{Call, Error, Result, Rights};
 
 pub use decisions::lock_answers;
@@ -102,6 +103,17 @@ impl ShareRow {
             actions: self.actions,
         })
     }
+}
+
+async fn require_named(
+    connection: &mut PgConnection,
+    (naming, by): (Naming, &Call),
+    grantee: Grantee,
+) -> Result<()> {
+    if naming.knows(connection, by, grantee).await? {
+        return Ok(());
+    }
+    Err(Error::Invalid(members::UNKNOWN_GRANTEE.into()))
 }
 
 fn is_name(text: &str, extra: &[u8]) -> bool {
@@ -204,6 +216,7 @@ impl Resources {
             .require(kind, actions)?;
         let resource = owned(invocation, kind, id);
         let standing = self.standing(invocation, &resource, user).await?;
+        let naming = Naming::of(&self.rights, invocation, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,
@@ -211,6 +224,7 @@ impl Resources {
             wanted: actions,
         };
         let shared = require_may_change(&mut tx, &standing, &change).await?;
+        require_named(&mut tx, (naming, invocation), grantee).await?;
         let new = NewShare {
             tenant: &invocation.tenant,
             resource: &resource,

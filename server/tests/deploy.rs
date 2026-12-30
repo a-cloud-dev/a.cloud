@@ -154,6 +154,28 @@ fn the_trial_with_several_servers_has_a_project_of_its_own() {
     );
 }
 
+#[test]
+fn no_script_gives_a_password_on_the_command_line() {
+    for script in [
+        "conformance/serve-ours.sh",
+        "conformance/run-ours.sh",
+        "conformance/serve-cluster.sh",
+        "conformance/run-demo-soak.sh",
+        "bench/run.sh",
+    ] {
+        let path = format!("{}/../{script}", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(path).expect(script);
+        let creating: Vec<&str> = text
+            .lines()
+            .filter(|line| line.contains("user:create"))
+            .collect();
+        assert!(!creating.is_empty(), "{script}");
+        for line in creating {
+            assert!(line.contains("--password-stdin"), "{script}: {line}");
+        }
+    }
+}
+
 fn operating_page() -> String {
     deploy_file("../docs/install.md")
 }

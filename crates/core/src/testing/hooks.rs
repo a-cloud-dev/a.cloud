@@ -27,3 +27,24 @@ pub async fn hook_rows(db: &PgPool, plugin: &str) -> Result<Vec<(i64, String)>> 
     .fetch_all(db)
     .await?)
 }
+
+pub async fn add_old_repeats(db: &PgPool, many: i32) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_webhook_repeats (key_hash, body_hash, at)
+         SELECT key_hash, 'old-' || number, 0
+         FROM (SELECT key_hash FROM plugin_webhooks LIMIT 1) AS hook,
+              generate_series(1, $1) AS number",
+    )
+    .bind(many)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn old_repeats(db: &PgPool) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM plugin_webhook_repeats WHERE at = 0")
+            .fetch_one(db)
+            .await?,
+    )
+}

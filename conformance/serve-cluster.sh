@@ -34,7 +34,7 @@ start)
   : > "$STATE/users.env"
   for name in alice bob carol; do
     password="$(openssl rand -hex 12)"
-    "$BIN" user:create "$name" --password "$password" >/dev/null 2>&1
+    printf '%s\n' "$password" | "$BIN" user:create "$name" --password-stdin >/dev/null 2>&1
     echo "SUITE_USER_${name^^}=$name:$password" >> "$STATE/users.env"
   done
   psql $PG -d "$DB" -c "UPDATE users SET quota_bytes = ${CAROL_QUOTA_BYTES:-20971520} WHERE username = 'carol'" >/dev/null

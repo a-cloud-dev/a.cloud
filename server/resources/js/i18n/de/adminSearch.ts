@@ -20,6 +20,8 @@ export const deAdminSearch = {
   'admin.search.remote': 'Bei einem externen Dienst. Der Text der indizierten Inhalte wird dorthin gesendet.',
   'admin.search.noEmbedder': 'Kein eingebautes Modell auf diesem Server',
   'admin.search.noEmbedderBody': 'Dieser Server hat kein eigenes Modell, deshalb kann nur ein externer Dienst genutzt werden.',
+  'admin.search.notEncrypted': 'Diese Adresse nutzt kein https',
+  'admin.search.notEncryptedBody': 'Texte werden nur über https gesendet. Gib eine Adresse ein, die mit https beginnt, und speichere.',
   'admin.search.remoteBody': 'Nutze einen Dienst mit der gängigen Embeddings-Schnittstelle. Vor dem Senden musst du bestätigen.',
   'admin.search.endpoint': 'Adresse des Dienstes',
   'admin.search.endpointHint': 'Zum Beispiel https://api.example.org/v1',

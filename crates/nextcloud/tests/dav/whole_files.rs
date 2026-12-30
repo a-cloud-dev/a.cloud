@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use acloud_core::testing::uploads::upload_caps;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, Terms};
@@ -139,4 +140,59 @@ async fn an_upload_that_is_not_allowed_stores_nothing(pool: PgPool) {
     }
 
     assert_eq!(files_below(&root), before);
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn pieces_are_not_taken_for_a_place_one_may_not_write_to(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let (bob, secret) = harness.second_user("bob").await;
+    let bob_auth = basic("bob", &secret);
+    harness.send("MKCOL", &files("docs"), &[], "").await;
+    let (cloud, alice) = (&harness.cloud, harness.user.id);
+    let docs = cloud.files().resolve(alice, &["docs".to_owned()]).await;
+    let terms = Terms {
+        permissions: Permissions::READ,
+        expires_at: None,
+        password: None,
+    };
+    let docs = docs.unwrap().node.id;
+    let shares = cloud.shares();
+    let shared = shares.create(alice, docs, Grantee::Person(bob.id), terms);
+    shared.await.unwrap();
+    let bob = Some(bob_auth.as_str());
+    let into_docs = ("destination", "/remote.php/dav/files/bob/docs/new.bin");
+
+    let refused = harness
+        .send_with(
+            bob,
+            "MKCOL",
+            "/remote.php/dav/uploads/bob/up-1",
+            &[into_docs],
+            "",
+        )
+        .await;
+    let unnamed = harness
+        .send_with(bob, "MKCOL", "/remote.php/dav/uploads/bob/up-2", &[], "")
+        .await;
+
+    let nowhere = ("destination", "/remote.php/dav/files/bob/gone/new.bin");
+    let missing = harness
+        .send_with(
+            bob,
+            "MKCOL",
+            "/remote.php/dav/uploads/bob/up-3",
+            &[nowhere],
+            "",
+        )
+        .await;
+
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.text());
+    assert_eq!(unnamed.status, StatusCode::CREATED);
+    assert_eq!(missing.status, StatusCode::CREATED);
+    let limits = upload_caps(&pool).await.unwrap();
+    let capped = Some(100 * MB as i64);
+    assert_eq!(
+        limits,
+        [("up-2".to_owned(), capped), ("up-3".to_owned(), capped)]
+    );
 }

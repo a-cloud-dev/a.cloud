@@ -178,6 +178,7 @@ pub async fn refresh(tx: &mut Tx, ctx: &Ctx<'_>, node: i64, timeout: i64) -> Res
     let Keys::Tokens(tokens) = ctx.keys else {
         return Ok(None);
     };
+    hold(tx, ctx, node).await?.require(Permissions::UPDATE)?;
     Ok(sqlx::query_as(REFRESH)
         .bind(tokens)
         .bind(unix_now())
