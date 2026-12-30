@@ -285,7 +285,7 @@ area = "trash"
 title = "Trash, restore and purge"
 status = "done"
 endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
-tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/nextcloud/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/nextcloud/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin", "server/resources/js/features/files/lateVisits.dom.test.tsx::%s says so when its code does not arrive"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -3671,8 +3671,18 @@ tests = [
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::when the target does not open, the page comes back as one opened as always",
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::a page behind a plain link is freed by a press that leads on, and its worker stays",
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::a letter of one's own that was open before is not thrown away with the form",
-  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a press that leads on lets nothing go that waited for the person",
-  "server/resources/js/remote/host/begunLeading.dom.test.tsx::what waited goes on once a press is known not to have led on: by typing, by what the app stores, or a while after the last press",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::a press that leads on lets nothing go that waited for the person",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::what waited goes on by typing, by a save, or by a press the app has handled without leading on, never by time",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::a question of the app frees nothing, neither when it opens nor when it is closed again",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::the question whether to leave frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::an app that asks its server first and leads on then, however slow, ends it and frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::leaving through the shell while the app is still busy with a press frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::%s that leads to another path ends it like a button, whatever its event is called",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::leaving through the shell ends it also beside an older letter, whose window stays while its own is closed",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a form drawn anew gets the values again as long as nobody touched it, and is held as before",
+  "server/resources/js/remote/host/begun.dom.test.tsx::once somebody typed, the values and the line go together",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page that stopped and starts anew gets the values again, or loses the line with them",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a form that lives on in its window is not given the values a second time, and the line goes when that window is closed",
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::a pressed button that leads on beside an older letter leaves the refusal where it is",
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::behind a plain link, what waited on the page that is left goes on only when the next one stands",
   "server/resources/js/remote/host/begunLeading.dom.test.tsx::a begun value is taken out of a query on the same path as well",
@@ -3685,6 +3695,7 @@ tests = [
   "server/resources/js/remote/host/crossings.dom.test.tsx::a link in an answer of the assistant or in a shown file is held in another app, and names where it stood",
   "server/resources/js/remote/host/crossings.dom.test.tsx::a link in any text the cloud itself shows is held as well",
   "server/resources/js/remote/host/crossings.dom.test.tsx::it is held also before any app was opened",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link in a text on any page of the shell is held and named, also in a tab of its own, but not after signing in",
   "server/resources/js/remote/host/crossings.dom.test.tsx::a link out of Files opened in a tab of its own is held as well",
   "server/resources/js/ui/dom/followLink.dom.test.tsx::with the whole address of this cloud, however it is written, is a page of this cloud",
   "server/resources/js/ui/Markdown.dom.test.tsx::a link into an app opens here and is known as one of this text, also with a held key or the middle button",
@@ -3694,9 +3705,10 @@ tests = [
   "server/resources/js/remote/host/handing.dom.test.tsx::%s hands nothing over",
   "server/resources/js/remote/host/handing.dom.test.tsx::%s hands over",
   "server/resources/js/remote/host/handing.dom.test.tsx::a submit in a toolbar hands nothing over by the form around it either",
-  "server/resources/js/remote/host/handing.dom.test.tsx::files go with the first request of a press or not at all",
-  "server/resources/js/remote/host/handing.dom.test.tsx::a button that does not submit in a form hands over only what it sends at once",
-  "server/resources/js/remote/host/handing.dom.test.tsx::a request that was on its way when the button was pressed neither counts nor buys time",
+  "server/resources/js/remote/host/handing.dom.test.tsx::files go once with a press, with the request that names them, whatever else is asked in between",
+  "server/resources/js/remote/host/handing.dom.test.tsx::an app that waits five seconds for its draft still hands over with the press, one that waits longer than half a minute does not",
+  "server/resources/js/remote/host/handing.dom.test.tsx::the next press ends what a press allows, and so does typing unless a form was submitted",
+  "server/resources/js/remote/host/handing.dom.test.tsx::of two requests at once with the same file the second waits for the first",
   "server/tests/component_http/pages.rs::a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out",
   "server/resources/e2e/beginning.spec.ts::an untouched form ends when the person goes to another page of the app, and Back does not bring it back",
   "server/resources/e2e/beginning.spec.ts::a page that writes while its form is only begun fails with an ordinary error",
@@ -3720,7 +3732,7 @@ tests = [
   "server/resources/js/ui/dom/realInput.test.ts::everything a person touches is known as a stir, also what does not count",
   "server/resources/e2e/beginning.spec.ts::an app cannot store by itself, not from another page of its own and not behind a plain link",
   "server/resources/e2e/beginning.spec.ts::a save that fails takes the file back",
-  "server/resources/e2e/beginning.spec.ts::a value of an untouched form does not get into the address, not on its own path either",
+  "server/resources/e2e/beginning.spec.ts::an untouched form stays filled on its own path, and its value does not get into the address",
   "server/resources/e2e/beginning.spec.ts::a link in a file, with the whole address of this cloud, is held like one of an app",
   "server/resources/e2e/beginning.spec.ts::an app that is switched off leaves no trace",
   "server/src/http/handlers/begun_page.rs::a_tab_opened_out_of_another_place_is_told_from_the_app_itself_and_from_a_typed_address",

@@ -207,7 +207,7 @@ test('a link in a file, with the whole address of this cloud, is held like one o
   expect(sent).toEqual([])
 })
 
-test('a value of an untouched form does not get into the address, not on its own path either', async ({ page }) => {
+test('an untouched form stays filled on its own path, and its value does not get into the address', async ({ page }) => {
   await writeLetter(page, 'Told to nobody')
   const sent = sentBy(page)
   await page.getByRole('button', { name: 'Create event' }).first().click()
@@ -217,6 +217,7 @@ test('a value of an untouched form does not get into the address, not on its own
   await page.getByRole('link', { name: 'Look for this title' }).click()
   expect((await staying).url()).toMatch(/\/apps\/planner\/new$/)
   await expect(page).toHaveURL(/\/apps\/planner\/new$/)
+  await expect(page.getByLabel('Title')).toHaveValue('Told to nobody')
   await expect(page.getByText('Planner · From Letters')).toBeVisible()
   expect(sent).toEqual([])
 })
@@ -253,11 +254,11 @@ test('a page that writes while its form is only begun fails with an ordinary err
   expect(warned.some((text) => text.includes('plugin planner: GET /tidy failed.'))).toBe(true)
 
   await page.goto('/apps/planner/tidy')
-  await expect(page.getByText('Tidied')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tidied' })).toBeVisible()
   await page.goto('/apps/letters')
   await page.getByRole('link', { name: 'Tidy' }).first().click()
   await page.getByRole('link', { name: 'Tidy up' }).click()
-  await expect(page.getByText('Tidied')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tidied' })).toBeVisible()
   await expect(page.getByText('Planner · From Letters')).toBeHidden()
 })
 
