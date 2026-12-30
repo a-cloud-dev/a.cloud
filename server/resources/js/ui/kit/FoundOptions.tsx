@@ -7,19 +7,20 @@ import { InlineInput } from './InlineInput'
 import { Option } from './Option'
 
 type Found = { id: string; label: string; lead?: ReactNode }
-type Props = { label: string; options: readonly Found[]; value: readonly string[]; onToggle: (id: string) => void; onCreate: (name: string) => void }
+type Props = { label: string; options: readonly Found[]; value: readonly string[]; some?: readonly string[]; onToggle: (id: string) => void; onCreate?: (name: string) => void }
 
 const LONGEST = 200
 const plain = (text: string) => text.trim().toLocaleLowerCase()
 
-export function FoundOptions({ label, options, value, onToggle, onCreate }: Props) {
+export function FoundOptions({ label, options, value, some = [], onToggle, onCreate }: Props) {
   const t = useT()
   const list = useId()
+  const asked = t(onCreate ? 'choice.find' : 'choice.look')
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
   const name = text.trim()
   const found = options.filter((option) => plain(option.label).includes(plain(text)))
-  const isNew = name !== '' && !options.some((option) => plain(option.label) === plain(text))
+  const isNew = onCreate !== undefined && name !== '' && !options.some((option) => plain(option.label) === plain(text))
   const last = found.length - (isNew ? 0 : 1)
   const at = Math.min(index, Math.max(last, 0))
   const box = useRef<HTMLDivElement>(null)
@@ -31,7 +32,7 @@ export function FoundOptions({ label, options, value, onToggle, onCreate }: Prop
   const pick = (place: number) => {
     const option = found[place]
     if (option) onToggle(option.id)
-    else if (isNew) onCreate(name)
+    else if (isNew) onCreate?.(name)
     else return
     if (name !== '') look('')
   }
@@ -47,8 +48,8 @@ export function FoundOptions({ label, options, value, onToggle, onCreate }: Prop
     <>
       <div className="p-1">
         <InlineInput
-          label={t('choice.find')}
-          placeholder={t('choice.find')}
+          label={asked}
+          placeholder={asked}
           width="100%"
           autoFocus
           value={text}
@@ -59,7 +60,7 @@ export function FoundOptions({ label, options, value, onToggle, onCreate }: Prop
       </div>
       <div ref={box} id={list} role="listbox" aria-multiselectable aria-label={label} className="scroll-thin max-h-72 overflow-y-auto p-1 pt-0 empty:hidden">
         {found.map((option, place) => (
-          <Option key={option.id} id={`${list}-${place}`} checkable reached={false} selected={value.includes(option.id)} active={place === at} onHover={() => setIndex(place)} onPick={() => pick(place)}>
+          <Option key={option.id} id={`${list}-${place}`} checkable reached={false} selected={value.includes(option.id)} mixed={some.includes(option.id)} active={place === at} onHover={() => setIndex(place)} onPick={() => pick(place)}>
             {option.lead}
             {option.label}
           </Option>

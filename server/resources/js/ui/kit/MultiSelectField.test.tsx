@@ -6,7 +6,7 @@ const options = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }]
 
 describe('MultiSelectField', () => {
   test('shows the selected labels and submits their ids under the name', () => {
-    const html = renderToStaticMarkup(<MultiSelectField label="Tags" name="tags" options={options} value={['b', 'a']} onChange={() => undefined} />)
+    const html = renderToStaticMarkup(<MultiSelectField label="Tags" name="tags" options={options} value={['b', 'a']} onToggle={() => undefined} />)
     expect(html).toContain('Tags')
     expect(html).toContain('Alpha')
     expect(html).toContain('Beta')
@@ -14,6 +14,6 @@ describe('MultiSelectField', () => {
   })
 
   test('disabled disables the trigger', () => {
-    expect(renderToStaticMarkup(<MultiSelectField label="Tags" options={options} value={[]} onChange={() => undefined} disabled />)).toContain('disabled=""')
+    expect(renderToStaticMarkup(<MultiSelectField label="Tags" options={options} value={[]} onToggle={() => undefined} disabled />)).toContain('disabled=""')
   })
 })
