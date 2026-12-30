@@ -3,8 +3,9 @@ use sqlx::PgConnection;
 
 use crate::{Call, Error, Principal, Result, Rights};
 
-const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
-    AND (EXISTS (SELECT 1 FROM plugin_resources
+macro_rules! known_to_the_app {
+    () => {
+        "(EXISTS (SELECT 1 FROM plugin_resources
             WHERE owner_id = users.id AND tenant = $2 AND plugin_id = $3)
         OR EXISTS (SELECT 1 FROM plugin_resource_shares
             WHERE tenant = $2 AND plugin_id = $3 AND (user_id = users.id
@@ -12,7 +13,19 @@ const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
         OR EXISTS (SELECT 1 FROM plugin_file_grants
             WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id)
         OR EXISTS (SELECT 1 FROM plugin_people
-            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))";
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))"
+    };
+}
+const KNOWN_TO_THE_APP: &str = concat!(
+    "SELECT id FROM users WHERE id = ANY($1) AND ",
+    known_to_the_app!()
+);
+const NAMED: &str = concat!(
+    "SELECT id, display_name FROM users
+    WHERE id = ANY($1) AND NOT is_disabled AND ($4 OR id = $5 OR ",
+    known_to_the_app!(),
+    ") ORDER BY id"
+);
 const MET: &str = "WITH met AS (
         INSERT INTO plugin_people (tenant, plugin_id, person_id) VALUES ($2, $3, $1)
         ON CONFLICT DO NOTHING
@@ -116,22 +129,6 @@ pub async fn standing_of(rights: &Rights, by: &Call, ids: &[String]) -> Result<V
     Ok(told.collect())
 }
 
-async fn met_by_the_app(
-    rights: &Rights,
-    by: &Call,
-    actor: i64,
-    wanted: Vec<i64>,
-) -> Result<Vec<i64>> {
-    let mut known: Vec<i64> = sqlx::query_scalar(KNOWN_TO_THE_APP)
-        .bind(&wanted)
-        .bind(&by.tenant)
-        .bind(&by.plugin)
-        .fetch_all(rights.db())
-        .await?;
-    known.extend(wanted.into_iter().filter(|one| *one == actor));
-    Ok(known)
-}
-
 pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Person>> {
     let person = rights.person(by).await?;
     if ids.len() > MAX_LOOKUP {
@@ -139,17 +136,16 @@ pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Pe
             "at most {MAX_LOOKUP} people in one lookup"
         )));
     }
-    let mut wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
-    if rights.require(by, DIRECTORY).await.is_err() {
-        wanted = met_by_the_app(rights, by, person, wanted).await?;
-    }
-    let found: Vec<(i64, String)> = sqlx::query_as(
-        "SELECT id, display_name FROM users
-         WHERE id = ANY($1) AND NOT is_disabled ORDER BY id",
-    )
-    .bind(wanted)
-    .fetch_all(rights.db())
-    .await?;
+    let wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+    let has_directory = rights.require(by, DIRECTORY).await.is_ok();
+    let found: Vec<(i64, String)> = sqlx::query_as(NAMED)
+        .bind(wanted)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .bind(has_directory)
+        .bind(person)
+        .fetch_all(rights.db())
+        .await?;
     Ok(found
         .into_iter()
         .map(|(id, display_name)| Person {
