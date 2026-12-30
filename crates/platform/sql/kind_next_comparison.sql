@@ -9,4 +9,4 @@ WHERE k.given_at IS NOT NULL AND k.kinds <> '{}' AND k.retry_at <= $2
     AND (k.sweep_after IS NOT NULL OR k.compare_at <= $2
         OR (coalesce(everyone.generation, 0) + coalesce(own.generation, 0) <> k.compared
             AND greatest(everyone.due_at, own.due_at) <= $2))
-ORDER BY k.sweep_after IS NULL, k.compare_at, k.person_id, k.plugin_id LIMIT 1
+ORDER BY k.sweep_after IS NULL, k.compare_at, k.person_id, k.plugin_id LIMIT 20

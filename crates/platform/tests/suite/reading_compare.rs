@@ -297,3 +297,29 @@ async fn a_rule_changed_while_a_comparison_runs_is_compared_again() {
 
     assert_eq!(after.gone, [node]);
 }
+
+const HELD_FEED: &str = "SELECT pg_advisory_xact_lock(hashtextextended(
+    'kind-feed:' || tenant || ':' || plugin_id || ':' || person_id, 0))
+    FROM plugin_kind_grants WHERE person_id = $1";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_feed_leaves_the_turn_to_the_next_one() {
+    let env = Env::new().await;
+    allow(&env, env.ada, false).await;
+    allow(&env, env.bob, false).await;
+    sqlx::query("UPDATE plugin_kind_grants SET compare_at = 0")
+        .execute(&env.cloud.db)
+        .await
+        .unwrap();
+    let mut asking = env.cloud.db.begin().await.unwrap();
+    sqlx::query(HELD_FEED)
+        .bind(env.ada)
+        .execute(&mut *asking)
+        .await
+        .unwrap();
+
+    compare(&env).await;
+
+    assert_eq!(compare_at(&env, env.ada).await, 0);
+    assert!(compare_at(&env, env.bob).await > 0);
+}

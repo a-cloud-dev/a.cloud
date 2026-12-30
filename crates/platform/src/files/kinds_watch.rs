@@ -150,20 +150,22 @@ impl FileGifts {
         if !is_alone {
             return Ok(false);
         }
-        let next: Option<(String, String, i64)> = sqlx::query_as(NEXT)
+        let waiting: Vec<(String, String, i64)> = sqlx::query_as(NEXT)
             .bind(scope)
             .bind(now)
-            .fetch_optional(&mut *tx)
+            .fetch_all(&mut *tx)
             .await?;
-        let Some((tenant, plugin, person)) = next else {
-            return Ok(false);
-        };
-        let feed = Feed {
-            tenant: &tenant,
-            plugin: &plugin,
-            person,
-        };
-        Ok(self.attempt(tx, feed, (Task::Compare, now)).await)
+        for (tenant, plugin, person) in &waiting {
+            let feed = Feed {
+                tenant,
+                plugin,
+                person: *person,
+            };
+            if lock(&mut tx, feed).await? {
+                return Ok(self.attempt(tx, feed, (Task::Compare, now)).await);
+            }
+        }
+        Ok(false)
     }
 
     async fn attempt(
