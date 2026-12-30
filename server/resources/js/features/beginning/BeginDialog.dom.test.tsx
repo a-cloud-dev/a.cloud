@@ -32,6 +32,6 @@ test('with several apps the person chooses, and can keep the choice', async () =
   await press(document.querySelector('[role="checkbox"], input[type="checkbox"]'))
   await press([...document.querySelectorAll('button')].find(({ textContent }) => textContent === 'Open'))
 
-  await vi.waitFor(() => expect(router.visit).toHaveBeenCalledWith('/apps/diary/new'))
+  await vi.waitFor(() => expect(router.visit).toHaveBeenCalledWith('/apps/diary/new', { onHttpException: expect.any(Function) }))
   expect(router.put.mock.calls[0]?.slice(0, 2)).toEqual(['/account/begins', { what: 'event', app: 'diary' }])
 })

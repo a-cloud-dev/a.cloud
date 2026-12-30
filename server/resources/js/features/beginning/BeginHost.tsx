@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react'
 import { useStore } from '@/store'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { lazyView } from '@/ui/lazyView'
-import { asked, begins } from './launch'
+import { asked, begins } from './asking'
 
 const BeginDialog = lazyView(() => import('./BeginDialog').then((module) => module.BeginDialog))
 

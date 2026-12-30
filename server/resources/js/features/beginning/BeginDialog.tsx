@@ -3,7 +3,8 @@ import { useT } from '@/i18n'
 import { Dialog } from '@/ui/Dialog'
 import { Checkbox } from '@/ui/Fields'
 import { RadioList } from '@/ui/RadioList'
-import { asked, begins, keepDefault, open, type Giving } from './launch'
+import { asked, begins } from './asking'
+import { keepDefault, open, type Giving } from './launch'
 import type { Offered } from './offers'
 
 type Props = { offered: readonly Offered[]; given: Parameters<typeof open>[1]; giving: Giving }

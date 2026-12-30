@@ -1,21 +1,17 @@
 import { router } from '@inertiajs/react'
 import type { BeginValues, BeginWanted } from '@a-cloud/ui/begin'
-import type { Begins, FileEntry } from '@/types/api'
-import { createStore } from '@/store'
+import type { FileEntry } from '@/types/api'
 import { tNow } from '@/i18n'
 import { isPressedNow } from '@/ui/dom/realInput'
 import { notifyError } from '@/ui/dom/snackbar'
 import { pageOf } from '@/remote/host/path'
 import { carry, openTab, type Carried, type Giver } from '@/remote/host/carried'
+import { asked, begins } from './asking'
 import { fitted, refOf, shownFile } from './given'
 import { chosen, offersFor, type Offered } from './offers'
 
 type Named = Pick<FileEntry, 'name' | 'size' | 'mime'>
 export type Giving = { from: Giver; needsTab: () => boolean; file: (node: number) => Promise<Named> }
-type Asked = { offered: readonly Offered[]; given: BeginValues; giving: Giving }
-
-export const begins = createStore<Begins | undefined>(undefined)
-export const asked = createStore<Asked | null>(null)
 
 const TOO_MUCH = { people: 'begin.tooMuch.people', files: 'begin.tooMuch.files', size: 'begin.tooMuch.size' } as const
 
@@ -41,7 +37,7 @@ export function open(offered: Offered, given: BeginValues, giving: Giving): void
   void prepared.then((carried) => {
     if (!carried) return
     carry(carried, address)
-    router.visit(address)
+    router.visit(address, { onHttpException: () => void import('@/remote/host/begunWarning').then(({ warnOfReading }) => warnOfReading(app.id, offer.path)) })
   })
 }
 

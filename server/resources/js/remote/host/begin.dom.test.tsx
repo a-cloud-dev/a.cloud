@@ -36,7 +36,7 @@ test('the button is named by the app that opens and takes along only what its fo
   expect(view.container.querySelector('button')?.textContent).toBe('Create event')
 
   await click(view.container.querySelector('button'))
-  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/planner/new'))
+  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/planner/new', { onHttpException: expect.any(Function) }))
   const taken = take('planner')
   expect(taken).toMatchObject({ message: { what: 'event', values: { title: 'Offer' } }, from: { app: 'notes' } })
   expect(JSON.stringify(taken)).not.toContain('secret words')
@@ -80,7 +80,7 @@ test('a menu has an entry for each kind that fits, and the page does not hear wh
   expect(entries().map((entry) => entry.textContent)).toEqual(['Reply', 'Create event', 'New issue'])
 
   await click(entries()[2])
-  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/cases/new'))
+  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/cases/new', { onHttpException: expect.any(Function) }))
   expect(view.sent).toEqual([])
   take('')
 })
@@ -98,7 +98,7 @@ test('it stands in the bar of the page like every other button', async () => {
   expect(inBar()).toBeDefined()
 
   await click(inBar())
-  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/planner/new'))
+  await vi.waitFor(() => expect(visit).toHaveBeenCalledWith('/apps/planner/new', { onHttpException: expect.any(Function) }))
   take('')
   installed()
   expect(inBar()).toBeUndefined()
