@@ -13,8 +13,8 @@ export const enBegin = {
   'begin.lost': 'What you wanted to take along did not arrive. Please go back and try again.',
   'begin.refused': 'The file could not be handed over. Try again or remove it.',
   'begin.files': 'Files',
-  'begin.files.linked': '{name} can open this file once you save.',
-  'begin.files.linkedMany': '{name} can open these files once you save.',
-  'begin.files.copied': '{name} gets a copy once you save.',
-  'begin.files.copiedMany': '{name} gets copies once you save.',
+  'begin.files.linked': '{name} can open this file when you send or save.',
+  'begin.files.linkedMany': '{name} can open these files when you send or save.',
+  'begin.files.copied': '{name} gets a copy when you send or save.',
+  'begin.files.copiedMany': '{name} gets copies when you send or save.',
 }

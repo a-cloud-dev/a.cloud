@@ -15,8 +15,8 @@ export const deBegin: Record<keyof typeof enBegin, string> = {
   'begin.lost': 'Was du mitnehmen wolltest, ist nicht angekommen. Geh zurück und versuche es noch einmal.',
   'begin.refused': 'Die Datei konnte nicht übergeben werden. Versuche es noch einmal oder entferne sie.',
   'begin.files': 'Dateien',
-  'begin.files.linked': '{name} kann diese Datei öffnen, sobald du speicherst.',
-  'begin.files.linkedMany': '{name} kann diese Dateien öffnen, sobald du speicherst.',
-  'begin.files.copied': '{name} bekommt eine Kopie, sobald du speicherst.',
-  'begin.files.copiedMany': '{name} bekommt Kopien, sobald du speicherst.',
+  'begin.files.linked': '{name} kann diese Datei öffnen, wenn du sendest oder speicherst.',
+  'begin.files.linkedMany': '{name} kann diese Dateien öffnen, wenn du sendest oder speicherst.',
+  'begin.files.copied': '{name} bekommt eine Kopie, wenn du sendest oder speicherst.',
+  'begin.files.copiedMany': '{name} bekommt Kopien, wenn du sendest oder speicherst.',
 }
