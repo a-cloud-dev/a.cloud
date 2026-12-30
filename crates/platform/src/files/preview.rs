@@ -1,6 +1,10 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::sync::OwnedMutexGuard;
 
 use acloud_files::previews::{Previews, keep};
 
@@ -13,11 +17,29 @@ use acloud_rights::{
 };
 
 const MAX_PICTURE: i64 = 1 << 20;
+const MAX_DRAWN_FROM: i64 = 50 << 20;
+
+type Turn = Arc<tokio::sync::Mutex<()>>;
+
+#[derive(Clone, Default)]
+pub(super) struct Turns(Arc<Mutex<HashMap<(String, String), Turn>>>);
+
+impl Turns {
+    async fn of(&self, by: &Invocation) -> OwnedMutexGuard<()> {
+        let app = (by.tenant.clone(), by.plugin.clone());
+        let turn = {
+            let mut turns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            turns.entry(app).or_default().clone()
+        };
+        turn.lock_owned().await
+    }
+}
 
 pub trait PreviewPainter: Send + Sync {
     fn small<'a>(
         &'a self,
         picture: &'a Path,
+        content: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>>;
 
     fn paint<'a>(
@@ -45,12 +67,14 @@ impl Drive {
         };
         let node = &access.entry.node;
         let not_drawn = || CapabilityError::Invalid("no picture a.cloud can draw".into());
-        if node.is_dir || !node.mime.starts_with("image/") {
+        if node.is_dir || !node.mime.starts_with("image/") || node.size > MAX_DRAWN_FROM {
             return Err(not_drawn());
         }
         let content = node.content().map_err(refused)?;
+        let _turn = self.turns.of(by).await;
         let source = self.blobs.store.local(content).await.map_err(refused)?;
-        self.painter.small(&source).await.ok_or_else(not_drawn)
+        let drawn = self.painter.small(&source, content).await;
+        drawn.ok_or_else(not_drawn)
     }
 
     pub async fn set_preview(
@@ -84,7 +108,10 @@ impl Drive {
             .local(&picture.hash)
             .await
             .map_err(refused)?;
-        let painted = self.painter.paint(&source).await.ok_or_else(|| {
+        let turn = self.turns.of(by).await;
+        let painted = self.painter.paint(&source).await;
+        drop(turn);
+        let painted = painted.ok_or_else(|| {
             CapabilityError::Invalid("the preview is not a PNG or JPEG picture".into())
         })?;
         let (db, _) = self.access.as_person(access.viewer);

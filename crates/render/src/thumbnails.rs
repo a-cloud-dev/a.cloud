@@ -112,6 +112,26 @@ impl Thumbnails {
         Ok(self.draw(source, &cached, wanted.size, kind).await?)
     }
 
+    pub async fn kept(
+        &self,
+        content: &str,
+        size: u32,
+        draw: impl Future<Output = Option<Vec<u8>>> + Send,
+    ) -> Option<Vec<u8>> {
+        let cached = self.path_for(content, size);
+        if let Ok(Some(bytes)) = read_if_present(&cached).await {
+            return Some(bytes);
+        }
+        let picture = format!("{content}_{size}");
+        let _alone = turn(&self.renders, picture, 1).await.ok()?;
+        if let Ok(Some(bytes)) = read_if_present(&cached).await {
+            return Some(bytes);
+        }
+        let bytes = draw.await?;
+        let _unkept = store(&cached, &bytes).await;
+        Some(bytes)
+    }
+
     fn path_for(&self, blob_hash: &str, size: u32) -> PathBuf {
         let shard = blob_hash.get(..2).unwrap_or("00");
         self.root
@@ -243,5 +263,17 @@ mod tests {
 
         drop(finish);
         let _free = permits.acquire().await.expect("free again");
+    }
+
+    #[tokio::test]
+    async fn a_picture_is_drawn_once_for_its_content_and_size() {
+        let folder = tempfile::tempdir().expect("folder");
+        let thumbnails = Thumbnails::new(folder.path().to_owned());
+
+        let first = thumbnails.kept("abc", 1024, async { Some(vec![1]) }).await;
+        let again = thumbnails.kept("abc", 1024, async { Some(vec![2]) }).await;
+        let smaller = thumbnails.kept("abc", 256, async { Some(vec![3]) }).await;
+
+        assert_eq!((first, again, smaller), (Some(vec![1]), Some(vec![1]), Some(vec![3])));
     }
 }

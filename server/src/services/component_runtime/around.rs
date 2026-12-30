@@ -7,7 +7,7 @@ use acloud_store::{SecretVault, VaultError};
 use futures_util::future::BoxFuture;
 use laravel::{Application, task};
 
-use crate::config::{ClusterConfig, PortsConfig, kept_ports};
+use crate::config::{CloudConfig, ClusterConfig, PortsConfig, kept_ports};
 use crate::identity::vault;
 use crate::services::ChildPainter;
 
@@ -100,7 +100,12 @@ pub(super) fn host(cloud: &Cloud) -> Host {
         cloud,
         Outside {
             vault: Arc::new(AppKeyVault),
-            painter: Arc::new(ChildPainter::default()),
+            painter: Arc::new(ChildPainter::new(
+                laravel::config()
+                    .section::<CloudConfig>()
+                    .data_dir
+                    .join("thumbnails"),
+            )),
             public_url: laravel::config().app.url.clone(),
         },
     )

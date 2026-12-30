@@ -25,6 +25,7 @@ impl PreviewPainter for Nothing {
     fn small<'a>(
         &'a self,
         _: &'a Path,
+        _: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
         Box::pin(async { None })
     }
