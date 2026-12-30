@@ -9728,9 +9728,9 @@ dependencies = [
 
 [[package]]
 name = "wash-runtime"
-version = "2.14.0"
+version = "2.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01b577ca150028221760b872ec1c0047b1a6acef8e10355203a9a77096aa0ab7"
+checksum = "08b3d9f9574131f23304a1563ec755c9b3d426b031ade90f1c61263651ef495e"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -10230,15 +10230,12 @@ dependencies = [
  "http-body-util",
  "hyper",
  "pin-project-lite",
- "rustls",
  "tokio",
- "tokio-rustls",
  "tokio-util",
  "tracing",
  "wasmtime",
  "wasmtime-wasi",
  "wasmtime-wasi-io",
- "webpki-roots 1.0.12",
 ]
 
 [[package]]
