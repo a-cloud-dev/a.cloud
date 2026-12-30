@@ -97,7 +97,7 @@ impl Call<'_> {
                     .await
                     .map_err(fault)?,
             ),
-            ("reading" | "readers" | "mine" | "open-for" | "still" | "changes", _) => {
+            ("reading" | "readers" | "mine" | "open-for" | "picture" | "still" | "changes", _) => {
                 return self.of_kind(function, args).await.map(Some);
             }
             _ => return self.write(function, args).await,

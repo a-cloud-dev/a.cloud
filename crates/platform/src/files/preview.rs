@@ -4,6 +4,7 @@ use std::pin::Pin;
 
 use acloud_files::previews::{Previews, keep};
 
+use crate::files::kinds::person_of;
 use crate::files::{Drive, node_of, refused};
 use crate::{CallBlobs, Uploader};
 use acloud_files::Permissions;
@@ -14,6 +15,11 @@ use acloud_rights::{
 const MAX_PICTURE: i64 = 1 << 20;
 
 pub trait PreviewPainter: Send + Sync {
+    fn small<'a>(
+        &'a self,
+        picture: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>>;
+
     fn paint<'a>(
         &'a self,
         picture: &'a Path,
@@ -21,6 +27,32 @@ pub trait PreviewPainter: Send + Sync {
 }
 
 impl Drive {
+    pub async fn picture(
+        &self,
+        by: &Invocation,
+        person: Option<&str>,
+        id: &str,
+    ) -> CapabilityResult<Vec<u8>> {
+        let node = node_of(id)?;
+        let access = match person {
+            Some(person) => {
+                let person = person_of(by, Some(person))?;
+                let holder = (by.tenant.as_str(), by.plugin.as_str());
+                let mut found = self.access.access_by_kind(holder, person, &[node]).await?;
+                found.remove(&node).ok_or(CapabilityError::NotFound)?
+            }
+            None => self.access.file_access(by, node).await?,
+        };
+        let node = &access.entry.node;
+        let not_drawn = || CapabilityError::Invalid("no picture a.cloud can draw".into());
+        if node.is_dir || !node.mime.starts_with("image/") {
+            return Err(not_drawn());
+        }
+        let content = node.content().map_err(refused)?;
+        let source = self.blobs.store.local(content).await.map_err(refused)?;
+        self.painter.small(&source).await.ok_or_else(not_drawn)
+    }
+
     pub async fn set_preview(
         &self,
         by: &Invocation,

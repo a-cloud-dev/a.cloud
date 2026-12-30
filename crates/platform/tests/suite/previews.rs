@@ -9,12 +9,25 @@ use acloud_platform::testing::outside::without_painter;
 use acloud_platform::{CallBlobs, Host, Outside, PreviewPainter};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 
-use crate::drive::{MAIN, give, own_file};
+use crate::drive::{MAIN, file, give, own_file, root};
 use crate::harness::{Env, NOTES, SCOPE, TestVault};
+use crate::reading_feed::allow;
 
 struct Unchanged;
 
 impl PreviewPainter for Unchanged {
+    fn small<'a>(
+        &'a self,
+        picture: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
+        Box::pin(async move {
+            let bytes = std::fs::read(picture).ok()?;
+            bytes
+                .starts_with(b"the file")
+                .then(|| b"drawn small".to_vec())
+        })
+    }
+
     fn paint<'a>(
         &'a self,
         picture: &'a Path,
@@ -140,4 +153,39 @@ async fn a_stale_version_a_large_file_and_other_bytes_are_refused() {
     let other = set(&env, ada, node, b"<svg/>", &now).await;
     assert!(matches!(other, Err(CapabilityError::Invalid(_))));
     assert_eq!(shown(&env, node).await, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_gets_the_small_picture_of_a_picture_it_may_read() {
+    let env = Env::new().await;
+    let home = root(&env, env.ada).await;
+    let photo = file(&env, env.ada, home, "photo.png", "the file of a photo").await;
+    let letter = file(&env, env.ada, home, "letter.pdf", "the file of a letter").await;
+    let outside = Outside {
+        painter: Arc::new(Unchanged),
+        ..without_painter(Arc::new(TestVault))
+    };
+    let drive = Host::new(&env.cloud, outside).drive;
+    let ada = acting(&env, Principal::User(env.ada));
+    let job = Invocation {
+        is_unattended: true,
+        ..acting(&env, Principal::Service("job".into()))
+    };
+    let (named, photo, letter) = (env.ada.to_string(), photo.to_string(), letter.to_string());
+
+    let early = drive.picture(&job, Some(&named), &photo).await;
+    assert!(matches!(early, Err(CapabilityError::NotFound)));
+    allow(&env, env.ada, false).await;
+
+    let drawn = drive.picture(&job, Some(&named), &photo).await.unwrap();
+    assert_eq!(drawn, b"drawn small");
+    assert_eq!(drive.picture(&ada, None, &photo).await.unwrap(), drawn);
+    let other = drive.picture(&ada, None, &letter).await;
+    assert!(matches!(other, Err(CapabilityError::Invalid(_))));
+    let agent = Invocation {
+        agent_key: Some(1),
+        ..ada
+    };
+    let asked = drive.picture(&agent, None, &photo).await;
+    assert!(matches!(asked, Err(CapabilityError::NotFound)));
 }

@@ -34,6 +34,16 @@ impl ChildPainter {
 }
 
 impl PreviewPainter for ChildPainter {
+    fn small<'a>(
+        &'a self,
+        picture: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
+        Box::pin(async move {
+            let _permit = self.permits.acquire().await.ok()?;
+            self.painted(picture, LARGE).await
+        })
+    }
+
     fn paint<'a>(
         &'a self,
         picture: &'a Path,

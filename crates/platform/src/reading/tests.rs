@@ -152,7 +152,8 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
     (
         "files",
         &[
-            "get", "children", "granted", "open", "reading", "readers", "mine", "open-for", "still",
+            "get", "children", "granted", "open", "reading", "readers", "mine", "open-for",
+            "still", "picture",
         ],
     ),
     ("farewells", &["given-to", "things"]),
