@@ -1,6 +1,6 @@
 # Outside services: webhooks and servers an administrator adds
 
-Both are built (`crates/platform/src/webhooks` and `servers`). They are general pieces of the platform; no line of it knows a field.
+Both are general pieces of the platform (`crates/platform/src/webhooks` and `servers`); no line of them knows a field.
 
 ## A. Webhook: an outside service reports to one plugin
 
@@ -40,14 +40,14 @@ many = true
 
 ```rust
 let all = servers::list("requests")?;
-let Some(server) = servers::get("requests")? else { return setup_hint() };
-secrets::set_for("key", typed, &server)?;
+let Some(server) = all.first() else { return setup_hint() };
+secrets::set_for("key", typed, server)?;
 fetch::post(server.url("/run")).bearer("key").send()?;
-let token = secrets::sign_jwt("key", claims)?;
+let token = secrets::sign_jwt("ticket_key", &claims)?;
 ```
 
-- The administrator enters https host and port on the plugin's page and approves, optionally "in my network" and an own CA. No function of a plugin adds or changes an entry. `get` is the default, `list` all of a `many` entry.
-- Secrets are bound to the entry's host and port (`host`, or `host:port` for a port other than 443); a changed entry removes them, and a redirect to another host or port drops them. `sign_jwt` is HS256 with the plugin's own secret and needs an expiry of at most 6 hours.
+- The administrator enters https host and port on the plugin's page and approves, optionally "in my network" and an own CA. No function of a plugin adds or changes an entry. `list` gives the entered servers: one at most, or several with `many`.
+- Secrets are bound to the entry's host and port (`host`, or `host:port` for a port other than 443); a changed entry removes them, and a redirect to another host or port drops them. `sign_jwt` is HS256 with a key named under `[signing]`, which is never sent as it is, and needs an expiry of at most 6 hours.
 - https always, the certificate must match the entered host (own CA if given). Public addresses only, unless ticked; then private ones are allowed at every connection. Loopback, link-local and cloud metadata never. The check is made on the address connected to. A redirect is checked like every hop of `fetch`: the exception holds for the entry's host only, and keys are left out on another host.
 - The person's browser reaching such a server is not part of this.
 
@@ -59,8 +59,8 @@ Plugin off, removed, or the right taken away: the address answers 404 at once an
 
 | Try | Answer |
 | --- | --- |
-| Guess an address, forge a body | 128-bit key, one 404 for all; constant-time compare, 32-byte secret, HS256 only |
-| Send again | dropped for signed schemes; after 7 days a body without time comes through, handlers must cope |
+| Guess an address, forge a body | random key of 26 characters, one 404 for all; constant-time compare, 32-byte secret, HS256 only |
+| Send again | dropped for signed schemes; after 90 days a body without time comes through, handlers must cope |
 | Flood, slow or huge body | limits per sender before the body, a limit per hook for signed reports and a smaller one for wrong signatures, at most 100 waiting per hook and 1000 per plugin, then 429; time limit |
 | Report from outside the network zone of the app | answered like an unknown address |
 | Slow, large answers fill the node | at most 64 MiB of answers being read per app and node |
@@ -71,7 +71,6 @@ Plugin off, removed, or the right taken away: the address answers 404 at once an
 
 ## Open with "no pinned address"
 
-The certificate binds the name, so a changed DNS answer alone gets nothing. Two gaps remain for a ticked entry:
+The certificate binds the name, so a changed DNS answer alone gets nothing. One gap remains for a ticked entry: an own CA that also signs other internal names lets only the entered name pass, but whoever controls that name's DNS can point it at any internal address: the TLS handshake then reaches it (a port probe) before it fails. No request or secret is sent.
 
-- An own CA that also signs other internal names lets only the entered name pass, but whoever controls that name's DNS can point it at any internal address: the TLS handshake then reaches it (a port probe) before it fails. No request or secret is sent.
-- The exception must hold for this entry only: its connections may not be reused for `[fetch] hosts`, which stay public.
+The exception holds for this entry only: its connections are not reused for `[fetch] hosts`, which stay public.
