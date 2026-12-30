@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import type { FileEntry } from '@/types/api'
-import { VersionList } from '@/features/files'
+import { trashEntries, VersionList } from '@/features/files'
 import { ShareDialog } from '@/features/share'
 import { httpApi } from '@/http/client'
 import { triggerDownload } from '@/http/download'
 import { urls } from '@/http/url'
 import { useT, type MessageKey } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
+import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
+import { SettledButton } from '@/ui/SettledButton'
 import { NameField } from '@/ui/NameField'
 import { Menu } from '@/ui/Menu'
 import { MenuButton } from '@/ui/MenuButton'
@@ -16,7 +18,7 @@ import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { notifyFailure } from '@/ui/dom/signedOutNotice'
 import { notifyError } from '@/ui/dom/snackbar'
 import { closes } from '@/ui/closes'
-import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon } from 'lucide-react'
+import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon, Trash2Icon } from 'lucide-react'
 import type { PartProps } from './part.ts'
 
 type Action = PropsOf<'FileActions'>['actions'][number]
@@ -27,6 +29,7 @@ const KINDS: Record<Action, { label: MessageKey; icon: typeof DownloadIcon; allo
   versions: { label: 'details.tab.versions', icon: HistoryIcon, allowed: (entry) => !entry.isDir },
   rename: { label: 'files.action.rename', icon: PenLineIcon, allowed: (entry) => entry.canEdit && !entry.isMount },
   download: { label: 'files.action.download', icon: DownloadIcon, allowed: (entry) => !entry.isDir },
+  trash: { label: 'files.action.trash', icon: Trash2Icon, allowed: (entry) => entry.canDelete && !entry.isMount },
 }
 
 export function RemoteFileActions({ session, node: { props } }: PartProps<'FileActions'>) {
@@ -76,6 +79,7 @@ export function useGivenFile(plugin: string, node: number | null, actions: reado
 function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; opened: Opened; close: () => void }) {
   const t = useT()
   if (action === 'share') return <ShareDialog entry={entry} onClose={close} />
+  if (action === 'trash') return <TrashQuestion entry={entry} onClose={close} />
   const rename = (name: string) => httpApi.renameGivenFile(plugin, entry.id, name).then(close, (failure: unknown) => failureText(t, failure))
   const restore = (version: number, done: () => void) =>
     void httpApi.restoreGivenVersion(plugin, entry.id, version).then(done, notifyFailure)
@@ -87,5 +91,27 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
         <NameField label={t('files.rename.label')} initial={entry.name} onSave={rename} onCancel={close} />
       )}
     </Dialog>
+  )
+}
+
+function TrashQuestion({ entry, onClose }: { entry: FileEntry; onClose: () => void }) {
+  const t = useT()
+  const trash = () => {
+    onClose()
+    trashEntries([entry])
+  }
+  return (
+    <Dialog
+      onClose={onClose}
+      title={t('plugin.file.trash', { name: entry.name })}
+      actions={
+        <>
+          <Button variant="text" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <SettledButton onClick={trash}>{t('files.action.trash')}</SettledButton>
+        </>
+      }
+    />
   )
 }

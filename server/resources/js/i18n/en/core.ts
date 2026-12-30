@@ -16,6 +16,7 @@ export const enCore = {
   'plugin.older.reload': 'Reload the page',
   'plugin.signedOut.title': 'You are signed out',
   'plugin.signedOut.body': 'Sign in on a new tab, then load this part again. What you wrote on this page stays.',
+  'plugin.file.trash': 'Move “{name}” to the trash?',
   'plugin.file.actions': 'File actions',
   'plugin.file.gone': 'This file is not available to you any more.',
   'plugin.failed.part': 'This part of the page could not be shown.',
