@@ -54,7 +54,7 @@ struct Own {
     line: OnceLock<Line>,
     is_joined: AtomicBool,
     is_leaving: AtomicBool,
-    living: AtomicUsize,
+    living: Arc<AtomicUsize>,
 }
 
 async fn others(c: &mut PgConnection, own: &str) -> Result<Vec<(String, i32)>> {
@@ -81,7 +81,7 @@ impl Servers {
                 line: OnceLock::new(),
                 is_joined: AtomicBool::new(false),
                 is_leaving: AtomicBool::new(false),
-                living: AtomicUsize::new(1),
+                living: Arc::new(AtomicUsize::new(1)),
             }),
         }
     }
@@ -101,6 +101,14 @@ impl Servers {
 
     pub fn begin_to_leave(&self) {
         self.own.is_leaving.store(true, Ordering::SeqCst);
+    }
+
+    pub fn counter(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.own.living)
+    }
+
+    pub fn share_of(&self, limit: usize) -> usize {
+        limit.div_ceil(self.living()).max(1)
     }
 
     pub fn living(&self) -> usize {

@@ -28,7 +28,6 @@ pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
-pub use acloud_people::throttle;
 pub use acloud_people::tokens;
 pub mod transfers;
 pub use acloud_people::users;
@@ -290,6 +289,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         proof,
     } = base;
     let readers = sources::Readers::default();
+    let servers = servers::Servers::new(db.clone());
     Ok(Cloud {
         access: Access::new(base.clone(), proof.clone()),
         agents: Agents::new(db.clone(), Arc::new(homes)),
@@ -319,9 +319,9 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
-        servers: servers::Servers::new(db.clone()),
+        servers: servers.clone(),
         teams: Teams::new(base.clone()),
-        transfers: transfers::Transfers::default(),
+        transfers: transfers::Transfers::default().among(servers),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::new(Db::new(db.clone()), blobs),
         users,

@@ -156,7 +156,8 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     cloud.search.use_embedder(remote.clone());
     cloud.search.use_reranker(remote);
     cloud.transfers =
-        Transfers::limited(config.transfers_per_account, config.transfers_per_address);
+        Transfers::limited(config.transfers_per_account, config.transfers_per_address)
+            .among(cloud.servers.clone());
     Ok(cloud)
 }
 

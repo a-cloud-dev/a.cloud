@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 
 use acloud_runtime::{Limits, Service, ServiceLimits, ServiceState};
@@ -308,4 +310,21 @@ async fn settled(service: &Service, what: impl Fn(&ServiceState) -> bool) {
     };
     let is_settled = tokio::time::timeout(PATIENCE, found).await.is_ok();
     assert!(is_settled, "{:?}", service.state());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_servers_share_what_an_address_may_hold() {
+    let house = House::open(ServiceLimits {
+        servers: Arc::new(AtomicUsize::new(2)),
+        max_unidentified_per_address: 4,
+        first_data: PATIENCE * 10,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let _first = house.enter().await;
+    let _second = house.enter().await;
+
+    let mut refused = Client::new(house.dial().await);
+
+    assert!(refused.is_closed_within(PATIENCE).await);
 }

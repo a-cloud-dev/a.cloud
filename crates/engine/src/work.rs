@@ -212,12 +212,14 @@ impl Core {
             return Ok(None);
         }
         let busy = self.not_to_disturb(&running);
-        let by = self.services.servers.name();
+        let servers = &self.services.servers;
+        let share = servers.share_of(AT_ONCE_PER_PLUGIN.unsigned_abs() as usize);
+        let by = servers.name();
         let claim = Claim {
             by: &by,
             now: self.services.capabilities.work.now().await?,
             running: &busy,
-            per_plugin: AT_ONCE_PER_PLUGIN,
+            per_plugin: i64::try_from(share).unwrap_or(AT_ONCE_PER_PLUGIN),
             limit: 1,
         };
         let found = self

@@ -1,5 +1,7 @@
+use acloud_base::Error;
 use acloud_core::servers::Line;
 use acloud_core::testing::aging::{age_servers, steady_for};
+use acloud_core::transfers::Transfers;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -39,4 +41,33 @@ async fn servers_know_of_each_other_until_they_leave_or_fall_silent(db: PgPool) 
     two.leave().await.unwrap();
     assert_eq!(two.stay().await.unwrap(), 2, "who left does not come back");
     assert_eq!(one.stay().await.unwrap(), 1);
+}
+
+#[sqlx::test]
+async fn servers_share_the_downloads_of_one_person(db: PgPool) {
+    let (one, two) = (world(db.clone()), world(db));
+    let servers = &one.cloud.servers;
+    let transfers = Transfers::limited(4, 8).among(servers.clone());
+    servers.join(line("s3:all/")).await.unwrap();
+    let alone: Vec<_> = (0..5).map(|_| transfers.acquire(Some(1), "a")).collect();
+    assert_eq!(alone.iter().filter(|got| got.is_ok()).count(), 4);
+    drop(alone);
+
+    two.cloud.servers.join(line("s3:all/")).await.unwrap();
+    servers.stay().await.unwrap();
+
+    let shared: Vec<_> = (0..5).map(|_| transfers.acquire(Some(1), "a")).collect();
+    assert_eq!(shared.iter().filter(|got| got.is_ok()).count(), 2);
+}
+
+#[sqlx::test]
+async fn exports_are_counted_over_all_servers(db: PgPool) {
+    let (one, two) = (world(db.clone()), world(db));
+    for cloud in [&one.cloud, &two.cloud, &one.cloud] {
+        cloud.profiles.allow_export(7).await.unwrap();
+    }
+
+    let fourth = two.cloud.profiles.allow_export(7).await;
+
+    assert!(matches!(fourth, Err(Error::Throttled)));
 }

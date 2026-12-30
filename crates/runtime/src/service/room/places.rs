@@ -8,7 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Line, ORDERS_PER_LINE, Room, Seat, State};
 use crate::service::{
-    limits::ServiceLimits,
+    limits::{ServiceLimits, share_of},
     shared::{Counted, Place},
 };
 
@@ -23,7 +23,10 @@ impl Room {
             return None;
         }
         let place = self.shared.place(address)?;
-        let most = self.limits.max_unidentified_per_address;
+        let most = share_of(
+            &self.limits.servers,
+            self.limits.max_unidentified_per_address,
+        );
         let stranger = self.shared.strangers.enter(address, most)?;
         Some(state.take_seat(address, Some(place), Some(stranger)))
     }

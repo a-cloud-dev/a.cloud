@@ -258,7 +258,7 @@ impl Core {
                 })
                 .collect::<Result<_, std::num::TryFromIntError>>()
                 .map_err(|error| error.to_string())?,
-            limits: ServiceLimits::default(),
+            limits: ServiceLimits::among(self.cloud.servers.counter()),
             host: self.part_host(next),
             certificates: self.parts.certificate.clone(),
         };
@@ -272,7 +272,7 @@ impl Core {
     async fn replaced(self: &Arc<Self>, next: &Next, service: &Service) -> Result<(), Hindrance> {
         let lease = self.lease_of(next).await?;
         let replacement = Replacement {
-            limits: ServiceLimits::default(),
+            limits: ServiceLimits::among(self.cloud.servers.counter()),
             host: self.part_host(next),
             grace: GRACE,
         };
