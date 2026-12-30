@@ -27,6 +27,7 @@ export function arrivedByLink(apps: readonly InstalledApp[] | undefined): void {
   const [here, before] = [new URL(location.href), cameFrom()]
   const [to, from] = [appOf(here.pathname), before && appOf(before.pathname)]
   const app = apps?.find(({ id }) => id === from)
-  if (!before || to === null || !app || from === to || isStart(to, here)) return
-  carry({ app: to, message: null, nodes: {}, from: { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: `${before.pathname}${before.search}` }, isTab: false }, `${here.pathname}${here.search}`)
+  const address = `${here.pathname}${here.search}`
+  if (!before || to === null || !app || from === to || isStart(to, here) || isAwaited(address)) return
+  carry({ app: to, message: null, nodes: {}, from: { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: `${before.pathname}${before.search}` }, isTab: false }, address)
 }

@@ -93,6 +93,15 @@ test('leaving for another place tells every app that is left', () => {
   expect(left).toHaveBeenCalled()
 })
 
+test('what already arrived in a tab is not replaced by the link that opened it', () => {
+  const from = { app: 'letters', name: 'Letters', address: '/apps/letters/3', icon: 'inbox' }
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${location.origin}/apps/letters/3`)
+  history.replaceState(null, '', '/apps/mail/new')
+  carry({ app: 'mail', message: { what: 'mail', values: { title: 'x' } }, nodes: {}, from, isTab: true }, '/apps/mail/new')
+  arrivedByLink([{ id: 'letters', name: 'Letters', logo: null, apps: [] }])
+  expect(take('mail')).toMatchObject({ message: { values: { title: 'x' } }, isTab: true })
+})
+
 test('a link opened in a tab of its own is held as well', () => {
   const apps: InstalledApp[] = [{ id: 'letters', name: 'Letters', logo: null, apps: [{ id: 'letters', name: 'Letters', icon: 'inbox', href: '/apps/letters' }] }]
   const before = vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${location.origin}/apps/letters/3`)

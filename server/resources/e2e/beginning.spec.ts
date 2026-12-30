@@ -50,7 +50,12 @@ async function writeLetter(page: Page, subject: string): Promise<void> {
   await expect(page).toHaveURL(/\/apps\/letters\/\d+$/)
 }
 
+const FIRST_MOMENT = 600
+
+const lookAt = (page: Page) => page.waitForTimeout(FIRST_MOMENT)
+
 async function chooseDay(page: Page): Promise<void> {
+  await lookAt(page)
   const day = page.getByLabel('Day', { exact: true })
   await day.fill('1/14/2027')
   await day.press('Tab')
@@ -139,6 +144,7 @@ for (const viewport of WIDTHS) {
       await begin('Send by letter')
       await expect(page.getByText('Letters gets a copy once you save.')).toBeVisible()
       await picture(page, info, 'copied', width)
+      await lookAt(page)
       await page.getByLabel('To', { exact: true }).fill('lena@example.com')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page).toHaveURL(/\/apps\/letters\/\d+$/)
@@ -179,6 +185,7 @@ test('an app cannot store by itself, not from another page of its own and not be
   await page.goto(letter)
   await page.getByRole('link', { name: 'Plan quickly' }).click()
   await expect(page.getByText('Nothing was stored')).toBeVisible()
+  await lookAt(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
 })
@@ -191,6 +198,7 @@ test('a save that fails takes the file back', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Create event' }).click()
   await expect(page.getByText('Planner can open this file once you save.')).toBeVisible()
   const back = page.waitForResponse((answer) => answer.url().endsWith('/begun/back'))
+  await lookAt(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   expect((await back).status()).toBeLessThan(400)
   await expect(page.getByText('an event needs a day')).toBeVisible()
