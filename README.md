@@ -1,8 +1,8 @@
 <h1 align="center">a.cloud</h1>
 
 <p align="center">
-  <strong>Your files and your team on your own server.</strong><br>
-  Open-source files, search and apps from a store. Built with Rust and PostgreSQL.
+  <strong>Your own cloud for files, mail and teamwork.</strong><br>
+  a.cloud is open source and runs on your server. You install only the apps you need.
 </p>
 
 <p align="center">
