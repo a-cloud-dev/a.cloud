@@ -4,6 +4,7 @@ use acloud_base::Error;
 use acloud_core::Cloud;
 use acloud_core::transfers::guarded;
 use acloud_core::users::User;
+use acloud_people::position::{self, PositionChange};
 use acloud_rights::zones::ClientAddress;
 use axum::Extension;
 use axum::body::{Body, to_bytes};
@@ -34,6 +35,8 @@ pub struct ProfileInput {
     email: Option<String>,
     #[serde(default)]
     time_zone: Option<String>,
+    title: Option<String>,
+    department: Option<String>,
 }
 
 #[laravel::input]
@@ -65,6 +68,13 @@ pub async fn update(
             .profiles
             .set_identity(user, &input.display_name, input.email.as_deref())
             .await?;
+    }
+    let position = PositionChange {
+        title: input.title,
+        department: input.department,
+    };
+    if position != PositionChange::default() {
+        position::set_own(&cloud.db, user, &position).await?;
     }
     cloud
         .profiles
@@ -146,6 +156,8 @@ pub async fn export(
         "username": user.username,
         "displayName": user.display_name,
         "email": user.email,
+        "title": user.title,
+        "department": user.department,
         "timeZone": user.time_zone,
         "startPage": user.start_page,
         "createdAt": user.created_at,

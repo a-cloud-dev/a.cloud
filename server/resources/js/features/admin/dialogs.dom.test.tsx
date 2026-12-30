@@ -13,7 +13,7 @@ vi.mock('@inertiajs/react', async (original) => ({
   usePage: () => ({ props: { passwordMinLength: 16 }, url: '/admin/users' }),
 }))
 
-const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: 'anna@example.org', isAdmin: true, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: 2_000_000_000 }, createdAt: 0 }
+const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: 'anna@example.org', isAdmin: true, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: 2_000_000_000 }, createdAt: 0, title: '', department: '', titleFrom: null, departmentFrom: null }
 
 beforeEach(startPage)
 

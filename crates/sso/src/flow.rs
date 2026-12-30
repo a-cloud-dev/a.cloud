@@ -156,6 +156,8 @@ fn lacks_configured_claims(provider: &Provider, verified: &Map<String, Value>) -
         provider.claim_groups.as_deref(),
         provider.claim_admin.as_deref(),
         provider.claim_quota.as_deref(),
+        provider.claim_title.as_deref(),
+        provider.claim_department.as_deref(),
     ];
     wanted
         .into_iter()

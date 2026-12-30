@@ -3,6 +3,7 @@ use super::{
 };
 use crate::By;
 use crate::guesses;
+use crate::position::{PositionChange, place};
 use crate::sessions::{end_all, end_sign_ins, hold, put_back};
 use crate::tokens::EndedAccess;
 use acloud_base::passwords::hash_password;
@@ -11,13 +12,15 @@ use acloud_base::{Error, Result};
 
 impl Users {
     pub async fn create(&self, by: &By<'_>, new: NewUser) -> Result<User> {
-        self.create_in_groups(by, new, &[]).await
+        self.create_in_groups(by, new, &PositionChange::default(), &[])
+            .await
     }
 
-    pub(super) async fn create_in_groups(
+    pub async fn create_in_groups(
         &self,
         by: &By<'_>,
         new: NewUser,
+        position: &PositionChange,
         groups: &[i64],
     ) -> Result<User> {
         validate_username(&new.username)?;
@@ -25,15 +28,29 @@ impl Users {
         let mut tx = self.base.begin();
         by.administer(&mut tx).await?;
         let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
+        let c = tx.conn().await?;
+        place(c, user.id, position).await?;
         if !groups.is_empty() {
-            crate::groups::join(tx.conn().await?, user.id, groups).await?;
+            crate::groups::join(c, user.id, groups).await?;
         }
         tx.commit().await?;
         Ok(user)
     }
 
     pub async fn update(&self, by: &By<'_>, id: i64, update: &UserUpdate) -> Result<User> {
+        self.update_with(by, id, update, &PositionChange::default())
+            .await
+    }
+
+    pub async fn update_with(
+        &self,
+        by: &By<'_>,
+        id: i64,
+        update: &UserUpdate,
+        position: &PositionChange,
+    ) -> Result<User> {
         let (mut tx, _) = by.begin_administering(&self.db).await?;
+        place(&mut tx, id, position).await?;
         let email = update
             .email
             .as_deref()

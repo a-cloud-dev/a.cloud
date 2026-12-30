@@ -4,7 +4,7 @@ import type { AdminUser, LeftThingDelay, LeftThingState, UnmanagedResourceView }
 import { answerErrors, answerWith, control, draw, press, startPage } from '@/test-page'
 import { UnmanagedThings } from './UnmanagedThings'
 
-const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0 }
+const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0, title: '', department: '', titleFrom: null, departmentFrom: null }
 const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', number: '3', createdAt: 1_700_000_000, sharedWith: ['Carol', 'Pilots'], isUnanswered: false, left: null, moreOfApp: 0 }
 const MAIL: UnmanagedResourceView = { ...PLAN, id: 42, app: 'Mail', kind: 'mailbox', number: null, sharedWith: [], left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state: 'undecided', delay: null, mayBeDone: false } }
 const decided = (state: LeftThingState, delay: LeftThingDelay | null, mayBeDone = false): UnmanagedResourceView => ({ ...MAIL, left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state, delay, mayBeDone } })

@@ -100,6 +100,8 @@ mod people;
 #[cfg(test)]
 mod previews;
 #[cfg(test)]
+mod profiles;
+#[cfg(test)]
 mod reading;
 #[cfg(test)]
 mod recovery;

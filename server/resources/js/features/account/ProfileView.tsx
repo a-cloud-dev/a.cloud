@@ -10,7 +10,7 @@ import { DataCard } from './DataCard'
 import { IdentityCard } from './IdentityCard'
 import { ThemeChoice } from './ThemeChoice'
 
-const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, deleteWithPassword: true, canEditIdentity: true }
+const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, deleteWithPassword: true, canEditIdentity: true, canEditPosition: false, title: '', department: '', titleFrom: null, departmentFrom: null }
 
 export function ProfileView({ profile = NO_PROFILE }: { profile?: Profile }) {
   const t = useT()

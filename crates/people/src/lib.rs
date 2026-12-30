@@ -8,6 +8,7 @@ pub mod identity;
 pub mod invitations;
 mod person;
 mod person_named;
+pub mod position;
 pub mod profile;
 pub mod rules;
 pub mod sessions;

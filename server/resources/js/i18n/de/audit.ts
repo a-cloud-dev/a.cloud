@@ -103,6 +103,8 @@ export const deAudit = {
   'audit.sentence.admin.user.create': '{actor} hat das Konto „{object}“ erstellt',
   'audit.action.admin.user.update': 'Benutzer geändert',
   'audit.sentence.admin.user.update': '{actor} hat das Konto „{object}“ geändert',
+  'audit.action.person.position': 'Position oder Abteilung geändert',
+  'audit.sentence.person.position': '{actor} hat Position oder Abteilung von „{object}“ in einer App geändert',
   'audit.action.admin.user.delete': 'Benutzer gelöscht',
   'audit.sentence.admin.user.delete': '{actor} hat das Konto „{object}“ gelöscht',
   'audit.action.admin.user.restore': 'Benutzer wiederhergestellt',

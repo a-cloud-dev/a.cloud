@@ -98,8 +98,20 @@ pub struct UpdateShareRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct SharePerson {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub username: String,
+    pub display_name: String,
+    pub title: String,
+    pub department: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct ShareTargets {
-    pub people: Vec<Person>,
+    pub people: Vec<SharePerson>,
     pub groups: Vec<GroupView>,
 }
 

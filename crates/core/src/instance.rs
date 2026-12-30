@@ -5,6 +5,7 @@ use acloud_base::audit::{Outcome, record};
 use acloud_base::rights::{Kept, Proof, advance};
 use acloud_base::{Db, Tx, set_settings, settings};
 use acloud_files::shares::LinkPolicy;
+use acloud_people::position::OWN_POSITION;
 use sqlx::PgPool;
 
 use crate::home::THEME_OF_THE_DEVICE;
@@ -45,6 +46,7 @@ pub struct InstanceSettings {
     pub link_expiry_days: i64,
     pub link_password_required: bool,
     pub nextcloud_clients: bool,
+    pub own_position: bool,
     pub logo_version: Option<i64>,
 }
 
@@ -64,6 +66,7 @@ pub struct InstanceChange {
     pub link_expiry_days: i64,
     pub link_password_required: bool,
     pub nextcloud_clients: bool,
+    pub own_position: bool,
 }
 
 fn serves_nextcloud(stored: Option<&str>) -> bool {
@@ -115,6 +118,7 @@ impl InstanceSettings {
             link_expiry_days: links.days.unwrap_or(0),
             link_password_required: links.needs_password,
             nextcloud_clients: serves_nextcloud(kept(NEXTCLOUD_CLIENTS)),
+            own_position: kept(OWN_POSITION) == Some("true"),
             logo_version: kept(LOGO).and_then(|version| version.parse().ok()),
         }
     }
@@ -143,6 +147,7 @@ impl Instance {
             LinkPolicy::DAYS,
             LinkPolicy::PASSWORD,
             NEXTCLOUD_CLIENTS,
+            OWN_POSITION,
         ];
         let stored: Vec<(String, String)> = sqlx::query_as(READ)
             .bind(&keys[..])
@@ -187,6 +192,7 @@ impl Instance {
             (LinkPolicy::DAYS, Some(expiry.as_str())),
             (LinkPolicy::PASSWORD, flag(change.link_password_required)),
             (NEXTCLOUD_CLIENTS, flag(change.nextcloud_clients)),
+            (OWN_POSITION, flag(change.own_position)),
         ];
         let mut tx = Db::new(self.db.clone()).begin();
         self.apply_links_rule(&mut tx, by, change.links_enabled)

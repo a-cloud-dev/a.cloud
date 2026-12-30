@@ -6,6 +6,7 @@ use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, UserFilter, UserUpdate};
 use acloud_people::groups::Which;
+use acloud_people::position::{self, PositionChange};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
@@ -37,6 +38,8 @@ pub struct Listing {
     group: String,
     #[default]
     factor: String,
+    #[default]
+    department: String,
 }
 
 fn flag(value: &str, yes: &str, no: &str) -> Option<bool> {
@@ -54,6 +57,7 @@ fn filter_of(listing: &Listing) -> UserFilter {
         disabled: flag(&listing.status, "disabled", "active"),
         group: listing.group.parse().ok(),
         second_factor: flag(&listing.factor, "yes", "no"),
+        department: Some(listing.department.clone()).filter(|name| !name.is_empty()),
     }
 }
 
@@ -73,6 +77,8 @@ pub struct NewAccount {
     is_admin: bool,
     #[validate(min_value(1).message("min_value::min"))]
     quota_bytes: Option<i64>,
+    title: Option<String>,
+    department: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize, Enum)]
@@ -105,6 +111,8 @@ pub struct AccountChanges {
     is_disabled: bool,
     #[validate(min_value(1).message("min_value::min"))]
     quota_bytes: Option<i64>,
+    title: Option<String>,
+    department: Option<String>,
 }
 
 pub async fn index(
@@ -122,8 +130,10 @@ pub async fn index(
         status: listing.status.clone(),
         group: filter_of(&listing).group,
         factor: listing.factor.clone(),
+        department: listing.department.clone(),
     };
-    let (for_deleted, for_unmanaged, for_teams, for_groups, for_invitations) = (
+    let (for_deleted, for_unmanaged, for_teams, for_groups, for_invitations, for_departments) = (
+        Cloud::clone(&cloud),
         Cloud::clone(&cloud),
         Cloud::clone(&cloud),
         Cloud::clone(&cloud),
@@ -156,6 +166,10 @@ pub async fn index(
     .with(
         "invitations",
         inertia::lazy(async move || invitations(&for_invitations).await),
+    )
+    .with(
+        "departments",
+        inertia::lazy(async move || departments(&for_departments).await),
     );
 
     Ok(inertia::render("admin/Users", props))
@@ -175,12 +189,17 @@ async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
     let page: Vec<_> = fetched.into_iter().take(PAGE_SIZE).collect();
     let ids: Vec<i64> = page.iter().map(|user| user.id).collect();
     let used = drive::used_by(&cloud, &ids).await?;
+    let sources = position::sources(&mut *cloud.base.connection().await?).await?;
     let users: Vec<AdminUser> = page
         .iter()
-        .filter_map(|user| Some(views::admin_user(user, *used.get(&user.id)?)))
+        .filter_map(|user| Some(views::admin_user(user, *used.get(&user.id)?, &sources)))
         .collect();
 
     Ok(json!({ "users": users, "hasMore": has_more }))
+}
+
+async fn departments(cloud: &Cloud) -> laravel::Result<Vec<String>> {
+    Ok(cloud.users.departments().await?)
 }
 
 async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountView>> {
@@ -212,6 +231,10 @@ pub async fn store(
         confirm::require(&session)?;
     }
     let operator = by::operator(&account, &arrived);
+    let position = PositionChange {
+        title: input.title,
+        department: input.department,
+    };
     let new = NewUser {
         username: input.username,
         display_name: input.display_name.unwrap_or_default(),
@@ -222,7 +245,7 @@ pub async fn store(
     };
     cloud
         .users
-        .create(&operator.by(&cloud), new)
+        .create_in_groups(&operator.by(&cloud), new, &position, &[])
         .await
         .map_err(|error| Failure::on_field(error, "username"))?;
 
@@ -242,6 +265,10 @@ pub async fn update(
         confirm::require(&session)?;
     }
     let operator = by::operator(&account, &arrived);
+    let position = PositionChange {
+        title: input.title,
+        department: input.department,
+    };
     let update = UserUpdate {
         display_name: input.display_name,
         email: input.email,
@@ -251,7 +278,7 @@ pub async fn update(
     };
     cloud
         .users
-        .update(&operator.by(&cloud), id, &update)
+        .update_with(&operator.by(&cloud), id, &update, &position)
         .await
         .map_err(|error| Failure::on_field(error, "email"))?;
 

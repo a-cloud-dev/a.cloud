@@ -66,7 +66,7 @@ The list is not measured yet. A read-only view of the caller's rights inside the
 
 ## People
 
-`directory` finds and names people and groups. It is a separate capability with its own approval, because a list of all people is personal data. It returns ids and display names. It can also look a person up by a confirmed mail address or user name, and give the user name of an account.
+`directory` finds and names people and groups. It is a separate capability with its own approval, because a list of all people is personal data. It returns ids and display names, and with `positions` the job title and department of a person. It can also look a person up by a confirmed mail address or user name, and give the user name of an account.
 
 ## Budgets
 

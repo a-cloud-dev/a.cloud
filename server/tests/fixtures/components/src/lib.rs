@@ -38,3 +38,5 @@ mod today;
 mod measured;
 #[cfg(feature = "opener")]
 mod opener;
+#[cfg(feature = "chart")]
+mod chart;

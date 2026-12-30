@@ -94,6 +94,7 @@ export const deAdminEngine = {
   'admin.engine.cap.outboundAny': 'Mit jedem Server im Internet auf Port {resource} verbinden',
   'admin.engine.cap.lookups': 'Namen im Internet nachschlagen',
   'admin.engine.cap.http': 'Anfragen an {resource} senden',
+  'admin.engine.cap.platformProfiles': 'Positionen und Abteilungen von Personen ändern',
   'admin.engine.cap.serve': 'Programmen unter {resource} antworten',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.signing': 'Mit einem Schlüssel unterschreiben',

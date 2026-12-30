@@ -103,6 +103,8 @@ export const enAudit = {
   'audit.sentence.admin.user.create': '{actor} created the account “{object}”',
   'audit.action.admin.user.update': 'Changed a user',
   'audit.sentence.admin.user.update': '{actor} changed the account “{object}”',
+  'audit.action.person.position': 'Changed a job title or department',
+  'audit.sentence.person.position': '{actor} changed the job title or department of “{object}” in an app',
   'audit.action.admin.user.delete': 'Deleted a user',
   'audit.sentence.admin.user.delete': '{actor} deleted the account “{object}”',
   'audit.action.admin.user.restore': 'Restored a user',

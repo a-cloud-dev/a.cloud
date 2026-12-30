@@ -55,13 +55,14 @@ async fn claims_map_to_name_quota_admin_and_groups_including_removal(db: PgPool)
     acloud_core::testing::groups::set_members(&w.cloud, manual.id, &[user.id])
         .await
         .unwrap();
+    let person = user.id;
     let names = |w: &World| {
         let db = w.db.clone();
         async move {
             sqlx::query_scalar::<_, String>(
                 "SELECT g.name FROM groups g JOIN group_members m ON m.group_id = g.id WHERE m.user_id = $1 ORDER BY g.name",
             )
-            .bind(user.id)
+            .bind(person)
             .fetch_all(&db)
             .await
             .unwrap()

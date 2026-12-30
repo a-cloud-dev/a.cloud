@@ -5,7 +5,7 @@ import { answerErrors, answerWith, control, draw, field, press, startPage, type 
 import { later } from '@/ui/timers'
 import { SettingsView } from './SettingsView'
 
-const SETTINGS: InstanceSettingsView = { name: 'Acme Cloud', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, nextcloudClients: true, logoVersion: null }
+const SETTINGS: InstanceSettingsView = { name: 'Acme Cloud', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, nextcloudClients: true, ownPosition: false, logoVersion: null }
 
 const settle = () => act(() => new Promise<void>((done) => void later(done, 20)))
 const errorAt = (label: string) => field(label).getAttribute('aria-invalid')
@@ -31,6 +31,16 @@ test('Nextcloud clients are switched off with the other settings', async () => {
   await settle()
 
   expect(seen[0]).toMatchObject({ method: 'put', data: { name: 'Acme Cloud', nextcloudClients: false } })
+})
+
+test('people change their job title and department only once that is switched on', async () => {
+  const seen = answerWith(() => answerErrors({}))
+  await draw(<SettingsView settings={SETTINGS} />)
+  await press('Own job title and department')
+  await press('Save changes')
+  await settle()
+
+  expect(seen[0]).toMatchObject({ method: 'put', data: { name: 'Acme Cloud', ownPosition: true } })
 })
 
 test('a refused name is marked until something is typed again', async () => {

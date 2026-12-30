@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Dialog } from '@/ui/Dialog'
 import { notify } from '@/ui/dom/snackbar'
 import { SelectField } from '@/ui/Fields'
+import { nameAmong } from './users/nameAmong'
 
 type Props = { things: UnmanagedResourceView[]; users: AdminUser[] }
 
@@ -38,7 +39,7 @@ function HandOver({ thing, users, onClose }: { thing: UnmanagedResourceView; use
         </option>
         {users.map((user) => (
           <option key={user.id} value={user.id}>
-            {user.displayName}
+            {nameAmong(users, user)}
           </option>
         ))}
       </SelectField>

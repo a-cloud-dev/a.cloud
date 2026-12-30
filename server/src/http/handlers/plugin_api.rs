@@ -1,5 +1,6 @@
 use axum::Extension;
 use axum::body::{Body, Bytes};
+use axum::http::Method;
 use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
@@ -64,6 +65,14 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
         identity: Identity::User(user.to_string().into()),
         read_only: false,
         is_guest: false,
+        is_by_hand: false,
+    }
+}
+
+pub(super) fn pressing(caller: Caller, method: &Method) -> Caller {
+    Caller {
+        is_by_hand: !method.is_safe(),
+        ..caller
     }
 }
 
@@ -75,6 +84,7 @@ async fn forward(
     incoming: Incoming,
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
+    let caller = pressing(caller, &incoming.parts.method);
     let request = plugin_request(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let reply = flight

@@ -27,7 +27,7 @@ pub async fn index(
         .await?
         .iter()
         .filter(|user| user.id != account.user.id && !user.is_disabled)
-        .map(views::person)
+        .map(views::share_person)
         .collect();
     let groups = groups_of(&cloud, Which::All)
         .await?

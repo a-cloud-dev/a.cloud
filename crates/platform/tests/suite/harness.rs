@@ -38,7 +38,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 19] = [
+pub const INTERFACES: [&str; 20] = [
     "identity",
     "authorization",
     "farewells",
@@ -58,6 +58,7 @@ pub const INTERFACES: [&str; 19] = [
     "http-client",
     "files",
     "package-files",
+    "profiles",
 ];
 
 pub fn database_url() -> String {
@@ -350,6 +351,7 @@ impl Env {
                 identity: Identity::User(user.to_string().into()),
                 read_only: false,
                 is_guest: false,
+                is_by_hand: false,
             },
             files: Vec::new(),
         }

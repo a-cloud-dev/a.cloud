@@ -17,6 +17,7 @@ use crate::mail_submission::wire::MailCall;
 use crate::notifications::wire::NotificationCall;
 use crate::package_files::PackageFileCall;
 use crate::peers::wire::PeerCall;
+use crate::profiles::ProfileCall;
 use crate::search::wire::SearchCall;
 use crate::secrets::wire::SecretCall;
 use crate::servers::wire::ServerCall;
@@ -34,6 +35,7 @@ const ROUTED: &[(&str, &[(&str, bool)])] = &[
     ("package-files", PackageFileCall::FUNCTIONS),
     ("mail-submission", MailCall::FUNCTIONS),
     ("directory", DirectoryCall::FUNCTIONS),
+    ("profiles", ProfileCall::FUNCTIONS),
     ("config", ConfigCall::FUNCTIONS),
     ("webhooks", WebhookCall::FUNCTIONS),
     ("servers", ServerCall::FUNCTIONS),
@@ -148,6 +150,7 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
             "find",
             "lookup",
             "members",
+            "positions",
             "time-zones",
         ],
     ),
@@ -159,6 +162,7 @@ const READ_BEFORE_THE_SPLIT: &[(&str, &[&str])] = &[
     ("mail-submission", &["identities", "submissions"]),
     ("package-files", &["get", "list", "read"]),
     ("peers", &["is-installed"]),
+    ("profiles", &["allowed"]),
     ("search", &["find", "newest", "sift"]),
     ("secrets", &["is-set", "sign", "sign-jwt"]),
     ("servers", &["list"]),

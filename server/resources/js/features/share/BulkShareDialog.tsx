@@ -11,6 +11,7 @@ import { notify } from '@/ui/dom/snackbar'
 import { useDebounced } from '@/ui/hooks/debounce'
 import { GroupBadge } from '@/ui/access/GroupBadge'
 import { roleOptions } from './roles'
+import { noteOf } from './targets'
 import { useShareTargets } from './useShareTargets'
 
 type Props = { entries: readonly FileEntry[]; onClose: () => void }
@@ -50,7 +51,10 @@ export default function BulkShareDialog({ entries, onClose }: Props) {
             <li key={`u${person.id}`} role="option" aria-selected={false}>
               <RowButton className="h-12 gap-3 px-2" disabled={draft.busy} onClick={() => choose({ kind: 'user', id: person.id, name: person.displayName })}>
                 <Avatar name={person.displayName} id={person.id} size={32} />
-                <span className="truncate text-sm">{person.displayName}</span>
+                <span className="grid min-w-0 text-left">
+                  <span className="truncate text-sm">{person.displayName}</span>
+                  <span className="truncate text-xs text-muted-foreground">{noteOf(person)}</span>
+                </span>
               </RowButton>
             </li>
           ))}

@@ -2,12 +2,12 @@ import type { GroupView, UserFilterView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { FilterChip } from '@/ui/kit'
-import { isActive } from './usersQuery'
+import { isActive, NO_FILTERS } from './usersQuery'
 import { XIcon } from 'lucide-react'
 
-type Props = { filters: UserFilterView; groups: GroupView[]; onChange: (next: UserFilterView) => void }
+type Props = { filters: UserFilterView; groups: GroupView[]; departments: string[]; onChange: (next: UserFilterView) => void }
 
-export function UsersFilters({ filters, groups, onChange }: Props) {
+export function UsersFilters({ filters, groups, departments, onChange }: Props) {
   const t = useT()
   const set = (patch: Partial<UserFilterView>) => onChange({ ...filters, ...patch })
   const roleLabel = filters.role === 'admin' ? t('admin.users.admin') : filters.role === 'member' ? t('admin.users.member') : null
@@ -40,6 +40,14 @@ export function UsersFilters({ filters, groups, onChange }: Props) {
         onClear={() => set({ group: null })}
         entries={groups.map((group) => ({ id: String(group.id), label: group.name, onSelect: () => set({ group: group.id }) }))}
       />
+      {departments.length > 0 || filters.department !== '' ? (
+        <FilterChip
+          label={t('person.department')}
+          value={filters.department || null}
+          onClear={() => set({ department: '' })}
+          entries={departments.map((department) => ({ id: department, label: department, onSelect: () => set({ department }) }))}
+        />
+      ) : null}
       <FilterChip
         label={t('admin.users.filter.factor')}
         value={factorLabel}
@@ -50,7 +58,7 @@ export function UsersFilters({ filters, groups, onChange }: Props) {
         ]}
       />
       {isActive(filters) ? (
-        <Button variant="quiet" compact icon={XIcon} onClick={() => onChange({ role: '', status: '', group: null, factor: '' })}>
+        <Button variant="quiet" compact icon={XIcon} onClick={() => onChange(NO_FILTERS)}>
           {t('admin.users.filter.clear')}
         </Button>
       ) : null}

@@ -23,6 +23,7 @@ pub struct InstanceSettingsView {
     pub link_expiry_days: i64,
     pub link_password_required: bool,
     pub nextcloud_clients: bool,
+    pub own_position: bool,
     #[ts(type = "number | null")]
     pub logo_version: Option<i64>,
 }
@@ -39,6 +40,7 @@ pub struct UpdateInstanceSettings {
     pub link_expiry_days: i64,
     pub link_password_required: bool,
     pub nextcloud_clients: bool,
+    pub own_position: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -50,6 +52,11 @@ pub struct ProfileView {
     pub avatar_version: Option<i64>,
     pub delete_with_password: bool,
     pub can_edit_identity: bool,
+    pub can_edit_position: bool,
+    pub title: String,
+    pub department: String,
+    pub title_from: Option<String>,
+    pub department_from: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -59,6 +66,8 @@ pub struct UpdateProfileRequest {
     pub display_name: String,
     pub email: Option<String>,
     pub time_zone: String,
+    pub title: Option<String>,
+    pub department: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

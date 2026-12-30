@@ -38,6 +38,7 @@ mod farewell;
 mod holders;
 mod measured;
 mod outgoing;
+mod profile;
 mod remote;
 mod services;
 
@@ -386,6 +387,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| drive::drive(&step))
                             .or_else(|| farewell::step(&step))
                             .or_else(|| brought::brought(&step))
+                            .or_else(|| profile::profile(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

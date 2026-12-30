@@ -55,6 +55,16 @@ const TIME_ZONES_GIVEN: &str = concat!(
         WHERE tenant = $2 AND plugin_id = $3 AND (everyone OR user_id = users.id
             OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id))))"
 );
+const POSITIONS: &str = concat!(
+    "SELECT id, title, department FROM users WHERE id = ANY($1) AND ",
+    visible!()
+);
+const POSITIONS_GIVEN: &str = concat!(
+    "SELECT id, title, department FROM users WHERE id = ANY($1) AND ",
+    visible!(),
+    " AND EXISTS (SELECT 1 FROM group_members JOIN plugin_resource_shares s USING (group_id)
+        WHERE group_members.user_id = users.id AND s.tenant = $2 AND s.plugin_id = $3)"
+);
 const MEMBERS: &str = concat!(
     "SELECT false, id, display_name FROM group_members JOIN users ON id = user_id
     WHERE group_id = $1 AND user_id > $2 AND ",
@@ -87,6 +97,12 @@ pub struct Party {
 pub struct PartyRef {
     pub is_group: bool,
     pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Position {
+    pub title: String,
+    pub department: String,
 }
 
 fn party((is_group, id, name): (bool, i64, String)) -> Party {
@@ -128,8 +144,8 @@ fn ids(people: &[String]) -> Vec<Option<i64>> {
     people.iter().map(|id| id.parse().ok()).collect()
 }
 
-fn in_order(asked: &[Option<i64>], found: Vec<(i64, String)>) -> Vec<Option<String>> {
-    let known: HashMap<i64, String> = found.into_iter().collect();
+fn in_order<T: Clone>(asked: &[Option<i64>], found: Vec<(i64, T)>) -> Vec<Option<T>> {
+    let known: HashMap<i64, T> = found.into_iter().collect();
     asked
         .iter()
         .map(|id| id.and_then(|id| known.get(&id).cloned()))
@@ -183,6 +199,29 @@ impl Directory {
         .fetch_all(&self.db)
         .await?;
         Ok(in_order(&ids, found))
+    }
+
+    pub async fn positions(
+        &self,
+        by: &Invocation,
+        people: &[String],
+    ) -> CapabilityResult<Vec<Option<Position>>> {
+        let person = self.rights.asking(by).await?;
+        require_few(people.len())?;
+        let ids = ids(people);
+        let found: Vec<(i64, String, String)> = match person {
+            Some(_) => sqlx::query_as(POSITIONS).bind(&ids),
+            None => sqlx::query_as(POSITIONS_GIVEN)
+                .bind(&ids)
+                .bind(&by.tenant)
+                .bind(&by.plugin),
+        }
+        .fetch_all(&self.db)
+        .await?;
+        let found = found
+            .into_iter()
+            .map(|(id, title, department)| (id, Position { title, department }));
+        Ok(in_order(&ids, found.collect()))
     }
 
     pub async fn by_address(

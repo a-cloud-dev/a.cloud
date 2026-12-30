@@ -4,6 +4,7 @@ use acloud_base::passwords::minimum_length;
 
 use super::{NewUser, Users, csv, validate_username};
 use crate::By;
+use crate::position::{PositionChange, is_too_long};
 use acloud_base::secret::random_token;
 use acloud_base::{Error, Result};
 
@@ -27,6 +28,8 @@ pub struct Row {
     pub password: Option<String>,
     pub groups: Vec<String>,
     pub quota_bytes: Option<i64>,
+    pub title: String,
+    pub department: String,
     pub problems: Vec<Problem>,
 }
 
@@ -68,6 +71,8 @@ pub fn parse(text: &str) -> Result<Vec<Row>> {
     }
     let name = column(header, &["displayname", "name", "fullname"]);
     let email = column(header, &["email", "mail"]);
+    let title = column(header, &["title", "jobtitle"]);
+    let department = column(header, &["department"]);
     let password = column(header, &["password"]);
     let groups = column(header, &["groups", "group"]);
     let quota = column(header, &["quotagb", "quota"]);
@@ -86,6 +91,8 @@ pub fn parse(text: &str) -> Result<Vec<Row>> {
                 username: cell(row, Some(username)),
                 display_name: cell(row, name),
                 email: Some(cell(row, email)).filter(|value| !value.is_empty()),
+                title: cell(row, title),
+                department: cell(row, department),
                 password: Some(cell(row, password)).filter(|value| !value.is_empty()),
                 groups: cell(row, groups)
                     .split(['|', ';'])
@@ -193,6 +200,11 @@ impl Users {
                 row.problems
                     .push(problem("password", "invalid_password", String::new()));
             }
+            for (field, text) in [("title", &row.title), ("department", &row.department)] {
+                if is_too_long(text) {
+                    row.problems.push(problem(field, "too_long", text.clone()));
+                }
+            }
             for group in &row.groups {
                 if !known.iter().any(|(name, _)| *name == group.to_lowercase()) {
                     row.problems
@@ -237,7 +249,11 @@ impl Users {
                 quota_bytes: row.quota_bytes,
             };
             let ids = group_ids(&known, &row.groups);
-            let created = self.create_in_groups(by, new, &ids).await;
+            let position = PositionChange {
+                title: Some(row.title.clone()),
+                department: Some(row.department.clone()),
+            };
+            let created = self.create_in_groups(by, new, &position, &ids).await;
             match created {
                 Ok(_) => {
                     outcome.created = true;

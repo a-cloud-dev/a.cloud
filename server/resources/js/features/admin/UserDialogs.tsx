@@ -4,6 +4,7 @@ import { askWhenStale } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { FormDialog, type FormFields } from '@/ui/FormDialog'
+import { DeliveredField } from '@/ui/DeliveredField'
 import { SizeField } from '@/ui/SizeField'
 import { quotaOf, type UserDialog } from './adminDialogState'
 import { DeleteUserDialog } from './DeleteUserDialog'
@@ -12,12 +13,26 @@ type Props = { dialog: UserDialog; users: AdminUser[]; teams: TeamFolderView[]; 
 
 const textOf = (value: FormDataEntryValue | undefined) => String(value ?? '').trim()
 
+const givenIn = (value: FormDataEntryValue | undefined) => (value === undefined ? null : textOf(value))
+
 const detailsOf = (data: FormFields) => ({
   displayName: textOf(data.displayName),
   email: textOf(data.email) || null,
+  title: givenIn(data.title),
+  department: givenIn(data.department),
   isAdmin: data.isAdmin !== undefined,
   quotaBytes: quotaOf(data.quota),
 })
+
+function Position({ user, error }: { user?: AdminUser; error: (field: string) => string | null }) {
+  const t = useT()
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <DeliveredField name="title" label={t('person.title')} defaultValue={user?.title} from={user?.titleFrom} error={error('title')} />
+      <DeliveredField name="department" label={t('person.department')} defaultValue={user?.department} from={user?.departmentFrom} error={error('department')} />
+    </div>
+  )
+}
 
 function Password({ label, error, autoFocus }: { label: string; error: string | null; autoFocus?: boolean }) {
   const t = useT()
@@ -48,6 +63,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
               <TextField name="displayName" label={t('auth.setup.displayName')} error={error('displayName')} autoFocus required />
               <TextField name="username" label={t('auth.setup.username')} error={error('username')} autoComplete="off" required />
               <TextField name="email" type="email" label={t('admin.users.email')} error={error('email')} autoComplete="off" />
+              <Position error={error} />
               <Password label={t('auth.password')} error={error('password')} />
               <SizeField name="quota" label={t('admin.users.quota')} error={error('quotaBytes')} />
               <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
@@ -73,6 +89,7 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
             <>
               <TextField name="displayName" label={t('auth.setup.displayName')} defaultValue={user.displayName} error={error('displayName')} autoFocus required />
               <TextField name="email" type="email" label={t('admin.users.email')} defaultValue={user.email ?? ''} error={error('email')} />
+              <Position user={user} error={error} />
               <SizeField name="quota" label={t('admin.users.quota')} defaultValue={user.usage.quota} error={error('quotaBytes')} />
               <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} defaultChecked={user.isAdmin} />
               <Checkbox name="isDisabled" label={t('admin.users.suspendAccount')} defaultChecked={user.isDisabled} />

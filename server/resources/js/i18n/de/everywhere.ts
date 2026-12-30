@@ -74,4 +74,10 @@ export const deEverywhere = {
   'store.category.integration': 'Verbindungen',
   'store.category.office': 'Office',
   'store.category.misc': 'Sonstiges',
+  'person.title': 'Position',
+  'person.department': 'Abteilung',
+  'person.from': 'Kommt aus {provider}',
+  'person.fromSignOn': 'Kommt aus dem Single Sign-on',
+  'error.code.from_single_sign_on': 'Das kommt aus dem Single Sign-on und wird dort geändert',
+  'person.setByAdmin': 'Von der Verwaltung festgelegt',
 } as const

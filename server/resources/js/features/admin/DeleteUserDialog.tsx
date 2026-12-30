@@ -6,6 +6,7 @@ import { Dialog } from '@/ui/Dialog'
 import { SelectField } from '@/ui/Fields'
 import { RadioList } from '@/ui/RadioList'
 import { DeletionPlan } from './DeletionPlan'
+import { nameAmong } from './users/nameAmong'
 
 type Props = { user: AdminUser; users: AdminUser[]; teams: TeamFolderView[]; onClose: () => void }
 
@@ -17,7 +18,7 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
   const t = useT()
   const [mode, setMode] = useState<DeletionMode>('keep')
   const [target, setTarget] = useState<number | ''>('')
-  const options = mode === 'user' ? users.filter((other) => other.id !== user.id && !other.isDisabled).map((other) => ({ id: other.id, label: other.displayName })) : teams.map((team) => ({ id: team.id, label: team.name }))
+  const options = mode === 'user' ? users.filter((other) => other.id !== user.id && !other.isDisabled).map((other) => ({ id: other.id, label: nameAmong(users, other) })) : teams.map((team) => ({ id: team.id, label: team.name }))
   const ready = mode === 'keep' || target !== ''
   const remove = () =>
     router.delete(`/admin/users/${user.id}`, {

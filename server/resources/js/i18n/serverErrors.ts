@@ -25,6 +25,7 @@ const CODES: Record<string, MessageKey> = {
   not_found: 'error.code.not_found',
   forbidden: 'error.forbidden',
   unauthorized: 'error.signedOut',
+  from_single_sign_on: 'error.code.from_single_sign_on',
   invalid: 'error.code.invalid',
   confirmation_required: 'error.code.confirmation_required',
   confirmation_invalid: 'error.code.confirmation_invalid',

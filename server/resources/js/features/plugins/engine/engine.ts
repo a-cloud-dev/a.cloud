@@ -37,6 +37,7 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
   ['acloud:platform/search', 'admin.engine.cap.platformSearch'],
   ['acloud:platform/live', 'admin.engine.cap.platformLive'],
   ['acloud:platform/blobs', 'admin.engine.cap.platformBlobs'],
+  ['acloud:platform/profiles', 'admin.engine.cap.platformProfiles'],
   ['acloud:platform/mail-submission', 'admin.engine.cap.platformMailSubmission'],
   ['acloud:platform/secrets', 'admin.engine.cap.platformSecrets'],
   ['acloud:platform/files', 'admin.engine.cap.platformFiles'],

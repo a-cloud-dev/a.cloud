@@ -74,4 +74,10 @@ export const enEverywhere = {
   'store.category.integration': 'Connections',
   'store.category.office': 'Office',
   'store.category.misc': 'Other',
+  'person.title': 'Job title',
+  'person.department': 'Department',
+  'person.from': 'Comes from {provider}',
+  'person.fromSignOn': 'Comes from single sign-on',
+  'error.code.from_single_sign_on': 'This comes from single sign-on and is changed there',
+  'person.setByAdmin': 'Set by an administrator',
 } as const
