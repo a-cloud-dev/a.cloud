@@ -4557,6 +4557,8 @@ tests = [
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way when the app is updated are in the text",
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way are in the text when somebody reloads before the page hears of the update",
   "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::words that were not sent yet when the page is loaded again are in the text afterwards, once",
+  "server/resources/js/http/liveRooms.test.ts::a page that comes back after its app was updated hears it and does not try again",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever wrote offline while the app was updated keeps every word and can go on",
   "server/resources/e2e-plugins/updates.spec.ts::a text that cannot be opened again after an update says so",
   "server/resources/js/remote/host/collabRenewal.dom.test.tsx::a page whose shared texts are closed by an update loads itself again, once",
 ]

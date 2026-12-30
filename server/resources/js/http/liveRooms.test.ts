@@ -132,6 +132,24 @@ const failing = (statuses: number[], waits: number[]) => {
   return { rooms, joins, again: () => pending.shift()?.() }
 }
 
+test('a page that comes back after its app was updated hears it and does not try again', async () => {
+  const heard: unknown[] = []
+  const waits: number[] = []
+  const { rooms, joins } = failing([200, 409], waits)
+  rooms.join(gallery, (message) => heard.push(message))
+  rooms.receive(joined('me'))
+  heard.length = 0
+
+  rooms.disconnected('tab')
+  rooms.connected('back')
+  await vi.waitFor(() => expect(heard).toEqual([{ t: 'closed', room: { kind: 'file', id: '7' }, reason: 'updated' }]))
+  rooms.connected('again')
+
+  expect(joins).toEqual([200, 409])
+  expect(waits).toEqual([])
+  expect(rooms.wanted()).toBe(false)
+})
+
 test('a room without a free seat is tried once more when lost seats are free again, then the app is told', async () => {
   const heard: unknown[] = []
   const waits: number[] = []

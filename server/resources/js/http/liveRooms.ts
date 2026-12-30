@@ -122,6 +122,7 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
       const { kind, id } = entry.name
       if (hasStatus(failure, TOO_MANY)) return findNoSeat(entry)
       if (hasStatus(failure, FORBIDDEN)) return take(entry, { t: 'closed', room: { kind, id }, reason: 'revoked' })
+      if (isRefused(failure)) return take(entry, { t: 'closed', room: { kind, id }, reason: 'updated' })
       if (!isPassing(failure)) throw failure
       entry.missed += 1
       tryAgain(entry, comingBack(entry.missed))

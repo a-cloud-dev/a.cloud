@@ -76,6 +76,24 @@ test('letters still on their way are in the text when somebody reloads before th
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
 })
 
+test('whoever wrote offline while the app was updated keeps every word and can go on', async ({ page, context, request }) => {
+  await writeAround(page)
+  await page.waitForTimeout(500)
+  const refused = page.waitForResponse((response) => response.url().endsWith('/live/draft/1/join') && response.status() === 409)
+  await context.setOffline(true)
+  await page.keyboard.type(' again', { delay: 30 })
+  await request.post('/__mock/plugins/update?unheard')
+
+  await context.setOffline(false)
+  await refused
+
+  await expect.poll(() => editions(page)).toBe(2)
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+  await page.keyboard.type(' today', { delay: 30 })
+  await expect(page.getByText(/"text":"Pier 4 opens again today at noon"/)).toBeVisible({ timeout: 15_000 })
+})
+
 test('a text that cannot be opened again after an update says so', async ({ page }) => {
   await writeAround(page)
   await page.route('**/apps/showcase/draft', (route) => route.abort())
