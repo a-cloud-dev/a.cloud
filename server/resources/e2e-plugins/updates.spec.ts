@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { painted } from '../e2e/support/moments.ts'
+import { painted, timePasses } from '../e2e/support/moments.ts'
 import { enter, requestLog, update } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
@@ -13,6 +13,17 @@ const kept = (page: Page, words: string) => expect(page.getByText(`"text":"${wor
 const editions = async (page: Page) => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
 
 const editionOf = (request: Request): string | undefined => request.headers()['x-plugin-edition']
+
+async function hearsOfTheUpdateWhileWriting(page: Page, words: string): Promise<void> {
+  const firstLetter = page.waitForRequest((request) => editionOf(request) !== undefined)
+  await page.keyboard.type(words.slice(0, 5), { delay: 40 })
+  const before = editionOf(await firstLetter)
+
+  const knowsOfTheUpdate = page.waitForRequest((request) => ![undefined, before].includes(editionOf(request)))
+  await update(page)
+  await page.keyboard.type(words.slice(5), { delay: 40 })
+  await knowsOfTheUpdate
+}
 
 async function reloadAgainIfTheQuestionWasWithdrawn(page: Page, words: string): Promise<void> {
   await page.evaluate(() => Object.assign(window, { isBefore: true }))
@@ -137,19 +148,31 @@ test('a page takes the update as soon as nothing on it is unsaved any more', asy
   await expect(page.getByText('Sent Yes, at eight, And bring the oars')).toBeVisible()
 })
 
+test('whoever stops to think for ten minutes in a plain field loses no letter to an update', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/apps/showcase/echo')
+  const note = page.getByLabel('Note', { exact: true })
+  await note.click()
+  await hearsOfTheUpdateWhileWriting(page, 'Pier 4 is')
+
+  await page.clock.fastForward('10:00')
+  await page.keyboard.type(' open', { delay: 40 })
+
+  await expect(note).toBeFocused()
+  await expect(note).toHaveValue('Pier 4 is open')
+  expect(await editions(page)).toBe(1)
+  await note.blur()
+  await timePasses(page, 1000)
+  await expect.poll(() => editions(page)).toBe(2)
+  await expect(note).toHaveValue('Pier 4 is open')
+})
+
 test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
   const words = 'Pier 4 is still'
   await page.goto('/apps/showcase/echo')
   const note = page.getByLabel('Note', { exact: true })
   await note.click()
-  const firstLetter = page.waitForRequest((request) => editionOf(request) !== undefined)
-  await page.keyboard.type(words.slice(0, 5), { delay: 40 })
-  const before = editionOf(await firstLetter)
-
-  const knowsOfTheUpdate = page.waitForRequest((request) => ![undefined, before].includes(editionOf(request)))
-  await update(page)
-  await page.keyboard.type(words.slice(5), { delay: 40 })
-  await knowsOfTheUpdate
+  await hearsOfTheUpdateWhileWriting(page, words)
   await painted(page)
   await expect(note).toBeFocused()
   await page.keyboard.type(' open', { delay: 40 })
