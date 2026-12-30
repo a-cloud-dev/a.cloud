@@ -6,6 +6,7 @@ export type PageResult = { component: string; props: Record<string, unknown> } |
 const SECURITY = { hasPassword: true, twoFactorPolicy: 'optional', mustEnroll: false, totpEnabled: true, recoveryRemaining: 8, passkeys: [{ id: 1, name: 'Laptop', createdAt: 1_760_000_000, lastUsedAt: 1_765_000_000 }], notices: [], identities: [], linkable: [] }
 
 export function resolvePage(session: Session, path: string): PageResult {
+  if (path === '/about') return { component: 'About', props: { about: { version: 'dev', sourceUrl: 'https://example.org/', apps: [] } } }
   if (session.userId === null) return path === '/login' ? { component: 'auth/Login', props: { login: { sso: [], ssoOnly: false, error: null } } } : { redirect: '/login' }
   switch (path) {
     case '/':

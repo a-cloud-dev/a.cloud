@@ -10,6 +10,7 @@ const LIVE = /^\/apps\/[a-z]+\/live\/([^/]+)\/([^/]+)\/(join|ops|presence|signal
 const text = v.fallback(v.string(), '')
 const body = v.object({
   stream: text,
+  digest: text,
   member: text,
   batch: text,
   data: text,
@@ -24,13 +25,16 @@ let streams = new Map<string, ServerResponse>()
 let count = 0
 let echoes = 0
 let line = 0
+let joinedWith = new Set<string>()
+let outdated: ReadonlySet<string> = new Set()
 
 export function resetRooms(): void {
-  streams.forEach((response) => response.end())
+  loseStreams()
   rooms = new Map()
-  streams = new Map()
   echoes = 0
   line = 0
+  joinedWith = new Set()
+  outdated = new Set()
 }
 
 export const onTheLine = (path: string): Promise<void> => new Promise((resolve) => (line > 0 && LIVE.test(path) ? setTimeout(resolve, line) : resolve()))
@@ -67,7 +71,13 @@ const shown = (room: Room) => room.members.map(({ member, state }) => ({ member,
 
 export const loadAgain = (): void => streams.forEach((response) => response.write(`data: ${JSON.stringify({ only: [] })}\n\n`))
 
+export function loseStreams(): void {
+  streams.forEach((response) => response.end())
+  streams = new Map()
+}
+
 export function closeRooms(reason: 'revoked' | 'updated'): void {
+  if (reason === 'updated') outdated = new Set(joinedWith)
   rooms.forEach((room, key) => {
     const [kind = '', id = ''] = key.split('/')
     room.members.forEach(({ stream }) => send(stream, { t: 'closed', room: { kind, id }, reason }))
@@ -85,6 +95,8 @@ export function liveRoom(path: string, given: unknown): { status: number; body: 
   const all = (next: Room, message: RoomMessage) => next.members.forEach((member) => send(member.stream, message))
   const keep = (next: Room) => void rooms.set(key, next)
   if (action === 'join') {
+    if (outdated.has(asked.digest)) return { status: 409, body: {} }
+    joinedWith.add(asked.digest)
     count += 1
     const member = `m${count}`
     const next = { ...room, members: [...room.members, { member, stream: asked.stream, state: null }] }
