@@ -83,6 +83,30 @@ async fn the_dialog_learns_which_ways_an_account_has(app: Application) {
         .acting_as(&account)
         .await;
 
-    let expected = json!({"password": true, "code": false, "passkey": false});
+    let expected = json!({"password": true, "code": false, "passkey": false, "fresh": false});
     assert_eq!(asked.assert_ok().json(), expected);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_password_the_policy_refuses_confirms_nothing(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+    support::member(&app, "root", true).await;
+    let cloud = app.resolve::<acloud_core::Cloud>().await;
+    cloud.identity.policy.set_sso_only(true).await.expect("sso");
+
+    let asked = app
+        .get("/account/security/confirm")
+        .acting_as(&account)
+        .await;
+    assert_eq!(asked.assert_ok().json()["password"], false);
+    app.post("/account/security/confirm")
+        .json(json!({"currentPassword": support::PASSWORD}))
+        .acting_as(&account)
+        .await;
+
+    let after = app
+        .get("/account/security/confirm")
+        .acting_as(&account)
+        .await;
+    assert_eq!(after.json()["fresh"], false);
 }

@@ -74,6 +74,7 @@ pub struct ConfirmationMethods {
     pub password: bool,
     pub code: bool,
     pub passkey: bool,
+    pub fresh: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

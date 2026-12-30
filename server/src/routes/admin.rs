@@ -4,14 +4,14 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_app_opens, admin_apps, admin_audit, admin_health, admin_invitations,
-    admin_network, admin_search, admin_security, admin_sending, admin_settings, admin_sso,
-    admin_store, admin_store_registry, admin_users, groups, iam, store, team_folder_groups,
-    team_folders, user_deletions, users,
+    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_network,
+    admin_search, admin_security, admin_sending, admin_settings, admin_sso, admin_store,
+    admin_store_registry, admin_users, groups, iam, store, team_folder_groups, team_folders,
+    user_deletions, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
-use crate::routes::widening;
+use crate::routes::guarded;
 
 pub fn routes(route: &mut Router) {
     let administrators = (
@@ -45,17 +45,12 @@ pub fn routes(route: &mut Router) {
         .middleware(administrators)
         .group(app_pages);
     route.middleware(administrators).group(store_routes);
-    route.middleware(administrators).group(widening::routes);
+    route.middleware(administrators).group(guarded::routes);
 }
 
 fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
     route.delete("/apps/{id}", admin_apps::remove);
-    route.delete(
-        "/apps/{id}/data",
-        crate::http::handlers::admin_app_data::delete_left,
-    );
-    route.put("/apps/{id}/opens", admin_app_opens::set);
 }
 
 fn store_routes(route: &mut Router) {
@@ -77,9 +72,7 @@ fn administration(route: &mut Router) {
     route.delete("/settings/logo", admin_settings::logo_destroy);
     route.put("/users/{id}", users::update);
     route.put("/users/{id}/suspension", admin_users::suspend);
-    route.delete("/users/{id}", users::destroy);
     route.get("/users/{id}/deletion", user_deletions::plan);
-    route.delete("/users/{id}/purge", user_deletions::purge);
     route.post("/iam/check", iam::check);
     route.post("/iam/who-can", iam::who_can);
     route.get("/iam/users/{id}/access", iam::what_can);
@@ -99,7 +92,6 @@ fn administration_tenants(route: &mut Router) {
     route.post("/team-folders", team_folders::store);
     route.put("/team-folders/{id}", team_folders::update);
     route.delete("/team-folders/{id}", team_folders::destroy);
-    route.delete("/team-folders/{id}/purge", team_folders::purge);
     route.delete(
         "/team-folders/{id}/groups/{group}",
         team_folder_groups::destroy,
@@ -109,8 +101,6 @@ fn administration_tenants(route: &mut Router) {
 fn administration_system(route: &mut Router) {
     route.get("/sso", admin_sso::index);
     route.get("/audit", admin_audit::index);
-    route.get("/audit/export", admin_audit::export);
-    route.put("/audit/settings", admin_audit::update_settings);
     route.get("/search", admin_search::show);
     route.get("/ai", admin_ai::show);
     route.post("/ai/test", admin_ai::test);

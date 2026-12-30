@@ -5,6 +5,7 @@ import { HttpFailure } from '@/http/client'
 import { identityApi } from '@/http/identity'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
+import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
@@ -17,7 +18,8 @@ type Method = 'password' | 'code' | 'passkey'
 type State = { method: Method | null; secret: string; error: string | null; busy: boolean }
 const initial: State = { method: null, secret: '', error: null, busy: false }
 const WAYS: readonly Method[] = ['password', 'code', 'passkey']
-const EVERY_WAY: ConfirmationMethods = { password: true, code: true, passkey: true }
+const EVERY_WAY: ConfirmationMethods = { password: true, code: true, passkey: true, fresh: false }
+const signOut = () => router.post('/logout')
 
 const askWays = () => identityApi.confirmationMethods().catch(() => EVERY_WAY)
 
@@ -52,7 +54,7 @@ export default function ConfirmBody() {
   if (ways === null) return null
   if (method === null)
     return (
-      <Dialog onClose={cancelConfirmation} title={t('confirm.title')} description={t('confirm.signInAgain')} width={460} confirm={{ label: t('confirm.signOutAndIn'), run: () => router.post('/logout') }}>
+      <Dialog onClose={cancelConfirmation} title={t('confirm.title')} description={t('confirm.signInAgain')} width={460} confirm={{ label: t('confirm.signOutAndIn'), run: signOut }}>
         {null}
       </Dialog>
     )
@@ -93,6 +95,9 @@ export default function ConfirmBody() {
           )}
           {error ? <Callout tone="warning">{error}</Callout> : null}
         </form>
+        <div className="justify-self-start">
+          <Button onClick={signOut}>{t('confirm.signOutAndIn')}</Button>
+        </div>
       </div>
     </Dialog>
   )

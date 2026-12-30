@@ -1,12 +1,11 @@
 import { useRef } from 'react'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
 import type { MenuEntry } from '@/ui/Menu'
 import { FilterChip, SearchField } from '@/ui/kit'
 import { Toolbar } from '@/ui/Toolbar'
 import { AUDIT_ACTIONS, AUDIT_APPS, PERIODS } from './actions'
 import { actionText, appOf, exportHref, outcomeText, periodText, type Filters } from './model'
-import { DownloadIcon } from 'lucide-react'
+import { ExportButton } from './ExportButton'
 
 type Props = { filters: Filters; onChange: (next: Partial<Filters>) => void }
 
@@ -22,13 +21,8 @@ export function AuditToolbar({ filters, onChange }: Props) {
   const events: MenuEntry[] = AUDIT_ACTIONS.map((action) => ({ id: action, label: actionText(t, action), checked: action === event, onSelect: () => onChange({ action }) }))
   const outcomes: MenuEntry[] = OUTCOMES.map((outcome) => ({ id: outcome, label: t(`audit.outcome.${outcome}`), checked: outcome === filters.outcome, onSelect: () => onChange({ outcome }) }))
   const periods: MenuEntry[] = PERIODS.filter((entry) => entry.id !== 'any').map((entry) => ({ id: entry.id, label: periodText(t, entry.id), checked: entry.id === filters.period, onSelect: () => onChange({ period: entry.id }) }))
-  const exportLink = (
-    <Button variant="outlined" icon={DownloadIcon} href={exportHref(filters)} download>
-      {t('audit.export')}
-    </Button>
-  )
   return (
-    <Toolbar label={t('audit.title')} end={exportLink}>
+    <Toolbar label={t('audit.title')} end={<ExportButton href={exportHref(filters)} />}>
       <SearchField label={t('audit.search')} placeholder={t('audit.searchPlaceholder')} defaultValue={filters.q} maxWidth={260} inputRef={query} inputProps={{ name: 'q' }} onSubmit={() => onChange({ q: query.current?.value ?? '' })} />
       <SearchField label={t('audit.who')} placeholder={t('audit.whoPlaceholder')} defaultValue={filters.actor} maxWidth={180} inputRef={person} onSubmit={() => onChange({ actor: person.current?.value ?? '' })} />
       <FilterChip label={t('audit.apps')} value={app ? t(`audit.app.${app}`) : null} entries={apps} onClear={() => onChange({ action: '' })} />

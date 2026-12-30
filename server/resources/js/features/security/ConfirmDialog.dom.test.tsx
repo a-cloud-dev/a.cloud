@@ -30,3 +30,14 @@ test('only the ways the account has are offered', async () => {
   expect(field('Authenticator or recovery code')).toBeTruthy()
   expect(document.body.textContent).not.toContain('Current password')
 })
+
+test('signing out and in again stays reachable beside a password', async () => {
+  has({ password: true, code: false, passkey: false })
+  const post = vi.spyOn(router, 'post').mockImplementation(() => {})
+  await draw(<ConfirmDialog />)
+  await settle()
+
+  await press('Sign out and in again')
+
+  expect(post).toHaveBeenCalledWith('/logout')
+})

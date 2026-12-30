@@ -19,11 +19,11 @@ Single sign-on uses OpenID Connect with PKCE, state and a fully validated ID tok
 Wrong passwords are counted per account, whatever address they come from: 30 in an hour and 100 in a day, for the web form and for WebDAV and OCS together. A name nobody has is counted the same way. After that a password is refused before it is checked, unless it comes from a place the account is known from:
 
 - a browser that completed a sign-in, second factor included. It holds a cookie with a random value that says nothing about anybody. Several accounts can share it.
-- a network (an IPv4 address, or an IPv6 /64) the account completed a sign-in from, or used an app password from.
+- a network (an IPv4 address, or an IPv6 /64) the account completed a sign-in from, or, as a lesser kind, only used an app password from.
 
-Such a place has its own limit of 30 wrong passwords in an hour, so strangers cannot lock a person out. All known networks of an account together take at most 100 wrong passwords a day, so networks collected with a stolen app password give no more guesses. A browser is not part of that sum. Removing any app password forgets all known networks of the account. A right password on its own makes nothing known. Passkeys, single sign-on and app passwords are not affected.
+Such a place has its own limit of 30 wrong passwords in an hour, so strangers cannot lock a person out. All networks with a completed sign-in take together at most 100 wrong passwords a day, and all networks known only from an app password take another 100 of their own, so networks collected with a stolen app password cannot use up the owner's. Such a network also counts as a stranger for second-factor codes. A completed sign-in from it lifts it to the better kind. A browser is part of neither sum. Removing any app password forgets the networks known only from app passwords. A right password on its own makes nothing known. Passkeys, single sign-on and app passwords are not affected.
 
-What stays: during such an attack, somebody on a new network with a new browser cannot sign in with the password. An administrator setting a new password lifts the pause. There is no password reset by mail.
+What stays: during such an attack, somebody on a new network with a new browser cannot sign in with the password. An administrator setting a new password lifts the pause. There is no password reset by mail. Also accepted: whoever shares a network with the person, in the same office for example, can use up what that network may try. A browser used before, a passkey and app passwords go on working.
 
 Places are forgotten 90 days after the last completed sign-in from them (an app password keeps its network known as long as it is used; "remember me" restoring a sign-in does not count), and all at once when the password is changed or reset, when the person signs out everywhere else, and when the account is disabled. A forgotten browser value never counts again: the next sign-in of that browser hands it a new one, so an old copy of the cookie stays worthless. They are deleted with the account. The data export does not contain them, as it contains no sign-ins. No page shows known browsers and networks yet.
 
@@ -35,11 +35,11 @@ Networks the account is known from and all other networks have separate limits p
 
 ## Confirmation
 
-What makes a way in or widens access asks the administrator for a confirmation no older than five minutes: accounts, invitations and imports, a changed or hand-confirmed mail address, passwords and second factors of others, letting an account back in, restoring, group members and team folder groups, access rules, sign-in providers, instance, network and mail settings, app sources, installation, versions, permissions and connections. The page asks and then sends what was typed. Taking access away, signing out and deleting do not ask.
+What makes a way in or widens access asks the administrator for a confirmation no older than five minutes: accounts, invitations and imports, a changed or hand-confirmed mail address, passwords and second factors of others, letting an account back in, restoring, group members and team folder groups, access rules, sign-in providers, instance, network and mail settings, app sources, installation, versions, permissions and connections. The page asks and then sends what was typed. So does what cannot be taken back or leads data out: deleting an account in every way, deleting an account, a team folder or an app's data for good, which app opens which files, how long the audit trail is kept, and its export. Taking access away, signing out and moving a team folder to the bin do not ask.
 
-These routes are one group in `server/src/routes/widening.rs`. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
+These routes are one group in `server/src/routes/guarded.rs`. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
 
-The dialog offers only the ways the account has, and otherwise a button that signs out and in again.
+The dialog offers the ways the account has, leaving out a password the single-sign-on policy refuses, and always a button that signs out and in again.
 
 A recent sign-in counts as a confirmation. Where the provider still has its own session, signing in again over it asks for nothing, so for people without a password, authenticator or passkey the confirmation proves no more than that browser.
 
