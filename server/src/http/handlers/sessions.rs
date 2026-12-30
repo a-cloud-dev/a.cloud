@@ -131,12 +131,7 @@ async fn admit(cloud: &Cloud, input: &ValidRequest<Login>) -> Result<Admission> 
             guesses
                 .note(&input.login, &arrival.ip, "form", "password_paused")
                 .await?;
-            let code = if guesses.is_familiar(&input.login, &places).await? {
-                "login_throttled:3600"
-            } else {
-                "password_paused"
-            };
-            Err(Failure::invalid("login", code))
+            Err(Failure::invalid("login", "password_paused"))
         }
         Err(error) => Err(error.into()),
     }

@@ -258,7 +258,7 @@ export const enCore = {
   'error.code.password_throttled': 'Too many attempts. Try again later.',
   'error.code.credentials_invalid': 'The username or password is not correct',
   'error.code.password_paused':
-    'Too many wrong passwords for this account, so passwords from new devices are paused for up to a day. A browser or network you have signed in from before, a passkey or an app password still works. An administrator can lift the pause by setting a new password.',
+    'Too many wrong passwords for this account. Try again later, or sign in with a passkey or from a browser you have used before. An administrator can lift the pause by setting a new password.',
   'error.code.login_throttled': 'Too many attempts. Try again in {n} seconds.',
   'error.code.cannot_delete_self': 'You cannot delete your own account',
   'error.code.last_administrator': 'At least one administrator must remain',

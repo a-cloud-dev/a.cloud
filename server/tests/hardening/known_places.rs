@@ -237,3 +237,22 @@ async fn signing_out_everywhere_hands_this_browser_a_new_secret(app: Application
         .await
         .assert_authenticated_as(&account);
 }
+
+#[laravel::test(app = support::app)]
+async fn a_known_browser_that_is_paused_hears_no_time_that_may_be_wrong(app: Application) {
+    let _clock = app.freeze_time();
+    support::member(&app, "alice", false).await;
+    let browser = browser_of(&sign_in(&app, HOME, "alice").await);
+    for number in 1..=30u8 {
+        app.post("/login")
+            .with_ip([198, 51, 100, number])
+            .cookie(BROWSER, &browser)
+            .form([("login", "alice"), ("password", "guess")])
+            .await
+            .assert_invalid_messages(&[("login", "credentials_invalid")]);
+    }
+
+    sign_in_with(&app, ELSEWHERE, &browser)
+        .await
+        .assert_invalid_messages(PAUSED);
+}
