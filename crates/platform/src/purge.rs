@@ -12,8 +12,7 @@ use crate::search::indexing::forget_entries;
 
 const ENTRIES: &str = "SELECT id FROM plugin_search_entries WHERE plugin_id = $1";
 
-pub(crate) const FORGET: [&str; 15] = [
-    "DELETE FROM plugin_people WHERE plugin_id = $1",
+pub(crate) const FORGET: [&str; 14] = [
     "DELETE FROM plugin_live_members WHERE plugin_id = $1",
     "DELETE FROM plugin_live_documents WHERE plugin_id = $1",
     "DELETE FROM plugin_work WHERE plugin_id = $1",

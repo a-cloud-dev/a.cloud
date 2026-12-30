@@ -43,7 +43,12 @@ pub async fn tables_that_take_rows_of_absent_apps(db: &PgPool) -> Result<Vec<Str
 }
 
 fn deleted_from() -> impl Iterator<Item = &'static str> {
-    let below = [resources::FORGET, acloud_mail::FORGET, acloud_apps::FORGET];
+    let below = [
+        resources::FORGET,
+        acloud_rights::FORGET_MET,
+        acloud_mail::FORGET,
+        acloud_apps::FORGET,
+    ];
     purge::FORGET
         .into_iter()
         .chain(notices::FORGET)
