@@ -1,0 +1,6 @@
+[[begins]]
+what = "mail"
+icon = "inbox"
+path = "/new"
+names = { en = "Send by letter", de = "Als Brief senden" }
+takes = { title = "line", text = "text", people = "people", files = "copies" }

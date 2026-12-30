@@ -1,0 +1,164 @@
+import type { Page, TestInfo } from '@playwright/test'
+import { expect, test } from './fixtures'
+import { putFile, rootFolderId, row, signIn, xsrf } from './helpers'
+import { faultsOf } from './support/faults'
+import { openPairShelf } from './support/probe'
+import { install, type Shelf } from './support/shelf'
+
+test.use({ actionTimeout: 30_000, world: 'beginning' })
+test.describe.configure({ mode: 'serial' })
+
+const WIDTHS = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const
+
+let shelf: Shelf
+
+test.beforeAll(async ({ browser, cloud }) => {
+  test.setTimeout(900_000)
+  shelf = await openPairShelf()
+  const context = await browser.newContext({ baseURL: cloud.url, locale: 'en-US', storageState: cloud.admin })
+  const page = await context.newPage()
+  page.setDefaultTimeout(30_000)
+  await signIn(page)
+  await shelf.add(page)
+  await shelf.trust(page)
+  await install(page, 'letters')
+  await install(page, 'planner')
+  await context.close()
+})
+
+test.afterAll(() => shelf.close())
+
+const sentBy = (page: Page): string[] => {
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/apps/')) sent.push(`${request.method()} ${new URL(request.url()).pathname}`)
+  })
+  return sent
+}
+
+const picture = (page: Page, info: TestInfo, name: string, width: number) => page.screenshot({ path: info.outputPath(`${name}-${width}.png`), animations: 'disabled' })
+
+async function writeLetter(page: Page, subject: string): Promise<void> {
+  await page.goto('/apps/letters/new')
+  await page.getByLabel('Subject').fill(subject)
+  await page.getByLabel('To', { exact: true }).fill('lena@example.com')
+  await page.getByLabel('Text').fill('Shall we meet about the offer?')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page).toHaveURL(/\/apps\/letters\/\d+$/)
+}
+
+async function chooseDay(page: Page): Promise<void> {
+  const day = page.getByLabel('Day', { exact: true })
+  await day.fill('1/14/2027')
+  await day.press('Tab')
+  await expect(day).toHaveValue('01/14/2027')
+}
+
+for (const viewport of WIDTHS) {
+  const { width } = viewport
+  test.describe(`at ${width}`, () => {
+    test.use({ viewport })
+
+    test(`an event begins out of a letter, filled and stored only by saving, at ${width}`, async ({ page }, info) => {
+      const failures = faultsOf(page)
+      const subject = `Offer ${width}`
+      await writeLetter(page, subject)
+      const letter = new URL(page.url()).pathname
+      await picture(page, info, 'letter', width)
+      const sent = sentBy(page)
+      await page.getByRole('button', { name: 'Create event' }).first().click()
+
+      await expect(page.getByLabel('Title')).toHaveValue(subject)
+      await expect(page.getByLabel('People')).toHaveValue('lena@example.com')
+      await expect(page.getByLabel('Description')).toHaveValue('Shall we meet about the offer?')
+      await expect(page.getByText('From Letters')).toBeVisible()
+      expect(page.url()).toMatch(/\/apps\/planner\/new\?view=form$/)
+      expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('Shall we meet')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      expect(sent).toEqual([])
+      await picture(page, info, 'form', width)
+
+      await page.getByRole('button', { name: 'Back to Letters' }).click()
+      await expect(page).toHaveURL(new RegExp(`${letter}$`))
+      expect(sent).toEqual([])
+      await page.getByRole('button', { name: 'Create event' }).first().click()
+      await chooseDay(page)
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page).toHaveURL(/\/apps\/planner\/\d+$/)
+      expect(sent).toEqual(['POST /apps/planner'])
+      await expect(page.getByText('From Letters')).toBeHidden()
+      await picture(page, info, 'saved', width)
+      await page.getByRole('link', { name: subject }).click()
+      await expect(page).toHaveURL(new RegExp(`${letter}$`))
+      expect(failures).toEqual([])
+    })
+
+    test(`words that are not saved stay, the form opens in a tab of its own, at ${width}`, async ({ page, context }, info) => {
+      await writeLetter(page, `Plan ${width}`)
+      await page.getByLabel('Note').fill('not saved yet')
+      const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Create event' }).first().click()])
+
+      await expect(tab.getByLabel('Title')).toHaveValue(`Plan ${width}`)
+      expect(await tab.evaluate(() => window.opener)).toBeNull()
+      await picture(tab, info, 'tab', width)
+      await Promise.all([tab.waitForEvent('close'), tab.getByRole('button', { name: 'Back to Letters' }).click()])
+      await expect(page.getByLabel('Note')).toHaveValue('not saved yet')
+    })
+
+    test(`a file of Files is linked or sent as a copy, only when saved, at ${width}`, async ({ page }, info) => {
+      const name = `offer-${width}.txt`
+      await putFile(page, await rootFolderId(page), name, 'the offer')
+      const begin = async (entry: string) => {
+        await page.goto('/files')
+        await row(page, new RegExp(name)).click({ button: 'right' })
+        await expect(page.getByRole('menuitem', { name: entry })).toBeVisible()
+        await picture(page, info, 'files', width)
+        await page.getByRole('menuitem', { name: entry }).click()
+      }
+      const given = async () => {
+        await page.goto('/account/app-files')
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        return page.getByText(name).count()
+      }
+
+      await begin('Create event')
+      await expect(page.getByText('Planner can open this file once you save.')).toBeVisible()
+      await picture(page, info, 'linked', width)
+      expect(await given()).toBe(0)
+
+      await begin('Create event')
+      await chooseDay(page)
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByText(`File: ${name}`)).toBeVisible()
+      expect(await given()).toBe(1)
+      await picture(page, info, 'given', width)
+
+      await begin('Send by letter')
+      await expect(page.getByText('Letters gets a copy once you save.')).toBeVisible()
+      await picture(page, info, 'copied', width)
+      await page.getByLabel('To', { exact: true }).fill('lena@example.com')
+      await page.getByRole('button', { name: 'Send', exact: true }).click()
+      await expect(page).toHaveURL(/\/apps\/letters\/\d+$/)
+      await expect(page.getByRole('link', { name })).toBeVisible()
+      expect(await given()).toBe(1)
+    })
+  })
+}
+
+test('an app that is switched off leaves no trace', async ({ page }, info) => {
+  await writeLetter(page, 'Alone')
+  const letter = page.url()
+  await expect(page.getByRole('button', { name: 'Create event' })).toHaveCount(1)
+  const off = await page.request.put('/admin/apps/planner/enabled', { data: { enabled: false }, headers: { 'X-XSRF-TOKEN': await xsrf(page), Accept: 'application/json' }, maxRedirects: 0 })
+  expect(off.status()).toBeLessThan(400)
+
+  await page.goto(letter)
+  await expect(page.getByRole('button', { name: 'Attach from Files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create event' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveCount(1)
+  await picture(page, info, 'without', 1440)
+})

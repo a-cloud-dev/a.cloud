@@ -252,3 +252,17 @@ fn writes_the_registry_of_the_browser_test() {
     std::fs::copy(variable("ACLOUD_PAGE_PACKAGE"), &package).expect("the built package");
     write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &[package]);
 }
+
+#[test]
+#[ignore = "writes the registry that resources/e2e/beginning.spec.ts serves"]
+fn puts_the_two_apps_of_the_browser_test_on_the_shelf() {
+    let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
+    let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
+    let packages = ["ACLOUD_LETTERS_PACKAGE", "ACLOUD_PLANNER_PACKAGE"].map(|name| {
+        let built = std::path::PathBuf::from(variable(name));
+        let package = directory.join(built.file_name().expect("a package"));
+        std::fs::copy(built, &package).expect("the built package");
+        package
+    });
+    write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &packages);
+}

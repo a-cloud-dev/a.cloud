@@ -3609,6 +3609,60 @@ route = "/files"
 control = "Double click and Open with in the file menu"
 
 [[feature]]
+id = "plugins.begin"
+area = "plugins"
+title = "A button of one app, or a file in Files, opens the filled form of another app; nothing is stored before the person saves there, and a file is linked or copied only then"
+status = "done"
+endpoints = ["PUT /account/begins", "PUT /admin/apps/{id}/begins", "POST /account/app-files/{plugin}/begun"]
+tests = [
+  "server/tests/component_http/store_begin.rs::an_app_offers_what_can_begin_in_it_while_it_is_there_and_may_be_used",
+  "server/tests/component_http/store_begin.rs::without_the_right_to_files_the_form_is_offered_without_them",
+  "server/tests/component_http/store_begin.rs::a_linked_file_is_given_when_the_person_saves_and_can_be_taken_back",
+  "server/tests/component_http/store_begin.rs::a_copy_gives_the_app_nothing_in_files",
+  "server/tests/component_http/store_begin.rs::a_file_of_others_and_one_the_giving_app_never_had_are_refused",
+  "server/tests/component_http/store_begin.rs::the_persons_default_goes_before_the_administrators_and_opens_no_file",
+  "crates/platform/tests/suite/begun.rs::a_copy_shares_the_stored_bytes_and_outlives_the_file",
+  "crates/platform/tests/suite/begun.rs::copies_wait_within_the_limits_of_uploads",
+  "crates/platform/tests/suite/begun.rs::only_a_file_the_person_may_read_is_handed_on",
+  "crates/platform/tests/suite/begun.rs::an_app_hands_on_only_what_it_was_given_itself",
+  "crates/platform/tests/suite/begun.rs::nothing_is_handed_on_where_files_are_closed",
+  "crates/platform/tests/suite/begun.rs::a_linked_file_is_an_ordinary_grant_to_read",
+  "crates/plugins/src/package/component_admission/begins.rs::a_word_is_new_or_belongs_to_an_app",
+  "crates/plugins/src/package/component_admission/begins.rs::a_path_stays_inside_the_app",
+  "crates/plugins/src/package/component_admission/begins.rs::one_field_holds_files_and_what_is_needed_is_taken",
+  "server/resources/js/features/beginning/offers.test.ts::an app is offered only what fits, never itself, and a need has to be met",
+  "server/resources/js/features/beginning/offers.test.ts::files are offered only to what takes them",
+  "server/resources/js/features/beginning/offers.test.ts::several apps are asked about unless one is the default",
+  "server/resources/js/features/beginning/offers.test.ts::only the fields the form knows go along, in the type it asks for",
+  "server/resources/js/features/beginning/offers.test.ts::words cannot pretend to be something else and long ones are cut",
+  "server/resources/js/features/beginning/offers.test.ts::too many people or files begin nothing",
+  "server/resources/js/remote/host/carried.dom.test.tsx::it is taken once and only by the app it is for",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a visit elsewhere or a long wait drops it",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a new tab gets it on asking, another window does not",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a tab opened for something else waits for nothing",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a tab opened to begin something takes it from its opener alone and lets go of it",
+  "server/resources/js/features/beginning/BeginDialog.dom.test.tsx::with several apps the person chooses, and can keep the choice",
+  "server/resources/js/remote/host/begun.dom.test.tsx::what was begun reaches the page once, and nothing tells it which file it is",
+  "server/resources/js/remote/host/begun.dom.test.tsx::what was begun for another app is dropped",
+  "server/resources/js/remote/host/begun.dom.test.tsx::nothing is stored before the person does something in the form, reading goes on",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a field filled by the browser is no press, a key in the form is one",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page opened as always stores as always",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a file is handed over when the form is saved, once, and its reference becomes its id",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a file the form does not show is not handed over, a refused one stores nothing",
+  "server/resources/js/remote/host/begin.dom.test.tsx::the button is named by the app that opens and takes along only what its form knows",
+  "server/resources/js/remote/host/begin.dom.test.tsx::without an app for it there is no button and no entry",
+  "server/resources/js/remote/host/begin.dom.test.tsx::a menu has an entry for each kind that fits, and the page does not hear which was chosen",
+  "server/resources/js/remote/host/begin.dom.test.tsx::a label makes it a menu of all that fits",
+  "server/resources/js/remote/host/begin.dom.test.tsx::it stands in the bar of the page like every other button",
+  "server/resources/js/remote/host/linkOf.dom.test.tsx::the address another app gave leads into that app and nowhere else",
+  "server/resources/js/ui/dom/realInput.test.ts::only what a person pressed counts, not what a script or a password manager fills in",
+  "server/resources/e2e/beginning.spec.ts::an app that is switched off leaves no trace",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "The button named by the other app, and the entries in the file menu of Files"
+
+[[feature]]
 id = "files.app-link"
 area = "files"
 title = "A link to a file inside an app asks whoever may read the file to open it with the app; only the click gives the app the file"

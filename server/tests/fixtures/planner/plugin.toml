@@ -1,0 +1,6 @@
+[[begins]]
+what = "event"
+icon = "calendar"
+path = "/new?view=form"
+names = { en = "Create event", de = "Termin erstellen" }
+takes = { title = "line", text = "text", from = "moment", people = "people", about = "link", files = "files" }

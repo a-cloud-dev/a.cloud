@@ -1,0 +1,18 @@
+category = "productivity"
+icon = "assets/icon.svg"
+
+[names]
+en = "Letters"
+
+[summaries]
+en = "Write letters and keep them."
+
+[descriptions]
+en = "Write letters and keep them. Made for the browser tests of a.cloud."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-30"
+
+[changelog.entries]
+en = ["First version."]
