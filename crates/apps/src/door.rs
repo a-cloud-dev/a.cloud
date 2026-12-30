@@ -10,7 +10,7 @@ use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
 use super::generations::lock_scope;
 use super::resolve::Graph;
-use super::stopped::Stopped;
+use super::stopped::{Stopped, first_stopped};
 
 const LOCK: &str = "SELECT scope FROM plugin_component_scopes WHERE scope = $1 FOR UPDATE";
 const APPS: &str = "SELECT p.id, coalesce(p.manifest_json ->> 'name', p.id) AS name,
@@ -265,6 +265,11 @@ impl<'a> Entered<'a> {
             .into_iter()
             .filter(|app| !found.contains_key(*app))
             .collect();
+        if reach.is_some()
+            && let Some(stopped) = first_stopped(c, &new).await?
+        {
+            return Err(ComponentError::Stopped(Box::new(stopped)));
+        }
         let ended = self.ended(c, &new).await?;
         match ended.into_iter().find(|(_, is_allowed)| !is_allowed) {
             Some((name, _)) => Err(ComponentError::NeedsAllowance { name }),

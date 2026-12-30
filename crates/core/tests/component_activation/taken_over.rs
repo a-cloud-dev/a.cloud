@@ -1,6 +1,7 @@
 use acloud_apps::ComponentError;
 use acloud_apps::management::{
-    Ending, Owned, Withdraw, adopt, allow_again, end, managed, managed_from_sources, stop,
+    Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, managed, managed_from_sources,
+    stop,
 };
 use acloud_base::Error;
 use acloud_core::iam::By;
@@ -177,6 +178,33 @@ async fn an_emergency_outlives_the_management_and_every_manager(db: PgPool) -> T
     let mut c = world.cloud.connection().await?;
     let found = managed(&mut c).await?;
     assert!(found.values().all(|app| app.stopped_at.is_some()));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_emergency_outlives_the_removal_of_the_app(db: PgPool) -> TestResult {
+    let (world, _, root, first) = started(db).await?;
+    let anna = world.cloud.by(root);
+    let other = key(&world, root, &wanted("somebody", &Ability::ALL, &[])).await?;
+    let by = by_key(&world, &other);
+    world
+        .stage_by(spec("own"), &by_key(&world, &first))
+        .await?;
+    committed(&world.cloud, async |tx| {
+        stop(tx, Withdraw::App("own"), "leaks", &anna).await?;
+        end(tx, Ending::One(Owned::App("own")), &anna).await
+    })
+    .await?;
+    committed(&world.cloud, async |tx| {
+        acloud_apps::uninstall(tx, "own", &anna).await
+    })
+    .await?;
+
+    let refused = world.stage_by(spec("own"), &by).await;
+
+    assert!(refused.is_err_and(|error| error.to_string().contains("own was switched off")));
+    committed(&world.cloud, async |tx| hand_back(tx, "own", &anna).await).await?;
+    world.stage_by(spec("own"), &by).await?;
     Ok(())
 }
 

@@ -3440,6 +3440,7 @@ tests = [
   "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
   "crates/core/tests/component_activation/managed.rs::an_emergency_stops_no_change_of_other_apps",
   "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_management_and_every_manager",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_removal_of_the_app",
   "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
   "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
   "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",

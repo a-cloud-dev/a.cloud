@@ -1,6 +1,19 @@
-pub const WHOLE_APP: &str = "app";
+use sqlx::PgConnection;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+pub const WHOLE_APP: &str = "app";
+const STOPPED: &str = "SELECT s.plugin_id AS name, s.what,
+        coalesce(u.display_name, '') AS by, s.why, s.stopped_at AS at
+    FROM plugin_stops s LEFT JOIN users u ON u.id = s.stopped_by
+    WHERE s.plugin_id = ANY ($1) ORDER BY s.plugin_id LIMIT 1";
+
+pub(super) async fn first_stopped(
+    c: &mut PgConnection,
+    apps: &[&str],
+) -> acloud_base::Result<Option<Stopped>> {
+    Ok(sqlx::query_as(STOPPED).bind(apps).fetch_optional(c).await?)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Stopped {
     pub name: String,
     pub what: String,

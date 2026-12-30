@@ -6,7 +6,7 @@ CREATE TABLE public.plugin_management (
 );
 
 CREATE TABLE public.plugin_stops (
-    plugin_id text NOT NULL PRIMARY KEY REFERENCES public.plugins (id) ON DELETE CASCADE,
+    plugin_id text NOT NULL PRIMARY KEY,
     stopped_at bigint NOT NULL,
     stopped_by bigint REFERENCES public.users (id) ON DELETE SET NULL,
     what text NOT NULL,
