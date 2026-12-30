@@ -1,0 +1,63 @@
+CREATE TABLE public.plugin_resources_kept (
+    number bigint PRIMARY KEY REFERENCES public.plugin_resources (number) ON DELETE CASCADE,
+    name text CHECK (length(name) BETWEEN 1 AND 120),
+    size bigint CHECK (size >= 0),
+    left_at bigint NOT NULL,
+    decided text CHECK (decided IN ('given', 'delete')),
+    to_person bigint,
+    decided_at bigint,
+    CHECK ((decided IS NULL) = (decided_at IS NULL)),
+    CHECK ((to_person IS NOT NULL) = (decided IS NOT DISTINCT FROM 'given'))
+);
+
+CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+    WITH decision AS (
+        SELECT r.tenant, r.plugin_id, r.number::text AS job_key,
+            CASE k.decided WHEN 'given' THEN 'thing.handed-over' ELSE 'thing.deleted' END AS name,
+            jsonb_build_object('kind', r.kind, 'id', r.resource_id) AS subject,
+            (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS micros
+        FROM public.plugin_resources_kept k
+        JOIN public.plugin_resources r USING (number)
+        WHERE k.number = of_number AND k.decided IS NOT NULL
+    ),
+    waiting AS (
+        SELECT 1 FROM public.plugin_work w
+        JOIN decision d USING (tenant, plugin_id, name, job_key)
+        WHERE w.scope = d.tenant AND w.kind = 'event' AND w.failed_at IS NULL
+    ),
+    given_up AS (
+        DELETE FROM public.plugin_work w USING decision d
+        WHERE (w.scope, w.tenant, w.plugin_id, w.kind, w.name, w.job_key)
+              = (d.tenant, d.tenant, d.plugin_id, 'event', d.name, d.job_key)
+          AND w.failed_at IS NOT NULL
+    )
+    INSERT INTO public.plugin_work
+        (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)
+    SELECT tenant, tenant, plugin_id, 'event', name, job_key,
+        jsonb_build_object('id', gen_random_uuid()::text, 'source', 'platform',
+            'subject', subject, 'at', micros),
+        micros, micros
+    FROM decision
+    WHERE NOT EXISTS (SELECT 1 FROM waiting)
+    ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+        WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
+        DO NOTHING
+$$;
+
+REVOKE ALL ON FUNCTION public.tell_app_of_decision(bigint) FROM PUBLIC;
+
+CREATE FUNCTION public.plugin_resource_decided() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+    PERFORM public.tell_app_of_decision(NEW.number);
+    RETURN NULL;
+END $$;
+
+CREATE TRIGGER decided_tells_the_app AFTER UPDATE OF decided ON public.plugin_resources_kept
+    FOR EACH ROW WHEN (NEW.decided IS NOT NULL AND NEW.decided IS DISTINCT FROM OLD.decided)
+    EXECUTE FUNCTION public.plugin_resource_decided();

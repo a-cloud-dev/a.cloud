@@ -1,7 +1,10 @@
 pub(crate) mod wire;
 
+use std::collections::BTreeMap;
+
+use acloud_base::notices::{Notice, notify};
 use acloud_base::{Db, Tx};
-use acloud_rights::resources::{Left, Settled, settle};
+use acloud_rights::resources::{Decision, Ended, Left, Resource, Settled, end, settle};
 use acloud_rights::{Call, Error, Principal, Result};
 
 use crate::search::indexing::forget_about;
@@ -14,6 +17,18 @@ const TOLD: &str = "SELECT (payload -> 'subject' ->> 'id')::bigint FROM plugin_w
       AND claimed_until > (extract(epoch FROM clock_timestamp()) * 1000000)::bigint
       AND failed_at IS NULL
     FOR SHARE";
+const DECIDED: &str = "SELECT payload -> 'subject' ->> 'kind', payload -> 'subject' ->> 'id',
+        name = 'thing.handed-over'
+    FROM plugin_work
+    WHERE kind = 'event' AND name IN ('thing.handed-over', 'thing.deleted')
+      AND scope = $1 AND tenant = $2 AND plugin_id = $3
+      AND payload ->> 'source' = 'platform' AND payload ->> 'id' = $4
+      AND claimed_until > (extract(epoch FROM clock_timestamp()) * 1000000)::bigint
+      AND failed_at IS NULL
+    FOR SHARE";
+const TELL_AGAIN: &str = "SELECT tell_app_of_decision(number) FROM plugin_resources_kept
+    WHERE decided IS NOT NULL ORDER BY number";
+const LANGUAGE: &str = "SELECT language FROM users WHERE id = $1";
 const DUE: &str = include_str!("../../sql/left_due.sql");
 
 async fn told<'a>(tx: &mut Tx, by: &'a Call, event: &str) -> Result<Left<'a>> {
@@ -31,6 +46,62 @@ async fn told<'a>(tx: &mut Tx, by: &'a Call, event: &str) -> Result<Left<'a>> {
     Ok(Left { by, person })
 }
 
+async fn decided(tx: &mut Tx, by: &Call, event: &str) -> Result<(Resource, Decision)> {
+    if by.principal != Principal::Service(by.plugin.clone()) {
+        return Err(Error::Denied);
+    }
+    let found: Option<(String, String, bool)> = sqlx::query_as(DECIDED)
+        .bind(&by.scope)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .bind(event)
+        .fetch_optional(tx.conn().await?)
+        .await?;
+    let (kind, id, is_given) = found.ok_or(Error::Denied)?;
+    let owner = by.plugin.clone();
+    let decision = match is_given {
+        true => Decision::Given,
+        false => Decision::Delete,
+    };
+    Ok((Resource { owner, kind, id }, decision))
+}
+
+async fn settled(tx: &mut Tx, by: &Call, event: &str) -> Result<()> {
+    let (thing, decision) = decided(tx, by, event).await?;
+    match end(tx.conn().await?, by, &thing, decision).await? {
+        Ended::Given { to, name } => tell_receiver(tx, &by.plugin, to, name.as_deref()).await,
+        Ended::Deleted => forget_about(tx, &by.tenant, &thing).await,
+        Ended::Nothing => Ok(()),
+    }
+}
+
+async fn tell_receiver(tx: &mut Tx, app: &str, to: i64, name: Option<&str>) -> Result<()> {
+    let language: Option<String> = sqlx::query_scalar(LANGUAGE)
+        .bind(to)
+        .fetch_optional(tx.conn().await?)
+        .await?
+        .flatten();
+    let title = match (language.as_deref(), name) {
+        (Some("de"), Some(name)) => format!("„{name}“ gehört jetzt dir"),
+        (Some("de"), None) => "Dir gehört jetzt etwas, das diese App aufbewahrt hat".to_owned(),
+        (_, Some(name)) => format!("“{name}” now belongs to you"),
+        (_, None) => "Something this app kept now belongs to you".to_owned(),
+    };
+    let notice = Notice {
+        app,
+        kind: "handed-over",
+        title: &title,
+        details: BTreeMap::new(),
+        href: Some(&format!("/apps/{app}")),
+    };
+    Ok(notify(tx, &[to], &notice).await?)
+}
+
+async fn tell_again(mut tx: Tx) -> Result<()> {
+    sqlx::query(TELL_AGAIN).execute(tx.conn().await?).await?;
+    Ok(tx.commit().await?)
+}
+
 async fn due(tx: &mut Tx, after: i64, only: Option<i64>) -> Result<Vec<i64>> {
     Ok(sqlx::query_scalar(DUE)
         .bind(after)
@@ -42,6 +113,7 @@ async fn due(tx: &mut Tx, after: i64, only: Option<i64>) -> Result<Vec<i64>> {
 
 pub async fn clear_farewells(db: &Db) -> Result<u64> {
     let (mut cleared, mut after, mut failure) = (0, 0, None);
+    tell_again(db.begin()).await?;
     loop {
         let found = due(&mut db.begin(), after, None).await?;
         for number in &found {

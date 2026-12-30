@@ -934,6 +934,17 @@ route = "/admin/users"
 control = "Nobody can manage this, Hand over"
 
 [[feature]]
+id = "iam.things-left-to-administrators"
+area = "admin"
+title = "Administrators decide who gets what an app kept of a person who is gone, or that it is deleted, by its name and size alone"
+status = "done"
+endpoints = ["GET /admin/users", "PUT /admin/iam/plugin-resources/{id}/manager", "DELETE /admin/iam/plugin-resources/{id}"]
+tests = ["crates/platform/tests/suite/kept.rs::what_an_app_leaves_stays_and_only_administrators_see_its_name_and_size", "crates/platform/tests/suite/kept.rs::a_name_is_one_short_line_without_hidden_signs", "crates/platform/tests/suite/kept.rs::an_app_leaves_only_what_nobody_has_and_only_by_itself", "crates/platform/tests/suite/kept.rs::a_job_leaves_what_lost_its_registration_and_may_correct_the_name", "crates/platform/tests/suite/kept.rs::a_thing_handed_over_belongs_to_the_person_and_only_its_app_hears_it", "crates/platform/tests/suite/kept.rs::a_deleted_thing_stays_until_its_app_has_answered", "crates/platform/tests/suite/kept.rs::only_what_was_left_can_be_deleted", "crates/platform/tests/suite/kept.rs::an_event_that_was_given_up_comes_again_until_it_is_answered", "crates/platform/tests/suite/kept.rs::an_app_that_is_off_is_waited_for_and_one_removed_with_its_data_leaves_nothing", "crates/platform/tests/suite/kept.rs::who_gets_a_thing_and_leaves_before_the_app_answers_leaves_it_again", "crates/platform/tests/suite/kept.rs::the_list_shows_the_50_oldest_of_an_app_and_counts_the_rest", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::deleting what an app left asks first and names it", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::a decision stands and the row says what it waits for", "server/tests/component_http/unmanaged.rs::an_administrator_deletes_what_an_app_left_and_nobody_else_does"]
+[feature.ui]
+route = "/admin/users"
+control = "Nobody can manage this, Delete"
+
+[[feature]]
 id = "iam.roles"
 area = "admin"
 title = "The built-in roles of every app and the actions in them, in one catalogue"

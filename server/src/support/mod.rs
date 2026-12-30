@@ -22,6 +22,7 @@ pub mod retention;
 pub mod search_views;
 pub mod sharing;
 pub mod surface_pass;
+pub mod unmanaged;
 pub mod views;
 
 pub use account::Account;

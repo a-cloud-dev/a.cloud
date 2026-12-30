@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::iam::By;
+use acloud_core::testing::plugin_fill::leave_to_administrators;
 use acloud_core::testing::plugin_store::old_share;
 use acloud_core::users::deletion::Fate;
 use laravel::testing::prelude::*;
@@ -57,4 +58,38 @@ async fn the_clean_up_leaves_only_shared_things_of_a_gone_person_and_an_administ
     let named = json!({"kind": "user", "id": carol.id});
     assert_eq!(world.admin_send("PUT", &manager, named).await.0, 302);
     assert_eq!(listed(&world).await, json!([]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_administrator_deletes_what_an_app_left_and_nobody_else_does() {
+    let world = World::new().await;
+    let digest = release(&world, "1.0.0", "", &[SCHEMA]).await;
+    served(&world, &digest, &[SCHEMA]).await;
+    let carol = support::member(&world.app, "carol", false).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let (_, own) = add(&world, "own").await;
+    let by = By::System("test");
+    let gone = world.member.user.id;
+    let users = &cloud.users;
+    users.remove(&by, gone, Fate::Keep, 30).await.expect("away");
+    users.purge(&by, gone).await.expect("gone");
+    leave_to_administrators(&cloud.db, &own, "anna@example.org", 2048)
+        .await
+        .expect("left");
+
+    let shown = listed(&world).await;
+    let left = json!({"name": "anna@example.org", "size": 2048, "at": 1_700_000_000,
+        "state": "undecided", "delay": null});
+    assert_eq!(shown[0]["left"], left);
+    assert_eq!(shown[0]["number"], json!(null));
+
+    let route = format!("/admin/iam/plugin-resources/{}", shown[0]["id"]);
+    let by_carol = world.app.delete(&route).acting_as(&carol).await;
+    by_carol.assert_forbidden();
+    assert_eq!(world.admin_send("DELETE", &route, json!({})).await.0, 302);
+    let decided = listed(&world).await;
+    assert_eq!(decided[0]["left"]["state"], "deleting");
+    let named = json!({"kind": "user", "id": carol.user.id});
+    let manager = format!("{route}/manager");
+    assert_eq!(world.admin_send("PUT", &manager, named).await.0, 422);
 }

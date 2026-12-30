@@ -17,7 +17,10 @@ WITH due AS (
       AND (w.kind <> 'event' OR EXISTS (
           SELECT 1 FROM plugin_component_subscriptions a
           WHERE (a.scope, a.consumer, a.consumer_digest, a.source, a.name)
-              = (w.scope, w.plugin_id, m.digest, w.payload ->> 'source', w.name)
+              = (w.scope, w.plugin_id, m.digest, w.payload ->> 'source',
+                 CASE WHEN w.payload ->> 'source' = 'platform'
+                           AND w.name IN ('thing.handed-over', 'thing.deleted')
+                      THEN 'person.removed' ELSE w.name END)
             AND (strpos(a.source, ':') = 0 OR EXISTS (
                 SELECT 1 FROM plugin_component_live_connections c
                 WHERE (c.scope, c.generation, c.consumer, c.provider)

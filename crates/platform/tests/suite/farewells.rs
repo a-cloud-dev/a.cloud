@@ -52,7 +52,7 @@ impl Leaving {
         }
     }
 
-    async fn told(&self) -> (Vec<Delivery>, String) {
+    pub(crate) async fn told(&self) -> (Vec<Delivery>, String) {
         let found = claimed(&self.env, now()).await;
         let told = found
             .iter()
@@ -68,7 +68,7 @@ impl Leaving {
         self.told().await.1
     }
 
-    async fn app(&self, plugin: &str, step: &[&str]) -> String {
+    pub(crate) async fn app(&self, plugin: &str, step: &[&str]) -> String {
         let mut call = self.env.invocation(plugin, self.env.ada, SCOPE, &[step]);
         call.caller.identity = Identity::Service(plugin.into());
         let mut said = self.env.call(call, Duration::from_secs(20)).await.unwrap();
@@ -89,7 +89,7 @@ impl Leaving {
         clear_farewells(&self.env.cloud.base).await.unwrap()
     }
 
-    async fn exists(&self, id: &str) -> bool {
+    pub(crate) async fn exists(&self, id: &str) -> bool {
         store::resource_number(&self.env.cloud.db, SCOPE, NOTES, id)
             .await
             .is_ok()

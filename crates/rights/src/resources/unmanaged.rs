@@ -1,27 +1,46 @@
+use super::kept::{Decision, Kept};
 use crate::AppRights;
 use acloud_base::Result;
 use acloud_people::By;
 
-const AT_MOST: i64 = 200;
+const PER_APP: i64 = 50;
 
 const LISTED: &str = concat!(
-    "SELECT r.number, r.plugin_id AS plugin, r.kind, r.resource_id AS id, r.created_at,
-        ARRAY(SELECT coalesce(u.display_name, g.name) FROM plugin_resource_shares s
-              LEFT JOIN users u ON u.id = s.user_id LEFT JOIN groups g ON g.id = s.group_id
-              WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
-                    = (r.tenant, r.plugin_id, r.kind, r.resource_id) AND NOT s.everyone
-              ORDER BY s.id LIMIT 5) AS shared_with
-    FROM plugin_resources r
-    JOIN unnest($1::text[], $2::text[]) AS active (plugin_id, kind) USING (plugin_id, kind)
-    WHERE ",
+    "WITH active AS (SELECT * FROM unnest($1::text[], $2::text[]) AS a (plugin_id, kind)),
+    found AS (
+        SELECT r.number, r.created_at AS since FROM plugin_resources r
+        JOIN active USING (plugin_id, kind)
+        WHERE NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number) AND ",
     include_str!("../../sql/lacks_a_manager.sql"),
     " AND NOT (r.shared AND ",
     include_str!("../../sql/is_managed.sql"),
     ")
-    ORDER BY r.number LIMIT $3"
+        UNION ALL
+        SELECT k.number, k.left_at FROM plugin_resources_kept k
+        JOIN plugin_resources r USING (number) JOIN plugins p ON p.id = r.plugin_id
+    ),
+    placed AS (
+        SELECT r.*, f.since, count(*) OVER (PARTITION BY r.plugin_id) AS of_app,
+            row_number() OVER (PARTITION BY r.plugin_id ORDER BY f.since, r.number) AS place
+        FROM found f JOIN plugin_resources r USING (number)
+    )
+    SELECT r.number, r.plugin_id AS plugin, r.kind, r.resource_id AS id, r.created_at, r.of_app,
+        EXISTS (SELECT 1 FROM plugin_component_live_members m
+            JOIN plugin_component_scopes s
+                ON s.scope = m.scope AND s.active_generation = m.generation
+            WHERE m.plugin_id = r.plugin_id) AS is_on,
+        ARRAY(SELECT coalesce(u.display_name, g.name) FROM plugin_resource_shares s
+              LEFT JOIN users u ON u.id = s.user_id LEFT JOIN groups g ON g.id = s.group_id
+              WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
+                    = (r.tenant, r.plugin_id, r.kind, r.resource_id) AND NOT s.everyone
+              ORDER BY s.id LIMIT 5) AS shared_with,
+        k.name, k.size, k.left_at, k.decided, k.decided_at
+    FROM placed r LEFT JOIN plugin_resources_kept k USING (number)
+    WHERE r.place <= $3
+    ORDER BY r.plugin_id, r.place"
 );
 
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unmanaged {
     pub number: i64,
     pub plugin: String,
@@ -29,6 +48,48 @@ pub struct Unmanaged {
     pub id: String,
     pub created_at: i64,
     pub shared_with: Vec<String>,
+    pub of_app: i64,
+    pub is_on: bool,
+    pub left: Option<Kept>,
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    number: i64,
+    plugin: String,
+    kind: String,
+    id: String,
+    created_at: i64,
+    shared_with: Vec<String>,
+    of_app: i64,
+    is_on: bool,
+    name: Option<String>,
+    size: Option<i64>,
+    left_at: Option<i64>,
+    decided: Option<Decision>,
+    decided_at: Option<i64>,
+}
+
+impl From<Row> for Unmanaged {
+    fn from(row: Row) -> Self {
+        Self {
+            number: row.number,
+            plugin: row.plugin,
+            kind: row.kind,
+            id: row.id,
+            created_at: row.created_at,
+            shared_with: row.shared_with,
+            of_app: row.of_app,
+            is_on: row.is_on,
+            left: row.left_at.map(|left_at| Kept {
+                name: row.name,
+                size: row.size,
+                left_at,
+                decided: row.decided,
+                decided_at: row.decided_at,
+            }),
+        }
+    }
 }
 
 impl AppRights {
@@ -39,11 +100,12 @@ impl AppRights {
             .into_iter()
             .map(|active| (active.plugin, active.kind))
             .unzip();
-        Ok(sqlx::query_as(LISTED)
+        let found: Vec<Row> = sqlx::query_as(LISTED)
             .bind(plugins)
             .bind(kinds)
-            .bind(AT_MOST)
+            .bind(PER_APP)
             .fetch_all(&self.db)
-            .await?)
+            .await?;
+        Ok(found.into_iter().map(Unmanaged::from).collect())
     }
 }

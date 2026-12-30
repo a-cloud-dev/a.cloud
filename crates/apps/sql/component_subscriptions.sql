@@ -23,4 +23,5 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) AS sent ON true
 WHERE (a.plugin_id, a.digest) IN (SELECT * FROM unnest($2::text[], $3::text[]))
+  AND NOT (wanted ->> 'source' = 'platform' AND wanted ->> 'name' IN ('thing.handed-over', 'thing.deleted'))
 ORDER BY 1, 3, 4

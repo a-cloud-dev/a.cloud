@@ -5,6 +5,7 @@ WHERE r.number > $1 AND ($2::bigint IS NULL OR r.number = $2)
            SELECT 1 FROM plugin_resource_shares s
            WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
                  = (r.tenant, r.plugin_id, r.kind, r.resource_id))))
+  AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number)
   AND NOT EXISTS (
       SELECT 1 FROM plugin_resources_left l
       JOIN plugin_work w ON w.payload -> 'subject' ->> 'id' = l.person::text

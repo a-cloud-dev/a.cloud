@@ -5,7 +5,6 @@ pub mod capabilities;
 mod connection_room;
 pub mod events;
 pub mod health;
-pub mod hidden;
 mod history;
 pub mod home;
 mod homes;

@@ -1,4 +1,6 @@
-use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging};
+use acloud_apps::{
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
+};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
@@ -6,7 +8,7 @@ use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
 
 use crate::guest::guest;
-use crate::manifest::EXPORTS;
+use crate::manifest::{EXPORTS, SUBSCRIBED};
 
 pub async fn stage(
     cloud: &Cloud,
@@ -59,4 +61,31 @@ pub async fn stage(
     })
     .await?;
     Ok(ArtifactRef::new(plugin, digest))
+}
+
+fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
+    ComponentSubscription {
+        consumer: artifact.plugin.clone(),
+        consumer_digest: artifact.digest.clone(),
+        source: source.to_owned(),
+        name: name.to_owned(),
+        approved: true,
+        text: None,
+        sender: None,
+        undeclared: false,
+    }
+}
+
+pub async fn approve_events(cloud: &Cloud, scope: &str, artifact: &ArtifactRef) {
+    let asked = SUBSCRIBED
+        .iter()
+        .filter(|(_, name)| !name.starts_with("thing."));
+    for (source, name) in asked {
+        let approved = subscription(artifact, source, name);
+        committed(cloud, async |tx| {
+            acloud_apps::hear(tx, scope, &approved, &By::System("test")).await
+        })
+        .await
+        .unwrap();
+    }
 }

@@ -263,3 +263,16 @@ pub async fn analyze(db: &PgPool) -> Result<()> {
     sqlx::query("ANALYZE").execute(db).await?;
     Ok(())
 }
+
+pub async fn leave_to_administrators(db: &PgPool, id: &str, name: &str, size: i64) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_resources_kept (number, name, size, left_at)
+         SELECT number, $2, $3, 1700000000 FROM plugin_resources WHERE resource_id = $1",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(size)
+    .execute(db)
+    .await?;
+    Ok(())
+}

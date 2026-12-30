@@ -35,6 +35,8 @@ export const enAuditApps = {
   'audit.sentence.admin.plugin.activate': '{actor} activated a set of plugins',
   'audit.action.admin.plugin.rollback': 'Rolled plugins back',
   'audit.sentence.admin.plugin.rollback': '{actor} rolled the plugins back to an earlier set',
+  'audit.action.admin.plugin_resource.delete': 'Deleted what an app had kept',
+  'audit.sentence.admin.plugin_resource.delete': '{actor} deleted what an app had kept, “{object}”',
   'audit.action.admin.plugin_resource.manager': 'Named a manager for a plugin resource',
   'audit.sentence.admin.plugin_resource.manager': '{actor} named a new manager for the plugin resource “{object}”',
   'audit.action.admin.plugin.subscription': 'Allowed or disallowed an event',

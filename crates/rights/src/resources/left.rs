@@ -4,6 +4,7 @@ use acloud_people::gone::{Receiver, receiver};
 use serde_json::json;
 use sqlx::PgConnection;
 
+use super::kept::DECIDED;
 use super::managed::Managed;
 use super::members::NewShare;
 use super::ownership::{delete, move_owner};
@@ -16,7 +17,9 @@ const THINGS: &str = concat!(
     "SELECT r.number, r.kind, r.resource_id, NOT r.shared AS is_owned
     FROM plugin_resources_left l JOIN plugin_resources r USING (number)
     WHERE l.person = $1 AND r.tenant = $2 AND r.plugin_id = $3 AND r.number > $4
-      AND r.owner_id IS NULL AND NOT (r.shared AND ",
+      AND r.owner_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number)
+      AND NOT (r.shared AND ",
     include_str!("../../sql/is_managed.sql"),
     ") ORDER BY r.number LIMIT $5"
 );
@@ -53,7 +56,10 @@ const MAY_SHARE_IT: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares 
         OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $2)))";
 const IS_HERE: &str =
     "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled AND NOT is_team)";
-const SETTLED: &str = "DELETE FROM plugin_resources_left WHERE number = $1";
+const SETTLED: &str = "WITH kept AS (DELETE FROM plugin_resources_kept WHERE number = $1)
+    DELETE FROM plugin_resources_left WHERE number = $1";
+const IS_DECIDED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_kept
+    WHERE number = $1 AND decided IS NOT NULL)";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
@@ -125,7 +131,7 @@ async fn is_managed(conn: &mut PgConnection, number: i64) -> Result<bool> {
         .await?)
 }
 
-async fn is_here(conn: &mut PgConnection, person: i64) -> Result<bool> {
+pub(super) async fn is_here(conn: &mut PgConnection, person: i64) -> Result<bool> {
     Ok(sqlx::query_scalar(IS_HERE)
         .bind(person)
         .fetch_one(conn)
@@ -242,6 +248,13 @@ impl Left<'_> {
             .fetch_optional(&mut *conn)
             .await?;
         let (number, is_shared) = found.ok_or(Error::NotFound)?;
+        let is_decided: bool = sqlx::query_scalar(IS_DECIDED)
+            .bind(number)
+            .fetch_one(&mut *conn)
+            .await?;
+        if is_decided {
+            return Err(Error::Conflict(DECIDED.into()));
+        }
         if is_shared && is_managed(conn, number).await? {
             return Err(Error::Conflict("somebody else manages it".into()));
         }
@@ -274,7 +287,10 @@ impl Left<'_> {
         place.settled(conn).await
     }
 
-    pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
+    async fn alone<'a>(self, conn: &mut PgConnection, resource: &'a Resource) -> Result<Place<'a>>
+    where
+        Self: 'a,
+    {
         let place = self.place(conn, resource).await?;
         let is_shared_out: bool = sqlx::query_scalar(IS_SHARED_OUT)
             .bind(place.number)
@@ -283,6 +299,15 @@ impl Left<'_> {
         if is_shared_out {
             return Err(Error::Conflict("others still have it".into()));
         }
+        Ok(place)
+    }
+
+    pub(super) async fn nobodys(self, conn: &mut PgConnection, resource: &Resource) -> Result<i64> {
+        Ok(self.alone(conn, resource).await?.number)
+    }
+
+    pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
+        let place = self.alone(conn, resource).await?;
         delete(conn, place.tenant, resource).await?;
         place.note(conn, "component.unregister", None).await
     }

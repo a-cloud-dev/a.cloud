@@ -51,6 +51,8 @@ mod guest;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
+mod kept;
+#[cfg(test)]
 mod languages;
 #[cfg(test)]
 mod lifetime;

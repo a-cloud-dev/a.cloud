@@ -4,7 +4,7 @@ use acloud_core::testing::plugin_sql as stmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_apps::{ArtifactRef, ComponentGrant, ComponentSubscription, DEFAULT_COMPONENT_SCOPE};
+use acloud_apps::{ArtifactRef, ComponentGrant, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
@@ -22,9 +22,9 @@ use bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
-use crate::manifest::{SUBSCRIBED, manifest};
+use crate::manifest::manifest;
 use crate::roles::DropRoles;
-use crate::staging::stage;
+use crate::staging::{approve_events, stage};
 use crate::switching::{switched, turn};
 pub use crate::vault::TestVault;
 
@@ -150,19 +150,6 @@ pub async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     artifact
 }
 
-pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
-    ComponentSubscription {
-        consumer: artifact.plugin.clone(),
-        consumer_digest: artifact.digest.clone(),
-        source: source.to_owned(),
-        name: name.to_owned(),
-        approved: true,
-        text: None,
-        sender: None,
-        undeclared: false,
-    }
-}
-
 async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
         plugin: &artifact.plugin,
@@ -188,14 +175,7 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
 
 pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
-        for (source, name) in SUBSCRIBED {
-            let approved = subscription(artifact, source, name);
-            committed(cloud, async |tx| {
-                acloud_apps::hear(tx, SCOPE, &approved, &By::System("test")).await
-            })
-            .await
-            .unwrap();
-        }
+        approve_events(cloud, SCOPE, artifact).await;
     }
     let generation = switched(cloud, SCOPE, artifacts).await;
     for artifact in artifacts {

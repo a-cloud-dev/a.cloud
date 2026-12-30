@@ -1,6 +1,7 @@
 mod declared;
 mod delegation;
 mod guards;
+mod kept;
 mod left;
 mod listing;
 mod managed;
@@ -23,6 +24,7 @@ use crate::audit::record;
 use crate::{Call, Error, Result, Rights};
 
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
+pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
 pub use left::{Left, Settled, Thing, ThingPage, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};

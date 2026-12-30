@@ -88,6 +88,7 @@ export const AUDIT_ACTIONS = [
   'admin.plugin.subscription',
   'admin.plugin.activate',
   'admin.plugin.rollback',
+  'admin.plugin_resource.delete',
   'admin.plugin_resource.manager',
   'admin.team_folder.create',
   'admin.team_folder.update',

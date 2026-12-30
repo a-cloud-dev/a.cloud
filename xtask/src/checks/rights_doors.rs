@@ -17,10 +17,14 @@ const APPS_ONLY: [&str; 7] = [
 ];
 const MAY_NAME_THEM: [&str; 2] = ["crates/apps/", "crates/rights/"];
 const ASKS_WHO: [&str; 4] = ["Administrator", "By", "Ctx", "Call"];
-const WITHOUT_BY: [(&str, &str); 4] = [
+const WITHOUT_BY: [(&str, &str); 5] = [
     (
         "let_go",
         "the app that is told that a person is gone lets a thing of theirs go, `Left` holds its call",
+    ),
+    (
+        "leave",
+        "the app that is told that a person is gone leaves a thing to the administrators, `Left` holds its call",
     ),
     (
         "settle",
