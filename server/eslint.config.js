@@ -55,7 +55,7 @@ const base = {
   },
 }
 
-const ANSWERED_DIALOGS = ['resources/js/features/admin/users/InviteDialog.tsx', 'resources/js/features/security/ConfirmDialog.tsx']
+const ANSWERED_DIALOGS = ['resources/js/features/admin/managers/NewKeyDialog.tsx', 'resources/js/features/admin/users/InviteDialog.tsx', 'resources/js/features/security/ConfirmDialog.tsx']
 const OWN_FORMS = ['account/PasswordCard', 'auth/SetupForm', 'sso/ProviderDialog', 'store/AppKeys'].map((name) => `resources/js/features/${name}.tsx`)
 
 export default tseslint.config(

@@ -4,9 +4,9 @@ use acloud_people::managers::{Ability, Opened, open_key};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-use crate::http::handlers::admin_managers::ability_view;
 use crate::http::{Failure, Result};
 use crate::support::by::client;
+use crate::support::managers::ability_view;
 
 const WRONG_PER_MINUTE: u32 = 10;
 

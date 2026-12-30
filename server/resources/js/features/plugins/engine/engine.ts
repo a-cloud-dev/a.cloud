@@ -1,5 +1,5 @@
 import type { MessageKey } from '@/i18n'
-import { isOfManagement } from '@/features/store/managed'
+import { isOfManagement } from '@/features/store/light'
 import type { ComponentArtifactView, ComponentEngineView, ComponentGrantView, ComponentRequestView, ComponentVersionView } from '@/types/api'
 
 export type Selection = Readonly<Record<string, string>>

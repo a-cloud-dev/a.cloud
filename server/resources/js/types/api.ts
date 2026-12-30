@@ -588,6 +588,8 @@ export type SsoSettings = { ssoOnly: boolean, twoFactorPolicy: string, allowPriv
 
 export type StartPageRequest = { page: string, };
 
+export type StopLeftBehind = { app: string, stop: ManagementStopView, };
+
 export type StorageSummaryView = { used: number, trashed: number, diskFree: number | null, diskTotal: number | null, top: Array<StorageUserView>, nearQuota: Array<StorageUserView>, };
 
 export type StorageUserView = { id: number, username: string, displayName: string, used: number, trashed: number, quota: number | null, };

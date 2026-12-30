@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { MessageKey } from '@/i18n'
-import { ActivityIcon, BlocksIcon, HardDriveIcon, KeyRoundIcon, LayoutDashboardIcon, LayoutGridIcon, SendIcon, NetworkIcon, ReceiptTextIcon, SearchIcon, SettingsIcon, ShieldIcon, SparklesIcon, UserIcon, UsersRoundIcon } from 'lucide-react'
+import { ActivityIcon, BlocksIcon, FileCogIcon, HardDriveIcon, KeyRoundIcon, LayoutDashboardIcon, LayoutGridIcon, SendIcon, NetworkIcon, ReceiptTextIcon, SearchIcon, SettingsIcon, ShieldIcon, SparklesIcon, UserIcon, UsersRoundIcon } from 'lucide-react'
 
 type AdminEntry = { href: string; icon: LucideIcon; label: MessageKey; body: MessageKey; owns?: string }
 
@@ -15,6 +15,7 @@ export const adminPages: readonly AdminEntry[] = [
   { href: '/admin/network', icon: NetworkIcon, label: 'admin.nav.network', body: 'admin.home.networkBody' },
   { href: '/store?section=installed', owns: '/admin/apps', icon: LayoutGridIcon, label: 'admin.nav.apps', body: 'admin.home.appsBody' },
   { href: '/admin/store', icon: BlocksIcon, label: 'admin.nav.store', body: 'admin.home.storeBody' },
+  { href: '/admin/managers', icon: FileCogIcon, label: 'admin.nav.managers', body: 'admin.home.managersBody' },
   { href: '/admin/team-folders', icon: HardDriveIcon, label: 'admin.nav.storage', body: 'admin.home.storageBody' },
   { href: '/admin/health', icon: ActivityIcon, label: 'admin.nav.health', body: 'admin.home.healthBody' },
   { href: '/admin/sso', icon: ShieldIcon, label: 'admin.nav.security', body: 'admin.home.securityBody' },

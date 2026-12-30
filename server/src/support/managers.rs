@@ -1,0 +1,110 @@
+use std::collections::BTreeMap;
+
+use acloud_api::{
+    ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView,
+    StopLeftBehind,
+};
+use acloud_apps::management::{managed, managed_sources};
+use acloud_apps::stopped::{Stopped, WHOLE_APP, stops_left_behind};
+use acloud_apps::{installed, registries, shown_name_in};
+use acloud_core::Cloud;
+use acloud_people::managers::{Ability, KeyView, managers};
+use axum::http::HeaderMap;
+use serde_json::{Value, json};
+
+use crate::http::Result;
+use crate::support::language;
+
+pub(crate) const fn ability_view(ability: Ability) -> ManagerAbility {
+    match ability {
+        Ability::ReadApps => ManagerAbility::ReadApps,
+        Ability::WriteApps => ManagerAbility::WriteApps,
+        Ability::ApproveApps => ManagerAbility::ApproveApps,
+        Ability::WriteSources => ManagerAbility::WriteSources,
+        Ability::WritePools => ManagerAbility::WritePools,
+    }
+}
+
+fn state_of(key: &KeyView, now: i64) -> ManagerKeyState {
+    match (key.ended_at, key.ended_why.as_deref()) {
+        (Some(_), Some("revoked")) => ManagerKeyState::Revoked,
+        (Some(_), Some("restore")) => ManagerKeyState::Restored,
+        (Some(_), _) => ManagerKeyState::MakerLeft,
+        (None, _) if key.expires_at <= now => ManagerKeyState::Expired,
+        (None, _) => ManagerKeyState::Valid,
+    }
+}
+
+fn key_view(key: KeyView, now: i64) -> ManagerKeyView {
+    let abilities = key.abilities.iter();
+    let abilities = abilities.filter_map(|one| one.parse::<Ability>().ok());
+    ManagerKeyView {
+        state: state_of(&key, now),
+        abilities: abilities.map(ability_view).collect(),
+        id: key.id,
+        name: key.name,
+        networks: key.networks,
+        apps: key.apps.unwrap_or_default(),
+        takes_over: key.takes_over,
+        made_by: key.made_by,
+        made_at: key.made_at,
+        expires_at: key.expires_at,
+        last_used_at: key.last_used_at,
+        ended_at: key.ended_at,
+    }
+}
+
+fn thing(id: &str, names: &BTreeMap<String, String>) -> ManagedThing {
+    ManagedThing {
+        id: id.to_owned(),
+        name: names.get(id).cloned().unwrap_or_else(|| id.to_owned()),
+    }
+}
+
+fn left_behind(stop: Stopped) -> StopLeftBehind {
+    StopLeftBehind {
+        app: stop.name,
+        stop: ManagementStopView {
+            by: Some(stop.by).filter(|by| !by.is_empty()),
+            at: stop.at,
+            is_whole_app: stop.what == WHOLE_APP,
+            what: stop.what,
+            why: stop.why,
+        },
+    }
+}
+
+pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Value> {
+    let own = cloud.instance.read().await?.language;
+    let language = language::preferred(&headers, &own);
+    let mut c = cloud.connection().await?;
+    let now = acloud_base::secret::unix_now();
+    let apps = installed(&mut c).await?;
+    let apps: BTreeMap<String, String> = apps
+        .into_iter()
+        .map(|app| {
+            let name = shown_name_in(&app.manifest_json, &language);
+            (app.id.clone(), name.unwrap_or(&app.id).to_owned())
+        })
+        .collect();
+    let sources = registries::list(&mut c).await?;
+    let sources: BTreeMap<String, String> =
+        sources.into_iter().map(|one| (one.id, one.name)).collect();
+    let owned = managed(&mut c).await?;
+    let held = managed_sources(&mut c).await?;
+    let all = managers(&mut c).await?.into_iter().map(|one| {
+        let own = owned.values().filter(|app| app.manager == one.id);
+        let from = held.iter().filter(|source| source.manager_id == one.id);
+        ManagerView {
+            apps: own.map(|app| thing(&app.app, &apps)).collect(),
+            sources: from.map(|one| thing(&one.source_id, &sources)).collect(),
+            keys: one.keys.into_iter().map(|key| key_view(key, now)).collect(),
+            id: one.id,
+        }
+    });
+    let all: Vec<ManagerView> = all.collect();
+    let choices: Vec<ManagedThing> = apps.keys().map(|id| thing(id, &apps)).collect();
+    let stops = stops_left_behind(&mut c).await?;
+    let stops: Vec<StopLeftBehind> = stops.into_iter().map(left_behind).collect();
+    Ok(json!({ "managers": all, "apps": choices, "stops": stops }))
+}

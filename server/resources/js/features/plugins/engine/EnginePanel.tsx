@@ -1,7 +1,7 @@
 import { useReducer } from 'react'
 import type { ComponentEngineView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
-import { managedSentence } from '@/features/store/managed'
+import { managedSentence } from '@/features/store/light'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'

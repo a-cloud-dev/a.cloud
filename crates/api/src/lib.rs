@@ -115,7 +115,8 @@ pub use live::{
 pub use managers::{
     AllowManagementRequest, CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest,
     EmergencyRequest, ManageKeyView, ManagedThing, ManagementRefusalCode, ManagementStopView,
-    ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, WithdrawnThing,
+    ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, StopLeftBehind,
+    WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,

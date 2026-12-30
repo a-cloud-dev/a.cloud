@@ -1,8 +1,10 @@
-use acloud_api::{CreatedManagerKey, ManagerAbility, WithdrawnThing};
+use acloud_api::{CreatedManagerKey, WithdrawnThing};
 use acloud_apps::management::{self, Ending, Owned, Withdraw};
 use acloud_apps::{ComponentEdge, ComponentGrant, ComponentSubscription};
 use acloud_core::Cloud;
 use acloud_people::managers::{self, Ability, NewKey};
+use axum::http::HeaderMap;
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
@@ -10,6 +12,8 @@ use crate::http::handlers::admin_component_views::component_failure;
 use crate::http::{Failure, Result};
 use crate::support::Account;
 use crate::support::by;
+use crate::support::managers::managers_page;
+use crate::support::props::lazy_page;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -55,19 +59,17 @@ pub struct EmergencyInput {
     withdraw: serde_json::Value,
 }
 
-pub(crate) const fn ability_view(ability: Ability) -> ManagerAbility {
-    match ability {
-        Ability::ReadApps => ManagerAbility::ReadApps,
-        Ability::WriteApps => ManagerAbility::WriteApps,
-        Ability::ApproveApps => ManagerAbility::ApproveApps,
-        Ability::WriteSources => ManagerAbility::WriteSources,
-        Ability::WritePools => ManagerAbility::WritePools,
-    }
-}
-
 fn trimmed(list: Vec<String>) -> Vec<String> {
     let trimmed = list.into_iter().map(|one| one.trim().to_owned());
     trimmed.filter(|one| !one.is_empty()).collect()
+}
+
+pub(crate) async fn show(cloud: Inject<Cloud>, headers: HeaderMap) -> Page {
+    let load = managers_page(Cloud::clone(&cloud), headers);
+    inertia::render(
+        "admin/Managers",
+        lazy_page(&["managers", "apps", "stops"], load),
+    )
 }
 
 pub(crate) async fn make_key(

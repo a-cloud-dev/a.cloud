@@ -13,6 +13,7 @@ pub mod home_views;
 pub mod iam_views;
 pub(crate) mod language;
 pub mod listing;
+pub mod managers;
 pub mod notification_feed;
 pub mod picking;
 pub mod places;

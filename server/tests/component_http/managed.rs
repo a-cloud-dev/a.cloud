@@ -51,6 +51,18 @@ impl World {
         (response.status().as_u16(), body)
     }
 
+    async fn page_of_keys(&self) -> Value {
+        let page = self
+            .app
+            .get("/admin/managers")
+            .acting_as(&self.admin)
+            .with_session(crate::support::confirmed())
+            .header("x-acloud-zone", "admin")
+            .await;
+        let page = serde_json::to_value(page.assert_inertia().page()).expect("a page");
+        page["props"].clone()
+    }
+
     async fn visit_as_page(&self, method: &str, path: &str, body: Value) -> TestResponse {
         let request = match method {
             "PUT" => self.app.put(path),
@@ -258,4 +270,42 @@ async fn an_administration_closed_to_the_outside_is_closed_to_keys_too() {
 
     assert_eq!(outside.status(), 403, "{}", outside.text());
     assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 200);
+}
+
+#[tokio::test]
+async fn the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[harbour("1.0.0")]);
+    world.subscribe(&shelf).await;
+    world.take_offer(HARBOUR).await;
+    let key = world
+        .manager_key("terraform-prod", &["apps:read"], json!({}))
+        .await;
+    let emergency = format!("/admin/apps/{HARBOUR}/emergency");
+    let stop = json!({"reason": "it wrote too much", "withdraw": {"kind": "app"}});
+    world.admin_send("POST", &emergency, stop).await;
+    let before = world.page_of_keys().await;
+    world
+        .admin_send("DELETE", &format!("/admin/apps/{HARBOUR}"), json!({}))
+        .await;
+
+    let page = world.page_of_keys().await;
+
+    assert_eq!(before["stops"], json!([]));
+    assert_eq!(before["apps"][0]["id"], HARBOUR);
+    let [manager] = page["managers"].as_array().expect("a list").as_slice() else {
+        panic!("{page}");
+    };
+    assert_eq!(manager["id"], "terraform-prod");
+    assert_eq!(manager["keys"][0]["state"], "valid");
+    assert_eq!(manager["keys"][0]["abilities"], json!(["apps:read"]));
+    assert!(!page.to_string().contains(&key));
+    let left = &page["stops"][0];
+    assert_eq!(left["app"], HARBOUR);
+    assert_eq!(left["stop"]["why"], "it wrote too much");
+    assert_eq!(left["stop"]["isWholeApp"], true);
+    let (status, _) = world.admin_send("DELETE", &emergency, json!({})).await;
+    assert!(status < 400, "{status}");
+    assert_eq!(world.page_of_keys().await["stops"], json!([]));
 }

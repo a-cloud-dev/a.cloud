@@ -3455,9 +3455,9 @@ tests = [
 id = "plugins.managers.keys"
 area = "plugins"
 title = "An administrator makes keys for a manager of apps: shown once, for at most a year, with chosen abilities, networks and apps; a key ends when it is revoked or its maker is no longer an administrator, and no agent makes or uses one"
-status = "planned"
-ui = { route = "/admin/store", control = "Make a key, Revoke" }
-endpoints = ["POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "GET /manage/v1/key"]
+status = "done"
+ui = { route = "/admin/managers", control = "New key, Revoke, Hand back" }
+endpoints = ["GET /admin/managers", "POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "GET /manage/v1/key"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may",
   "crates/core/tests/component_activation/managed.rs::a_manager_is_no_administrator_and_no_agent_makes_a_key",
@@ -3477,6 +3477,9 @@ tests = [
   "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",
   "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
   "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
+  "server/tests/component_http/managed.rs::the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps",
+  "server/resources/js/features/admin/managers/NewKeyDialog.dom.test.tsx::a key gets exactly the ticked rights, and its secret is shown afterwards",
+  "server/resources/e2e/app-keys.spec.ts::an administrator makes a key, sees it once, takes it away and hands a stopped app back",
 ]
 
 [[feature]]

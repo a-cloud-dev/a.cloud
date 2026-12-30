@@ -19,6 +19,8 @@ A **manager**, for example `terraform-prod`, keeps apps, their settings and thei
 
 An app or a source that somebody set up by hand is taken over only by a key with the tick "may take over apps that are already set up".
 
+Keys are made and revoked under "Managed from a file" in the administration. The page also shows apps that were stopped and since removed, with the way to hand them back.
+
 ## What is locked
 
 An app in the file belongs to the file as a whole: version, on and off, settings, secrets, servers, permissions, the connections and events it uses. No administrator and no other manager changes it. What people set for themselves stays open, and so do the connections other apps have to it.

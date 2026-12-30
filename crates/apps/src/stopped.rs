@@ -6,6 +6,16 @@ const STOPPED: &str = "SELECT s.plugin_id AS name, s.what,
     FROM plugin_stops s LEFT JOIN users u ON u.id = s.stopped_by
     WHERE s.plugin_id = ANY ($1) ORDER BY s.plugin_id LIMIT 1";
 
+const LEFT_BEHIND: &str = "SELECT s.plugin_id AS name, s.what,
+        coalesce(u.display_name, '') AS by, s.why, s.stopped_at AS at
+    FROM plugin_stops s LEFT JOIN users u ON u.id = s.stopped_by
+    WHERE NOT EXISTS (SELECT 1 FROM plugins p WHERE p.id = s.plugin_id)
+    ORDER BY s.stopped_at DESC, s.plugin_id";
+
+pub async fn stops_left_behind(c: &mut PgConnection) -> acloud_base::Result<Vec<Stopped>> {
+    Ok(sqlx::query_as(LEFT_BEHIND).fetch_all(c).await?)
+}
+
 pub(super) async fn first_stopped(
     c: &mut PgConnection,
     apps: &[&str],
