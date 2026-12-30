@@ -86,5 +86,6 @@ interface files {
     readers: func(after: option<string>, limit: u32) -> result<reader-page, error>;
     mine: func(person: option<string>, kind: string, after: option<string>, limit: u32, newest-first: bool) -> result<entry-page, error>;
     open-for: func(person: string, id: string) -> result<blob, error>;
+    still: func(person: option<string>, ids: list<string>) -> result<list<string>, error>;
     changes: func(person: option<string>, cursor: option<string>, limit: u32) -> result<change-page, error>;
 }

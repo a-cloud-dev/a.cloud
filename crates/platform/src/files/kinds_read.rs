@@ -1,4 +1,4 @@
-use crate::files::kinds::{self, Reading, ReadingState, person_of};
+use crate::files::kinds::{self, Reading, ReadingState, holder_of, person_of};
 use crate::files::{Drive, FilePage, PluginEntry, node_of};
 use crate::{CallBlobs, PluginBlob};
 use acloud_rights::{
@@ -6,6 +6,7 @@ use acloud_rights::{
 };
 
 const MAX_PAGE: u32 = 500;
+const MAX_ASKED: usize = 500;
 const READERS: &str = "SELECT g.person_id, g.kinds, g.with_shared, g.given_at
     FROM plugin_kind_grants g JOIN users u ON u.id = g.person_id AND NOT u.is_disabled
     WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.given_at IS NOT NULL AND g.person_id > $3
@@ -31,6 +32,24 @@ pub struct Asking<'a> {
 }
 
 impl Drive {
+    pub async fn still(
+        &self,
+        by: &Invocation,
+        person: Option<&str>,
+        ids: &[String],
+    ) -> CapabilityResult<Vec<String>> {
+        let person = holder_of(by, person)?;
+        if ids.len() > MAX_ASKED {
+            let limit = format!("at most {MAX_ASKED} files at once");
+            return Err(CapabilityError::Invalid(limit));
+        }
+        let nodes = ids.iter().map(|id| node_of(id));
+        let nodes: Vec<i64> = nodes.collect::<CapabilityResult<_>>()?;
+        let mut found = self.access.still_read(by, person, &nodes).await?;
+        let kept = nodes.into_iter().filter(|node| found.remove(node));
+        Ok(kept.map(|node| node.to_string()).collect())
+    }
+
     pub async fn reading(
         &self,
         by: &Invocation,

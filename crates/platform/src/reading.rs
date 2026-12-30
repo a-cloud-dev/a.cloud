@@ -13,7 +13,7 @@ const READING: &[(&str, &[&str])] = &[
     (
         "files",
         &[
-            "get", "children", "granted", "open", "reading", "readers", "mine", "open-for",
+            "get", "children", "granted", "open", "reading", "readers", "mine", "open-for", "still",
         ],
     ),
 ];

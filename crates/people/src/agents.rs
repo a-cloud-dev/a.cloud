@@ -4,7 +4,7 @@ mod session;
 mod store;
 
 pub use apps::leave_app;
-pub use reach::{inside, roots};
+pub use reach::{inside, inside_of, roots};
 pub use store::NewAgentToken;
 
 use sqlx::PgPool;

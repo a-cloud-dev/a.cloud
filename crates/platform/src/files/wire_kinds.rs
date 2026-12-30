@@ -114,6 +114,13 @@ impl Call<'_> {
                 let person = optional_text(person)?;
                 changes(drive.changes(by, person, asked).await.map_err(fault)?)
             }
+            ("still", [person, Val::List(ids)]) => {
+                let ids = ids.iter().map(text).collect::<Result<Vec<_>, _>>()?;
+                let ids: Vec<String> = ids.into_iter().map(str::to_owned).collect();
+                let person = optional_text(person)?;
+                let found = drive.still(by, person, &ids).await;
+                strings(found.map_err(fault)?)
+            }
             ("open-for", [person, id]) => shown(
                 drive
                     .open_for(by, text(person)?, text(id)?, self.blobs)

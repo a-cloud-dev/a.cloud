@@ -102,6 +102,8 @@ mod reading_cures;
 #[cfg(test)]
 mod reading_feed;
 #[cfg(test)]
+mod reading_still;
+#[cfg(test)]
 mod recovery;
 #[cfg(test)]
 mod removal;

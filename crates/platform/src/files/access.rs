@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sqlx::{PgConnection, PgPool};
 
@@ -8,6 +8,7 @@ use acloud_core::capabilities::covering::files_open_from;
 use acloud_core::capabilities::covering::{Asked, Cover, covers, covers_by_kind, needed_to_write};
 use acloud_core::iam::Iam;
 use acloud_files::{Entry, Permissions, Which, find, readers};
+use acloud_people::agents::inside_of;
 use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
 };
@@ -177,6 +178,27 @@ impl FileAccess {
         let reader = Reader::given(holder, acting);
         let mut found = self.access_each(reader, &[node]).await?;
         found.remove(&node).ok_or(CapabilityError::NotFound)
+    }
+
+    pub(super) async fn still_read(
+        &self,
+        by: &Invocation,
+        person: i64,
+        nodes: &[i64],
+    ) -> CapabilityResult<HashSet<i64>> {
+        let holder = (by.tenant.as_str(), by.plugin.as_str());
+        let mut reader = Reader::given(holder, Some(person));
+        reader.with_kinds = true;
+        let mut c = self.db.acquire().await?;
+        let readable = self.access_on(&mut c, reader, nodes).await?;
+        let mut found: HashSet<i64> = readable.into_keys().collect();
+        if let Some(key) = by.agent_key {
+            let asked: Vec<i64> = found.iter().copied().collect();
+            found = inside_of(&mut c, (key, person), &asked)
+                .await
+                .map_err(refused)?;
+        }
+        Ok(found)
     }
 
     pub(super) async fn file_access_each(
