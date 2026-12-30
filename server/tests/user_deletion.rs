@@ -189,6 +189,7 @@ async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administr
 
     app.delete(format!("/admin/users/{leaver}"))
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .from("/admin/users")
         .json(json!({"mode": "user", "targetId": heir.user.id}))
         .await
@@ -196,6 +197,7 @@ async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administr
         .assert_json_path("code", "account_not_deleted");
     app.delete(format!("/admin/users/{closed}/purge"))
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .from("/admin/users")
         .await
         .assert_redirect_back()

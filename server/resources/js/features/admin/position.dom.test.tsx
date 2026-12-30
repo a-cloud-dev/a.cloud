@@ -9,6 +9,11 @@ import { UsersFilters } from './users/UsersFilters'
 import { NO_FILTERS } from './users/usersQuery'
 import { UsersTable } from './users/UsersTable'
 
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  usePage: () => ({ props: { me: { showsPosition: true }, passwordMinLength: 16 }, url: '/admin' }),
+}))
+
 const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0, title: 'Head of sales', department: 'Sales', titleFrom: null, departmentFrom: null }
 
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 20)))

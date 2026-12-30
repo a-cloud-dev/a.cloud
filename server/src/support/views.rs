@@ -17,13 +17,20 @@ pub fn person(user: &User) -> api::Person {
     }
 }
 
-pub fn share_person(user: &User) -> api::SharePerson {
+pub fn share_person(user: &User, shows_position: bool) -> api::SharePerson {
+    let shown = |text: &String| {
+        if shows_position {
+            text.clone()
+        } else {
+            String::new()
+        }
+    };
     api::SharePerson {
         id: user.id,
         username: user.username.clone(),
         display_name: user.display_name.clone(),
-        title: user.title.clone(),
-        department: user.department.clone(),
+        title: shown(&user.title),
+        department: shown(&user.department),
     }
 }
 
@@ -35,7 +42,7 @@ pub const fn usage(usage: Usage) -> api::Usage {
     }
 }
 
-pub fn me(user: &User, used: Usage, avatar_version: Option<i64>) -> api::Me {
+pub fn me(user: &User, used: Usage, avatar_version: Option<i64>, shows_position: bool) -> api::Me {
     api::Me {
         id: user.id,
         username: user.username.clone(),
@@ -44,6 +51,7 @@ pub fn me(user: &User, used: Usage, avatar_version: Option<i64>) -> api::Me {
         email_confirmed: user.email_confirmed,
         is_admin: user.is_admin,
         title: user.title.clone(),
+        shows_position,
         usage: usage(used),
         start_page: user.start_page.clone(),
         time_zone: user.time_zone.clone(),

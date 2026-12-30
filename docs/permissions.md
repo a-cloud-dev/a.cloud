@@ -7,7 +7,7 @@ You find all of this in **Admin**.
 
 ## Create many people at once
 
-Under **Users**, **Import people from a file** takes a CSV file with one person per line. The first line names the columns: `username` (required), `displayName`, `email`, `title` (job title), `department`, `password`, `groups` and `quotaGB`. The result you can download uses the same names.
+Under **Users**, **Import people from a file** takes a CSV file with one person per line. The first line names the columns: `username` (required), `displayName`, `email`, `title` (job title), `department`, `password`, `groups` and `quotaGB`. Job title and department appear in the pages of a.cloud only while an app that needs them, such as an org chart, is installed. The result you can download uses the same names.
 
 ## Bring people together in groups
 

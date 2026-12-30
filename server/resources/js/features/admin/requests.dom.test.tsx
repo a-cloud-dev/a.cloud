@@ -1,11 +1,16 @@
 import { act } from 'react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { ImportRowView, SearchSettings } from '@/types/api'
 import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
 import { BackfillCard } from './search/BackfillCard'
 import { EmbeddingsCard } from './search/EmbeddingsCard'
 import { ImportDialog } from './users/ImportDialog'
 import { InviteDialog } from './users/InviteDialog'
+
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  usePage: () => ({ props: { me: { showsPosition: true }, passwordMinLength: 16 }, url: '/admin' }),
+}))
 
 const SEARCH: SearchSettings = {
   embeddings: { enabled: false, remote: false, endpoint: '', model: '', confirmedBy: null, kinds: [], rerank: false },

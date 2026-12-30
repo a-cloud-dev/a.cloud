@@ -139,21 +139,3 @@ async fn nextcloud_clients_read_the_title_as_role(app: Application) {
             "role": "Cook", "organisation": "Kitchen", "headline": "",
         }}}));
 }
-
-#[laravel::test(app = support::app)]
-async fn somebody_to_share_with_is_shown_with_their_title(app: Application) {
-    let admin = support::member(&app, "root", true).await;
-    let mia = support::member(&app, "mia", false).await;
-    app.put(format!("/admin/users/{}", mia.user.id))
-        .acting_as(&admin)
-        .json(details(json!("Cook"), json!("Kitchen")))
-        .await
-        .assert_redirect();
-
-    app.get("/share-targets?q=mia")
-        .acting_as(&admin)
-        .await
-        .assert_json(json!({"people": [{
-            "displayName": "Mia", "title": "Cook", "department": "Kitchen",
-        }]}));
-}

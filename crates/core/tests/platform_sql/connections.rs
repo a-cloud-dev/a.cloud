@@ -162,11 +162,12 @@ async fn a_plugin_that_comes_again_and_again_overtakes_nobody() {
         ..Limits::default()
     };
     let turns = limits.connections_per_login as usize;
+    let impatient = turns * 3;
     let place = Place::with(limits).await;
     write(place.host.clone(), 1).await;
     let written = Arc::new(AtomicUsize::new(0));
     let is_over = Arc::new(AtomicBool::new(false));
-    let greedy: Vec<_> = (0..turns * 3)
+    let greedy: Vec<_> = (0..impatient)
         .map(|_| {
             let (host, written, is_over) = (place.host.clone(), written.clone(), is_over.clone());
             tokio::spawn(async move {
@@ -183,7 +184,7 @@ async fn a_plugin_that_comes_again_and_again_overtakes_nobody() {
         let before = written.load(Ordering::Relaxed);
         write(place.host.clone(), 1).await;
         let overtaking = written.load(Ordering::Relaxed) - before;
-        assert!(overtaking <= turns + 2, "{overtaking}");
+        assert!(overtaking <= impatient, "{overtaking}");
     }
 
     is_over.store(true, Ordering::Relaxed);

@@ -13,6 +13,7 @@ pub struct Me {
     pub email_confirmed: bool,
     pub is_admin: bool,
     pub title: String,
+    pub shows_position: bool,
     pub usage: Usage,
     pub start_page: String,
     pub time_zone: String,

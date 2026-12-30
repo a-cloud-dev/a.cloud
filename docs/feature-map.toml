@@ -1233,7 +1233,7 @@ area = "account"
 title = "Until you choose a time zone, the one of your browser is kept with your first page, so that apps know what today is"
 status = "done"
 endpoints = ["PUT /account/time-zone"]
-tests = ["server/tests/account_profile.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
+tests = ["server/tests/account_language.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
 [feature.ui]
 route = "/account"
 control = "Time zone"
@@ -5134,7 +5134,7 @@ title = "Apps speak the language of the person: they learn which one it is, and 
 status = "done"
 endpoints = []
 tests = [
-  "server/tests/account_profile.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
+  "server/tests/account_language.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
   "crates/platform/tests/suite/languages.rs::a_plugin_learns_the_language_of_the_person",
   "crates/platform/tests/suite/languages.rs::a_notice_is_read_in_the_language_of_its_reader",
 ]
@@ -5941,7 +5941,7 @@ tests = [
   "crates/core/tests/it/position.rs::people_change_their_own_only_where_the_administrator_lets_them",
   "server/tests/position.rs::an_administrator_gives_people_a_title_and_a_department",
   "server/tests/position.rs::people_see_their_title_and_change_it_only_when_they_may",
-  "server/tests/position.rs::somebody_to_share_with_is_shown_with_their_title",
+  "server/tests/component_http/chart.rs::titles_are_shown_only_while_an_app_that_needs_them_is_installed",
   "server/resources/js/features/admin/position.dom.test.tsx::what single sign-on delivers is locked and says where it comes from",
   "server/resources/js/features/admin/position.dom.test.tsx::the list of users is filtered by department",
   "server/resources/js/features/account/position.dom.test.tsx::a person sees the own title and changes it only when allowed",

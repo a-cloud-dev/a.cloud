@@ -4,6 +4,7 @@ import { httpApi } from '@/http/client'
 import { useRequest } from '@/http/useRequest'
 import type { ImportUsersResult } from '@/types/api'
 import { useT } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog, DialogActions } from '@/ui/Dialog'
@@ -22,6 +23,7 @@ const EDIT: Step = { kind: 'edit' }
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
+  const showsPosition = useShowsPosition()
   const [csv, setCsv] = useState('')
   const [strict, setStrict] = useState(false)
   const [step, setStep] = useState(EDIT)
@@ -36,8 +38,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     <Dialog onClose={onClose} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
       {step.kind === 'edit' ? (
         <div className="grid grid-cols-1 gap-3">
-          <p className="text-sm text-muted-foreground">{t('admin.import.columns')}</p>
-          <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t('admin.import.sample')} value={csv} onChange={(event) => setCsv(event.target.value)} height={200} />
+          <p className="text-sm text-muted-foreground">{t(showsPosition ? 'admin.import.columnsWithPosition' : 'admin.import.columns')}</p>
+          <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t(showsPosition ? 'admin.import.sampleWithPosition' : 'admin.import.sample')} value={csv} onChange={(event) => setCsv(event.target.value)} height={200} />
           <div className="flex flex-wrap items-center gap-3">
             <FileButton icon={FileUpIcon} label={t('admin.import.file')} accept=".csv,text/csv,text/plain" onPick={(file) => void file.text().then(setCsv)} />
             <Checkbox label={t('admin.import.allOrNothing')} checked={strict} onChange={(event) => setStrict(event.target.checked)} />

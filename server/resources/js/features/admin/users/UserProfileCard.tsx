@@ -1,5 +1,6 @@
 import type { AdminUser } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -12,6 +13,7 @@ type Props = { user: AdminUser; self: boolean; onAct: (kind: 'edit' | 'reset' | 
 
 export function UserProfileCard({ user, self, onAct }: Props) {
   const t = useT()
+  const showsPosition = useShowsPosition()
   const format = useFormat()
   const { used, trashed, quota } = user.usage
   return (
@@ -29,8 +31,8 @@ export function UserProfileCard({ user, self, onAct }: Props) {
           <StatusChip label={user.isDisabled ? t('admin.users.suspended') : t('admin.users.active')} signal={user.isDisabled ? 'red' : 'green'} />
         </Property>
         <Property label={t('admin.user.email')}>{user.email ?? <span className="text-muted-foreground">{t('admin.user.noEmail')}</span>}</Property>
-        {user.title ? <Property label={t('person.title')}>{user.title}</Property> : null}
-        {user.department ? <Property label={t('person.department')}>{user.department}</Property> : null}
+        {showsPosition && user.title ? <Property label={t('person.title')}>{user.title}</Property> : null}
+        {showsPosition && user.department ? <Property label={t('person.department')}>{user.department}</Property> : null}
         <Property label={t('admin.user.created')}>{format.date(user.createdAt)}</Property>
         <Property label={t('admin.user.storage')}>
           <span className="flex items-center gap-2">

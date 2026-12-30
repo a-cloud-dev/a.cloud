@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { AdminSessionView, AdminUser, GroupView, InvitationView, UserFactorsView } from '@/types/api'
 import { Invitations } from './Invitations'
 import { UserGroupsCard } from './UserGroupsCard'
@@ -10,6 +10,11 @@ import { UsersTable } from './UsersTable'
 import { isActive } from './usersQuery'
 import { problemText, readyCount, resultCsv } from './importModel'
 import { translatorFor } from '@/i18n'
+
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  usePage: () => ({ props: { me: { showsPosition: true }, passwordMinLength: 16 }, url: '/admin' }),
+}))
 
 const ANN: AdminUser = { id: 3, username: 'ann', displayName: 'Ann Weber', email: 'ann@example.org', emailConfirmed: true, isAdmin: false, isDisabled: false, usage: { used: 1_000_000, trashed: 2_000, quota: 5_000_000 }, createdAt: 1_700_000_000, title: '', department: '', titleFrom: null, departmentFrom: null }
 const STAFF: GroupView = { id: 1, name: 'Staff', memberCount: 2 }

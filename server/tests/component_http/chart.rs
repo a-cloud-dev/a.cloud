@@ -68,6 +68,34 @@ async fn close_the_administration(world: &World) {
         .expect("a rule");
 }
 
+async fn positions_are_shown(world: &World, shown: bool) {
+    let page = world.app.get("/admin/users").acting_as(&world.admin).await;
+    page.assert_inertia().equals("me.showsPosition", shown);
+    let asked = world.app.get("/share-targets?q=component-member");
+    let found = asked.acting_as(&world.admin).await.json();
+    let expected = if shown { "Cook" } else { "" };
+    assert_eq!(found["people"][0]["title"], expected);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn titles_are_shown_only_while_an_app_that_needs_them_is_installed() {
+    let world = World::new().await;
+    let details = json!({
+        "displayName": "Mia", "email": null, "isAdmin": false, "isDisabled": false,
+        "quotaBytes": null, "title": "Cook", "department": "Kitchen",
+    });
+    let address = format!("/admin/users/{}", world.member.user.id);
+    let given = world.app.put(address.as_str()).json(details);
+    given.acting_as(&world.admin).await.assert_redirect();
+    positions_are_shown(&world, false).await;
+
+    let shelf = Shelf::open().await;
+    shelf.publish(&[chart()]);
+    world.subscribe(&shelf).await;
+    world.take_offer(PLUGIN).await;
+    positions_are_shown(&world, true).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn an_app_gives_a_title_only_when_an_administrator_presses_in_it() {
     let world = World::new().await;

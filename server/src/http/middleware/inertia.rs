@@ -20,7 +20,7 @@ use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::Engine;
 use crate::services::{beginning, opening};
 use crate::support::props::{kept, lazy_page};
-use crate::support::{Account, notification_feed, plugin_page, views};
+use crate::support::{Account, notification_feed, plugin_page, shows_position, views};
 
 const ONE_BADGE: &str = "x-acloud-badge";
 
@@ -99,7 +99,9 @@ fn me_prop(cloud: &Cloud, account: Option<Account>) -> inertia::Prop {
         let used = used.remove(&user.id).ok_or(Error::NotFound)?;
         let avatar = avatar_version(&mut c, user.id).await?;
 
-        Ok(Some(views::me(&user, used, avatar)))
+        drop(c);
+        let shows_position = shows_position(&cloud).await?;
+        Ok(Some(views::me(&user, used, avatar, shows_position)))
     })
 }
 

@@ -14,7 +14,16 @@ export async function completeSetup(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/files/)
 }
 
+async function confirmsWhenAsked(page: Page, password: string): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: 'Confirm it is you' })
+  await page.addLocatorHandler(dialog, async () => {
+    await dialog.getByLabel('Current password').fill(password)
+    await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+  })
+}
+
 export async function signIn(page: Page, login = ADMIN.login, password = ADMIN.password): Promise<void> {
+  await confirmsWhenAsked(page, password)
   await page.goto('/files')
   if (page.url().includes('/login')) {
     await page.getByLabel('Username or email').fill(login)
