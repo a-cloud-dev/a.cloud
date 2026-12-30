@@ -118,6 +118,8 @@ title = "Reach further"
 page = [
   { path = "files", from = "sdk:guide/files.md" },
   { path = "opening", from = "sdk:guide/opening.md" },
+  { path = "reading", from = "sdk:guide/reading.md" },
+  { path = "beginning", from = "sdk:guide/beginning.md" },
   { path = "mail", from = "sdk:guide/mail.md" },
   { path = "outside", from = "sdk:guide/outside.md" },
   { path = "service", from = "sdk:guide/service.md" },

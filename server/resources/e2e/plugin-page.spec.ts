@@ -41,7 +41,7 @@ test('the page of an installed plugin shows its table and its form changes it', 
     await expect(second.getByText('No notes yet')).toBeVisible()
     const areByHand: boolean[] = []
     page.on('request', (request) => {
-      if (request.method() === 'POST' && request.url().endsWith('/apps/page-probe/notes')) areByHand.push(request.headers()['x-plugin-by-hand'] === '1')
+      if (request.method() === 'POST' && /\/apps\/page-probe\/?$/.test(request.url())) areByHand.push(request.headers()['x-plugin-by-hand'] === '1')
     })
     const title = page.getByLabel('Title')
     await page.getByRole('button', { name: 'Add' }).click()

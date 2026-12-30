@@ -66,8 +66,11 @@ export type Person = { login: string; name: string; password: string }
 export async function createPerson(admin: APIRequestContext, person: Person): Promise<void> {
   const token = (await admin.storageState()).cookies.find((entry) => entry.name === 'XSRF-TOKEN')?.value
   if (!token) throw new Error('no XSRF cookie')
+  const headers = { 'X-XSRF-TOKEN': decodeURIComponent(token), Accept: 'application/json' }
+  const confirmed = await admin.post('/account/security/confirm', { headers, data: { currentPassword: ADMIN.password } })
+  expect(confirmed.status(), await confirmed.text()).toBe(204)
   const created = await admin.post('/admin/users', {
-    headers: { 'X-XSRF-TOKEN': decodeURIComponent(token), Accept: 'application/json' },
+    headers,
     data: { username: person.login, displayName: person.name, email: null, password: person.password, isAdmin: false, quotaBytes: null },
     maxRedirects: 0,
   })

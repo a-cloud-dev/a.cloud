@@ -244,7 +244,7 @@ test('an entry of a menu that leads somewhere opens in a tab of its own with the
   await open(page, 'crew', DESK)
   await page.getByRole('button', { name: 'More' }).click()
   const opened = context.waitForEvent('page')
-  await page.getByRole('menuitem', { name: 'Berth' }).click(browserName === 'webkit' ? { modifiers: ['Meta'] } : { button: 'middle' })
+  await page.getByRole('menuitem', { name: 'Berth' }).click(browserName === 'webkit' ? { modifiers: ['ControlOrMeta'] } : { button: 'middle' })
   expect((await opened).url()).toContain('/berths/4')
 })
 
