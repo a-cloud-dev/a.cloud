@@ -14,6 +14,7 @@ function opened() {
     coreKey: vi.fn<SurfaceHandlers['coreKey']>(),
     typed: vi.fn<SurfaceHandlers['typed']>(),
     read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
+    preview: vi.fn<SurfaceHandlers['preview']>(async () => null),
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
     fontList: vi.fn<SurfaceHandlers['fontList']>(async () => []),
     font: vi.fn<SurfaceHandlers['font']>(async () => [{ unicodeRange: 'U+0000-00FF', bytes: new ArrayBuffer(3) }]),
