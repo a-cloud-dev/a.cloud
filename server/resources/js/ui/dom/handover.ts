@@ -12,7 +12,7 @@ export function giveToTab(address: string, prepared: Promise<unknown>): boolean 
   const answer = ({ source, origin, data }: MessageEvent<unknown>) => {
     if (source !== tab || origin !== location.origin || data !== ASK) return
     stop()
-    void prepared.then((given) => tab.postMessage(given, location.origin))
+    void prepared.then((given) => void tab.postMessage(given, location.origin))
   }
   const cancel = later(() => stop(), ARRIVES_MS)
   stop = () => {

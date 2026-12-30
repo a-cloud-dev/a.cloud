@@ -52,7 +52,10 @@ async function writeLetter(page: Page, subject: string): Promise<void> {
 
 const FIRST_MOMENT = 600
 
-const lookAt = (page: Page) => page.waitForTimeout(FIRST_MOMENT)
+const lookAt = async (page: Page): Promise<void> => {
+  await expect(page.getByRole('button', { name: /^(Save|Send)$/ })).toBeVisible()
+  await page.waitForTimeout(FIRST_MOMENT)
+}
 
 async function chooseDay(page: Page): Promise<void> {
   await lookAt(page)
@@ -109,7 +112,9 @@ for (const viewport of WIDTHS) {
       await expect(tab.getByLabel('Title')).toHaveValue(`Plan ${width}`)
       expect(await tab.evaluate(() => window.opener)).toBeNull()
       await picture(tab, info, 'tab', width)
-      await Promise.all([tab.waitForEvent('close'), tab.getByRole('button', { name: 'Back to Letters' }).click()])
+      const closed = tab.waitForEvent('close')
+      await Promise.allSettled([tab.getByRole('button', { name: 'Back to Letters' }).click()])
+      await closed
       await expect(page.getByLabel('Note')).toHaveValue('not saved yet')
     })
 
