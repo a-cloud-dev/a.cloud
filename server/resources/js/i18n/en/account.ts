@@ -193,5 +193,5 @@ export const en = {
   'account.appFiles.readingBody': 'After you take this back the app can read nothing more. It is told to delete what it kept; a.cloud cannot check that it did.',
   'account.appFiles.own': 'your own files',
   'account.appFiles.withShared': 'also shared files and team folders',
-  'account.agents.readsAll': '{name} may read all your files of some kinds. What it has read can reach your agent through it.',
+  'account.agents.readsAll': '{name} has read all your {kinds}. The agent can get at what it stored.',
 } as const

@@ -22,7 +22,8 @@ fn service(env: &Env, plugin: &str) -> Invocation {
         plugin: plugin.into(),
         digest: String::new(),
         principal: Principal::Service(plugin.into()),
-        by_agent: false,
+        agent_key: None,
+        is_unattended: false,
     }
 }
 

@@ -11,7 +11,7 @@ use crate::drive::{background, by, file, folder, root, share};
 use crate::harness::{Env, KINDS, NOTES, SCOPE};
 use crate::watch::{heard, heard_at, now};
 
-async fn allow(env: &Env, person: i64, with_shared: bool) {
+pub(crate) async fn allow(env: &Env, person: i64, with_shared: bool) {
     let kinds = KINDS.map(str::to_owned).to_vec();
     env.capabilities
         .gifts
@@ -20,7 +20,7 @@ async fn allow(env: &Env, person: i64, with_shared: bool) {
         .unwrap();
 }
 
-async fn since(env: &Env, person: i64, cursor: Option<&str>) -> ChangePage {
+pub(crate) async fn since(env: &Env, person: i64, cursor: Option<&str>) -> ChangePage {
     let by = Invocation {
         principal: Principal::User(person),
         ..background(env)
@@ -32,7 +32,11 @@ async fn since(env: &Env, person: i64, cursor: Option<&str>) -> ChangePage {
         .unwrap()
 }
 
-fn changed(page: &ChangePage) -> Vec<i64> {
+pub(crate) async fn compare(env: &Env) {
+    heard_at(env, now() + 61_000_000).await;
+}
+
+pub(crate) fn changed(page: &ChangePage) -> Vec<i64> {
     let mut ids: Vec<i64> = page.changed.iter().map(|entry| entry.id).collect();
     ids.sort_unstable();
     ids
@@ -152,6 +156,7 @@ async fn a_rule_that_takes_reading_away_is_told_as_gone() {
     let by_admin = env.cloud.by(env.ada);
 
     env.cloud.iam.create_rule(&by_admin, &fields).await.unwrap();
+    compare(&env).await;
     let after = since(&env, env.ada, Some(&start.cursor)).await;
 
     assert_eq!((changed(&after), after.gone), (vec![], vec![node]));

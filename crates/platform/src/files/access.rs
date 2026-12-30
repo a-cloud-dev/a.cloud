@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::files::{node_of, refused};
 use acloud_base::{Ctx, Db};
@@ -53,7 +53,7 @@ impl<'a> Reader<'a> {
     fn of(by: &'a Invocation) -> Self {
         let holder = (by.tenant.as_str(), by.plugin.as_str());
         let mut reader = Self::given(holder, acting_of(by));
-        reader.with_kinds = !by.by_agent;
+        reader.with_kinds = by.agent_key.is_none();
         reader
     }
 
@@ -95,9 +95,18 @@ impl FileAccess {
     }
 
     pub(super) async fn seen(&self, person: i64, nodes: &[i64]) -> CapabilityResult<Vec<Entry>> {
-        let (db, ctx) = self.as_person(person);
-        let mut c = db.connection().await.map_err(refused)?;
-        match find(&mut c, &ctx, Which::Ids(nodes)).await {
+        let mut c = self.db.acquire().await?;
+        self.seen_on(&mut c, person, nodes).await
+    }
+
+    async fn seen_on(
+        &self,
+        c: &mut PgConnection,
+        person: i64,
+        nodes: &[i64],
+    ) -> CapabilityResult<Vec<Entry>> {
+        let ctx = Ctx::person(person, &self.iam);
+        match find(c, &ctx, Which::Ids(nodes)).await {
             Ok(found) => Ok(found
                 .into_iter()
                 .filter(|entry| entry.permissions.allows(Permissions::READ))
@@ -138,9 +147,20 @@ impl FileAccess {
         person: i64,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
+        let mut c = self.db.acquire().await?;
+        self.access_by_kind_on(&mut c, holder, person, nodes).await
+    }
+
+    pub(super) async fn access_by_kind_on(
+        &self,
+        c: &mut PgConnection,
+        holder: (&str, &str),
+        person: i64,
+        nodes: &[i64],
+    ) -> CapabilityResult<HashMap<i64, Access>> {
         let mut reader = Reader::given(holder, Some(person));
         reader.by_kind_only = true;
-        self.access_each(reader, nodes).await
+        self.access_on(c, reader, nodes).await
     }
 
     pub(super) async fn file_access(&self, by: &Invocation, node: i64) -> CapabilityResult<Access> {
@@ -172,6 +192,16 @@ impl FileAccess {
         reader: Reader<'_>,
         nodes: &[i64],
     ) -> CapabilityResult<HashMap<i64, Access>> {
+        let mut c = self.db.acquire().await?;
+        self.access_on(&mut c, reader, nodes).await
+    }
+
+    async fn access_on(
+        &self,
+        c: &mut PgConnection,
+        reader: Reader<'_>,
+        nodes: &[i64],
+    ) -> CapabilityResult<HashMap<i64, Access>> {
         let acting = reader.acting;
         let asked = |node: &i64| Asked {
             tenant: reader.tenant,
@@ -181,15 +211,12 @@ impl FileAccess {
             with_kinds: reader.with_kinds,
         };
         let asked: Vec<Asked<'_>> = nodes.iter().map(asked).collect();
-        let covering = {
-            let mut connection = self.db.acquire().await?;
-            let found = if reader.by_kind_only {
-                covers_by_kind(&mut connection, &asked).await
-            } else {
-                covers(&mut connection, &asked).await
-            };
-            found.map_err(refused)?
+        let found = if reader.by_kind_only {
+            covers_by_kind(c, &asked).await
+        } else {
+            covers(c, &asked).await
         };
+        let covering = found.map_err(refused)?;
         let mut of_viewer: BTreeMap<i64, HashMap<i64, Cover>> = BTreeMap::new();
         for (node, cover) in nodes.iter().zip(covering) {
             if let Some(cover) = cover {
@@ -202,7 +229,7 @@ impl FileAccess {
         let mut found = HashMap::new();
         for (viewer, covered) in of_viewer {
             let nodes: Vec<i64> = covered.keys().copied().collect();
-            for entry in self.seen(viewer, &nodes).await? {
+            for entry in self.seen_on(c, viewer, &nodes).await? {
                 if let Some(cover) = covered.get(&entry.node.id) {
                     found.insert(entry.node.id, shown(cover, acting, entry));
                 }

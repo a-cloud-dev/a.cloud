@@ -63,7 +63,8 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
         zone: Zone::new(trust.zone_id.as_str()),
         identity: Identity::User(user.to_string().into()),
         read_only: false,
-        by_agent: false,
+        agent_key: None,
+        is_unattended: false,
     }
 }
 

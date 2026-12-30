@@ -6,5 +6,5 @@ JOIN plugin_component_live_members m
 JOIN plugin_component_subscriptions a
     ON (a.scope, a.consumer, a.consumer_digest, a.source, a.name)
      = ($1, m.plugin_id, m.digest, 'platform', 'reads.changed')
-WHERE k.given_at IS NOT NULL AND (k.look_at <= $2 OR k.look_again)
+WHERE k.given_at IS NOT NULL AND k.kinds <> '{}' AND k.look_at <= $2 AND k.retry_at <= $3
 ORDER BY k.look_at, k.person_id LIMIT 20

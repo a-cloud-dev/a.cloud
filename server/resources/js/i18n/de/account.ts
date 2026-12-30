@@ -193,5 +193,5 @@ export const de = {
   'account.appFiles.readingBody': 'Nach dem Zurücknehmen kann die App nichts mehr lesen. Die App wird angewiesen, Behaltenes zu löschen; ob sie das getan hat, kann a.cloud nicht prüfen.',
   'account.appFiles.own': 'deine eigenen Dateien',
   'account.appFiles.withShared': 'auch geteilte Dateien und Teamordner',
-  'account.agents.readsAll': '{name} darf alle deine Dateien bestimmter Arten lesen. Was sie gelesen hat, kann über sie deinen Agenten erreichen.',
+  'account.agents.readsAll': '{name} hat alle deine {kinds} gelesen. Der Agent kommt an das, was dabei gespeichert wurde.',
 } as const

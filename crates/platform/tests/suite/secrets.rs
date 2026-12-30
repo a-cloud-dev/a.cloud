@@ -21,7 +21,8 @@ async fn invocation(env: &Env, plugin: &str) -> Invocation {
         plugin: plugin.into(),
         digest: blake3::hash(crate::guest::guest()).to_hex().to_string(),
         principal: Principal::User(env.ada),
-        by_agent: false,
+        agent_key: None,
+        is_unattended: false,
     }
 }
 

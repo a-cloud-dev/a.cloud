@@ -122,7 +122,8 @@ impl Core {
                 zone: Zone::new(BACKGROUND_ZONE),
                 identity: Identity::Service(delivery.plugin.as_str().into()),
                 read_only: false,
-                by_agent: false,
+                agent_key: delivery.agent_key,
+                is_unattended: !matches!(delivery.work, Work::Webhook { .. }),
             },
             files: Vec::new(),
         };
@@ -277,6 +278,13 @@ impl Core {
 }
 
 impl Flight {
+    pub(super) async fn watch_reading(&self) {
+        let gifts = &self.core.services.capabilities.gifts;
+        gifts
+            .watch_reading(DEFAULT_COMPONENT_SCOPE, now_micros())
+            .await;
+    }
+
     pub(super) async fn deliver_work(&self) -> Result<(), Failure> {
         let now = now_micros();
         let host = &self.core.services.capabilities;

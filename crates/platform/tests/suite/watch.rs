@@ -27,6 +27,7 @@ fn onto(parent_id: i64, name: &str) -> Target {
 }
 
 pub(crate) async fn heard_at(env: &Env, at: i64) -> Vec<String> {
+    env.capabilities.gifts.watch_reading(SCOPE, at).await;
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let running = std::collections::BTreeMap::new();
     let claim = Claim {

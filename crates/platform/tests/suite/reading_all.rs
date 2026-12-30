@@ -174,7 +174,7 @@ async fn an_agent_never_reads_by_the_grant() {
     let mine = own(&env, env.ada, "a.pdf").await;
     allow(&env, env.ada, false).await;
     let agent = Invocation {
-        by_agent: true,
+        agent_key: Some(1),
         ..of(&env, env.ada)
     };
 

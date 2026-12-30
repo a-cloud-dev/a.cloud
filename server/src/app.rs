@@ -76,6 +76,10 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .every(seconds(1), crate::console::plugin_work)
         .name("plugin-work")
         .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(1), crate::console::app_reading)
+        .name("app-reading")
+        .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     ticks
         .every(interval, crate::console::sweep)

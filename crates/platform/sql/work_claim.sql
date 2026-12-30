@@ -33,4 +33,4 @@ chosen AS (
 UPDATE plugin_work
 SET claimed_until = $3, attempts = attempts + 1
 WHERE id IN (SELECT id FROM chosen)
-RETURNING id, tenant, plugin_id, kind, name, payload, attempts
+RETURNING id, tenant, plugin_id, kind, name, payload, attempts, agent_key

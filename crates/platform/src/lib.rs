@@ -278,7 +278,8 @@ fn core_invocation(invocation: &Invocation) -> Result<CoreInvocation, Fault> {
         plugin: invocation.plugin.as_str().to_owned(),
         digest: invocation.digest.as_str().to_owned(),
         principal,
-        by_agent: invocation.caller.by_agent,
+        agent_key: invocation.caller.agent_key,
+        is_unattended: invocation.caller.is_unattended,
     })
 }
 

@@ -8,10 +8,15 @@ WITH RECURSIVE gone (node_id, is_dir) AS (
         ON (s.tenant, s.plugin_id, s.person_id, s.parent_id) = ($1, $2, $3, g.node_id)
     WHERE s.node_id <> ALL ($4)
 ),
+kept AS (
+    UPDATE plugin_kind_seen s SET parent_id = NULL FROM gone g
+    WHERE (s.tenant, s.plugin_id, s.person_id, s.parent_id) = ($1, $2, $3, g.node_id)
+        AND s.node_id = ANY ($4)
+),
 dropped AS (
     DELETE FROM plugin_kind_seen s USING gone g
     WHERE (s.tenant, s.plugin_id, s.person_id, s.node_id) = ($1, $2, $3, g.node_id) AND g.is_dir
 )
-UPDATE plugin_kind_seen s SET is_gone = true, seq = nextval('plugin_kind_seq') FROM gone g
+UPDATE plugin_kind_seen s SET is_gone = true, is_dirty = true FROM gone g
 WHERE (s.tenant, s.plugin_id, s.person_id, s.node_id) = ($1, $2, $3, g.node_id)
     AND NOT g.is_dir AND NOT s.is_gone

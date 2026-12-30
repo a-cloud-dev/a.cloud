@@ -42,6 +42,8 @@ pub struct Effect {
     #[serde(skip_serializing_if = "Option::is_none")]
     run_at: Option<i64>,
     payload: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    agent: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +66,7 @@ impl Effect {
             key,
             run_at: None,
             payload,
+            agent: None,
         }
     }
 
@@ -138,6 +141,7 @@ fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResu
         key: None,
         run_at: None,
         payload: json!({"subject": {"kind": subject_kind, "id": subject_id}}),
+        agent: None,
     })
 }
 
@@ -158,6 +162,7 @@ pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {
         key: Some(key.to_owned()),
         run_at: None,
         payload: Value::Null,
+        agent: None,
     })
 }
 
@@ -198,6 +203,7 @@ impl WorkQueue {
             key: job.key,
             run_at: job.run_at,
             payload: json!({"input": job.input}),
+            agent: by.agent_key,
         })
     }
 
@@ -207,7 +213,8 @@ impl WorkQueue {
         name: &str,
         subject: (&str, &str),
     ) -> CapabilityResult<Effect> {
-        let effect = published(name, subject.0, subject.1)?;
+        let mut effect = published(name, subject.0, subject.1)?;
+        effect.agent = by.agent_key;
         if !self.declares(DECLARED_EVENT, by, name).await? {
             return Err(invalid("the manifest does not declare this event"));
         }

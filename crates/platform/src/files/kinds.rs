@@ -21,11 +21,12 @@ const WHY: &str = "SELECT coalesce(section.value -> 'why' ->> $2, section.value 
 const GRANT: &str = "SELECT kinds, with_shared, given_at FROM plugin_kind_grants
     WHERE tenant = $1 AND plugin_id = $2 AND person_id = $3";
 const GIVE: &str = "INSERT INTO plugin_kind_grants
-    (tenant, plugin_id, person_id, kinds, with_shared, given_at)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    (tenant, plugin_id, person_id, kinds, with_shared, given_at, compare_at)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
     ON CONFLICT (tenant, plugin_id, person_id) DO UPDATE SET
         kinds = excluded.kinds, with_shared = excluded.with_shared,
-        given_at = excluded.given_at, refused_at = NULL, look_at = 0";
+        given_at = excluded.given_at, refused_at = NULL, look_at = 0,
+        compare_at = 0, failures = 0, retry_at = 0";
 const REFUSE: &str = "INSERT INTO plugin_kind_grants
     (tenant, plugin_id, person_id, kinds, refused_at)
     VALUES ($1, $2, $3, $4, $5)
@@ -35,9 +36,10 @@ const REFUSE: &str = "INSERT INTO plugin_kind_grants
 const TAKE_BACK: &str = "DELETE FROM plugin_kind_grants
     WHERE tenant = $1 AND plugin_id = $2 AND person_id = $3 AND given_at IS NOT NULL";
 const GIVEN_BY: &str = "SELECT plugin_id, kinds, with_shared, given_at FROM plugin_kind_grants
-    WHERE tenant = $1 AND person_id = $2 AND given_at IS NOT NULL ORDER BY plugin_id";
+    WHERE tenant = $1 AND person_id = $2 AND given_at IS NOT NULL AND kinds <> '{}'
+    ORDER BY plugin_id";
 const PEOPLE: &str = "SELECT count(DISTINCT person_id) FROM plugin_kind_grants
-    WHERE plugin_id = $1 AND given_at IS NOT NULL";
+    WHERE plugin_id = $1 AND given_at IS NOT NULL AND kinds <> '{}'";
 const DROP_OF_APP: &str = "DELETE FROM plugin_kind_grants WHERE plugin_id = $1
     RETURNING tenant, person_id, given_at IS NOT NULL";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,16 +90,19 @@ fn sorted(mut kinds: Vec<String>) -> Vec<String> {
 pub(super) fn person_of(by: &Invocation, named: Option<&str>) -> CapabilityResult<i64> {
     let named = named.map(node_of).transpose()?;
     match (&by.principal, named) {
-        _ if by.by_agent => Err(CapabilityError::Denied),
+        _ if by.agent_key.is_some() => Err(CapabilityError::Denied),
         (Principal::User(acting), None) => Ok(*acting),
         (Principal::User(acting), Some(named)) if named == *acting => Ok(named),
         (Principal::User(_), Some(_)) => Err(CapabilityError::Denied),
-        (Principal::Service(_), Some(named)) => Ok(named),
+        (Principal::Service(_), Some(named)) if by.is_unattended => Ok(named),
+        (Principal::Service(_), Some(_)) => Err(CapabilityError::Denied),
         (Principal::Service(_), None) => Err(CapabilityError::Invalid("name the person".into())),
     }
 }
 
-fn ended_at() -> i64 {
+pub(super) const COMPARE_EVERY: i64 = 24 * 3600 * 1_000_000;
+
+pub(super) fn now_micros() -> i64 {
     unix_now().saturating_mul(1_000_000)
 }
 
@@ -136,14 +141,15 @@ pub(super) async fn reading(
     };
     match held {
         _ if is_off => reading.state = ReadingState::SwitchedOff,
-        Some(held) if held.given_at.is_some() => {
+        Some(held) if held.given_at.is_some() && !held.kinds.is_empty() => {
             reading.state = ReadingState::Given;
             reading.kinds = sorted(held.kinds);
             reading.kinds.retain(|kind| reading.asks.contains(kind));
             reading.with_shared = held.with_shared;
             reading.since = held.given_at;
         }
-        Some(_) => reading.state = ReadingState::Refused,
+        Some(held) if held.given_at.is_none() => reading.state = ReadingState::Refused,
+        Some(_) => {}
         None => {}
     }
     Ok(reading)
@@ -192,6 +198,7 @@ impl FileGifts {
             .bind(&kinds)
             .bind(with_shared)
             .bind(unix_now())
+            .bind(now_micros().saturating_add(COMPARE_EVERY))
             .execute(&mut *tx)
             .await?;
         let feed = Feed {
@@ -244,7 +251,7 @@ impl FileGifts {
             return Err(CapabilityError::NotFound);
         }
         let whose = (by.tenant, by.plugin, by.person);
-        emit(&mut tx, whose, "reading.ended", ended_at()).await?;
+        emit(&mut tx, whose, "reading.ended", now_micros()).await?;
         let action = "component.reading.take_back";
         audit::record(&mut tx, Some(by.person), action, by.plugin, json!({})).await?;
         tx.commit().await?;
@@ -286,7 +293,7 @@ pub async fn drop_readings(c: &mut PgConnection, plugin: &str) -> CapabilityResu
         .await?;
     for (tenant, person, was_given) in dropped {
         if was_given {
-            emit(c, (&tenant, plugin, person), "reading.ended", ended_at()).await?;
+            emit(c, (&tenant, plugin, person), "reading.ended", now_micros()).await?;
         }
     }
     Ok(())

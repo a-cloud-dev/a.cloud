@@ -10,5 +10,4 @@ SELECT (
         SELECT min(next_at) FROM plugin_job_schedules WHERE scope = $1 AND next_at > $2
     ) AS waiting
 ) AS at,
-EXISTS ({{listening}}) OR EXISTS (SELECT 1 FROM plugin_file_seen WHERE scope = $1)
-    OR EXISTS (SELECT 1 FROM plugin_kind_grants WHERE given_at IS NOT NULL) AS is_watching
+EXISTS ({{listening}}) OR EXISTS (SELECT 1 FROM plugin_file_seen WHERE scope = $1) AS is_watching

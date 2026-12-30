@@ -268,6 +268,7 @@ async fn a_report_that_is_given_up_on_is_not_kept() {
         plugin: PLUGIN.into(),
         name: "git".into(),
         attempt: 10,
+        agent_key: None,
         work: Work::Job {
             input: String::new(),
         },

@@ -26,6 +26,12 @@ The window repeats the rule in one sentence before you save it.
 3. A rule that allows can add an action.
 4. A rule that denies always wins.
 
+## Apps that read all files of a kind
+
+An app can ask a person to read all their files of a kind, for example all files named as PDF. The administrator can switch this off for everybody, and each person takes it back under **Files in apps**. a.cloud cannot check that an app deletes what it has read.
+
+An agent never reads by this consent, neither directly nor through work it has caused. Giving the consent takes the app out of the person's agent keys. What the app has stored reaches an agent only if the person puts the app into a key again, and the key page then says so.
+
 ## Find out why
 
 **Explain access** answers three questions with the same check the apps use: can this person do this, who can access this, and what can this person do. It shows every step that led to the answer.

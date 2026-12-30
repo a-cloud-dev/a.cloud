@@ -17,6 +17,7 @@ use laravel::validation::ValidRequest;
 
 use super::account_passwords::check_current;
 use super::file_content::client_of;
+use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::{Failure, Result};
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::confirm;
@@ -142,6 +143,21 @@ pub async fn export(
         .acquire(Some(user.id), &client_of(address))?;
     cloud.profiles.allow_export(user.id)?;
     let preferences = cloud.notifications.enabled_apps(user.id).await?;
+    let readings = gifts(&cloud)
+        .readings_given_by(acloud_apps::DEFAULT_COMPONENT_SCOPE, user.id)
+        .await
+        .map_err(refused)?;
+    let readings: Vec<_> = readings
+        .into_iter()
+        .map(|one| {
+            serde_json::json!({
+                "app": one.plugin_id,
+                "kinds": one.kinds,
+                "withShared": one.with_shared,
+                "givenAt": one.given_at,
+            })
+        })
+        .collect();
     let profile = serde_json::json!({
         "username": user.username,
         "displayName": user.display_name,
@@ -149,6 +165,7 @@ pub async fn export(
         "timeZone": user.time_zone,
         "startPage": user.start_page,
         "createdAt": user.created_at,
+        "appsThatReadAllFiles": readings,
         "notifications": preferences.into_iter().collect::<BTreeMap<_, _>>(),
     });
     let parts = data_export::stream(&cloud, user.id, &profile)

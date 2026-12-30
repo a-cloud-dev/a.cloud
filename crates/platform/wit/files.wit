@@ -71,6 +71,7 @@ interface files {
         gone: list<string>,
         cursor: string,
         more: bool,
+        anew: bool,
     }
 
     get: func(id: string) -> result<entry, error>;

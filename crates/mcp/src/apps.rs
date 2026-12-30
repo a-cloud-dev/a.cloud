@@ -57,11 +57,11 @@ impl AppRefusal {
 
 #[async_trait]
 pub trait AppTools: Send + Sync {
-    async fn list(&self, user: i64, from: &Parts) -> Vec<AppTool>;
+    async fn list(&self, agent: (i64, i64), from: &Parts) -> Vec<AppTool>;
 
     async fn call(
         &self,
-        user: i64,
+        agent: (i64, i64),
         from: &Parts,
         tool: &AppTool,
         input: String,
@@ -131,7 +131,11 @@ impl AgentServer {
                 return Vec::new();
             }
         };
-        listed(apps.list(session.user_id, from).await, &chosen, session)
+        listed(
+            apps.list((session.user_id, session.token_id), from).await,
+            &chosen,
+            session,
+        )
     }
 
     pub(crate) async fn app_definitions(
@@ -173,7 +177,10 @@ impl AgentServer {
             return failure(refused);
         }
         let input = Value::Object(arguments.clone()).to_string();
-        match apps.call(session.user_id, from, &tool, input).await {
+        match apps
+            .call((session.user_id, session.token_id), from, &tool, input)
+            .await
+        {
             Ok(reply) => {
                 self.audit(session, name, &summary, "ok").await;
                 answer(&tool.app, reply)

@@ -4,6 +4,7 @@ mod consent;
 mod kinds;
 mod kinds_feed;
 mod kinds_read;
+mod kinds_settle;
 mod kinds_walk;
 mod kinds_watch;
 mod openers;

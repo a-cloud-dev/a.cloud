@@ -68,6 +68,13 @@ async fn a_person_agrees_and_takes_it_back_on_files_in_apps() {
     let (status, body) = answer(&world, true, "same-origin").await;
     assert_eq!((status, body["leftAgents"].as_i64()), (200, Some(0)));
     assert_eq!(seen(&world).await["state"], "given");
+    let exported = world
+        .app
+        .get("/account/export.zip")
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    assert_eq!(exported.status().as_u16(), 200);
 
     let taken = world
         .app

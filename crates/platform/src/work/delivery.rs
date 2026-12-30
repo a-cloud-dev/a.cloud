@@ -87,6 +87,7 @@ pub struct Delivery {
     pub plugin: String,
     pub name: String,
     pub attempt: u32,
+    pub agent_key: Option<i64>,
     pub work: Work,
 }
 
@@ -99,6 +100,7 @@ struct Claimed {
     name: String,
     payload: Value,
     attempts: i32,
+    agent_key: Option<i64>,
 }
 
 fn text(value: &Value) -> String {
@@ -136,6 +138,7 @@ fn delivery(scope: &str, row: Claimed) -> Delivery {
         plugin: row.plugin_id,
         name: row.name,
         attempt: u32::try_from(row.attempts).unwrap_or(u32::MAX),
+        agent_key: row.agent_key,
         work,
     }
 }

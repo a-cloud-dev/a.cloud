@@ -48,9 +48,8 @@ enum Holding {
 
 impl FileGifts {
     pub(crate) async fn watch(&self, scope: &str, now: i64) -> bool {
-        let is_kind_due = self.watch_kinds(scope, now).await;
         let due = self.due_roots(scope, now).await;
-        let is_anything_due = is_kind_due || !due.is_empty();
+        let is_anything_due = !due.is_empty();
         for (tenant, plugin, root) in due {
             let watch = Watch {
                 scope,

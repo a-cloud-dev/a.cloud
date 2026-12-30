@@ -143,7 +143,11 @@ async fn token_data(
         .map_err(refused)?;
     let mut apps = offering_apps(&runtime, &caller).await;
     for app in &mut apps {
-        app.reads_all = readings.iter().any(|one| one.plugin_id == app.id);
+        app.reads_all = readings
+            .iter()
+            .filter(|one| one.plugin_id == app.id)
+            .flat_map(|one| one.kinds.clone())
+            .collect();
     }
     let tokens: Vec<AgentTokenView> = cloud
         .agents

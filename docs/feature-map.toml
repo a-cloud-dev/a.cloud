@@ -3259,6 +3259,17 @@ title = "An app may read all of a person's files of a kind once the person agree
 status = "done"
 endpoints = ["GET /account/app-files/{plugin}/reading", "PUT /account/app-files/{plugin}/reading", "DELETE /account/app-files/{plugin}/reading", "PUT /admin/apps/{id}/reading", "GET /account/app-files"]
 tests = [
+  "crates/platform/tests/suite/reading_cures.rs::a_file_the_app_could_never_read_is_never_named",
+  "crates/platform/tests/suite/reading_cures.rs::the_cursor_tells_nothing_about_other_people",
+  "crates/platform/tests/suite/reading_cures.rs::a_busy_feed_answers_at_once_and_one_connection_is_enough",
+  "crates/platform/tests/suite/reading_cures.rs::a_right_given_again_does_not_revive_a_consent",
+  "crates/platform/tests/suite/reading_cures.rs::only_unattended_work_names_a_person",
+  "crates/platform/tests/suite/reading_cures.rs::work_queued_for_an_agent_stays_the_agents",
+  "crates/platform/tests/suite/reading_cures.rs::a_feed_that_fails_holds_nobody_up",
+  "crates/platform/tests/suite/reading_cures.rs::after_a_restore_the_app_starts_anew_and_is_told_again",
+  "crates/platform/tests/suite/reading_compare.rs::several_changes_make_one_comparison_for_the_people_they_concern",
+  "crates/platform/tests/suite/reading_compare.rs::memberships_written_again_unchanged_concern_nobody",
+  "crates/platform/tests/suite/reading_feed.rs::new_changed_and_gone_files_are_told_once",
   "crates/platform/tests/suite/reading_all.rs::nothing_is_read_before_the_person_agrees",
   "crates/platform/tests/suite/reading_all.rs::only_own_files_of_the_kind_and_no_folder",
   "crates/platform/tests/suite/reading_all.rs::shared_files_count_only_when_the_person_said_so_and_only_while_shared",

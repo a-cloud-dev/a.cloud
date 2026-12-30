@@ -67,6 +67,7 @@ fn changes(found: ChangePage) -> Val {
         ("gone", strings(gone.collect())),
         ("cursor", string(found.cursor)),
         ("more", Val::Bool(found.more)),
+        ("anew", Val::Bool(found.anew)),
     ])
 }
 

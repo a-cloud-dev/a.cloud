@@ -12,7 +12,7 @@ const WALK: &str = include_str!("../../sql/kind_walk.sql");
 const WALKED: &str = "UPDATE plugin_kind_seen s SET etag = w.etag
     FROM unnest($4::bigint[], $5::text[]) AS w (id, etag)
     WHERE (s.tenant, s.plugin_id, s.person_id, s.node_id) = ($1, $2, $3, w.id)";
-const LOCK: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+const LOCK: &str = "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))";
 
 const FOLDERS_AT_ONCE: usize = 200;
 
@@ -28,10 +28,9 @@ pub(super) struct Wanted {
     pub with_shared: bool,
 }
 
-pub(super) async fn lock(c: &mut PgConnection, feed: Feed<'_>) -> CapabilityResult<()> {
+pub(super) async fn lock(c: &mut PgConnection, feed: Feed<'_>) -> CapabilityResult<bool> {
     let name = format!("kind-feed:{}:{}:{}", feed.tenant, feed.plugin, feed.person);
-    sqlx::query(LOCK).bind(name).execute(c).await?;
-    Ok(())
+    Ok(sqlx::query_scalar(LOCK).bind(name).fetch_one(c).await?)
 }
 
 async fn tops(c: &mut PgConnection, feed: Feed<'_>, wanted: &Wanted) -> CapabilityResult<()> {

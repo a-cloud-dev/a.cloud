@@ -5,13 +5,12 @@ WITH RECURSIVE listed AS (
 ),
 files AS (
     INSERT INTO plugin_kind_seen AS seen
-        (tenant, plugin_id, person_id, node_id, parent_id, is_dir, etag, seq)
-    SELECT $1, $2, $3, id, parent_id, false, etag, nextval('plugin_kind_seq')
+        (tenant, plugin_id, person_id, node_id, parent_id, is_dir, etag, is_dirty)
+    SELECT $1, $2, $3, id, parent_id, false, etag, true
     FROM listed WHERE NOT is_dir
     ON CONFLICT (tenant, plugin_id, person_id, node_id) DO UPDATE SET
         parent_id = excluded.parent_id, etag = excluded.etag, is_gone = false,
-        seq = CASE WHEN seen.etag <> excluded.etag OR seen.is_gone THEN excluded.seq
-            ELSE seen.seq END
+        is_dirty = seen.is_dirty OR seen.etag <> excluded.etag OR seen.is_gone
 ),
 folders AS (
     INSERT INTO plugin_kind_seen AS seen
@@ -42,6 +41,6 @@ dropped AS (
     DELETE FROM plugin_kind_seen s USING gone g
     WHERE (s.tenant, s.plugin_id, s.person_id, s.node_id) = ($1, $2, $3, g.node_id) AND g.is_dir
 )
-UPDATE plugin_kind_seen s SET is_gone = true, seq = nextval('plugin_kind_seq') FROM gone g
+UPDATE plugin_kind_seen s SET is_gone = true, is_dirty = true FROM gone g
 WHERE (s.tenant, s.plugin_id, s.person_id, s.node_id) = ($1, $2, $3, g.node_id)
     AND NOT g.is_dir AND NOT s.is_gone

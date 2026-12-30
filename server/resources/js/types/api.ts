@@ -48,7 +48,7 @@ export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
 export type AgentAppInput = { id: string, mayWrite: boolean, };
 
-export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, readsAll: boolean, };
+export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, readsAll: Array<string>, };
 
 export type AgentCallView = { id: number, agentName: string, tool: string, summary: string, outcome: string, createdAt: number, };
 
