@@ -31,7 +31,8 @@ JOIN LATERAL (
     ORDER BY heard.source = t.plugin_id DESC, heard.source LIMIT 1
 ) AS a ON true
 ORDER BY t.id
-ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+    (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
     DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0,
         agent_key = excluded.agent_key

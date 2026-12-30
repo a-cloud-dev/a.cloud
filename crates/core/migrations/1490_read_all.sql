@@ -186,6 +186,13 @@ $$;
 
 ALTER TABLE public.plugin_work ADD COLUMN agent_key bigint;
 
+DROP INDEX public.plugin_work_waiting_key;
+
+CREATE UNIQUE INDEX plugin_work_waiting_key ON public.plugin_work
+    (scope, tenant, plugin_id, kind, name, job_key,
+        (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
+    WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL;
+
 CREATE OR REPLACE FUNCTION acloud_plugin_host.put(of_plugin text, of_tenant text, of_scope text, effects jsonb) RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'pg_temp'
@@ -237,10 +244,31 @@ BEGIN
                 effect ->> 'key', effect -> 'payload',
                 coalesce((effect ->> 'run_at')::bigint, micros), micros,
                 (effect ->> 'agent')::bigint)
-            ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+            ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+                (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
                 WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
                 DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0,
                     agent_key = excluded.agent_key;
         END IF;
     END LOOP;
 END $$;
+
+CREATE OR REPLACE FUNCTION public.plugin_work_announce_groups(changed bigint[]) RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+    INSERT INTO public.plugin_work
+        (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)
+    SELECT s.scope, s.scope, 'platform', 'published', 'group.changed', g.id::text,
+        jsonb_build_object('subject', jsonb_build_object('kind', 'group', 'id', g.id::text)),
+        m.micros, m.micros
+    FROM public.plugin_component_scopes s,
+        public.groups g,
+        (SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS micros) m
+    WHERE s.active_generation > 0 AND g.id = ANY(changed)
+    ORDER BY s.scope, g.id
+    ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+        (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
+        WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
+        DO UPDATE SET run_at = excluded.run_at
+$$;

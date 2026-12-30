@@ -9,6 +9,7 @@ JOIN plugin_component_live_members m
 JOIN plugin_component_subscriptions a
     ON (a.scope, a.consumer, a.consumer_digest, a.source, a.name)
      = (s.scope, m.plugin_id, m.digest, 'platform', $3)
-ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+    (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
     DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0

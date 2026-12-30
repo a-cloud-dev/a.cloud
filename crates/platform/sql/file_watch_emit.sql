@@ -19,6 +19,7 @@ SELECT $1, $2, $3, 'event', $4, $5,
         'subject', jsonb_build_object('kind', $6::text, 'id', $7::text), 'at', $8::bigint),
     $8, $8
 FROM heard
-ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+    (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
     DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0

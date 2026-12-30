@@ -36,6 +36,7 @@ const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXIS
     SELECT 1 FROM plugin_work newer
     WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.kind, newer.name, newer.job_key)
           = (old.scope, old.tenant, old.plugin_id, old.kind, old.name, old.job_key)
+      AND (old.kind <> 'job' OR newer.agent_key IS NOT DISTINCT FROM old.agent_key)
       AND newer.id <> old.id AND newer.claimed_until IS NULL AND newer.failed_at IS NULL)";
 const RETRY: &str = "UPDATE plugin_work
     SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
