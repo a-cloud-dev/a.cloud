@@ -1,4 +1,4 @@
-export type PersonEntry = { id: string; title: string; description?: string; file?: string; typed?: boolean; invalid?: boolean }
+export type PersonEntry = { id: string; title: string; description?: string; file?: string; typed?: boolean; invalid?: boolean; blocked?: string }
 
 const MOST_ENTRIES = 100
 const LONGEST = 500

@@ -8,6 +8,8 @@ import { useSuggestions, type Found } from './useSuggestions'
 
 const SEARCH_MS = 200
 
+const reasonOf = ({ title, blocked = '' }: PersonEntry) => `${title}: ${blocked}`
+
 export type PeopleState = {
   value: readonly PersonEntry[]
   onChange: (people: PersonEntry[]) => void
@@ -36,8 +38,10 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   }
   const entryOf = (typed: string) => exactEntry(typed, suggestions.matching) ?? typedEntry(typed, suggestedOnly)
   const take = (entries: readonly PersonEntry[], rest = '', from: readonly PersonEntry[] = value) => {
-    const next = added(from, isOne ? entries.filter((entry) => !entry.invalid) : entries, most)
-    type([...next.left, rest].filter(Boolean).join(', '))
+    const barred = entries.filter((entry) => entry.blocked !== undefined)
+    const next = added(from, entries.filter((entry) => entry.blocked === undefined && !(isOne && entry.invalid)), most)
+    type([...next.left, ...barred.map((entry) => entry.title), rest].filter(Boolean).join(', '))
+    if (barred.length > 0) say(barred.map(reasonOf).join('. '))
     const fresh = next.people.filter((person) => !from.includes(person))
     if (fresh.length === 0 && from === value) return
     onChange(next.people)
@@ -45,8 +49,9 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
   }
   const commit = (chosen?: PersonEntry) => {
     const typed = text.trim()
-    if (chosen) take([chosen])
-    else if (typed !== '') take([entryOf(typed)])
+    const wanted = chosen ?? (typed === '' ? undefined : entryOf(typed))
+    if (wanted?.blocked !== undefined) say(reasonOf(wanted))
+    else if (wanted) take([wanted])
   }
   const leave = () => {
     if (isOne && value.length > 0) {
@@ -75,7 +80,9 @@ export function usePeople({ value, onChange, found, onSearch, suggestedOnly = fa
     if (isOne) return begin()
     const typed = text.trim()
     const others = value.filter((_, index) => index !== at)
-    onChange(typed === '' ? others : added(others, [entryOf(typed)]).people)
+    const own = typed === '' ? undefined : entryOf(typed)
+    if (own?.blocked !== undefined) return say(reasonOf(own))
+    onChange(own ? added(others, [own]).people : others)
     type(held.description || held.title)
     refs.input.current?.focus()
   }
@@ -128,7 +135,7 @@ function inputKeys(event: KeyboardEvent<HTMLInputElement>, keys: Keys) {
   const field = event.currentTarget
   const atStart = field.selectionStart === 0 && field.selectionEnd === 0
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) commit()
-  else if ((event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) && (text.trim() !== '' || suggestions.isWalked)) {
+  else if ((event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey && suggestions.highlighted?.blocked === undefined)) && (text.trim() !== '' || suggestions.isWalked)) {
     event.preventDefault()
     commit(event.key === 'Tab' && !suggestions.isWalked && mayBeAddress(text) ? undefined : suggestions.highlighted)
   } else if (event.key === 'Backspace' && text === '' && chosen > 0) {

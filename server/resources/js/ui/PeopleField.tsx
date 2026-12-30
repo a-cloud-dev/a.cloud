@@ -26,12 +26,16 @@ const BOX = 'flex min-h-control w-full min-w-0 flex-wrap items-center gap-1 roun
 const PLAIN = 'border-transparent bg-transparent hover:bg-accent focus-within:bg-background focus-within:hover:bg-background in-data-[slot=property-value]:-ml-2.75'
 
 function Suggestion({ person, picture }: { person: PersonEntry; picture: PeopleFieldProps['picture'] }) {
+  const isBlocked = person.blocked !== undefined
   return (
     <span className="flex min-w-0 items-center gap-2 py-1">
-      <Avatar name={person.title} size={24} src={picture?.(person)} />
-      <span className="grid min-w-0">
+      <span className={cn('inline-flex shrink-0', isBlocked && 'opacity-50')}>
+        <Avatar name={person.title} size={24} src={picture?.(person)} />
+      </span>
+      <span className={cn('grid min-w-0', isBlocked && 'text-muted-foreground')}>
         <span className="truncate">{person.title}</span>
         {person.description ? <span className="truncate text-xs text-muted-foreground">{person.description}</span> : null}
+        {isBlocked ? <span className="text-xs whitespace-normal">{person.blocked}</span> : null}
       </span>
     </span>
   )
@@ -105,7 +109,7 @@ export function PeopleField(props: PeopleFieldProps) {
         id={listId}
         active={active}
         onPick={(index) => people.commit(shown[index])}
-        options={shown.map((person) => ({ id: person.id, label: <Suggestion person={person} picture={picture} /> }))}
+        options={shown.map((person) => ({ id: person.id, disabled: person.blocked !== undefined, label: <Suggestion person={person} picture={picture} /> }))}
       />
     </div>
   )
