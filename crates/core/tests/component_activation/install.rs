@@ -63,6 +63,7 @@ impl Package {
                 imports: &self.imports,
                 exports: &[],
                 migrations: &[],
+                files: &[],
                 registry_id: None,
             },
             capabilities,

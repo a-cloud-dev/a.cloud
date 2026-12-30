@@ -14,8 +14,9 @@ const KEY: AppKey<'static> = AppKey {
     value: "base64:test-key-for-the-backup-tests",
     from_environment: true,
 };
+const WORDS: &str = "words of the holder";
 const BLOBS: &str = "acloud:platform/config";
-const TABLES: [&str; 14] = [
+const TABLES: [&str; 15] = [
     "plugins",
     "plugin_component_authorities",
     "plugin_component_publishers",
@@ -30,6 +31,7 @@ const TABLES: [&str; 14] = [
     "plugin_component_revoked_edges",
     "plugin_component_grants",
     "plugin_component_earlier_editions",
+    "plugin_component_files",
 ];
 
 async fn restored(source: &World) -> TestResult<World> {
@@ -94,7 +96,11 @@ async fn populate(world: &World) -> TestResult<Chain> {
         world.turn("base", trusted).await?;
     }
     let holder = world
-        .stage(spec("holder").manifest(json!({"capabilities": {"scopes": [BLOBS]}})))
+        .stage(
+            spec("holder")
+                .brings("words/en.txt", WORDS)
+                .manifest(json!({"capabilities": {"scopes": [BLOBS]}})),
+        )
         .await?;
     let grant = ComponentGrant {
         plugin: "holder",
@@ -146,6 +152,9 @@ async fn a_restored_graph_answers_as_before_and_keeps_its_bytes(db: PgPool) -> T
         );
     }
     assert_eq!(hops(&target).await?, before);
+    let words = blake3::hash(WORDS.as_bytes()).to_hex();
+    let brought = target.cloud.blobs.start(&words, u64::MAX).await?;
+    assert_eq!(brought, WORDS.as_bytes());
     for hop in before.iter().flatten() {
         let bytes = target
             .cloud

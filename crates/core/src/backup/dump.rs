@@ -28,6 +28,7 @@ const BLOBS: &str = "SELECT blob FROM (SELECT blob FROM nodes WHERE blob IS NOT 
      UNION SELECT blob_hash FROM plugin_component_artifacts \
      UNION SELECT blob FROM plugin_blobs UNION SELECT blob_hash FROM plugin_artwork \
      UNION SELECT blob_hash FROM plugin_component_assets \
+     UNION SELECT blob_hash FROM plugin_component_files \
      UNION SELECT br_blob_hash FROM plugin_component_assets WHERE br_blob_hash IS NOT NULL) b ORDER BY blob";
 
 fn copy_statement(table: &str) -> String {

@@ -35,8 +35,12 @@ fn is_segment(segment: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
 }
 
+pub(super) fn is_plain_path(path: &str) -> bool {
+    path.len() <= MAX_PATH && path.split('/').all(is_segment)
+}
+
 fn is_sound(path: &str) -> bool {
-    path.len() <= MAX_PATH && path.split('/').all(is_segment) && asset_media_type(path).is_some()
+    is_plain_path(path) && asset_media_type(path).is_some()
 }
 
 pub(super) fn assets(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<String>> {

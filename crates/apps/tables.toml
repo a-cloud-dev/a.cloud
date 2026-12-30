@@ -7,6 +7,7 @@ apps = [
     "plugin_component_earlier_editions",
     "plugin_component_edges",
     "plugin_component_exports",
+    "plugin_component_files",
     "plugin_component_generations",
     "plugin_component_imports",
     "plugin_component_members",

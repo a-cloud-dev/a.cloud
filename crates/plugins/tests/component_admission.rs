@@ -147,3 +147,59 @@ fn an_id_the_cloud_uses_itself_is_not_admitted() -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+
+const WITH_FILES: &str = "package_files = \"data\"\n";
+
+fn admitted_files(
+    manifest: &str,
+    files: &[(&str, &[u8])],
+) -> Result<Vec<(String, Vec<u8>)>, Box<dyn Error>> {
+    let component = wat::parse_str(COMPONENT)?;
+    let mut all = vec![(ENTRY, component.as_slice())];
+    all.extend_from_slice(files);
+    let bytes = build_acpkg(manifest, &all)?;
+    let (digest, key, signature) = sign(&bytes, 3);
+    Ok(verify_component_package(&bytes, &digest, &key, &signature)?.take_package_files())
+}
+
+#[test]
+fn a_package_brings_the_files_of_the_one_folder_it_names() -> Result<(), Box<dyn Error>> {
+    let manifest = format!("{WITH_FILES}{COMPONENT_MANIFEST}");
+    let files: [(&str, &[u8]); 3] = [
+        ("data/words/en.txt", b"words"),
+        ("data/model.bin", &[0, 159]),
+        ("database/other.txt", b"other"),
+    ];
+
+    assert_eq!(
+        admitted_files(&manifest, &files)?,
+        [
+            ("model.bin".to_owned(), vec![0, 159]),
+            ("words/en.txt".to_owned(), b"words".to_vec()),
+        ]
+    );
+    assert_eq!(admitted_files(COMPONENT_MANIFEST, &files)?, []);
+    Ok(())
+}
+
+#[test]
+fn a_folder_that_is_taken_empty_too_full_or_has_strange_names_is_refused() {
+    let many: Vec<String> = (0..=1500).map(|n| format!("data/{n}.txt")).collect();
+    let many: Vec<(&str, &[u8])> = many.iter().map(|path| (path.as_str(), &b""[..])).collect();
+    let one: &[(&str, &[u8])] = &[("data/a.txt", b"a")];
+    let refused = |folder: &str, files: &[(&str, &[u8])], reason: &str| {
+        let manifest = format!("package_files = {folder:?}\n{COMPONENT_MANIFEST}");
+        let said = admitted_files(&manifest, files).map_err(|error| error.to_string());
+        let said = said.err().unwrap_or_default();
+        assert!(said.contains(reason), "{folder}: {said}");
+    };
+    for folder in [
+        "", ".", "..", "/data", "data/", "da/ta", "Data", "assets", "page",
+    ] {
+        refused(folder, one, "names one folder");
+    }
+    refused("data", &[("other/a.txt", b"a")], "has no files");
+    refused("data", &many, "more than 1500 files");
+    refused("data", &[("data/a b.txt", b"a")], "cannot be read");
+    assert!(admitted_files(&format!("{WITH_FILES}{COMPONENT_MANIFEST}"), &many[1..]).is_ok());
+}

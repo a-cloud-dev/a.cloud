@@ -4,6 +4,7 @@ mod assets;
 mod claims;
 mod earlier;
 mod error;
+mod files;
 mod generations;
 mod held;
 mod install;
@@ -38,6 +39,7 @@ pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
+pub use files::PackageFile;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
 pub use installed::{

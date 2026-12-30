@@ -115,6 +115,7 @@ pub async fn install_component(
         artwork: None,
         page: component.page,
         page_files: component.page_files,
+        package_files: component.package_files,
         subscriptions: None,
         revision: standing.map_err(|e| e.to_string())?.revision,
         migrations: component.migrations,
@@ -159,6 +160,7 @@ pub async fn stage_component(
         imports: &imports,
         exports: &exports,
         migrations: &component.migrations,
+        files: &[],
         registry_id: Some(&registry.id),
     };
     committed(&cloud, async |tx| {

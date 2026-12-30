@@ -1,0 +1,15 @@
+package acloud:platform@1.0.0;
+
+interface package-files {
+    use types.{error};
+
+    record file {
+        path: string,
+        size: u64,
+        edition: string,
+    }
+
+    %list: func(after: option<string>, limit: u32) -> result<list<file>, error>;
+    get: func(path: string) -> result<file, error>;
+    read: func(path: string, edition: string, offset: u64, length: u32) -> result<list<u8>, error>;
+}

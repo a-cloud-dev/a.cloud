@@ -36,7 +36,7 @@ const NOT_KEPT: &str = "SELECT named FROM unnest($3::text[]) AS named
 
 const MAX_KEPT: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_UNKEPT_PER_CALL: u64 = 512 * 1024 * 1024;
-const MAX_READ: u32 = 1024 * 1024;
+pub(crate) const MAX_READ: u32 = 1024 * 1024;
 const ABANDONED_AFTER_SECONDS: i64 = 3600;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,7 +127,7 @@ impl CallBlobs {
 
 #[derive(Clone)]
 pub struct AppBlobs {
-    db: PgPool,
+    pub(crate) db: PgPool,
     pub(crate) store: Blobs,
 }
 

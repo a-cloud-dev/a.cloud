@@ -46,6 +46,7 @@ fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Compone
         imports: &[],
         exports: &[],
         migrations: &[],
+        files: &[],
         registry_id: None,
     }
 }

@@ -148,6 +148,7 @@ async fn preview(
         imports,
         exports,
         migrations: &component.migrations,
+        files: &[],
         registry_id: Some(registry),
     };
     acloud_apps::preview(db, DEFAULT_COMPONENT_SCOPE, &staging, by).await

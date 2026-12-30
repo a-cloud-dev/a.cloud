@@ -38,7 +38,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 18] = [
+pub const INTERFACES: [&str; 19] = [
     "identity",
     "authorization",
     "farewells",
@@ -57,6 +57,7 @@ pub const INTERFACES: [&str; 18] = [
     "servers",
     "http-client",
     "files",
+    "package-files",
 ];
 
 pub fn database_url() -> String {

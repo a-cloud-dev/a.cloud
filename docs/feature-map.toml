@@ -1410,6 +1410,24 @@ route = "/home"
 control = "AI panel: SSE streaming replies, interactive visual and entity blocks, confirmation preview cards and 1-click Drive export"
 
 [[feature]]
+id = "plugins.package-files"
+area = "plugins"
+title = "An app reads files its own package brings, such as a model or a word list, in parts and always of the version that runs"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/package_files.rs::an_app_lists_and_reads_the_files_of_its_package_in_parts",
+  "crates/platform/tests/suite/package_files.rs::no_path_reaches_anything_but_a_file_of_the_own_package",
+  "crates/platform/tests/suite/package_files.rs::after_an_update_an_old_edition_is_refused_unless_the_file_stayed_the_same",
+  "crates/plugins/tests/component_admission.rs::a_package_brings_the_files_of_the_one_folder_it_names",
+  "crates/plugins/tests/component_admission.rs::a_folder_that_is_taken_empty_too_full_or_has_strange_names_is_refused",
+  "crates/core/tests/component_activation/storage.rs::a_file_of_a_package_stays_as_long_as_one_version_has_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "What the app shows from its own files"
+
+[[feature]]
 id = "plugins.pages.failed-visits"
 area = "plugins"
 title = "An app hears that a change failed when the connection broke or the server answered with an error, and does not take it for saved"

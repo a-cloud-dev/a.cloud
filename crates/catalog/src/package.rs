@@ -1,4 +1,4 @@
-use acloud_apps::{ComponentImport, ComponentPage};
+use acloud_apps::{ComponentImport, ComponentPage, PackageFile};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryPackageEntry};
@@ -24,6 +24,7 @@ pub struct Component {
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
     pub page: Option<ComponentPage>,
     pub page_files: Vec<Bytes>,
+    pub package_files: Vec<(PackageFile, Bytes)>,
 }
 
 pub struct Package {
@@ -58,6 +59,16 @@ struct Opened {
     migrations: Vec<Migration>,
     artwork: Vec<(Artwork, Bytes)>,
     page: Option<StoredPage>,
+    package_files: Vec<(PackageFile, Bytes)>,
+}
+
+fn package_file((path, content): (String, Vec<u8>)) -> (PackageFile, Bytes) {
+    let file = PackageFile {
+        path,
+        size: i64::try_from(content.len()).unwrap_or(i64::MAX),
+        blob_hash: blake3::hash(&content).to_hex().to_string(),
+    };
+    (file, content.into())
 }
 
 fn opened(
@@ -65,7 +76,7 @@ fn opened(
     entry: &RegistryPackageEntry,
     (authority, page_head): (&str, &str),
 ) -> Result<Opened, PackageError> {
-    let admitted =
+    let mut admitted =
         verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
     let manifest = admitted.manifest().clone();
     let mut artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
@@ -80,6 +91,11 @@ fn opened(
             .page()
             .map(|page| stored_page(page, admitted.files(), page_head))
             .transpose()?,
+        package_files: admitted
+            .take_package_files()
+            .into_iter()
+            .map(package_file)
+            .collect(),
         manifest,
     })
 }
@@ -115,6 +131,7 @@ pub async fn admit(
             artwork: opened.artwork,
             page,
             page_files: page_files.unwrap_or_default(),
+            package_files: opened.package_files,
         },
         manifest: opened.manifest,
     })

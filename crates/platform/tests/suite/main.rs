@@ -92,6 +92,8 @@ mod overdue;
 #[cfg(test)]
 mod own_keys;
 #[cfg(test)]
+mod package_files;
+#[cfg(test)]
 mod peers;
 #[cfg(test)]
 mod people;

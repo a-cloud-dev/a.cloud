@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use acloud_apps::{
     ArtifactRef, Code, ComponentArtifact, ComponentError, ComponentInstall, ComponentPlan,
-    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PluginArtwork,
-    RequestedCapability, Returned, Schema, prepare,
+    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Install, PackageFile,
+    PluginArtwork, RequestedCapability, Returned, Schema, prepare,
 };
 use acloud_base::Tx;
 use acloud_core::iam::By;
@@ -37,6 +37,11 @@ fn described(app: &Install) -> Option<Vec<PluginArtwork>> {
     Some(files.iter().map(|(file, _)| file.clone()).collect())
 }
 
+fn package_files(app: &Install) -> Vec<PackageFile> {
+    let files = app.package_files.iter();
+    files.map(|(file, _)| file.clone()).collect()
+}
+
 fn requested(app: &Install) -> Vec<RequestedCapability<'_>> {
     app.permissions
         .iter()
@@ -58,12 +63,13 @@ impl Core {
         let blob_hash = hash_of(&app.code);
         let capabilities = requested(&app);
         let artwork = described(&app);
+        let files = package_files(&app);
         let by = operator.by(&self.cloud);
         let known = acloud_apps::installed(&mut *self.cloud.connection().await?).await?;
         let is_first = !known.iter().any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
-            staging: staging(&app, &blob_hash),
+            staging: staging(&app, &blob_hash, &files),
             capabilities: &capabilities,
             connections: &app.connections,
             artwork: artwork.as_deref(),
@@ -191,7 +197,9 @@ impl Core {
     async fn keep(&self, app: &Install) -> Result<(), Failure> {
         let code = unstored(app);
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
-        for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
+        let files = app.package_files.iter().map(|(_, bytes)| bytes);
+        let page = app.page_files.iter();
+        for bytes in code.into_iter().chain(artwork).chain(page).chain(files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
             self.cloud
                 .blobs
@@ -209,7 +217,11 @@ async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), Failure> {
     Ok(())
 }
 
-fn staging<'a>(app: &'a Install, blob_hash: &'a str) -> ComponentStaging<'a> {
+fn staging<'a>(
+    app: &'a Install,
+    blob_hash: &'a str,
+    files: &'a [PackageFile],
+) -> ComponentStaging<'a> {
     ComponentStaging {
         artifact: ComponentArtifact {
             plugin_id: &app.plugin,
@@ -222,6 +234,7 @@ fn staging<'a>(app: &'a Install, blob_hash: &'a str) -> ComponentStaging<'a> {
         imports: &app.imports,
         exports: &app.exports,
         migrations: &app.migrations,
+        files,
         registry_id: app.source.as_deref(),
     }
 }
