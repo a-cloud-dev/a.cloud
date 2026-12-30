@@ -120,7 +120,7 @@ async fn visit(
     }
     let drawn = now_millis();
     let answer = flight.handle_page(plugin, caller.clone(), request).await;
-    if let Some(failure) = refused_by_hold(&caller, (plugin, &path), &answer) {
+    if let Some(failure) = refused_by_hold(cloud, &caller, (plugin, &path), &answer).await? {
         return Err(failure);
     }
     let answer = answer.map_err(runtime_failure)?;

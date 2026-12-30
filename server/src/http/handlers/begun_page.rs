@@ -25,13 +25,28 @@ fn is_opened_from_elsewhere(plugin: &str, headers: &HeaderMap) -> bool {
         && text(headers, "referer").is_some_and(|from| app_of(from) != Some(plugin))
 }
 
-async fn is_form(cloud: &Cloud, caller: &Caller, plugin: &str, address: &str) -> Result<bool> {
+async fn forms(cloud: &Cloud, caller: &Caller, plugin: &str) -> Result<Vec<String>> {
     let served = cloud.served.table(caller.scope.as_str()).await?;
     let Some(live) = served.begins.iter().find(|one| one.plugin_id == plugin) else {
-        return Ok(false);
+        return Ok(Vec::new());
     };
     let sections = read::<BeginsSection>(&live.begins)?;
-    Ok(sections.iter().any(|section| section.path == address))
+    Ok(sections.into_iter().map(|section| section.path).collect())
+}
+
+fn route_of(address: &str) -> &str {
+    address.split(['?', '#']).next().unwrap_or_default()
+}
+
+fn named(plugin: &str, path: &str, forms: &[String]) -> String {
+    let form = forms
+        .iter()
+        .map(|form| route_of(form))
+        .find(|form| *form == route_of(path));
+    form.map_or_else(
+        || format!("a GET of /apps/{plugin} that is not its form"),
+        |form| format!("GET /apps/{plugin}{form}"),
+    )
 }
 
 pub(super) async fn held_back(
@@ -49,18 +64,19 @@ pub(super) async fn held_back(
     };
     let is_held = parts.headers.contains_key("x-begun")
         || (is_opened_from_elsewhere(plugin, &parts.headers)
-            && is_form(cloud, &caller, plugin, &address).await?);
+            && forms(cloud, &caller, plugin).await?.contains(&address));
     Ok(Caller {
         read_only: caller.read_only || is_held,
         ..caller
     })
 }
 
-pub(super) fn refused(
+pub(super) async fn refused(
+    cloud: &Cloud,
     caller: &Caller,
     (plugin, path): (&str, &str),
     answer: &std::result::Result<PageAnswer, RuntimeFailure>,
-) -> Option<Failure> {
+) -> Result<Option<Failure>> {
     use acloud_runtime::Error as Engine;
 
     let is_refused = matches!(
@@ -69,23 +85,23 @@ pub(super) fn refused(
             | Err(RuntimeFailure::Call(Engine::Denied(_) | Engine::Trap(_)))
     );
     if !caller.read_only || !is_refused {
-        return None;
+        return Ok(None);
     }
-    let path = path.escape_debug();
+    let named = named(plugin, path, &forms(cloud, caller, plugin).await?);
     tracing::warn!(
         target: "acloud::plugin",
-        "a begun form only reads: GET /apps/{plugin}{path} failed before the person pressed or \
+        "a begun form only reads: {named} failed before the person pressed or \
          typed anything. If this route stores something, move that behind the first press. \
          Marked read_only, it names the line that writes."
     );
-    Some(Failure::from(laravel::abort(500)))
+    Ok(Some(Failure::from(laravel::abort(500))))
 }
 
 #[cfg(test)]
 mod tests {
     use axum::http::Request;
 
-    use super::is_opened_from_elsewhere;
+    use super::{is_opened_from_elsewhere, named};
 
     fn is_from_elsewhere(headers: &[(&str, &str)]) -> bool {
         let mut request = Request::builder();
@@ -113,5 +129,22 @@ mod tests {
         assert!(!is_from_elsewhere(
             &from("https://cloud.example/files")[1..]
         ));
+    }
+
+    #[test]
+    fn the_log_names_a_declared_form_and_never_the_page_of_a_person() {
+        let forms = ["/new".to_owned(), "/?compose=new".to_owned()];
+
+        assert_eq!(
+            named("mail", "/new?to=ada@example.org", &forms),
+            "GET /apps/mail/new"
+        );
+        assert_eq!(named("mail", "/", &forms), "GET /apps/mail/");
+        for path in ["/people/ada@example.org", "/new/7"] {
+            assert_eq!(
+                named("mail", path, &forms),
+                "a GET of /apps/mail that is not its form"
+            );
+        }
     }
 }
