@@ -254,5 +254,20 @@ fn wait(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmti
                 Ok((events,))
             })
         },
-    )
+    )?;
+    breathe(linker, core)
+}
+
+fn breathe(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
+    let weak = core.clone();
+    linker.func_wrap_async("breathe", move |mut store: Store<'_>, (): ()| {
+        let weak = weak.clone();
+        Box::new(async move {
+            let room = paid(&weak, &mut store, 0)?;
+            room.breathe().await;
+            store.set_fuel(room.limits.event_fuel)?;
+            room.settle();
+            Ok(())
+        })
+    })
 }

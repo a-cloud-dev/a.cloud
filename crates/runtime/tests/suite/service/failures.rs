@@ -53,6 +53,21 @@ async fn a_part_that_only_sleeps_is_noticed_too() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_takes_a_breath_may_work_on_longer_than_one_event() {
+    let limits = ServiceLimits {
+        event_time: Duration::from_millis(500),
+        event_fuel: 8_000_000,
+        ..short()
+    };
+    let house = House::open(limits).await;
+    let mut client = house.enter().await;
+
+    assert_eq!(client.ask("long-work 20").await, "worked");
+
+    assert!(matches!(house.service.state(), ServiceState::Running));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_part_that_takes_all_memory_ends_alone() {
     ends_and_returns("eat", "used too much memory", short()).await;
 }
