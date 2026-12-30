@@ -77,6 +77,10 @@ Everything but the listeners is closed after 30 to 60 seconds without use. A nin
 
 A listener that loses its connection assumes that it missed something: it drops what it kept and reads again. Nothing depends on a notice for security: a right that was taken away is gone on every server after 4 seconds at most (`platform-2/fast-calls.md`).
 
+## Two versions side by side
+
+A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1520_servers_bears_0_8_4.sql` leaves everything that 0.8.4 reads and writes as it is, `1530_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
+
 ## Not built
 
 Pairing separate services with their own keys, a.cloud as OpenID Connect provider for its services, one event feed for account changes, and a version check between services.

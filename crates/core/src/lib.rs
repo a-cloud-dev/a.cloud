@@ -104,8 +104,10 @@ pub struct Cloud {
 
 async fn migrated(url: &str) -> Result<PgConnection> {
     let mut database = PgConnection::connect(url).await?;
-    let migrator = sqlx::migrate!();
+    let mut migrator = sqlx::migrate!();
     history::refuse_earlier(&mut database, &migrator).await?;
+    history::refuse_unbearable(&mut database, &migrator).await?;
+    migrator.set_ignore_missing(true);
     migrator.run(&mut database).await?;
     if let Err(error) = acloud_search::update_vectors(&mut database).await {
         tracing::warn!(%error, "the vector extension of the database keeps its old version");
