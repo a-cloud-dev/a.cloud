@@ -47,6 +47,13 @@ impl HttpEmbedder {
         }
     }
 
+    fn key(&self, settings: &EmbeddingSettings) -> Option<String> {
+        let is_of_the_local_service = self.local_url.is_some();
+        self.api_key
+            .clone()
+            .filter(|_| !(settings.remote && is_of_the_local_service))
+    }
+
     fn base(&self, settings: &EmbeddingSettings) -> Result<String> {
         let base = if settings.remote {
             settings.endpoint.trim().to_owned()
@@ -107,7 +114,7 @@ impl Embedder for HttpEmbedder {
     async fn embed(&self, model: &str, _: EmbedKind, texts: &[String]) -> Result<Vec<Vec<f32>>> {
         let settings = (self.settings)().await?;
         let url = self.base_url(&settings)?;
-        let key = self.api_key.clone();
+        let key = self.key(&settings);
         let model = model.to_owned();
         let mut vectors = Vec::with_capacity(texts.len());
         for batch in texts.chunks(MAX_INPUTS) {
@@ -173,7 +180,7 @@ impl Reranker for HttpEmbedder {
         let settings = (self.settings)().await?;
         let url = format!("{}/rerank", self.base(&settings)?);
         let (key, model, query, documents) = (
-            self.api_key.clone(),
+            self.key(&settings),
             model.to_owned(),
             query.to_owned(),
             documents.to_vec(),

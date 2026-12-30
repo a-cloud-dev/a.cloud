@@ -71,6 +71,9 @@ impl EmbeddingChange {
         if self.is_sent_out() && self.endpoint.trim().is_empty() {
             return Err(Error::invalid("endpoint", "an endpoint is required"));
         }
+        if self.is_sent_out() && !self.endpoint.trim().starts_with("https://") {
+            return Err(Error::invalid("endpoint", "an https endpoint is required"));
+        }
         if self.is_sent_out() && !self.confirm_remote {
             return Err(Error::invalid(
                 "confirm",
