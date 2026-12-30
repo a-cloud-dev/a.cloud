@@ -32,6 +32,7 @@ import { surfacePreview } from './surfacePreview.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 import type { PartProps } from './part.ts'
+import { linkOf } from './linkOf.ts'
 import { fileAddress, type Session } from './session.ts'
 
 type Props = PartProps<'Surface'>
@@ -116,7 +117,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const fits = props.height === 'content'
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
-  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session))
+  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session), (to) => linkOf(session, to))
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const open = (frame: Window, element: HTMLIFrameElement) => {

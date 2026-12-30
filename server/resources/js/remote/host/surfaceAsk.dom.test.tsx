@@ -8,6 +8,7 @@ const twice: DialogAsked = { t: 'dialog', id: 1, clicked: true, title: 'Page', c
 let clicks = true
 let time = 1000
 const copy = vi.fn(async () => undefined)
+const link = (to: string | undefined) => (to?.startsWith('/letters/') ? `/apps/easel${to}` : null)
 const reach = { clickArrived: async () => clicks }
 
 beforeEach(() => {
@@ -22,7 +23,7 @@ async function surface() {
   const asking: { ask?: Ask } = {}
   function Surface() {
     const frame = useRef<HTMLIFrameElement>(null)
-    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy)
+    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy, link)
     return (
       <>
         <iframe ref={frame} title="Drawing" />
@@ -85,6 +86,19 @@ test('an entry with something to copy copies it in the press and still answers',
 
   expect(copy).toHaveBeenCalledExactlyOnceWith('/letters/7')
   await expect(answered).resolves.toBe('link')
+})
+
+test('an entry that leads somewhere is a link, and one that leaves the app opens no menu', async () => {
+  const ask = await surface()
+  const menu = (to: string): MenuAsked => ({ t: 'menu', id: 1, clicked: true, anchor: { x: 1, y: 1, width: 0, height: 0 }, keyboard: false, label: 'Message', entries: [{ id: 'open', label: 'Open', to }] })
+
+  await expect(ask(menu('/../../admin'))).rejects.toThrow('the address of open leaves the plugin')
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  void ask(menu('/letters/7'))
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    expect(document.querySelector('a[role="menuitem"]')?.getAttribute('href')).toBe('/apps/easel/letters/7')
+  })
 })
 
 const name: DialogAsked = { t: 'dialog', id: 1, clicked: false, title: 'Name', confirm: 'Save', fields: { name: { kind: 'text', label: 'Name' } } }
