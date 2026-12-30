@@ -42,6 +42,8 @@ pub async fn turn(
     Ok(())
 }
 
+const GIVEN_FILES: &str = "DELETE FROM plugin_file_grants WHERE plugin_id = $1";
+
 pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
     let connection = tx.conn().await?;
     let by = by.administering(connection).await?;
@@ -59,6 +61,10 @@ pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), Com
         reactivate(connection, found, &remaining, by).await?;
     }
     remove(connection, plugin).await?;
+    sqlx::query(GIVEN_FILES)
+        .bind(plugin)
+        .execute(&mut *connection)
+        .await?;
     record_by(connection, by, "component.uninstall", plugin, json!({})).await?;
     Ok(())
 }
