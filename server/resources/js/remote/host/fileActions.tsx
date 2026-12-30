@@ -8,6 +8,7 @@ import { triggerDownload } from '@/http/download'
 import { urls } from '@/http/url'
 import { useT, type MessageKey } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
+import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { NameField } from '@/ui/NameField'
 import { Menu } from '@/ui/Menu'
@@ -19,7 +20,7 @@ import { closes } from '@/ui/closes'
 import { DownloadIcon, HistoryIcon, PenLineIcon, UserPlusIcon } from 'lucide-react'
 import type { PartProps } from './part.ts'
 
-type Action = PropsOf<'FileActions'>['actions'][number]
+type Action = NonNullable<PropsOf<'FileActions'>['actions']>[number]
 type Opened = { action: Exclude<Action, 'download'>; entry: FileEntry }
 
 const KINDS: Record<Action, { label: MessageKey; icon: typeof DownloadIcon; allowed: (entry: FileEntry) => boolean }> = {
@@ -30,19 +31,23 @@ const KINDS: Record<Action, { label: MessageKey; icon: typeof DownloadIcon; allo
 }
 
 export function RemoteFileActions({ session, node: { props } }: PartProps<'FileActions'>) {
-  return /^\d{1,15}$/.test(props.node) ? <Actions key={props.node} plugin={session.plugin.id} node={Number(props.node)} actions={props.actions} /> : null
+  return /^\d{1,15}$/.test(props.node) ? <Actions key={props.node} plugin={session.plugin.id} node={Number(props.node)} actions={props.only ? [props.only] : (props.actions ?? [])} plain={props.only !== undefined} /> : null
 }
 
-function Actions({ plugin, node, actions }: { plugin: string; node: number; actions: readonly Action[] }) {
+function Actions({ plugin, node, actions, plain }: { plugin: string; node: number; actions: readonly Action[]; plain: boolean }) {
   const t = useT()
   const { offered, run, opened } = useGivenFile(plugin, node, actions)
   if (offered.length === 0 && !opened) return null
   return (
     <>
-      <Menu
-        trigger={<MenuButton>{t('plugin.file.actions')}</MenuButton>}
-        entries={offered.map((action) => ({ id: action, label: t(KINDS[action].label), icon: KINDS[action].icon, onSelect: () => void run(action) }))}
-      />
+      {plain ? (
+        offered.map((action) => <Button key={action} icon={KINDS[action].icon} onClick={() => void run(action)}>{t(KINDS[action].label)}</Button>)
+      ) : (
+        <Menu
+          trigger={<MenuButton>{t('plugin.file.actions')}</MenuButton>}
+          entries={offered.map((action) => ({ id: action, label: t(KINDS[action].label), icon: KINDS[action].icon, onSelect: () => void run(action) }))}
+        />
+      )}
       {opened}
     </>
   )

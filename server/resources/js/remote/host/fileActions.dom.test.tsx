@@ -60,6 +60,19 @@ afterEach(() => {
 })
 
 describe('the actions of a file an app shows', () => {
+  test('is one button when only sharing is wanted, and nothing for whoever may not', async () => {
+    const only = { node: '42', only: 'share' }
+    const { container } = await draw([[2, 'FileActions', only, [], []]])
+    await wait()
+    const buttons = () => [...container.querySelectorAll('button')].map((button) => [button.textContent, button.getAttribute('aria-haspopup')])
+    expect(buttons()).toEqual([['Share', null]])
+    cleanup()
+    answer = async () => ({ ...file, canShare: false })
+    const refused = await draw([[2, 'FileActions', only, [], []]])
+    await wait()
+    expect(refused.container.querySelectorAll('button')).toHaveLength(0)
+  })
+
   test('are those the person has on a file the app was given', async () => {
     const { container, sent } = await draw([[2, 'FileActions', all, [], []]])
     await wait()
