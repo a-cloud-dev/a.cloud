@@ -4,7 +4,7 @@ use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
 use acloud_rights::identity::Actor;
 use acloud_runtime::{
-    Caller, Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val,
+    Caller, Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Press, Val,
 };
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
@@ -25,7 +25,7 @@ struct Ready {
     transaction: PlatformTransaction,
     read_only: bool,
     is_guest: bool,
-    is_by_hand: bool,
+    by_hand: Option<Press>,
     zone: String,
     caller: Option<String>,
     named: Option<Actor>,
@@ -64,7 +64,7 @@ impl Session {
             invocation,
             read_only,
             is_guest: caller.is_guest,
-            is_by_hand: caller.is_by_hand,
+            by_hand: caller.by_hand.clone(),
             zone: caller.zone.as_str().to_owned(),
             caller: calling(chain),
             named: None,
@@ -95,7 +95,8 @@ async fn run(
         call: &ready.invocation,
         caller: ready.caller.as_deref(),
         is_guest: ready.is_guest,
-        is_by_hand: ready.is_by_hand,
+        by_hand: ready.by_hand.as_ref(),
+        zone: &ready.zone,
         transaction: &mut ready.transaction,
         blobs,
         requests,
@@ -155,6 +156,7 @@ impl PlatformSession for Session {
                     invocation,
                     in_transaction: ready.transaction.is_open(),
                     blobs: self.blobs.of_call(),
+                    answered: &mut self.answered,
                 };
                 call.run(function, args).await
             }

@@ -12,14 +12,17 @@ import { SelectionBar } from '@/ui/SelectionBar'
 import { useNow } from '@/ui/hooks/useNow'
 import { matches, useHotkeys } from '@/ui/hotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
-import { collectDropped, uploads } from '@/features/upload'
+import { collectDropped, upload } from '@/features/upload/light'
 import { Viewer } from '@/features/viewer'
 import { BulkShareDialog, ShareDialog } from '@/features/share'
 import { appsFor } from '@/features/opening/light'
+import { begins } from '@/features/beginning/light'
+import { useStore } from '@/store'
+import { beginEntries } from './beginEntries'
 import { BrowserSurface } from './BrowserSurface'
 import { Breadcrumbs } from './Breadcrumbs'
 import { FilesEmpty } from './EmptyViews'
-import { InlineTasks, RenameField } from './InlineTasks'
+import { newFolder } from './newFolder'
 import { FilterChips } from './FilterChips'
 import { Toolbar } from './Toolbar'
 import { perform, shortcut, type CommandContext } from './browserCommands'
@@ -27,7 +30,8 @@ import { noDialog, reduceDialog } from './dialogState'
 import { availableActions } from './entryActions'
 import { applyFilters, isFiltering, noFilters, type Filters } from './filters'
 import { actionIcon, actionLabel, barActions, buildMenu } from './entryMenu'
-import { moveEntries, type MoveTarget } from './fileVisits'
+import type { MoveTarget } from './fileVisits'
+import { moveEntries } from './lateVisits'
 import { emptySelection, prune, reduceSelection, selectOnly } from './selection'
 import { sortEntries } from './sorting'
 import { selectParam } from './selectParam'
@@ -48,6 +52,8 @@ const isFindKey = (event: KeyboardEvent) => matches('mod+f', event) && !event.sh
 const isInDialog = (target: EventTarget | null) => target instanceof Element && target.closest('[role="dialog"]') !== null
 
 const LAYOUT_KEY = 'acloud.layout'
+const InlineTasks = lazy(() => import('./InlineTasks').then((module) => ({ default: module.InlineTasks })))
+const RenameField = lazy(() => import('./InlineTasks').then((module) => ({ default: module.RenameField })))
 const FileDialogs = lazy(() => import('./FileDialogs'))
 const DetailsPanel = lazy(() => import('./DetailsPanel').then((module) => ({ default: module.DetailsPanel })))
 
@@ -55,6 +61,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const t = useT()
   const locale = useStoredLocale()
   const page = usePage()
+  useStore(begins)
   const { view, folder, crumbs } = source
   const parentId = folder?.id ?? null
   const params = parseParams(page.url)
@@ -72,6 +79,8 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     return wanted !== null && ordered.includes(wanted) ? selectOnly(wanted) : emptySelection
   })
   const [dialog, dispatchDialog] = useReducer(reduceDialog, noDialog)
+  const isNaming = useStore(newFolder) !== null
+  const hasTask = isNaming || dialog.kind === 'purge' || dialog.kind === 'emptyTrash'
   const closeDialog = () => dispatchDialog({ type: 'close', dialog })
   const selection = prune(rawSelection, new Set(ordered))
   const selected = entries.filter((entry) => selection.ids.has(entry.id))
@@ -108,7 +117,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     clear: () => dispatchSelection({ type: 'clear' }),
   }
   const actionContext = { view, inFolder: parentId !== null, hasApps: (entry: FileEntry) => appsFor(page.props.openers, entry).length > 0 }
-  const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target))
+  const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target), beginEntries(t, target))
 
   useHotkeys((event) => {
     if (event.key === '?' && !event.metaKey && !event.ctrlKey) {
@@ -126,7 +135,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const dropFiles = (transfer: DataTransfer, target: FileEntry | null) => {
     const destination = target?.id ?? parentId
     if (destination === null) return
-    void collectDropped(transfer).then((files) => uploads.add(files, destination))
+    void collectDropped(transfer).then((files) => upload(files, destination))
   }
   const dropEntries = (ids: readonly number[], target: MoveTarget) => {
     const moving = source.entries.filter((entry) => ids.includes(entry.id) && entry.id !== target.id)
@@ -182,7 +191,11 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
         ) : showChips ? (
           <FilterChips nameField={nameField} entries={allEntries} filters={filters} onChange={changeFilters} />
         ) : null}
-        <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
+        {hasTask ? (
+          <Suspense fallback={null}>
+            <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
+          </Suspense>
+        ) : null}
         <BrowserSurface
           entries={entries}
           total={source.total ?? entries.length}
@@ -203,7 +216,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
           onShortcut={(event) => shortcut(context, event)}
           onFilesDropped={dropFiles}
           onEntriesDropped={(ids, target) => dropEntries(ids, { ...target, owner: target.owner.id })}
-          editorFor={(entry) => (dialog.kind === 'rename' && parentId !== null && dialog.entry.id === entry.id ? <RenameField entry={dialog.entry} parentId={parentId} onClose={closeDialog} /> : null)}
+          editorFor={(entry) => (dialog.kind === 'rename' && parentId !== null && dialog.entry.id === entry.id ? <Suspense fallback={entry.name}><RenameField entry={dialog.entry} parentId={parentId} onClose={closeDialog} /></Suspense> : null)}
           entryMenu={(entry) => menuFor(selection.ids.has(entry.id) ? selected : [entry])}
         />
       </div>

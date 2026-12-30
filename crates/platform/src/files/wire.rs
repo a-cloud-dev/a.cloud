@@ -11,13 +11,14 @@ pub(crate) struct Call<'a> {
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
     pub(crate) in_transaction: bool,
+    pub(crate) answered: &'a mut Option<Vec<u8>>,
 }
 
-fn micros(seconds: i64) -> Val {
+pub(super) fn micros(seconds: i64) -> Val {
     Val::S64(seconds.saturating_mul(1_000_000))
 }
 
-fn entry(found: PluginEntry) -> Val {
+pub(super) fn entry(found: PluginEntry) -> Val {
     let kind = if found.is_folder { "folder" } else { "file" };
     record(vec![
         ("id", string(found.id.to_string())),
@@ -97,6 +98,10 @@ impl Call<'_> {
                     .await
                     .map_err(fault)?,
             ),
+            ("picture", _) => return self.picture(args).await.map(|()| None),
+            ("reading" | "readers" | "mine" | "open-for" | "still" | "changes", _) => {
+                return self.of_kind(function, args).await.map(Some);
+            }
             _ => return self.write(function, args).await,
         };
         Ok(Some(answer))

@@ -18,5 +18,5 @@ type Props = { session: Session; asked: MenuAsked; items: NonNullable<PropsOf<'C
 
 export function CalendarMenu({ session, asked, items, onChoose, onClose }: Props) {
   const at = <span aria-hidden="true" className="pointer-events-none fixed size-0" style={{ left: asked.x, top: asked.y }} />
-  return <Menu open trigger={at} entries={menuEntries({ items }, (item) => (item.to === undefined ? onChoose(item.id) : undefined), (to) => linkOf(session, to))} restoreFocus={false} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} />
+  return <Menu open trigger={at} entries={menuEntries({ items }, (item) => (item.to === undefined ? onChoose(item.id) : undefined), { link: (to) => linkOf(session, to) })} restoreFocus={false} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} />
 }

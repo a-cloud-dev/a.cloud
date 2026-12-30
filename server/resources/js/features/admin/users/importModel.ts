@@ -11,8 +11,8 @@ function cell(typed: string): string {
 }
 
 export function resultCsv(result: ImportUsersResult): string {
-  const lines = result.rows.map((row) => [row.username, row.displayName, row.email ?? '', row.created ? 'created' : 'not created', row.generatedPassword ?? ''].map(cell).join(','))
-  return ['username,displayName,email,result,generatedPassword', ...lines].join('\n')
+  const lines = result.rows.map((row) => [row.username, row.displayName, row.email ?? '', row.title, row.department, row.created ? 'created' : 'not created', row.generatedPassword ?? ''].map(cell).join(','))
+  return ['username,displayName,email,title,department,result,generatedPassword', ...lines].join('\n')
 }
 
 export function problemText(t: Translator, problem: ImportProblemView): string {
@@ -34,6 +34,10 @@ export function problemText(t: Translator, problem: ImportProblemView): string {
       return problem.field === 'department' ? t('admin.import.problem.long_department') : t('admin.import.problem.long_title')
     case 'invalid_quota':
       return t('admin.import.problem.invalid_quota', { detail })
+    case 'failed':
+      return t('admin.import.problem.failed', { detail })
+    case 'not_tried':
+      return t('admin.import.problem.not_tried', { detail })
     default:
       return t('admin.import.problem.rejected', { detail })
   }

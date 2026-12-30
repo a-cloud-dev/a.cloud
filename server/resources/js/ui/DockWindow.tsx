@@ -18,6 +18,7 @@ type Props = {
   onSize: (size: DockSize) => void
   onClose?: () => void
   note?: string
+  noteStays?: boolean
   takesFocus?: boolean
   away?: boolean
   footer?: ReactNode
@@ -32,7 +33,7 @@ const SIZES: Record<DockSize, string> = {
   large: 'max-md:fixed max-md:inset-0 md:fixed md:inset-10 md:z-10 md:rounded-lg',
 }
 
-function Header({ title, size, onSize, onClose, note, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus' | 'away'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
+function Header({ title, size, onSize, onClose, note, noteStays = false, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus' | 'away'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
   const t = useT()
   const small = size === 'small'
   const large = size === 'large'
@@ -43,7 +44,7 @@ function Header({ title, size, onSize, onClose, note, titleRef }: Omit<Props, 'c
           <span className="truncate">{title}</span>
         </button>
       </h2>
-      {note ? <span className="hidden shrink-0 text-xs text-subtle @xs:inline">{note}</span> : null}
+      {note ? <span className={cn('text-xs text-subtle', noteStays ? 'min-w-0 truncate' : 'hidden shrink-0 @xs:inline')}>{note}</span> : null}
       <IconButton small icon={small ? ChevronUpIcon : MinusIcon} label={small ? t('plugin.dock.restore') : t('plugin.dock.small')} onClick={() => onSize(small ? 'normal' : 'small')} />
       {small ? null : (
         <span className="max-md:hidden">

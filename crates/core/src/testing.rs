@@ -1,4 +1,5 @@
 pub mod filing;
+pub mod haste;
 pub mod history;
 pub mod library;
 pub mod locks;
@@ -27,6 +28,7 @@ pub mod hooks;
 pub mod invitations;
 pub mod releases;
 pub mod rewrites;
+pub mod uploads;
 
 use crate::iam::{By, Client, Iam, Targets};
 use crate::secret::{random_token, unix_now};

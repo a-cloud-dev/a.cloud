@@ -121,6 +121,7 @@ pub async fn purge(tx: &mut Tx, id: i64) -> Result<TeamFolder> {
     if folder.deleted_at.is_none() {
         return Err(Error::Forbidden);
     }
+    tx.change_much().await?;
     sqlx::query(PURGE)
         .bind(folder.account_id)
         .execute(tx.conn().await?)

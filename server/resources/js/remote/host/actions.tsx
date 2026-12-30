@@ -13,18 +13,30 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
 import { linkOf } from './linkOf.ts'
 import { sends, type PartProps } from './part.ts'
+import { beginMenu } from './begin.tsx'
+import { useBegin } from './useBegin.ts'
 import type { Session } from './session.ts'
 import { useCopy, type Copied } from './useCopy.ts'
 
-type MenuItem = PropsOf<'Menu'>['items'][number]
+type Item = PropsOf<'Menu'>['items'][number]
+type BeginItem = Extract<Item, { begin: unknown }>
+export type MenuItem = Exclude<Item, BeginItem>
+
+export const isBegin = (item: Item): item is BeginItem => 'begin' in item
 
 const leadOf = ({ icon, signal, signalLabel }: MenuItem) => (signal ? <MenuDot signal={signal} label={signalLabel} /> : icon && PLUGIN_ICON_GLYPHS[icon])
 
-export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void, link: (to: string | undefined) => string | null = () => null): MenuEntry[] {
-  return props.items.flatMap<MenuEntry>((item) => [
-    ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
-    { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select, link), href: link(item.to) ?? undefined, danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
-  ])
+type Leads = { link?: (to: string | undefined) => string | null; begun?: (item: BeginItem) => MenuEntry[] }
+
+export function menuEntries(props: Pick<PropsOf<'Menu'>, 'items'>, select: (item: MenuItem) => void, leads: Leads = {}): MenuEntry[] {
+  return props.items.flatMap<MenuEntry>((item) => {
+    const separator = item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []
+    if (isBegin(item)) {
+      const entries = leads.begun?.(item) ?? []
+      return entries.length > 0 ? [...separator, ...entries] : []
+    }
+    return [...separator, { id: item.id, label: item.label, icon: leadOf(item), submenu: item.items && menuEntries({ items: item.items }, select, leads), href: leads.link?.(item.to) ?? undefined, danger: item.danger, shortcut: shownKeys(item.keys), checked: item.checked, disabled: item.disabled, onSelect: () => select(item) }]
+  })
 }
 
 export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: Copied) => Promise<void>) {
@@ -36,14 +48,16 @@ export function chooseItem(session: Session, id: number, events: readonly string
   }
 }
 
-export function useChoices(session: Session, { id, events }: Pick<TreeNode, 'id' | 'events'>, items: MenuItem[] = []): MenuEntry[] {
+export function useChoices(session: Session, { id, events }: Pick<TreeNode, 'id' | 'events'>, items: Item[] = []): MenuEntry[] {
   const copy = useCopy(session)
-  return menuEntries({ items }, chooseItem(session, id, events, copy), (to) => linkOf(session, to))
+  const { entries } = useBegin(session)
+  return menuEntries({ items }, chooseItem(session, id, events, copy), { link: (to) => linkOf(session, to), begun: (item) => beginMenu(entries(item.id, item.begin)) })
 }
 
 export function RemoteMenu({ session, node }: PartProps<'Menu'>) {
   const { props } = node
   const entries = useChoices(session, node, props.items)
+  if (entries.length === 0 && props.items.length > 0) return null
   const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <MenuButton>{props.label}</MenuButton>
   return <Menu trigger={trigger} entries={entries} />
 }

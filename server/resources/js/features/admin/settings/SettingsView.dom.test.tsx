@@ -1,9 +1,14 @@
 import { act, useState } from 'react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { InstanceSettingsView } from '@/types/api'
 import { answerErrors, answerWith, control, draw, field, press, startPage, type } from '@/test-page'
 import { later } from '@/ui/timers'
 import { SettingsView } from './SettingsView'
+
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()), Head: () => null,
+  usePage: () => ({ props: { me: { showsPosition: true }, passwordMinLength: 16 }, url: '/admin' }),
+}))
 
 const SETTINGS: InstanceSettingsView = { name: 'Acme Cloud', language: 'de', startPage: 'home', linksEnabled: true, linkExpiryDays: 14, linkPasswordRequired: true, nextcloudClients: true, ownPosition: false, logoVersion: null }
 

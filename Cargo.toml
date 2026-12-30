@@ -4,7 +4,7 @@ members = ["crates/*", "server", "tools/site", "vendor/acloud-licences", "vendor
 exclude = ["server/tests/fixtures/components"]
 
 [workspace.package]
-version = "0.8.3"
+version = "0.8.4"
 edition = "2024"
 rust-version = "1.99"
 license = "AGPL-3.0-or-later"
@@ -142,6 +142,27 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.num-bigint-dig]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.acloud-render]
 opt-level = 3
 
 [patch.crates-io]

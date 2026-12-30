@@ -4,6 +4,7 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
+mod beginning;
 mod components;
 mod deletion;
 mod device;
@@ -21,6 +22,7 @@ mod opening;
 mod outgoing;
 mod plugins;
 mod preferences;
+mod reading;
 mod routes;
 mod search;
 mod security;
@@ -58,6 +60,10 @@ pub use ai::{
     AiConfirmationPolicy, AiContext, AiEntityCard, AiFault, AiHistoryItem, AiImageAttachment,
     AiMetaPair, AiNotice, AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView,
     AiStreamEvent, AiTestResult, AiTold, AiToolTrace, AiVisualBlock, AiVisualKind,
+};
+pub use beginning::{
+    AdminBeginRequest, AdminBeginView, BeginApp, BeginDefaultRequest, BeginOffer, BeginTakes,
+    Begins, BegunBackRequest, BegunFileRequest, BegunFileView,
 };
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
@@ -118,6 +124,10 @@ pub use plugins::{
     PluginRegistryView, PluginStoreView,
 };
 pub use preferences::{Preferences, ThemeRequest};
+pub use reading::{
+    AdminReadingRequest, AdminReadingView, GivenReadingView, ReadingAnswer, ReadingRequest,
+    ReadingStateView, ReadingView,
+};
 pub use routes::{ROUTES, Route, Trail};
 pub use search::{
     SearchAnswer, SearchBackfill, SearchBacklog, SearchChip, SearchDateCount,

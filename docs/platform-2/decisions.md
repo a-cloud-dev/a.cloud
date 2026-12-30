@@ -4,7 +4,7 @@ Status: accepted. [architecture.md](architecture.md) states the target and what 
 
 ## ADR 001: Laravel owns ingress; wasmCloud is an embedded service
 
-The runtime is [wasmCloud v2.14.0](https://github.com/wasmCloud/wasmCloud/releases/tag/v2.14.0) as the library `wash-runtime` (Apache-2.0), with default integrations disabled and only the interfaces a feature needs. Its [workspace](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/Cargo.toml) uses Wasmtime 48, which is the only Wasmtime in the server.
+The runtime is [wasmCloud v2.14.1](https://github.com/wasmCloud/wasmCloud/releases/tag/v2.14.1) as the library `wash-runtime` (Apache-2.0), with default integrations disabled and only the interfaces a feature needs. Its [workspace](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/Cargo.toml) uses Wasmtime 48, which is the only Wasmtime in the server.
 
 Laravel is the only production HTTP ingress; the embedded host has no listener. Arbitrary invocation through private upstream linked-call helpers is not an API guarantee. Memory, fuel, deadline, cancellation, reload and cleanup are each proven by their own test: a test that proves linking proves none of them.
 

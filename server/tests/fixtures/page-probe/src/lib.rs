@@ -60,6 +60,16 @@ mod screens {
         Ok(redirect("/"))
     }
 
+    #[get("/stamp")]
+    fn stamp() -> Result<Answer> {
+        let note = Note::insert(NewNote {
+            title: "stamped".to_owned(),
+            picture: None,
+        })?;
+        Note::item(note.id).register()?;
+        data(&note.id)
+    }
+
     #[get("/count", read_only)]
     fn count() -> Result<Answer> {
         data(&Note::query().allowed_to("view")?.all()?.len())

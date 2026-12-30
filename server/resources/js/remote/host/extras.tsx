@@ -3,13 +3,14 @@ import { Button } from '@/ui/Button'
 import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
+import { BeginPart } from './begin.tsx'
 import { filesAddress } from './filesAddress.ts'
 import { RemoteCommandPicker, RemoteComment, RemoteKeyHelp, RemoteNameField } from './lateParts.ts'
-import { RemoteAccess, RemoteAttachments, RemoteReactions } from './lazyParts.tsx'
+import { RemoteAccess, RemoteAttachments, RemotePrint, RemoteReactions } from './lazyParts.tsx'
 import { sends, usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = 'Access' | 'Attachments' | 'Comment' | 'Reactions' | 'NameField' | 'KeyHelp' | 'CommandPicker' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
+type Extra = 'Print' | 'Access' | 'Attachments' | 'Begin' | 'BegunFiles' | 'Comment' | 'Reactions' | 'NameField' | 'KeyHelp' | 'CommandPicker' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
 function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
   const { keys, label, group } = node.props
@@ -30,8 +31,13 @@ export function RemoteExtra({ session, node, children }: PartProps<Extra>): Reac
       return <RemoteAccess session={session} node={node} />
     case 'Attachments':
       return <RemoteAttachments session={session} node={node} />
+    case 'Begin':
+    case 'BegunFiles':
+      return <BeginPart session={session} node={node} />
     case 'Comment':
       return <RemoteComment session={session} node={node}>{children}</RemoteComment>
+    case 'Print':
+      return <RemotePrint session={session} node={node}>{children}</RemotePrint>
     case 'Reactions':
       return <RemoteReactions session={session} node={node} />
     case 'NameField':

@@ -6,7 +6,11 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, revision: number, };
+
+export type AdminBeginRequest = { what: string, isDefault: boolean, };
+
+export type AdminBeginView = { what: string, name: string, isDefault: boolean, };
 
 export type AdminKeyView = { tenant: string, name: string, label: string, public: string, createdAt: number, };
 
@@ -15,6 +19,10 @@ export type AdminNote = { kind: string, details: { [key in string]: string }, };
 export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
+
+export type AdminReadingRequest = { allowed: boolean, };
+
+export type AdminReadingView = { kinds: Array<string>, isAllowed: boolean, people: number, };
 
 export type AdminRemovedAppView = { id: string, name: string, removedAt: number, size: number, };
 
@@ -44,7 +52,7 @@ export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
 export type AgentAppInput = { id: string, mayWrite: boolean, };
 
-export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, };
+export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, readsAll: Array<string>, };
 
 export type AgentCallView = { id: number, agentName: string, tool: string, summary: string, outcome: string, createdAt: number, };
 
@@ -127,6 +135,22 @@ export type AuditEventView = { id: number, at: number, actor: string, action: st
 export type AuditPage = { events: Array<AuditEventView>, hasMore: boolean, };
 
 export type AuditSettings = { retentionDays: number, };
+
+export type BeginApp = { id: string, name: string, logo: string | null, offers: Array<BeginOffer>, };
+
+export type BeginDefaultRequest = { what: string, app: string | null, };
+
+export type BeginOffer = { what: string, name: string, icon: string, path: string, takes: { [key in string]: BeginTakes }, needs: Array<string>, };
+
+export type BeginTakes = "line" | "text" | "moment" | "people" | "link" | "files" | "copies";
+
+export type Begins = { apps: Array<BeginApp>, defaults: { [key in string]: string }, };
+
+export type BegunBackRequest = { links: number[], copies: Array<string>, };
+
+export type BegunFileRequest = { what: string, nodes: number[], from: string | null, };
+
+export type BegunFileView = { id: string, isCopy: boolean, isNew: boolean, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
@@ -258,6 +282,8 @@ export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Arr
 
 export type GivenFileView = { plugin: string, node: number, name: string | null, isDir: boolean, write: boolean, givenAt: number, };
 
+export type GivenReadingView = { plugin: string, kinds: Array<string>, withShared: boolean, givenAt: number, };
+
 export type GroupRuleRef = { id: number, name: string, effect: string, enabled: boolean, };
 
 export type GroupUsageView = { teamFolders: Array<string>, rules: Array<GroupRuleRef>, };
@@ -310,7 +336,7 @@ export type IdentityView = { id: number, provider: string, email: string | null,
 
 export type ImportProblemView = { field: string, code: string, detail: string, };
 
-export type ImportRowView = { line: number, username: string, displayName: string, email: string | null, groups: Array<string>, quotaBytes: number | null, problems: Array<ImportProblemView>, created: boolean, generatedPassword: string | null, };
+export type ImportRowView = { line: number, username: string, displayName: string, email: string | null, title: string, department: string, groups: Array<string>, quotaBytes: number | null, problems: Array<ImportProblemView>, created: boolean, generatedPassword: string | null, };
 
 export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: boolean, };
 
@@ -376,7 +402,7 @@ export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: str
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
 
-export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
+export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, showsPosition: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
 export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, refused: Array<string>, roles: Array<string>, blobBackend: string, eventBus: string, };
 
@@ -451,6 +477,14 @@ export type PublicPasswordRequest = { password: string, };
 export type PublicShare = { needsPassword: boolean, entry: FileEntry | null, };
 
 export type ReadNotificationsRequest = { id: string | null, app: string | null, };
+
+export type ReadingAnswer = { leftAgents: number, };
+
+export type ReadingRequest = { allow: boolean, kinds: Array<string>, withShared: boolean, };
+
+export type ReadingStateView = "notAsked" | "refused" | "given" | "switchedOff";
+
+export type ReadingView = { state: ReadingStateView, kinds: Array<string>, asks: Array<string>, withShared: boolean, why: string | null, inAgentKeys: boolean, };
 
 export type RecoveryCodes = { codes: Array<string>, };
 
@@ -542,7 +576,7 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 
 export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, isNewlyTakingCopies: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 
@@ -596,7 +630,7 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
-export type UnmanagedResourceView = { id: number, app: string, kind: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
+export type UnmanagedResourceView = { id: number, app: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
 
 export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 

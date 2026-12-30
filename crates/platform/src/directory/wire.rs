@@ -95,6 +95,7 @@ impl Capability for Directory {
                 each(self.directory.time_zones(by, &people).await?, string)
             }
             DirectoryCall::Positions { people } => {
+                turn.refuse_guests()?;
                 each(self.directory.positions(by, &people).await?, position)
             }
             DirectoryCall::ByAddress { addresses } => {

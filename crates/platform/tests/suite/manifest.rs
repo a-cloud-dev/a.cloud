@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES};
 
-pub const SUBSCRIBED: [(&str, &str); 8] = [
+pub const SUBSCRIBED: [(&str, &str); 10] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
@@ -11,6 +11,8 @@ pub const SUBSCRIBED: [(&str, &str); 8] = [
     ("platform", "group.changed"),
     ("platform", "thing.handed-over"),
     ("platform", "thing.deleted"),
+    ("platform", "reads.changed"),
+    ("platform", "reading.ended"),
 ];
 
 pub const EXPORTS: [&str; 1] = ["acloud:platform/search-source@1.0.0"];
@@ -33,6 +35,8 @@ pub fn manifest() -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": resources,
+        "reads_all": [{"kinds": ["application/pdf", "image/*"],
+            "why": {"en": "Shows your documents"}}],
         "peers": {"optional": ["other", "absent"], "listens": ["notes"]},
         "connects": {"mailbox": {"ports": [993, 587], "hosts": "any",
                 "why": {"en": "Fetches mail"}},

@@ -109,7 +109,7 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   const ask = () => {
     running += 1
   }
-  return { container, sent, update, show, answer, ask, session: { setVisiting } }
+  return { container, sent, update, show, answer, ask, session: { setVisiting, begun: session.begun } }
 }
 
 export const click = (target: Element | null | undefined) => {

@@ -40,6 +40,7 @@ use super::{
 
 const EVENTS_PER_WAIT: usize = 64;
 const ORDERS_PER_LINE: usize = 1_024;
+const BREATH: Duration = Duration::from_millis(20);
 const SHORTEST_WAIT: Duration = Duration::from_millis(10);
 
 struct Line {
@@ -238,6 +239,17 @@ impl Room {
                     }
                 }
             }
+        }
+    }
+
+    pub(crate) async fn breathe(&self) {
+        let has_waited = *self.ready.borrow();
+        if has_waited {
+            self.state().busy_since = None;
+        }
+        tokio::time::sleep(BREATH).await;
+        if has_waited {
+            self.state().busy_since = Some(Instant::now());
         }
     }
 

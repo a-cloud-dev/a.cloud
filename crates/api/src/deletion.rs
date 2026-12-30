@@ -99,7 +99,6 @@ pub struct UnmanagedResourceView {
     #[ts(type = "number")]
     pub id: i64,
     pub app: String,
-    pub kind: String,
     pub number: Option<String>,
     #[ts(type = "number")]
     pub created_at: i64,

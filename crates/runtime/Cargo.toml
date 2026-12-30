@@ -30,7 +30,7 @@ tracing.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-util = { workspace = true, features = ["rt"] }
-wash-runtime = { version = "=2.14.0", default-features = false }
+wash-runtime = { version = "=2.14.1", default-features = false }
 wasmparser = "=0.254.2"
 wit-parser = "=0.254.2"
 wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model", "async"] }

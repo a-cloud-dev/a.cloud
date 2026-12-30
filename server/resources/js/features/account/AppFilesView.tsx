@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react'
 import { DefaultApps } from './DefaultApps'
-import type { GivenFileView } from '@/types/api'
+import { DefaultBegins } from './DefaultBegins'
+import type { GivenFileView, GivenReadingView } from '@/types/api'
+import { kindWords } from '@/i18n/readingKinds'
 import { useInstalledApps } from '@/apps/installed'
 import { useFormat, useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
@@ -8,9 +10,9 @@ import { Card } from '@/ui/Card'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/dom/snackbar'
 import { AccountPage } from './AccountPage'
-import { FileIcon, FolderIcon, Trash2Icon } from 'lucide-react'
+import { FileIcon, FilesIcon, FolderIcon, Trash2Icon } from 'lucide-react'
 
-export function AppFilesView({ given }: { given: GivenFileView[] }) {
+export function AppFilesView({ given, reading }: { given: GivenFileView[]; reading: GivenReadingView[] }) {
   const t = useT()
   const format = useFormat()
   const installed = useInstalledApps()
@@ -18,6 +20,8 @@ export function AppFilesView({ given }: { given: GivenFileView[] }) {
   const nameOf = (one: GivenFileView) => one.name ?? t('account.appFiles.hidden')
   const takeBack = (one: GivenFileView) =>
     router.delete(`/account/app-files/${one.plugin}/${one.node}`, { preserveScroll: true, only: ['given'], onSuccess: () => notify(t('account.appFiles.takenBack')) })
+  const stopReading = (one: GivenReadingView) =>
+    router.delete(`/account/app-files/${one.plugin}/reading`, { preserveScroll: true, only: ['reading'], onSuccess: () => notify(t('account.appFiles.takenBack')) })
   return (
     <AccountPage title={t('account.appFiles.title')} tab={t('account.nav.appFiles')} lead={t('account.appFiles.lead')}>
       <Card title={t('account.nav.appFiles')}>
@@ -37,7 +41,23 @@ export function AppFilesView({ given }: { given: GivenFileView[] }) {
           </List>
         )}
       </Card>
+      {reading.length === 0 ? null : (
+        <Card title={t('account.appFiles.reading')} description={t('account.appFiles.readingBody')}>
+          <List plain label={t('account.appFiles.reading')}>
+            {reading.map((one) => (
+              <Item
+                key={one.plugin}
+                icon={FilesIcon}
+                title={appName(one.plugin)}
+                description={`${kindWords(t, one.kinds)} · ${t(one.withShared ? 'account.appFiles.withShared' : 'account.appFiles.own')} · ${format.date(one.givenAt)}`}
+                actions={<IconButton icon={Trash2Icon} label={t('account.appFiles.takeBack', { name: appName(one.plugin) })} onClick={() => stopReading(one)} />}
+              />
+            ))}
+          </List>
+        </Card>
+      )}
       <DefaultApps />
+      <DefaultBegins />
     </AccountPage>
   )
 }

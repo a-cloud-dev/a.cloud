@@ -63,6 +63,7 @@ async fn a_person_renames_and_restores_a_file_an_app_was_given() {
     assert_eq!(seen.status, 200);
     assert_eq!(seen.body["name"], "a.txt");
     assert_eq!(seen.body["canShare"], true);
+    assert_eq!(seen.body["place"]["kind"], "root");
 
     assert_eq!(rename(&world, &world.member, node, "b.txt").await, 204);
     assert_eq!(

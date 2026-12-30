@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useSyncExternalStore, type ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
+import { BegunLine } from '@/features/beginning'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -27,13 +28,27 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
         <Stopped name={plugin.name} reason={failure} retry={session.retry} />
       ) : (
         <WrittenHere value={wordsOf(session, 'page')}>
-          {tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => (
-            <RemoteNode key={id} session={session} id={id} />
-          ))}
+          <Begun session={session}>
+            {tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => (
+              <RemoteNode key={id} session={session} id={id} />
+            ))}
+          </Begun>
           <Picked session={session} />
         </WrittenHere>
       )}
     </>
+  )
+}
+
+function Begun({ session, children }: { session: Session; children: ReactNode }) {
+  const isBegun = useSyncExternalStore(session.subscribe, session.begun.now) !== null
+  const shown = useSyncExternalStore(session.subscribe, session.begun.shown)
+  if (!isBegun) return children
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {shown ? <BegunLine app={session.plugin.name} from={shown.from} isTab={shown.isTab} /> : null}
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
   )
 }
 

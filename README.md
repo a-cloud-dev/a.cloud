@@ -29,7 +29,7 @@ On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 <!-- x-release-please-start-version -->
 
 ```sh
-git clone --depth 1 --branch v0.8.3 https://github.com/a-cloud-dev/a.cloud.git
+git clone --depth 1 --branch v0.8.4 https://github.com/a-cloud-dev/a.cloud.git
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 docker compose -f deploy/compose.yml up -d

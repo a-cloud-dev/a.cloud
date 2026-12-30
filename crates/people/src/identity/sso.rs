@@ -7,6 +7,14 @@ use crate::users::{User, Users};
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Told {
+    #[default]
+    Nothing,
+    Unclear,
+    Text(String),
+}
+
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct SsoClaims {
     pub issuer: String,
@@ -18,8 +26,10 @@ pub struct SsoClaims {
     pub quota_bytes: Option<i64>,
     pub groups: Option<Vec<String>>,
     pub is_admin: Option<bool>,
-    pub title: Option<String>,
-    pub department: Option<String>,
+    #[serde(default)]
+    pub title: Told,
+    #[serde(default)]
+    pub department: Told,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

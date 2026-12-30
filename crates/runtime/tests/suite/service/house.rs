@@ -292,8 +292,16 @@ impl House {
     }
 
     pub async fn replace(&self, part: &[u8], grace: Duration) -> acloud_runtime::Result<()> {
+        self.prepare_next(part).await;
+        self.replace_prepared(grace).await
+    }
+
+    pub async fn prepare_next(&self, part: &[u8]) {
         let plugins: &[(&str, &[u8])] = &[("shop", part)];
         self.world.prepare("two", plugins, &[]).await.unwrap();
+    }
+
+    pub async fn replace_prepared(&self, grace: Duration) -> acloud_runtime::Result<()> {
         let next = Replacement {
             limits: ServiceLimits::default(),
             host: self.host.clone(),

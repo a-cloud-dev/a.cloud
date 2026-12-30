@@ -201,7 +201,7 @@ impl PlatformTransaction {
     }
 
     pub async fn cancel(&mut self, name: &str, key: &str) -> CapabilityResult<bool> {
-        let effect = work::cancelled(name, key)?;
+        let effect = work::cancelled(&self.invocation, name, key)?;
         let was_pending = self.pending.drop_queued(name, key);
         let is_waiting = self
             .capabilities

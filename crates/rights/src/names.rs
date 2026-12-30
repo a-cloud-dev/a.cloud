@@ -22,7 +22,7 @@ const fn declared(
     }
 }
 
-pub(crate) const CAPABILITIES: [Capability; 31] = [
+pub(crate) const CAPABILITIES: [Capability; 32] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -87,6 +87,17 @@ pub(crate) const CAPABILITIES: [Capability; 31] = [
         (
             "Programmen unter {host} antworten",
             "Kalender-, Abgleich- und andere Programme sprechen es dort mit einem App-Passwort an",
+        ),
+    ),
+    declared(
+        "read-all",
+        (
+            "Ask each person to read all their files of type {host}",
+            "Nothing is read before the person agrees. Then the app may read, but not change them",
+        ),
+        (
+            "Jede Person fragen, ob alle ihre Dateien vom Typ {host} gelesen werden dürfen",
+            "Ohne Zustimmung der Person wird nichts gelesen. Danach darf die App sie lesen, nicht ändern",
         ),
     ),
     declared(

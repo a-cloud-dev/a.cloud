@@ -47,7 +47,8 @@ CREATE FUNCTION public.tell_app_of_decision(of_number bigint, is_again boolean) 
         micros, micros
     FROM decision
     WHERE NOT EXISTS (SELECT 1 FROM waiting)
-    ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
+    ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
+        (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
         WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
         DO NOTHING
 $$;

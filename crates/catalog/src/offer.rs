@@ -4,8 +4,8 @@ use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePerm
 use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE};
 use acloud_base::Tx;
 use acloud_people::By;
-use acloud_plugins::PluginManifest;
 use acloud_plugins::offers::is_beyond;
+use acloud_plugins::{BeginsSection, PluginManifest, Taken};
 use acloud_rights::{is_known_capability, is_port_capability};
 
 use super::At;
@@ -13,9 +13,9 @@ use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
 use super::events;
 use super::package::Package;
+use super::permissions::{declared, described, explain};
 use super::standing::Standing;
 use super::turned_off;
-use super::views::{declared, described, explain};
 
 const REACHES_OUT: [&str; 5] = [
     "http",
@@ -42,6 +42,7 @@ pub async fn unavailable(
         choices: Vec::new(),
         is_asking_for_more: false,
         is_sending_personal_data: false,
+        is_newly_taking_copies: false,
         turns_on: false,
         blocked: Some(reason),
     })
@@ -79,7 +80,11 @@ pub async fn offer(
         ..
     } = asked.wired;
     let permissions = asked.permissions;
-    let is_asking_for_more = permissions.iter().any(|view| view.is_new)
+    let is_newly_taking_copies = installed
+        .and_then(manifest_of)
+        .is_some_and(|before| takes_copies(&package.manifest) && !takes_copies(&before));
+    let is_asking_for_more = is_newly_taking_copies
+        || permissions.iter().any(|view| view.is_new)
         || connections.iter().any(|view| view.is_new)
         || heard
             .views
@@ -103,6 +108,7 @@ pub async fn offer(
         subscriptions: heard.views,
         is_asking_for_more,
         is_sending_personal_data,
+        is_newly_taking_copies,
         turns_on: installed.is_some_and(|record| !record.enabled),
         blocked: asked.blocked.or(heard.blocked),
     })
@@ -205,6 +211,11 @@ fn is_reaching_out(manifest: &PluginManifest, permissions: &[StorePermissionView
         || permissions
             .iter()
             .any(|view| !view.is_turned_off && is_way_out(&view.permission.capability))
+}
+
+fn takes_copies(manifest: &PluginManifest) -> bool {
+    let fields = manifest.begins.iter().filter_map(BeginsSection::file_field);
+    fields.into_iter().any(|(_, taken)| taken == Taken::Copies)
 }
 
 fn sees_personal_data(plugin: &str, view: &StoreConnectionView) -> bool {

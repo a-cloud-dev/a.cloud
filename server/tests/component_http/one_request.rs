@@ -23,7 +23,9 @@ async fn lamp(server: &Application, request: &Flight, person: &Account) -> Optio
         identity: Identity::User(person.user.id.to_string().into()),
         read_only: false,
         is_guest: false,
-        is_by_hand: false,
+        by_hand: None,
+        agent_key: None,
+        is_unattended: false,
     };
     let asked = HttpRequest {
         method: "get",

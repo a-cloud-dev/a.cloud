@@ -1,4 +1,4 @@
-use crate::support::groups_of;
+use crate::support::{groups_of, shows_position};
 use acloud_api::ShareTargets;
 use acloud_core::Cloud;
 use acloud_people::groups::Which;
@@ -21,13 +21,14 @@ pub async fn index(
     cloud: Inject<Cloud>,
 ) -> Result<Json<ShareTargets>> {
     let query = targets.q.trim().to_lowercase();
+    let shows_position = shows_position(&cloud).await?;
     let people = cloud
         .users
         .list(&query, i64::try_from(LIMIT).unwrap_or(20), 0)
         .await?
         .iter()
         .filter(|user| user.id != account.user.id && !user.is_disabled)
-        .map(views::share_person)
+        .map(|user| views::share_person(user, shows_position))
         .collect();
     let groups = groups_of(&cloud, Which::All)
         .await?

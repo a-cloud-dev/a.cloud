@@ -32,7 +32,7 @@ import { IconButtonPart, NavActionPart, NavSectionPart, PageFrame, TabsPart } fr
 import { SidePanelPart } from './sidePanel.tsx'
 import { sends } from './part.ts'
 import type { Session } from './session.ts'
-import { RemoteDiff, RemotePrint, RichTextPart } from './lazyParts.tsx'
+import { RemoteDiff, RichTextPart } from './lazyParts.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import {
@@ -41,6 +41,7 @@ import {
   RemoteDockWindow,
   RemoteFileActions,
   RemoteFilePicker,
+  RemoteReadingRequest,
   RemotePeopleField,
   RemotePicker,
   RemoteSelectionBar,
@@ -221,6 +222,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {footed(session, node.children, children)}
         </RemoteDialog>
       )
+    case 'ReadingRequest':
+      return <RemoteReadingRequest session={session} node={node} />
     case 'FilePicker':
       return <RemoteFilePicker session={session} node={node} />
     case 'Menu':
@@ -265,12 +268,6 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {children}
         </RemoteDrawing>
       )
-    case 'Print':
-      return (
-        <RemotePrint session={session} node={node}>
-          {children}
-        </RemotePrint>
-      )
     case 'PeopleField':
       return <RemotePeopleField session={session} node={node} />
     case 'SelectionBar':
@@ -279,6 +276,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteSurface session={session} node={node} />
     case 'Access':
     case 'Attachments':
+    case 'Begin':
+    case 'BegunFiles':
     case 'Comment':
     case 'Reactions':
     case 'NameField':
@@ -289,6 +288,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'WhenVisible':
     case 'Hotkey':
     case 'Popover':
+    case 'Print':
       return (
         <RemoteExtra session={session} node={node}>
           {children}

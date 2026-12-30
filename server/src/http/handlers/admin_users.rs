@@ -288,6 +288,8 @@ fn row_view(outcome: Outcome) -> ImportRowView {
         username: row.username,
         display_name: row.display_name,
         email: row.email,
+        title: row.title,
+        department: row.department,
         groups: row.groups,
         quota_bytes: row.quota_bytes,
         problems: row

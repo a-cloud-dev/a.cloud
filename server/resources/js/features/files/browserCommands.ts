@@ -10,7 +10,7 @@ import { urls } from '@/http/url'
 import type { ActionId } from './entryActions'
 import { availableActions } from './entryActions'
 import type { OpenDialog } from './dialogState'
-import { copyEntries, restoreEntries, starEntries, trashEntries } from './fileVisits'
+import { copyEntries, restoreEntries, starEntries, trashEntries } from './lateVisits'
 import type { ViewParams, ViewKind } from './viewState'
 
 export type CommandContext = {

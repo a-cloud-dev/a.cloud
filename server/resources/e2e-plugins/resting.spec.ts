@@ -57,13 +57,15 @@ test('with nothing at rest the bar lies over the top bar, and that comes back', 
   await expect.poll(isReached).toBe(true)
 })
 
-test('the picture of a person has 40 pixels in a row on a phone, and the row at least 52', async ({ page }) => {
+test('the picture of a person keeps its size in a row on a phone, and the row its height', async ({ page }) => {
   await start(page, 'shape=tabs')
   const picture = row(page, 1).locator('[data-slot="avatar"]')
-  expect((await picture.boundingBox())?.height).toBe(32)
+  const heights = async () => [(await picture.boundingBox())?.height, (await row(page, 1).boundingBox())?.height]
+  const wide = await heights()
+  expect(wide[0]).toBe(32)
   await page.setViewportSize({ width: 375, height: 740 })
-  await expect.poll(async () => (await picture.boundingBox())?.height).toBe(40)
-  expect((await row(page, 1).boundingBox())?.height).toBeGreaterThanOrEqual(52)
+  await expect(page.getByRole('button', { name: 'Main menu' })).toBeVisible()
+  expect(await heights()).toEqual(wide)
 })
 
 test.describe('with a finger', () => {

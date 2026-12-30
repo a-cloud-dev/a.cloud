@@ -12,4 +12,6 @@ pub struct Call {
     pub plugin: String,
     pub digest: String,
     pub principal: Principal,
+    pub agent_key: Option<i64>,
+    pub is_unattended: bool,
 }

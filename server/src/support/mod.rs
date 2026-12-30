@@ -17,6 +17,7 @@ pub mod notification_feed;
 pub mod picking;
 pub mod places;
 pub mod plugin_page;
+mod positions;
 pub mod props;
 pub mod retention;
 pub mod search_views;
@@ -27,3 +28,4 @@ pub mod views;
 
 pub use account::Account;
 pub use groups::groups_of;
+pub use positions::shows_position;

@@ -6,6 +6,7 @@ pub mod guesses;
 mod homes;
 pub mod identity;
 pub mod invitations;
+mod line;
 mod person;
 mod person_named;
 pub mod position;

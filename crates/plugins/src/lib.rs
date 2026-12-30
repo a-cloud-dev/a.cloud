@@ -13,10 +13,10 @@ pub mod served;
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, unversioned, valid_plugin_id};
 pub use manifest_sections::{
-    AppSection, ConnectSection, CreatesSection, DavSection, EventSection, Hosts, JobSection,
-    LookupsSection, OpensSection, OwnKey, PeersSection, PortEncryption, PortSection,
-    PrincipalProperty, ProvidesSection, ServeSection, SigningSection, SubscriptionSection,
-    ToolAccess, ToolSection,
+    AppSection, BeginsSection, ConnectSection, CreatesSection, DavSection, EventSection, Hosts,
+    JobSection, LookupsSection, OpensSection, OwnKey, PeersSection, PortEncryption, PortSection,
+    PrincipalProperty, ProvidesSection, ReadsAllSection, ServeSection, SigningSection,
+    SubscriptionSection, Taken, ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, KEPT_PORTS, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,

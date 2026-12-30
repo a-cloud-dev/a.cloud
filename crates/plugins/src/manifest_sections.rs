@@ -124,6 +124,13 @@ pub struct ConnectSection {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ReadsAllSection {
+    pub kinds: Vec<String>,
+    pub why: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LookupsSection {
     pub why: BTreeMap<String, String>,
 }
@@ -235,4 +242,45 @@ pub struct CreatesSection {
     pub extension: String,
     pub template: String,
     pub names: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Taken {
+    Line,
+    Text,
+    Moment,
+    People,
+    Link,
+    Files,
+    Copies,
+}
+
+impl Taken {
+    #[must_use]
+    pub const fn is_file(self) -> bool {
+        matches!(self, Self::Files | Self::Copies)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BeginsSection {
+    pub what: String,
+    pub icon: String,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
+    pub names: BTreeMap<String, String>,
+    pub takes: BTreeMap<String, Taken>,
+}
+
+impl BeginsSection {
+    #[must_use]
+    pub fn file_field(&self) -> Option<(&str, Taken)> {
+        let mut fields = self.takes.iter();
+        fields
+            .find(|(_, taken)| taken.is_file())
+            .map(|(name, taken)| (name.as_str(), *taken))
+    }
 }

@@ -22,6 +22,8 @@ async fn are_gone(site: &Site, clients: &mut [Client; 2]) {
     assert!(site.shuts_within(SECOND, WITHDRAWN).await);
 }
 
+const TRIAL: std::time::Duration = std::time::Duration::from_secs(90);
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_withdrawn_port_closes_on_every_node() {
     let site = Site::open("none").await;
@@ -99,6 +101,29 @@ async fn a_version_that_cannot_begin_is_not_installed() {
 
     assert_ne!(status, 302, "{body}");
     assert_eq!(client.ask("echo same").await, "same");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_only_breathes_is_refused_and_the_next_update_goes_through() {
+    let site = Site::open("none").await;
+    let mut client = site.connect(FIRST).await;
+    assert_eq!(client.ask("echo first").await, "first");
+    site.shelf
+        .publish(&[site.release("2.0.0", Fixture::BreathingScanner)]);
+    site.world.sync().await;
+    let offer = site.world.offer(SCANNER).await;
+    let wanted = crate::component_http::store_world::confirming(&offer);
+
+    let refused = tokio::time::timeout(TRIAL, site.world.take(SCANNER, wanted)).await;
+
+    let (status, body) = refused.expect("refused in time");
+    assert_ne!(status, 302, "{body}");
+    assert_eq!(client.ask("echo same").await, "same");
+    site.shelf
+        .publish(&[site.release("3.0.0", Fixture::Scanner)]);
+    site.world.sync().await;
+    let next = tokio::time::timeout(TRIAL, site.world.take_offer(SCANNER)).await;
+    next.expect("the next update in time");
 }
 
 #[tokio::test(flavor = "multi_thread")]

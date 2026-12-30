@@ -27,6 +27,10 @@ impl Attempts {
     }
 
     pub async fn count(self, db: &Db, key: &str) -> Result<()> {
+        self.tally(db, key).await.map(|_| ())
+    }
+
+    pub async fn tally(self, db: &Db, key: &str) -> Result<i32> {
         let attempts: i32 = sqlx::query_scalar(COUNT)
             .bind(key)
             .bind(unix_now())
@@ -39,7 +43,7 @@ impl Attempts {
         if attempts > self.limit {
             return Err(Error::Throttled);
         }
-        Ok(())
+        Ok(attempts)
     }
 
     pub async fn clean_up(db: &Db) -> Result<()> {
@@ -74,6 +78,20 @@ pub fn address_key(address: &str) -> String {
             format!("{a:x}:{b:x}:{c:x}:{d:x}::/64")
         }
         Ok(std::net::IpAddr::V4(v4)) => v4.to_string(),
+        Err(_) => address.to_owned(),
+    }
+}
+
+pub fn wider_network_key(address: &str) -> String {
+    match address.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V6(v6)) => {
+            let [a, b, c, ..] = v6.segments();
+            format!("{a:x}:{b:x}:{c:x}::/48")
+        }
+        Ok(std::net::IpAddr::V4(v4)) => {
+            let [a, b, c, _] = v4.octets();
+            format!("{a}.{b}.{c}.0/24")
+        }
         Err(_) => address.to_owned(),
     }
 }

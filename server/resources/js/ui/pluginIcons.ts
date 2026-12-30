@@ -196,3 +196,7 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
 }
 
 export const pluginGlyph = (name: string): LucideIcon | undefined => Object.entries(PLUGIN_ICON_GLYPHS).find(([known]) => known === name)?.[1]
+
+export type PluginIconName = IconName
+
+export const isPluginIcon = (name: string): name is IconName => Object.hasOwn(PLUGIN_ICON_GLYPHS, name)

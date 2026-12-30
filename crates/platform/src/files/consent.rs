@@ -26,7 +26,7 @@ const GIVE: &str = "INSERT INTO plugin_file_grants
         can_write = excluded.can_write OR plugin_file_grants.can_write,
         given_at = excluded.given_at,
         by_opening = excluded.by_opening AND plugin_file_grants.by_opening
-    RETURNING can_write";
+    RETURNING can_write, (xmax = 0) AS is_new";
 const TAKE_BACK: &str = "DELETE FROM plugin_file_grants
     WHERE tenant = $1 AND plugin_id = $2 AND node_id = $3 AND person_id = $4";
 const MINE: &str =
@@ -38,13 +38,13 @@ fn details(node: i64, is_write: bool) -> Value {
     json!({ "node": node, "write": is_write })
 }
 
-async fn record_gift(
+pub(super) async fn record_gift(
     conn: &mut PgConnection,
     by: Giving<'_>,
     given: FileGrant,
     by_opening: bool,
-) -> CapabilityResult<FileGrant> {
-    let can_write: bool = sqlx::query_scalar(GIVE)
+) -> CapabilityResult<(FileGrant, bool)> {
+    let (can_write, is_new): (bool, bool) = sqlx::query_as(GIVE)
         .bind(by.tenant)
         .bind(by.plugin)
         .bind(given.node)
@@ -65,10 +65,10 @@ async fn record_gift(
         .bind(given.node)
         .execute(&mut *conn)
         .await?;
-    Ok(given)
+    Ok((given, is_new))
 }
 
-const fn may_be_given(entry: &Entry, by_opening: bool) -> bool {
+pub(super) const fn may_be_given(entry: &Entry, by_opening: bool) -> bool {
     let is_folder_opened = by_opening && entry.node.is_dir;
     entry.node.parent_id.is_some() && entry.node.trashed_at.is_none() && !is_folder_opened
 }
@@ -109,7 +109,7 @@ impl FileGifts {
         }
     }
 
-    async fn holds_files(&self, by: Giving<'_>) -> CapabilityResult<bool> {
+    pub(super) async fn holds_files(&self, by: Giving<'_>) -> CapabilityResult<bool> {
         Ok(sqlx::query_scalar(HOLDS_FILES)
             .bind(by.scope)
             .bind(by.plugin)
@@ -122,7 +122,7 @@ impl FileGifts {
             return Err(CapabilityError::NotFound);
         }
         let holder = (by.tenant, by.plugin);
-        let access = self.access.access_of(holder, Some(by.person), node).await?;
+        let access = self.access.access_viewed(holder, by.person, node).await?;
         Ok(access.entry)
     }
 
@@ -214,7 +214,7 @@ impl FileGifts {
             can_write: wanted.can_write && can_change,
         };
         let mut tx = self.access.db.begin().await?;
-        let given = record_gift(&mut tx, by, given, by_opening).await?;
+        let (given, _) = record_gift(&mut tx, by, given, by_opening).await?;
         tx.commit().await?;
         Ok(Some(given))
     }

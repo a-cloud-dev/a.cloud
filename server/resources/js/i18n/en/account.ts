@@ -59,6 +59,8 @@ export const en = {
   'account.appFiles.defaults': 'Default apps',
   'account.appFiles.defaultFor': '.{extension} files',
   'account.appFiles.automatic': 'Automatic',
+  'account.begins': 'Continue in',
+  'account.begins.ask': 'Ask every time',
   'account.appFiles.title': 'Files you gave to apps',
   'account.appFiles.lead': 'An app sees only what you chose, and only while you may see it yourself. Take a choice back at any time.',
   'account.appFiles.empty': 'No app has one of your files.',
@@ -190,4 +192,9 @@ export const en = {
   'account.delete.confirmHint': 'We then ask you to confirm it is you, with a passkey or a code. If you have neither, sign out, sign in again and delete your account within five minutes.',
   'account.delete.wrongPassword': 'The password is not correct, or this is the last administrator, who cannot leave.',
   'account.delete.wrongName': 'The username does not match, or this is the last administrator, who cannot leave.',
+  'account.appFiles.reading': 'Apps that read all files of a kind',
+  'account.appFiles.readingBody': 'After you take this back the app can read nothing more. It is told to delete what it kept; a.cloud cannot check that it did.',
+  'account.appFiles.own': 'your own files',
+  'account.appFiles.withShared': 'also shared files and team folders',
+  'account.agents.readsAll': '{name} has read all your {kinds}. The agent can get at what it stored.',
 } as const

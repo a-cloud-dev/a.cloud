@@ -166,3 +166,35 @@ async fn scores_come_back_aligned_with_the_documents() {
         .expect("scores");
     assert_eq!(scores, vec![1.0, 9.0, 1.0]);
 }
+
+#[tokio::test]
+async fn a_stored_endpoint_without_https_gets_no_text() {
+    let settings = settings(true, "http://embed.example/v1");
+    let embedder = HttpEmbedder::new(settings, None, Some("secret".to_owned()));
+
+    let sent = embedder
+        .embed("m", EmbedKind::Query, &["x".to_owned()])
+        .await;
+
+    let said = sent
+        .err()
+        .map(|error| error.to_string())
+        .unwrap_or_default();
+    assert!(said.contains("https"), "{said}");
+}
+
+#[tokio::test]
+async fn a_user_part_does_not_make_an_address_of_this_machine() {
+    let settings = settings(true, "http://localhost:x@embed.example/v1");
+    let embedder = HttpEmbedder::new(settings, None, Some("secret".to_owned()));
+
+    let sent = embedder
+        .embed("m", EmbedKind::Query, &["x".to_owned()])
+        .await;
+
+    let said = sent
+        .err()
+        .map(|error| error.to_string())
+        .unwrap_or_default();
+    assert!(!said.contains("did not answer"), "{said}");
+}

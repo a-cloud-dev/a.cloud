@@ -53,10 +53,10 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
         <TextField label={t('account.identity.name')} value={data.displayName} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ displayName: event.target.value })} />
         <TextField label={t('account.identity.email')} type="email" value={data.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
         {me.email && !me.emailConfirmed ? <Callout tone="warning">{t('account.identity.emailUnconfirmed')}</Callout> : null}
-        {profile.canEditPosition || profile.title ? (
+        {me.showsPosition && (profile.canEditPosition || profile.title) ? (
           <DeliveredField label={t('person.title')} value={data.title} from={profile.titleFrom} disabled={!profile.canEditPosition} helper={setByAdmin} error={serverError(t, errors.title)} onChange={(event) => patch({ title: event.target.value })} />
         ) : null}
-        {profile.canEditPosition || profile.department ? (
+        {me.showsPosition && (profile.canEditPosition || profile.department) ? (
           <DeliveredField label={t('person.department')} value={data.department} from={profile.departmentFrom} disabled={!profile.canEditPosition} helper={setByAdmin} error={serverError(t, errors.department)} onChange={(event) => patch({ department: event.target.value })} />
         ) : null}
         <SelectField label={t('account.identity.timeZone')} value={data.chosenZone ?? profile.timeZone} onChange={({ target }) => patch({ chosenZone: target.value === profile.timeZone ? null : target.value })}>

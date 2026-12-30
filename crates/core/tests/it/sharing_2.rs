@@ -278,6 +278,10 @@ async fn one_link_takes_only_so_many_wrong_passwords_from_everywhere(db: PgPool)
         assert!(matches!(tried.await, Err(Error::Unauthorized)), "{client}");
     }
 
+    for _ in 0..3 {
+        let tried = shares.verify_link_password(&token, "wrong", "new");
+        assert!(matches!(tried.await, Err(Error::Unauthorized)));
+    }
     let one_more = shares.verify_link_password(&token, "link-password-1", "new");
 
     assert!(matches!(one_more.await, Err(Error::Throttled)));

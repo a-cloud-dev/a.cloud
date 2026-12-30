@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::PlatformTransaction;
 use acloud_rights::identity::Actor;
 use acloud_rights::{Call as Invocation, Error, Result as CapabilityResult};
-use acloud_runtime::{Fault, FaultKind, Val};
+use acloud_runtime::{Fault, FaultKind, Press, Val};
 use async_trait::async_trait;
 
 use crate::blobs::wire::OpenBlobs;
@@ -34,7 +34,8 @@ pub(crate) struct Turn<'a> {
     pub(crate) call: &'a Invocation,
     pub(crate) caller: Option<&'a str>,
     pub(crate) is_guest: bool,
-    pub(crate) is_by_hand: bool,
+    pub(crate) by_hand: Option<&'a Press>,
+    pub(crate) zone: &'a str,
     pub(crate) transaction: &'a mut PlatformTransaction,
     pub(crate) blobs: &'a mut OpenBlobs,
     pub(crate) requests: &'a mut u32,

@@ -73,6 +73,10 @@ test('two people write in one paragraph on two instances', async ({ page, browse
     const answer = await page.request.post(`${path}/readers/${other.id}${action}`, { headers, maxRedirects: 0 })
     expect(answer.status()).toBeLessThan(400)
   }
+  await other.page.goto('/apps/page-probe')
+  await other.page.getByLabel('Title').fill('Own')
+  await other.page.getByRole('button', { name: 'Add' }).click()
+  await expect(other.page.getByRole('link', { name: 'Own', exact: true })).toBeVisible()
   await share('')
 
   await open(page, path)

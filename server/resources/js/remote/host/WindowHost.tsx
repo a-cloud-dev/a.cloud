@@ -14,6 +14,7 @@ import { LeaveGuard } from './leaving.tsx'
 import { Owner } from './owner.ts'
 import { useTree } from './part.ts'
 import { RemoteNode } from './RemoteNode.tsx'
+import { useWindowNote } from './windowNote.ts'
 import { Away } from './windowRoom.ts'
 import { wordsOf } from './words.ts'
 
@@ -53,6 +54,7 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
   const t = useT()
   const [isAsking, ask] = useState(false)
   const { session } = held
+  const { note } = useWindowNote(session, kept.id)
   const end = () => {
     ask(false)
     if (kept.closes !== undefined) session.emit(kept.closes, 'close', null)
@@ -63,7 +65,7 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
       <RunningPill
         mark={<AppMark src={session.plugin.logo} glyph={PLUGIN_ICON_GLYPHS[session.plugin.icon]} />}
         title={kept.title}
-        note={t('plugin.from', { name: session.plugin.name })}
+        note={note}
         onOpen={() => router.visit(session.link(kept.to) ?? `/apps/${session.plugin.id}`)}
         onEnd={() => (kept.unsaved ? ask(true) : end())}
       />

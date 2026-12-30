@@ -1,6 +1,7 @@
 use sqlx::PgPool;
 
 use super::sso::SsoClaims;
+use crate::line::one_line;
 use crate::users::{User, Users};
 use acloud_base::Result;
 
@@ -13,7 +14,7 @@ pub(super) async fn attributes(
     let display_name = claims
         .display_name
         .as_deref()
-        .map(str::trim)
+        .map(one_line)
         .filter(|name| !name.is_empty())
         .map_or_else(
             || user.display_name.clone(),

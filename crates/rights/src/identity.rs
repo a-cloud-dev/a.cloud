@@ -1,29 +1,55 @@
 use acloud_people::gone::{self, Standing};
 use sqlx::PgConnection;
 
+use crate::resources::Grantee;
 use crate::{Call, Error, Principal, Result, Rights};
 
 macro_rules! known_to_the_app {
-    () => {
-        "(EXISTS (SELECT 1 FROM plugin_resources
-            WHERE owner_id = users.id AND tenant = $2 AND plugin_id = $3)
-        OR EXISTS (SELECT 1 FROM plugin_resource_shares
-            WHERE tenant = $2 AND plugin_id = $3 AND (user_id = users.id
-                OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
-        OR EXISTS (SELECT 1 FROM plugin_file_grants
-            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id)
-        OR EXISTS (SELECT 1 FROM plugin_people
-            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))"
+    ($tenant:literal, $plugin:literal) => {
+        concat!(
+            "(EXISTS (SELECT 1 FROM plugin_resources
+                WHERE owner_id = users.id AND tenant = ",
+            $tenant,
+            " AND plugin_id = ",
+            $plugin,
+            ")
+            OR EXISTS (SELECT 1 FROM plugin_resource_shares
+                WHERE tenant = ",
+            $tenant,
+            " AND plugin_id = ",
+            $plugin,
+            " AND (user_id = users.id
+                    OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
+            OR EXISTS (SELECT 1 FROM plugin_file_grants
+                WHERE tenant = ",
+            $tenant,
+            " AND plugin_id = ",
+            $plugin,
+            " AND person_id = users.id)
+            OR EXISTS (SELECT 1 FROM plugin_kind_grants
+                WHERE tenant = ",
+            $tenant,
+            " AND plugin_id = ",
+            $plugin,
+            " AND person_id = users.id AND given_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM plugin_people
+                WHERE tenant = ",
+            $tenant,
+            " AND plugin_id = ",
+            $plugin,
+            " AND person_id = users.id))"
+        )
     };
 }
+pub(crate) use known_to_the_app;
 const KNOWN_TO_THE_APP: &str = concat!(
     "SELECT id FROM users WHERE id = ANY($1) AND ",
-    known_to_the_app!()
+    known_to_the_app!("$2", "$3")
 );
 const NAMED: &str = concat!(
     "SELECT id, display_name FROM users
     WHERE id = ANY($1) AND NOT is_disabled AND ($4 OR id = $5 OR ",
-    known_to_the_app!(),
+    known_to_the_app!("$2", "$3"),
     ") ORDER BY id"
 );
 const MET: &str = "WITH met AS (
@@ -32,7 +58,11 @@ const MET: &str = "WITH met AS (
     )
     SELECT username, display_name, time_zone, language FROM users
     WHERE id = $1 AND NOT is_disabled";
+const MEET: &str = "INSERT INTO plugin_people (person_id, tenant, plugin_id)
+    VALUES ($1, $2, $3) ON CONFLICT DO NOTHING";
 const DIRECTORY: &str = "acloud:platform/directory";
+const GROUP_SHARED_WITH: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares
+    WHERE tenant = $1 AND plugin_id = $2 AND group_id = $3)";
 pub const MAX_LOOKUP: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +85,95 @@ pub struct Actor {
 pub struct Person {
     pub id: String,
     pub display_name: String,
+}
+
+pub(crate) async fn holds_directory(rights: &Rights, by: &Call) -> Result<bool> {
+    match rights.require(by, DIRECTORY).await {
+        Ok(()) => Ok(true),
+        Err(Error::Denied) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn met(
+    c: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    grantee: Grantee,
+) -> std::result::Result<(), sqlx::Error> {
+    let Grantee::User(person) = grantee else {
+        return Ok(());
+    };
+    sqlx::query(MEET)
+        .bind(person)
+        .bind(tenant)
+        .bind(plugin)
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn speakable(
+    rights: &Rights,
+    by: &Call,
+    caller: Option<i64>,
+    ids: Vec<i64>,
+) -> Result<Vec<i64>> {
+    if holds_directory(rights, by).await? {
+        return Ok(ids);
+    }
+    let known: Vec<i64> = sqlx::query_scalar(KNOWN_TO_THE_APP)
+        .bind(&ids)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .fetch_all(rights.db())
+        .await?;
+    Ok(ids
+        .into_iter()
+        .filter(|id| Some(*id) == caller || known.contains(id))
+        .collect())
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Naming {
+    person: i64,
+    has_directory: bool,
+}
+
+impl Naming {
+    pub(crate) async fn of(rights: &Rights, by: &Call, person: i64) -> Result<Self> {
+        Ok(Self {
+            person,
+            has_directory: holds_directory(rights, by).await?,
+        })
+    }
+
+    pub(crate) async fn knows(
+        self,
+        c: &mut PgConnection,
+        by: &Call,
+        grantee: Grantee,
+    ) -> Result<bool> {
+        if self.has_directory {
+            return Ok(true);
+        }
+        match grantee {
+            Grantee::Everyone => Ok(true),
+            Grantee::User(id) if id == self.person => Ok(true),
+            Grantee::User(id) => Ok(sqlx::query_scalar::<_, i64>(KNOWN_TO_THE_APP)
+                .bind([id])
+                .bind(&by.tenant)
+                .bind(&by.plugin)
+                .fetch_optional(c)
+                .await?
+                .is_some()),
+            Grantee::Group(id) => Ok(sqlx::query_scalar(GROUP_SHARED_WITH)
+                .bind(&by.tenant)
+                .bind(&by.plugin)
+                .bind(id)
+                .fetch_one(c)
+                .await?),
+        }
+    }
 }
 
 pub async fn actor(rights: &Rights, by: &Call, named: &mut Option<Actor>) -> Result<Actor> {
@@ -137,12 +256,12 @@ pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Pe
         )));
     }
     let wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
-    let has_directory = rights.require(by, DIRECTORY).await.is_ok();
+    let naming = Naming::of(rights, by, person).await?;
     let found: Vec<(i64, String)> = sqlx::query_as(NAMED)
         .bind(wanted)
         .bind(&by.tenant)
         .bind(&by.plugin)
-        .bind(has_directory)
+        .bind(naming.has_directory)
         .bind(person)
         .fetch_all(rights.db())
         .await?;

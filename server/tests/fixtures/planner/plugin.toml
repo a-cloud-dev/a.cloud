@@ -1,0 +1,20 @@
+[[begins]]
+what = "event"
+icon = "calendar"
+path = "/new?view=form"
+names = { en = "Create event", de = "Termin erstellen" }
+takes = { title = "line", text = "text", from = "moment", people = "people", about = "link", files = "files" }
+
+[[begins]]
+what = "task"
+icon = "check"
+path = "/hasty"
+names = { en = "Create task", de = "Aufgabe erstellen" }
+takes = { title = "line" }
+
+[[begins]]
+what = "page"
+icon = "check"
+path = "/tidy"
+names = { en = "New page", de = "Neue Seite" }
+takes = { title = "line" }

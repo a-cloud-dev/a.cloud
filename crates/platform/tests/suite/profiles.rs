@@ -3,10 +3,11 @@ use std::time::Duration;
 use acloud_base::Ask;
 use acloud_base::audit::{Filter, Recorded, search as audited};
 use acloud_core::iam::By;
-use acloud_core::identity::{ProviderForm, Resolution, SsoClaims};
+use acloud_core::identity::{ProviderForm, Resolution, SsoClaims, Told};
 use acloud_core::users::UserUpdate;
 use acloud_people::position::PositionChange;
-use acloud_runtime::Identity;
+use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_runtime::{Identity, Press, Zone};
 
 use crate::harness::{Env, NOTES};
 
@@ -34,7 +35,7 @@ async fn placed(env: &Env, person: i64, title: &str, department: &str) {
 
 async fn by_hand(env: &Env, person: i64, steps: &[&[&str]]) -> Vec<String> {
     let mut call = env.invocation(NOTES, person, "main", steps);
-    call.caller.is_by_hand = true;
+    call.caller.by_hand = Some(Press::default());
     env.call(call, Duration::from_secs(20)).await.unwrap()
 }
 
@@ -68,7 +69,7 @@ async fn signed_on(env: &Env, title: &str) -> i64 {
         issuer: form.issuer.clone(),
         subject: "carol".into(),
         username: Some("carol".into()),
-        title: Some(title.into()),
+        title: Told::Text(title.into()),
         ..SsoClaims::default()
     };
     match identity.links.resolve(&provider, &claims, None).await {
@@ -171,13 +172,13 @@ async fn nobody_but_an_administrator_at_the_app_changes_a_title() {
     assert_eq!(env.notes(&[step]).await, [DENIED]);
 
     let mut guest = env.invocation(NOTES, env.ada, "main", &[step, ask]);
-    guest.caller.is_by_hand = true;
+    guest.caller.by_hand = Some(Press::default());
     guest.caller.is_guest = true;
     let mut itself = env.invocation(NOTES, env.ada, "main", &[step, ask]);
-    itself.caller.is_by_hand = true;
+    itself.caller.by_hand = Some(Press::default());
     itself.caller.identity = Identity::Service(NOTES.into());
     let mut reading = env.invocation(NOTES, env.ada, "main", &[step]);
-    reading.caller.is_by_hand = true;
+    reading.caller.by_hand = Some(Press::default());
     reading.caller.read_only = true;
     for call in [guest, itself, reading] {
         let lines = env.call(call, Duration::from_secs(20)).await.unwrap();
@@ -214,4 +215,56 @@ async fn a_title_is_not_changed_inside_a_transaction_and_what_sign_on_delivers_s
     assert!(lines[2].contains("100"), "{lines:?}");
     assert_eq!(lines[4], "err:invalid:not inside a transaction");
     assert_eq!(lines[6], "ok:");
+}
+
+async fn pressed_from(env: &Env, zone: &str, steps: &[&[&str]]) -> Vec<String> {
+    let mut call = env.invocation(NOTES, env.ada, "main", steps);
+    call.caller.zone = Zone::new(zone);
+    call.caller.by_hand = Some(Press {
+        address: "198.51.100.7".into(),
+        agent: "a browser".into(),
+    });
+    env.call(call, Duration::from_secs(20)).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_title_is_changed_only_from_where_the_administration_opens() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    let policy = ExposurePolicy {
+        target_kind: TargetKind::App,
+        target_id: "admin".to_owned(),
+        min_zone_id: "vpn".to_owned(),
+        outside_ui: OutsideUi::Lock,
+        mask_metadata: false,
+        allow_cross_zone_write_only: false,
+    };
+    let access = &env.cloud.access;
+    access
+        .save_policies(&By::System("test"), &[policy])
+        .await
+        .unwrap();
+    let steps: &[&[&str]] = &[&["changeable", &bob], &["position", &bob, "Cook", "-"]];
+
+    assert_eq!(pressed_from(&env, "public", steps).await, [DENIED; 2]);
+    assert_eq!(
+        pressed_from(&env, "vpn", steps).await,
+        ["ok:true/true", "ok:"]
+    );
+
+    let rows = trail(&env).await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ip, "198.51.100.7");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_learns_no_titles() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    let mut guest = env.invocation(NOTES, env.ada, "main", &[&["positions", &bob]]);
+    guest.caller.is_guest = true;
+
+    let lines = env.call(guest, Duration::from_secs(20)).await.unwrap();
+
+    assert_eq!(lines, [DENIED]);
 }

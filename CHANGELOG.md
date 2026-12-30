@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.8.4](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.3...v0.8.4) (2026-12-30)
+
+### Security
+
+Please update. 0.8.4 comes out of an audit of sign-in, rights, files, apps and deployment.
+
+* Wrong passwords have one limit per account across the web, WebDAV and the Nextcloud interface. A stranger cannot lock you out of places and browsers you already use.
+* Wrong second-factor codes have a limit per day, and you are told about them.
+* Whatever opens a way in, and whatever cannot be taken back, asks for the password again.
+* A public link asks again after its password changed, and wrong guesses are counted.
+* Another website cannot write through the Nextcloud interface.
+* An app without the right to the directory names only people it already met, and gives things only to them.
+* A removed app loses the files it was given.
+* An agent sees only names it was granted.
+* Pictures of files are drawn in a separate, confined process.
+* No export contains a cell that a spreadsheet runs as a formula.
+
+### Features
+
+* with an app that needs it, such as an org chart, people have a job title and a department, also from single sign-on and in the import of people; without one nothing of it is shown
+* a button in one app opens a filled form in another; nothing is sent before you save
+* an app may read all your files of a kind, such as PDFs, after you agree; you can take it back at any time under "Account → Files in apps"
+* administrators hand over or delete what apps keep of a person who is gone
+* apps bring files of their own in their package
+
+### Bug Fixes
+
+* installing, updating and removing large apps no longer breaks off after 30 seconds
+* deleting a person who cannot be deleted in time leaves the account whole and says so
+* old versions of apps are cleared up every hour
+
+### Before you update
+
+* The large file with all servers (`docker-compose.enterprise.yml`) now needs `NATS_PASSWORD`.
+* A store for files over plain http needs `S3_ALLOW_HTTP=true`.
+* `create-user --password` is gone. Use `--password-stdin`.
+* Changing the address of the AI service removes the saved key. Enter it again.
+* Rolling back an app works to the version before, not up to five versions back.
+* Versions of apps stored before this update stay until the app is removed.
+
 ## [0.8.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.8.2...v0.8.3) (2026-12-29)
 
 

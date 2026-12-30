@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { FormDialog, type FormFields } from '@/ui/FormDialog'
 import { DeliveredField } from '@/ui/DeliveredField'
@@ -25,6 +26,7 @@ const detailsOf = (data: FormFields) => ({
 
 function Position({ user, error }: { user?: AdminUser; error: (field: string) => string | null }) {
   const t = useT()
+  if (!useShowsPosition()) return null
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <DeliveredField name="title" label={t('person.title')} defaultValue={user?.title} from={user?.titleFrom} error={error('title')} />

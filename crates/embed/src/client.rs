@@ -2,6 +2,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
+use ureq::http::Uri;
 
 use acloud_base::{Error, Result};
 use acloud_search::{EmbedKind, Embedder, EmbeddingSettings, Reranker};
@@ -60,17 +61,43 @@ impl HttpEmbedder {
         } else {
             self.local_url.clone().unwrap_or_default()
         };
-        if !(base.starts_with("http://") || base.starts_with("https://")) {
-            return Err(Error::invalid(
-                "endpoint",
-                "an http or https endpoint is required",
-            ));
+        let address = Address::of(&base)?;
+        if settings.remote && !address.is_encrypted && !address.is_this_machine {
+            return Err(Error::invalid("endpoint", "an https endpoint is required"));
         }
         Ok(base.trim_end_matches('/').to_owned())
     }
 
     fn base_url(&self, settings: &EmbeddingSettings) -> Result<String> {
         Ok(format!("{}/embeddings", self.base(settings)?))
+    }
+}
+
+struct Address {
+    is_encrypted: bool,
+    is_this_machine: bool,
+}
+
+impl Address {
+    fn of(url: &str) -> Result<Self> {
+        let refused = || Error::invalid("endpoint", "an http or https endpoint is required");
+        let parsed: Uri = url.parse().map_err(|_| refused())?;
+        let authority = parsed.authority().ok_or_else(refused)?;
+        if authority.as_str().contains('@') {
+            return Err(Error::invalid(
+                "endpoint",
+                "an endpoint without a user name is required",
+            ));
+        }
+        let is_encrypted = match parsed.scheme_str() {
+            Some("https") => true,
+            Some("http") => false,
+            _ => return Err(refused()),
+        };
+        Ok(Self {
+            is_encrypted,
+            is_this_machine: ["127.0.0.1", "localhost", "[::1]"].contains(&authority.host()),
+        })
     }
 }
 

@@ -28,7 +28,7 @@ pub use policy::{Policy, TwoFactorPolicy, second_factor_applies};
 pub use providers::{Provider, ProviderForm, Providers, SecretChange};
 pub use recovery::RECOVERY_CODE_COUNT;
 pub use session_key::{SessionKey, sessions_standing};
-pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims};
+pub use sso::{Denial, LinkedIdentity, Links, Resolution, SsoClaims, Told};
 pub use steps::{Step, Steps};
 
 #[derive(Clone)]

@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    AppSection, ConnectSection, CreatesSection, DavSection, EventSection, JobSection,
-    LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection, ServeSection,
-    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection, WorkerSection,
+    AppSection, BeginsSection, ConnectSection, CreatesSection, DavSection, EventSection,
+    JobSection, LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection,
+    ReadsAllSection, ServeSection, ServerSection, SigningSection, SubscriptionSection, ToolSection,
+    WebhookSection, WorkerSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,11 +190,15 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub creates: Vec<CreatesSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub begins: Vec<BeginsSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub serves: Vec<ServeSection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav: Option<DavSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reads_all: Vec<ReadsAllSection>,
 }
 
 fn default_min_acloud() -> String {
@@ -249,6 +254,12 @@ impl PluginManifest {
                 "plugin version must be 1..=32 characters".to_owned(),
             ));
         }
+        if semver::Version::parse(&self.version).is_err() {
+            return Err(PluginError::InvalidManifest(format!(
+                "plugin version `{}` needs three numbers, like 1.2.0",
+                self.version
+            )));
+        }
         self.listing.check()?;
         if let Some(name) = self
             .signing
@@ -268,8 +279,9 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 44] = [
+const KEYS: [&str; 46] = [
     "apps",
+    "begins",
     "dav",
     "serves",
     "author",
@@ -300,6 +312,7 @@ const KEYS: [&str; 44] = [
     "ports",
     "provides",
     "readme",
+    "reads_all",
     "resources",
     "runtime",
     "screenshots",

@@ -1,5 +1,6 @@
 import type { AgentAppInput, AgentAppOption } from '@/types/api'
 import { useT } from '@/i18n'
+import { kindWords } from '@/i18n/readingKinds'
 import { AppMark } from '@/ui/AppMark'
 import { Checkbox } from '@/ui/Fields'
 
@@ -23,6 +24,7 @@ export function AgentApps({ apps, chosen, canWrite, onChange }: Props) {
             {app.canWrite ? (
               <Checkbox label={t('account.agents.mayChange')} disabled={!canWrite || !choice} checked={canWrite && (choice?.mayWrite ?? false)} onChange={() => onChange([...without(app.id), { id: app.id, mayWrite: !choice?.mayWrite }])} />
             ) : null}
+            {app.readsAll.length > 0 ? <p className="basis-full text-sm text-muted-foreground">{t('account.agents.readsAll', { name: app.name, kinds: kindWords(t, app.readsAll) })}</p> : null}
           </div>
         )
       })}

@@ -9,6 +9,8 @@ use super::pages::{self, LivePage};
 
 const PATHS: &str = include_str!("../sql/served_paths.sql");
 const OPENERS: &str = include_str!("../sql/file_openers.sql");
+const BEGINS: &str = include_str!("../sql/begins.sql");
+const HAS_POSITIONS: &str = include_str!("../sql/has_positions.sql");
 const COMPLIANCE: &str = include_str!("../sql/compliance_words.sql");
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -19,12 +21,21 @@ pub struct LiveOpener {
     pub assets_digest: Option<String>,
 }
 
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct LiveBegins {
+    pub plugin_id: String,
+    pub begins: Value,
+    pub has_files: bool,
+}
+
 #[derive(Debug, Default)]
 pub struct ServedTable {
     pub paths: Vec<ServedPath>,
     pub compliance: Vec<String>,
     pub pages: Vec<LivePage>,
     pub openers: Vec<LiveOpener>,
+    pub begins: Vec<LiveBegins>,
+    pub has_positions: bool,
 }
 
 #[derive(Debug)]
@@ -86,6 +97,14 @@ impl Served {
             openers: sqlx::query_as(OPENERS)
                 .bind(scope)
                 .fetch_all(&mut *c)
+                .await?,
+            begins: sqlx::query_as(BEGINS)
+                .bind(scope)
+                .fetch_all(&mut *c)
+                .await?,
+            has_positions: sqlx::query_scalar(HAS_POSITIONS)
+                .bind(scope)
+                .fetch_one(&mut *c)
                 .await?,
         });
         let loaded = Loaded {

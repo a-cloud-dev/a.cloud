@@ -1,5 +1,6 @@
 import type { InstanceSettingsView } from '@/types/api'
 import { useT, type MessageKey } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { SelectField, Switch, TextField } from '@/ui/Fields'
@@ -11,6 +12,7 @@ import { draftOf, expiryOf, type Draft } from './model'
 
 function Form({ settings }: { settings: InstanceSettingsView }) {
   const t = useT()
+  const showsPosition = useShowsPosition()
   const { data, patch: merge, save, errors, clearErrors, isDirty, processing } = useSettingsForm<Draft>({ start: draftOf(settings), address: '/admin/settings', saved: t('admin.settings.saved') })
   const patch = (next: Partial<Draft>) => {
     merge(next)
@@ -62,11 +64,13 @@ function Form({ settings }: { settings: InstanceSettingsView }) {
             </>
           ) : null}
         </Card>
+        {showsPosition ? (
         <Card title={t('admin.settings.people')} description={t('admin.settings.peopleBody')}>
           <SettingRow title={t('admin.settings.ownPosition')} description={t('admin.settings.ownPositionBody')}>
             <Switch label={t('admin.settings.ownPosition')} checked={data.ownPosition} onChange={(ownPosition) => patch({ ownPosition })} />
           </SettingRow>
         </Card>
+        ) : null}
         <Card title={t('admin.settings.clients')} description={t('admin.settings.clientsBody')}>
           <SettingRow title={t('admin.settings.nextcloud')} description={t('admin.settings.nextcloudBody')}>
             <Switch label={t('admin.settings.nextcloud')} checked={data.nextcloudClients} onChange={(nextcloudClients) => patch({ nextcloudClients })} />

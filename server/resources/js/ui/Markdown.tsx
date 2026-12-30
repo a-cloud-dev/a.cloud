@@ -1,6 +1,15 @@
+import { createContext, use, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import { TextLink } from './TextLink'
+
+const Source = createContext('')
+
+function SourcedLink({ href, children }: { href?: string; children?: ReactNode }) {
+  return <TextLink href={href} from={use(Source)}>{children}</TextLink>
+}
 
 const components: Components = {
+  a: ({ href, children }) => <SourcedLink href={href}>{children}</SourcedLink>,
   h1: ({ children }) => <h1 className="mt-6 mb-3 text-xl font-semibold first:mt-0">{children}</h1>,
   h2: ({ children }) => <h2 className="mt-5 mb-2 text-lg font-semibold first:mt-0">{children}</h2>,
   h3: ({ children }) => <h3 className="mt-4 mb-2 text-md font-semibold first:mt-0">{children}</h3>,
@@ -15,14 +24,13 @@ const components: Components = {
   table: ({ children }) => <table className="my-3 w-full border-collapse text-sm">{children}</table>,
   th: ({ children }) => <th className="border border-border bg-muted px-2 py-1 text-left font-medium">{children}</th>,
   td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
-      {children}
-    </a>
-  ),
   img: ({ alt }) => <span className="text-muted-foreground">{alt}</span>,
 }
 
-export function Markdown({ text }: { text: string }) {
-  return <ReactMarkdown components={components}>{text}</ReactMarkdown>
+export function Markdown({ text, from }: { text: string; from: string }) {
+  return (
+    <Source value={from}>
+      <ReactMarkdown components={components}>{text}</ReactMarkdown>
+    </Source>
+  )
 }

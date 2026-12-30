@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { isReplaced } from './openSessions.ts'
 import { subscribeRenewal } from './renewal.ts'
-import { sessionFor, type PluginRef, type Session } from './session.ts'
+import type { PluginRef, Session } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 export function useSession(plugin: PluginRef): Session {
   const current = () => sessionFor(plugin)

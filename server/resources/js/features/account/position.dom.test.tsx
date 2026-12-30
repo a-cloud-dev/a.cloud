@@ -4,7 +4,7 @@ import type { Me, ProfileView } from '@/types/api'
 import { answerErrors, answerWith, draw, field, press, startPage, type } from '@/test-page'
 import { IdentityCard } from './IdentityCard'
 
-const ME: Me = { id: 1, username: 'anna', displayName: 'Anna Weber', email: null, emailConfirmed: true, isAdmin: false, usage: { used: 0, trashed: 0, quota: null }, startPage: 'home', timeZone: '', avatarVersion: null, title: 'Cook' }
+const ME: Me = { id: 1, username: 'anna', displayName: 'Anna Weber', email: null, emailConfirmed: true, isAdmin: false, usage: { used: 0, trashed: 0, quota: null }, startPage: 'home', timeZone: '', avatarVersion: null, showsPosition: true, title: 'Cook' }
 const PROFILE: ProfileView = { timeZone: '', avatarVersion: null, deleteWithPassword: true, canEditIdentity: true, canEditPosition: false, title: 'Cook', department: '', titleFrom: null, departmentFrom: null }
 
 const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 20)))
@@ -35,4 +35,11 @@ test('where people may change it, only what sign-on delivers stays locked', asyn
   await settle()
 
   expect(seen[0]?.data).toMatchObject({ title: null, department: 'Kitchen' })
+})
+
+test('without an app that needs them, title and department are not there', async () => {
+  const page = await draw(<IdentityCard me={{ ...ME, showsPosition: false }} profile={{ ...PROFILE, canEditPosition: true }} />)
+
+  expect(page.textContent).not.toContain('Job title')
+  expect(page.textContent).not.toContain('Department')
 })

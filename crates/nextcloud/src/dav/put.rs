@@ -105,7 +105,7 @@ pub(crate) async fn room_in(call: &Call, folder: i64) -> Result<Option<i64>, Dav
     Ok(room(&mut c, &call.ctx(), folder).await?)
 }
 
-async fn may_write(call: &Call, folder: i64, name: &str) -> Result<(), DavError> {
+pub(crate) async fn may_write(call: &Call, folder: i64, name: &str) -> Result<(), DavError> {
     let mut c = call.cloud().base.connection().await?;
     Ok(require_writable(&mut c, &call.ctx(), (folder, name), true).await?)
 }

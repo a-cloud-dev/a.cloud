@@ -1,6 +1,3 @@
-use acloud_apps::{Change, ComponentGrant};
-use acloud_core::iam::By;
-use acloud_core::testing::committed;
 use acloud_core::users::UserUpdate;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
 
@@ -178,6 +175,8 @@ async fn a_service_without_a_person_asks_the_directory_nothing() {
         plugin: NOTES.into(),
         digest: String::new(),
         principal: Principal::Service(NOTES.into()),
+        agent_key: None,
+        is_unattended: false,
     };
     let bob = [env.bob.to_string()];
     let name = ["bob".to_owned()];
@@ -315,6 +314,8 @@ async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
         plugin: plugin.into(),
         digest: String::new(),
         principal: Principal::Service(plugin.into()),
+        agent_key: None,
+        is_unattended: false,
     };
     let ask = async |who: &Invocation, group: i64| {
         let group = group.to_string();
@@ -331,28 +332,4 @@ async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
         let refused = ask(&service(who), group).await;
         assert!(matches!(refused, Err(CapabilityError::Denied)), "{who}");
     }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn without_the_directory_an_app_names_only_people_it_met() {
-    let env = Env::new().await;
-    let (ada, bob) = (env.ada.to_string(), env.bob.to_string());
-    let grant = ComponentGrant {
-        plugin: NOTES,
-        capability: "acloud:platform/directory",
-        resource: None,
-    };
-    committed(&env.cloud, async |tx| {
-        acloud_apps::permit(tx, SCOPE, Change::Revoke(grant), &By::System("test")).await
-    })
-    .await
-    .unwrap();
-    let asked: &[&str] = &["lookup", &ada, &bob];
-
-    let before = env.notes(&[asked]).await;
-    env.as_user(env.bob, &["whoami"]).await;
-    let after = env.notes(&[asked]).await;
-
-    assert_eq!(before, ["ok:Ada Lovelace"]);
-    assert_eq!(after, ["ok:Ada Lovelace,Bob"]);
 }

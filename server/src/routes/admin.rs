@@ -50,7 +50,9 @@ pub fn routes(route: &mut Router) {
 
 fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
-    route.delete("/apps/{id}", admin_apps::remove);
+    route
+        .delete("/apps/{id}", admin_apps::remove)
+        .middleware(guarded::takes_long());
 }
 
 fn store_routes(route: &mut Router) {

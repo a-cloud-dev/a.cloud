@@ -40,6 +40,7 @@ const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXIS
     SELECT 1 FROM plugin_work newer
     WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.kind, newer.name, newer.job_key)
           = (old.scope, old.tenant, old.plugin_id, old.kind, old.name, old.job_key)
+      AND (old.kind <> 'job' OR newer.agent_key IS NOT DISTINCT FROM old.agent_key)
       AND newer.id <> old.id AND newer.claimed_until IS NULL AND newer.failed_at IS NULL)";
 const RETRY: &str = "UPDATE plugin_work
     SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
@@ -91,6 +92,7 @@ pub struct Delivery {
     pub plugin: String,
     pub name: String,
     pub attempt: u32,
+    pub agent_key: Option<i64>,
     pub work: Work,
 }
 
@@ -117,6 +119,7 @@ struct Claimed {
     name: String,
     payload: Value,
     attempts: i32,
+    agent_key: Option<i64>,
 }
 
 fn text(value: &Value) -> String {
@@ -154,6 +157,7 @@ fn delivery(scope: &str, row: Claimed) -> Delivery {
         plugin: row.plugin_id,
         name: row.name,
         attempt: u32::try_from(row.attempts).unwrap_or(u32::MAX),
+        agent_key: row.agent_key,
         work,
     }
 }

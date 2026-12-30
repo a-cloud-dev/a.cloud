@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useForm } from '@inertiajs/react'
 import { useT } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { CopyField } from '@/ui/CopyField'
@@ -16,6 +17,7 @@ type FlagName = 'isEnabled' | 'autoCreate' | 'linkByVerifiedEmail' | 'syncGroups
 
 export function ProviderDialog({ initial, id, callback, onClose }: Props) {
   const t = useT()
+  const showsPosition = useShowsPosition()
   const form = useForm(initial)
   const { data, setData, errors, processing } = form
   const [step, setStep] = useState(0)
@@ -81,8 +83,8 @@ export function ProviderDialog({ initial, id, callback, onClose }: Props) {
             {text('claimUsername', t('admin.sso.claimUsername'))}
             {text('claimDisplayName', t('admin.sso.claimDisplayName'))}
             {text('claimEmail', t('admin.sso.claimEmail'))}
-            {optional('claimTitle', t('admin.sso.claimTitle'))}
-            {optional('claimDepartment', t('admin.sso.claimDepartment'))}
+            {showsPosition ? optional('claimTitle', t('admin.sso.claimTitle')) : null}
+            {showsPosition ? optional('claimDepartment', t('admin.sso.claimDepartment')) : null}
             {optional('claimQuota', t('admin.sso.claimQuota'))}
             {optional('claimGroups', t('admin.sso.claimGroups'))}
             {optional('claimAdmin', t('admin.sso.claimAdmin'))}

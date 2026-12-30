@@ -1,6 +1,7 @@
 mod about;
 mod account_devices;
 mod account_export;
+mod account_language;
 mod account_profile;
 mod account_suspension;
 mod accounts;

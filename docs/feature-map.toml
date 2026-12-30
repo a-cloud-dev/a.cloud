@@ -285,7 +285,7 @@ area = "trash"
 title = "Trash, restore and purge"
 status = "done"
 endpoints = ["GET /files/trash", "POST /files/actions", "DELETE /files/trash"]
-tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/nextcloud/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin"]
+tests = ["server/tests/file_actions.rs::one_request_trashes_restores_and_deletes_several_files", "server/tests/file_actions.rs::one_file_the_person_may_not_touch_stops_the_whole_request", "server/tests/file_actions.rs::several_files_are_copied_under_given_names_and_moved_and_a_taken_name_is_named", "server/tests/file_actions.rs::a_file_chosen_together_with_its_folder_goes_with_it", "server/tests/file_actions.rs::a_folder_and_a_file_inside_are_both_starred_and_trashed_as_one", "server/tests/file_actions.rs::a_file_deleted_for_good_together_with_its_folder_is_no_error", "server/resources/js/features/files/fileVisits.dom.test.tsx::several files are sent in one visit with the list of their ids", "server/resources/js/features/files/fileVisits.dom.test.tsx::a refusal names the files it happened to and why", "crates/core/tests/it/files_tree_2.rs::restore_goes_to_a_reachable_parent_or_root_and_avoids_name_clashes", "crates/nextcloud/tests/dav/trash.rs::delete_purges_one_item_or_empties_the_bin", "server/resources/js/features/files/lateVisits.dom.test.tsx::%s says so when its code does not arrive"]
 [feature.ui]
 route = "/files/trash"
 control = "Row menu, Delete; Trash page"
@@ -318,7 +318,7 @@ area = "links"
 title = "Public share links with password and expiry"
 status = "done"
 endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_keeps_its_place_when_the_visitor_leaves", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
+tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_that_waits_for_memory_holds_no_place", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -384,7 +384,7 @@ area = "admin"
 title = "Import people from a CSV file: every line is checked and explained before anything is created, generated passwords are shown once, and a single bad line can stop the whole import"
 status = "done"
 endpoints = ["POST /admin/users/import"]
-tests = ["crates/core/tests/it/admin_users.rs::the_import_previews_every_problem_before_it_creates_anything", "crates/core/tests/it/admin_users.rs::imported_people_without_a_password_get_a_generated_one_that_works", "server/tests/admin_users.rs::the_import_previews_then_creates", "server/resources/js/features/admin/users/users.test.tsx::the import counts ready lines, explains each problem in words and exports the result"]
+tests = ["crates/core/tests/it/people_import.rs::the_import_previews_every_problem_before_it_creates_anything", "crates/core/tests/it/people_import.rs::imported_people_without_a_password_get_a_generated_one_that_works", "crates/core/tests/it/people_import.rs::an_import_that_breaks_off_tells_who_was_created_and_a_repeat_creates_the_rest", "server/tests/admin_users.rs::the_import_previews_then_creates", "server/resources/js/features/admin/users/users.test.tsx::the import counts ready lines, explains each problem in words and exports the result"]
 [feature.ui]
 route = "/admin/users"
 control = "Import button, Import people from a file dialog"
@@ -593,7 +593,7 @@ area = "admin"
 title = "Manage team folders owned by the organisation, with group roles and quota"
 status = "done"
 endpoints = ["GET /admin/team-folders", "POST /admin/team-folders", "PUT /admin/team-folders/{id}", "DELETE /admin/team-folders/{id}", "POST /admin/team-folders/{id}/restore", "DELETE /admin/team-folders/{id}/purge", "PUT /admin/team-folders/{id}/groups", "DELETE /admin/team-folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
+tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "crates/core/tests/it/long_deletions.rs::erasing_a_team_folder_may_last_longer_than_other_statements", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
 [feature.ui]
 route = "/admin/team-folders"
 control = "Team folder cards, create form, role selects"
@@ -659,7 +659,7 @@ area = "admin"
 title = "Delete a user without losing files: transfer them or keep the account recoverable"
 status = "done"
 endpoints = ["GET /admin/users", "GET /admin/users/{id}/deletion", "DELETE /admin/users/{id}", "POST /admin/users/{id}/restore", "DELETE /admin/users/{id}/purge"]
-tests = ["server/tests/user_deletion.rs::the_plan_tells_the_administrator_what_will_happen", "server/tests/user_deletion.rs::deleting_keeps_the_account_listed_and_restorable", "server/tests/user_deletion.rs::files_can_go_to_a_person_and_a_target_is_required", "server/tests/user_deletion.rs::files_can_go_to_a_team_folder", "crates/core/tests/it/user_deletion.rs::transferring_to_a_person_keeps_files_versions_shares_and_links_working", "crates/core/tests/it/user_deletion.rs::keeping_the_account_hides_it_and_restores_everything_within_the_period"]
+tests = ["crates/core/tests/it/long_deletions.rs::erasing_a_person_ends_in_the_time_of_other_statements_and_then_deletes_nothing", "server/tests/user_deletion.rs::an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administrator_is_told", "server/resources/js/features/admin/DeletedAccounts.dom.test.tsx::an account that could not be deleted in time says so and that nothing was deleted", "crates/core/tests/it/long_deletions.rs::others_sign_in_work_and_withdraw_access_while_a_person_is_erased", "server/tests/user_deletion.rs::the_plan_tells_the_administrator_what_will_happen", "server/tests/user_deletion.rs::deleting_keeps_the_account_listed_and_restorable", "server/tests/user_deletion.rs::files_can_go_to_a_person_and_a_target_is_required", "server/tests/user_deletion.rs::files_can_go_to_a_team_folder", "crates/core/tests/it/user_deletion.rs::transferring_to_a_person_keeps_files_versions_shares_and_links_working", "crates/core/tests/it/user_deletion.rs::keeping_the_account_hides_it_and_restores_everything_within_the_period"]
 [feature.ui]
 route = "/admin/users"
 control = "Row menu, Delete, with plan and choice; Deleted accounts list"
@@ -1233,7 +1233,7 @@ area = "account"
 title = "Until you choose a time zone, the one of your browser is kept with your first page, so that apps know what today is"
 status = "done"
 endpoints = ["PUT /account/time-zone"]
-tests = ["server/tests/account_profile.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
+tests = ["server/tests/account_language.rs::the_zone_of_the_browser_is_kept_while_there_is_none_and_apps_get_it_at_once", "server/resources/e2e/account.spec.ts::the time zone of the browser is kept once and stays as chosen by hand"]
 [feature.ui]
 route = "/account"
 control = "Time zone"
@@ -1582,6 +1582,7 @@ endpoints = [
   "DELETE /admin/plugins/{id}/component-keys",
 ]
 tests = [
+  "crates/platform/tests/suite/recovery.rs::deleting_the_data_of_an_app_may_last_longer_than_other_statements",
   "server/tests/component_http/store_remove.rs::a_removed_app_is_listed_with_its_data_until_that_is_deleted",
   "server/tests/component_http/store_remove.rs::removing_with_the_second_choice_leaves_nothing_behind",
   "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::keeps the data unless the second choice is made",
@@ -2430,7 +2431,7 @@ endpoints = ["GET /apps/{plugin}"]
 tests = [
   "server/resources/e2e-plugins/resting.spec.ts::a long press starts choosing while the finger is still down, and does not open the row",
   "server/resources/e2e-plugins/resting.spec.ts::a tap opens the row, and a finger that moves scrolls",
-  "server/resources/e2e-plugins/resting.spec.ts::the picture of a person has 40 pixels in a row on a phone, and the row at least 52",
+  "server/resources/e2e-plugins/resting.spec.ts::the picture of a person keeps its size in a row on a phone, and the row its height",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3282,6 +3283,89 @@ route = "/account/app-files"
 control = "Account, Files in apps"
 
 [[feature]]
+id = "plugins.files.still"
+area = "plugins"
+title = "An app asks which of up to 500 files it kept it may still read, and inside an agent's call only the agent's folders answer"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/reading_still.rs::only_what_the_app_may_still_read_is_answered",
+  "crates/platform/tests/suite/reading_still.rs::inside_an_agents_call_only_its_folders_answer",
+  "crates/platform/tests/suite/reading_still.rs::a_guest_cannot_name_a_person_and_more_than_500_are_refused",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "no control of its own: the app asks before it shows what it kept"
+
+[[feature]]
+id = "plugins.files.small-picture"
+area = "plugins"
+title = "An app gets the small picture of a picture it may read, longest side 1024, drawn outside the app"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/previews.rs::an_app_gets_the_small_picture_of_a_picture_it_may_read"]
+[feature.ui]
+route = "/account/app-files"
+control = "no control of its own: the app asks for the picture"
+
+[[feature]]
+id = "plugins.service.breathe"
+area = "plugins"
+title = "The running part of an app takes a breath in long work, at the same share of the processor"
+status = "done"
+endpoints = []
+tests = ["crates/runtime/tests/suite/service/failures.rs::a_part_that_takes_a_breath_may_work_on_longer_than_one_event"]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "no control of its own: the running part of an app"
+
+[[feature]]
+id = "plugins.files.trash"
+area = "plugins"
+title = "A person puts a file an app shows into their trash after a question that names it, only where they may delete it"
+status = "done"
+endpoints = ["POST /files/actions", "GET /account/app-files/{plugin}/{node}"]
+tests = [
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::put a file into the trash only after the person said so by its name",
+  "server/resources/js/remote/host/fileActions.dom.test.tsx::offer no trash to a person who may not delete the file",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "File actions, Move to trash"
+
+[[feature]]
+id = "plugins.files.read-all"
+area = "plugins"
+title = "An app may read all of a person's files of a kind once the person agrees, never change them; the person takes it back under Files in apps and the administrator switches it off for everybody"
+status = "done"
+endpoints = ["GET /account/app-files/{plugin}/reading", "PUT /account/app-files/{plugin}/reading", "DELETE /account/app-files/{plugin}/reading", "PUT /admin/apps/{id}/reading", "GET /account/app-files"]
+tests = [
+  "crates/platform/tests/suite/reading_cures.rs::a_file_the_app_could_never_read_is_never_named",
+  "crates/platform/tests/suite/reading_cures.rs::the_cursor_tells_nothing_about_other_people",
+  "crates/platform/tests/suite/reading_cures.rs::a_busy_feed_answers_at_once_and_one_connection_is_enough",
+  "crates/platform/tests/suite/reading_cures.rs::a_right_given_again_does_not_revive_a_consent",
+  "crates/platform/tests/suite/reading_cures.rs::only_unattended_work_names_a_person",
+  "crates/platform/tests/suite/reading_jobs.rs::work_queued_for_an_agent_stays_the_agents",
+  "crates/platform/tests/suite/reading_cures.rs::a_feed_that_fails_holds_nobody_up",
+  "crates/platform/tests/suite/reading_cures.rs::after_a_restore_the_app_starts_anew_and_is_told_again",
+  "crates/platform/tests/suite/reading_compare.rs::several_changes_make_one_comparison_for_the_people_they_concern",
+  "crates/platform/tests/suite/reading_compare.rs::memberships_written_again_unchanged_concern_nobody",
+  "crates/platform/tests/suite/reading_feed.rs::new_changed_and_gone_files_are_told_once",
+  "crates/platform/tests/suite/reading_all.rs::nothing_is_read_before_the_person_agrees",
+  "crates/platform/tests/suite/reading_all.rs::only_own_files_of_the_kind_and_no_folder",
+  "crates/platform/tests/suite/reading_all.rs::shared_files_count_only_when_the_person_said_so_and_only_while_shared",
+  "crates/platform/tests/suite/reading_all.rs::a_job_names_the_person_and_an_answer_for_one_never_reads_the_others",
+  "crates/platform/tests/suite/reading_all.rs::an_agent_never_reads_by_the_grant",
+  "crates/platform/tests/suite/reading_all.rs::agreeing_takes_the_app_out_of_the_persons_agent_keys",
+  "server/tests/component_http/store_read_all.rs::a_person_agrees_and_takes_it_back_on_files_in_apps",
+  "server/tests/component_http/store_read_all.rs::the_administrator_switches_it_off_for_everybody_and_agreements_are_forgotten",
+  "server/resources/js/remote/host/readingAsk.test.ts::after \"no\" asks only on a press of the person",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps; the question of a.cloud on the page of an app"
+
+[[feature]]
 id = "plugins.files.shown"
 area = "plugins"
 title = "A page of an app shows a chosen Drive file, checked again on every request"
@@ -3636,6 +3720,151 @@ tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_
 [feature.ui]
 route = "/files"
 control = "Double click and Open with in the file menu"
+
+[[feature]]
+id = "plugins.begin"
+area = "plugins"
+title = "A button of one app, or a file in Files, opens the filled form of another app; nothing is stored before the person saves there, and a file is linked or copied only then"
+status = "done"
+endpoints = ["PUT /account/begins", "PUT /admin/apps/{id}/begins", "POST /account/app-files/{plugin}/begun", "POST /account/app-files/{plugin}/begun/back"]
+tests = [
+  "server/tests/component_http/store_begin.rs::an_app_offers_what_can_begin_in_it_while_it_is_there_and_may_be_used",
+  "server/tests/component_http/store_begin.rs::without_the_right_to_files_the_form_is_offered_without_them",
+  "server/tests/component_http/store_begin.rs::a_linked_file_is_given_when_the_person_saves_and_can_be_taken_back",
+  "server/tests/component_http/store_begin.rs::what_a_failed_save_handed_over_is_taken_back_and_nothing_else",
+  "server/tests/component_http/store_begin.rs::a_copy_gives_the_app_nothing_in_files",
+  "server/tests/component_http/store_begin.rs::a_file_of_others_and_one_the_giving_app_never_had_are_refused",
+  "server/tests/component_http/store_begin.rs::the_persons_default_goes_before_the_administrators_and_opens_no_file",
+  "server/tests/component_http/store_begin.rs::an_update_that_begins_to_take_copies_says_so",
+  "crates/platform/tests/suite/begun.rs::several_files_are_handed_over_all_or_none",
+  "crates/platform/tests/suite/begun.rs::a_copy_leaves_a_line_in_the_trail_like_a_link",
+  "crates/platform/tests/suite/begun.rs::a_copy_shares_the_stored_bytes_and_outlives_the_file",
+  "crates/platform/tests/suite/begun.rs::copies_wait_within_the_limits_of_uploads",
+  "crates/platform/tests/suite/begun.rs::only_a_file_the_person_may_read_is_handed_on",
+  "crates/platform/tests/suite/begun.rs::an_app_hands_on_only_what_it_was_given_itself",
+  "crates/platform/tests/suite/begun.rs::nothing_is_handed_on_where_files_are_closed",
+  "crates/platform/tests/suite/begun.rs::a_linked_file_is_an_ordinary_grant_to_read",
+  "server/resources/js/features/beginning/offers.test.ts::an app is offered only what fits, never itself, and a need has to be met",
+  "server/resources/js/features/beginning/offers.test.ts::files are offered only to what takes them",
+  "server/resources/js/features/beginning/offers.test.ts::several apps are asked about unless one is the default",
+  "server/resources/js/features/beginning/offers.test.ts::only the fields the form knows go along, in the type it asks for",
+  "server/resources/js/features/beginning/offers.test.ts::words cannot pretend to be something else and long ones are cut",
+  "server/resources/js/features/beginning/offers.test.ts::people go along only as an id or an address, and nothing hides in them",
+  "server/resources/js/features/beginning/offers.test.ts::too many people or files begin nothing",
+  "server/resources/js/remote/host/carried.dom.test.tsx::it is taken once and only by the app it is for",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a visit elsewhere or a long wait drops it",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a new tab gets it on asking, another window does not",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a tab opened for something else waits for nothing",
+  "server/resources/js/remote/host/carried.dom.test.tsx::a tab opened to begin something takes it from its opener alone and lets go of it",
+  "server/resources/js/remote/host/begun.dom.test.tsx::what was begun reaches the page once, and nothing tells it which file it is",
+  "server/resources/js/remote/host/begun.dom.test.tsx::what was begun for another app is dropped",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page opened as always stores as always and remembers as always",
+  "server/resources/js/remote/host/begun.dom.test.tsx::nothing is stored before the person does something in the form, reading goes on and only reads",
+  "server/resources/js/remote/host/begun.dom.test.tsx::another view of the app keeps the guard, back and forth as well",
+  "server/resources/js/remote/host/begun.dom.test.tsx::an untouched form ends with its page when the person leaves the app",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a touched form stays with its app",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a filled field, an old press, one from before and one in the first moment do not count",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a press inside a surface counts only when it cannot be one from outside",
+  "server/resources/js/remote/host/begun.dom.test.tsx::what waits for the person runs after the first press",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a begun form remembers nothing beyond its opening",
+  "server/resources/js/remote/host/handing.dom.test.tsx::files are handed over by a press on a button, once, and their references become their ids",
+  "server/resources/js/remote/host/handing.dom.test.tsx::a submit hands over as well, a script calling it does not",
+  "server/resources/js/remote/host/handing.dom.test.tsx::the keys that submit a form hand over, other keys do not",
+  "server/resources/js/remote/host/handing.dom.test.tsx::files whose rows are not shown at the press are not handed over",
+  "server/resources/js/remote/host/handing.dom.test.tsx::all files go in one step, and a save that fails takes them back",
+  "server/resources/js/remote/host/handing.dom.test.tsx::a refused hand-over stores nothing",
+  "server/resources/js/remote/host/handing.dom.test.tsx::a second opening keeps the files of the first",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a pressed link to another path ends what was begun: worker, values and files are gone, the target opens as always",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a pressed button whose app leads to another path ends it as well",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::without a press, by a press from before or to the same path everything stays held",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::an app cannot use a press on something else to end it",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a form someone typed in, or that already sent something, stays",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::an address that carries a begun value opens without its query",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::the page that opens afterwards knows nothing of it, also when it is the same view, and also on the way back",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::when the target does not open, the page comes back as one opened as always",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a page behind a plain link is freed by a press that leads on, and its worker stays",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a letter of one's own that was open before is not thrown away with the form",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::a press that leads on lets nothing go that waited for the person",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::what waited goes on by typing, by a save, or by a press the app has handled without leading on, never by time",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::a question of the app frees nothing, neither when it opens nor when it is closed again",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::the question whether to leave frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::an app that asks its server first and leads on then, however slow, ends it and frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::leaving through the shell while the app is still busy with a press frees nothing",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::%s that leads to another path ends it like a button, whatever its event is called",
+  "server/resources/js/remote/host/begunFree.dom.test.tsx::leaving through the shell ends it also beside an older letter, whose window stays while its own is closed",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a form drawn anew gets the values again as long as nobody touched it, and is held as before",
+  "server/resources/js/remote/host/begun.dom.test.tsx::once somebody typed, the values and the line go together",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page that stopped and starts anew gets the values again, or loses the line with them",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a form that lives on in its window is not given the values a second time, and the line goes when that window is closed",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a pressed button that leads on beside an older letter leaves the refusal where it is",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::behind a plain link, what waited on the page that is left goes on only when the next one stands",
+  "server/resources/js/remote/host/begunLeading.dom.test.tsx::a begun value is taken out of a query on the same path as well",
+  "server/resources/js/remote/host/begunWays.dom.test.tsx::%s that leads to another path ends what was begun and carries no value of it",
+  "server/resources/js/remote/host/begunWays.dom.test.tsx::%s that stays on the path of the form leaves it held and carries no value of it",
+  "server/resources/js/remote/host/begunWays.dom.test.tsx::a page that brings a place into sight leads nowhere and frees nothing, also right after a press",
+  "server/resources/js/remote/host/surfaceHeld.dom.test.tsx::a surface writes nothing on the device and shares nothing before the person does something, but it reads",
+  "server/resources/js/remote/host/surfaceHeld.dom.test.tsx::what a surface wanted to write is dropped with the form, and when the surface is gone",
+  "server/resources/js/remote/host/surfaceReach.dom.test.tsx::an address of this cloud goes the way of every link of the app, one of elsewhere opens beside it",
+  "server/resources/js/remote/host/surfaceReach.dom.test.tsx::without a click no address is opened, not even one of this cloud",
+  "server/resources/js/remote/host/linkOf.dom.test.tsx::every spelling of an own address into another app is noted as a link of this one",
+  "server/resources/js/remote/host/linkOf.dom.test.tsx::what a surface opens in an app of this cloud is a visit, anything else is not",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link in an answer of the assistant or in a shown file is held in another app, and names where it stood",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link in any text the cloud itself shows is held as well",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::it is held also before any app was opened",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link in a text on any page of the shell is held and named, also in a tab of its own, but not after signing in",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link out of Files opened in a tab of its own is held as well",
+  "server/resources/js/ui/dom/followLink.dom.test.tsx::with the whole address of this cloud, however it is written, is a page of this cloud",
+  "server/resources/js/ui/Markdown.dom.test.tsx::a link into an app opens here and is known as one of this text, also with a held key or the middle button",
+  "server/resources/js/ui/Markdown.dom.test.tsx::into the app that is open it leads without its query, for nothing there would hold it",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page that fails while it may only read is named to its author",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a window that belongs to what was begun is named after it until it is sent, one from before is not",
+  "server/resources/js/remote/host/handing.dom.test.tsx::%s hands nothing over",
+  "server/resources/js/remote/host/handing.dom.test.tsx::%s hands over",
+  "server/resources/js/remote/host/handing.dom.test.tsx::a submit in a toolbar hands nothing over by the form around it either",
+  "server/resources/js/remote/host/handing.dom.test.tsx::files go once with a press, with the request that names them, whatever else is asked in between",
+  "server/resources/js/remote/host/handing.dom.test.tsx::an app that waits five seconds for its draft still hands over with the press, one that waits longer than half a minute does not",
+  "server/resources/js/remote/host/handing.dom.test.tsx::the next press ends what a press allows, and so does typing unless a form was submitted",
+  "server/resources/js/remote/host/handing.dom.test.tsx::of two requests at once with the same file the second waits for the first",
+  "server/tests/component_http/pages.rs::a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out",
+  "server/resources/e2e/beginning.spec.ts::an untouched form ends when the person goes to another page of the app, and Back does not bring it back",
+  "server/resources/e2e/beginning.spec.ts::the line that says where a form comes from stays when the end of the page is brought into sight",
+  "server/resources/e2e/beginning.spec.ts::a page that writes while its form is only begun fails with an ordinary error",
+  "server/resources/js/remote/host/begun.dom.test.tsx::a page opened by a link of another app stores nothing by itself, without values, and reads as always",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link an app shows into another app, with a query, arrives as begun there, without values, and reads as always",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::the whole address of this cloud is no way around it",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::opening an app from the shell, by an address without a query, and pages of the app itself stay as always",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::an app that leads on to another page of its own keeps the guard and loses the values",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::leaving for another place tells every app that is left",
+  "server/resources/js/remote/host/crossings.dom.test.tsx::a link opened in a tab of its own is held as well",
+  "server/resources/js/remote/host/begin.dom.test.tsx::the button is named by the app that opens and takes along only what its form knows",
+  "server/resources/js/remote/host/begin.dom.test.tsx::the button says in which app it opens before it is pressed",
+  "server/resources/js/remote/host/begin.dom.test.tsx::files are drawn with the names a.cloud knows, and one that was never given is not drawn",
+  "server/resources/js/remote/host/begin.dom.test.tsx::without an app for it there is no button and no entry",
+  "server/resources/js/remote/host/begin.dom.test.tsx::a menu has an entry for each kind that fits, and the page does not hear which was chosen",
+  "server/resources/js/remote/host/begin.dom.test.tsx::a label makes it a menu of all that fits",
+  "server/resources/js/remote/host/begin.dom.test.tsx::it stands in the bar of the page like every other button",
+  "server/resources/js/ui/dom/realInput.test.ts::a key of a person counts, one made by a script, held down or without a letter does not",
+  "server/resources/js/ui/dom/realInput.test.ts::a key still held counts from the moment it went down, never again before it is let go",
+  "server/resources/js/ui/dom/realInput.test.ts::a pointer counts when it is let go, from the moment it went down, and scrolling does not",
+  "server/resources/js/ui/dom/realInput.test.ts::everything a person touches is known as a stir, also what does not count",
+  "server/resources/e2e/beginning.spec.ts::an app cannot store by itself, not from another page of its own and not behind a plain link",
+  "server/resources/e2e/beginning.spec.ts::a save that fails takes the file back",
+  "server/resources/e2e/beginning.spec.ts::an untouched form stays filled on its own path, and its value does not get into the address",
+  "server/resources/e2e/beginning.spec.ts::a link in a file, with the whole address of this cloud, is held like one of an app",
+  "server/resources/e2e/beginning.spec.ts::an app that is switched off leaves no trace",
+  "server/src/http/handlers/begun_page.rs::a_tab_opened_out_of_another_place_is_told_from_the_app_itself_and_from_a_typed_address",
+  "server/src/http/handlers/begun_page.rs::the_log_names_a_declared_form_and_never_the_page_of_a_person",
+  "server/resources/js/remote/host/surfaceAsk.dom.test.tsx::a menu of beginnings that fit nowhere opens like every other and is closed by the person",
+  "server/resources/js/features/store/InstallDialog.dom.test.tsx::an update that begins to take copies of files says so",
+  "crates/plugins/src/package/component_admission/begins.rs::a_word_is_new_or_belongs_to_an_app",
+  "crates/plugins/src/package/component_admission/begins.rs::a_path_stays_inside_the_app",
+  "crates/plugins/src/package/component_admission/begins.rs::one_field_holds_files_and_what_is_needed_is_taken",
+  "server/resources/js/features/beginning/BeginDialog.dom.test.tsx::with several apps the person chooses, and can keep the choice",
+  "server/resources/js/remote/host/linkOf.dom.test.tsx::the address another app gave leads into that app and nowhere else",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "The button named by the other app, and the entries in the file menu of Files"
 
 [[feature]]
 id = "files.app-link"
@@ -4905,7 +5134,7 @@ title = "Apps speak the language of the person: they learn which one it is, and 
 status = "done"
 endpoints = []
 tests = [
-  "server/tests/account_profile.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
+  "server/tests/account_language.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
   "crates/platform/tests/suite/languages.rs::a_plugin_learns_the_language_of_the_person",
   "crates/platform/tests/suite/languages.rs::a_notice_is_read_in_the_language_of_its_reader",
 ]
@@ -5016,6 +5245,7 @@ tests = [
   "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
   "server/tests/component_http/preparing.rs::a_withdrawn_right_ends_connections_in_time_while_apps_are_being_prepared",
   "server/tests/component_http/preparing.rs::the_port_of_an_app_that_is_ready_late_opens_at_once",
+  "server/tests/component_http/preparing.rs::an_administrator_is_told_the_truth_about_an_activation_that_takes_long",
   "server/tests/component_http/preparing.rs::work_waits_for_an_app_that_is_being_prepared_and_loses_no_attempt",
   "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
   "server/tests/idle.rs::a_silent_client_is_cut",
@@ -5705,10 +5935,13 @@ tests = [
   "crates/core/tests/it/position.rs::what_single_sign_on_delivers_is_not_written_by_hand",
   "crates/core/tests/it/position.rs::a_provider_that_no_longer_delivers_lets_go",
   "crates/core/tests/it/position.rs::unlinking_lets_go_of_what_was_delivered",
+  "crates/core/tests/it/position.rs::a_name_never_turns_the_text_around_it",
+  "crates/sso/src/claims.rs::a_title_is_the_first_text_of_a_list_and_another_type_is_unclear",
+  "crates/sso/src/flow.rs::a_sign_in_waits_for_rights_but_not_for_a_job_title",
   "crates/core/tests/it/position.rs::people_change_their_own_only_where_the_administrator_lets_them",
   "server/tests/position.rs::an_administrator_gives_people_a_title_and_a_department",
   "server/tests/position.rs::people_see_their_title_and_change_it_only_when_they_may",
-  "server/tests/position.rs::somebody_to_share_with_is_shown_with_their_title",
+  "server/tests/component_http/chart.rs::titles_are_shown_only_while_an_app_that_needs_them_is_installed",
   "server/resources/js/features/admin/position.dom.test.tsx::what single sign-on delivers is locked and says where it comes from",
   "server/resources/js/features/admin/position.dom.test.tsx::the list of users is filtered by department",
   "server/resources/js/features/account/position.dom.test.tsx::a person sees the own title and changes it only when allowed",
@@ -5720,7 +5953,7 @@ control = "Job title and Department in the dialog, column and filter Department"
 [[feature]]
 id = "plugins.profiles"
 area = "plugins"
-title = "Apps read job titles and departments with the right to names, and change them with a right of its own, only while an administrator uses the app"
+title = "Apps read job titles and departments with the right to names, and change them with a right of its own, only when an administrator clicks or presses Enter in the app"
 status = "done"
 endpoints = []
 tests = [
@@ -5728,7 +5961,11 @@ tests = [
   "crates/platform/tests/suite/profiles.rs::an_administrator_changes_a_title_in_an_app_and_the_log_names_both",
   "crates/platform/tests/suite/profiles.rs::nobody_but_an_administrator_at_the_app_changes_a_title",
   "crates/platform/tests/suite/profiles.rs::a_title_is_not_changed_inside_a_transaction_and_what_sign_on_delivers_stays",
+  "crates/platform/tests/suite/profiles.rs::a_title_is_changed_only_from_where_the_administration_opens",
+  "crates/platform/tests/suite/profiles.rs::a_guest_learns_no_titles",
   "crates/platform/src/profiles.rs::only_a_person_at_the_app_itself_gets_through",
+  "server/resources/js/remote/host/hand.dom.test.tsx::a change an app sends by itself is not by hand",
+  "server/resources/js/remote/host/hand.dom.test.tsx::headers an app names never leave",
   "server/tests/component_http/chart.rs::an_app_gives_a_title_only_when_an_administrator_presses_in_it",
 ]
 [feature.ui]

@@ -114,6 +114,7 @@ export const enAdminEngine = {
   'admin.engine.cap.platformBlobs': 'Keep files of its own',
   'admin.engine.cap.platformMailSubmission': 'Send mail as you',
   'admin.engine.cap.platformSecrets': 'Keep passwords and access keys',
+  'admin.engine.cap.readAll': 'Read all files of a kind of a person who agrees',
   'admin.engine.cap.platformFiles': 'Work with files you choose',
   'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
   'admin.engine.cap.platformAssistantTools': 'Offer tools to assistants',

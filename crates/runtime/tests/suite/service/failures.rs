@@ -53,6 +53,65 @@ async fn a_part_that_only_sleeps_is_noticed_too() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_takes_a_breath_may_work_on_longer_than_one_event() {
+    let limits = ServiceLimits {
+        event_time: Duration::from_millis(500),
+        event_fuel: 8_000_000,
+        ..short()
+    };
+    let house = House::open(limits).await;
+    let mut client = house.enter().await;
+
+    assert_eq!(client.ask("long-work 20").await, "worked");
+
+    assert!(matches!(house.service.state(), ServiceState::Running));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_breathes_before_it_ever_waits_is_noticed() {
+    let house = House::of(guest::breathing_part(), short()).await;
+
+    let state = house
+        .until(|state| matches!(state, ServiceState::Pausing { .. }))
+        .await;
+
+    let ServiceState::Pausing { reason, .. } = state else {
+        panic!("{state:?}");
+    };
+    assert!(reason.contains("in time"), "{reason}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_only_breathes_is_refused() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+
+    assert_eq!(client.ask("echo before").await, "before");
+
+    let update = house.replace(guest::breathing_part(), Duration::ZERO);
+    let refused = tokio::time::timeout(PATIENCE * 3, update).await;
+
+    assert!(matches!(refused, Ok(Err(_))), "{refused:?}");
+    assert_eq!(client.ask("echo still").await, "still");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_stops_while_such_an_update_is_tried() {
+    let house = House::open(ServiceLimits::default()).await;
+
+    let stop = async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        house.service.stop().await;
+    };
+    house.prepare_next(guest::breathing_part()).await;
+    let update = house.replace_prepared(Duration::ZERO);
+    let ended = tokio::time::timeout(Duration::from_secs(8), async { tokio::join!(update, stop) });
+
+    let ended = ended.await;
+    assert!(matches!(ended, Ok((Err(_), ()))), "{ended:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_part_that_takes_all_memory_ends_alone() {
     ends_and_returns("eat", "used too much memory", short()).await;
 }

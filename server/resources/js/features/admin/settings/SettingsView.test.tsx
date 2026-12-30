@@ -1,8 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { InstanceSettingsView } from '@/types/api'
 import { expiryOf } from './model'
 import { SettingsView } from './SettingsView'
+
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()), Head: () => null,
+  usePage: () => ({ props: { me: { showsPosition: true }, passwordMinLength: 16 }, url: '/admin' }),
+}))
 
 const SETTINGS: InstanceSettingsView = {
   name: 'Acme Cloud',

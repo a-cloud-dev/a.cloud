@@ -1,6 +1,5 @@
 use axum::Extension;
 use axum::body::{Body, Bytes};
-use axum::http::Method;
 use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
@@ -34,8 +33,8 @@ pub(crate) async fn root(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
+    let incoming = Incoming { parts, body };
     forward(served, &plugin, "", (account.user.id, caller), incoming).await
 }
 
@@ -47,8 +46,8 @@ pub(crate) async fn path(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
+    let incoming = Incoming { parts, body };
     forward(served, &plugin, &rest, (account.user.id, caller), incoming).await
 }
 
@@ -64,15 +63,10 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
         zone: Zone::new(trust.zone_id.as_str()),
         identity: Identity::User(user.to_string().into()),
         read_only: false,
+        agent_key: None,
+        is_unattended: false,
         is_guest: false,
-        is_by_hand: false,
-    }
-}
-
-pub(super) fn pressing(caller: Caller, method: &Method) -> Caller {
-    Caller {
-        is_by_hand: !method.is_safe(),
-        ..caller
+        by_hand: None,
     }
 }
 
@@ -84,7 +78,6 @@ async fn forward(
     incoming: Incoming,
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
-    let caller = pressing(caller, &incoming.parts.method);
     let request = plugin_request(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let reply = flight

@@ -7,6 +7,7 @@ import { Button, IconButton, IconLink } from '@/ui/Button'
 import { FullscreenDialog } from '@/ui/FullscreenDialog'
 import { stepTo, targetFor, viewerKind, type ViewerItem } from './viewerState'
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, UserPlusIcon } from 'lucide-react'
+import { FILES } from '@/ui/dom/crossing'
 
 const Markdown = lazy(() => import('@/ui/Markdown').then((m) => ({ default: m.Markdown })))
 
@@ -37,7 +38,7 @@ function TextBody({ url, markdown }: { url: string; markdown: boolean }) {
     return (
       <article className="scroll-thin max-h-full w-full max-w-220 overflow-auto rounded-md bg-background p-6 text-base text-foreground wrap-anywhere">
         <Suspense fallback={<p>{t('common.loading')}</p>}>
-          <Markdown text={loaded.text} />
+          <Markdown text={loaded.text} from={FILES} />
         </Suspense>
       </article>
     )

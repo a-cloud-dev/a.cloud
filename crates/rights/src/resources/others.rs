@@ -8,7 +8,7 @@ use super::declared::Declared;
 use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
 use super::{Resource, check_reference, owned, unavailable};
-use crate::identity::MAX_LOOKUP;
+use crate::identity::{MAX_LOOKUP, speakable};
 use crate::lens::{Granted, Key, PluginRules, Shows};
 use crate::{Call, Error, Result};
 
@@ -166,6 +166,12 @@ fn require_a_right(
 }
 
 impl Resources {
+    pub async fn speakable_count(&self, invocation: &Call, people: &[i64]) -> Result<usize> {
+        let caller = self.rights.asking(invocation).await?;
+        let told = speakable(&self.rights, invocation, caller, people.to_vec()).await?;
+        Ok(told.len())
+    }
+
     pub async fn allowed(
         &self,
         invocation: &Call,
@@ -190,12 +196,14 @@ impl Resources {
             .people_on(&invocation.tenant, &resource, &asked, user)
             .await?;
         require_a_right(&found, &rules, &resource, (user, &declared))?;
-        Ok(found
+        let holding = found
             .iter()
             .filter(|person| asked.contains(&person.person))
             .filter(|person| person.may(&rules, &resource, declared.shows(), action))
-            .map(|person| person.person.to_string())
-            .collect())
+            .map(|person| person.person)
+            .collect();
+        let told = speakable(&self.rights, invocation, user, holding).await?;
+        Ok(told.iter().map(i64::to_string).collect())
     }
 
     pub async fn may_watch(&self, watcher: Watcher<'_>, subject: &LiveSubject) -> Result<bool> {

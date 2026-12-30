@@ -79,6 +79,7 @@ export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
           ) : null}
         </div>
       ) : null}
+      {saved.remote && saved.endpoint.startsWith('http://') ? <Callout tone="warning" title={t('admin.search.notEncrypted')}>{t('admin.search.notEncryptedBody')}</Callout> : null}
       {saved.remote && saved.confirmedBy !== null ? <StatusChip label={t('admin.search.confirmedBy', { id: saved.confirmedBy })} signal="blue" /> : null}
       {error ? <Callout tone="warning" title={t('admin.search.failed')}>{error}</Callout> : null}
       <div>

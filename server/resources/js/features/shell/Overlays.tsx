@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { router, usePage, usePoll } from '@inertiajs/react'
 import { visibleApps } from '@/apps/registry'
+import { BeginHost } from '@/features/beginning/light'
 import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/theme'
@@ -73,6 +74,7 @@ export function Overlays() {
     <Suspense fallback={null}>
       {isLive ? null : <Polling />}
       <OpenWithHost />
+      <BeginHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}
       {leaving ? <leaving.Question said={leaving.said} /> : null}

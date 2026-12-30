@@ -13,4 +13,11 @@ export const enKit = {
   'plugin.list.in': 'Indent',
   'plugin.list.out': 'Outdent',
   'plugin.file.made': 'Your file is being made. The download starts by itself.',
+  'ribbon.fold': 'Collapse the ribbon',
+  'ribbon.unfold': 'Show the ribbon',
+  'ribbon.mixed': 'mixed',
+  'ribbon.options': '{label}: more options',
+  'ribbon.size': '{columns} × {rows}',
+  'ribbon.decrease': '{label}: less',
+  'ribbon.increase': '{label}: more',
 } as const

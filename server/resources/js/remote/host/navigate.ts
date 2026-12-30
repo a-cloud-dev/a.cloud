@@ -7,7 +7,7 @@ import { fileAddress, filesOf } from './pageFiles.ts'
 
 export const headers = (files: string[] | undefined): Record<string, string> => (files?.length ? { 'X-Plugin-Files': files.join(',') } : {})
 
-export const navigate = (url: string, { method, data, only, files, background, download }: Extract<GuestMessage, { t: 'visit' }>, asked?: () => Give): Promise<Errors> =>
+export const navigate = (url: string, { method, data, only, files, background, download }: Extract<GuestMessage, { t: 'visit' }>, mark: Record<string, string>, asked?: () => Give): Promise<Errors> =>
   new Promise((resolve) => {
     const give = download === undefined ? undefined : asked?.()
     let errors: Errors = download === undefined ? {} : { download: 'missing' }
@@ -15,7 +15,7 @@ export const navigate = (url: string, { method, data, only, files, background, d
     asOwnVisit(() => router.visit(url, {
       method,
       data,
-      headers: headers(files),
+      headers: { ...headers(files), ...mark },
       only: only ? [...only.map((name) => `data.${name}`), 'errors', ...(download === undefined ? [] : ['files'])] : [],
       async: background ?? false,
       showProgress: !background,

@@ -1,5 +1,6 @@
 import type { GroupView, UserFilterView } from '@/types/api'
 import { useT } from '@/i18n'
+import { useShowsPosition } from '@/http/useShowsPosition'
 import { Button } from '@/ui/Button'
 import { FilterChip } from '@/ui/kit'
 import { isActive, NO_FILTERS } from './usersQuery'
@@ -9,6 +10,7 @@ type Props = { filters: UserFilterView; groups: GroupView[]; departments: string
 
 export function UsersFilters({ filters, groups, departments, onChange }: Props) {
   const t = useT()
+  const showsPosition = useShowsPosition()
   const set = (patch: Partial<UserFilterView>) => onChange({ ...filters, ...patch })
   const roleLabel = filters.role === 'admin' ? t('admin.users.admin') : filters.role === 'member' ? t('admin.users.member') : null
   const statusLabel = filters.status === 'active' ? t('admin.users.filter.active') : filters.status === 'disabled' ? t('admin.users.filter.disabled') : null
@@ -40,7 +42,7 @@ export function UsersFilters({ filters, groups, departments, onChange }: Props) 
         onClear={() => set({ group: null })}
         entries={groups.map((group) => ({ id: String(group.id), label: group.name, onSelect: () => set({ group: group.id }) }))}
       />
-      {departments.length > 0 || filters.department !== '' ? (
+      {showsPosition && (departments.length > 0 || filters.department !== '') ? (
         <FilterChip
           label={t('person.department')}
           value={filters.department || null}

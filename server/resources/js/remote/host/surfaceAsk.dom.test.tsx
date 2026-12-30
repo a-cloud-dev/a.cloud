@@ -1,7 +1,8 @@
 import { act, useRef } from 'react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { draw, press, startPage } from '@/test-page'
 import type { DialogAsked, MenuAsked } from '../surface/protocol.ts'
+import type { Beginning } from './useBegin.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 
 const twice: DialogAsked = { t: 'dialog', id: 1, clicked: true, title: 'Page', confirm: 'Apply', tabs: [{ title: 'Paper', fields: { top: { kind: 'text', label: 'Top' } } }, { title: 'Margins', fields: { top: { kind: 'text', label: 'Top' } } }] }
@@ -9,7 +10,10 @@ let clicks = true
 let time = 1000
 const copy = vi.fn(async () => undefined)
 const link = (to: string | undefined) => (to?.startsWith('/letters/') ? `/apps/easel${to}` : null)
+const beginning: Beginning = { offers: () => [], run: () => undefined, entries: () => [] }
 const reach = { clickArrived: async () => clicks }
+
+beforeAll(() => import('./surfaceDialog.tsx'))
 
 beforeEach(() => {
   clicks = true
@@ -23,7 +27,7 @@ async function surface() {
   const asking: { ask?: Ask } = {}
   function Surface() {
     const frame = useRef<HTMLIFrameElement>(null)
-    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy, link)
+    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', { copy, link, beginning })
     return (
       <>
         <iframe ref={frame} title="Drawing" />
@@ -69,6 +73,25 @@ test('an entry of a menu shows the key that does the same', async () => {
   await vi.waitFor(async () => {
     await act(async () => undefined)
     expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => [item.textContent, item.querySelector('kbd')?.textContent])).toEqual([['ReplyR', 'R'], ['CopyCtrl+C', 'Ctrl+C'], ['Pin', undefined]])
+  })
+})
+
+test('a menu of beginnings that fit nowhere opens like every other and is closed by the person', async () => {
+  const ask = await surface()
+  const answered = vi.fn()
+
+  void ask({ t: 'menu', id: 1, clicked: true, anchor: { x: 1, y: 1, width: 0, height: 0 }, keyboard: true, label: 'More', entries: [{ id: 'begin', begin: { with: { title: 'x' } } }] }).then(answered)
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    expect(document.querySelector('[role="menuitem"]')?.textContent).toBe('No app here takes this')
+  })
+  expect(document.querySelector('[role="menuitem"]')?.hasAttribute('data-disabled')).toBe(true)
+  expect(answered).not.toHaveBeenCalled()
+
+  await act(async () => void document.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await vi.waitFor(async () => {
+    await act(async () => undefined)
+    expect(answered).toHaveBeenCalledWith(null)
   })
 })
 

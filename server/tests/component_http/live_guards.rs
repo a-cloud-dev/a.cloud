@@ -1,4 +1,5 @@
 use acloud_core::capabilities::authorization::room_rights;
+use acloud_rights::identity::actor;
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -70,6 +71,9 @@ impl Wiki {
             owner: world.admin.user.id,
             member: world.member.user.id,
         };
+        let member = wiki.called_by(Principal::User(wiki.member));
+        let met = actor(&cloud.known_rights, &member, &mut None).await;
+        met.expect("the member opened the app once");
         for (kind, id) in [("note", "space"), ("note", "lock"), ("draft", "page")] {
             let registered = wiki.resources.register(&wiki.owns(), kind, id).await;
             registered.expect("registered");
@@ -104,6 +108,8 @@ impl Wiki {
             plugin: self.plugin.to_owned(),
             digest: self.digest.clone(),
             principal,
+            agent_key: None,
+            is_unattended: false,
         }
     }
 

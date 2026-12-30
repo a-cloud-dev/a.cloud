@@ -3,10 +3,15 @@ use std::collections::HashMap;
 use super::reservations::{
     Held, MAX_PENDING_BYTES, MAX_PENDING_FILES, Reservations, waiting_is_full,
 };
-use super::staged::BlobUpload;
-use super::{AppBlobs, PluginBlob};
-use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
+use super::staged::{BlobUpload, Joined};
+use super::{AppBlobs, PluginBlob, broken};
+use acloud_base::only;
+use acloud_files::Entry;
+use acloud_files::blobs::hold;
+use acloud_rights::{Error as CapabilityError, Result as CapabilityResult, audit};
 use acloud_runtime::{Caller, Identity};
+use serde_json::json;
+use sqlx::PgConnection;
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3
@@ -99,23 +104,58 @@ impl Uploads {
         by: Uploader<'_>,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
-        let size = i64::try_from(upload.size()).unwrap_or(i64::MAX);
         let joined = self.blobs.join(upload).await?;
         let mut tx = self.blobs.db.begin().await?;
+        let taken = self.take(&mut tx, by, &[joined]).await?;
+        tx.commit().await?;
+        only(taken).map_err(broken)
+    }
+
+    pub async fn copies_of(
+        &self,
+        by: Uploader<'_>,
+        entries: &[Entry],
+    ) -> CapabilityResult<Vec<PluginBlob>> {
+        let joined: Vec<Joined> = entries
+            .iter()
+            .map(Joined::sharing)
+            .collect::<CapabilityResult<_>>()?;
+        let mut tx = self.blobs.db.begin().await?;
+        let taken = self.take(&mut tx, by, &joined).await?;
+        for entry in entries {
+            let what = json!({ "node": entry.node.id });
+            let action = "component.file.copy";
+            audit::record(&mut tx, Some(by.user), action, by.plugin, what).await?;
+        }
+        tx.commit().await?;
+        Ok(taken)
+    }
+
+    async fn take(
+        &self,
+        tx: &mut PgConnection,
+        by: Uploader<'_>,
+        joined: &[Joined],
+    ) -> CapabilityResult<Vec<PluginBlob>> {
+        let hashes: Vec<&str> = joined.iter().map(Joined::hash).collect();
+        hold(tx, &hashes).await.map_err(broken)?;
         sqlx::query(ONE_AT_A_TIME)
             .bind(format!("uploads|{}|{}|{}", by.tenant, by.plugin, by.user))
             .execute(&mut *tx)
             .await?;
         let waiting = pending(&mut *tx, by).await?;
-        if waiting.files >= MAX_PENDING_FILES
-            || waiting.bytes.saturating_add(size) > MAX_PENDING_BYTES
+        let count = i64::try_from(joined.len()).unwrap_or(i64::MAX);
+        let bytes: i64 = joined.iter().map(Joined::size).sum();
+        if waiting.files.saturating_add(count) > MAX_PENDING_FILES
+            || waiting.bytes.saturating_add(bytes) > MAX_PENDING_BYTES
         {
             return Err(waiting_is_full());
         }
         let scope = (by.tenant, by.plugin);
-        let stored = joined.record(&mut *tx, scope, Some(by.user)).await?;
-        tx.commit().await?;
-        drop(joined);
+        let mut stored = Vec::with_capacity(joined.len());
+        for one in joined {
+            stored.push(one.record(&mut *tx, scope, Some(by.user)).await?);
+        }
         Ok(stored)
     }
 

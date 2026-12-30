@@ -118,6 +118,11 @@ impl Engine {
         self.flight().await?.deliver_work().await
     }
 
+    pub async fn watch_reading(&self) -> Result<(), Failure> {
+        self.flight().await?.watch_reading().await;
+        Ok(())
+    }
+
     pub async fn status(&self) -> Result<Status, Failure> {
         self.flight().await?.core.status().await
     }

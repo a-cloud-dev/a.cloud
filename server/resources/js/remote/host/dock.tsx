@@ -1,9 +1,9 @@
 import { use, useState } from 'react'
-import { useT } from '@/i18n'
 import { cn } from '@/ui/shadcn/utils'
 import { DockWindow, type DockSize } from '@/ui/DockWindow'
 import { windowFoot } from './footed.tsx'
 import { sends, type PartProps } from './part.ts'
+import { useWindowNote } from './windowNote.ts'
 import { Away, WindowBody, WindowFoot } from './windowRoom.ts'
 
 function useSize(asked: DockSize | undefined): [DockSize, (size: DockSize) => void] {
@@ -14,7 +14,7 @@ function useSize(asked: DockSize | undefined): [DockSize, (size: DockSize) => vo
 
 export function RemoteDockWindow({ session, node, children = [] }: PartProps<'DockWindow'>) {
   const on = sends(session, node)
-  const t = useT()
+  const { note, isBegun } = useWindowNote(session, node.id)
   const isAway = use(Away)
   const [size, setSize] = useSize(node.props.size)
   const [tools, setTools] = useState<HTMLElement | null>(null)
@@ -29,7 +29,8 @@ export function RemoteDockWindow({ session, node, children = [] }: PartProps<'Do
   return (
     <DockWindow
       title={node.props.title}
-      note={t('plugin.from', { name: session.plugin.name })}
+      note={note}
+      noteStays={isBegun}
       size={size}
       away={isAway}
       onSize={(next) => {

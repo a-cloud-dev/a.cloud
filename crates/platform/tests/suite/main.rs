@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod begun;
+#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod between;
@@ -18,6 +20,8 @@ mod crossing;
 mod delegation;
 #[cfg(test)]
 mod directory;
+#[cfg(test)]
+mod directory_unlisted;
 #[cfg(test)]
 mod directory_zones;
 #[cfg(test)]
@@ -99,10 +103,23 @@ mod peers;
 mod people;
 #[cfg(test)]
 mod previews;
+mod previews_turns;
 #[cfg(test)]
 mod profiles;
 #[cfg(test)]
 mod reading;
+#[cfg(test)]
+mod reading_all;
+#[cfg(test)]
+mod reading_compare;
+#[cfg(test)]
+mod reading_cures;
+#[cfg(test)]
+mod reading_feed;
+mod reading_jobs;
+mod reading_rules;
+#[cfg(test)]
+mod reading_still;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
