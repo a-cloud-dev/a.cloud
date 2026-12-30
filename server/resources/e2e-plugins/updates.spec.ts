@@ -94,6 +94,20 @@ test('whoever wrote offline while the app was updated keeps every word and can g
   await expect(page.getByText(/"text":"Pier 4 opens again today at noon"/)).toBeVisible({ timeout: 15_000 })
 })
 
+test('whoever comes back with a form token that ran out writes on, and is not told that access was withdrawn', async ({ page, context }) => {
+  await writeAround(page)
+  await page.waitForTimeout(500)
+  await context.addCookies([{ name: 'XSRF-TOKEN', value: 'ran-out', url: new URL('/', page.url()).href }])
+  const refused = page.waitForResponse((response) => response.url().endsWith('/live/draft/1/ops') && response.status() === 403)
+
+  await page.keyboard.type(' again', { delay: 30 })
+  await refused
+
+  await expect(page.getByText(/"text":"Pier 4 opens again at noon"/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('You can no longer write here')).toHaveCount(0)
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
+})
+
 test('a text that cannot be opened again after an update says so', async ({ page }) => {
   await writeAround(page)
   await page.route('**/apps/showcase/draft', (route) => route.abort())
