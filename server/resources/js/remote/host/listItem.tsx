@@ -53,7 +53,6 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
   const more = moreOf(t, { place: place === undefined ? undefined : () => session.follow(place), indent, indented, remove: sends(session, node)('remove') })
   const actions = rowActions({ label: t('plugin.row.actions', { title: title }), actions: node.props.actions ?? [], listens: node.events.includes('action'), send, beside: more(undefined).length })
   const phone = useIsPhone()
-  const roomy = phone && node.props.leading?.some((mark) => mark.kind === 'avatar' && !mark.square)
   const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
   const sign = given === undefined ? undefined : <FilePicture name={title} src={version === undefined ? undefined : urls.thumbnail({ id: Number(given), etag: version })} />
   const isLead = !pressable && rename === undefined
@@ -70,7 +69,6 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
       description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
       leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={isLead} beside={title} touch={phone} /> : sign}
-      roomy={roomy}
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
       endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
       below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}

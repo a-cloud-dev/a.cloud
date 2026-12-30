@@ -38,7 +38,6 @@ type ItemProps = Content & {
   download?: boolean
   onClick?: () => void
   onHold?: () => void
-  roomy?: boolean
   trailing?: ReactNode
   actions?: ReactNode
   folded?: { label: string; entries: readonly MenuEntry[]; always?: boolean }
@@ -131,7 +130,7 @@ function RowMenus({ props, menu, more }: { props: ItemProps; menu?: (before: rea
 }
 
 export function Item(props: ItemProps) {
-  const { onHold, roomy = false, trailing, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '', indent = false, onIndent } = props
+  const { onHold, trailing, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '', indent = false, onIndent } = props
   const rowRef = useRef<HTMLLIElement>(null)
   const typing = useRowTitle(rowRef, name, props.onRename)
   const stacks = Boolean(ends) && !oneLine && !endsWide
@@ -142,7 +141,7 @@ export function Item(props: ItemProps) {
   const pressable = opens || onClick !== undefined
   const row = useListRow(itemKey, name, pressable)
   const hold = useHold(row?.props.draggable ? undefined : onHold)
-  const classes = cn('flex min-h-row pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', trailing && BESIDE_IF_IT_FITS, roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && PRESSED, !opens && 'cursor-text', unread && 'font-medium', className)
+  const classes = cn('flex min-h-row pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', trailing && BESIDE_IF_IT_FITS, stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && PRESSED, !opens && 'cursor-text', unread && 'font-medium', className)
   const keys = cn(typing.start && 'F2', onIndent && 'Shift+ArrowRight Shift+ArrowLeft') || undefined
   const main = typing.field ? <div className={classes}>{inner}</div> : <Main href={props.href} download={props.download} onClick={onClick} expanded={props.expanded} selected={selected} className={classes} keys={keys}>{inner}</Main>
   const press = (event: KeyboardEvent<HTMLElement>) => {

@@ -44,6 +44,18 @@ describe('a row of a list on a phone', () => {
     expect(sent).toEqual([['action', 'remove']])
   })
 
+  test('keeps round pictures as large as their size says, and small ones large enough to see', async () => {
+    phone(true)
+    const face = (name: string, size?: string) => ({ kind: 'avatar', name, ...(size && { size }) })
+    await draw([
+      [2, 'List', { label: 'Crew' }, [], [3]],
+      [3, 'ListItem', { title: 'Watch', leading: [face('Pia Nord'), face('Mira Holt', 'medium')] }, ['press'], []],
+    ])
+    const sizes = [...document.querySelectorAll<HTMLElement>('[data-lead] [style*="min-width"]')].map((one) => one.style.minWidth)
+
+    expect(sizes).toEqual(['28px', '32px'])
+  })
+
   test('keeps a single action as its button', async () => {
     phone(true)
     await draw([row(actions.slice(0, 1))])

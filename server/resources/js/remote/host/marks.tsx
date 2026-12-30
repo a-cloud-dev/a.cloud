@@ -25,7 +25,7 @@ import { DateMark } from './dates.tsx'
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
-const TOUCHED = 40
+const TOUCHED = 28
 const MOST_DOTS = 10
 const DRAWN_SIZE = 20
 
