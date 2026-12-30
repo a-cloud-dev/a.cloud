@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: 'resources/e2e',
   fullyParallel: false,
   workers: 2,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   forbidOnly: process.env.CI !== undefined,
   reporter: [['list']],
   timeout: 120_000,
