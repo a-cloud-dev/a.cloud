@@ -1,4 +1,4 @@
-import { browserLanguage, readStored, setDocumentLanguage, useStoredValue, writeCookie, writeStored } from '@/ui/hooks/useStoredValue'
+import { browserLanguage, readStored, setDocumentLanguage, useStoredValue, watchStored, writeCookie, writeStored } from '@/ui/hooks/useStoredValue'
 import { detectLocale, type Locale } from './detect'
 
 export type { Locale }
@@ -12,6 +12,8 @@ export function getLocale(): Locale {
 export function tellServer(locale: Locale): void {
   writeCookie(STORAGE_KEY, locale)
 }
+
+export const watchLocale = watchStored
 
 export function setLocale(next: Locale): void {
   tellServer(next)

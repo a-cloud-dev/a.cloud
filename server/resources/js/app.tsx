@@ -14,6 +14,7 @@ import { settledBefore, watchDevice } from '@/remote/host/device/watch'
 import { prepareApp, WindowHost } from '@/remote/host/light'
 import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { watchNames } from '@/spokenNames'
 import type { Underway } from '@/refusedVisit'
 import { noticeSignOut } from '@/http/signedOut'
 import { isAddressUnder } from '@/ui/dom/address'
@@ -78,6 +79,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+watchNames()
 watchSignIn()
 watchDevice()
 watchBack()

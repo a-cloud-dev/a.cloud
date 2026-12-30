@@ -3,6 +3,8 @@ import { createSignal } from '@/store'
 
 const written = createSignal()
 
+export const watchStored = written.subscribe
+
 export function readStored(key: string): string | null {
   return localStorage.getItem(key)
 }

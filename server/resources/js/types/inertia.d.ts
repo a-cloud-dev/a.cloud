@@ -5,6 +5,7 @@ declare module '@inertiajs/core' {
   export interface InertiaConfig {
     sharedPageProps: {
       product: string
+      language?: string
       needsMedia?: boolean
       aiEnabled?: boolean
       passwordMinLength: number
