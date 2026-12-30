@@ -1,9 +1,10 @@
 use super::Resources;
-use super::others::{Person, one_sees};
+use super::others::{Person, one_sees, people_on};
 use super::{check_reference, owned, unavailable};
 use crate::identity::{holds_directory, known_to_the_app};
 use crate::lens::PluginRules;
 use crate::{Call, Error, Result};
+use sqlx::PgConnection;
 
 pub const MAX_PEOPLE: usize = 200;
 
@@ -64,17 +65,31 @@ impl PeopleAsked<'_> {
 
 impl Resources {
     pub async fn people_of(&self, invocation: &Call, asked: PeopleAsked<'_>) -> Result<PeoplePage> {
-        let after = asked.checked()?;
+        asked.checked()?;
         let user = self.rights.asking(invocation).await?;
-        let declared = self.declared(invocation, asked.kind).await?;
+        let mut connection = self.db.acquire().await?;
+        self.people_of_on(&mut connection, invocation, user, asked)
+            .await
+    }
+
+    pub async fn people_of_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        user: Option<i64>,
+        asked: PeopleAsked<'_>,
+    ) -> Result<PeoplePage> {
+        let after = asked.checked()?;
+        let declared = self.declared(connection, invocation, asked.kind).await?;
         if let Some(action) = asked.action {
             declared.require_known(action)?;
         }
         let resource = owned(invocation, asked.kind, asked.id);
-        let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
-        let caller: Vec<Person> = self
-            .people_on(&invocation.tenant, &resource, &[], user)
-            .await?;
+        let rules = PluginRules::load(&mut *connection)
+            .await
+            .map_err(unavailable)?;
+        let caller: Vec<Person> =
+            people_on(connection, &invocation.tenant, &resource, &[], user).await?;
         if user.is_some() && !one_sees(&caller, &rules, &resource, &declared) {
             return Err(Error::NotFound);
         }
@@ -88,14 +103,13 @@ impl Resources {
             .bind(one_more)
             .bind(holds_directory(&self.rights, invocation).await?)
             .bind(user)
-            .fetch_optional(&self.db)
+            .fetch_optional(&mut *connection)
             .await?;
         let mut candidates = candidates.ok_or(Error::NotFound)?;
         let has_more = candidates.len() > asked.limit;
         candidates.truncate(asked.limit);
         let next = candidates.last().filter(|_| has_more).map(i64::to_string);
-        let people = self
-            .people_on(&invocation.tenant, &resource, &candidates, None)
+        let people = people_on(connection, &invocation.tenant, &resource, &candidates, None)
             .await?
             .iter()
             .map(|person| person.actions(&rules, &resource, &declared))

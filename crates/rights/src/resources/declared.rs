@@ -72,14 +72,15 @@ pub(super) async fn declared_on(
 impl Resources {
     pub(super) async fn declared_by(
         &self,
+        connection: &mut PgConnection,
         invocation: &Call,
         owner: &str,
         kind: &str,
     ) -> Result<Declared> {
         if owner == invocation.plugin {
-            return self.declared(invocation, kind).await;
+            return self.declared(connection, invocation, kind).await;
         }
-        active_kinds(&self.db)
+        active_kinds(&mut *connection)
             .await
             .map_err(|_| Error::Unavailable)?
             .into_iter()
@@ -91,7 +92,12 @@ impl Resources {
             .ok_or_else(|| Error::Invalid("that plugin does not declare this resource kind".into()))
     }
 
-    pub(super) async fn declared(&self, invocation: &Call, kind: &str) -> Result<Declared> {
-        declared_on(&mut *self.db.acquire().await?, invocation, kind).await
+    pub(super) async fn declared(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        kind: &str,
+    ) -> Result<Declared> {
+        declared_on(connection, invocation, kind).await
     }
 }

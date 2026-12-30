@@ -82,11 +82,12 @@ impl<'a> Standing<'a> {
 impl Resources {
     pub(super) async fn standing<'a>(
         &self,
+        connection: &mut PgConnection,
         invocation: &'a Call,
         resource: &'a Resource,
         user: i64,
     ) -> Result<Standing<'a>> {
-        let lens = PluginLens::load(&mut *self.db.acquire().await?, user)
+        let lens = PluginLens::load(connection, user)
             .await
             .map_err(super::unavailable)?;
         let own = resource.owner == invocation.plugin;

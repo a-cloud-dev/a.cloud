@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::others::REGISTERED;
-use super::{audited, check_reference, lock_resource, owned};
+use super::{check_reference, lock_resource, noted, owned};
 use crate::lens::{LiveRights, declared_kinds};
 use crate::{Call, Error, Result};
 
@@ -77,7 +77,11 @@ impl Resources {
         guard.check_shape()?;
         for right in guard.rights() {
             check_reference(&right.kind, &right.id)?;
-            let declared = self.declared(invocation, &right.kind).await?;
+            let declared = {
+                let mut connection = self.db.acquire().await?;
+                self.declared(&mut connection, invocation, &right.kind)
+                    .await?
+            };
             declared.require_known(&right.action)?;
         }
         Ok(())
@@ -94,8 +98,8 @@ impl Resources {
         let user = self.rights.person(invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
         let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
+        let standing = self.standing(&mut tx, invocation, &resource, user).await?;
         lock_resource(&mut tx, &invocation.tenant, &resource).await?;
         if !standing.held(&mut tx, user).await?.may_manage() {
             return Err(Error::Denied);
@@ -121,7 +125,9 @@ impl Resources {
             .execute(&mut *tx)
             .await?;
         let details = json!({"kind": kind, "id": id});
-        audited(tx, invocation, user, "component.guard", details).await
+        noted(&mut tx, invocation, user, "component.guard", details).await?;
+        tx.commit().await?;
+        Ok(())
     }
 }
 
