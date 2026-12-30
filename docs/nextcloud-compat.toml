@@ -406,7 +406,7 @@ differs = "The initial comes from the requested user name, not the display name,
 behaviour = "Link shares are created, listed by path and deleted through the files_sharing OCS API"
 upstream = "apps/files_sharing/lib/Controller/ShareAPIController.php"
 test = "server/tests/nextcloud :: link_shares_can_be_created_listed_and_deleted_over_ocs"
-differs = "Shares received by the user are not listed by shared_with_me; core has no received-share listing"
+differs = "shared_with_me=true always answers with an empty list"
 
 [[server]]
 behaviour = "A share with an expireDate that is no date is refused, 404 when it is made and 400 when it is changed, and nothing is changed; an empty one takes the limit away"
