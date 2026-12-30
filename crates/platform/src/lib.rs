@@ -55,7 +55,7 @@ pub use directory::{Directory, Party, PartyRef};
 pub use farewells::clear_farewells;
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
-    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter, Whose,
+    GivenFile, Giving, Keep, OpenDefault, PluginEntry, PreviewPainter, Whose, begin_key,
 };
 pub use host::{Host, Outside};
 pub use live::{

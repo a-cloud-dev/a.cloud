@@ -3,6 +3,7 @@
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns; only outdated: the id, when the app does not run until it is updated; only refused: the id, when the app could not be started on this server; only unopened: UnopenedFile, when the app finds nothing at the address it declares for opening files and the person may give it that file", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
 "POST /account/app-files/{plugin}" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
+"POST /account/app-files/{plugin}/begun" = { input = "BegunFileRequest", returns = "BegunFileView: the number of the file, now given to the app to read, or an upload with a copy, as the app declares for what begins in it", access = "session", caller = "the page of an app, when the person saves a form another app began", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "POST /account/app-files/{plugin}/folders" = { input = "ChooseNewFolderRequest", returns = "FileEntry: a new folder in My files of the signed-in person, given to the app in the same step", access = "session", caller = "the file picker of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
 "GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
 "POST /apps/{plugin}/live/{kind}/{id}/join" = { input = "LiveJoinRequest", output = "{member}; the joined message follows on the page stream", access = "session", caller = "a live room of the page of an installed app", trail = { none = "a change inside an app: the trail says who may do what, not what an app holds" } }
@@ -94,12 +95,15 @@ product = "string"
 calls = "boolean"
 me = "Me | null"
 openers = "Openers"
+begins = "Begins"
 instance = "InstanceInfo"
 
 [visits]
 "POST /files/{id}/open" = { input = "OpenFileRequest", returns = "redirect to the page of the app, which was given this one file, writable only if the app writes and the person may; at the asked address when it names this file in the shape the app declares", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "POST /files/{id}/new" = { input = "NewFileRequest", returns = "redirect to the page of the app with the file just made from its template in this folder", access = "session", trail = { none = "a change of files: the activity of the file tells it" } }
 "PUT /account/openers" = { input = "OpenerDefaultRequest", returns = "redirect back after choosing or clearing the app that opens this kind of file for the signed-in person", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /account/begins" = { input = "BeginDefaultRequest", returns = "redirect back after choosing or clearing the app in which this begins for the signed-in person", access = "session", trail = { none = "a choice of the person for themselves that gives nobody a right" } }
+"PUT /admin/apps/{id}/begins" = { input = "AdminBeginRequest", returns = "redirect back after making this app the one in which this begins, or no longer", access = "admin", trail = { action = "component.open_default", by = "core" } }
 "PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin", trail = { action = "component.open_default", by = "core" } }
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin", trail = { action = "admin.app.install", object = "app" } }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin", trail = { action = "admin.app.switch", object = "app" } }

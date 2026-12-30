@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    AppSection, ConnectSection, CreatesSection, DavSection, EventSection, JobSection,
-    LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection, ServeSection,
-    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection, WorkerSection,
+    AppSection, BeginsSection, ConnectSection, CreatesSection, DavSection, EventSection,
+    JobSection, LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection,
+    ServeSection, ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection,
+    WorkerSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +188,8 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub creates: Vec<CreatesSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub begins: Vec<BeginsSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub serves: Vec<ServeSection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav: Option<DavSection>,
@@ -266,8 +269,9 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 43] = [
+const KEYS: [&str; 44] = [
     "apps",
+    "begins",
     "dav",
     "serves",
     "author",

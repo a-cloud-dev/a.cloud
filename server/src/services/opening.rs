@@ -74,11 +74,11 @@ fn number_at(declared: &str, asked: &str) -> Option<Option<i64>> {
     (number > 0 && number.to_string() == text).then_some(Some(number))
 }
 
-fn failed(error: CapabilityError) -> laravel::Error {
+pub(crate) fn failed(error: CapabilityError) -> laravel::Error {
     laravel::Error::new(500, error)
 }
 
-fn read<T: DeserializeOwned>(value: &serde_json::Value) -> laravel::Result<Vec<T>> {
+pub(crate) fn read<T: DeserializeOwned>(value: &serde_json::Value) -> laravel::Result<Vec<T>> {
     Vec::deserialize(value).map_err(|error| laravel::Error::new(500, error))
 }
 
@@ -131,7 +131,7 @@ fn defaults(found: &[Opening], mut chosen: Vec<OpenDefault>) -> BTreeMap<String,
     chosen.sort_by_key(|one| !one.is_for_all);
     chosen
         .into_iter()
-        .filter(|one| allowed.contains(one.plugin_id.as_str()))
+        .filter(|one| one.begins().is_none() && allowed.contains(one.plugin_id.as_str()))
         .map(|one| (one.extension, one.plugin_id))
         .collect()
 }

@@ -3,8 +3,9 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    device_stores, file_opening, plugin_api, plugin_choices, plugin_drive, plugin_file_actions,
-    plugin_files, plugin_live, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
+    beginning, device_stores, file_opening, plugin_api, plugin_choices, plugin_drive,
+    plugin_file_actions, plugin_files, plugin_live, plugin_pages, plugin_realm, plugin_surface,
+    plugin_watch,
 };
 
 const MAX_DEVICE_STORES_BODY: usize = 64 * 1024;
@@ -93,6 +94,10 @@ fn pages(route: &mut Router) {
 
 fn given_files(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
+    route.put("/account/begins", beginning::choose_default);
+    route
+        .post("/account/app-files/{plugin}/begun", beginning::hand_over)
+        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route.get("/account/app-files", plugin_choices::index);
     route.delete(
         "/account/app-files/{plugin}/{node}",

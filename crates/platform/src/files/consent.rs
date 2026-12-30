@@ -68,7 +68,7 @@ async fn record_gift(
     Ok(given)
 }
 
-const fn may_be_given(entry: &Entry, by_opening: bool) -> bool {
+pub(super) const fn may_be_given(entry: &Entry, by_opening: bool) -> bool {
     let is_folder_opened = by_opening && entry.node.is_dir;
     entry.node.parent_id.is_some() && entry.node.trashed_at.is_none() && !is_folder_opened
 }

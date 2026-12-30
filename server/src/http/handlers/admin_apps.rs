@@ -12,6 +12,7 @@ use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_app_begins as begins;
 use crate::http::handlers::admin_app_data as app_data;
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
@@ -99,6 +100,7 @@ async fn app_data(
     let made_keys = keys::made(&cloud, record, &found.language).await?;
     let servers = servers::listed(&cloud, record, &found.language).await?;
     let opens = opens::listed(&cloud, record).await?;
+    let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let app = AdminAppView {
         works_without,
@@ -115,6 +117,7 @@ async fn app_data(
         servers,
         settings: entry.settings(&found.language),
         opens,
+        begins,
         revision: standing.revision,
     };
     let installations = installing::shown(user_id, &found).await?;

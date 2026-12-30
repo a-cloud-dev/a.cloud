@@ -3,8 +3,10 @@ use std::collections::HashMap;
 use super::reservations::{
     Held, MAX_PENDING_BYTES, MAX_PENDING_FILES, Reservations, waiting_is_full,
 };
-use super::staged::BlobUpload;
-use super::{AppBlobs, PluginBlob};
+use super::staged::{BlobUpload, Joined};
+use super::{AppBlobs, PluginBlob, broken};
+use acloud_files::Entry;
+use acloud_files::blobs::hold;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 use acloud_runtime::{Caller, Identity};
 
@@ -99,16 +101,24 @@ impl Uploads {
         by: Uploader<'_>,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
-        let size = i64::try_from(upload.size()).unwrap_or(i64::MAX);
         let joined = self.blobs.join(upload).await?;
+        self.take(by, joined).await
+    }
+
+    pub async fn copy_of(&self, by: Uploader<'_>, entry: &Entry) -> CapabilityResult<PluginBlob> {
+        self.take(by, Joined::sharing(entry)?).await
+    }
+
+    async fn take(&self, by: Uploader<'_>, joined: Joined) -> CapabilityResult<PluginBlob> {
         let mut tx = self.blobs.db.begin().await?;
+        hold(&mut tx, &[joined.hash()]).await.map_err(broken)?;
         sqlx::query(ONE_AT_A_TIME)
             .bind(format!("uploads|{}|{}|{}", by.tenant, by.plugin, by.user))
             .execute(&mut *tx)
             .await?;
         let waiting = pending(&mut *tx, by).await?;
         if waiting.files >= MAX_PENDING_FILES
-            || waiting.bytes.saturating_add(size) > MAX_PENDING_BYTES
+            || waiting.bytes.saturating_add(joined.size()) > MAX_PENDING_BYTES
         {
             return Err(waiting_is_full());
         }

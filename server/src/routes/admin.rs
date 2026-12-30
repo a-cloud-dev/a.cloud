@@ -4,11 +4,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_allow, admin_app_opens, admin_apps, admin_audit, admin_health,
-    admin_invitations, admin_network, admin_search, admin_second_factors, admin_security,
-    admin_sending, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
-    group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
-    user_deletions, user_passwords, users,
+    admin_ai, admin_allow, admin_app_begins, admin_app_opens, admin_apps, admin_audit,
+    admin_health, admin_invitations, admin_network, admin_search, admin_second_factors,
+    admin_security, admin_sending, admin_settings, admin_sso, admin_store, admin_store_registry,
+    admin_users, group_members, groups, iam, store, store_install, team_folder_groups,
+    team_folders, user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
@@ -60,6 +60,7 @@ fn app_pages(route: &mut Router) {
         crate::http::handlers::admin_app_data::delete_left,
     );
     route.put("/apps/{id}/opens", admin_app_opens::set);
+    route.put("/apps/{id}/begins", admin_app_begins::set);
     route
         .post("/apps/{id}/version", admin_apps::set_version)
         .middleware(Timeout::after(10.minutes()));
