@@ -1,0 +1,39 @@
+http:
+  routers:
+    chat:
+      rule: PathPrefix(`/apps/chat`)
+      entryPoints: [web]
+      middlewares: [another-server]
+      service: chat
+    everything:
+      rule: PathPrefix(`/`)
+      entryPoints: [web]
+      middlewares: [another-server]
+      service: others
+  middlewares:
+    another-server:
+      retry:
+        attempts: 3
+        initialInterval: 50ms
+  services:
+    chat:
+      loadBalancer:
+        strategy: p2c
+        healthCheck:
+          path: /up
+          hostname: localhost
+          interval: 10s
+          timeout: 3s
+        servers:
+          - url: http://server-3:8080
+    others:
+      loadBalancer:
+        strategy: p2c
+        healthCheck:
+          path: /up
+          hostname: localhost
+          interval: 10s
+          timeout: 3s
+        servers:
+          - url: http://server-1:8080
+          - url: http://server-2:8080

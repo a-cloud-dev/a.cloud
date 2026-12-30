@@ -1,8 +1,8 @@
-mod assets;
+pub(crate) mod assets;
 mod cleanup;
 pub(crate) mod http;
 mod raw;
-mod steps;
+pub(crate) mod steps;
 mod steps_dav;
 
 use crate::error::{Error, Result};

@@ -1,0 +1,174 @@
+name: acloud-cluster
+
+x-server: &server
+  pull_policy: never
+  command: ["serve"]
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  read_only: true
+  restart: "no"
+  stop_grace_period: 30s
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+    - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
+  networks:
+    - inside
+  depends_on:
+    db:
+      condition: service_healthy
+    garage:
+      condition: service_healthy
+  cpus: ${SERVER_CPUS:-2}
+  mem_limit: ${SERVER_MEMORY:-1g}
+  pids_limit: 1024
+
+x-env: &env
+  DATA_DIR: /data
+  APP_URL: http://localhost:${CLUSTER_PORT:-18100}
+  APP_KEY: ${APP_KEY:?run cargo xtask cluster up}
+  DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
+  READ_APP_STORE: "true"
+  BLOB_BACKEND: s3
+  S3_ENDPOINT: http://garage:3900
+  S3_ALLOW_HTTP: "true"
+  S3_BUCKET: acloud-blobs
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run cargo xtask cluster up}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?run cargo xtask cluster up}
+  S3_FORCE_PATH_STYLE: "true"
+  S3_PART_BYTES: 8388608
+  TRUSTED_PROXIES: ${CLUSTER_SUBNET:-172.31.240.0/24}
+
+services:
+  server-1:
+    <<: *server
+    image: ${SERVER_1_IMAGE:?run cargo xtask cluster up}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD}@${SERVER_1_DB:-db:5432}/acloud
+    ports: ["127.0.0.1:18101:8080"]
+    volumes: ["data_1:/data"]
+
+  server-2:
+    <<: *server
+    image: ${SERVER_2_IMAGE:?run cargo xtask cluster up}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD}@${SERVER_2_DB:-db:5432}/acloud
+    ports: ["127.0.0.1:18102:8080"]
+    volumes: ["data_2:/data"]
+
+  server-3:
+    <<: *server
+    image: ${SERVER_3_IMAGE:?run cargo xtask cluster up}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD}@${SERVER_3_DB:-db:5432}/acloud
+    ports: ["127.0.0.1:18103:8080"]
+    volumes: ["data_3:/data"]
+
+  server-4:
+    <<: *server
+    image: ${SERVER_4_IMAGE:?run cargo xtask cluster up}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD}@${SERVER_4_DB:-db:5432}/acloud
+    ports: ["127.0.0.1:18104:8080"]
+    volumes: ["data_4:/data"]
+
+  server-5:
+    <<: *server
+    image: ${SERVER_5_IMAGE:?run cargo xtask cluster up}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD}@${SERVER_5_DB:-db:5432}/acloud
+    ports: ["127.0.0.1:18105:8080"]
+    volumes: ["data_5:/data"]
+
+  proxy:
+    image: traefik:v3.6@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d
+    pull_policy: never
+    command:
+      - --entrypoints.web.address=:8080
+      - --entrypoints.web.forwardedheaders.trustedips=${CLUSTER_SUBNET:-172.31.240.0/24}
+      - --providers.file.filename=/etc/traefik/routes.yml
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    ports: ["127.0.0.1:${CLUSTER_PORT:-18100}:8080"]
+    volumes:
+      - ./routes-${CLUSTER_ROUTES:-shared}.yml:/etc/traefik/routes.yml:ro
+    networks:
+      - inside
+
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    pull_policy: never
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run cargo xtask cluster up}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?run cargo xtask cluster up}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?run cargo xtask cluster up}
+      GARAGE_DEFAULT_BUCKET: acloud-blobs
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes: ["garage:/var/lib/garage"]
+    healthcheck:
+      test: ["CMD", "/garage", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - inside
+
+  db:
+    image: ${CLUSTER_DB_IMAGE:?run cargo xtask cluster up}
+    pull_policy: never
+    environment:
+      POSTGRES_USER: acloud
+      POSTGRES_DB: acloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run cargo xtask cluster up}
+      PG_MAX_CONNECTIONS: ${PG_MAX_CONNECTIONS:-180}
+    ports: ["127.0.0.1:18432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acloud -d acloud"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - inside
+    cpus: ${DB_CPUS:-2}
+    mem_limit: ${DB_MEMORY:-2g}
+
+volumes:
+  db:
+  garage:
+  data_1:
+  data_2:
+  data_3:
+  data_4:
+  data_5:
+
+networks:
+  inside:
+    ipam:
+      config:
+        - subnet: ${CLUSTER_SUBNET:-172.31.240.0/24}
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "lmdb"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+
+      [s3_api]
+      api_bind_addr = "[::]:3900"
+      s3_region = "us-east-1"

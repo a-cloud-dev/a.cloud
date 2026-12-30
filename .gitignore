@@ -18,3 +18,4 @@ aud.log
 /.claude/worktrees/
 
 server/resources/e2e/.auth/
+/bench/cluster/.run
