@@ -80,13 +80,19 @@ test('it leaves somebody alone who scrolls just then', async ({ page }) => {
   await start(page, 'long-letter', 1200, 'A long letter')
   const answer = page.getByRole('button', { name: 'Answer' })
   await answer.scrollIntoViewIfNeeded()
-  await answer.focus()
-  await page.mouse.move(600, 400)
-  await page.mouse.wheel(0, -40)
+  await page.evaluate(() => {
+    const scroll = () => {
+      document.dispatchEvent(new WheelEvent('wheel'))
+      requestAnimationFrame(scroll)
+    }
+    scroll()
+  })
   await answer.press('Enter')
   const text = page.getByRole('textbox', { name: 'Your answer' })
   await expect(text).toBeFocused()
-  await page.waitForTimeout(300)
+  await page.evaluate(async () => {
+    for (let drawn = 0; drawn < 4; drawn += 1) await new Promise(requestAnimationFrame)
+  })
   await expect(text).not.toBeInViewport({ ratio: 0.9 })
 })
 

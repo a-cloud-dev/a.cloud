@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { stopBefore } from './keys.ts'
 import { enter } from './shell.ts'
 
 const PHONE = { width: 375, height: 740 }
@@ -68,7 +69,7 @@ test('in a writing window tab goes from field to field and to send, and shift an
   await page.keyboard.press('Tab')
   await expect(letter.getByRole('textbox', { name: 'Subject' })).toBeFocused()
   await page.keyboard.type('Keys')
-  await page.keyboard.press('Shift+Tab')
+  await stopBefore(page)
   await expect(letter.getByRole('button', { name: 'Bcc' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(letter.getByRole('textbox', { name: 'Subject' })).toBeFocused()

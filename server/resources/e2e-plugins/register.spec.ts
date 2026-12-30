@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { nextStop } from './keys.ts'
 import { enter } from './shell.ts'
 
 const PHONE = { width: 390, height: 780 }
@@ -38,7 +39,7 @@ test('a link in a cell is underlined under the pointer and with the keyboard onl
   expect(await underlined(link)).toBe('underline')
   await page.mouse.move(0, 0)
   await page.getByRole('link', { name: 'Lea Nordmann 2', exact: true }).focus()
-  await page.keyboard.press('Tab')
+  await nextStop(page)
   await expect(link).toBeFocused()
   expect(await underlined(link)).toBe('underline')
 })

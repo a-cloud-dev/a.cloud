@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { nextStop } from './keys.ts'
 import { enter } from './shell.ts'
 
 const DESK = { width: 1440, height: 900 }
@@ -89,7 +90,7 @@ test('Tab goes from the subject into the text and on to send, shift and tab to t
   await page.keyboard.press('ArrowRight')
   expect(await tools(page).evaluate((one) => one.contains(document.activeElement))).toBe(true)
   expect(await focused(page)).not.toBe(first)
-  await page.keyboard.press('Tab')
+  await nextStop(page)
   await expect(send(page)).toBeFocused()
 })
 
