@@ -10,7 +10,7 @@ The tools and their versions are in [checks before a merge](ci.md#tools). A test
 cargo xtask verify
 cargo xtask verify --only size
 cargo xtask ci --changed origin/main --title "fix(files): keep the name after a move"
-cargo xtask smoke http://127.0.0.1:8080 --user NAME --password APP_PASSWORD_OR_PASSWORD
+cargo xtask smoke http://127.0.0.1:8080 --user NAME --password SECRET
 cargo xtask nextcloud-drift
 ```
 

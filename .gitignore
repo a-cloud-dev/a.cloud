@@ -3,6 +3,7 @@ node_modules
 /web/dist
 /data
 /storage
+/deploy/models/
 .env
 .env.tmp
 .DS_Store
