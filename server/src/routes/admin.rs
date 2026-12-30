@@ -9,7 +9,7 @@ use crate::http::handlers::{
     admin_store, admin_store_registry, admin_users, groups, iam, store, team_folder_groups,
     team_folders, user_deletions, users,
 };
-use crate::http::middleware::{confirmed, ensure_admin};
+use crate::http::middleware::ensure_admin;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::widening;
 
