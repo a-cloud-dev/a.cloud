@@ -1,6 +1,6 @@
 # Checks before a merge
 
-GitHub Actions is switched off for the whole organisation (no budget). GitHub runs no check, and a pull request without a red mark proves nothing. Every check runs locally; the evidence for a merge is `target/ci/report.json` of a run on the commit to be merged.
+GitHub Actions is switched off for the whole organisation and only switched on for a release. GitHub runs no check on a pull request, so one without a red mark proves nothing. Every check runs locally; the evidence for a merge is `target/ci/report.json` of a run on the commit to be merged.
 
 ```sh
 cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
@@ -69,7 +69,7 @@ pnpm --dir server build && pnpm --dir server build:plugins
 pnpm --dir server exec playwright test -c playwright.plugins.config.ts surface --project=webkit
 ```
 
-Without a download, a WebKit that is already in the browser cache (`~/Library/Caches/ms-playwright` on macOS) can be close enough: put `launchOptions: { executablePath: '<cache>/webkit-<revision>/pw_run.sh' }` into the `use` of that project and do not commit it. The revision Playwright expects is in `browsers.json` of `playwright-core`. Playwright 1.66.1 expects 2413 and ran the surface specs with 2405. For the real server add a project `webkit` with the same `use` to a copy of `playwright.config.ts`.
+Without a download, a WebKit that is already in the browser cache (`~/Library/Caches/ms-playwright` on macOS) can be close enough: put `launchOptions: { executablePath: '<cache>/webkit-<revision>/pw_run.sh' }` into the `use` of that project and do not commit it. The revision Playwright expects is in `browsers.json` of `playwright-core`.
 
 ## Tools
 
@@ -114,7 +114,7 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 ```
 
 - The Docker client runs with an empty configuration written to `target/ci/docker-config`: no registry login or credential helper of yours is read. All images are public. (A credential helper of a stopped Docker Desktop otherwise makes every pull hang.)
-- The server tests are one program, `server/tests/suite.rs`, because every program links the whole server again: 78 programs took 33 GB. A new test file is added there with `mod <name>;`. Only tests that change the state of the whole process or measure it stand alone in `server/Cargo.toml`. The check `test-programs` reports a file that no program contains.
+- The server tests are one program, `server/tests/suite.rs`, because every program links the whole server again. A new test file is added there with `mod <name>;`. Only tests that change the state of the whole process or measure it stand alone in `server/Cargo.toml`. The check `test-programs` reports a file that no program contains.
 - On aarch64 the image links with `lld`, as Rust does by default on x86_64. The GNU linker needs about 3 GB per test binary and was killed inside the 6 GB limit.
 - `deploy/Dockerfile.ci` is the image `acloud-ci:local`, built on every run from the Docker cache. The database is `acloud-ci-db:local`, built from `deploy/Dockerfile.db`, the published image with pgvector. It runs beside it on the private network `acloud-ci-net` and demands a password (`scram-sha-256`), made new for each run and handed over through the environment only. Test databases run with `fsync` and `jit` off: their content is thrown away, and the production image has `jit` off too. A test that opens another database takes the credentials from `DATABASE_URL`.
 - The source is a `git archive` of the commit, sent to the container on standard input. With a dirty tree it is a snapshot of tracked and untracked files without ignored ones; `container_source` in the report names it, and `dirty` is true.
@@ -132,7 +132,7 @@ cargo xtask ci-linux sh -c 'cargo test -p acloud --test suite files::'
 The sandboxed children (extractor, renderer) refuse to run without Landlock. `cargo xtask ci` asks the kernel for its Landlock ABI at run time:
 
 - **Present** (a usual Linux host): no switch is set, the confinement tests run, confinement counts as covered.
-- **Missing** (macOS, Docker Desktop): the server test steps (`test`, `component test`) get `ACLOUD_ALLOW_UNCONFINED=1`, and `landlock confinement` is NOT COVERED. In Linux the confinement tests then fail, because a proof that did not run must not look green; use the Colima VM above. On macOS they do not exist, so a green native run says nothing about confinement. An inherited `ACLOUD_ALLOW_UNCONFINED` is always removed. The product default is unchanged.
+- **Missing** (macOS, Docker Desktop): the step `test` gets `ACLOUD_ALLOW_UNCONFINED=1`, and `landlock confinement` is NOT COVERED. In Linux the confinement tests then fail, because a proof that did not run must not look green; use the Colima VM above. On macOS they do not exist, so a green native run says nothing about confinement. An inherited `ACLOUD_ALLOW_UNCONFINED` is always removed. The product default is unchanged.
 
 The report field `landlock` is that of the host; the `linux: landlock confinement` entry is that of the container.
 
@@ -151,13 +151,21 @@ A test that needs something the machine lacks may say NOT RUN by hand. With `CI`
 
 Keycloak tests stay `ignored`, as before.
 
+## A pull request from a stranger
+
+Nothing runs by itself, and a `report.json` in it is a claim, not a proof.
+
+1. Read the whole change on GitHub before anything of it runs. First what runs while building: `build.rs`, `build.sh`, `xtask`, `package.json`, lock files, `deploy/Dockerfile.ci`, `.github`, agent files. Stop if one of them changes without a good reason.
+2. Run the check in a fresh virtual machine without keys, sign-ins and shared folders. `cargo xtask ci --linux` is not enough: `xtask` itself is built from the change outside the container, and the volumes of the container are used again for our own runs.
+3. Merge only the commit that was checked. A new commit starts again at 1.
+
 ## Workflows without a local replacement
 
 `tests.yml` runs the same steps as `cargo xtask ci`. `image.yml`, `db-image.yml`, `release.yml`, `pages.yml` (deployment; its catalog check runs locally) and `nextcloud-drift.yml` publish or schedule. They do not run while Actions is off. `cargo xtask nextcloud-drift` can be run by hand.
 
-## Reactivating GitHub Actions
+## Switching GitHub Actions on
 
-The workflow files are kept. For each repository:
+For each repository that releases:
 
 ```sh
 gh api -X PUT repos/a-cloud-dev/<repo>/actions/permissions -F enabled=true -f allowed_actions=all
@@ -165,7 +173,7 @@ gh workflow list --all --repo a-cloud-dev/<repo>
 gh workflow enable <workflow> --repo a-cloud-dev/<repo>
 ```
 
-Run `gh workflow enable` once per workflow that should run again. Then update this document and `README.md`.
+`gh workflow enable` is needed once per workflow that is off. While Actions is on, every push to `main` starts `release.yml`. Switch it off again after the release with `-F enabled=false`.
 
 ## A release
 
@@ -192,7 +200,7 @@ When something is red:
 | Something after the draft, and the code needs a fix | The tag, a draft nobody else sees, perhaps images under the version and `latest` | Take the two steps below, then push the fix to `main` |
 
 ```sh
-gh release delete v0.8.0 --cleanup-tag
+gh release delete <tag> --cleanup-tag
 gh pr edit <release pull request> --remove-label "autorelease: tagged" --add-label "autorelease: pending"
 ```
 
@@ -200,53 +208,14 @@ A tag is only moved while the release is a draft made by the same run. A publish
 
 A red job keeps its logs, traces and pictures as an artifact called `red-<job>-<number>`. The sandbox needs a runner with Landlock. If the runner has none, the job `rust-build` says so in its first minute; the repository variable `SANDBOX_RUNNER` names another one, for example `ubuntu-24.04`.
 
-It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website is published with `pages.yml`: after a release, or started by hand. It shows the version of the newest published release. It reads the index of the registry that `registry` in `site/site.toml` names, and an app that stands in it can be installed from then on; while it lists none of them the store says that its first release is being prepared. `cargo xtask site --offline` asks neither. It is published once the variable `PUBLISH_SITE` of the repository is `yes`. Its first job builds with a token that only reads, its second only publishes the result. The whole way has not run on GitHub yet, 0.7.2 was still published by hand.
+It raises the version in `Cargo.toml`, `server/package.json`, the Compose files, the README and `docs/install.md`. The website is published with `pages.yml`: after a release, or started by hand. It shows the version of the newest published release. It reads the index of the registry that `registry` in `site/site.toml` names, and an app that stands in it can be installed from then on; while it lists none of them the store says that its first release is being prepared. `cargo xtask site --offline` asks neither. It is published while the variable `PUBLISH_SITE` of the repository is `yes`. Its first job builds with a token that only reads, its second only publishes the result.
 
-## A release by hand
-
-While the other workflows are off, a version is published in this order, here with v0.7.2. The version is already in `Cargo.toml`, `.release-please-manifest.json` and the Compose files; `cargo xtask verify` compares them.
-
-Before the tag, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
+Before a release, run the comparison of the SDK with this checkout, in the SDK that goes with the release. Nothing else runs it, and it has to pass:
 
 ```sh
 ACLOUD_SOURCE=<this checkout> cargo test -p acloud --all-features --test wit_copies --test reading -- --ignored
 ```
 
-1. Switch Actions on as above and switch on the two workflows. A tag starts neither of them, both are started by hand.
-
-   ```sh
-   gh workflow enable db-image.yml
-   gh workflow enable image.yml
-   ```
-
-2. Push the tag, build the database image from it and wait until the run is green. The Compose file needs the database image under the same version, that is why it comes first.
-
-   ```sh
-   git push origin v0.7.2
-   gh workflow run db-image.yml --ref v0.7.2 -f tag=v0.7.2
-   gh run list --workflow db-image.yml --limit 1
-   gh run watch <run> --exit-status
-   ```
-
-3. Build the image of a.cloud from the same tag and wait again. Images built by hand never become `latest`, only `release.yml` moves it.
-
-   ```sh
-   gh workflow run image.yml --ref v0.7.2 -f tag=v0.7.2
-   ```
-
-4. Make both packages public, once: on GitHub under the packages of the organisation, `a.cloud` and `a.cloud-db`, Package settings, Change visibility. New packages are private.
-5. Check as a stranger, with an empty Docker configuration and therefore without a login. Each command must list `linux/amd64` and `linux/arm64`:
-
-   ```sh
-   export DOCKER_CONFIG="$(mktemp -d)"
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud-db:0.7.2
-   docker manifest inspect ghcr.io/a-cloud-dev/a.cloud:0.7.2
-   unset DOCKER_CONFIG
-   ```
-
-   Then install once as in [install.md](install.md) on a machine that never had a.cloud.
-6. Only now publish the release on GitHub with the text of `docs/releases/0.7.2.md`, and switch the workflows off again.
-
 ## Release profile
 
-Thin LTO. Fat LTO with one codegen unit was measured on 2026-12-16: `cargo xtask bench` stayed within noise (upload 1240 against 1273 MB/s, download 3200 against 3735 MB/s) and the build took twice as long.
+Thin LTO. Fat LTO with one codegen unit was no faster when measured and took twice as long to build.
