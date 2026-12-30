@@ -42,6 +42,7 @@ pub fn authenticated(route: &mut Router) {
     route.delete("/account/sessions", account_sessions::destroy_others);
     route.delete("/account/apps", account_sessions::destroy_apps);
     route.post("/account/notices/read", notice_reads::store);
+    route.get("/account/security/confirm", confirmations::methods);
     route.post("/account/security/confirm", confirmations::store);
     route.post(
         "/account/security/confirm/passkey/options",

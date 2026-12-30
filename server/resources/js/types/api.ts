@@ -174,6 +174,8 @@ export type ComponentSubscriptionView = { consumer: string, consumerDigest: stri
 
 export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
 
+export type ConfirmationMethods = { password: boolean, code: boolean, passkey: boolean, };
+
 export type ConfirmationRequest = { currentPassword: string | null, code: string | null, };
 
 export type ConnectedAppView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };

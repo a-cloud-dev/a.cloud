@@ -1,3 +1,4 @@
+use acloud_api::ConfirmationMethods;
 use acloud_core::Cloud;
 use acloud_core::identity::Step;
 use laravel::hash::Password;
@@ -28,6 +29,20 @@ async fn throttled(account: &Account, ip: std::net::IpAddr) -> Result<()> {
         return Err(Failure::invalid("confirmation", "throttled"));
     }
     Ok(())
+}
+
+pub async fn methods(
+    Authenticated(account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+) -> Result<Json<ConfirmationMethods>> {
+    let id = account.user.id;
+    let factors = &cloud.identity.factors;
+    let has_authenticator = factors.totp(id).await?.is_some_and(|t| t.is_confirmed);
+    Ok(Json(ConfirmationMethods {
+        password: cloud.identity.links.has_password(id).await?,
+        code: has_authenticator || factors.recovery_remaining(id).await? > 0,
+        passkey: !cloud.identity.passkeys.list(id).await?.is_empty(),
+    }))
 }
 
 pub async fn store(

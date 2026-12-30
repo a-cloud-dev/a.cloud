@@ -46,6 +46,8 @@ export const enEverywhere = {
   'confirm.passkey': 'Confirm with a passkey',
   'confirm.failed': 'That did not work.',
   'confirm.dialog.lead': 'This action needs a quick confirmation. Confirm it is you, then we continue where you left off.',
+  'confirm.signInAgain': 'You sign in over your organisation only, so there is nothing to type here. Sign out and in again, then do this once more.',
+  'confirm.signOutAndIn': 'Sign out and in again',
   'account.nav.profile': 'Personal info',
   'account.nav.security': 'Security',
   'account.nav.appFiles': 'Files in apps',

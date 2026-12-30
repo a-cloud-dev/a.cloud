@@ -46,6 +46,8 @@ export const deEverywhere = {
   'confirm.passkey': 'Mit Passkey bestätigen',
   'confirm.failed': 'Das hat nicht geklappt.',
   'confirm.dialog.lead': 'Für diese Aktion brauchen wir kurz eine Bestätigung. Bestätige, dass du es bist, danach geht es dort weiter, wo du warst.',
+  'confirm.signInAgain': 'Du meldest dich nur über deine Organisation an, deshalb gibt es hier nichts einzugeben. Melde dich ab und wieder an und wiederhole dann die Aktion.',
+  'confirm.signOutAndIn': 'Ab- und wieder anmelden',
   'account.nav.profile': 'Persönliche Daten',
   'account.nav.security': 'Sicherheit',
   'account.nav.appFiles': 'Dateien in Apps',

@@ -73,3 +73,16 @@ async fn a_fresh_confirmation_and_harmless_changes_pass(app: Application) {
         .await
         .assert_redirect();
 }
+
+#[laravel::test(app = support::app)]
+async fn the_dialog_learns_which_ways_an_account_has(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+
+    let asked = app
+        .get("/account/security/confirm")
+        .acting_as(&account)
+        .await;
+
+    let expected = json!({"password": true, "code": false, "passkey": false});
+    assert_eq!(asked.assert_ok().json(), expected);
+}

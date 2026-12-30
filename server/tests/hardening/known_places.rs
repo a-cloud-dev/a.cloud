@@ -127,7 +127,7 @@ async fn signing_out_everywhere_else_forgets_the_other_browsers(app: Application
         .with_ip([192, 0, 2, 20])
         .with_cookies_from(&mine)
         .await;
-    let kept = browser_of(&ended.assert_redirect());
+    let kept = browser_of(ended.assert_redirect());
 
     strangers_guess(&app, "alice").await;
 

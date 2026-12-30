@@ -69,7 +69,7 @@ async fn strangers_guess(w: &World, id: i64, many: u32) -> u32 {
         match w.cloud.identity.factors.guess(id, &address).await {
             Ok(_) => answered += 1,
             Err(Error::Throttled) => {}
-            Err(error) => panic!("{error}"),
+            Err(error) => unreachable!("{error}"),
         }
     }
     answered

@@ -39,6 +39,8 @@ What makes a way in or widens access asks the administrator for a confirmation n
 
 These routes are one group in `server/src/routes/widening.rs`. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
 
+The dialog offers only the ways the account has, and otherwise a button that signs out and in again.
+
 A recent sign-in counts as a confirmation. Where the provider still has its own session, signing in again over it asks for nothing, so for people without a password, authenticator or passkey the confirmation proves no more than that browser.
 
 ## Limits
