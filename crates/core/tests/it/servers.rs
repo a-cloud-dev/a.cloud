@@ -88,3 +88,24 @@ async fn a_server_that_no_longer_fits_into_the_database_is_refused(db: PgPool) {
     assert!(reason.contains("PG_MAX_CONNECTIONS"), "{reason}");
     assert_eq!(one.cloud.servers.stay().await.unwrap(), 1);
 }
+
+#[sqlx::test]
+async fn a_second_server_with_its_own_disk_is_refused(db: PgPool) {
+    let (one, two) = (world(db.clone()), world(db.clone()));
+    one.cloud.servers.join(line("local:one")).await.unwrap();
+
+    let refused = two.cloud.servers.join(line("local:two")).await;
+
+    let reason = refused.unwrap_err().to_string();
+    assert!(reason.contains("BLOB_BACKEND=s3"), "{reason}");
+    two.cloud.servers.join(line("local:one")).await.unwrap();
+}
+
+#[sqlx::test]
+async fn a_server_may_move_its_files_once_the_old_one_is_gone(db: PgPool) {
+    let (one, two) = (world(db.clone()), world(db.clone()));
+    one.cloud.servers.join(line("local:one")).await.unwrap();
+    age_servers(&db, 16).await.unwrap();
+
+    two.cloud.servers.join(line("s3:all/")).await.unwrap();
+}

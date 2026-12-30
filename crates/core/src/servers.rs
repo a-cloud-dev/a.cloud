@@ -29,6 +29,10 @@ const GONE: &str = "SELECT name FROM cloud_servers
         WHERE own.name = $2 AND own.steady_since <= extract(epoch FROM now()) - $3)";
 const FORGET: &str = "DELETE FROM cloud_servers WHERE name = ANY($1)";
 const WORK_IS_FREE: &str = "SELECT pg_notify('acloud_plugin_work', '')";
+const OTHER_STORE: &str = "another server of this cloud is running and keeps its files elsewhere, \
+     so each would miss the files of the other and this one was not started: give all servers the \
+     same S3 store with BLOB_BACKEND=s3, or stop the other server first, see docs/services.md";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub version: String,
@@ -134,6 +138,9 @@ impl Servers {
             .execute(&mut *tx)
             .await?;
         let others = others(&mut tx, &name).await?;
+        if others.iter().any(|(store, _)| *store != line.store) {
+            return Err(Error::invalid("BLOB_BACKEND", OTHER_STORE));
+        }
         let together = Together {
             servers: others.len() + 1,
             connections: sum(&others) + line.connections,
