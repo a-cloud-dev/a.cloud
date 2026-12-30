@@ -15,7 +15,8 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::http::handlers::plugin_api::{caller, held_back, refuse_other_sites};
+use crate::http::handlers::begun_page::{held_back, refused as refused_by_hold};
+use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
@@ -52,7 +53,7 @@ pub(crate) async fn root(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let caller = held_back(caller(&account, &zone), &plugin, "", &parts);
+    let caller = held_back(&cloud, caller(&account, &zone), (&plugin, ""), &parts).await?;
     let incoming = Incoming { parts, body };
     visit((&cloud, &runtime), &plugin, "", caller, incoming).await
 }
@@ -65,7 +66,7 @@ pub(crate) async fn path(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let caller = held_back(caller(&account, &zone), &plugin, &rest, &parts);
+    let caller = held_back(&cloud, caller(&account, &zone), (&plugin, &rest), &parts).await?;
     let incoming = Incoming { parts, body };
     visit((&cloud, &runtime), &plugin, &rest, caller, incoming).await
 }
@@ -97,7 +98,7 @@ async fn visit(
     let asked = asked(&incoming.parts.headers);
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
-    let link = address_of(&request);
+    let (link, path) = (address_of(&request), request.path.clone());
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
     let Some(page) = opened(&flight, plugin, &caller, is_visit).await? else {
@@ -118,10 +119,11 @@ async fn visit(
         request.only.clear();
     }
     let drawn = now_millis();
-    let answer = flight
-        .handle_page(plugin, caller.clone(), request)
-        .await
-        .map_err(runtime_failure)?;
+    let answer = flight.handle_page(plugin, caller.clone(), request).await;
+    if let Some(failure) = refused_by_hold(&caller, (plugin, &path), &answer) {
+        return Err(failure);
+    }
+    let answer = answer.map_err(runtime_failure)?;
     if is_visit
         && matches!(answer, PageAnswer::NotFound | PageAnswer::Denied)
         && let Some(offered) = unopened(cloud, plugin, &caller, &link).await?

@@ -166,16 +166,29 @@ async fn stamp(world: &World, held: bool) -> u16 {
     answer.status().as_u16()
 }
 
+async fn stamp_in_a_tab(world: &World, from: &str) -> u16 {
+    let request = world.app.get(format!("{HOME}/stamp?form=1"));
+    let request = request
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("sec-fetch-dest", "document")
+        .header("referer", format!("https://cloud.example{from}"));
+    request.await.status().as_u16()
+}
+
 async fn stores_nothing_on_reading_while_held_back(world: &World) {
     let count = async || {
         let data = shown(world, &world.member, HOME, "data").await;
         data["notes"].as_array().map(Vec::len)
     };
     let before = count().await;
-    assert!(stamp(world, true).await >= 400);
+    assert_eq!(stamp(world, true).await, 500);
+    assert_eq!(stamp_in_a_tab(world, "/files").await, 500);
     assert_eq!(count().await, before);
     assert_eq!(stamp(world, false).await, 200);
     assert_eq!(count().await, before.map(|notes| notes + 1));
+    stamp_in_a_tab(world, HOME).await;
+    assert_eq!(count().await, before.map(|notes| notes + 2));
 }
 
 async fn serves_the_bundle_compressed(world: &World, bundle: &str) {
