@@ -364,6 +364,8 @@ export type LeftThingState = "undecided" | "handingOver" | "deleting";
 
 export type LeftThingView = { name: string | null, size: number | null, at: number, state: LeftThingState, delay: LeftThingDelay | null, mayBeDone: boolean, };
 
+export type LinkRules = { passwordRequired: boolean, expiryDays: number | null, };
+
 export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 
 export type LiveJoinAnswer = { member: string, };

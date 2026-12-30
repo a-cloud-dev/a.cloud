@@ -110,6 +110,15 @@ pub struct SharePerson {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct LinkRules {
+    pub password_required: bool,
+    #[ts(type = "number | null")]
+    pub expiry_days: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct ShareTargets {
     pub people: Vec<SharePerson>,
     pub groups: Vec<GroupView>,

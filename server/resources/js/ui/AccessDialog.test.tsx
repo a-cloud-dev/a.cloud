@@ -51,16 +51,24 @@ describe('AccessDialog', () => {
 })
 
 describe('link access', () => {
-  const show = (link: AccessLink) => renderToStaticMarkup(<LinkAccess link={link} roles={base.roles} onChange={nothing} />)
+  const show = (link: AccessLink) => renderToStaticMarkup(<LinkAccess link={link} onChange={nothing} />)
 
-  test('a closed link shows no settings, an open one shows role, expiry and password', () => {
-    const closed = show({ isOpen: false, role: 'read', expires: null, hasPassword: false })
+  test('a closed link shows no settings, an open one shows expiry and password and no role', () => {
+    const closed = show({ isOpen: false, expires: null, hasPassword: false })
     expect(closed).toContain('Only people with access can open with this link.')
     expect(closed).not.toContain('Protect')
-    const open = show({ isOpen: true, role: 'write', expires: null, hasPassword: false })
+    const open = show({ isOpen: true, expires: null, hasPassword: false })
     expect(open).toContain('Anyone on the internet with the link can view.')
-    expect(open).toContain('Writer')
+    expect(open).not.toContain('Writer')
     expect(open).not.toContain('type="password"')
-    expect(show({ isOpen: true, role: 'write', expires: null, hasPassword: true })).toMatch(/type="password"/)
+    expect(show({ isOpen: true, expires: null, hasPassword: true })).toMatch(/type="password"/)
+  })
+
+  test('says what the server demands of a link', () => {
+    const html = show({ isOpen: true, expires: null, hasPassword: false, rules: { passwordRequired: true, expiryDays: 1 } })
+
+    expect(html).toContain('Links on this server need a password.')
+    expect(html).toContain('Without a date of your own they end after 1 day.')
+    expect(html).toMatch(/type="password"/)
   })
 })

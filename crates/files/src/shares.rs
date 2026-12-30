@@ -15,7 +15,7 @@ mod write;
 pub(crate) use ending::leave;
 pub use ending::{sweep, sweep_all};
 pub use link::{link, link_stamp, unlock_link};
-pub use policy::LinkPolicy;
+pub use policy::{LinkPolicy, link_policy};
 use rows::{by_ids, shares};
 pub use told::{Told, name_of, told};
 pub use write::{change, share, unshare};

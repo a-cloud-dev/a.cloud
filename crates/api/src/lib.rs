@@ -138,8 +138,8 @@ pub use security::{
     AdminSecurityOverview, PasswordPolicyRequest, SessionUsageView, TokenUsageView,
 };
 pub use sharing::{
-    CreateShareRequest, NewShareGrantee, PasswordUpdate, PublicPasswordRequest, PublicShare, Role,
-    ShareGrantee, SharePerson, ShareTargets, ShareView, UpdateShareRequest,
+    CreateShareRequest, LinkRules, NewShareGrantee, PasswordUpdate, PublicPasswordRequest,
+    PublicShare, Role, ShareGrantee, SharePerson, ShareTargets, ShareView, UpdateShareRequest,
 };
 pub use start::{AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem};
 pub use store::{

@@ -100,7 +100,7 @@ fn door(path: &str) -> Option<Door> {
     }
     match segments.as_slice() {
         ["remote.php" | "mcp", ..] => Some(Door::Protocol),
-        ["files" | "versions" | "s" | "shares" | "share-targets", ..]
+        ["files" | "versions" | "s" | "shares" | "share-rules" | "share-targets", ..]
         | ["account", "export.zip" | "app-files", ..]
         | ["apps", "files_sharing" | "groupfolders", ..]
         | ["apps", _, "files" | "drive" | "uploads" | "choices", ..]

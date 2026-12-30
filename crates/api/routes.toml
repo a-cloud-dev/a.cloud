@@ -266,6 +266,7 @@ instance = "InstanceInfo"
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin", trail = { none = "changes nothing" } }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }
 "GET /admin/users/{id}/deletion" = { output = "DeletionPlanView", access = "admin" }
+"GET /share-rules" = { output = "LinkRules", access = "session" }
 "GET /share-targets" = { output = "ShareTargets; ?q=", access = "session" }
 
 "POST /auth/sso/{slug}/backchannel-logout" = { input = "form logout_token", output = "{}; 400 {error}", access = "public", caller = "identity provider", trail = { none = "the identity provider ends a session, nobody here does" } }

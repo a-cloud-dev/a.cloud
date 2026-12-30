@@ -7,9 +7,11 @@ export type AccessEntry = AccessTarget & { role: string }
 
 export type AccessRole = { value: string; label: string; description?: string }
 
-export type AccessLink = { isOpen: boolean; role: string; expires: string | null; earliest?: string; hasPassword: boolean }
+type AccessLinkRules = { passwordRequired: boolean; expiryDays: number | null }
 
-export type AccessLinkChange = { kind: 'open'; isOpen: boolean } | { kind: 'role'; role: string } | { kind: 'expires'; expires: string | null } | { kind: 'password'; password: string | null }
+export type AccessLink = { isOpen: boolean; expires: string | null; earliest?: string; hasPassword: boolean; rules?: AccessLinkRules }
+
+export type AccessLinkChange = { kind: 'open'; isOpen: boolean; password?: string } | { kind: 'expires'; expires: string | null } | { kind: 'password'; password: string | null }
 
 export type AccessDialogProps = {
   title: string
