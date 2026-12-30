@@ -6,6 +6,7 @@ import { Menu } from '@/ui/Menu'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Tile } from '@/ui/Tile'
 import { cn } from '@/ui/cn'
+import { placeOf } from '@/ui/dom/bringIntoSight'
 import { HELD_BY_FINGER } from '@/ui/drag'
 import { useHold } from '@/ui/useHold'
 import { Cover, isCover } from './cover.tsx'
@@ -39,7 +40,7 @@ export function TileItem({ session, node }: PartProps<'ListItem'>) {
   }))
   const hold = useHold(sends(session, node)('hold'))
   return (
-    <li data-slot="tile-item" title={title} {...hold} className={cn('relative grid min-w-0', hold && HELD_BY_FINGER)}>
+    <li data-slot="tile-item" data-place={placeOf(session.plugin.id, node.id)} title={title} {...hold} className={cn('relative grid min-w-0', hold && HELD_BY_FINGER)}>
       <Tile
         flush
         titleLines={2}

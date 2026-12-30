@@ -2,6 +2,7 @@ import { use } from 'react'
 import { useT } from '@/i18n'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { Item } from '@/ui/List'
+import { placeOf } from '@/ui/dom/bringIntoSight'
 import { Marked } from '@/ui/Marked'
 import { RowCheck } from '@/ui/RowCheck'
 import { Text } from '@/ui/Text'
@@ -37,6 +38,7 @@ function RowItem({ session, node, children: below = [] }: PartProps<'ListItem'>)
   const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
   return (
     <Item
+      place={placeOf(session.plugin.id, node.id)}
       itemKey={node.props.id}
       name={node.props.title}
       title={node.props.struck ? <Text struck>{marked(node.props.title)}</Text> : marked(node.props.title)}

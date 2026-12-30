@@ -74,6 +74,8 @@ export function TextField({ label, error, helper, trailing, filled, line = false
   )
 }
 
+export const SecretField = (props: Omit<TextFieldProps, 'type' | 'line'>) => <TextField {...props} type="password" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+
 type SelectChange = (event: { target: { value: string } }) => void
 
 type SelectFieldProps = {
@@ -156,7 +158,7 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { lab
 
 export function Checkbox({ label, className, checked, defaultChecked, onChange, disabled, name, mixed = false }: CheckboxProps) {
   return (
-    <label data-slot="checkbox-field" className={cn('inline-flex min-h-control max-w-full cursor-pointer items-center gap-2 text-base has-disabled:cursor-default has-disabled:opacity-50', className)}>
+    <label data-slot="checkbox-field" className={cn('inline-flex min-h-control pointer-coarse:min-h-11 max-w-full cursor-pointer items-center gap-2 text-base has-disabled:cursor-default has-disabled:opacity-50', className)}>
       <span className="relative inline-flex size-4 shrink-0">
         <input
           type="checkbox"

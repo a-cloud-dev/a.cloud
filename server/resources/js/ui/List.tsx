@@ -50,6 +50,7 @@ type ItemProps = Content & {
   unread?: boolean
   selected?: boolean
   className?: string
+  place?: string
   itemKey?: string
   name?: string
 }
@@ -58,6 +59,8 @@ const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opa
 
 const ONE_LINE = 'truncate'
 const PHONE_LINES = 'truncate max-md:line-clamp-2 max-md:whitespace-normal'
+const DESCRIPTION = 'truncate max-md:line-clamp-3 max-md:whitespace-normal'
+const BESIDE_IF_IT_FITS = 'max-md:basis-60'
 const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-x-clip pr-3 whitespace-nowrap'
 const BESIDE = 'flex min-w-0 grow basis-0 items-center'
 const BELOW = '@max-lg/row:flex-col @max-lg/row:items-stretch @max-lg/row:pb-2'
@@ -74,7 +77,7 @@ function Body({ icon, leading, title, description, meta, unread, single, wrap }:
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <span data-slot="item-text" className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
           <span data-slot="item-title" className={cn('text-sm text-foreground', wrap ? 'line-clamp-2 wrap-anywhere whitespace-normal' : single ? ONE_LINE : PHONE_LINES, (unread || description) && 'font-medium', unread && 'font-bold')}>{title}</span>
-          {description ? <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{description}</span> : null}
+          {description ? <span className={cn('text-xs', single ? 'truncate' : DESCRIPTION, unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{description}</span> : null}
         </span>
         {meta ? <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{meta}</span> : null}
       </span>
@@ -92,7 +95,7 @@ export function Item(props: ItemProps) {
   const fold = phone || props.folded?.always ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
   const hold = useHold(row?.props.draggable ? undefined : onHold)
-  const classes = cn('flex min-h-row in-data-[slot=dialog-content]:pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
+  const classes = cn('flex min-h-row pointer-coarse:min-h-11 min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', trailing && BESIDE_IF_IT_FITS, roomy && 'min-h-13', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" data-row-stop aria-expanded={expanded} aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
@@ -113,7 +116,7 @@ export function Item(props: ItemProps) {
     <div className={classes}>{inner}</div>
   )
   return (
-    <li data-slot="item" {...row?.props} {...hold} className={cn(hold && HELD_BY_FINGER, 'group/item flex min-w-0 flex-wrap items-center outline-none', (ends !== undefined || oneLine) && '@container/row', 'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
+    <li data-slot="item" data-place={props.place} {...row?.props} {...hold} className={cn(hold && HELD_BY_FINGER, 'group/item flex min-w-0 flex-wrap items-center outline-none', (ends !== undefined || oneLine) && '@container/row', 'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
       {row?.check}
       {props.check ? <span className="flex shrink-0 pl-3">{props.check}</span> : null}
       {ends ? (
@@ -123,7 +126,7 @@ export function Item(props: ItemProps) {
         </span>
       ) : main}
       <span className="ml-auto flex min-h-row max-w-full min-w-0 items-center empty:hidden">
-        {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}
+        {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3 max-md:py-2">{trailing}</span> : null}
         {actions && !fold ? <span data-slot="row-actions" data-current={selected || undefined} className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
         {row?.menu ? <span data-current={selected || undefined} className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu(fold?.entries ?? [])}</span> : null}
         {fold && !row?.menu ? (

@@ -1,7 +1,7 @@
 import { use, type ChangeEvent } from 'react'
 import { CommitInput } from '@/ui/CommitInput'
 import { useCommitting } from '@/ui/hooks/useCommitting'
-import { Checkbox, TextareaField, TextField } from '@/ui/Fields'
+import { Checkbox, SecretField, TextareaField, TextField } from '@/ui/Fields'
 import { useDraft } from './draft.ts'
 import { InProperty } from './property.ts'
 import type { PartProps } from './part.ts'
@@ -17,6 +17,10 @@ export function RemoteTextField({ session, node }: PartProps<'TextField'>) {
     change(next)
   }
   const { round, ...committing } = useCommitting({ value, multiline: props.multiline, onCommit: commit })
+  if (props.secret) {
+    const typed = commits ? committing : { value, onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => change(event.target.value) }
+    return <SecretField key={commits ? round : undefined} label={props.label} filled={inProperty} error={props.error} helper={props.hint} disabled={props.disabled} readOnly={!changes && !commits} required={props.required} maxLength={props.maxLength} placeholder={props.placeholder} autoFocus={props.autoFocus} {...typed} />
+  }
   if (inProperty) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-1">

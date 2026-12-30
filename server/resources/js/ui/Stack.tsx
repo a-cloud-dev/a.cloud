@@ -13,12 +13,12 @@ const LINE_EDGE = '[&>[data-edge=text]:first-child]:-ml-3 [&>[data-edge=compact]
 
 const COLUMNS = { 1: 'grid-cols-1', 2: 'grid-cols-1 @2xl:grid-cols-2', 3: 'grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3' }
 
-type StackProps = { children: ReactNode; gap?: Gap; columns?: 1 | 2 | 3; aside?: ReactNode }
+type StackProps = { place?: string; children: ReactNode; gap?: Gap; columns?: 1 | 2 | 3; aside?: ReactNode }
 
-export function Stack({ children, gap = 2, columns, aside }: StackProps) {
+export function Stack({ children, gap = 2, columns, aside, place }: StackProps) {
   if (aside !== undefined) {
     return (
-      <div data-slot="stack" className="@container w-full min-w-0">
+      <div data-slot="stack" data-place={place} className="@container w-full min-w-0">
         <div className={cn('grid grid-cols-1 items-start @2xl:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]', GAP[gap])}>
           <div className={cn('flex min-w-0 flex-col [&>button]:self-start', COLUMN_EDGE, GAP[gap])}>{children}</div>
           <aside className="min-w-0">{aside}</aside>
@@ -28,13 +28,13 @@ export function Stack({ children, gap = 2, columns, aside }: StackProps) {
   }
   if (columns !== undefined) {
     return (
-      <div data-slot="stack" className="@container w-full min-w-0">
+      <div data-slot="stack" data-place={place} className="@container w-full min-w-0">
         <div className={cn('grid items-start', COLUMNS[columns], GAP[gap])}>{children}</div>
       </div>
     )
   }
   return (
-    <div data-slot="stack" className={cn('flex w-full min-w-0 flex-col items-stretch [&>button]:self-start', COLUMN_EDGE, GAP[gap], LINES_TOUCH)}>
+    <div data-slot="stack" data-place={place} className={cn('flex w-full min-w-0 flex-col items-stretch [&>button]:self-start', COLUMN_EDGE, GAP[gap], LINES_TOUCH)}>
       {children}
     </div>
   )
