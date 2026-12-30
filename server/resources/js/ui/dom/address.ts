@@ -34,7 +34,7 @@ const written = ({ pathname, search, hash }: URL): string => {
 export function ownAddress(address: string): string | null {
   if (!URL.canParse(address) && !/^[/\\]{2}/.test(address)) return null
   const url = new URL(address, window.location.origin)
-  return url.origin === window.location.origin ? written(url) : null
+  return /^https?:$/.test(url.protocol) && url.host === window.location.host ? written(url) : null
 }
 
 export function insideApps(href: string): string | null {

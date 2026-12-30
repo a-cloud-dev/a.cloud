@@ -24,14 +24,14 @@ describe('a link in a text', () => {
     open.mockClear()
 
     const { origin, host } = location
-    for (const start of [origin, `//${host}`, origin.toUpperCase(), '']) {
+    for (const start of [origin, `https://${host}`, `//${host}`, origin.toUpperCase(), '']) {
       followLink(`${start}/apps/mail/?compose=new&title=My offer`)
       followLink(`${start}/apps/%6dail?compose=new`)
       followLink(`${start}/x/../apps/mail/9?compose=new`)
     }
 
     expect(open).not.toHaveBeenCalled()
-    expect(visit).toHaveBeenCalledTimes(12)
+    expect(visit).toHaveBeenCalledTimes(15)
     for (const [address] of visit.mock.calls) {
       const { pathname, search } = new URL(String(address), origin)
       expect(fromOf(`${pathname}${search}`)).toBe('')

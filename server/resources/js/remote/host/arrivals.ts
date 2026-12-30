@@ -1,15 +1,16 @@
 import { router } from '@inertiajs/react'
 import type { InstalledApp } from '@/types/api'
 import { appOf, cameFrom } from '@/ui/dom/address'
-import { FILES, fromOf } from '@/ui/dom/crossing'
+import { fromOf } from '@/ui/dom/crossing'
 import { awaitsForm, carry, isAwaited, passed, type Giver } from './carried.ts'
-import { isInFiles, textPlace } from './textPlace.ts'
+import { isInShell, shellPlace, textPlace } from './textPlace.ts'
 import { READING } from './reading.ts'
 
 function linkedByText(url: URL): Giver | null {
   const [here, from] = [appOf(location.pathname), fromOf(`${url.pathname}${url.search}`)]
   if (from === undefined || url.search === '' || here === appOf(url.pathname)) return null
-  return textPlace(from === '' && here === null ? FILES : from, `${location.pathname}${location.search}`)
+  const address = `${location.pathname}${location.search}`
+  return from === '' && here === null ? shellPlace(address) : textPlace(from, address)
 }
 
 export function watchArrivals(): () => void {
@@ -36,7 +37,7 @@ export function arrivedByLink(apps: readonly InstalledApp[] | undefined): void {
   if (!before || to === null || from === to || here.search === '' || isAwaited(address)) return
   const app = apps?.find(({ id }) => id === from)
   const place = `${before.pathname}${before.search}`
-  const giver = app ? { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: place } : isInFiles(before.pathname) ? textPlace(FILES, place) : null
+  const giver = app ? { app: app.id, name: app.name, logo: app.logo, icon: app.apps[0]?.icon ?? '', address: place } : isInShell(before.pathname) ? shellPlace(place) : null
   if (!giver) return
   carry({ app: to, message: null, nodes: {}, from: giver, isTab: false, isLink: true }, address)
 }

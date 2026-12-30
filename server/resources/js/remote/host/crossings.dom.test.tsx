@@ -156,3 +156,22 @@ test('a link out of Files opened in a tab of its own is held as well', () => {
   arrivedByLink([])
   expect(take('mail')).toMatchObject({ isLink: true, from: { app: null, name: 'Files' } })
 })
+
+test('a link in a text on any page of the shell is held and named, also in a tab of its own, but not after signing in', () => {
+  const before = vi.spyOn(document, 'referrer', 'get')
+  for (const [place, name] of [['/files/folders/3', 'Files'], ['/home', 'a.cloud'], ['/search?q=x', 'a.cloud']] as const) {
+    history.replaceState(null, '', place)
+    noteCrossing('/apps/mail?compose=new')
+    go('/apps/mail?compose=new')
+    expect(take('mail')).toMatchObject({ isLink: true, from: { app: null, name, address: place } })
+    before.mockReturnValue(`${location.origin}${place}`)
+    history.replaceState(null, '', '/apps/mail/?compose=new')
+    arrivedByLink([])
+    expect(take('mail')).toMatchObject({ isLink: true, from: { app: null, name, address: place } })
+  }
+  for (const place of ['/login', '/login/challenge', '/setup']) {
+    before.mockReturnValue(`${location.origin}${place}`)
+    arrivedByLink([])
+    expect(take('mail')).toBeNull()
+  }
+})
