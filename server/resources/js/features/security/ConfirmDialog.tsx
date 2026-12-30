@@ -67,13 +67,15 @@ export default function ConfirmBody() {
       confirm={{ label: method === 'passkey' ? t('confirm.passkey') : t('confirm.submit'), run: () => (method === 'passkey' ? void withPasskey() : submit()), disabled: busy || (method !== 'passkey' && secret.trim() === '') }}
     >
       <div className="grid gap-3">
-        <SegmentedControl<Method>
-          block
-          label={t('challenge.methods')}
-          value={method}
-          onChange={(next) => patch({ method: next, secret: '', error: null })}
-          items={ways.map((way) => ({ id: way, label: labels[way] }))}
-        />
+        {ways.length > 1 ? (
+          <SegmentedControl<Method>
+            block
+            label={t('challenge.methods')}
+            value={method}
+            onChange={(next) => patch({ method: next, secret: '', error: null })}
+            items={ways.map((way) => ({ id: way, label: labels[way] }))}
+          />
+        ) : null}
         <form
           className="grid gap-3"
           onSubmit={(event) => {

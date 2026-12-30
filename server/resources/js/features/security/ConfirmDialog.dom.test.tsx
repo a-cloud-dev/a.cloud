@@ -29,6 +29,7 @@ test('only the ways the account has are offered', async () => {
 
   expect(field('Authenticator or recovery code')).toBeTruthy()
   expect(document.body.textContent).not.toContain('Current password')
+  expect(document.querySelector('[role=radiogroup]')).toBeNull()
 })
 
 test('signing out and in again stays reachable beside a password', async () => {

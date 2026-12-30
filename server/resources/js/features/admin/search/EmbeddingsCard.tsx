@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { SearchKind, SearchSettings } from '@/types/api'
 import { useT } from '@/i18n'
-import { serverError } from '@/i18n/serverErrors'
+import { serverError, shownErrors } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
@@ -33,7 +33,7 @@ export function EmbeddingsCard({ settings }: { settings: SearchSettings }) {
     },
   })
   const draft = form.data
-  const error = serverError(t, Object.values(form.errors)[0])
+  const error = serverError(t, shownErrors(form.errors)[0]?.[1])
   const save = (confirmRemote: boolean, kinds: SearchKind[] | null) => {
     consent.current = { confirmRemote, kinds }
     form.save()

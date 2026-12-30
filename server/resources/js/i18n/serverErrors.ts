@@ -64,6 +64,10 @@ export function serverError(t: Translator, raw: string | null | undefined): stri
   return t(key, { n: Number(match[2] ?? 0) })
 }
 
+export function shownErrors(errors: Readonly<Record<string, string>>): [string, string][] {
+  return Object.entries(errors).filter(([, code]) => code !== 'confirmation_required')
+}
+
 function codeOf(failure: unknown): string | null {
   if (typeof failure !== 'object' || failure === null || !('code' in failure)) return null
   return typeof failure.code === 'string' ? failure.code : null

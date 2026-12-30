@@ -2,7 +2,7 @@ import { type ReactNode } from 'react'
 import type { FormComponentProps } from '@inertiajs/core'
 import { Form } from '@inertiajs/react'
 import { useT } from '@/i18n'
-import { serverError } from '@/i18n/serverErrors'
+import { serverError, shownErrors } from '@/i18n/serverErrors'
 import { Button } from './Button'
 import { Callout } from './Callout'
 import { Dialog, DialogActions, type DialogProps } from './Dialog'
@@ -37,13 +37,13 @@ export function FormDialog({ action, method, transform, submit, ready = true, do
             placed.add(field)
             return serverError(t, errors[field])
           })
-          const homeless = Object.keys(errors).filter((field) => !placed.has(field))
+          const homeless = shownErrors(errors).filter(([field]) => !placed.has(field))
           return (
             <>
               {fields}
-              {homeless.map((field) => (
+              {homeless.map(([field, code]) => (
                 <Callout key={field} tone="warning">
-                  {serverError(t, errors[field])}
+                  {serverError(t, code)}
                 </Callout>
               ))}
               <DialogActions secondary={secondary}>

@@ -40,3 +40,9 @@ test('an error of a field is said there and nowhere else', async () => {
 test('without errors the dialog closes', async () => {
   expect(await send({})).toBe(true)
 })
+
+test('the request to confirm is left to its dialog, not said in the form', async () => {
+  expect(await send({ confirmation: 'confirmation_required' })).toBe(false)
+
+  expect(alerts()).toEqual([])
+})

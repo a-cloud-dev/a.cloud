@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { useT } from '@/i18n'
-import { serverError } from '@/i18n/serverErrors'
+import { serverError, shownErrors } from '@/i18n/serverErrors'
 import { RowButtons } from '@/ui/ActionCell'
 import { Button } from '@/ui/Button'
 import { ConfirmRow } from '@/ui/InlineConfirm'
@@ -27,7 +27,10 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
   const [dialog, setDialog] = useState<Dialog>(null)
   useListKeys()
   function toggle(rule: IamRuleView, enabled: boolean): void {
-    const refused = (errors: Record<string, string>) => notifyError(serverError(t, Object.values(errors)[0]) ?? t('error.generic'))
+    const refused = (errors: Record<string, string>) => {
+      const [first] = shownErrors(errors)
+      if (first) notifyError(serverError(t, first[1]) ?? t('error.generic'))
+    }
     router.put(`/admin/iam/rules/${rule.id}`, requestOf({ ...draftOf(rule, data), enabled }), { preserveScroll: true, only: ['rules'], onError: refused })
   }
   function remove(rule: IamRuleView): void {
