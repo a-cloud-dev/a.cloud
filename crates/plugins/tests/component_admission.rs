@@ -150,10 +150,9 @@ fn an_id_the_cloud_uses_itself_is_not_admitted() -> Result<(), Box<dyn Error>> {
 
 const WITH_FILES: &str = "package_files = \"data\"\n";
 
-fn admitted_files(
-    manifest: &str,
-    files: &[(&str, &[u8])],
-) -> Result<Vec<(String, Vec<u8>)>, Box<dyn Error>> {
+type Files = Vec<(String, Vec<u8>)>;
+
+fn admitted_files(manifest: &str, files: &[(&str, &[u8])]) -> Result<Files, Box<dyn Error>> {
     let component = wat::parse_str(COMPONENT)?;
     let mut all = vec![(ENTRY, component.as_slice())];
     all.extend_from_slice(files);
