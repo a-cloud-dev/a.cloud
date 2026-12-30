@@ -79,3 +79,33 @@ async fn who_may_not_delete_empties_no_bin_but_may_bring_back(db: PgPool) {
     assert!(matches!(emptied, Err(Error::Forbidden)));
     w.cloud.files().restore(ann, note).await.expect("restore");
 }
+
+#[sqlx::test]
+async fn who_may_not_change_a_file_cannot_lock_it(db: PgPool) {
+    let w = world(db);
+    let root = user(&w, "root").await;
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(root)
+        .execute(&w.db)
+        .await
+        .expect("admin");
+    let ann = user(&w, "ann").await;
+    let top = root_id(&w, ann).await;
+    let note = file(&w, ann, top, "n.txt", "x").await.node.id;
+    let fields = acloud_core::iam::RuleFields {
+        principal: Some(Principal::User(ann)),
+        ..crate::deny("Ann may not change", &["files.node.update"])
+    };
+    crate::rule(&w.cloud, root, &fields).await;
+    let wanted = acloud_files::locks::NewLock {
+        node_id: note,
+        is_exclusive: true,
+        is_infinite: false,
+        owner_info: "editor",
+        timeout: 60,
+    };
+
+    let locked = acloud_core::testing::locks::lock(&w.cloud, ann, &wanted).await;
+
+    assert!(matches!(locked, Err(Error::Forbidden)), "{locked:?}");
+}

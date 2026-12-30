@@ -36,6 +36,7 @@ impl World {
         let settings = [
             ("APP_KEY", APP_KEY.to_owned()),
             ("BLOB_BACKEND", "s3".to_owned()),
+            ("S3_ALLOW_HTTP", "true".to_owned()),
             ("S3_ENDPOINT", store.endpoint.clone()),
             ("S3_BUCKET", store.bucket.clone()),
             ("S3_REGION", store.region.clone()),

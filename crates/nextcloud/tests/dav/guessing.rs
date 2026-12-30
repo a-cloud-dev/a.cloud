@@ -325,3 +325,21 @@ async fn a_completed_sign_in_lifts_a_network_for_good(pool: PgPool) {
 
     assert_eq!(known_places(&pool).await.unwrap(), 1);
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_sign_in_that_loses_its_app_password_leaves_no_network(pool: PgPool) {
+    let harness = Harness::new(pool.clone()).await;
+    let tokens = &harness.cloud.tokens;
+    let (token, _) = tokens.issue(harness.user.id, "old phone").await.unwrap();
+    let guesses = &harness.cloud.identity.guesses;
+    let place = [Place::app_network("192.0.2.30").unwrap()];
+
+    tokens.revoke(harness.user.id, token.id).await.unwrap();
+    let id = harness.user.id;
+    guesses
+        .know_by_app_password(id, token.id, &place)
+        .await
+        .unwrap();
+
+    assert_eq!(known_places(&pool).await.unwrap(), 0);
+}

@@ -20,8 +20,8 @@ pub(super) struct CreateUser {
     email: Option<String>,
     #[arg(long, help = "Make the user an administrator")]
     admin: bool,
-    #[arg(long, help = "Asked for when left out")]
-    password: Option<String>,
+    #[arg(long, help = "Read the password from standard input instead of asking")]
+    password_stdin: bool,
 }
 
 async fn note(cloud: &Cloud, user: &User) {
@@ -42,12 +42,21 @@ async fn note(cloud: &Cloud, user: &User) {
     }
 }
 
+fn first_line_of_input() -> laravel::Result<String> {
+    let mut line = String::new();
+    std::io::stdin()
+        .read_line(&mut line)
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
+    Ok(line.trim_end_matches(['\r', '\n']).to_owned())
+}
+
 #[command]
 impl CreateUser {
     async fn handle(self, cloud: Inject<Cloud>, console: &mut Console) -> laravel::Result<u8> {
-        let password = match self.password {
-            Some(password) => password,
-            None => console.password("Password").await?,
+        let password = if self.password_stdin {
+            first_line_of_input()?
+        } else {
+            console.password("Password").await?
         };
         let new = NewUser {
             display_name: self.display_name.unwrap_or_default(),

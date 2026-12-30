@@ -5,7 +5,8 @@ export function readyCount(rows: ImportRowView[]): number {
   return rows.filter((row) => row.problems.length === 0).length
 }
 
-function cell(value: string): string {
+function cell(typed: string): string {
+  const value = /^[=+\-@\t\r]/.test(typed) ? `'${typed}` : typed
   return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
 }
 

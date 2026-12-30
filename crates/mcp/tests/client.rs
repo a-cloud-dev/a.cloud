@@ -293,11 +293,7 @@ async fn every_call_is_audited_revocation_stops_access_and_calls_are_limited(poo
 
     for _ in 0..acloud_core::agents::CALLS_PER_MINUTE {
         let session = cloud.agents.authenticate(&secret).await.unwrap();
-        cloud
-            .agents
-            .record(&session, "list_folder", "filler", "ok")
-            .await
-            .unwrap();
+        let _ = cloud.agents.take_call(&cloud.base, &session).await;
     }
     let limited = call(&client, "list_folder", json!({})).await;
     assert_eq!(limited.is_error, Some(true));

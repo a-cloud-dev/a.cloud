@@ -76,6 +76,31 @@ async fn the_connection_test_tells_its_result_on_the_page_once(app: &Application
 }
 
 #[laravel::test(app = support::app)]
+async fn a_saved_key_does_not_follow_to_another_endpoint(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let save = async |form: Value| {
+        app.put("/admin/ai")
+            .acting_as(&admin)
+            .with_session(crate::support::confirmed())
+            .json(form)
+            .header("accept", support::VISIT)
+            .await;
+        app.get("/admin/ai").acting_as(&admin).await
+    };
+    save(ai_form("llama3")).await;
+
+    let mut same = ai_form("llama3.1");
+    same["apiKey"] = Value::Null;
+    let kept = save(same.clone()).await;
+    let mut moved = same;
+    moved["endpoint"] = json!("https://elsewhere.example.org");
+    let dropped = save(moved).await;
+
+    kept.assert_inertia().equals("settings.hasApiKey", true);
+    dropped.assert_inertia().equals("settings.hasApiKey", false);
+}
+
+#[laravel::test(app = support::app)]
 async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let member = support::member(&app, "alice", false).await;

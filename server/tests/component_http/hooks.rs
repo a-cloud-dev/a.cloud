@@ -99,7 +99,9 @@ async fn a_signed_report_reaches_the_handler_once() {
     assert_eq!(answered[1], expected);
 
     let cloud = hooked.world.app.resolve::<Cloud>().await;
-    age_repeats(&cloud.db, 6 * 24 * 60 * 60).await.expect("age");
+    age_repeats(&cloud.db, 60 * 24 * 60 * 60)
+        .await
+        .expect("age");
     assert_eq!(
         post(&hooked, &hooked.path, Some(&signature), PUSH).await,
         202

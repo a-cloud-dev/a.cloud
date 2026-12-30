@@ -1,7 +1,9 @@
+use std::collections::HashSet;
+
 use super::reach::{inside, roots};
 use super::{AgentCall, AgentSession, Agents, CALLS_PER_MINUTE};
 use acloud_base::secret::{digest, unix_now};
-use acloud_base::{Error, Result};
+use acloud_base::{Attempts, Db, Error, Result};
 
 const WINDOW_SECONDS: i64 = 60;
 const TOUCH_SECONDS: i64 = 60;
@@ -42,6 +44,14 @@ impl Agents {
         Ok(inside.contains(&node_id))
     }
 
+    pub async fn allowed_among(
+        &self,
+        session: &AgentSession,
+        nodes: &[i64],
+    ) -> Result<HashSet<i64>> {
+        inside(&mut *self.db.acquire().await?, session.token_id, nodes).await
+    }
+
     pub async fn allows_below(&self, session: &AgentSession, node_id: i64) -> Result<bool> {
         let is_granted_root: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM agent_token_folders WHERE token_id = $1 AND node_id = $2)",
@@ -65,15 +75,11 @@ impl Agents {
         roots(&mut *self.db.acquire().await?, session.token_id).await
     }
 
-    pub async fn is_over_limit(&self, session: &AgentSession) -> Result<bool> {
-        let recent: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM agent_calls WHERE token_id = $1 AND created_at > $2",
-        )
-        .bind(session.token_id)
-        .bind(unix_now() - WINDOW_SECONDS)
-        .fetch_one(&self.db)
-        .await?;
-        Ok(recent >= CALLS_PER_MINUTE)
+    pub async fn take_call(&self, db: &Db, session: &AgentSession) -> Result<()> {
+        let key = format!("agent|{}", session.token_id);
+        Attempts::new(CALLS_PER_MINUTE, WINDOW_SECONDS)
+            .count(db, &key)
+            .await
     }
 
     pub async fn record(

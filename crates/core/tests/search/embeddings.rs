@@ -57,6 +57,22 @@ async fn a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited(db: PgP
 }
 
 #[sqlx::test]
+async fn texts_leave_the_server_only_over_https(db: PgPool) {
+    let w = world(db);
+    let ada = admin(&w, "ada").await;
+    let plain = EmbeddingChange {
+        endpoint: "http://api.example.org/v1".to_owned(),
+        ..remote(true)
+    };
+
+    let refused = configure(&w, ada, &plain).await;
+
+    let is_endpoint = |field| field == "endpoint";
+    assert!(matches!(refused, Err(Error::Invalid { field, .. }) if is_endpoint(field)));
+    assert!(!stored(&w).await.enabled);
+}
+
+#[sqlx::test]
 async fn a_local_embedder_needs_no_confirmation(db: PgPool) {
     let w = world(db);
     let ada = admin(&w, "ada").await;

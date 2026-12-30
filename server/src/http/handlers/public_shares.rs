@@ -1,7 +1,8 @@
 use acloud_api::PublicShare;
+use acloud_base::secret::digest;
 use acloud_base::{Ctx, Error, only};
 use acloud_core::Cloud;
-use acloud_files::shares::{SharedWith, link, unlock_link};
+use acloud_files::shares::{link_stamp, unlock_link};
 use acloud_files::{Which, find};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
@@ -28,20 +29,27 @@ pub struct Opened {
 
 pub async fn opened(cloud: &Cloud, session: &Session, token: &str) -> acloud_base::Result<Opened> {
     let mut c = cloud.base.connection().await?;
-    let share = link(&mut c, &cloud.iam, token).await?;
-    let has_password = matches!(
-        share.with,
-        SharedWith::Link {
-            has_password: true,
-            ..
+    let (share, hash) = link_stamp(&mut c, &cloud.iam, token).await?;
+    let is_open = match hash {
+        None => true,
+        Some(hash) => {
+            let unlocked = session.get::<Vec<String>>(UNLOCKED).unwrap_or_default();
+            unlocked.contains(&proof(token, &hash))
         }
-    );
-    let unlocked = session.get::<Vec<String>>(UNLOCKED).unwrap_or_default();
+    };
 
     Ok(Opened {
         id: share.id,
-        is_open: !has_password || unlocked.iter().any(|known| known == token),
+        is_open,
     })
+}
+
+fn proof(token: &str, hash: &str) -> String {
+    let stamp: String = digest(hash)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("{token} {stamp}")
 }
 
 async fn page(cloud: &Cloud, link: i64, folder: Option<i64>, listing: &Listing) -> Result<Page> {
@@ -104,6 +112,9 @@ pub async fn unlock(
     input: ValidRequest<Unlock>,
 ) -> Result<Redirect> {
     let client = input.request().ip().to_string();
+    let mut c = cloud.base.connection().await?;
+    let (_, hash) = link_stamp(&mut c, &cloud.iam, &token).await?;
+    drop(c);
     match unlock_link(
         &cloud.base,
         &cloud.iam,
@@ -122,11 +133,12 @@ pub async fn unlock(
         }
         Err(error) => return Err(error.into()),
     }
-    let mut unlocked = session.get::<Vec<String>>(UNLOCKED).unwrap_or_default();
-    if !unlocked.contains(&token) {
-        unlocked.push(token.clone());
+    if let Some(hash) = hash {
+        let mut unlocked = session.get::<Vec<String>>(UNLOCKED).unwrap_or_default();
+        unlocked.retain(|known| known.split(' ').next() != Some(token.as_str()));
+        unlocked.push(proof(&token, &hash));
+        session.put(UNLOCKED, unlocked);
     }
-    session.put(UNLOCKED, unlocked);
 
     Ok(Redirect::to(format!("/s/{token}")))
 }

@@ -3,7 +3,7 @@ use acloud_base::Error;
 use acloud_core::testing::filing::Target;
 use acloud_core::testing::history;
 use acloud_files::Permissions;
-use acloud_files::shares::{Grantee, Terms};
+use acloud_files::shares::{Grantee, SharedWith, Terms};
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -249,4 +249,36 @@ async fn copies_get_no_shares_stars_or_versions(db: PgPool) {
     );
     assert_eq!(copy.node.size, 3);
     assert_eq!(size(&w, ann, ar).await, 6);
+}
+
+#[sqlx::test]
+async fn one_link_takes_only_so_many_wrong_passwords_from_everywhere(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let top = root_id(&w, ann).await;
+    let shared = dir(&w, ann, top, "shared").await.node.id;
+    let terms = Terms {
+        permissions: Permissions::READ,
+        expires_at: None,
+        password: None,
+    };
+    let shares = w.cloud.shares();
+    let share = shares.create(ann, shared, Grantee::Link, terms);
+    let SharedWith::Link { token, .. } = share.await.unwrap().with else {
+        unreachable!()
+    };
+    sqlx::query("UPDATE shares SET password = $1")
+        .bind(bcrypt::hash("link-password-1", 4).unwrap())
+        .execute(&w.db)
+        .await
+        .unwrap();
+    for client in 0..1_000 {
+        let client = client.to_string();
+        let tried = shares.verify_link_password(&token, "wrong", &client);
+        assert!(matches!(tried.await, Err(Error::Unauthorized)), "{client}");
+    }
+
+    let one_more = shares.verify_link_password(&token, "link-password-1", "new");
+
+    assert!(matches!(one_more.await, Err(Error::Throttled)));
 }

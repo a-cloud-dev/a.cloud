@@ -27,7 +27,7 @@ Closing a hook, opening it again or setting its secret drops the reports still w
 - Schemes, checked by the platform, none means unchecked: `hmac-sha256` over the body, `timestamped-hmac-sha256`, `jwt-hs256` with a hash of the body, `token` in a header.
 - Address: `POST <APP_URL>/hooks/{plugin}/{random key}`.
 - Order: unknown key 404 without reading the body, size (1 MiB), rate, signature over the raw bytes, repeat, parse. Answer 202 at once; the handler runs like a job (no person, at least once, retried). The plugin cannot write the answer.
-- Repeats are dropped only for signed schemes (hash of the signed bytes, kept 7 days; timestamped schemes also refuse older than 5 minutes). `repeats = "deliver"` for a sender whose bodies can be equal. `token` always delivers: nothing to protect.
+- Repeats are dropped only for signed schemes (hash of the signed bytes, kept 90 days; after that a sender without a time in its signature can be replayed; timestamped schemes also refuse older than 5 minutes). `repeats = "deliver"` for a sender whose bodies can be equal. `token` always delivers: nothing to protect.
 - The address is on the host of `APP_URL`. A sender on the same machine needs that name or a subdomain of it.
 
 ## B. Servers an administrator adds

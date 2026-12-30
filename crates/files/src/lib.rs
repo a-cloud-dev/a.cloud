@@ -38,5 +38,5 @@ pub use listing::{
 pub use trash::{empty_my_trash, purge, restore, trash};
 pub use write::{
     Clash, Condition, Draft, Put, Relocation, Target, To, Written, create_folders, put, relocate,
-    require_admitted, set_my_stars, touch,
+    require_admitted, require_writable, set_my_stars, touch,
 };

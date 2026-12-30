@@ -41,6 +41,8 @@ pub struct ClusterConfig {
     pub blob_backend: String,
     #[env("S3_ENDPOINT")]
     pub s3_endpoint: Option<String>,
+    #[env("S3_ALLOW_HTTP", default = false)]
+    pub s3_allow_http: bool,
     #[env("S3_BUCKET")]
     pub s3_bucket: Option<String>,
     #[env("S3_REGION", default = "us-east-1")]
@@ -133,6 +135,9 @@ impl ClusterConfig {
                     problems.push(format!("{name} is required when BLOB_BACKEND=s3"));
                 }
             }
+            if !self.s3_allow_http {
+                problems.extend(self.s3_endpoint.as_deref().and_then(unencrypted));
+            }
             if self.s3_part_bytes < SMALLEST_PART {
                 problems.push(format!("S3_PART_BYTES must be at least {SMALLEST_PART}"));
             }
@@ -152,5 +157,26 @@ impl ClusterConfig {
             problems.push("EVENT_BUS_URL must start with nats:// or tls://".to_owned());
         }
         problems
+    }
+}
+
+fn unencrypted(endpoint: &str) -> Option<String> {
+    let is_plain = endpoint.trim().to_ascii_lowercase().starts_with("http://");
+    is_plain.then(|| {
+        "S3_ENDPOINT uses http, so files and signed requests cross the network in clear: \
+         use https, or set S3_ALLOW_HTTP=true for a store on a network of your own"
+            .to_owned()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unencrypted;
+
+    #[test]
+    fn a_store_over_http_is_named_as_a_problem() {
+        assert!(unencrypted("http://s3.example.org").is_some());
+        assert!(unencrypted(" HTTP://garage:3900").is_some());
+        assert!(unencrypted("https://s3.example.org").is_none());
     }
 }

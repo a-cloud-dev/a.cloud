@@ -32,7 +32,7 @@ const QUEUE: &str = "INSERT INTO plugin_work
 
 const MAX_WAITING: i64 = 1000;
 const MAX_WAITING_OF_A_HOOK: i64 = 100;
-const REMEMBERED_SECONDS: i64 = 7 * 24 * 60 * 60;
+const REMEMBERED_SECONDS: i64 = 90 * 24 * 60 * 60;
 const MICROS: i64 = 1_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

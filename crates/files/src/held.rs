@@ -70,6 +70,15 @@ pub(crate) async fn hold(tx: &mut Tx, ctx: &Ctx<'_>, id: i64) -> Result<Held> {
     Ok(held)
 }
 
+pub(crate) async fn look(c: &mut PgConnection, ctx: &Ctx<'_>, id: i64) -> Result<Held> {
+    let owners: Vec<i64> = sqlx::query_scalar(OWNERS)
+        .bind([id].as_slice())
+        .fetch_all(&mut *c)
+        .await?;
+    let [held] = load(c, ctx, &owners, [id]).await?;
+    Ok(held)
+}
+
 pub(crate) async fn load<const N: usize>(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,

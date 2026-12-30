@@ -23,7 +23,7 @@ export const deAdminSettings = {
   'admin.settings.sharing': 'Freigabe-Links',
   'admin.settings.sharingBody': 'Mit einem Link kann jeder mit der Adresse eine Datei oder einen Ordner ohne Konto öffnen. Durchgesetzt wird das über eine Regel auf der Seite Berechtigungen.',
   'admin.settings.links': 'Öffentliche Links erlauben',
-  'admin.settings.linksBody': 'Ist das aus, kann niemand einen neuen Link erstellen. Auf der Seite Berechtigungen kommt die Regel „External sharing is off“ hinzu. Bestehende Links funktionieren weiter, bis sie ablaufen oder entfernt werden.',
+  'admin.settings.linksBody': 'Ist das aus, kann niemand einen neuen Link erstellen. Auf der Seite Berechtigungen kommt die Regel „External sharing is off“ hinzu. Bestehende Links lassen sich so lange nicht öffnen.',
   'admin.settings.expiry': 'Neue Links laufen ab nach (Tagen)',
   'admin.settings.expiryHint': '0 heißt: Links laufen nicht ab, außer die Person setzt ein Datum.',
   'admin.settings.password': 'Passwort für Links verlangen',

@@ -59,6 +59,9 @@ fn parse_confirmation(raw: &str) -> AiConfirmationPolicy {
 fn build_stored(existing: &StoredAiSettings, input: AiConfigInput) -> Result<StoredAiSettings> {
     let provider = parse_provider(&input.provider);
     let confirmation = parse_confirmation(&input.confirmation);
+    let endpoint = validate_endpoint(provider, input.endpoint.as_deref().unwrap_or_default())
+        .map_err(|reason| Failure::invalid("endpoint", reason))?;
+    let is_same_service = provider == existing.provider && endpoint == existing.endpoint;
     let sealed_api_key = if input.clear_api_key {
         None
     } else if let Some(plain) = input
@@ -69,10 +72,8 @@ fn build_stored(existing: &StoredAiSettings, input: AiConfigInput) -> Result<Sto
     {
         Some(vault::seal(plain)?)
     } else {
-        existing.sealed_api_key.clone()
+        existing.sealed_api_key.clone().filter(|_| is_same_service)
     };
-    let endpoint = validate_endpoint(provider, input.endpoint.as_deref().unwrap_or_default())
-        .map_err(|reason| Failure::invalid("endpoint", reason))?;
     let raw_model = input.model.as_deref().unwrap_or_default().trim();
     let model = if raw_model.is_empty() && !input.enabled {
         String::new()

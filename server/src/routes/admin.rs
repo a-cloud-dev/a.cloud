@@ -121,12 +121,6 @@ fn administration_system(route: &mut Router) {
 fn key_routes(route: &mut Router) {
     route
         .delete(
-            "/plugins/{id}/component-keys",
-            crate::http::handlers::admin_app_keys::delete_made,
-        )
-        .middleware(LimitBody::bytes(4 * 1024));
-    route
-        .delete(
             "/plugins/{id}/component-servers",
             crate::http::handlers::admin_component_servers::remove,
         )

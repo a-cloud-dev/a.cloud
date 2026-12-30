@@ -11,6 +11,7 @@ use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
 use acloud_rights::FREE_INTERFACES;
 use acloud_rights::{capability_sentence, port_capability};
 use acloud_runtime::Absence;
+use semver::Version;
 
 use super::catalog::{App, Catalog};
 use super::outgoing::{self, outgoing_permissions};
@@ -24,12 +25,19 @@ pub struct Filter {
     pub query: String,
 }
 
+fn is_newer(offered: &str, installed: &str) -> bool {
+    match (Version::parse(offered), Version::parse(installed)) {
+        (Ok(offered), Ok(installed)) => offered > installed,
+        _ => false,
+    }
+}
+
 impl App {
     pub fn card(&self, language: &str) -> StoreCardView {
         let needs_cloud = self.needs_cloud();
         let state = match &self.installed {
             None => StoreAppState::Available,
-            Some(record) if record.version != self.version && needs_cloud.is_none() => {
+            Some(record) if is_newer(&self.version, &record.version) && needs_cloud.is_none() => {
                 StoreAppState::Update
             }
             Some(_) => StoreAppState::Installed,
@@ -357,5 +365,18 @@ pub(crate) fn side(cards: &[StoreCardView]) -> Side {
     Side {
         categories: categories.into_iter().collect(),
         updates: u32::try_from(updates).unwrap_or(u32::MAX),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_newer;
+
+    #[test]
+    fn only_a_higher_version_is_an_update() {
+        assert!(is_newer("1.10.0", "1.9.0"));
+        assert!(!is_newer("1.0.0", "1.0.1"));
+        assert!(!is_newer("1.0.0", "1.0.0"));
+        assert!(!is_newer("latest", "1.0.0"));
     }
 }

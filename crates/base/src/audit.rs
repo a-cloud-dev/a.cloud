@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
+use crate::formulas::defused;
 use crate::secret::unix_now;
 use crate::{Ask, Cursor, Db, Error, MAX_DAYS, Page, Place, Result, Tx, set_settings, settings};
 
@@ -321,14 +322,6 @@ fn scrub(details: &BTreeMap<String, String>) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn safe_cell(text: &str) -> String {
-    if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{text}")
-    } else {
-        text.to_owned()
-    }
-}
-
 fn row(event: &Recorded) -> [String; 10] {
     let details = event
         .details
@@ -340,27 +333,13 @@ fn row(event: &Recorded) -> [String; 10] {
     [
         event.id.to_string(),
         event.at.to_string(),
-        safe_cell(&event.actor_name),
-        safe_cell(&event.action),
-        safe_cell(&event.outcome),
-        safe_cell(&event.object_type),
-        safe_cell(&event.object_id),
-        safe_cell(&event.object_label),
-        safe_cell(&event.ip),
-        safe_cell(&details),
+        defused(&event.actor_name),
+        defused(&event.action),
+        defused(&event.outcome),
+        defused(&event.object_type),
+        defused(&event.object_id),
+        defused(&event.object_label),
+        defused(&event.ip),
+        defused(&details),
     ]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::safe_cell;
-
-    #[test]
-    fn cells_that_a_spreadsheet_would_run_as_a_formula_are_defused() {
-        for text in ["=1+1", "+cmd", "-2", "@SUM(A1)", "\tx", "\rx"] {
-            assert!(safe_cell(text).starts_with('\''), "{text}");
-        }
-        assert_eq!(safe_cell("alice"), "alice");
-        assert_eq!(safe_cell("a=b"), "a=b");
-    }
 }

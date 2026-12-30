@@ -1,4 +1,5 @@
 use acloud_api::{AiBlockActionRequest, AiBlockActionResponse};
+use acloud_base::formulas::defused;
 use acloud_base::{Ctx, only};
 use acloud_core::Cloud;
 use acloud_files::{Clash, Condition, Put, To, Which, Written, find, put};
@@ -21,10 +22,11 @@ pub async fn run(
 }
 
 fn csv_escape(cell: &str) -> String {
+    let cell = defused(cell);
     if cell.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", cell.replace('"', "\"\""))
     } else {
-        cell.to_owned()
+        cell
     }
 }
 
@@ -109,7 +111,7 @@ async fn save_at_home(
         to: To::Folder {
             id: home.node.id,
             name,
-            clash: Clash::Reuse,
+            clash: Clash::Rename,
         },
         blob: &blob,
         mtime: None,
@@ -137,6 +139,27 @@ async fn export_drive_csv(
         .map_err(|e| e.to_string())?;
     Ok(AiBlockActionResponse {
         href: format!("/files?select={}", written.entry.node.id),
-        saved_as: filename,
+        saved_as: written.entry.name,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::build_csv;
+
+    #[test]
+    fn no_cell_of_an_export_is_run_as_a_formula() {
+        let payload = json!({"columns": ["=a"], "rows": [["=1+1", "-3"]]});
+
+        assert_eq!(build_csv(&payload), "'=a\n'=1+1,-3");
+    }
+
+    #[test]
+    fn no_name_of_a_chart_is_run_as_a_formula() {
+        let payload = json!({"labels": ["@x"], "series": [{"name": "+y", "values": [-1.5]}]});
+
+        assert_eq!(build_csv(&payload), "Label,'+y\n'@x,-1.5");
+    }
 }

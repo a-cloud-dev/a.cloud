@@ -19,6 +19,7 @@ x-acloud-env: &acloud-env
   READ_APP_STORE: ${READ_APP_STORE:-true}
   BLOB_BACKEND: s3
   S3_ENDPOINT: http://garage:3900
+  S3_ALLOW_HTTP: "true"
   S3_BUCKET: ${S3_BUCKET:-acloud-blobs}
   S3_REGION: ${S3_REGION:-us-east-1}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
@@ -27,7 +28,7 @@ x-acloud-env: &acloud-env
   S3_COPY_BYTES: ${S3_COPY_BYTES:-33554432}
   S3_PART_BYTES: 8388608
   S3_PARTS_AT_ONCE: 8
-  EVENT_BUS_URL: nats://nats:4222
+  EVENT_BUS_URL: nats://acloud:${NATS_PASSWORD:?set NATS_PASSWORD}@nats:4222
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
 
 services:
@@ -124,7 +125,7 @@ services:
 
   nats:
     image: nats:2.11-alpine
-    command: ["-js", "-m", "8222"]
+    command: ["-js", "--user", "acloud", "--pass", "${NATS_PASSWORD:?set NATS_PASSWORD}"]
     restart: unless-stopped
     networks:
       - backend

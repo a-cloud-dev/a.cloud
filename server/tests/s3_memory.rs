@@ -29,6 +29,7 @@ pub async fn started_with(
 ) -> anyhow::Result<(Running, String)> {
     let mut settings = vec![
         ("BLOB_BACKEND", "s3".to_owned()),
+        ("S3_ALLOW_HTTP", "true".to_owned()),
         ("S3_ENDPOINT", bucket.serve().await?),
         ("S3_BUCKET", s3_bucket::NAME.to_owned()),
         ("S3_REGION", s3_bucket::REGION.to_owned()),

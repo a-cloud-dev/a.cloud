@@ -99,12 +99,24 @@ async fn texts_go_to_the_local_url_with_the_key_and_come_back_in_order() {
 #[tokio::test]
 async fn the_admin_endpoint_is_used_only_when_remote_is_on() {
     let (url, seen) = serve().await;
-    let embedder = HttpEmbedder::new(settings(true, &url), None, None);
+    let own = Some("http://127.0.0.1:1/v1".to_owned());
+    let embedder = HttpEmbedder::new(settings(true, &url), own, Some("local".to_owned()));
     embedder
         .embed("m", EmbedKind::Query, &["x".to_owned()])
         .await
         .expect("vectors");
-    assert_eq!(seen.lock().expect("lock").len(), 1);
+    let calls = seen.lock().expect("lock").clone();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0, "",
+        "the key of the local service left the server"
+    );
+    let only_remote = HttpEmbedder::new(settings(true, &url), None, Some("theirs".to_owned()));
+    only_remote
+        .embed("m", EmbedKind::Query, &["x".to_owned()])
+        .await
+        .expect("vectors");
+    assert_eq!(seen.lock().expect("lock")[1].0, "Bearer theirs");
     let local_only = HttpEmbedder::new(settings(false, &url), None, None);
     assert!(
         local_only

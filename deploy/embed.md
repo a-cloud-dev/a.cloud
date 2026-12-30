@@ -15,3 +15,5 @@ docker compose -f deploy/compose.yml -f deploy/compose.embed.yml --profile embed
 A remote OpenAI-compatible endpoint sends the text of every indexed chunk to that service. The administrator must confirm this explicitly, the confirmation is audited, and what apps store stays excluded unless it is listed.
 
 The service speaks `POST /v1/embeddings` with `{model, input, dimensions}`, answers 384 dimensions, 429 when its queue is full, and checks `EMBED_API_KEY` as a bearer token when set.
+
+While `EMBED_URL` is set, `EMBED_API_KEY` belongs to that service and is never sent to an endpoint an administrator types in. An endpoint outside the server must use https.
