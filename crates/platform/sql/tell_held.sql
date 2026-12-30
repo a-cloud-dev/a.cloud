@@ -4,6 +4,7 @@ WITH due AS (
     JOIN plugin_resources r USING (number)
     JOIN plugins p ON p.id = r.plugin_id
     WHERE l.is_held AND r.owner_id IS NULL
+      AND (l.told_again_at IS NULL OR l.told_again_at <= $2 - $3)
       AND NOT EXISTS (SELECT 1 FROM plugin_resources_kept k WHERE k.number = r.number)
       AND (SELECT count(*) FROM plugin_resources_kept k JOIN plugin_resources o USING (number)
            WHERE (o.tenant, o.plugin_id) = (r.tenant, r.plugin_id)) < $1
@@ -29,3 +30,4 @@ SELECT d.tenant, d.tenant, d.plugin_id, 'event', 'person.removed',
         'subject', jsonb_build_object('kind', 'person', 'id', d.person::text)),
     m.micros, m.micros
 FROM due d, (SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS micros) m
+RETURNING tenant, plugin_id, (payload -> 'subject' ->> 'id')::bigint AS person

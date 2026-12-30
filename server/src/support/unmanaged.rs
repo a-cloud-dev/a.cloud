@@ -25,6 +25,7 @@ fn left(kept: Kept, is_on: bool, now: i64) -> LeftThingView {
             Some(_) if is_late => Some(LeftThingDelay::NoAnswer),
             _ => None,
         },
+        may_be_done: kept.may_be_done,
     }
 }
 
@@ -87,6 +88,7 @@ mod tests {
             left_at: 0,
             decided,
             decided_at: decided.map(|_| 0),
+            may_be_done: false,
         };
         left(kept, is_on, now).delay
     }

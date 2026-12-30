@@ -81,7 +81,7 @@ async fn an_administrator_deletes_what_an_app_left_and_nobody_else_does() {
 
     let shown = listed(&world).await;
     let left = json!({"name": "anna@example.org", "size": 2048, "at": 1_700_000_000,
-        "state": "undecided", "delay": null});
+        "state": "undecided", "delay": null, "mayBeDone": false});
     assert_eq!(shown[0]["left"], left);
     assert_eq!(shown[0]["number"], json!(null));
 

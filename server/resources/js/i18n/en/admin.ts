@@ -140,6 +140,7 @@ export const enAdmin = {
   'admin.users.unmanaged.noAnswer': '{app} has not answered yet',
   'admin.users.unmanaged.appIsOff': 'This continues when {app} is turned on again',
   'admin.users.unmanaged.delete': 'Delete',
+  'admin.users.unmanaged.mayBeDone': 'The app may already have carried this out',
   'admin.users.unmanaged.takeBack': 'Take back',
   'admin.users.unmanaged.deleteAsk': 'Delete “{name}”?',
   'admin.users.unmanaged.deleteBody': '{app} deletes it with everything in it. This cannot be undone.',

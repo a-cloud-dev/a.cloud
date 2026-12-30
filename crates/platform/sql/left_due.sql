@@ -9,8 +9,6 @@ WHERE r.number > $1 AND ($2::bigint IS NULL OR r.number = $2)
                   WHERE k.number = r.number
                     AND (k.decided IS DISTINCT FROM 'given' OR r.owner_id IS NOT NULL
                          OR NOT EXISTS (SELECT 1 FROM plugins p WHERE p.id = r.plugin_id)))
-  AND NOT EXISTS (SELECT 1 FROM plugin_resources_left l WHERE l.number = r.number AND l.is_held
-                  AND r.owner_id IS NULL)
   AND NOT EXISTS (
       SELECT 1 FROM plugin_resources_left l
       JOIN plugin_work w ON w.payload -> 'subject' ->> 'id' = l.person::text

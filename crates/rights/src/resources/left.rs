@@ -46,7 +46,9 @@ const LOCK_NUMBER: &str = "SELECT tenant, plugin_id, kind, resource_id, shared, 
               WHERE l.number = r.number AND g.to_user IS NOT NULL ORDER BY g.gone_at DESC)
             AS receivers,
         EXISTS (SELECT 1 FROM plugin_resources_kept k
-                WHERE k.number = r.number AND k.decided = 'given') AS is_handed_over
+                WHERE k.number = r.number AND k.decided = 'given') AS is_handed_over,
+        EXISTS (SELECT 1 FROM plugin_resources_left l
+                WHERE l.number = r.number AND l.is_held) AS is_held
     FROM plugin_resources r WHERE number = $1 FOR UPDATE OF r";
 const IS_MANAGED: &str = concat!(
     "SELECT ",
@@ -65,9 +67,6 @@ const SETTLED: &str = "WITH kept AS (DELETE FROM plugin_resources_kept WHERE num
     DELETE FROM plugin_resources_left WHERE number = $1";
 const IS_DECIDED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_kept
     WHERE number = $1 AND decided = 'delete')";
-const HOLD: &str = "UPDATE plugin_resources_left l SET is_held = true FROM plugin_resources r
-    WHERE r.number = l.number AND l.person = $1
-      AND (r.tenant, r.plugin_id, r.kind, r.resource_id) = ($2, $3, $4, $5)";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
@@ -118,6 +117,7 @@ struct Locked {
     is_shared_out: bool,
     receivers: Vec<i64>,
     is_handed_over: bool,
+    is_held: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -327,18 +327,6 @@ impl Left<'_> {
         Ok(self.alone(conn, resource).await?.number)
     }
 
-    pub async fn hold_back(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
-        sqlx::query(HOLD)
-            .bind(self.person)
-            .bind(&self.by.tenant)
-            .bind(&resource.owner)
-            .bind(&resource.kind)
-            .bind(&resource.id)
-            .execute(conn)
-            .await?;
-        Ok(())
-    }
-
     pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
         let place = self.alone(conn, resource).await?;
         delete(conn, place.tenant, resource).await?;
@@ -372,6 +360,9 @@ pub async fn settle(conn: &mut PgConnection, number: i64, may_give: bool) -> Res
     };
     if found.is_handed_over && !is_settled && !found.is_shared_out {
         return place.hand_on(conn, receiver).await;
+    }
+    if found.is_held && !is_settled {
+        return Ok(Settled::Waiting);
     }
     if !is_settled && !found.is_shared_out && (!found.shared || found.was_alone == Some(true)) {
         delete(conn, place.tenant, &resource).await?;

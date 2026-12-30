@@ -26,7 +26,7 @@ fn reason(refused: Result<(), Error>) -> String {
 }
 
 impl Leaving {
-    async fn take_back(&self, id: &str, by: i64) -> Result<(), Error> {
+    pub(crate) async fn take_back(&self, id: &str, by: i64) -> Result<(), Error> {
         let cloud = &self.env.cloud;
         let number = store::resource_number(&cloud.db, SCOPE, NOTES, id).await;
         let rights = &cloud.app_rights;
@@ -43,7 +43,7 @@ impl Leaving {
         }
     }
 
-    async fn given_up(&self) {
+    pub(crate) async fn given_up(&self) {
         let mut at = now();
         for _ in 0..10 {
             let (delivery, _) = self.heard(at).await.unwrap();
@@ -174,7 +174,7 @@ async fn a_full_list_takes_no_more_and_what_a_gone_person_had_waits_for_room() {
     assert_ne!(again, event);
     assert_eq!(
         world.notes(&["things", &again, "", "1"]).await,
-        "ok:page own owned []"
+        "ok:page own owned [] more"
     );
     assert_eq!(world.leaves_own(&again).await, "ok:");
     world.cleared().await;

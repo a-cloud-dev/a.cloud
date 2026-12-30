@@ -334,7 +334,7 @@ export type LeftThingDelay = "noAnswer" | "appIsOff";
 
 export type LeftThingState = "undecided" | "handingOver" | "deleting";
 
-export type LeftThingView = { name: string | null, size: number | null, at: number, state: LeftThingState, delay: LeftThingDelay | null, };
+export type LeftThingView = { name: string | null, size: number | null, at: number, state: LeftThingState, delay: LeftThingDelay | null, mayBeDone: boolean, };
 
 export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 

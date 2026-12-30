@@ -89,6 +89,7 @@ pub struct LeftThingView {
     pub at: i64,
     pub state: LeftThingState,
     pub delay: Option<LeftThingDelay>,
+    pub may_be_done: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

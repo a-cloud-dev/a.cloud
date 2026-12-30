@@ -6,8 +6,8 @@ import { UnmanagedThings } from './UnmanagedThings'
 
 const ANNA: AdminUser = { id: 7, username: 'anna', displayName: 'Anna Weber', email: null, isAdmin: false, isDisabled: false, emailConfirmed: true, usage: { used: 0, trashed: 0, quota: null }, createdAt: 0 }
 const PLAN: UnmanagedResourceView = { id: 41, app: 'Notes', kind: 'note', number: '3', createdAt: 1_700_000_000, sharedWith: ['Carol', 'Pilots'], left: null, moreOfApp: 0 }
-const MAIL: UnmanagedResourceView = { ...PLAN, id: 42, app: 'Mail', kind: 'mailbox', number: null, sharedWith: [], left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state: 'undecided', delay: null } }
-const decided = (state: LeftThingState, delay: LeftThingDelay | null): UnmanagedResourceView => ({ ...MAIL, left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state, delay } })
+const MAIL: UnmanagedResourceView = { ...PLAN, id: 42, app: 'Mail', kind: 'mailbox', number: null, sharedWith: [], left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state: 'undecided', delay: null, mayBeDone: false } }
+const decided = (state: LeftThingState, delay: LeftThingDelay | null, mayBeDone = false): UnmanagedResourceView => ({ ...MAIL, left: { name: 'anna@example.org', size: 2048, at: 1_700_000_000, state, delay, mayBeDone } })
 
 beforeEach(startPage)
 
@@ -84,6 +84,13 @@ test('a decision can be taken back while the app has not answered', async () => 
   await press('Take back')
 
   expect(seen[0]).toMatchObject({ method: 'delete', url: expect.stringContaining('/admin/iam/plugin-resources/42/decision') })
+})
+
+test('before taking back it is said that the app may already have done it', async () => {
+  await draw(<UnmanagedThings things={[decided('deleting', 'noAnswer', true)]} users={[ANNA]} />)
+
+  expect(said()).toContain('Mail has not answered yet. The app may already have carried this out')
+  expect(control('Take back')).toBeTruthy()
 })
 
 test('the rest of a long list is counted for its app', async () => {

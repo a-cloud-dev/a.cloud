@@ -34,7 +34,13 @@ const LISTED: &str = concat!(
               WHERE (s.tenant, s.plugin_id, s.kind, s.resource_id)
                     = (r.tenant, r.plugin_id, r.kind, r.resource_id) AND NOT s.everyone
               ORDER BY s.id LIMIT 5) AS shared_with,
-        k.name, k.size, k.left_at, k.decided, k.decided_at
+        k.name, k.size, k.left_at, k.decided, k.decided_at,
+        k.decided IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM plugin_work w
+            WHERE (w.scope, w.tenant, w.plugin_id, w.kind, w.job_key)
+                  = (r.tenant, r.tenant, r.plugin_id, 'event', r.number::text)
+              AND w.name IN ('thing.handed-over', 'thing.deleted')
+              AND w.attempts = 0 AND NOT w.payload ? 'again') AS may_be_done
     FROM placed r LEFT JOIN plugin_resources_kept k USING (number)
     WHERE r.place <= $3
     ORDER BY r.plugin_id, r.place"
@@ -71,6 +77,7 @@ struct Row {
     left_at: Option<i64>,
     decided: Option<Decision>,
     decided_at: Option<i64>,
+    may_be_done: bool,
 }
 
 impl From<Row> for Unmanaged {
@@ -90,6 +97,7 @@ impl From<Row> for Unmanaged {
                 left_at,
                 decided: row.decided,
                 decided_at: row.decided_at,
+                may_be_done: row.may_be_done,
             }),
         }
     }

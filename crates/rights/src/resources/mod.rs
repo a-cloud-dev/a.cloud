@@ -2,6 +2,7 @@ mod decisions;
 mod declared;
 mod delegation;
 mod guards;
+mod held;
 mod kept;
 mod left;
 mod listing;
@@ -24,7 +25,9 @@ use self::standing::Standing;
 use crate::audit::record;
 use crate::{Call, Error, Result, Rights};
 
+pub use decisions::lock_answers;
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
+pub use held::HeldFor;
 pub use kept::LEFT_PER_APP;
 pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
 pub use left::{Left, Settled, Thing, ThingPage, settle};

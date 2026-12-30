@@ -53,6 +53,8 @@ mod harness;
 #[cfg(test)]
 mod kept;
 #[cfg(test)]
+mod kept_held;
+#[cfg(test)]
 mod kept_longer;
 #[cfg(test)]
 mod languages;

@@ -140,6 +140,7 @@ export const deAdmin = {
   'admin.users.unmanaged.noAnswer': '{app} hat noch nicht geantwortet',
   'admin.users.unmanaged.appIsOff': 'Es geht weiter, wenn {app} wieder eingeschaltet ist',
   'admin.users.unmanaged.delete': 'Löschen',
+  'admin.users.unmanaged.mayBeDone': 'Die App hat das vielleicht schon ausgeführt',
   'admin.users.unmanaged.takeBack': 'Zurücknehmen',
   'admin.users.unmanaged.deleteAsk': '„{name}“ löschen?',
   'admin.users.unmanaged.deleteBody': '{app} löscht es mit allem, was darin ist. Das lässt sich nicht rückgängig machen.',

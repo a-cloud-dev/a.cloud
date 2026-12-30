@@ -3,15 +3,17 @@ pub(crate) mod wire;
 use std::collections::BTreeMap;
 
 use acloud_base::notices::{Notice, notify};
+use acloud_base::secret::unix_now;
 use acloud_base::{Db, Tx};
 use acloud_rights::resources::{
-    Decision, Ended, LEFT_PER_APP, Left, Resource, Settled, end, settle,
+    Decision, Ended, HeldFor, LEFT_PER_APP, Left, Resource, Settled, end, lock_answers, settle,
 };
 use acloud_rights::{Call, Error, Principal, Result};
 
 use crate::search::indexing::forget_about;
 
 const AT_A_TIME: i64 = 500;
+const A_DAY: i64 = 24 * 60 * 60;
 
 const TOLD: &str = "SELECT (payload -> 'subject' ->> 'id')::bigint FROM plugin_work
     WHERE kind = 'event' AND name = 'person.removed' AND scope = $1 AND tenant = $2
@@ -32,7 +34,8 @@ const UNANSWERED: &str = "SELECT number FROM plugin_resources_kept
     JOIN plugin_resources r USING (number) JOIN plugins p ON p.id = r.plugin_id
     WHERE decided = 'delete' OR (decided = 'given' AND r.owner_id IS NOT NULL)
     ORDER BY number";
-const TELL_AGAIN: &str = "SELECT tell_app_of_decision($1)";
+const LOCK: &str = "SELECT 1 FROM plugin_resources WHERE number = $1 FOR UPDATE";
+const TELL_AGAIN: &str = "SELECT tell_app_of_decision($1, true)";
 const TELL_HELD: &str = include_str!("../../sql/tell_held.sql");
 const LANGUAGE: &str = "SELECT language FROM users WHERE id = $1";
 const DUE: &str = include_str!("../../sql/left_due.sql");
@@ -105,6 +108,7 @@ async fn tell_receiver(tx: &mut Tx, app: &str, to: i64, name: Option<&str>) -> R
 
 async fn tell_again(db: &Db, number: i64) -> Result<()> {
     let mut tx = db.begin();
+    lock(&mut tx, number).await?;
     let told = sqlx::query(TELL_AGAIN).bind(number);
     told.execute(tx.conn().await?).await?;
     Ok(tx.commit().await?)
@@ -112,8 +116,17 @@ async fn tell_again(db: &Db, number: i64) -> Result<()> {
 
 async fn tell_held(db: &Db) -> Result<()> {
     let mut tx = db.begin();
-    let told = sqlx::query(TELL_HELD).bind(LEFT_PER_APP);
-    told.execute(tx.conn().await?).await?;
+    let conn = tx.conn().await?;
+    let now = unix_now();
+    let told: Vec<HeldFor> = sqlx::query_as(TELL_HELD)
+        .bind(LEFT_PER_APP)
+        .bind(now)
+        .bind(A_DAY)
+        .fetch_all(&mut *conn)
+        .await?;
+    for held in told {
+        held.told_again(conn, now).await?;
+    }
     Ok(tx.commit().await?)
 }
 
@@ -190,10 +203,14 @@ async fn settle_one(db: &Db, number: i64, may_give: bool) -> Result<bool> {
     Ok(is_cleared)
 }
 
+async fn lock(tx: &mut Tx, number: i64) -> Result<()> {
+    let conn = tx.conn().await?;
+    lock_answers(conn, number).await?;
+    sqlx::query(LOCK).bind(number).execute(conn).await?;
+    Ok(())
+}
+
 async fn lock_due(tx: &mut Tx, number: i64) -> Result<bool> {
-    sqlx::query("SELECT 1 FROM plugin_resources WHERE number = $1 FOR UPDATE")
-        .bind(number)
-        .execute(tx.conn().await?)
-        .await?;
+    lock(tx, number).await?;
     Ok(!due(tx, 0, Some(number)).await?.is_empty())
 }

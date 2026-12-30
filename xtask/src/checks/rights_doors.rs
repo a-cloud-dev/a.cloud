@@ -17,7 +17,7 @@ const APPS_ONLY: [&str; 7] = [
 ];
 const MAY_NAME_THEM: [&str; 2] = ["crates/apps/", "crates/rights/"];
 const ASKS_WHO: [&str; 4] = ["Administrator", "By", "Ctx", "Call"];
-const WITHOUT_BY: [(&str, &str); 6] = [
+const WITHOUT_BY: [(&str, &str); 7] = [
     (
         "let_go",
         "the app that is told that a person is gone lets a thing of theirs go, `Left` holds its call",
@@ -29,6 +29,10 @@ const WITHOUT_BY: [(&str, &str); 6] = [
     (
         "hold_back",
         "the list of administrators is full, so a thing of a person who is gone waits, `Left` holds the call of its app",
+    ),
+    (
+        "told_again",
+        "the hourly clean-up tells an app again of a person who is gone and notes when it did",
     ),
     (
         "settle",

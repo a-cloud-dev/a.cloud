@@ -17,7 +17,9 @@ const LOCK_ANSWERS: &str = "SELECT w.failed_at IS NULL AND coalesce(w.claimed_un
         AND (w.scope, w.tenant, w.plugin_id) = (r.tenant, r.tenant, r.plugin_id)
     WHERE r.number = $1 AND w.kind = 'event' AND w.payload ->> 'source' = 'platform'
       AND w.name IN ('thing.handed-over', 'thing.deleted')
-    FOR UPDATE OF w";
+    ORDER BY w.id FOR UPDATE OF w";
+const NUMBER: &str = "SELECT number FROM plugin_resources
+    WHERE (tenant, plugin_id, kind, resource_id) = ($1, $2, $3, $4)";
 const LOCK: &str = "SELECT r.tenant, r.plugin_id, r.kind, r.resource_id, k.decided,
         EXISTS (SELECT 1 FROM plugins p WHERE p.id = r.plugin_id) AS is_installed,
         r.owner_id IS NOT NULL AND r.owner_id IS DISTINCT FROM k.to_person
@@ -56,6 +58,31 @@ pub(super) struct Waiting {
     resource: Resource,
 }
 
+pub async fn lock_answers(conn: &mut PgConnection, number: i64) -> Result<Vec<bool>> {
+    Ok(sqlx::query_scalar(LOCK_ANSWERS)
+        .bind(number)
+        .fetch_all(conn)
+        .await?)
+}
+
+pub(super) async fn lock_answers_about(
+    conn: &mut PgConnection,
+    tenant: &str,
+    resource: &Resource,
+) -> Result<()> {
+    let number: Option<i64> = sqlx::query_scalar(NUMBER)
+        .bind(tenant)
+        .bind(&resource.owner)
+        .bind(&resource.kind)
+        .bind(&resource.id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    if let Some(number) = number {
+        lock_answers(conn, number).await?;
+    }
+    Ok(())
+}
+
 async fn lock(conn: &mut PgConnection, number: i64) -> Result<Option<Locked>> {
     let found: Option<Locked> = sqlx::query_as(LOCK)
         .bind(number)
@@ -82,6 +109,7 @@ async fn missing(conn: &mut PgConnection, number: i64, reason: &str) -> Result<E
 }
 
 pub(super) async fn lock_kept(conn: &mut PgConnection, number: i64) -> Result<Option<Waiting>> {
+    lock_answers(conn, number).await?;
     match lock(conn, number).await? {
         Some(found) if found.decided.is_some() => Err(refused(DECIDED)),
         found => Ok(found.map(|found| found.waiting(number))),
@@ -183,10 +211,7 @@ impl AppRights {
     pub async fn take_back(&self, by: &By<'_>, number: i64) -> Result<()> {
         self.iam.manager(by).await?;
         let (mut tx, administrator) = by.begin_administering(&self.db).await?;
-        let answers: Vec<bool> = sqlx::query_scalar(LOCK_ANSWERS)
-            .bind(number)
-            .fetch_all(&mut *tx)
-            .await?;
+        let answers = lock_answers(&mut tx, number).await?;
         let Some(found) = lock(&mut tx, number).await? else {
             return Err(missing(&mut tx, number, "the app has already answered").await?);
         };

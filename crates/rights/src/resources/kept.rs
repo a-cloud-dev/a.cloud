@@ -3,6 +3,7 @@ use acloud_base::secret::unix_now;
 use serde_json::json;
 use sqlx::PgConnection;
 
+use super::decisions::lock_answers_about;
 use super::declared::declared_on;
 use super::left::Left;
 use super::ownership::{delete, insert_resource};
@@ -61,6 +62,7 @@ pub struct Kept {
     pub left_at: i64,
     pub decided: Option<Decision>,
     pub decided_at: Option<i64>,
+    pub may_be_done: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +179,7 @@ impl Left<'_> {
         resource: &Resource,
         leaves: &Leaves,
     ) -> Result<()> {
+        lock_answers_about(conn, &self.by.tenant, resource).await?;
         let number = self.nobodys(conn, resource).await?;
         keep(conn, self.by, (number, resource), leaves).await
     }
@@ -199,6 +202,7 @@ pub async fn leave_later(
         return Err(Error::Denied);
     }
     declared_on(conn, by, &resource.kind).await?;
+    lock_answers_about(conn, &by.tenant, resource).await?;
     let number = match find(conn, by, resource).await? {
         Some((_, true)) => return Err(Error::Conflict("others still have it".into())),
         Some((number, false)) => {

@@ -62,7 +62,7 @@ function useDetail() {
       const date = format.date(createdAt)
       return sharedWith.length > 0 ? t('admin.users.unmanaged.with', { date, people: sharedWith.join(', ') }) : t('admin.users.unmanaged.since', { date })
     }
-    if (left.state !== 'undecided') return [t(STATES[left.state]), left.delay ? t(DELAYS[left.delay], { app }) : null].filter(Boolean).join('. ')
+    if (left.state !== 'undecided') return [t(STATES[left.state]), left.delay ? t(DELAYS[left.delay], { app }) : null, left.mayBeDone ? t('admin.users.unmanaged.mayBeDone') : null].filter(Boolean).join('. ')
     return [left.name === null ? null : kind, left.size === null ? null : format.bytes(left.size), t('admin.users.unmanaged.kept', { date: format.date(left.at) })].filter(Boolean).join(' · ')
   }
 }

@@ -10,9 +10,10 @@ CREATE TABLE public.plugin_resources_kept (
     CHECK ((to_person IS NOT NULL) = (decided IS NOT DISTINCT FROM 'given'))
 );
 
-ALTER TABLE public.plugin_resources_left ADD COLUMN is_held boolean NOT NULL DEFAULT false;
+ALTER TABLE public.plugin_resources_left ADD COLUMN is_held boolean NOT NULL DEFAULT false,
+    ADD COLUMN told_again_at bigint;
 
-CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
+CREATE FUNCTION public.tell_app_of_decision(of_number bigint, is_again boolean) RETURNS void
     LANGUAGE sql
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
@@ -41,7 +42,8 @@ CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
         (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)
     SELECT tenant, tenant, plugin_id, 'event', name, job_key,
         jsonb_build_object('id', gen_random_uuid()::text, 'source', 'platform',
-            'subject', subject, 'at', micros),
+            'subject', subject, 'at', micros)
+            || CASE WHEN is_again THEN '{"again": true}'::jsonb ELSE '{}'::jsonb END,
         micros, micros
     FROM decision
     WHERE NOT EXISTS (SELECT 1 FROM waiting)
@@ -50,7 +52,7 @@ CREATE FUNCTION public.tell_app_of_decision(of_number bigint) RETURNS void
         DO NOTHING
 $$;
 
-REVOKE ALL ON FUNCTION public.tell_app_of_decision(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.tell_app_of_decision(bigint, boolean) FROM PUBLIC;
 
 CREATE FUNCTION public.plugin_resource_decided() RETURNS trigger
     LANGUAGE plpgsql
@@ -63,7 +65,7 @@ BEGIN
           = (r.tenant, r.tenant, r.plugin_id, 'event', r.number::text)
       AND w.name IN ('thing.handed-over', 'thing.deleted')
       AND w.payload ->> 'source' = 'platform';
-    PERFORM public.tell_app_of_decision(NEW.number);
+    PERFORM public.tell_app_of_decision(NEW.number, false);
     RETURN NULL;
 END $$;
 

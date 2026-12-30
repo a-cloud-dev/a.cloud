@@ -123,12 +123,12 @@ async fn leave_in_event(
     mut tx: Tx,
     by: &Call,
     event: &str,
-    (thing, leaves): (Resource, Leaves),
+    about: (Resource, Leaves),
 ) -> CapabilityResult<()> {
-    match leave(&mut tx, by, Some(event), (thing.clone(), leaves)).await {
+    match leave(&mut tx, by, Some(event), about).await {
         Err(full @ Error::Limit(_)) => {
             let left = told(&mut tx, by, event).await?;
-            left.hold_back(tx.conn().await?, &thing).await?;
+            left.hold_back(tx.conn().await?).await?;
             tx.commit().await?;
             Err(full)
         }
