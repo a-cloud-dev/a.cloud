@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Tx};
-use acloud_people::managers::Ability;
+use acloud_people::managers::{Ability, Reach};
 use acloud_people::{Administrator, By};
 use acloud_rights::audit::record_by;
 use serde_json::json;
@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::set_desired_on;
-use super::door::{enter_to_adopt, found, overrule};
+use super::door::{Entered, enter_to_adopt, found, overrule};
 use super::error::ComponentError;
 use super::permit::{Change, ComponentGrant, permit_on};
 use super::resolve::ComponentEdge;
@@ -30,12 +30,23 @@ const SOURCE: &str = "SELECT r.name, m.manager_id FROM plugin_registries r
     LEFT JOIN plugin_source_management m ON m.source_id = r.id WHERE r.id = $1";
 const STOP: &str = "INSERT INTO plugin_stops (plugin_id, stopped_at, stopped_by, what, why)
     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id) DO UPDATE
-    SET stopped_at = $2, stopped_by = $3, what = $4, why = $5";
+    SET stopped_at = $2, stopped_by = $3, what = $4, why = $5
+    WHERE plugin_stops.what <> 'app' OR excluded.what = 'app'";
 const HAND_BACK: &str = "DELETE FROM plugin_stops WHERE plugin_id = $1";
 const END: &str = "DELETE FROM plugin_management WHERE plugin_id = $1 RETURNING manager_id";
 const REMEMBER_END: &str = "INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
     VALUES ($1, $2, $3)
     ON CONFLICT (plugin_id, manager_id) DO UPDATE SET ended_at = $3, allowed_at = NULL";
+const REMEMBER_END_OF_SOURCE: &str =
+    "INSERT INTO plugin_source_management_ended (source_id, manager_id, ended_at)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (source_id, manager_id) DO UPDATE SET ended_at = $3, allowed_at = NULL";
+const ALLOW_SOURCE_AGAIN: &str = "UPDATE plugin_source_management_ended SET allowed_at = $3
+    WHERE source_id = $1 AND manager_id = $2 AND allowed_at IS NULL";
+const ENDED_SOURCE: &str = "SELECT allowed_at IS NOT NULL FROM plugin_source_management_ended
+    WHERE source_id = $1 AND manager_id = $2";
+const BEGIN_SOURCE_AGAIN: &str = "DELETE FROM plugin_source_management_ended
+    WHERE source_id = $1 AND manager_id = $2";
 const ALLOW_AGAIN: &str = "UPDATE plugin_management_ended SET allowed_at = $3
     WHERE plugin_id = $1 AND manager_id = $2 AND allowed_at IS NULL";
 const MANAGED_FROM: &str =
@@ -124,14 +135,36 @@ pub async fn adopt(tx: &mut Tx, what: Owned<'_>, by: &By<'_>) -> Result<(), Comp
             match manager {
                 Some(manager) if manager == reach.manager => return Ok(()),
                 Some(manager) => return Err(ComponentError::Managed { name, manager }),
-                None => entered.require_takeover_of(name)?,
+                None => require_source_takeover(c, (source, name), (&entered, &reach)).await?,
             }
             entered.hold_source(c, source).await?;
+            sqlx::query(BEGIN_SOURCE_AGAIN)
+                .bind(source)
+                .bind(&reach.manager)
+                .execute(&mut *c)
+                .await?;
             let details = json!({"set": reach.set});
             record_by(c, entered.by, "registry.manage", source, details).await?;
         }
     }
     Ok(())
+}
+
+async fn require_source_takeover(
+    c: &mut PgConnection,
+    (source, name): (&str, String),
+    (entered, reach): (&Entered<'_>, &Reach),
+) -> Result<(), ComponentError> {
+    let ended: Option<bool> = sqlx::query_scalar(ENDED_SOURCE)
+        .bind(source)
+        .bind(&reach.manager)
+        .fetch_optional(c)
+        .await?;
+    match ended {
+        Some(true) => Ok(()),
+        Some(false) => Err(ComponentError::NeedsAllowance { name }),
+        None => entered.require_takeover_of(name),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -220,14 +253,18 @@ pub async fn hand_back(tx: &mut Tx, app: &str, by: &By<'_>) -> Result<(), Compon
 
 pub async fn allow_again(
     tx: &mut Tx,
-    app: &str,
+    what: Owned<'_>,
     manager: &str,
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
     let c = tx.conn().await?;
     let entered = overrule(c, by).await?;
-    let done = sqlx::query(ALLOW_AGAIN)
-        .bind(app)
+    let (statement, action, id) = match what {
+        Owned::App(app) => (ALLOW_AGAIN, "component.allow_management", app),
+        Owned::Source(source) => (ALLOW_SOURCE_AGAIN, "registry.allow_management", source),
+    };
+    let done = sqlx::query(statement)
+        .bind(id)
         .bind(manager)
         .bind(unix_now())
         .execute(&mut *c)
@@ -236,7 +273,7 @@ pub async fn allow_again(
         return Err(Error::NotFound.into());
     }
     let details = json!({"manager": manager});
-    record_by(c, entered.by, "component.allow_management", app, details).await?;
+    record_by(c, entered.by, action, id, details).await?;
     Ok(())
 }
 
@@ -276,23 +313,26 @@ async fn end_one(
     what: Owned<'_>,
     by: Administrator<'_>,
 ) -> Result<(), ComponentError> {
-    let (statement, action, id) = match what {
-        Owned::App(app) => (END, "component.end_management", app),
-        Owned::Source(source) => (END_SOURCE, "registry.end_management", source),
+    let (statement, remember, action, id) = match what {
+        Owned::App(app) => (END, REMEMBER_END, "component.end_management", app),
+        Owned::Source(source) => (
+            END_SOURCE,
+            REMEMBER_END_OF_SOURCE,
+            "registry.end_management",
+            source,
+        ),
     };
     let manager: Option<String> = sqlx::query_scalar(statement)
         .bind(id)
         .fetch_optional(&mut *c)
         .await?;
     let manager = manager.ok_or(Error::NotFound)?;
-    if let Owned::App(app) = what {
-        sqlx::query(REMEMBER_END)
-            .bind(app)
-            .bind(&manager)
-            .bind(unix_now())
-            .execute(&mut *c)
-            .await?;
-    }
+    sqlx::query(remember)
+        .bind(id)
+        .bind(&manager)
+        .bind(unix_now())
+        .execute(&mut *c)
+        .await?;
     record_by(c, by, action, id, json!({"manager": manager})).await?;
     Ok(())
 }

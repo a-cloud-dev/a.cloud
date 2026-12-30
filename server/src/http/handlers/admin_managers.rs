@@ -186,15 +186,33 @@ pub(crate) async fn hand_back(
 }
 
 pub(crate) async fn allow_again(
-    Authenticated(account): Authenticated<Account>,
+    account: Authenticated<Account>,
     Params(app): Params<String>,
     cloud: Inject<Cloud>,
     input: ValidRequest<AllowInput>,
 ) -> Result<Redirect> {
+    allowed(account, &cloud, input, Owned::App(&app)).await
+}
+
+pub(crate) async fn allow_source_again(
+    account: Authenticated<Account>,
+    Params(source): Params<String>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<AllowInput>,
+) -> Result<Redirect> {
+    allowed(account, &cloud, input, Owned::Source(&source)).await
+}
+
+async fn allowed(
+    Authenticated(account): Authenticated<Account>,
+    cloud: &Cloud,
+    input: ValidRequest<AllowInput>,
+    what: Owned<'_>,
+) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
     let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
-    management::allow_again(&mut tx, &app, &input.manager, &operator.by(&cloud))
+    management::allow_again(&mut tx, what, &input.manager, &operator.by(cloud))
         .await
         .map_err(component_failure)?;
     tx.commit().await?;
@@ -208,6 +226,16 @@ pub(crate) async fn end(
     arrived: Request,
 ) -> Result<Redirect> {
     let what = Ending::One(Owned::App(&app));
+    ended(&account.0, &cloud, &arrived, what).await
+}
+
+pub(crate) async fn end_source(
+    account: Authenticated<Account>,
+    Params(source): Params<String>,
+    cloud: Inject<Cloud>,
+    arrived: Request,
+) -> Result<Redirect> {
+    let what = Ending::One(Owned::Source(&source));
     ended(&account.0, &cloud, &arrived, what).await
 }
 

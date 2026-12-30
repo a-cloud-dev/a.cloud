@@ -64,7 +64,7 @@ async fn after_the_end_only_an_administrator_lets_the_same_manager_back(db: PgPo
     };
     let allowed = async |by: &By<'_>| {
         committed(&world.cloud, async |tx| {
-            allow_again(tx, "base", "terraform-prod", by).await
+            allow_again(tx, Owned::App("base"), "terraform-prod", by).await
         })
         .await
     };
@@ -187,9 +187,7 @@ async fn an_emergency_outlives_the_removal_of_the_app(db: PgPool) -> TestResult 
     let anna = world.cloud.by(root);
     let other = key(&world, root, &wanted("somebody", &Ability::ALL, &[])).await?;
     let by = by_key(&world, &other);
-    world
-        .stage_by(spec("own"), &by_key(&world, &first))
-        .await?;
+    world.stage_by(spec("own"), &by_key(&world, &first)).await?;
     committed(&world.cloud, async |tx| {
         stop(tx, Withdraw::App("own"), "leaks", &anna).await?;
         end(tx, Ending::One(Owned::App("own")), &anna).await

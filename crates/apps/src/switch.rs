@@ -12,6 +12,7 @@ use super::generations::{
     Generation, KEPT_EARLIER_GENERATIONS, ScopeState, insert_generation, is_same, load_candidates,
     load_graph, lock_artifacts, lock_scope,
 };
+use super::going_back::require_known_switch;
 use super::held::Held;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
@@ -179,6 +180,7 @@ pub(super) async fn apply(
     entered
         .require_others_unchanged(tx, before.as_ref(), &graph, &refused)
         .await?;
+    require_known_switch(tx, scope, (before.as_ref(), &graph), &refused, entered).await?;
     let generation = Generation {
         scope: scope.to_owned(),
         generation: state.active_generation + 1,

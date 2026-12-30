@@ -112,6 +112,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::NotTaken { .. }
         | ComponentError::NeedsTakeover { .. }
         | ComponentError::NeedsAllowance { .. }
+        | ComponentError::Distrusted { .. }
         | ComponentError::Stopped(_)
         | ComponentError::NeedsApproval { .. }) => {
             let refused = managed.refused().map(management_refusal);

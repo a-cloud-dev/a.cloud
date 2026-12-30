@@ -11,11 +11,10 @@ use acloud_files::blobs::hold;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::claims::add_claims;
-use super::door::{Entered, Named, enter, enter_source};
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::files::{PackageFile, store_files};
 use super::generations::lock_scope;
-use super::model::is_registry_key;
 use super::reach::require_known_reach;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
@@ -40,56 +39,6 @@ pub struct ComponentStaging<'a> {
     pub migrations: &'a [Migration],
     pub files: &'a [PackageFile],
     pub registry_id: Option<&'a str>,
-}
-
-#[derive(Clone, Copy)]
-pub enum Trust<'a> {
-    Authority(&'a str),
-    Registry(&'a str),
-}
-
-pub async fn trust(
-    tx: &mut Tx,
-    whom: Trust<'_>,
-    trusted: bool,
-    by: &By<'_>,
-) -> std::result::Result<(), ComponentError> {
-    let c = tx.conn().await?;
-    let named = match whom {
-        Trust::Authority(key) => Named { source: "", key },
-        Trust::Registry(source) => Named { source, key: "" },
-    };
-    let entered = enter_source(c, named, by).await?;
-    if trusted {
-        entered.require_approval(|| named.source_or_key().to_owned())?;
-    }
-    let key;
-    let authority = match whom {
-        Trust::Authority(authority) => authority,
-        Trust::Registry(registry) => {
-            key = key_of(c, registry, trusted).await?;
-            &key
-        }
-    };
-    Ok(change_trust(c, authority, trusted, entered.by).await?)
-}
-
-async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<String> {
-    let source: Option<(String, bool)> = sqlx::query_as(
-        "SELECT public_key_ed25519, enabled FROM plugin_registries WHERE id = $1 FOR SHARE",
-    )
-    .bind(registry)
-    .fetch_optional(c)
-    .await?;
-    let (key, enabled) = source.ok_or(acloud_base::Error::NotFound)?;
-    let key = key.trim().to_ascii_lowercase();
-    if (trusted && !enabled) || !is_registry_key(&key) {
-        return Err(acloud_base::Error::invalid(
-            "registry",
-            "an enabled source with an Ed25519 key is required",
-        ));
-    }
-    Ok(key)
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -186,35 +135,6 @@ pub(super) async fn set_desired_on(
         record_by(tx, by, action, plugin, json!({})).await?;
     }
     Ok(was_enabled != desired)
-}
-
-async fn change_trust(
-    tx: &mut PgConnection,
-    authority: &str,
-    trusted: bool,
-    by: Administrator<'_>,
-) -> Result<()> {
-    let changed = sqlx::query(
-        "INSERT INTO plugin_component_authorities (id, trusted) VALUES ($1, $2)
-         ON CONFLICT (id) DO UPDATE SET trusted = excluded.trusted,
-             generation = plugin_component_authorities.generation + 1
-         WHERE plugin_component_authorities.trusted <> excluded.trusted",
-    )
-    .bind(authority)
-    .bind(trusted)
-    .execute(&mut *tx)
-    .await?
-    .rows_affected()
-        != 0;
-    if changed {
-        let action = if trusted {
-            "component.trust"
-        } else {
-            "component.distrust"
-        };
-        record_by(tx, by, action, authority, json!({})).await?;
-    }
-    Ok(())
 }
 
 async fn insert_identity(
@@ -382,13 +302,4 @@ async fn insert_interfaces(tx: &mut PgConnection, staging: &ComponentStaging<'_>
     .execute(&mut *tx)
     .await?;
     Ok(())
-}
-
-pub async fn trusts(c: &mut PgConnection, authority: &str) -> Result<bool> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
-    )
-    .bind(authority)
-    .fetch_one(c)
-    .await?)
 }

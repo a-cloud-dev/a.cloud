@@ -13,6 +13,7 @@ use crate::guest::guest;
 use crate::harness::SCOPE;
 
 pub const WIDE: &str = "wide";
+const HOOKS: &str = "acloud:platform/webhook-handler@1.0.0";
 pub const CONFIG: &str = "acloud:platform/config";
 
 #[derive(Default)]
@@ -53,6 +54,8 @@ pub async fn installed(cloud: &Cloud, next: &Next<'_>, by: &By<'_>) -> Result<()
         let mut c = cloud.connection().await?;
         acloud_apps::standing(&mut c, SCOPE).await?.revision
     };
+    let is_called = next.manifest["webhooks"].is_object();
+    let exports: Vec<_> = is_called.then(|| HOOKS.to_owned()).into_iter().collect();
     let install = ComponentInstall {
         scope: SCOPE,
         staging: ComponentStaging {
@@ -65,7 +68,7 @@ pub async fn installed(cloud: &Cloud, next: &Next<'_>, by: &By<'_>) -> Result<()
             },
             manifest: &next.manifest,
             imports: &[],
-            exports: &[],
+            exports: &exports,
             migrations: &[],
             files: &[],
             registry_id: None,
@@ -95,12 +98,22 @@ pub const fn asks<'a>(capability: &'a str, resource: Option<&'a str>) -> Request
     }
 }
 
+fn tool(name: &str, access: &str, words: &str) -> Value {
+    json!({"name": name, "about": {"en": words}, "access": access, "input": "{}"})
+}
+
+fn hook(scheme: &str, words: &str) -> Value {
+    json!({"title": {"en": words}, "signature": {"scheme": scheme, "header": "x-signature"}})
+}
+
 pub fn today(words: &str) -> Next<'static> {
     Next {
         manifest: json!({
             "capabilities": {"scopes": [CONFIG], "http": ["api.example.test"]},
             "opens": [{"types": ["text/plain"], "path": "/open", "name": {"en": words}}],
             "subscriptions": [{"source": "platform", "name": "file.changed"}],
+            "tools": [tool("find", "read", words)],
+            "webhooks": {"pushes": hook("hmac-sha256", words)},
         }),
         capabilities: vec![asks(CONFIG, None)],
         hears: vec![("platform", "file.changed")],
@@ -131,7 +144,7 @@ pub fn wider_versions() -> Vec<(&'static str, Next<'static>)> {
     let property = json!({"principal": [{"namespace": "DAV:", "name": "home", "hrefs": ["/a"]}]});
     let port = json!([{"port": 7400, "encryption": "always"}]);
     let host = Some(asks("http", Some("api.example.test")));
-    vec![
+    let mut all = vec![
         (
             "a permission",
             widened(
@@ -164,5 +177,40 @@ pub fn wider_versions() -> Vec<(&'static str, Next<'static>)> {
             widened("provides", json!([{"name": "cards"}]), None),
         ),
         ("an event", event),
+    ];
+    all.extend(called_from_outside());
+    all
+}
+
+fn called_from_outside() -> Vec<(&'static str, Next<'static>)> {
+    vec![
+        (
+            "a new tool for agents",
+            widened(
+                "tools",
+                json!([tool("find", "read", "Read"), tool("list", "read", "List")]),
+                None,
+            ),
+        ),
+        (
+            "a tool that begins to write",
+            widened("tools", json!([tool("find", "write", "Read")]), None),
+        ),
+        (
+            "a new address for calls from outside",
+            widened(
+                "webhooks",
+                json!({"pushes": hook("hmac-sha256", "Read"), "more": hook("hmac-sha256", "More")}),
+                None,
+            ),
+        ),
+        (
+            "another check of the signature",
+            widened("webhooks", json!({"pushes": hook("token", "Read")}), None),
+        ),
+        (
+            "knowing of another app",
+            widened("peers", json!({"optional": ["notes"]}), None),
+        ),
     ]
 }

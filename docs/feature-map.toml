@@ -3431,7 +3431,7 @@ area = "plugins"
 title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
 status = "planned"
 ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
-endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "DELETE /admin/managers/{id}/management"]
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
   "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
@@ -3441,6 +3441,8 @@ tests = [
   "crates/core/tests/component_activation/managed.rs::an_emergency_stops_no_change_of_other_apps",
   "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_management_and_every_manager",
   "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_removal_of_the_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_narrower_emergency_leaves_the_stop_of_the_whole_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_source_whose_management_ended_comes_back_only_after_an_allowance",
   "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
   "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
   "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",
@@ -3464,6 +3466,12 @@ tests = [
   "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
   "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
   "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
+  "crates/platform/tests/suite/switched_back.rs::an_earlier_version_that_may_more_needs_an_approval",
+  "crates/platform/tests/suite/switched_back.rs::after_a_switch_back_a_new_version_is_measured_by_the_active_one",
+  "crates/platform/tests/suite/switched_back.rs::an_event_withdrawn_in_an_emergency_stays_withdrawn_in_every_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_key_brings_no_connection_back_by_switching_to_an_earlier_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::the_distrust_of_a_person_is_lifted_only_by_a_person",
+  "crates/catalog/src/lib.rs::every_field_of_a_package_says_whether_it_lets_an_app_do_more",
   "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
   "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",
   "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",

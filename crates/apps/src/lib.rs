@@ -7,6 +7,7 @@ mod earlier;
 mod error;
 mod files;
 mod generations;
+mod going_back;
 mod held;
 mod install;
 mod installed;
@@ -35,10 +36,12 @@ mod subscriptions;
 mod switch;
 mod to_install;
 mod tools;
+mod trust;
 mod turn;
 mod versions;
+mod widens;
 
-pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
+pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
@@ -73,8 +76,10 @@ pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
+pub use trust::{Trust, trust, trusts};
 pub use turn::{turn, uninstall};
 pub use versions::{remove_outdated, require_stored};
+pub use widens::{WIDENS, Widens};
 
 pub use serving::{
     ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,

@@ -168,6 +168,7 @@ pub enum ManagementRefusalCode {
     NotTaken,
     NeedsTakeover,
     NeedsAllowance,
+    Distrusted,
     NeedsApproval,
     Stopped,
     Withdrawn,

@@ -279,7 +279,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 46] = [
+pub const KEYS: [&str; 46] = [
     "apps",
     "begins",
     "dav",

@@ -164,6 +164,14 @@ fn managers(route: &mut Router) {
     route.delete("/apps/{id}/emergency", admin_managers::hand_back);
     route.put("/apps/{id}/management", admin_managers::allow_again);
     route.delete("/apps/{id}/management", admin_managers::end);
+    route.put(
+        "/store/registries/{id}/management",
+        admin_managers::allow_source_again,
+    );
+    route.delete(
+        "/store/registries/{id}/management",
+        admin_managers::end_source,
+    );
 }
 
 fn store(route: &mut Router) {

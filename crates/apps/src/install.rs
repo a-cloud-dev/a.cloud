@@ -2,7 +2,7 @@ use acloud_base::{Db, Tx};
 use acloud_people::By;
 use sqlx::PgConnection;
 
-use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on, trusts};
+use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on};
 use super::artwork::replace_app_artwork;
 use super::check_scope;
 use super::door::{Entered, enter};
@@ -19,6 +19,7 @@ use super::resolve::{
 };
 use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
+use super::trust::trusts;
 use acloud_rights::{Refusals, clear_connections, clear_grants, is_known_capability, refusals};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

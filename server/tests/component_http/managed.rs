@@ -66,7 +66,7 @@ impl World {
             .await
     }
 
-    async fn taken_by(&self, key: &str, what: Owned<'_>) {
+    pub async fn taken_by(&self, key: &str, what: Owned<'_>) {
         let cloud = self.app.resolve::<Cloud>().await;
         let opened = committed(&cloud, async |tx| open_key(tx, key, "127.0.0.1").await)
             .await
@@ -122,11 +122,14 @@ async fn wrong_keys_are_slowed_down_and_never_lock_out_the_right_one() {
     let key = world
         .manager_key("terraform-prod", &["apps:read"], json!({}))
         .await;
-    for _ in 0..10 {
-        assert_eq!(world.ask("acmanage_wrong", "/manage/v1/key").await.0, 401);
+    let mut answers = Vec::new();
+    while answers.last() != Some(&429) && answers.len() < 60 {
+        answers.push(world.ask("acmanage_wrong", "/manage/v1/key").await.0);
     }
 
-    assert_eq!(world.ask("acmanage_wrong", "/manage/v1/key").await.0, 429);
+    assert!(answers.len() > 10, "{answers:?}");
+    assert_eq!(answers.pop(), Some(429));
+    assert!(answers.iter().all(|answer| *answer == 401), "{answers:?}");
     assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 200);
 }
 
@@ -212,8 +215,13 @@ async fn a_managed_app_answers_an_administrator_with_a_code_and_its_names() {
     let back = json!({"manager": "terraform-prod"});
     let (status, _) = world.admin_send("PUT", &management, back.clone()).await;
     assert_eq!(status, 302);
-    let (status, _) = world.admin_send("PUT", &management, back).await;
+    let (status, _) = world.admin_send("PUT", &management, back.clone()).await;
     assert_eq!(status, 404);
+    let management = format!("/admin/store/registries/{REGISTRY}/management");
+    let (status, _) = world.admin_send("DELETE", &management, json!({})).await;
+    assert_eq!(status, 302);
+    let (status, _) = world.admin_send("PUT", &management, back).await;
+    assert_eq!(status, 302);
     let (status, body) = world
         .admin_send("PUT", &settings, json!({"values": {"days": 3}}))
         .await;

@@ -282,7 +282,7 @@ async fn trying_management(world: &World, by: &By<'_>) -> Tried {
         }),
         ("allow_again", {
             let mut tx = world.cloud.base.begin();
-            allow_again(&mut tx, "app", "terraform-prod", by).await
+            allow_again(&mut tx, app, "terraform-prod", by).await
         }),
         ("end", {
             let mut tx = world.cloud.base.begin();

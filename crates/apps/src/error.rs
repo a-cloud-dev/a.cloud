@@ -45,6 +45,10 @@ pub enum ComponentError {
         "An administrator ended the management of {name} and must first allow it again on its page."
     )]
     NeedsAllowance { name: String },
+    #[error(
+        "An administrator took the trust in {name} away. Only an administrator can trust it again."
+    )]
+    Distrusted { name: String },
     #[error("{0}")]
     Stopped(Box<Stopped>),
     #[error("This key may not allow anything new. An administrator has to allow: {what}")]
@@ -69,6 +73,7 @@ impl ComponentError {
             Self::NotTaken { name } => ("not_taken", vec![("app", name)]),
             Self::NeedsTakeover { name } => ("needs_takeover", vec![("app", name)]),
             Self::NeedsAllowance { name } => ("needs_allowance", vec![("app", name)]),
+            Self::Distrusted { name } => ("distrusted", vec![("app", name)]),
             Self::NeedsApproval { what } => ("needs_approval", vec![("what", what)]),
             Self::Stopped(stopped) => {
                 let code = if stopped.what == WHOLE_APP {

@@ -18,7 +18,7 @@ use crate::widening_versions::{CONFIG, WIDE, heard, installed, today, wider_vers
 
 const WRITES: [Ability; 3] = [Ability::ReadApps, Ability::WriteApps, Ability::WriteSources];
 
-async fn key(env: &Env, abilities: &[Ability]) -> ManagerKey {
+pub async fn key(env: &Env, abilities: &[Ability]) -> ManagerKey {
     let new = NewKey {
         manager: "terraform-prod".to_owned(),
         name: "ci".to_owned(),
@@ -38,7 +38,7 @@ async fn key(env: &Env, abilities: &[Ability]) -> ManagerKey {
     opened.unwrap().on("office").unwrap()
 }
 
-fn by_key<'a>(cloud: &'a Cloud, key: &ManagerKey) -> By<'a> {
+pub fn by_key<'a>(cloud: &'a Cloud, key: &ManagerKey) -> By<'a> {
     By::Manager(&cloud.iam, key.clone(), Client::default())
 }
 
@@ -46,7 +46,7 @@ fn code(refused: Option<Box<acloud_base::Refused>>) -> String {
     refused.map_or_else(|| "something else".to_owned(), |one| one.code.to_owned())
 }
 
-fn of_app(outcome: Result<(), ComponentError>) -> String {
+pub fn of_app(outcome: Result<(), ComponentError>) -> String {
     match outcome {
         Ok(()) => "let through".to_owned(),
         Err(error) => error
@@ -63,7 +63,7 @@ fn of_platform(outcome: Result<(), CapabilityError>) -> String {
     }
 }
 
-async fn digest_of(cloud: &Cloud, app: &str) -> String {
+pub async fn digest_of(cloud: &Cloud, app: &str) -> String {
     let mut c = cloud.connection().await.unwrap();
     let (_, graph) = acloud_apps::current(&mut c, SCOPE).await.unwrap();
     let mut members = graph.unwrap().order.into_iter();
@@ -71,7 +71,7 @@ async fn digest_of(cloud: &Cloud, app: &str) -> String {
     found.unwrap().digest
 }
 
-async fn started() -> (Env, ManagerKey) {
+pub async fn started() -> (Env, ManagerKey) {
     let env = Env::new().await;
     let system = By::System("test");
     committed(&env.cloud, async |tx| {
@@ -185,7 +185,7 @@ async fn a_key_that_only_writes_widens_nothing() {
     tried.extend(permitted(&env, &by).await);
     tried.extend(reaching_out(&env, &by).await);
 
-    assert_eq!(tried.len(), 17);
+    assert_eq!(tried.len(), 22);
     tried.retain(|(_, answer)| answer != "needs_approval");
     assert!(tried.is_empty(), "{tried:#?}");
 }

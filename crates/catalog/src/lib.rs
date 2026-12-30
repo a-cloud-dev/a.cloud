@@ -64,3 +64,16 @@ pub struct At<'a> {
     pub host: &'a HostSide,
     pub kept_ports: [u16; 2],
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn every_field_of_a_package_says_whether_it_lets_an_app_do_more() {
+        let decided = acloud_apps::WIDENS.map(|(field, _)| field);
+        let known = acloud_plugins::manifest::KEYS;
+
+        assert_eq!(BTreeSet::from(decided), BTreeSet::from(known));
+    }
+}

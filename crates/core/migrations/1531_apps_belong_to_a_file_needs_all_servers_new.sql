@@ -29,3 +29,17 @@ CREATE TABLE public.plugin_management_ended (
     allowed_at bigint,
     PRIMARY KEY (plugin_id, manager_id)
 );
+
+CREATE TABLE public.plugin_source_management_ended (
+    source_id text NOT NULL,
+    manager_id text NOT NULL REFERENCES public.app_managers (id),
+    ended_at bigint NOT NULL,
+    allowed_at bigint,
+    PRIMARY KEY (source_id, manager_id)
+);
+
+CREATE TABLE public.plugin_distrusted (
+    authority text NOT NULL PRIMARY KEY,
+    decided_at bigint NOT NULL,
+    decided_by bigint REFERENCES public.users (id) ON DELETE SET NULL
+);

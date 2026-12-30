@@ -174,6 +174,7 @@ export const de = {
   'store.managed.notTaken': '{app} ist installiert, wird aber nicht von dieser Datei verwaltet. Übernimm die App zuerst oder lass sie weg.',
   'store.managed.needsTakeover': '{app} wurde von Hand eingerichtet. Dieser Schlüssel darf keine Apps übernehmen, die schon eingerichtet sind.',
   'store.managed.needsAllowance': 'Die Verwaltung von {app} wurde beendet. Jemand aus der Administration muss sie auf der Seite der App erst wieder erlauben.',
+  'store.managed.distrusted': '{app} wurde das Vertrauen entzogen. Nur jemand aus der Administration kann es zurückgeben.',
   'store.managed.needsApproval': 'Dieser Schlüssel darf nichts Neues erlauben. Das muss jemand aus der Administration tun: {what}',
   'store.managed.stopped': '{app} wurde am {day} von {by} abgeschaltet: „{why}“. Die App muss erst auf ihrer Seite zurückgegeben werden.',
   'store.managed.withdrawn': '{app} hat das Recht {what} am {day} verloren, entzogen von {by}: „{why}“. Die App muss erst auf ihrer Seite zurückgegeben werden.',

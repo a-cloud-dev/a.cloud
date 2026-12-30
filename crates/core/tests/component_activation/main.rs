@@ -23,6 +23,7 @@ mod samples;
 mod shared_load;
 mod standing_state;
 mod storage;
+mod switched_by_a_key;
 mod switched_off;
 mod taken_over;
 mod updated;

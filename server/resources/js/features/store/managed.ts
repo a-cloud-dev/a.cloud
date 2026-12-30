@@ -9,6 +9,7 @@ const SENTENCES: Readonly<Record<ManagementRefusalCode, MessageKey>> = {
   not_taken: 'store.managed.notTaken',
   needs_takeover: 'store.managed.needsTakeover',
   needs_allowance: 'store.managed.needsAllowance',
+  distrusted: 'store.managed.distrusted',
   needs_approval: 'store.managed.needsApproval',
   stopped: 'store.managed.stopped',
   withdrawn: 'store.managed.withdrawn',

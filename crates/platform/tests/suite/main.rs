@@ -169,6 +169,8 @@ mod steps;
 mod store;
 #[cfg(test)]
 mod store_names;
+#[cfg(test)]
+mod switched_back;
 mod switching;
 #[cfg(test)]
 mod unmanaged;

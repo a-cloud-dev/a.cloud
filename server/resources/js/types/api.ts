@@ -416,7 +416,7 @@ export type ManageKeyView = { manager: string, key: string, abilities: Array<Man
 
 export type ManagedThing = { id: string, name: string, };
 
-export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_takeover" | "needs_allowance" | "needs_approval" | "stopped" | "withdrawn";
+export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_takeover" | "needs_allowance" | "distrusted" | "needs_approval" | "stopped" | "withdrawn";
 
 export type ManagementStopView = { by: string | null, at: number, what: string, isWholeApp: boolean, why: string, };
 

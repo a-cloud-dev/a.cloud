@@ -174,6 +174,7 @@ export const en = {
   'store.managed.notTaken': '{app} is installed, but not managed by this file. Take it in first, or leave it out.',
   'store.managed.needsTakeover': '{app} was set up by hand. This key may not take over apps that are already set up.',
   'store.managed.needsAllowance': 'An administrator ended the management of {app} and must first allow it again on its page.',
+  'store.managed.distrusted': 'An administrator took the trust in {app} away. Only an administrator can trust it again.',
   'store.managed.needsApproval': 'This key may not allow anything new. An administrator has to allow: {what}',
   'store.managed.stopped': '{app} was switched off by {by} on {day}: “{why}”. An administrator must hand it back on its page first.',
   'store.managed.withdrawn': '{app} lost the permission {what}, taken away by {by} on {day}: “{why}”. An administrator must hand it back on its page first.',
