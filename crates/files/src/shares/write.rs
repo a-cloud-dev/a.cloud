@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_base::notices::{Notice, notify};
-use acloud_base::passwords::{hash_password, minimum_length};
+use acloud_base::passwords::{hash_password, minimum_length, unread_rule};
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Ctx, Error, Result, Tx};
 use sqlx::PgConnection;
@@ -226,7 +226,9 @@ fn require_shareable(
 async fn hashed(tx: &mut Tx, password: Option<&str>) -> Result<Option<String>> {
     match password {
         Some(password) => {
-            let minimum = minimum_length(tx.conn().await?).await?;
+            let minimum = minimum_length(tx.conn().await?)
+                .await
+                .map_err(unread_rule)?;
             Ok(Some(hash_password(minimum, password.to_owned()).await?))
         }
         None => Ok(None),

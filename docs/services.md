@@ -81,7 +81,33 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted.
 
-A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. Whatever stands in front of the servers has to ask `/up` at least every 2 seconds. A server alone stops at once.
+A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. A server alone stops at once.
+
+### Updating several servers
+
+One server alone needs none of this. With several, two things have to be right, or visitors get errors while a server stops:
+
+- What stands in front asks each server for `/up` at least every 2 seconds and sends nobody to one that does not answer 200.
+- Whatever stops a server waits 40 seconds before it ends it by force: 5 for the notice, up to 20 for running requests (`SERVER_SHUTDOWN_TIMEOUT`), the rest for closing. The Compose files here say so with `stop_grace_period: 40s`.
+
+In a Traefik file:
+
+```yaml
+http:
+  services:
+    acloud:
+      loadBalancer:
+        healthCheck:
+          path: /up
+          hostname: cloud.example.com
+          interval: 2s
+          timeout: 2s
+        servers:
+          - url: http://server-1:8080
+          - url: http://server-2:8080
+```
+
+`hostname` is the host name of `APP_URL`. Then replace one server after the other and go on when the new one answers `/up` with 200.
 
 ## Two versions side by side
 

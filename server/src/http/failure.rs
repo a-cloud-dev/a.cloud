@@ -1,3 +1,4 @@
+use acloud_base::passwords::RULE_UNREAD;
 use acloud_base::{BrokenBody, Error as CoreError};
 use acloud_people::position::{DELIVERED, MAX_POSITION};
 use laravel::http::{IntoResponse, Response};
@@ -103,6 +104,7 @@ const TOO_SHORT: &str = "use at least ";
 
 fn invalid_code(field: &str, reason: &str) -> String {
     match (field, reason) {
+        ("password", RULE_UNREAD) => "cloud_unreachable".to_owned(),
         ("password", reason) if reason.starts_with(TOO_SHORT) => {
             let minimum = reason[TOO_SHORT.len()..].split(' ').next();
             format!("password_too_short:{}", minimum.unwrap_or_default())
@@ -117,5 +119,15 @@ fn invalid_code(field: &str, reason: &str) -> String {
         ("title" | "department", DELIVERED) => "from_single_sign_on".to_owned(),
         ("title" | "department", _) => format!("max_length:{MAX_POSITION}"),
         _ => "invalid".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_password_that_could_not_be_checked_is_not_called_wrong() {
+        assert_eq!(invalid_code("password", RULE_UNREAD), "cloud_unreachable");
     }
 }

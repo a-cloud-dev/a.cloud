@@ -1,8 +1,10 @@
+use acloud_base::Error;
+use acloud_base::passwords::RULE_UNREAD;
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::security_overview::set_password_min_length;
 use acloud_core::testing::settings::store;
-use acloud_core::users::NewUser;
+use acloud_core::users::{NewUser, PasswordBy};
 use sqlx::PgPool;
 
 use crate::common::{until, world};
@@ -47,4 +49,38 @@ async fn a_server_shows_the_password_rule_that_another_one_was_given(db: PgPool)
     set_password_min_length(&w.cloud.db, 14).await.unwrap();
 
     until(async || other.instance.password_minimum().await.unwrap() == 14).await;
+}
+
+#[sqlx::test]
+async fn a_rule_that_cannot_be_read_is_said_and_costs_no_attempt(db: PgPool) {
+    let w = world(db.clone());
+    let users = &w.cloud.users;
+    let old = "the-old-password";
+    let anna = users
+        .create(&By::System("test"), newcomer("anna", old))
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE settings RENAME TO settings_away")
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let change = PasswordBy::Owner { keep_apps: true };
+    let new = "the-new-password".to_owned();
+    let refused = users.change_password(anna.id, new, change).await;
+
+    let Err(Error::Invalid { field, reason }) = refused else {
+        panic!("the rule was not asked");
+    };
+    assert_eq!((field, reason.as_str()), ("password", RULE_UNREAD));
+    let counted: i64 = sqlx::query_scalar("SELECT count(*) FROM login_attempts")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(counted, 0);
+    sqlx::query("ALTER TABLE settings_away RENAME TO settings")
+        .execute(&db)
+        .await
+        .unwrap();
+    users.verify_password_of(anna.id, old).await.unwrap();
 }

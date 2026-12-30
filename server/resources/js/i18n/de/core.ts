@@ -256,6 +256,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'error.code.name_forbidden': 'Dieser Name ist nicht erlaubt',
   'error.code.name_invalid': 'Dieser Name enthält nicht erlaubte Zeichen',
   'error.code.username_invalid': 'Verwende Buchstaben, Ziffern, Punkte, Bindestriche und Unterstriche',
+  'error.code.cloud_unreachable': 'Die Cloud ist gerade nicht erreichbar. Es wurde nichts geändert. Versuche es gleich noch einmal.',
   'error.code.password_too_short': 'Verwende mindestens {n} Zeichen',
   'error.code.password_too_long': 'Verwende höchstens {n} Zeichen',
   'error.code.password_incorrect': 'Das Passwort ist nicht korrekt',

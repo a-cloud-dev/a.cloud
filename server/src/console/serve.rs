@@ -72,9 +72,11 @@ async fn answer(app: &Application, cloud: &Cloud, console: &mut Console) -> lara
 async fn told_to_leave(cloud: &Cloud) {
     termination().await;
     cloud.servers.begin_to_leave();
-    if cloud.servers.living() > 1 {
-        tokio::time::sleep(NOTICE).await;
-    }
+    tokio::time::sleep(notice(cloud.servers.living())).await;
+}
+
+const fn notice(living: usize) -> Duration {
+    if living > 1 { NOTICE } else { Duration::ZERO }
 }
 
 pub(super) async fn migrate(
@@ -120,5 +122,16 @@ async fn termination() {
     tokio::select! {
         () = terminate => {}
         _ = tokio::signal::ctrl_c() => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_server_with_others_beside_it_stops_later() {
+        assert_eq!(notice(1), Duration::ZERO);
+        assert_eq!(notice(2), NOTICE);
     }
 }

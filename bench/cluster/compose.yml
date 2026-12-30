@@ -8,7 +8,7 @@ x-server: &server
     - no-new-privileges:true
   read_only: true
   restart: "no"
-  stop_grace_period: 30s
+  stop_grace_period: 40s
   extra_hosts:
     - host.docker.internal:host-gateway
   tmpfs:

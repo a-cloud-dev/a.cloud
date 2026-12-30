@@ -10,6 +10,7 @@ pub const MIN_FLOOR_LENGTH: usize = 8;
 pub const MAX_MINIMUM_LENGTH: usize = 64;
 const MAX_BCRYPT_BYTES: usize = 72;
 pub const MINIMUM_KEY: &str = "password_min_length";
+pub const RULE_UNREAD: &str = "the cloud cannot be reached just now, nothing was changed";
 
 pub async fn minimum_length(c: &mut PgConnection) -> Result<usize> {
     let stored = settings(c, &[MINIMUM_KEY]).await?;
@@ -21,8 +22,17 @@ pub async fn minimum_length(c: &mut PgConnection) -> Result<usize> {
     }))
 }
 
+pub fn unread_rule(error: Error) -> Error {
+    tracing::warn!(%error, "the password rule cannot be read, so no new password is taken");
+    Error::invalid("password", RULE_UNREAD)
+}
+
+async fn rule(db: &PgPool) -> Result<usize> {
+    minimum_length(&mut *db.acquire().await?).await
+}
+
 pub async fn hash_new_password(db: &PgPool, password: String) -> Result<String> {
-    let minimum = minimum_length(&mut *db.acquire().await?).await?;
+    let minimum = rule(db).await.map_err(unread_rule)?;
     hash_password(minimum, password).await
 }
 
