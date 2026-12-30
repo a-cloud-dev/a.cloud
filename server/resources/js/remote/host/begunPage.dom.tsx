@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import type { GuestMessage, HostMessage, Json, WireNode } from '@a-cloud/ui/protocol'
 import { carry, type Carried } from './carried.ts'
+import { prepareLateParts } from './lateParts.ts'
 import { createSession } from './session.ts'
 
 type Input = { down: number; at: number; target: null }
@@ -30,14 +31,21 @@ export const carried = (app = 'planner', files = [FILE]): Carried => ({
   isTab: false,
 })
 export const [TITLE, SAVE, FORM, KEYS, OTHER] = [2, 4, 5, 6, 7]
+export const [BOLD, PINNED, MORE, PLAIN, NEXT] = [11, 12, 13, 14, 15]
 const nodes: WireNode[] = [
   [1, 'Page', { title: 'New' }, [], [FORM]],
-  [FORM, 'Form', {}, ['submit'], [TITLE, 3, SAVE, KEYS, OTHER]],
+  [FORM, 'Form', {}, ['submit'], [TITLE, 3, SAVE, KEYS, OTHER, 10, PINNED, MORE, PLAIN, NEXT]],
   [TITLE, 'TextField', { label: 'Title', value: 'Offer' }, ['change'], []],
   [3, 'BegunFiles', { files: [FILE] }, ['remove'], []],
   [KEYS, 'Hotkey', { keys: 'mod+enter', label: 'Save' }, ['press'], []],
   [OTHER, 'Hotkey', { keys: 'j', label: 'Next' }, ['press'], []],
-  [SAVE, 'Button', {}, ['press'], ['Save']],
+  [SAVE, 'Button', { type: 'submit' }, ['press'], ['Save']],
+  [10, 'SelectionBar', { count: 1 }, [], [BOLD]],
+  [BOLD, 'IconButton', { icon: 'check', label: 'Bold' }, ['press'], []],
+  [PINNED, 'IconButton', { icon: 'pin', label: 'Pin', pressed: false }, ['press'], []],
+  [MORE, 'Button', { expanded: false }, ['press'], ['More']],
+  [PLAIN, 'Button', {}, ['press'], ['Send later']],
+  [NEXT, 'Button', {}, ['press'], ['Sent']],
 ]
 
 export function opened() {
@@ -56,6 +64,8 @@ export function opened() {
     say({ t: 'commit', i: instance, nodes, roots: [1], ack: 0 })
   }
   mount()
+  const windows = (...ids: number[]) =>
+    say({ t: 'commit', i: instance, nodes: [...nodes, [20, 'Windows', {}, [], ids], ...ids.map((one): WireNode => [one, 'DockWindow', { title: 'New' }, ['close'], []])], roots: [1, 20], ack: 0 })
   let id = 0
   const send = async (method: 'get' | 'post', data: Record<string, Json> = {}) => {
     id += 1
@@ -69,7 +79,8 @@ export function opened() {
   }
   const input = (down = world.now, at = down) => (world.input.last = { down, at, target: null })
   const act = (node: number, name: string, detail: Json = null) => session.emit(node, name, detail)
-  return { session, said, send, mount, input, act, destroyed, remember: (value: Json) => say({ t: 'remember', i: instance, key: 'k', value }) }
+  const visit = (path: string, method: 'get' | 'post' = 'get') => say({ t: 'visit', i: instance, id: (id += 1), method, path })
+  return { session, said, send, visit, windows, mount, input, act, destroyed, ready: () => say({ t: 'ready' }), remember: (value: Json) => say({ t: 'remember', i: instance, key: 'k', value }) }
 }
 
 export function begun(files = [FILE]) {
@@ -85,6 +96,7 @@ export const REFUSED = { visit: 'begun' }
 export const theWorld = () => world
 
 export const startAnew = () => {
+  beforeAll(prepareLateParts)
   beforeEach(() => {
     world.now = 10_000
     vi.spyOn(performance, 'now').mockImplementation(() => world.now)

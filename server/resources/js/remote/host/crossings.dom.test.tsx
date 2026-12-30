@@ -44,12 +44,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('a link an app shows into another app arrives as begun there, without values', () => {
+test('a link an app shows into another app, with a query, arrives as begun there, without values, and reads as always', () => {
   const to = linkOf(letters, '/apps/mail/?compose=new&title=secret') ?? ''
-  expect(go(to, { prefetch: true })).toEqual(HELD)
+  expect(go(to, { prefetch: true })).toEqual({})
   expect(take('mail')).toBeNull()
 
-  expect(go(to)).toEqual(HELD)
+  expect(go(to)).toEqual({})
   landed(to)
   expect(take('mail')).toMatchObject({ message: null, from: { app: 'letters', name: 'LETTERS', address: '/apps/letters/3' } })
 })
@@ -57,19 +57,21 @@ test('a link an app shows into another app arrives as begun there, without value
 test('the whole address of this cloud is no way around it', () => {
   const to = linkOf(letters, `${location.origin}/apps/mail/?compose=new`)
   expect(to).toBe('/apps/mail?compose=new')
-  expect(go(to ?? '')).toEqual(HELD)
+  go(to ?? '')
+  expect(take('mail')).toMatchObject({ message: null, isLink: true })
   expect(linkOf(letters, `${location.origin}/apps/letters/9`)).toBe('/apps/letters/9')
 })
 
-test('opening an app from the shell, its start page and pages of the app itself stay as always', () => {
-  expect(go('/apps/mail/7')).toEqual({})
-  expect(go(linkOf(letters, '/apps/mail') ?? '')).toEqual({})
-  expect(go(linkOf(letters, '/9') ?? '')).toEqual({})
-  linkOf(letters, '/apps/mail/7')
+test('opening an app from the shell, by an address without a query, and pages of the app itself stay as always', () => {
+  go('/apps/mail/7?a=1')
+  go(linkOf(letters, '/apps/mail') ?? '')
+  go(linkOf(letters, '/apps/mail/7') ?? '')
+  go(linkOf(letters, '/9?a=1') ?? '')
+  linkOf(letters, '/apps/mail/7?a=2')
   history.replaceState(null, '', '/apps/mail/1')
-  expect(go('/apps/mail/7')).toEqual({})
+  go('/apps/mail/7?a=2')
   history.replaceState(null, '', '/home')
-  expect(go('/apps/mail/7')).toEqual({})
+  go('/apps/mail/7?a=2')
   expect(take('mail')).toBeNull()
 })
 
@@ -108,9 +110,11 @@ test('a link opened in a tab of its own is held as well', () => {
   history.replaceState(null, '', '/apps/mail/?compose=new')
   arrivedByLink(apps)
   expect(take('mail')).toMatchObject({ message: null, from: { app: 'letters', icon: 'inbox' } })
-  history.replaceState(null, '', '/apps/mail')
-  arrivedByLink(apps)
-  expect(take('mail')).toBeNull()
+  for (const address of ['/apps/mail', '/apps/mail/7']) {
+    history.replaceState(null, '', address)
+    arrivedByLink(apps)
+    expect(take('mail')).toBeNull()
+  }
   before.mockReturnValue('https://elsewhere.example/apps/letters/3')
   history.replaceState(null, '', '/apps/mail/?compose=new')
   arrivedByLink(apps)

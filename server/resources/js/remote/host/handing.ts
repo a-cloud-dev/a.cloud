@@ -4,6 +4,7 @@ import type { BegunFileView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { tNow } from '@/i18n'
 import type { Carried } from './carried.ts'
+import type { Saving } from './saving.ts'
 
 export type Sent = Extract<GuestMessage, { t: 'visit' | 'call' }>
 type Data = Record<string, Json>
@@ -11,6 +12,7 @@ type Opening = { carried: Carried; files: ReadonlyMap<string, BegunFile>; given:
 type Handed = { opening: Opening; answers: readonly { ref: string; file: BegunFileView }[] }
 
 const SAVE_LASTS_MS = 10_000
+const SENDS_WITHIN_MS = 1000
 
 const swapped = (value: Json, given: ReadonlyMap<string, string>): Json => {
   if (typeof value === 'string') return given.get(value) ?? value
@@ -27,7 +29,9 @@ const filesOf = ({ message }: Carried): Map<string, BegunFile> =>
 
 export function createHanding(app: string) {
   let openings: readonly Opening[] = []
-  let saved: { at: number; shown: ReadonlySet<string> } | null = null
+  let saved: { at: number; last: number; submits: boolean; shown: ReadonlySet<string> } | null = null
+  let running: ReadonlySet<symbol> = new Set()
+  let awaited: ReadonlySet<symbol> = new Set()
   const rows = new Set<() => readonly string[]>()
 
   const given = (): Map<string, string> => new Map(openings.flatMap((opening) => [...opening.given]))
@@ -56,7 +60,27 @@ export function createHanding(app: string) {
     }
   }
 
-  const mayHand = (refs: readonly string[]): boolean => saved !== null && performance.now() - saved.at < SAVE_LASTS_MS && refs.every((ref) => saved?.shown.has(ref))
+  const isSaving = (): boolean => {
+    if (saved === null || performance.now() - saved.at >= SAVE_LASTS_MS) return false
+    return saved.submits || awaited.size > 0 || performance.now() - saved.last < SENDS_WITHIN_MS
+  }
+
+  const mayHand = (refs: readonly string[]): boolean => isSaving() && refs.every((ref) => saved?.shown.has(ref))
+
+  const without = (all: ReadonlySet<symbol>, one: symbol): ReadonlySet<symbol> => new Set([...all].filter((other) => other !== one))
+
+  const followed = async <T>(send: () => Promise<T>): Promise<T> => {
+    const mine = Symbol('request')
+    running = new Set([...running, mine])
+    if (isSaving()) awaited = new Set([...awaited, mine])
+    try {
+      return await send()
+    } finally {
+      if (saved && awaited.has(mine)) saved = { ...saved, last: performance.now() }
+      running = without(running, mine)
+      awaited = without(awaited, mine)
+    }
+  }
 
   const handAll = async (wanted: ReadonlySet<string>): Promise<readonly Handed[]> => {
     const parts = openings.map((opening) => ({ opening, refs: [...opening.files.keys()].filter((ref) => wanted.has(ref)) })).filter(({ refs }) => refs.length > 0)
@@ -106,13 +130,17 @@ export function createHanding(app: string) {
         return () => void rows.delete(shown)
       },
     },
-    pressed: () => {
-      saved = { at: performance.now(), shown: new Set([...rows].flatMap((shown) => shown())) }
+    pressed: (saving: Saving) => {
+      const now = performance.now()
+      saved = saving && { at: now, last: now, submits: saving === 'submits', shown: new Set([...rows].flatMap((shown) => shown())) }
+      awaited = saving ? running : new Set()
     },
+    followed,
     sending,
     end: () => {
       openings = []
       saved = null
+      awaited = new Set()
     },
   }
 }

@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { begun, carried, FILE, FORM, KEYS, OTHER, REFUSED, SAVE, SECOND, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
+import { expect, test, vi } from 'vitest'
+import { begun, BOLD, carried, FILE, FORM, KEYS, MORE, OTHER, PINNED, PLAIN, REFUSED, SAVE, SECOND, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
 import { carry } from './carried.ts'
 
 const world = theWorld()
@@ -89,4 +89,50 @@ test('a second opening keeps the files of the first', async () => {
   expect(await send('post', { files: [FILE.id] })).toEqual({})
   expect(session.begun.file(SECOND.id)).toEqual(SECOND)
   expect(session.begun.file('begun-9-made-up')).toBeUndefined()
+})
+
+test.each([
+  ['a toolbar', BOLD],
+  ['a switch', PINNED],
+  ['something that unfolds', MORE],
+])('a press on a button of %s hands nothing over', async (_name, node) => {
+  const { send, act, input } = begun()
+  input()
+  act(node, 'press')
+  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+  expect(world.handOver).not.toHaveBeenCalled()
+})
+
+test('a button that does not submit hands over what it sends itself, not what a timer sends later', async () => {
+  const { send, act, input } = begun()
+  input()
+  act(PLAIN, 'press')
+  world.now += 1500
+  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+
+  input()
+  act(PLAIN, 'press')
+  world.call.mockImplementationOnce(async () => {
+    world.now += 4000
+    return { errors: {}, value: null }
+  })
+  await send('post', { title: 'draft' })
+  world.now += 500
+  expect(await send('post', { files: [FILE.id] })).toEqual({})
+})
+
+test('a request that was on its way when the button was pressed is waited for', async () => {
+  const { send, act, input } = begun()
+  input()
+  act(TITLE, 'change', 'typed')
+  let done = () => {}
+  world.call.mockImplementationOnce(() => new Promise((resolve) => (done = () => resolve({ errors: {}, value: null }))))
+  const draft = send('post', { title: 'draft' })
+  await vi.waitFor(() => expect(world.call).toHaveBeenCalled())
+  input()
+  act(PLAIN, 'press')
+  world.now += 4000
+  done()
+  await draft
+  expect(await send('post', { files: [FILE.id] })).toEqual({})
 })

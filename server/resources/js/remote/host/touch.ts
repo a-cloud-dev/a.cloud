@@ -1,4 +1,3 @@
-import type { TreeNode } from '@a-cloud/ui/check'
 import { isPressedInFrame, lastInput, lastStir, onInput, type RealInput } from '@/ui/dom/realInput'
 
 export const HELD_TEXT = 'data-begun-held'
@@ -7,17 +6,14 @@ const CALM_MS = 500
 const INPUT_LASTS_MS = 3000
 const PRESS_LASTS_MS = 5000
 const NOT_DONE: ReadonlySet<string> = new Set(['visible', 'message', 'close'])
-const SUBMITS = 'mod+enter'
-
-const isButton = (node: TreeNode | undefined): boolean => node?.type === 'Button' || node?.type === 'IconButton' || (node?.type === 'Hotkey' && node.props.keys === SUBMITS)
-
-export const isSaving = (name: string, node: TreeNode | undefined): boolean => name === 'submit' || (name === 'press' && isButton(node))
+const LEADS: ReadonlySet<string> = new Set(['press', 'choose', 'action', 'back', 'open'])
 
 export function createTouch(changed: () => void) {
   let since = Infinity
   let isTouched = true
   let waiting: (() => void)[] = []
   let stop = () => {}
+  let leading: RealInput | null = null
 
   const isReal = (input: RealInput | null): boolean => input !== null && input.down >= since + CALM_MS && performance.now() - input.at < INPUT_LASTS_MS
 
@@ -40,6 +36,7 @@ export function createTouch(changed: () => void) {
       stop()
       since = Infinity
       isTouched = false
+      leading = null
       stop = onInput((input) => {
         if (isReal(input) && input.target instanceof Element && input.target.closest(`[${HELD_TEXT}]`)) touch()
       })
@@ -48,16 +45,27 @@ export function createTouch(changed: () => void) {
       if (since === Infinity) since = performance.now()
     },
     did: (name: string): boolean => {
-      if (NOT_DONE.has(name) || !isReal(lastInput())) return false
+      const input = lastInput()
+      if (NOT_DONE.has(name) || !isReal(input)) return false
+      leading = !isTouched && LEADS.has(name) ? input : null
       if (!isTouched) touch()
       return true
     },
+    sent: () => {
+      leading = null
+    },
+    leadsOn: (isOwn: boolean): boolean => {
+      const input = lastInput()
+      return isReal(input) && (leading === input || (!isOwn && !isTouched))
+    },
+    release: touch,
     look: () => {
       if (!isTouched && isInFrame()) touch()
     },
     end: () => {
       stop()
       isTouched = true
+      leading = null
       waiting = []
     },
     isTouched: () => isTouched,

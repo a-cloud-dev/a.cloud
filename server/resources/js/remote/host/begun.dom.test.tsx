@@ -2,6 +2,11 @@ import { expect, test, vi } from 'vitest'
 import { begun, carried, FILE, opened, REFUSED, SAVE, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
 import { carry } from './carried.ts'
 
+vi.mock('@inertiajs/react', async (original) => ({
+  ...(await original<typeof import('@inertiajs/react')>()),
+  router: { visit: (_url: string, { onFinish }: { onFinish: () => void }) => onFinish() },
+}))
+
 const world = theWorld()
 startAnew()
 
@@ -35,7 +40,19 @@ test('nothing is stored before the person does something in the form, reading go
   expect(world.call).not.toHaveBeenCalled()
   expect(await send('get')).toEqual({})
   expect(world.call.mock.calls[0]?.[0]).toMatchObject({ headers: { 'X-Begun': 'held' } })
-  expect(session.begun.holdsBack()).toBe(true)
+  expect(session.begun.isStrict()).toBe(true)
+})
+
+test('a page that fails while it may only read is named to its author', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  world.call.mockResolvedValue({ errors: { call: 'failed 500' }, value: undefined })
+  const { send, input, act } = begun()
+  expect(await send('get')).toEqual({ call: 'failed 500' })
+  expect(warned.mock.calls).toEqual([[expect.stringContaining('plugin planner: GET / failed.')]])
+  input()
+  act(TITLE, 'change', 'typed')
+  await send('get')
+  expect(warned).toHaveBeenCalledTimes(1)
 })
 
 test('another view of the app keeps the guard, back and forth as well', async () => {
@@ -128,10 +145,32 @@ test('a begun form remembers nothing beyond its opening', () => {
   expect(said.findLast((message) => message.t === 'mount')).toMatchObject({ remembered: {} })
 })
 
-test('a page opened by a link of another app is held back in the same way, without values', async () => {
-  carry({ ...carried(), message: null, nodes: {} }, '/apps/planner/new?title=x')
+test('a page opened by a link of another app stores nothing by itself, without values, and reads as always', async () => {
+  carry({ ...carried(), message: null, nodes: {}, isLink: true }, '/apps/planner/new?title=x')
   const { said, send, session } = opened()
+  await send('get')
+  expect(world.call.mock.calls[0]?.[0].headers).not.toHaveProperty('X-Begun')
+  expect(session.begun.isStrict()).toBe(false)
   expect(said.find((message) => message.t === 'mount')).not.toHaveProperty('begun')
   expect(await send('post')).toEqual(REFUSED)
   expect(session.begun.shown()?.from.name).toBe('Letters')
+})
+
+test('a window that belongs to what was begun is named after it until it is sent, one from before is not', async () => {
+  const { session, windows, mount, input, act, visit } = opened()
+  windows(21)
+  carry(carried(), '/apps/planner/new')
+  mount()
+  windows(21, 22)
+  expect(session.begun.from(21)).toBeUndefined()
+  expect(session.begun.from(22)?.name).toBe('Letters')
+
+  world.now += 1000
+  input()
+  act(TITLE, 'change', 'typed')
+  windows(21, 22, 23)
+  expect(session.begun.from(22)?.name).toBe('Letters')
+  expect(session.begun.from(23)).toBeUndefined()
+  visit('/', 'post')
+  await vi.waitFor(() => expect(session.begun.from(22)).toBeUndefined())
 })

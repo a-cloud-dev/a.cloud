@@ -2,7 +2,7 @@ import type { BegunMessage } from '@a-cloud/ui/begin'
 import { giveToTab, takeFromOpener } from '@/ui/dom/handover'
 
 export type Giver = { app: string | null; name: string; address: string; logo?: string | null; icon: string }
-export type Carried = { app: string; message: BegunMessage | null; nodes: Record<string, number>; from: Giver; isTab: boolean }
+export type Carried = { app: string; message: BegunMessage | null; nodes: Record<string, number>; from: Giver; isTab: boolean; isLink?: true }
 
 const WAITS_MS = 30_000
 
@@ -18,6 +18,8 @@ export function carry(next: Carried | null, address: string): void {
 }
 
 export const isAwaited = (address: string): boolean => waiting !== null && address === awaited
+
+export const awaitsForm = (address: string): boolean => isAwaited(address) && waiting?.isLink !== true
 
 export function passed(address: string, app: string | null): void {
   if (!waiting || address === awaited) return
