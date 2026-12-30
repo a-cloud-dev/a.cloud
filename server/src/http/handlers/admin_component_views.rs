@@ -5,6 +5,7 @@ use acloud_api::{
 use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
+use acloud_base::Refused;
 use acloud_plugins::listing::localized;
 use acloud_rights::PROVIDER_OFF;
 use acloud_store::Error as StoreError;
@@ -109,11 +110,23 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         managed @ (ComponentError::Managed { .. }
         | ComponentError::InSet { .. }
         | ComponentError::NotTaken { .. }
+        | ComponentError::NeedsTakeover { .. }
+        | ComponentError::NeedsAllowance { .. }
         | ComponentError::Stopped(_)
         | ComponentError::NeedsApproval { .. }) => {
-            Failure::from(laravel::abort_with(409, managed.to_string()))
+            let refused = managed.refused().map(management_refusal);
+            refused.unwrap_or_else(|| Failure::from(laravel::abort(409)))
         }
     }
+}
+
+pub(crate) fn management_refusal(refused: Refused) -> Failure {
+    let input = InvalidInput::new().with("management", refused.code);
+    let input = refused
+        .parts
+        .into_iter()
+        .fold(input, |input, (part, value)| input.with(part, value));
+    Failure::from(laravel::Error::from(input))
 }
 
 fn needs_update(plugin: String, reason: &str) -> Failure {
@@ -192,6 +205,7 @@ fn schema_failure(failure: SchemaFailure) -> Failure {
         StoreError::Denied | StoreError::Base(acloud_base::Error::Forbidden) => {
             Failure::from(laravel::abort(403))
         }
+        StoreError::Refused(refused) => management_refusal(*refused),
         StoreError::NotFound => Failure::from(laravel::abort(404)),
         StoreError::Unavailable | StoreError::Base(_) => {
             tracing::error!(%failure, "a plugin database is unavailable");

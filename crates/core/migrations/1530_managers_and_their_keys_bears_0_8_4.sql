@@ -13,6 +13,7 @@ CREATE TABLE public.app_manager_keys (
         ARRAY['apps:read', 'apps:write', 'apps:approve', 'sources:write', 'pools:write']),
     networks cidr[] NOT NULL DEFAULT '{}',
     apps text[] CHECK (cardinality(apps) > 0),
+    takes_over boolean NOT NULL DEFAULT false,
     made_by bigint REFERENCES public.users (id) ON DELETE SET NULL,
     made_at bigint NOT NULL,
     expires_at bigint NOT NULL,
@@ -21,6 +22,7 @@ CREATE TABLE public.app_manager_keys (
     ended_at bigint,
     ended_why text CHECK (ended_why IN ('revoked', 'maker')),
     CHECK (expires_at > made_at AND expires_at <= made_at + 365 * 86400),
+    CHECK (apps IS NULL OR NOT abilities && ARRAY['sources:write', 'pools:write']),
     CHECK ((ended_at IS NULL) = (ended_why IS NULL))
 );
 

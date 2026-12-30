@@ -10,10 +10,11 @@ use sqlx::PgConnection;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::set_desired_on;
-use super::door::{WHOLE_APP, enter_to_adopt, found, overrule};
+use super::door::{enter_to_adopt, found, overrule};
 use super::error::ComponentError;
 use super::permit::{Change, ComponentGrant, permit_on};
 use super::resolve::ComponentEdge;
+use super::stopped::WHOLE_APP;
 use super::subscriptions::{ComponentSubscription, hear_on};
 
 const LONGEST_REASON: usize = 300;
@@ -32,6 +33,17 @@ const HAND_BACK: &str = "UPDATE plugin_management
     SET stopped_at = NULL, stopped_by = NULL, stopped_what = NULL, stopped_why = NULL
     WHERE plugin_id = $1 AND stopped_at IS NOT NULL";
 const END: &str = "DELETE FROM plugin_management WHERE plugin_id = $1 RETURNING manager_id";
+const REMEMBER_END: &str = "INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (plugin_id, manager_id) DO UPDATE SET ended_at = $3, allowed_at = NULL";
+const ALLOW_AGAIN: &str = "UPDATE plugin_management_ended SET allowed_at = $3
+    WHERE plugin_id = $1 AND manager_id = $2 AND allowed_at IS NULL";
+const MANAGED_FROM: &str =
+    "SELECT r.id AS source, coalesce(p.manifest_json ->> 'name', p.id) AS app
+    FROM plugin_management m JOIN plugins p ON p.id = m.plugin_id
+    JOIN plugin_component_publishers s ON s.plugin_id = p.id
+    JOIN plugin_registries r ON lower(trim(r.public_key_ed25519)) = s.authority
+    ORDER BY app";
 const END_SOURCE: &str =
     "DELETE FROM plugin_source_management WHERE source_id = $1 RETURNING manager_id";
 const APPS_OF: &str =
@@ -67,6 +79,17 @@ pub async fn managed_sources(c: &mut PgConnection) -> acloud_base::Result<Vec<Ma
     Ok(sqlx::query_as(MANAGED_SOURCES).fetch_all(c).await?)
 }
 
+pub async fn managed_from_sources(
+    c: &mut PgConnection,
+) -> acloud_base::Result<BTreeMap<String, Vec<String>>> {
+    let rows: Vec<(String, String)> = sqlx::query_as(MANAGED_FROM).fetch_all(c).await?;
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (source, app) in rows {
+        found.entry(source).or_default().push(app);
+    }
+    Ok(found)
+}
+
 #[derive(Clone, Copy)]
 pub enum Owned<'a> {
     App(&'a str),
@@ -86,6 +109,7 @@ pub async fn adopt(tx: &mut Tx, what: Owned<'_>, by: &By<'_>) -> Result<(), Comp
             if app.manager_id.is_some() {
                 return entered.require(c, [app.id.as_str()]).await;
             }
+            entered.require_takeover(c, app).await?;
             entered.hold(c, &app.id).await?;
             let details = json!({"set": reach.set});
             record_by(c, entered.by, "component.manage", &app.id, details).await?;
@@ -100,8 +124,9 @@ pub async fn adopt(tx: &mut Tx, what: Owned<'_>, by: &By<'_>) -> Result<(), Comp
             match manager {
                 Some(manager) if manager == reach.manager => return Ok(()),
                 Some(manager) => return Err(ComponentError::Managed { name, manager }),
-                None => entered.hold_source(c, source).await?,
+                None => entered.require_takeover_of(name)?,
             }
+            entered.hold_source(c, source).await?;
             let details = json!({"set": reach.set});
             record_by(c, entered.by, "registry.manage", source, details).await?;
         }
@@ -193,6 +218,28 @@ pub async fn hand_back(tx: &mut Tx, app: &str, by: &By<'_>) -> Result<(), Compon
     Ok(())
 }
 
+pub async fn allow_again(
+    tx: &mut Tx,
+    app: &str,
+    manager: &str,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let c = tx.conn().await?;
+    let entered = overrule(c, by).await?;
+    let done = sqlx::query(ALLOW_AGAIN)
+        .bind(app)
+        .bind(manager)
+        .bind(unix_now())
+        .execute(&mut *c)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(Error::NotFound.into());
+    }
+    let details = json!({"manager": manager});
+    record_by(c, entered.by, "component.allow_management", app, details).await?;
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 pub enum Ending<'a> {
     One(Owned<'a>),
@@ -238,6 +285,14 @@ async fn end_one(
         .fetch_optional(&mut *c)
         .await?;
     let manager = manager.ok_or(Error::NotFound)?;
+    if let Owned::App(app) = what {
+        sqlx::query(REMEMBER_END)
+            .bind(app)
+            .bind(&manager)
+            .bind(unix_now())
+            .execute(&mut *c)
+            .await?;
+    }
     record_by(c, by, action, id, json!({"manager": manager})).await?;
     Ok(())
 }

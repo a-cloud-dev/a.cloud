@@ -16,8 +16,9 @@ const SECONDS_PER_DAY: i64 = 86_400;
 const MAKE_MANAGER: &str = "INSERT INTO app_managers (id, made_by, made_at) VALUES ($1, $2, $3)
     ON CONFLICT (id) DO NOTHING";
 const MAKE_KEY: &str = "INSERT INTO app_manager_keys
-    (manager_id, name, key_hash, abilities, networks, apps, made_by, made_at, expires_at)
-    VALUES ($1, $2, $3, $4, $5::text[]::cidr[], $6, $7, $8, $9) RETURNING id";
+    (manager_id, name, key_hash, abilities, networks, apps, made_by, made_at, expires_at,
+     takes_over)
+    VALUES ($1, $2, $3, $4, $5::text[]::cidr[], $6, $7, $8, $9, $10) RETURNING id";
 const END_KEY: &str = "UPDATE app_manager_keys SET ended_at = $2, ended_why = 'revoked'
     WHERE id = $1 AND ended_at IS NULL RETURNING manager_id, name";
 const OPEN: &str = "UPDATE app_manager_keys k SET last_used_at = $2, last_used_from = $3
@@ -25,7 +26,7 @@ const OPEN: &str = "UPDATE app_manager_keys k SET last_used_at = $2, last_used_f
       AND (cardinality(k.networks) = 0 OR $3::inet <<= ANY (k.networks))
     RETURNING k.id, k.name, k.manager_id, k.made_by, k.abilities, k.apps, k.expires_at";
 const KEYS: &str = "SELECT k.id, k.manager_id, k.name, k.abilities, k.networks::text[] AS networks,
-        k.apps, coalesce(u.display_name, '') AS made_by, k.made_at, k.expires_at,
+        k.apps, k.takes_over, coalesce(u.display_name, '') AS made_by, k.made_at, k.expires_at,
         k.last_used_at, k.ended_at, k.ended_why
     FROM app_manager_keys k LEFT JOIN users u ON u.id = k.made_by ORDER BY k.id DESC";
 
@@ -36,6 +37,7 @@ pub struct NewKey {
     pub abilities: BTreeSet<Ability>,
     pub networks: Vec<String>,
     pub apps: Vec<String>,
+    pub takes_over: bool,
     pub days: i64,
 }
 
@@ -53,6 +55,7 @@ pub struct KeyView {
     pub abilities: Vec<String>,
     pub networks: Vec<String>,
     pub apps: Option<Vec<String>>,
+    pub takes_over: bool,
     pub made_by: String,
     pub made_at: i64,
     pub expires_at: i64,
@@ -114,6 +117,17 @@ fn checked(new: &NewKey) -> Result<&str> {
     if !(1..=LONGEST_DAYS).contains(&new.days) {
         return Err(Error::invalid("days", "a key lasts 1 to 365 days"));
     }
+    let of_the_instance = [Ability::WriteSources, Ability::WritePools];
+    if !new.apps.is_empty()
+        && of_the_instance
+            .iter()
+            .any(|one| new.abilities.contains(one))
+    {
+        return Err(Error::invalid(
+            "abilities",
+            "a key for named apps changes no sources and no pools",
+        ));
+    }
     if new.networks.len() > MOST_NAMES || new.apps.len() > MOST_NAMES {
         return Err(Error::invalid("apps", "name at most 64"));
     }
@@ -148,6 +162,7 @@ pub async fn make_key(tx: &mut Tx, new: &NewKey, by: &By<'_>) -> Result<(i64, St
         .bind(maker)
         .bind(now)
         .bind(now + new.days * SECONDS_PER_DAY)
+        .bind(new.takes_over)
         .fetch_one(&mut *c)
         .await
         .map_err(unreadable_network)?;
@@ -157,6 +172,7 @@ pub async fn make_key(tx: &mut Tx, new: &NewKey, by: &By<'_>) -> Result<(i64, St
         ("abilities", named.join(", ")),
         ("networks", new.networks.join(", ")),
         ("apps", new.apps.join(", ")),
+        ("takes_over", new.takes_over.to_string()),
         ("days", new.days.to_string()),
     ];
     let details = details.map(|(field, value)| (field.to_owned(), value));

@@ -38,7 +38,9 @@ pub(crate) fn refused(error: CapabilityError) -> Failure {
     let status = match error {
         CapabilityError::Denied => 403,
         CapabilityError::NotFound => 404,
-        CapabilityError::Invalid(_) | CapabilityError::Conflict(_) => 422,
+        CapabilityError::Invalid(_)
+        | CapabilityError::Conflict(_)
+        | CapabilityError::Refused(_) => 422,
         CapabilityError::Limit(_) => 429,
         CapabilityError::Unavailable => 503,
     };

@@ -24,6 +24,7 @@ mod shared_load;
 mod standing_state;
 mod storage;
 mod switched_off;
+mod taken_over;
 mod updated;
 mod who_did;
 mod who_may;

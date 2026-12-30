@@ -3431,14 +3431,19 @@ area = "plugins"
 title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
 status = "planned"
 ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
-endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/management", "DELETE /admin/managers/{id}/management"]
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "DELETE /admin/managers/{id}/management"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
   "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
   "crates/core/tests/component_activation/managed.rs::a_change_of_others_reaches_a_managed_app_only_through_the_same_connections",
   "crates/core/tests/component_activation/managed.rs::an_emergency_stops_the_manager_until_it_is_handed_back",
   "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
-  "server/tests/component_http/managed.rs::a_managed_app_answers_an_administrator_with_the_sentence_of_the_page",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
+  "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",
+  "crates/core/tests/component_activation/taken_over.rs::a_source_names_the_managed_apps_that_come_from_it",
+  "server/resources/js/features/store/managed.test.ts::a refusal of a managed app is said in the language of the person",
+  "server/tests/component_http/managed.rs::a_managed_app_answers_an_administrator_with_a_code_and_its_names",
 ]
 
 [[feature]]

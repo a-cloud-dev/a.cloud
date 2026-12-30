@@ -9,6 +9,8 @@ pub enum Error {
     #[error("{0}")]
     Conflict(String),
     #[error("{0}")]
+    Refused(Box<acloud_base::Refused>),
+    #[error("{0}")]
     Limit(String),
     #[error("unavailable")]
     Unavailable,
@@ -49,6 +51,7 @@ impl From<acloud_store::Error> for Error {
         match error {
             Store::Denied => Self::Denied,
             Store::NotFound => Self::NotFound,
+            Store::Refused(refused) => Self::Refused(refused),
             Store::Invalid(reason) => Self::Invalid(reason),
             Store::Conflict(reason) => Self::Conflict(reason),
             Store::Limit(reason) => Self::Limit(reason),

@@ -1,5 +1,5 @@
 import type { ComponentSourceView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import type { Ask } from './confirm'
@@ -9,13 +9,15 @@ type Props = { sources: ComponentSourceView[]; actions: EngineActions; ask: Ask 
 
 export function EngineSources({ sources, actions, ask }: Props) {
   const t = useT()
+  const format = useFormat()
 
   const change = (source: ComponentSourceView, trusted: boolean) => {
     const save = () => actions.run('put', `/admin/store/registries/${encodeURIComponent(source.registry)}/component-trust`, { trusted })
     if (trusted) return save()
+    const managed = source.managedApps.length === 0 ? '' : ` ${t('admin.engine.sources.distrustManaged', { apps: format.list(source.managedApps) })}`
     ask({
       title: t('admin.engine.sources.distrustTitle', { name: source.name }),
-      description: t('admin.engine.sources.distrustBody'),
+      description: `${t('admin.engine.sources.distrustBody')}${managed}`,
       confirmLabel: t('admin.engine.sources.distrust'),
       run: save,
     })

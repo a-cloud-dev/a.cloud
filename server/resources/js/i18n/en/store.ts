@@ -168,4 +168,13 @@ export const en = {
   'store.reading.offTitle': 'Switch off for everybody?',
   'store.reading.offBody': '{name} can then read none of these files. People who agreed: {count}. Their agreement is forgotten and the app is told to delete what it read.',
   'store.reading.off': 'Switch off',
+  'store.managed.anAdministrator': 'an administrator',
+  'store.managed.managed': '{app} is managed by {manager}. Change it in the file.',
+  'store.managed.inSet': '{app} is in the set {set} of the same manager.',
+  'store.managed.notTaken': '{app} is installed, but not managed by this file. Take it in first, or leave it out.',
+  'store.managed.needsTakeover': '{app} was set up by hand. This key may not take over apps that are already set up.',
+  'store.managed.needsAllowance': 'An administrator ended the management of {app} and must first allow it again on its page.',
+  'store.managed.needsApproval': 'This key may not allow anything new. An administrator has to allow: {what}',
+  'store.managed.stopped': '{app} was switched off by {by} on {day}: “{why}”. An administrator must hand it back on its page first.',
+  'store.managed.withdrawn': '{app} lost the permission {what}, taken away by {by} on {day}: “{why}”. An administrator must hand it back on its page first.',
 }

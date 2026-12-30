@@ -15,7 +15,7 @@ pub use keys::{
 pub const KEY_PREFIX: &str = "acmanage_";
 pub const LONGEST_DAYS: i64 = 365;
 
-const STANDING: &str = "SELECT manager_id, abilities, apps FROM app_manager_keys
+const STANDING: &str = "SELECT manager_id, abilities, apps, takes_over FROM app_manager_keys
     WHERE id = $1 AND made_by = $2 AND ended_at IS NULL AND expires_at > $3 FOR SHARE";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -85,11 +85,16 @@ pub struct Reach {
     pub set: String,
     abilities: BTreeSet<Ability>,
     apps: Option<BTreeSet<String>>,
+    takes_over: bool,
 }
 
 impl Reach {
     pub fn may(&self, ability: Ability) -> bool {
         self.abilities.contains(&ability)
+    }
+
+    pub const fn takes_over(&self) -> bool {
+        self.takes_over
     }
 
     pub fn reaches(&self, app: &str) -> bool {
@@ -102,6 +107,7 @@ struct Standing {
     manager_id: String,
     abilities: Vec<String>,
     apps: Option<Vec<String>>,
+    takes_over: bool,
 }
 
 pub(crate) async fn standing(c: &mut PgConnection, key: &ManagerKey) -> Result<Reach> {
@@ -117,6 +123,7 @@ pub(crate) async fn standing(c: &mut PgConnection, key: &ManagerKey) -> Result<R
     Ok(Reach {
         abilities: abilities(&found.abilities)?,
         apps: found.apps.map(|apps| apps.into_iter().collect()),
+        takes_over: found.takes_over,
         manager: found.manager_id,
         set: key.set.clone(),
     })

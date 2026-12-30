@@ -1,5 +1,11 @@
+use std::sync::LazyLock;
+
 use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentStaging, PluginRegistry};
 use serde_json::json;
+
+use crate::support::authority_of;
+
+static OF_THE_APP: LazyLock<String> = LazyLock::new(|| authority_of("app"));
 
 pub fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> ComponentStaging<'a> {
     ComponentStaging {
@@ -8,7 +14,7 @@ pub fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Com
             version: "2.0.0",
             digest: "2222222222222222222222222222222222222222222222222222222222222222",
             blob_hash: "2222222222222222222222222222222222222222222222222222222222222222",
-            authority: "authority-app",
+            authority: &OF_THE_APP,
         },
         manifest,
         imports: &[],

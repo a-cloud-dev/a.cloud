@@ -1,5 +1,9 @@
-use super::door::Stopped;
+use std::collections::BTreeMap;
+
+use acloud_base::Refused;
+
 use super::resolve::ResolveError;
+use super::stopped::{Stopped, WHOLE_APP};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ComponentError {
@@ -35,6 +39,12 @@ pub enum ComponentError {
         "{name} is installed, but not managed by this file. Take it in first, or leave it out."
     )]
     NotTaken { name: String },
+    #[error("{name} was set up by hand. This key may not take over apps that are already set up.")]
+    NeedsTakeover { name: String },
+    #[error(
+        "An administrator ended the management of {name} and must first allow it again on its page."
+    )]
+    NeedsAllowance { name: String },
     #[error("{0}")]
     Stopped(Box<Stopped>),
     #[error("This key may not allow anything new. An administrator has to allow: {what}")]
@@ -50,32 +60,71 @@ impl From<sqlx::Error> for ComponentError {
 }
 
 impl ComponentError {
-    pub const fn is_of_management(&self) -> bool {
-        matches!(
-            self,
-            Self::Managed { .. }
-                | Self::InSet { .. }
-                | Self::NotTaken { .. }
-                | Self::Stopped(_)
-                | Self::NeedsApproval { .. }
-        )
+    pub fn refused(&self) -> Option<Refused> {
+        let (code, parts) = match self {
+            Self::Managed { name, manager } => {
+                ("managed", vec![("app", name), ("manager", manager)])
+            }
+            Self::InSet { name, set } => ("in_set", vec![("app", name), ("set", set)]),
+            Self::NotTaken { name } => ("not_taken", vec![("app", name)]),
+            Self::NeedsTakeover { name } => ("needs_takeover", vec![("app", name)]),
+            Self::NeedsAllowance { name } => ("needs_allowance", vec![("app", name)]),
+            Self::NeedsApproval { what } => ("needs_approval", vec![("what", what)]),
+            Self::Stopped(stopped) => {
+                let code = if stopped.what == WHOLE_APP {
+                    "stopped"
+                } else {
+                    "withdrawn"
+                };
+                let Stopped {
+                    name,
+                    what,
+                    by,
+                    why,
+                    ..
+                } = stopped.as_ref();
+                (
+                    code,
+                    vec![("app", name), ("what", what), ("by", by), ("why", why)],
+                )
+            }
+            _ => return None,
+        };
+        let mut parts: BTreeMap<_, _> = parts
+            .into_iter()
+            .map(|(part, value)| (part, value.clone()))
+            .collect();
+        if let Self::Stopped(stopped) = self {
+            parts.insert("at", stopped.at.to_string());
+        }
+        Some(Refused {
+            code,
+            parts,
+            sentence: self.to_string(),
+        })
+    }
+
+    pub fn is_of_management(&self) -> bool {
+        self.refused().is_some()
     }
 }
 
 impl From<ComponentError> for acloud_rights::Error {
     fn from(error: ComponentError) -> Self {
-        match error {
-            ComponentError::Core(error) => error.into(),
-            other => Self::Conflict(other.to_string()),
+        match (error.refused(), error) {
+            (Some(refused), _) => Self::Refused(Box::new(refused)),
+            (None, ComponentError::Core(error)) => error.into(),
+            (None, other) => Self::Conflict(other.to_string()),
         }
     }
 }
 
 impl From<ComponentError> for acloud_store::Error {
     fn from(error: ComponentError) -> Self {
-        match error {
-            ComponentError::Core(error) => Self::Base(error),
-            other => Self::Conflict(other.to_string()),
+        match (error.refused(), error) {
+            (Some(refused), _) => Self::Refused(Box::new(refused)),
+            (None, ComponentError::Core(error)) => Self::Base(error),
+            (None, other) => Self::Conflict(other.to_string()),
         }
     }
 }

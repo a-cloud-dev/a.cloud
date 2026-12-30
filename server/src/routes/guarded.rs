@@ -162,6 +162,7 @@ fn managers(route: &mut Router) {
     route.delete("/managers/{id}/management", admin_managers::end_all);
     route.post("/apps/{id}/emergency", admin_managers::stop);
     route.delete("/apps/{id}/emergency", admin_managers::hand_back);
+    route.put("/apps/{id}/management", admin_managers::allow_again);
     route.delete("/apps/{id}/management", admin_managers::end);
 }
 

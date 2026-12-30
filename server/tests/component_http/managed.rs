@@ -3,6 +3,7 @@ use acloud_core::Cloud;
 use acloud_core::iam::{By, Client};
 use acloud_core::testing::committed;
 use acloud_people::managers::open_key;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -26,6 +27,7 @@ impl World {
     pub async fn manager_key(&self, manager: &str, abilities: &[&str], more: Value) -> String {
         let mut wanted = json!({
             "manager": manager, "name": "ci", "abilities": abilities, "days": 30,
+            "takesOver": true,
         });
         for (field, value) in more.as_object().into_iter().flatten() {
             wanted[field] = value.clone();
@@ -47,6 +49,21 @@ impl World {
             .await;
         let body = serde_json::from_str(&response.text()).unwrap_or_default();
         (response.status().as_u16(), body)
+    }
+
+    async fn visit_as_page(&self, method: &str, path: &str, body: Value) -> TestResponse {
+        let request = match method {
+            "PUT" => self.app.put(path),
+            _ => self.app.delete(path),
+        };
+        request
+            .acting_as(&self.admin)
+            .with_session(crate::support::confirmed())
+            .header("x-acloud-zone", "admin")
+            .header("x-inertia", "true")
+            .json(body)
+            .header("accept", "text/html, application/xhtml+xml")
+            .await
     }
 
     async fn taken_by(&self, key: &str, what: Owned<'_>) {
@@ -125,10 +142,13 @@ async fn only_an_administrator_who_confirmed_makes_a_key() {
         .json(wanted.clone())
         .await;
     assert!(unconfirmed.status().as_u16() >= 400);
+    let mut wanted = wanted;
+    wanted["abilities"] = json!(["sources:write"]);
     for (field, value) in [
         ("days", json!(366)),
         ("manager", json!("No Name")),
         ("abilities", json!([])),
+        ("apps", json!(["mail"])),
         ("networks", json!(["nowhere"])),
     ] {
         let mut wrong = wanted.clone();
@@ -141,7 +161,7 @@ async fn only_an_administrator_who_confirmed_makes_a_key() {
 }
 
 #[tokio::test]
-async fn a_managed_app_answers_an_administrator_with_the_sentence_of_the_page() {
+async fn a_managed_app_answers_an_administrator_with_a_code_and_its_names() {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[harbour("1.0.0")]);
@@ -172,12 +192,11 @@ async fn a_managed_app_answers_an_administrator_with_the_sentence_of_the_page() 
         ("DELETE", &app, json!({})),
         ("PUT", &trust, json!({"trusted": false})),
     ] {
-        let (status, answer) = world.admin_send(method, path, body).await;
-        assert_eq!(status, 409, "{method} {path}: {answer}");
-        assert!(
-            answer.contains("is managed by terraform-prod. Change it in the file."),
-            "{answer}"
-        );
+        world
+            .visit_as_page(method, path, body)
+            .await
+            .assert_invalid(&["app"])
+            .assert_invalid_messages(&[("management", "managed"), ("manager", "terraform-prod")]);
     }
 
     let emergency = format!("/admin/apps/{HARBOUR}/emergency");
@@ -189,6 +208,11 @@ async fn a_managed_app_answers_an_administrator_with_the_sentence_of_the_page() 
     let management = format!("/admin/apps/{HARBOUR}/management");
     let (status, _) = world.admin_send("DELETE", &management, json!({})).await;
     assert_eq!(status, 302);
+    let back = json!({"manager": "terraform-prod"});
+    let (status, _) = world.admin_send("PUT", &management, back.clone()).await;
+    assert_eq!(status, 302);
+    let (status, _) = world.admin_send("PUT", &management, back).await;
+    assert_eq!(status, 404);
     let (status, body) = world
         .admin_send("PUT", &settings, json!({"values": {"days": 3}}))
         .await;

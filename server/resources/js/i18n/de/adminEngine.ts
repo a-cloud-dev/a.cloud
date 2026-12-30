@@ -17,6 +17,7 @@ export const deAdminEngine = {
   'admin.engine.sources.trust': 'Komponenten von {name} vertrauen',
   'admin.engine.sources.distrustTitle': '{name} nicht mehr vertrauen?',
   'admin.engine.sources.distrustBody': 'Die Komponenten aus dieser Quelle antworten sofort nicht mehr, laufende Aufrufe beim jeweils nächsten Schritt.',
+  'admin.engine.sources.distrustManaged': 'Auch Apps, die aus einer Datei verwaltet werden, kommen von hier und stehen dann still: {apps}.',
   'admin.engine.sources.distrust': 'Vertrauen entziehen',
   'admin.engine.plugins.title': 'Installierte Komponenten',
   'admin.engine.plugins.body': 'Wähle pro Plugin eine Version für die nächste Generation.',

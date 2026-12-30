@@ -22,7 +22,7 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 11] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 12] = [
     (APPS, "plan_switch", "it only looks and rolls back"),
     (
         APPS,
@@ -63,6 +63,11 @@ const PAST_THE_DOOR: [(&str, &str, &str); 11] = [
         APPS,
         "hand_back",
         "an administrator ends the emergency, no manager can",
+    ),
+    (
+        APPS,
+        "allow_again",
+        "an administrator lets a manager begin again, no manager can",
     ),
     (
         APPS,

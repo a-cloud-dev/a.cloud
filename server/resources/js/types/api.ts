@@ -116,6 +116,8 @@ export type AiVisualBlock = { visualKind: AiVisualKind, title: string, chartType
 
 export type AiVisualKind = "chart" | "table" | "diagram" | "kpi_grid";
 
+export type AllowManagementRequest = { manager: string, };
+
 export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppEntry = { id: string, name: string, icon: string, href: string, };
@@ -192,7 +194,7 @@ export type ComponentReviewView = { selection: Array<ComponentArtifactView>, bin
 
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
 
-export type ComponentSourceView = { registry: string, name: string, key: string, trusted: boolean, };
+export type ComponentSourceView = { registry: string, name: string, key: string, trusted: boolean, managedApps: Array<string>, };
 
 export type ComponentSubscriptionView = { consumer: string, consumerDigest: string, source: string, name: string, approved: boolean, text: string | null, undeclared: boolean, };
 
@@ -214,7 +216,7 @@ export type CreateGroupRequest = { name: string, };
 
 export type CreateInvitationRequest = { email: string, displayName: string, groupIds: Array<number>, quotaBytes: number | null, validDays: number, };
 
-export type CreateManagerKeyRequest = { manager: string, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, days: number, };
+export type CreateManagerKeyRequest = { manager: string, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, days: number, };
 
 export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
 
@@ -414,6 +416,8 @@ export type ManageKeyView = { manager: string, key: string, abilities: Array<Man
 
 export type ManagedThing = { id: string, name: string, };
 
+export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_takeover" | "needs_allowance" | "needs_approval" | "stopped" | "withdrawn";
+
 export type ManagementStopView = { by: string | null, at: number, what: string, isWholeApp: boolean, why: string, };
 
 export type ManagementView = { manager: string, set: string, since: number, lastRunAt: number | null, keyEndedAt: number | null, stop: ManagementStopView | null, };
@@ -422,7 +426,7 @@ export type ManagerAbility = "apps:read" | "apps:write" | "apps:approve" | "sour
 
 export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft";
 
-export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
+export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
 
 export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, };
 

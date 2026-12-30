@@ -36,6 +36,7 @@ pub struct ManagerKeyView {
     pub abilities: Vec<ManagerAbility>,
     pub networks: Vec<String>,
     pub apps: Vec<String>,
+    pub takes_over: bool,
     pub made_by: String,
     #[ts(type = "number")]
     pub made_at: i64,
@@ -75,6 +76,7 @@ pub struct CreateManagerKeyRequest {
     pub abilities: Vec<ManagerAbility>,
     pub networks: Vec<String>,
     pub apps: Vec<String>,
+    pub takes_over: bool,
     #[ts(type = "number")]
     pub days: i64,
 }
@@ -154,6 +156,27 @@ pub struct ManagementView {
     #[ts(type = "number | null")]
     pub key_ended_at: Option<i64>,
     pub stop: Option<ManagementStopView>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "snake_case")]
+pub enum ManagementRefusalCode {
+    Managed,
+    InSet,
+    NotTaken,
+    NeedsTakeover,
+    NeedsAllowance,
+    NeedsApproval,
+    Stopped,
+    Withdrawn,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AllowManagementRequest {
+    pub manager: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

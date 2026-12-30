@@ -24,6 +24,8 @@ pub struct KeyInput {
     networks: Vec<String>,
     #[serde(default)]
     apps: Vec<String>,
+    #[serde(default)]
+    takes_over: bool,
     #[validate(min_value(1).message("min_value::min"), max_value(365).message("max_value::max"))]
     days: i64,
 }
@@ -34,6 +36,14 @@ pub struct KeyInput {
 pub struct ReasonInput {
     #[validate(required.message("required"), max_length(300).message("max_length::max"))]
     reason: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AllowInput {
+    #[validate(required.message("required"), max_length(48).message("max_length::max"))]
+    manager: String,
 }
 
 #[laravel::input]
@@ -74,6 +84,7 @@ pub(crate) async fn make_key(
         abilities: abilities.collect::<acloud_base::Result<_>>()?,
         networks: trimmed(input.networks),
         apps: trimmed(input.apps),
+        takes_over: input.takes_over,
         days: input.days,
     };
     let mut tx = cloud.base.begin();
@@ -168,6 +179,22 @@ pub(crate) async fn hand_back(
     let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
     management::hand_back(&mut tx, &app, &operator.by(&cloud))
+        .await
+        .map_err(component_failure)?;
+    tx.commit().await?;
+    Ok(Redirect::back())
+}
+
+pub(crate) async fn allow_again(
+    Authenticated(account): Authenticated<Account>,
+    Params(app): Params<String>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<AllowInput>,
+) -> Result<Redirect> {
+    let (input, arrived) = input.into_parts();
+    let operator = by::operator(&account, &arrived);
+    let mut tx = cloud.base.begin();
+    management::allow_again(&mut tx, &app, &input.manager, &operator.by(&cloud))
         .await
         .map_err(component_failure)?;
     tx.commit().await?;

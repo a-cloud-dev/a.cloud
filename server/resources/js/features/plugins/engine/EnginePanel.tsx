@@ -1,6 +1,7 @@
 import { useReducer } from 'react'
 import type { ComponentEngineView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
+import { managedSentence } from '@/features/store/managed'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
@@ -15,13 +16,15 @@ import { EngineSources } from './EngineSources'
 import { EngineStatus } from './EngineStatus'
 import { useEngineActions } from './useEngineActions'
 
-const FAILURES = { conflict: 'admin.engine.error.conflict', refused: 'admin.engine.error.refused', other: 'admin.engine.error.unsaved' } as const
+const FAILURES = { conflict: 'admin.engine.error.conflict', refused: 'admin.engine.error.refused', other: 'admin.engine.error.unsaved', managed: 'admin.engine.error.unsaved' } as const
 
 function FailureNotice({ failure, onDismiss }: { failure: Failure; onDismiss: () => void }) {
   const t = useT()
+  const format = useFormat()
   return (
     <Callout tone="danger" title={t(FAILURES[failure.kind])}>
-      {failure.reason === null ? null : <p className="break-words font-mono text-xs">{failure.reason}</p>}
+      {failure.kind === 'managed' ? <p>{managedSentence(t, format, failure.errors)}</p> : null}
+      {failure.kind === 'managed' || failure.reason === null ? null : <p className="break-words font-mono text-xs">{failure.reason}</p>}
       <Button variant="outlined" compact onClick={onDismiss}>
         {t('admin.engine.error.dismiss')}
       </Button>

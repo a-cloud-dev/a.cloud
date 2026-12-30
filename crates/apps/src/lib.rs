@@ -29,6 +29,7 @@ mod serving;
 pub mod settings;
 mod smaller;
 mod staging_checks;
+pub mod stopped;
 mod subscriptions;
 mod switch;
 mod to_install;

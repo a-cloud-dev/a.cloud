@@ -15,6 +15,8 @@ use bytes::Bytes;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+pub use super::chain::{Chain, QUERY, STORE, chain};
+
 pub type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
@@ -115,7 +117,7 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
 }
 
 pub fn authority_of(plugin: &str) -> String {
-    format!("authority-{plugin}")
+    blake3::hash(plugin.as_bytes()).to_hex().to_string()
 }
 
 impl World {
@@ -136,6 +138,13 @@ impl World {
     }
 
     pub async fn stage(&self, spec: Spec) -> TestResult<ArtifactRef> {
+        let plugin = spec.plugin;
+        let staged = self.stage_by(spec, &By::System("test")).await?;
+        self.turn(plugin, true).await?;
+        Ok(staged)
+    }
+
+    pub async fn stage_by(&self, spec: Spec, by: &By<'_>) -> TestResult<ArtifactRef> {
         let content = format!("{}@{}", spec.plugin, spec.version);
         let digest = blake3::hash(content.as_bytes()).to_hex().to_string();
         let stored = self.store(content.into_bytes()).await?;
@@ -173,13 +182,12 @@ impl World {
                     files: &files,
                     registry_id: None,
                 },
-                &By::System("test"),
+                by,
             )
             .await
             .map(drop)
         })
         .await?;
-        self.turn(spec.plugin, true).await?;
         Ok(ArtifactRef::new(spec.plugin, digest))
     }
 
@@ -361,38 +369,4 @@ pub fn edge(consumer: &ArtifactRef, interface: &str, provider: &ArtifactRef) -> 
         provider: provider.plugin.clone(),
         provider_digest: provider.digest.clone(),
     }
-}
-
-pub const QUERY: &str = "vendor:data/query@1.0.0";
-pub const STORE: &str = "vendor:data/store@1.0.0";
-
-pub struct Chain {
-    pub app: ArtifactRef,
-    pub middle: ArtifactRef,
-    pub base: ArtifactRef,
-    pub query: ComponentEdge,
-    pub store: ComponentEdge,
-}
-
-impl Chain {
-    pub fn all(&self) -> [&ArtifactRef; 3] {
-        [&self.app, &self.middle, &self.base]
-    }
-}
-
-pub async fn chain(world: &World) -> TestResult<Chain> {
-    let app = world.stage(spec("app").needs(QUERY)).await?;
-    let middle = world
-        .stage(spec("middle").offers(QUERY).needs(STORE))
-        .await?;
-    let base = world.stage(spec("base").offers(STORE)).await?;
-    let query = world.approve(&app, QUERY, &middle).await?;
-    let store = world.approve(&middle, STORE, &base).await?;
-    Ok(Chain {
-        app,
-        middle,
-        base,
-        query,
-        store,
-    })
 }

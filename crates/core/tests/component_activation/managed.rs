@@ -26,18 +26,21 @@ const LEFT_OPEN: [(&str, &str); 11] = [
     ("require_stored", "it only looks, for the manager"),
 ];
 
-fn wanted(manager: &str, abilities: &[Ability], apps: &[&str]) -> NewKey {
+pub fn wanted(manager: &str, abilities: &[Ability], apps: &[&str]) -> NewKey {
     NewKey {
         manager: manager.to_owned(),
         name: "ci".to_owned(),
         abilities: abilities.iter().copied().collect::<BTreeSet<_>>(),
         networks: Vec::new(),
         apps: apps.iter().map(|app| (*app).to_owned()).collect(),
+        takes_over: true,
         days: 30,
     }
 }
 
-async fn key(world: &World, maker: i64, new: &NewKey) -> TestResult<ManagerKey> {
+pub const OF_APPS: [Ability; 3] = [Ability::ReadApps, Ability::WriteApps, Ability::ApproveApps];
+
+pub async fn key(world: &World, maker: i64, new: &NewKey) -> TestResult<ManagerKey> {
     let by = world.cloud.by(maker);
     let (_, secret) = committed(&world.cloud, async |tx| make_key(tx, new, &by).await).await?;
     let opened = committed(&world.cloud, async |tx| {
@@ -47,11 +50,11 @@ async fn key(world: &World, maker: i64, new: &NewKey) -> TestResult<ManagerKey> 
     Ok(opened.on("office")?)
 }
 
-fn by_key<'a>(world: &'a World, key: &ManagerKey) -> By<'a> {
+pub fn by_key<'a>(world: &'a World, key: &ManagerKey) -> By<'a> {
     By::Manager(&world.cloud.iam, key.clone(), client())
 }
 
-async fn taken(world: &World, by: &By<'_>, apps: &[&str]) -> TestResult {
+pub async fn taken(world: &World, by: &By<'_>, apps: &[&str]) -> TestResult {
     committed(&world.cloud, async |tx| {
         for app in apps {
             adopt(tx, Owned::App(app), by).await?;
@@ -62,7 +65,7 @@ async fn taken(world: &World, by: &By<'_>, apps: &[&str]) -> TestResult {
     Ok(())
 }
 
-async fn started(db: PgPool) -> TestResult<(World, Chain, i64, ManagerKey)> {
+pub async fn started(db: PgPool) -> TestResult<(World, Chain, i64, ManagerKey)> {
     let world = world(db)?;
     let chain = chain(&world).await?;
     world.activate(&chain.all()).await?;
@@ -286,12 +289,7 @@ async fn a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may(db: PgPoo
         &wanted("terraform-prod", &[Ability::ReadApps], &[]),
     )
     .await?;
-    let narrow = key(
-        &world,
-        root,
-        &wanted("terraform-prod", &Ability::ALL, &["app"]),
-    )
-    .await?;
+    let narrow = key(&world, root, &wanted("terraform-prod", &OF_APPS, &["app"])).await?;
     let ended = key(&world, root, &wanted("terraform-prod", &Ability::ALL, &[])).await?;
     let orphan = key(&world, maker, &wanted("terraform-prod", &Ability::ALL, &[])).await?;
     turned(&world, false, &by_key(&world, &orphan)).await?;

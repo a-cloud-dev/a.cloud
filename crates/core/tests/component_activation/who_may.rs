@@ -1,4 +1,4 @@
-use acloud_apps::management::{Ending, Owned, Withdraw, adopt, end, hand_back, stop};
+use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
     Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSubscription, Cutover,
     Expected, Schema, To, switch, turn, uninstall,
@@ -161,10 +161,10 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
             .await
             .map_err(|error| match error {
                 acloud_store::Error::Base(error) => error.into(),
-                acloud_store::Error::Conflict(reason) if reason.contains(" is managed by ") => {
+                acloud_store::Error::Refused(refused) if refused.code == "managed" => {
                     ComponentError::Managed {
                         name: "app".to_owned(),
-                        manager: reason,
+                        manager: refused.sentence,
                     }
                 }
                 other => Error::invalid("prepare", other.to_string()).into(),
@@ -280,6 +280,10 @@ async fn trying_management(world: &World, by: &By<'_>) -> Tried {
             let mut tx = world.cloud.base.begin();
             hand_back(&mut tx, "app", by).await
         }),
+        ("allow_again", {
+            let mut tx = world.cloud.base.begin();
+            allow_again(&mut tx, "app", "terraform-prod", by).await
+        }),
         ("end", {
             let mut tx = world.cloud.base.begin();
             end(&mut tx, Ending::One(app), by).await
@@ -359,7 +363,7 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
     assert_eq!(refused, 0);
     assert_eq!(
         management_is_for_people(&world, &world.cloud.by(root)).await,
-        ["stop", "hand_back", "end"]
+        ["stop", "hand_back", "allow_again", "end"]
     );
     Ok(())
 }

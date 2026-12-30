@@ -9,6 +9,7 @@ use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
 use super::generations::lock_scope;
 use super::resolve::Graph;
+use super::stopped::Stopped;
 
 const LOCK: &str = "SELECT scope FROM plugin_component_scopes WHERE scope = $1 FOR UPDATE";
 const APPS: &str = "SELECT p.id, coalesce(p.manifest_json ->> 'name', p.id) AS name,
@@ -24,6 +25,10 @@ const SOURCES: &str = "SELECT r.id, r.name, m.manager_id, m.set_name, NULL::bigi
         ($2, (SELECT lower(trim(own.public_key_ed25519)) FROM plugin_registries own WHERE own.id = $1))";
 const HOLD: &str = "INSERT INTO plugin_management (plugin_id, manager_id, set_name, since)
     VALUES ($1, $2, $3, $4) ON CONFLICT (plugin_id) DO NOTHING";
+const ENDED: &str = "SELECT plugin_id, allowed_at IS NOT NULL FROM plugin_management_ended
+    WHERE plugin_id = ANY ($1) AND manager_id = $2";
+const BEGIN_AGAIN: &str =
+    "DELETE FROM plugin_management_ended WHERE plugin_id = $1 AND manager_id = $2";
 const HOLD_SOURCE: &str = "INSERT INTO plugin_source_management
     (source_id, manager_id, set_name, since) VALUES ($1, $2, $3, $4)
     ON CONFLICT (source_id) DO NOTHING";
@@ -56,48 +61,10 @@ impl Found {
         ComponentError::Stopped(Box::new(Stopped {
             name: self.name.clone(),
             what: self.stopped_what.clone().unwrap_or_default(),
-            by: self
-                .stopped_by
-                .clone()
-                .unwrap_or_else(|| "an administrator".to_owned()),
+            by: self.stopped_by.clone().unwrap_or_default(),
             why: self.stopped_why.clone().unwrap_or_default(),
             at,
         }))
-    }
-}
-
-pub const WHOLE_APP: &str = "app";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Stopped {
-    pub name: String,
-    pub what: String,
-    pub by: String,
-    pub why: String,
-    pub at: i64,
-}
-
-impl std::fmt::Display for Stopped {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let day = jiff::Timestamp::from_second(self.at)
-            .map(|moment| moment.strftime("%-d %B %Y").to_string())
-            .unwrap_or_default();
-        let Self {
-            name,
-            what,
-            by,
-            why,
-            ..
-        } = self;
-        if what == WHOLE_APP {
-            write!(formatter, "{name} was switched off")?;
-        } else {
-            write!(formatter, "{name} lost the permission {what}, taken away")?;
-        }
-        write!(
-            formatter,
-            " by {by} on {day}: '{why}'. An administrator must hand it back on its page first."
-        )
     }
 }
 
@@ -282,12 +249,66 @@ impl<'a> Entered<'a> {
             return Err(acloud_base::Error::Forbidden.into());
         }
         let found = found(c, &apps).await?;
-        apps.iter()
-            .try_for_each(|app| decide(found.get(*app), reach))
+        for app in &apps {
+            decide(found.get(*app), reach)?;
+        }
+        let new: Vec<&str> = apps
+            .into_iter()
+            .filter(|app| !found.contains_key(*app))
+            .collect();
+        let ended = self.ended(c, &new).await?;
+        match ended.into_iter().find(|(_, is_allowed)| !is_allowed) {
+            Some((name, _)) => Err(ComponentError::NeedsAllowance { name }),
+            None => Ok(()),
+        }
+    }
+
+    async fn ended(
+        &self,
+        c: &mut PgConnection,
+        apps: &[&str],
+    ) -> Result<BTreeMap<String, bool>, ComponentError> {
+        let Some(reach) = self.reach.as_ref().filter(|_| !apps.is_empty()) else {
+            return Ok(BTreeMap::new());
+        };
+        let rows: Vec<(String, bool)> = sqlx::query_as(ENDED)
+            .bind(apps)
+            .bind(&reach.manager)
+            .fetch_all(c)
+            .await?;
+        Ok(rows.into_iter().collect())
+    }
+
+    pub(super) async fn require_takeover(
+        &self,
+        c: &mut PgConnection,
+        app: &Found,
+    ) -> Result<(), ComponentError> {
+        let name = app.name.clone();
+        match self.ended(c, &[&app.id]).await?.get(&app.id) {
+            Some(true) => Ok(()),
+            Some(false) => Err(ComponentError::NeedsAllowance { name }),
+            None => self.require_takeover_of(name),
+        }
+    }
+
+    pub(super) fn require_takeover_of(&self, name: String) -> Result<(), ComponentError> {
+        if self.reach.as_ref().is_some_and(Reach::takes_over) {
+            return Ok(());
+        }
+        Err(ComponentError::NeedsTakeover { name })
     }
 
     pub(super) async fn hold(&self, c: &mut PgConnection, app: &str) -> Result<(), ComponentError> {
-        self.held(c, HOLD, app).await
+        self.held(c, HOLD, app).await?;
+        if let Some(reach) = &self.reach {
+            sqlx::query(BEGIN_AGAIN)
+                .bind(app)
+                .bind(&reach.manager)
+                .execute(c)
+                .await?;
+        }
+        Ok(())
     }
 
     pub(super) async fn hold_source(

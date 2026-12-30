@@ -269,6 +269,7 @@ fn fault(error: CapabilityError) -> Fault {
         CapabilityError::NotFound => Fault::new(FaultKind::NotFound, ""),
         CapabilityError::Invalid(message) => Fault::new(FaultKind::Invalid, message),
         CapabilityError::Conflict(message) => Fault::new(FaultKind::Conflict, message),
+        CapabilityError::Refused(refused) => Fault::new(FaultKind::Conflict, refused.sentence),
         CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),
         CapabilityError::Unavailable => Fault::new(FaultKind::Unavailable, ""),
     }
