@@ -1,4 +1,5 @@
 use crate::common::*;
+use acloud_base::audit;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -43,4 +44,37 @@ async fn sweeping_while_the_same_content_is_stored_never_loses_the_file(db: PgPo
         sweeper.await.unwrap().unwrap();
         assert!(blobs.local(&stored.hash).await.is_ok());
     }
+}
+
+#[sqlx::test]
+async fn destroying_what_lies_in_the_bin_leaves_a_row_in_the_trail(db: sqlx::PgPool) {
+    let w = crate::common::world(db);
+    let ann = crate::common::user(&w, "ann").await;
+    let root = crate::common::root_id(&w, ann).await;
+    let files = w.cloud.files();
+    let one = crate::common::file(&w, ann, root, "one.txt", "1").await;
+    let two = crate::common::file(&w, ann, root, "two.txt", "2").await;
+    files.trash(ann, one.node.id).await.unwrap();
+    files.purge(ann, one.node.id).await.unwrap();
+    files.trash(ann, two.node.id).await.unwrap();
+    files.empty_trash(ann).await.unwrap();
+    files.empty_trash(ann).await.unwrap();
+
+    let mut connection = w.cloud.base.connection().await.unwrap();
+    let csv = audit::export(&mut connection, &audit::Filter::default())
+        .await
+        .unwrap();
+    let written = String::from_utf8(csv).unwrap();
+
+    assert_eq!(
+        written.matches("ann,file.purge,ok,file,").count(),
+        1,
+        "{written}"
+    );
+    assert!(written.contains("one.txt"), "{written}");
+    assert_eq!(
+        written.matches("ann,file.trash_empty,ok").count(),
+        1,
+        "{written}"
+    );
 }

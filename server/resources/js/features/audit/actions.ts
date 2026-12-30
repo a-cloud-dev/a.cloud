@@ -18,6 +18,8 @@ export const AUDIT_ACTIONS = [
   'app_password.grant',
   'app_password.revoke',
   'app_password.revoke_all',
+  'file.purge',
+  'file.trash_empty',
   'share.create',
   'share.update',
   'share.delete',
@@ -110,7 +112,7 @@ type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
-  { id: 'files', prefixes: 'share.' },
+  { id: 'files', prefixes: 'share.,file.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
   { id: 'admin', prefixes: 'admin.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
 ] as const

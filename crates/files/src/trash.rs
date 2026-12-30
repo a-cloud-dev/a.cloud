@@ -1,5 +1,6 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
+use acloud_base::audit::{Event, Outcome, append};
 use acloud_base::secret::unix_now;
 use acloud_base::{Ctx, Error, Result, Tx, only};
 use sqlx::PgConnection;
@@ -101,8 +102,13 @@ pub async fn empty_my_trash(tx: &mut Tx, ctx: &Ctx<'_>) -> Result<()> {
     tx.hold(&[person]).await?;
     let c = tx.conn().await?;
     require_bin(c, ctx, person, Permissions::DELETE).await?;
-    sqlx::query(EMPTY).bind(person).execute(c).await?;
-    Ok(())
+    let gone = sqlx::query(EMPTY).bind(person).execute(&mut *c).await?;
+    if gone.rows_affected() == 0 {
+        return Ok(());
+    }
+    let count = BTreeMap::from([("items".to_owned(), gone.rows_affected().to_string())]);
+    let emptied = Event::new(Some(person), "file.trash_empty", Outcome::Ok).with(count);
+    append(c, &[emptied]).await
 }
 
 pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
@@ -118,6 +124,13 @@ pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
             require_bin(c, ctx, held.node.owner_id, Permissions::DELETE).await?;
         }
         sqlx::query(PURGE_TREE).bind(id).execute(&mut *c).await?;
+        let person = ctx.require_person()?;
+        let gone = Event::new(Some(person), "file.purge", Outcome::Ok).about(
+            "file",
+            &id.to_string(),
+            &held.node.name,
+        );
+        append(c, &[gone]).await?;
     }
     Ok(())
 }
