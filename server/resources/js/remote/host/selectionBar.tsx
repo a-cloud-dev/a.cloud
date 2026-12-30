@@ -8,7 +8,7 @@ import { SelectionBar, type ChosenAction } from '@/ui/SelectionBar'
 import { isBarred, useTold } from './pageActions.ts'
 import { sends, useTree, type PartProps } from './part.ts'
 
-type Told = ReturnType<ReturnType<typeof useTold>>
+type Told = NonNullable<ReturnType<ReturnType<typeof useTold>>>
 
 function Shown({ action, values, press }: { action: BarAction; values: Map<string, Told['values'][number][1]>; press: (id: string) => void }) {
   const { disabled, pressed, count } = values.get(action.id) ?? {}

@@ -2,12 +2,14 @@ import { act, useRef } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { draw, press, startPage } from '@/test-page'
 import type { DialogAsked, MenuAsked } from '../surface/protocol.ts'
+import type { Beginning } from './useBegin.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
 
 const twice: DialogAsked = { t: 'dialog', id: 1, clicked: true, title: 'Page', confirm: 'Apply', tabs: [{ title: 'Paper', fields: { top: { kind: 'text', label: 'Top' } } }, { title: 'Margins', fields: { top: { kind: 'text', label: 'Top' } } }] }
 let clicks = true
 let time = 1000
 const copy = vi.fn(async () => undefined)
+const beginning: Beginning = { offers: () => [], run: () => undefined, entries: () => [] }
 const reach = { clickArrived: async () => clicks }
 
 beforeEach(() => {
@@ -22,7 +24,7 @@ async function surface() {
   const asking: { ask?: Ask } = {}
   function Surface() {
     const frame = useRef<HTMLIFrameElement>(null)
-    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy)
+    const { ask, allow, shown } = useSurfaceAsking(frame, 'Easel', copy, beginning)
     return (
       <>
         <iframe ref={frame} title="Drawing" />

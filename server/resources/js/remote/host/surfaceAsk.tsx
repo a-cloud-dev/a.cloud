@@ -10,6 +10,8 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import type { Copied } from './useCopy.ts'
 import type { DialogAsked, EmojiAsked, MenuAsked } from '../surface/protocol.ts'
 import { menuEntries } from './actions.tsx'
+import { beginMenu } from './begin.tsx'
+import type { Beginning } from './useBegin.ts'
 import { fieldsTwice } from './askedTabs.ts'
 import { fieldsAstray } from './askedWhen.ts'
 import { useGrant } from './surfaceGrant.ts'
@@ -78,14 +80,21 @@ function useStartAtFirst(wanted: boolean) {
   useEffect(() => (wanted ? nextFrame(() => document.querySelector<HTMLElement>(FIRST_ITEM)?.focus()) : undefined), [wanted])
 }
 
+type AskedEntry = MenuAsked['entries'][number]
+type AskedBegin = Extract<AskedEntry, { begin: unknown }>
+
+const isAskedBegin = (entry: AskedEntry): entry is AskedBegin => 'begin' in entry
+
+const itemsOf = ({ entries }: MenuAsked) => entries.map((entry) => (isAskedBegin(entry) ? entry : { ...entry, icon: isIcon(entry.icon) ? entry.icon : undefined }))
+
 type Copy = (given: Copied) => Promise<void>
 type AnchoredProps<Asked> = { asked: Asked; box: Box; answer: (value: string | null) => void }
 
 const placed = (style: Omit<Box, 'ceiling'>) => <span aria-hidden className="pointer-events-none fixed" style={style} />
 
-function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, answer }: AnchoredProps<MenuAsked> & { copy: Copy }) {
+function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, beginning, answer }: AnchoredProps<MenuAsked> & { copy: Copy; beginning: Beginning }) {
   useStartAtFirst(asked.keyboard)
-  const items = asked.entries.map((entry) => ({ ...entry, icon: isIcon(entry.icon) ? entry.icon : undefined }))
+  const items = itemsOf(asked)
   return createPortal(
     <Menu
       open
@@ -97,7 +106,16 @@ function AnchoredMenu({ asked, box: { ceiling, ...place }, copy, answer }: Ancho
       entries={menuEntries({ items }, (item) => {
         if (item.copy !== undefined) void copy(item.copy)
         answer(item.id)
-      })}
+      }, (item) =>
+        beginMenu(
+          beginning.entries(item.id, item.begin).map(({ run, ...entry }) => ({
+            ...entry,
+            run: () => {
+              answer(null)
+              run()
+            },
+          })),
+        ))}
     />,
     document.body,
   )
@@ -107,7 +125,7 @@ function AnchoredEmoji({ box: { left, top, width, height }, answer }: Omit<Ancho
   return createPortal(<EmojiPicker open restoreFocus={false} trigger={placed({ left, top, width, height })} onOpenChange={(open) => (open ? undefined : answer(null))} onChoose={answer} />, document.body)
 }
 
-export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string, copy: Copy): { ask: Ask; allow: () => void; shown: ReactNode } {
+export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app: string, copy: Copy, beginning: Beginning): { ask: Ask; allow: () => void; shown: ReactNode } {
   const [shown, setShown] = useState<Shown | null>(null)
   const pending = useRef<((value: unknown) => void) | null>(null)
   const turn = useRef(0)
@@ -135,6 +153,7 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
     const isGranted = grant.take()
     const element = frame.current
     if (!element || !isInFront(element)) return null
+    if (asked.t === 'menu' && !asked.entries.some((entry) => !isAskedBegin(entry) || beginning.offers(entry.begin).length > 0)) return null
     const twice = asked.t === 'dialog' ? fieldsTwice(asked) : []
     if (twice.length > 0) throw new Error(`more than one field of this dialog is called ${twice.join(', ')}`)
     const astray = asked.t === 'dialog' ? fieldsAstray(asked) : []
@@ -160,5 +179,5 @@ export function useSurfaceAsking(frame: RefObject<HTMLIFrameElement | null>, app
   const { turn: key, asked } = shown
   if (asked.t === 'dialog') return { ...asking, shown: <Dialog.View key={key} asked={asked} app={app} answer={chosen} /> }
   if (!('box' in shown)) return asking
-  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} copy={copy} asked={asked} box={shown.box} answer={chosen} /> }
+  return { ...asking, shown: asked.t === 'emoji' ? <AnchoredEmoji key={key} box={shown.box} answer={chosen} /> : <AnchoredMenu key={key} copy={copy} beginning={beginning} asked={asked} box={shown.box} answer={chosen} /> }
 }

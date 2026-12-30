@@ -1,0 +1,17 @@
+export const enBegin = {
+  'begin.title': 'Continue with',
+  'begin.always': 'Always use this app for “{action}”',
+  'begin.from': 'From {name}',
+  'begin.back': 'Back to {name}',
+  'begin.menu': 'Continue with',
+  'begin.tooMuch.people': 'Too many people: at most 50 can go along.',
+  'begin.tooMuch.files': 'Too many files: at most 20 can go along.',
+  'begin.tooMuch.size': 'That is too much to take along. Choose less.',
+  'begin.lost': 'What you wanted to take along did not arrive. Please go back and try again.',
+  'begin.refused': 'The file could not be handed over. Try again or remove it.',
+  'begin.files': 'Files',
+  'begin.files.linked': '{name} can open this file once you save.',
+  'begin.files.linkedMany': '{name} can open these files once you save.',
+  'begin.files.copied': '{name} gets a copy once you save.',
+  'begin.files.copiedMany': '{name} gets copies once you save.',
+}

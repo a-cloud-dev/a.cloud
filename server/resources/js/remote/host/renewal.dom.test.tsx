@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { GuestMessage, HostMessage } from '@a-cloud/ui/protocol'
 import { holdsWork, subscribeRenewal } from './renewal.ts'
-import { sessionFor, type Load, type PluginRef } from './session.ts'
+import type { Load, PluginRef } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 const server = vi.hoisted(() => ({ answer: (_: { value: undefined; errors: object }) => {} }))
 

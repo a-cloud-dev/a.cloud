@@ -7,7 +7,8 @@ import { guestMessage } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import { holdsWork } from './renewal.ts'
 import { RemoteView } from './RemoteView.tsx'
-import { sessionFor, type Load, type PluginRef } from './session.ts'
+import type { Load, PluginRef } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()),

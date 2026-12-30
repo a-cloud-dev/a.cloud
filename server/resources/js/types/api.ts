@@ -6,7 +6,11 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, revision: number, };
+
+export type AdminBeginRequest = { what: string, isDefault: boolean, };
+
+export type AdminBeginView = { what: string, name: string, isDefault: boolean, };
 
 export type AdminKeyView = { tenant: string, name: string, label: string, public: string, createdAt: number, };
 
@@ -127,6 +131,20 @@ export type AuditEventView = { id: number, at: number, actor: string, action: st
 export type AuditPage = { events: Array<AuditEventView>, hasMore: boolean, };
 
 export type AuditSettings = { retentionDays: number, };
+
+export type BeginApp = { id: string, name: string, logo: string | null, offers: Array<BeginOffer>, };
+
+export type BeginDefaultRequest = { what: string, app: string | null, };
+
+export type BeginOffer = { what: string, name: string, icon: string, path: string, takes: { [key in string]: BeginTakes }, needs: Array<string>, };
+
+export type BeginTakes = "line" | "text" | "moment" | "people" | "link" | "files" | "copies";
+
+export type Begins = { apps: Array<BeginApp>, defaults: { [key in string]: string }, };
+
+export type BegunFileRequest = { what: string, node: number, from: string | null, };
+
+export type BegunFileView = { id: string, isCopy: boolean, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 

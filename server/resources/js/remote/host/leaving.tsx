@@ -4,7 +4,7 @@ import { usePage } from '@inertiajs/react'
 import type { PendingVisit } from '@inertiajs/core'
 import { isOwnVisit } from '@/ui/dom/ownVisits'
 import type { Session } from './session.ts'
-import { keptWindow } from './kept.ts'
+import { keptWindow, unsavedIn } from './kept.ts'
 import { useLeaving } from './useLeaving.ts'
 import { holdsPageWords, holdsWords, useHoldsWords } from './words.ts'
 
@@ -33,6 +33,13 @@ export function PageGuard({ session, unsaved }: Page) {
 }
 
 const losesWords = (session: Session): boolean => holdsPageWords(session) || (holdsWords(session) && !keptWindow(session.state().tree))
+
+export function wouldLose(session: Session): boolean {
+  const { tree } = session.state()
+  const nodes = [...tree.nodes.values()]
+  const isUnsaved = nodes.some((node) => node.type === 'Page' && (node.props.unsaved === true || (node.props.unsaved === false && session.typing())))
+  return isUnsaved || losesWords(session) || (unsavedIn(tree) && !keptWindow(tree))
+}
 
 const SIGN_OUT = '/logout'
 

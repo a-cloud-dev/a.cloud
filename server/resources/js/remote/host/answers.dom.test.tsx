@@ -8,7 +8,8 @@ import { servePlugin, type Plugin } from '@a-cloud/ui/runtime'
 import { NAV_SLOT, slotTarget } from '@/ui/slot'
 import { PluginNavigation } from './navigation.tsx'
 import { RemoteView } from './RemoteView.tsx'
-import { sessionFor, type Load, type PluginRef, type Shown } from './session.ts'
+import type { Load, PluginRef, Shown } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 

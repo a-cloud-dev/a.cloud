@@ -67,6 +67,8 @@ export const en = {
   'store.permissions': 'Permissions',
   'store.versions': 'Versions',
   'store.opens': 'Opens files',
+  'store.begins': 'From other apps',
+  'store.begins.default': 'Default app for “{action}”',
   'store.opens.default': 'Default app for .{extension} files',
   'store.needsUpdate': 'Does not run until it is updated. Its data is kept.',
   'store.needsCloud': 'Needs a.cloud {version}. Update a.cloud first.',

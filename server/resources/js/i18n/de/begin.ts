@@ -1,0 +1,19 @@
+import type { enBegin } from '../en/begin'
+
+export const deBegin: Record<keyof typeof enBegin, string> = {
+  'begin.title': 'Weiter mit',
+  'begin.always': 'Für „{action}“ immer diese App verwenden',
+  'begin.from': 'Aus {name}',
+  'begin.back': 'Zurück zu {name}',
+  'begin.menu': 'Weiter mit',
+  'begin.tooMuch.people': 'Zu viele Personen: Höchstens 50 können mitgehen.',
+  'begin.tooMuch.files': 'Zu viele Dateien: Höchstens 20 können mitgehen.',
+  'begin.tooMuch.size': 'Das ist zu viel zum Mitnehmen. Wähle weniger aus.',
+  'begin.lost': 'Was du mitnehmen wolltest, ist nicht angekommen. Geh zurück und versuche es noch einmal.',
+  'begin.refused': 'Die Datei konnte nicht übergeben werden. Versuche es noch einmal oder entferne sie.',
+  'begin.files': 'Dateien',
+  'begin.files.linked': '{name} kann diese Datei öffnen, sobald du speicherst.',
+  'begin.files.linkedMany': '{name} kann diese Dateien öffnen, sobald du speicherst.',
+  'begin.files.copied': '{name} bekommt eine Kopie, sobald du speicherst.',
+  'begin.files.copiedMany': '{name} bekommt Kopien, sobald du speicherst.',
+}

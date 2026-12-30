@@ -2,9 +2,8 @@ import type { PluginRef } from './pluginRef.ts'
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
 import { callPlugin } from '@/http/pluginCall'
-import { readRemembered, writeRemembered } from '@/http/pluginState'
 import type { Realm } from '../realm/realm.ts'
-import { CALLS_PER_WINDOW, REMEMBERED_KEYS } from '../limits.ts'
+import { CALLS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createPicks } from './picks.ts'
 import { createPlaces } from './places.ts'
@@ -21,12 +20,12 @@ import { inSandbox, type Load } from './load.ts'
 import { inTurn } from './inTurn.ts'
 import { lateFor } from './lateParts.ts'
 import { within } from './rate.ts'
-import { sessions } from './openSessions.ts'
-import { staysOpen } from './renewal.ts'
 import { createRunning } from './running.ts'
 import { createGifts } from './gifts.ts'
 import { createOverLimit } from './overLimit.ts'
 import { createPresses } from './presses.ts'
+import { createBegun } from './begun.ts'
+import { createRemembered } from './remembered.ts'
 import { headers, navigate } from './navigate.ts'
 import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
@@ -46,7 +45,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let [sequence, typed, acts] = [0, 0, 0]
   let shown: Shown | null = null
   let calls: number[] = []
-  let remembered: Record<string, Json> = {}
   const running = createRunning()
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
@@ -66,6 +64,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     visits.acted()
     gifts.acted(name)
     presses.acted(name, sequence)
+    begun.acted()
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
   }
@@ -99,6 +98,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const overLimit = createOverLimit(plugin)
+  const begun = createBegun(plugin.id, () => set({}))
   const changes = createChanges((message) => realm?.post(message), later)
   const post = (message: HostMessage) => {
     if (ready) changes.say(message)
@@ -134,7 +134,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const visits = createVisits({
     start: (message) => {
       const over = running.begin()
-      return navigate(target(message.path) ?? location.href, message, gifts.asked).then((errors) => {
+      const url = target(message.path) ?? location.href
+      return begun.sending(message, state.tree, (given) => navigate(url, given, gifts.asked)).then((errors) => {
         answeredBy(over, errors)
         return errors
       })
@@ -162,26 +163,25 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     calls = recent
     const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
     const over = running.begin()
-    void editors.wordsFirst(plugin.id, message.method).then(() => callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } })).then(({ value, errors }) => {
+    let value: Json | undefined
+    const ask = async (given: typeof message) => {
+      await editors.wordsFirst(plugin.id, given.method)
+      const answer = await callPlugin({ method: given.method, url, data: given.data, headers: { ...headers(given.files), ...only } })
+      value = answer.value
+      return answer.errors
+    }
+    void begun.sending(message, state.tree, ask).then((errors) => {
       post({ t: 'visited', i: message.i, id: message.id, errors, value })
       answeredBy(over, errors)
     })
   }
 
-  const stored = () => `plugin:${plugin.id}:${shown?.view ?? ''}`
-
-  const remember = (key: string, value: Json) => {
-    const next = { ...remembered, [key]: value }
-    if (Object.keys(next).length > REMEMBERED_KEYS) return fail('too much remembered state')
-    remembered = next
-    writeRemembered(stored(), next)
-  }
+  const remembered = createRemembered(plugin.id, fail)
 
   const mountRealm = () => {
-    if (!shown) return
-    remembered = readRemembered(stored())
+    if (!shown || begun.isComing()) return
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL, narrow })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered: remembered.of(view), kit: UI_LEVEL, narrow, ...begun.once() })
   }
 
   const speaks = ({ i, node }: { i: number; node: number }) => i === instance || keptTree(state.tree).nodes.has(node)
@@ -201,7 +201,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     } else if (message.t === 'call' && (message.i === instance || message.kept)) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
-      remember(message.key, message.value)
+      remembered.keep(shown?.view ?? '', message.key, message.value)
     } else if (message.t === 'surface' && speaks(message)) {
       surfaces.send(message.node, message.type, message.data, presses.passedOn(state.ack))
     } else if (message.t === 'surfaceFocus' && speaks(message)) {
@@ -262,8 +262,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       surfaces.clear((node) => tree.nodes.has(node))
       editors.turn((node) => tree.nodes.has(node))
       set({ tree, failure: null, standing: true })
-      if (ready) mountRealm()
-      else boot()
+      const show = () => (ready ? mountRealm() : boot())
+      begun.mounted(show)
+      show()
     },
     update: (next: Shown) => {
       if (shown === null || (shown.data === next.data && shown.errors === next.errors && shown.files === next.files)) return
@@ -274,6 +275,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     emit,
     moves,
+    begun,
     retry: () => {
       empty()
       boot()
@@ -289,12 +291,3 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 export type Session = ReturnType<typeof createSession>
 
 export { fileAddress, type Load, type PluginRef }
-
-export function sessionFor(plugin: PluginRef, load?: Load): Session {
-  const existing = sessions.get(plugin.id)
-  if (existing && staysOpen(existing, plugin)) return existing
-  existing?.destroy()
-  const created = createSession(plugin, load)
-  sessions.set(plugin.id, created)
-  return created
-}

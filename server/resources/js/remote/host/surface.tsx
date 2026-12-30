@@ -27,6 +27,7 @@ import { surfaceStore } from './surfaceStore.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { stoodBefore, stands } from './surfaceStanding.ts'
 import { useCopy } from './useCopy.ts'
+import { useBegin } from './useBegin.ts'
 import { surfaceKeys } from './surfaceKeys.ts'
 import { surfaceReach } from './surfaceReach.ts'
 import { useSurfaceAsking, type Ask } from './surfaceAsk.tsx'
@@ -82,7 +83,7 @@ function handlers({ session, id, fail, started, rooms, store, reach, ask, writin
     read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
     font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
-    upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
+    upload: async (name, blob) => session.begun.holdsBack() ? Promise.reject(new Error('nothing is sent before the person does something in the form')) : uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
     painted: () => {
       painted()
       performance.measure(`surface:${current(session, id)?.name}`, { start: started })
@@ -114,7 +115,7 @@ function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Pr
   const fits = props.height === 'content'
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
-  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session))
+  const asking = useSurfaceAsking(shown, session.plugin.name, useCopy(session), useBegin(session))
   const address = `/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`
 
   const open = (frame: Window, element: HTMLIFrameElement) => {

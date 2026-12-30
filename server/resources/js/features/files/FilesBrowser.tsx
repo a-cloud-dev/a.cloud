@@ -16,6 +16,9 @@ import { collectDropped, uploads } from '@/features/upload'
 import { Viewer } from '@/features/viewer'
 import { BulkShareDialog, ShareDialog } from '@/features/share'
 import { appsFor } from '@/features/opening/light'
+import { begins } from '@/features/beginning/light'
+import { useStore } from '@/store'
+import { beginEntries } from './beginEntries'
 import { BrowserSurface } from './BrowserSurface'
 import { Breadcrumbs } from './Breadcrumbs'
 import { FilesEmpty } from './EmptyViews'
@@ -55,6 +58,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const t = useT()
   const locale = useStoredLocale()
   const page = usePage()
+  useStore(begins)
   const { view, folder, crumbs } = source
   const parentId = folder?.id ?? null
   const params = parseParams(page.url)
@@ -108,7 +112,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     clear: () => dispatchSelection({ type: 'clear' }),
   }
   const actionContext = { view, inFolder: parentId !== null, hasApps: (entry: FileEntry) => appsFor(page.props.openers, entry).length > 0 }
-  const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target))
+  const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target), beginEntries(t, target))
 
   useHotkeys((event) => {
     if (event.key === '?' && !event.metaKey && !event.ctrlKey) {

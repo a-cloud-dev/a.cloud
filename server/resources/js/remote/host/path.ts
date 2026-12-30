@@ -12,3 +12,5 @@ export function pluginUrl(plugin: string, path: string, origin: string): string 
   const pathname = url.pathname === `${base}/` ? base : url.pathname
   return `${pathname}${url.search}${url.hash}`
 }
+
+export const pageOf = (plugin: string, path: string): string | null => pluginUrl(plugin, path, location.origin)

@@ -7,6 +7,8 @@ import { loadLocale, loadTexts, tNow } from '@/i18n'
 import { textsOf } from '@/i18n/partsOfPage'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
+import { awaitArrival, passed } from '@/remote/host/carried'
+import { placeNow } from '@/ui/dom/address'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { watchSignIn } from '@/remote/host/signInEnded'
@@ -78,6 +80,8 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+awaitArrival(placeNow())
+router.on('navigate', (event) => passed(event.detail.page.url))
 watchSignIn()
 watchDevice()
 watchBack()

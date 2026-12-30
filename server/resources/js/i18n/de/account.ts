@@ -59,6 +59,8 @@ export const de = {
   'account.appFiles.defaults': 'Standard-Apps',
   'account.appFiles.defaultFor': '.{extension}-Dateien',
   'account.appFiles.automatic': 'Automatisch',
+  'account.begins': 'Weitermachen in',
+  'account.begins.ask': 'Jedes Mal fragen',
   'account.appFiles.title': 'Dateien, die du Apps gegeben hast',
   'account.appFiles.lead': 'Eine App sieht nur, was du ausgewählt hast, und nur solange du es selbst sehen darfst. Du kannst jede Auswahl zurücknehmen.',
   'account.appFiles.empty': 'Keine App hat eine deiner Dateien.',

@@ -58,7 +58,7 @@ const ON_BAR: readonly ActionId[] = ['share', 'download', 'move', 'star', 'unsta
 
 export const barActions = (actions: readonly ActionId[]): ActionId[] => ON_BAR.filter((action) => actions.includes(action))
 
-export function buildMenu(actions: readonly ActionId[], t: Translator, run: (action: ActionId) => void): MenuEntry[] {
+export function buildMenu(actions: readonly ActionId[], t: Translator, run: (action: ActionId) => void, begins: readonly MenuEntry[] = []): MenuEntry[] {
   const entries: MenuEntry[] = []
   GROUPS.forEach((group, index) => {
     const items = group.filter((action) => actions.includes(action))
@@ -74,6 +74,7 @@ export function buildMenu(actions: readonly ActionId[], t: Translator, run: (act
         onSelect: () => run(action),
       })
     }
+    if (index === 0) entries.push(...begins)
   })
   return entries
 }

@@ -8,7 +8,8 @@ import * as v from 'valibot'
 import { RemoteView } from './RemoteView.tsx'
 import { PluginWindows } from './windows.tsx'
 import { WindowHost } from './WindowHost.tsx'
-import { sessionFor, type Load, type PluginRef } from './session.ts'
+import type { Load, PluginRef } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 const before = vi.hoisted(() => new Set<(event: object) => void>())
 const letter = vi.hoisted((): { keep?: { to: string } } => ({}))

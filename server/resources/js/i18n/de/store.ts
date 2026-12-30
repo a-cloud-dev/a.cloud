@@ -67,6 +67,8 @@ export const de = {
   'store.permissions': 'Berechtigungen',
   'store.versions': 'Versionen',
   'store.opens': 'Öffnet Dateien',
+  'store.begins': 'Aus anderen Apps',
+  'store.begins.default': 'Standard-App für „{action}“',
   'store.opens.default': 'Standard-App für .{extension}-Dateien',
   'store.needsUpdate': 'Läuft erst wieder nach einem Update. Die Daten bleiben erhalten.',
   'store.needsCloud': 'Braucht a.cloud {version}. Aktualisiere zuerst a.cloud.',
