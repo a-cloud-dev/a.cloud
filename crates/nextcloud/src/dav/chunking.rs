@@ -83,9 +83,10 @@ async fn require_place(call: &Call) -> Result<Option<i64>, DavError> {
         return Ok(Some(MAX_UNPLACED_BYTES));
     };
     let (parent, name) = split_name(&destination.segments)?;
-    if let Some(folder) = find(call, parent).await? {
-        may_write(call, folder.node.id, name).await?;
-    }
+    let Some(folder) = find(call, parent).await? else {
+        return Ok(Some(MAX_UNPLACED_BYTES));
+    };
+    may_write(call, folder.node.id, name).await?;
     Ok(None)
 }
 

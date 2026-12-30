@@ -13,3 +13,6 @@ INSERT INTO public.plugin_people (tenant, plugin_id, person_id)
     UNION
     SELECT s.tenant, s.plugin_id, m.user_id FROM public.plugin_resource_shares s
         JOIN public.group_members m ON m.group_id = s.group_id;
+
+CREATE TRIGGER only_installed_apps_write BEFORE INSERT ON public.plugin_people
+    FOR EACH ROW EXECUTE FUNCTION public.refuse_row_of_absent_plugin();

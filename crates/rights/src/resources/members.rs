@@ -1,3 +1,4 @@
+use crate::identity::met;
 use sqlx::PgConnection;
 
 use super::{Grantee, Resource, ResourceShare};
@@ -60,6 +61,8 @@ impl NewShare<'_> {
     pub(super) async fn write(&self, connection: &mut PgConnection) -> Result<ResourceShare> {
         require_room(connection, self.tenant, self.resource, self.grantee).await?;
         let id = self.upsert(connection).await?;
+        let app = (self.tenant, self.resource.owner.as_str());
+        met(connection, app, self.grantee).await?;
         Ok(ResourceShare {
             id,
             grantee: self.grantee,

@@ -217,6 +217,10 @@ impl Guesses {
         places: &[Place],
     ) -> Result<()> {
         let mut held = self.db.begin().await?;
+        sqlx::query("SELECT id FROM users WHERE id = $1 FOR KEY SHARE")
+            .bind(person)
+            .execute(&mut *held)
+            .await?;
         let lives: Option<i64> =
             sqlx::query_scalar("SELECT id FROM app_tokens WHERE id = $1 FOR KEY SHARE")
                 .bind(token_id)

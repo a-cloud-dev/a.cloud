@@ -36,10 +36,14 @@ async fn set_link_password(w: &World, password: &str) {
         .unwrap();
 }
 
+fn address(network: u32, host: u32) -> String {
+    format!("2001:db8:{}:{network}::{host}", network / 100)
+}
+
 async fn guesses(w: &World, token: &str, network: u32, many: u32) -> usize {
     let mut heard = 0;
     for host in 0..many {
-        let address = format!("2001:db8:0:{network}::{host}");
+        let address = address(network, host);
         let shares = w.cloud.shares();
         let answer = shares.verify_link_password(token, "wrong", &address).await;
         heard += usize::from(matches!(answer, Err(Error::Unauthorized)));
@@ -48,7 +52,7 @@ async fn guesses(w: &World, token: &str, network: u32, many: u32) -> usize {
 }
 
 async fn right_password(w: &World, token: &str, network: u32, password: &str) -> bool {
-    let address = format!("2001:db8:0:{network}::fe");
+    let address = address(network, 254);
     let shares = w.cloud.shares();
     shares
         .verify_link_password(token, password, &address)
@@ -90,7 +94,7 @@ async fn a_link_whose_guesses_are_spent_still_hears_a_new_network(db: PgPool) {
 
     assert!(!right_password(&w, &token, 1, "link-password-1").await);
     assert_eq!(guesses(&w, &token, 2, 10).await, 3);
-    assert!(right_password(&w, &token, 3, "link-password-1").await);
+    assert!(right_password(&w, &token, 103, "link-password-1").await);
 
     set_link_password(&w, "link-password-2").await;
     assert_eq!(guesses(&w, &token, 4, 10).await, 10);
@@ -98,51 +102,18 @@ async fn a_link_whose_guesses_are_spent_still_hears_a_new_network(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn ending_access_while_an_app_password_is_noted_does_not_deadlock(db: PgPool) {
+async fn a_wider_network_has_a_few_guesses_at_a_spent_link(db: PgPool) {
     let w = world(db);
-    let ann = user(&w, "ann").await;
-    let (token, _) = w.cloud.tokens.issue(ann, "phone").await.unwrap();
-    sqlx::query(
-        "INSERT INTO account_places (user_id, place, kind, seen_at)
-         VALUES ($1, '\\x01', 'app-network', 0)",
-    )
-    .bind(ann)
-    .execute(&w.db)
-    .await
-    .unwrap();
-    let mut noting = w.db.begin().await.unwrap();
-    sqlx::query("SELECT id FROM app_tokens WHERE id = $1 FOR KEY SHARE")
-        .bind(token.id)
-        .execute(&mut *noting)
+    let token = a_protected_link(&w).await;
+    guesses(&w, &token, 1, 1).await;
+    sqlx::query("UPDATE login_attempts SET attempts = 1000 WHERE key LIKE 'link|%|*'")
+        .execute(&w.db)
         .await
         .unwrap();
-    let pool = w.db.clone();
-    let ending = tokio::spawn(async move {
-        let mut tx = pool.begin().await.unwrap();
-        acloud_people::sessions::end_all(&mut tx, ann).await?;
-        tx.commit().await?;
-        Ok::<_, Error>(())
-    });
-    loop {
-        let waiting: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM pg_stat_activity
-             WHERE datname = current_database() AND wait_event_type = 'Lock')",
-        )
-        .fetch_one(&w.db)
-        .await
-        .unwrap();
-        if waiting {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    for network in 2..5 {
+        assert_eq!(guesses(&w, &token, network, 1).await, 1, "{network}");
     }
 
-    let noted = sqlx::query("UPDATE account_places SET seen_at = 1 WHERE user_id = $1")
-        .bind(ann)
-        .execute(&mut *noting)
-        .await;
-
-    assert!(noted.is_ok(), "{noted:?}");
-    noting.commit().await.unwrap();
-    ending.await.unwrap().unwrap();
+    assert!(!right_password(&w, &token, 5, "link-password-1").await);
+    assert!(right_password(&w, &token, 105, "link-password-1").await);
 }

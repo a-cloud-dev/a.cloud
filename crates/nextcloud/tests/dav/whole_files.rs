@@ -175,8 +175,24 @@ async fn pieces_are_not_taken_for_a_place_one_may_not_write_to(pool: PgPool) {
         .send_with(bob, "MKCOL", "/remote.php/dav/uploads/bob/up-2", &[], "")
         .await;
 
+    let nowhere = ("destination", "/remote.php/dav/files/bob/gone/new.bin");
+    let missing = harness
+        .send_with(
+            bob,
+            "MKCOL",
+            "/remote.php/dav/uploads/bob/up-3",
+            &[nowhere],
+            "",
+        )
+        .await;
+
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.text());
     assert_eq!(unnamed.status, StatusCode::CREATED);
+    assert_eq!(missing.status, StatusCode::CREATED);
     let limits = upload_caps(&pool).await.unwrap();
-    assert_eq!(limits, [("up-2".to_owned(), Some(100 * MB as i64))]);
+    let capped = Some(100 * MB as i64);
+    assert_eq!(
+        limits,
+        [("up-2".to_owned(), capped), ("up-3".to_owned(), capped)]
+    );
 }

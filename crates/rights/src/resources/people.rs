@@ -1,12 +1,29 @@
 use super::Resources;
 use super::others::{Person, one_sees};
 use super::{check_reference, owned, unavailable};
+use crate::identity::{holds_directory, known_to_the_app};
 use crate::lens::PluginRules;
 use crate::{Call, Error, Result};
 
 pub const MAX_PEOPLE: usize = 200;
 
-const CANDIDATES: &str = include_str!("../../sql/people_candidates.sql");
+const CANDIDATES: &str = concat!(
+    "SELECT ARRAY(
+    SELECT users.id FROM users
+    WHERE users.id > $5 AND NOT users.is_disabled
+      AND (users.id = r.owner_id OR EXISTS (
+          SELECT 1 FROM plugin_resource_shares s
+          WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
+            AND s.resource_id = r.resource_id
+            AND (s.everyone OR s.user_id = users.id
+                 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id))))
+      AND ($7 OR users.id = $8 OR ",
+    known_to_the_app!("r.tenant", "r.plugin_id"),
+    ")
+    ORDER BY users.id LIMIT $6)
+FROM plugin_resources r
+WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4"
+);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersonActions {
@@ -69,6 +86,8 @@ impl Resources {
             .bind(&resource.id)
             .bind(after)
             .bind(one_more)
+            .bind(holds_directory(&self.rights, invocation).await?)
+            .bind(user)
             .fetch_optional(&self.db)
             .await?;
         let mut candidates = candidates.ok_or(Error::NotFound)?;

@@ -209,8 +209,10 @@ impl Notices {
             .collect();
         let title = titles.get("en").or_else(|| titles.values().next());
         let people = self.audience(by, &notice.about, recipients).await?;
-        let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
-        self.allowance.spend_many(by, Spent::Notice, count)?;
+        let reached = u32::try_from(people.len()).unwrap_or(u32::MAX);
+        self.allowance.spend_many(by, Spent::Notice, reached)?;
+        let told = self.resources.speakable_count(by, &people).await?;
+        let count = u32::try_from(told).unwrap_or(u32::MAX);
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
             "href": href,

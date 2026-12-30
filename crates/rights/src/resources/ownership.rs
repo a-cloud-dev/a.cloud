@@ -7,7 +7,7 @@ use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{
     Grantee, Member, Resource, audited, check_reference, lock_resource, owned, require_named,
 };
-use crate::identity::Naming;
+use crate::identity::{Naming, met};
 use crate::{Call, Error, Result};
 use acloud_base::secret::unix_now;
 
@@ -104,6 +104,8 @@ impl Resources {
             return Err(Error::Invalid(UNKNOWN_OWNER.into()));
         }
         move_owner(&mut tx, &invocation.tenant, &resource, new_owner).await?;
+        let app = (invocation.tenant.as_str(), invocation.plugin.as_str());
+        met(&mut tx, app, grantee).await?;
         let details = json!({"kind": kind, "id": id, "owner": new_owner});
         audited(tx, invocation, user, "component.transfer", details).await
     }

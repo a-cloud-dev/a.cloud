@@ -22,7 +22,7 @@ mod settings;
 pub mod transactions;
 mod turns;
 
-pub use attempts::{Attempts, address_key};
+pub use attempts::{Attempts, address_key, wider_network_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{ADMINISTER, ADMINISTRATION, Actor, Ctx, Gate, Keys, Lens, Verdict};
 pub use db::{BACKUP_LOCK, Db, Tx};
