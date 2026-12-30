@@ -119,6 +119,7 @@ async fn installed_with_a_page(world: &World, digest: &str) {
             imports: &stored.imports,
             exports: &stored.exports,
             migrations: &[],
+            files: &[],
             registry_id: None,
         },
         capabilities: &[],

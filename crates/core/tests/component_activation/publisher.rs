@@ -32,6 +32,7 @@ async fn publish(
                 imports: &[],
                 exports: &[],
                 migrations: &[],
+                files: &[],
                 registry_id: None,
             },
             &By::System("test"),

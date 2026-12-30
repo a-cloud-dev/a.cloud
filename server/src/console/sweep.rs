@@ -1,10 +1,12 @@
+use acloud_apps::remove_outdated;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
+use acloud_core::iam::By;
 use acloud_core::jobs::Job;
 use acloud_files::locks;
 use laravel::prelude::Inject;
 
-use super::unreachable::purge_unreachable;
+use super::unreachable::{Failed, purge_unreachable};
 
 const AGENT_CALL_DAYS: i64 = 90;
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -13,42 +15,55 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
-            let blobs = cloud.blobs.sweep().await?;
-            let uploads = cloud.uploads.sweep().await?;
-            let mut tx = cloud.base.begin();
-            let locks = locks::sweep(&mut tx).await?;
-            tx.commit().await?;
-            let failed = purge_unreachable(&cloud).await;
-            Ok((blobs, uploads, locks, failed))
+            Ok(sweep_storage(&cloud).await)
         })
         .await?;
-    let mut failed = Vec::new();
-    if let Some((blobs, uploads, locks, unpurged)) = swept {
-        tracing::info!(blobs, uploads, locks, "storage swept");
-        failed = unpurged;
-    }
-    prune_records(&cloud).await?;
-    if failed.is_empty() {
+    let mut failed = swept.unwrap_or_default();
+    prune_records(&cloud, &mut failed).await;
+    if failed.0.is_empty() {
         return Ok(());
     }
     Err(laravel::Error::msg(format!(
         "cleanup failed: {}",
-        failed.join(", ")
+        failed.0.join(", ")
     )))
 }
 
-async fn prune_records(cloud: &Cloud) -> acloud_base::Result<()> {
-    let purged = acloud_base::audit::purge_expired(&cloud.base).await?;
-    let idle = cloud.identity.sessions.prune_idle().await?;
-    let ended = cloud.identity.sessions.prune_ended().await?;
-    let places = cloud.identity.guesses.prune_places().await?;
-    tracing::info!(purged, idle, ended, places, "identity records pruned");
-    prune_agent_calls(cloud).await
+async fn sweep_storage(cloud: &Cloud) -> Failed {
+    let mut failed = Failed::default();
+    let by = By::System("sweep-storage");
+    let versions = failed.check(
+        "old versions of apps",
+        remove_outdated(&cloud.base, &by).await,
+    );
+    let blobs = failed.check("stored files", cloud.blobs.sweep().await);
+    let uploads = failed.check("uploads", cloud.uploads.sweep().await);
+    let locks = failed.check("locks", sweep_locks(cloud).await);
+    tracing::info!(versions, blobs, uploads, locks, "storage swept");
+    purge_unreachable(cloud, &mut failed).await;
+    failed
 }
 
-async fn prune_agent_calls(cloud: &Cloud) -> acloud_base::Result<()> {
+async fn sweep_locks(cloud: &Cloud) -> acloud_base::Result<u64> {
+    let mut tx = cloud.base.begin();
+    let locks = locks::sweep(&mut tx).await?;
+    tx.commit().await?;
+    Ok(locks)
+}
+
+async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
+    let sessions = &cloud.identity.sessions;
+    let purged = failed.check(
+        "audit log",
+        acloud_base::audit::purge_expired(&cloud.base).await,
+    );
+    let idle = failed.check("idle sessions", sessions.prune_idle().await);
+    let ended = failed.check("ended sessions", sessions.prune_ended().await);
+    let places = failed.check(
+        "places of sign-ins",
+        cloud.identity.guesses.prune_places().await,
+    );
     let cutoff = unix_now() - AGENT_CALL_DAYS * SECONDS_PER_DAY;
-    let calls = cloud.agents.prune_calls(cutoff).await?;
-    tracing::info!(calls, "old agent calls pruned");
-    Ok(())
+    let calls = failed.check("agent calls", cloud.agents.prune_calls(cutoff).await);
+    tracing::info!(purged, idle, ended, places, calls, "records pruned");
 }

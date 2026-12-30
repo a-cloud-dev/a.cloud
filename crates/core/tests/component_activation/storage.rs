@@ -99,3 +99,38 @@ async fn assets_leave_with_their_version_and_give_their_blobs_back(db: PgPool) -
     assert!(released.iter().any(|blob| blob == "packed"), "{released:?}");
     Ok(())
 }
+
+#[sqlx::test]
+async fn a_file_of_a_package_stays_as_long_as_one_version_has_it(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let hash = |text: &str| blake3::hash(text.as_bytes()).to_hex().to_string();
+    let (same, first, other) = (hash("same"), hash("one"), hash("same of another app"));
+    let with = |version, words| {
+        let spare = spec("spare").version(version);
+        spare.brings("model.bin", "same").brings("words.txt", words)
+    };
+    world.stage(with("1.0.0", "one")).await?;
+    world.stage(with("1.1.0", "two")).await?;
+    let beside = spec("beside").brings("model.bin", "same of another app");
+    world.stage(beside).await?;
+    sweep(&world).await?;
+    for blob in [&same, &first, &other] {
+        assert!(world.cloud.blobs.local(blob).await.is_ok(), "{blob}");
+    }
+
+    sqlx::query(
+        "DELETE FROM plugin_component_artifacts WHERE version = '1.0.0' AND plugin_id = 'spare'",
+    )
+    .execute(&world.db)
+    .await?;
+    sweep(&world).await?;
+    assert!(world.cloud.blobs.local(&first).await.is_err());
+    assert!(world.cloud.blobs.local(&same).await.is_ok());
+
+    world.turn("spare", false).await?;
+    world.uninstall("spare").await?;
+    sweep(&world).await?;
+    assert!(world.cloud.blobs.local(&same).await.is_err());
+    assert!(world.cloud.blobs.local(&other).await.is_ok());
+    Ok(())
+}

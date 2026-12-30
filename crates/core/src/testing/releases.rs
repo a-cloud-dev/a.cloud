@@ -7,8 +7,8 @@ use std::error::Error;
 use crate::{Cloud, CloudConfig};
 use acloud_apps::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, To, switch, turn,
-    uninstall,
+    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, Generation, PackageFile, To,
+    switch, turn, uninstall,
 };
 use acloud_files::blobs::BlobStream;
 use bytes::Bytes;
@@ -42,6 +42,7 @@ pub struct Spec {
     pub imports: Vec<(&'static str, bool)>,
     pub exports: Vec<&'static str>,
     pub manifest: Value,
+    pub files: Vec<(&'static str, &'static str)>,
 }
 
 pub fn spec(plugin: &'static str) -> Spec {
@@ -51,6 +52,7 @@ pub fn spec(plugin: &'static str) -> Spec {
         imports: Vec::new(),
         exports: Vec::new(),
         manifest: json!({}),
+        files: Vec::new(),
     }
 }
 
@@ -72,6 +74,11 @@ impl Spec {
 
     pub fn offers(mut self, interface: &'static str) -> Self {
         self.exports.push(interface);
+        self
+    }
+
+    pub fn brings(mut self, path: &'static str, content: &'static str) -> Self {
+        self.files.push((path, content));
         self
     }
 
@@ -132,6 +139,14 @@ impl World {
         let content = format!("{}@{}", spec.plugin, spec.version);
         let digest = blake3::hash(content.as_bytes()).to_hex().to_string();
         let stored = self.store(content.into_bytes()).await?;
+        let mut files = Vec::new();
+        for (path, content) in &spec.files {
+            files.push(PackageFile {
+                path: (*path).to_owned(),
+                size: i64::try_from(content.len())?,
+                blob_hash: self.store(content.as_bytes().to_vec()).await?,
+            });
+        }
         let authority = authority_of(spec.plugin);
         self.trust(&authority, true).await?;
         let imports: Vec<_> = spec
@@ -155,6 +170,7 @@ impl World {
                     imports: &imports,
                     exports: &exports,
                     migrations: &[],
+                    files: &files,
                     registry_id: None,
                 },
                 &By::System("test"),

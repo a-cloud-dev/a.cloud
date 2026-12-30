@@ -117,6 +117,7 @@ impl Earlier {
             artwork: None,
             page: None,
             page_files: Vec::new(),
+            package_files: Vec::new(),
             code: Code::Stored(row.blob_hash),
         })
     }

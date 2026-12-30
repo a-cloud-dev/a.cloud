@@ -19,6 +19,10 @@ const FREE: &[(&str, &str)] = &[
         "DELETE /admin/sending",
         "stops all mail, password resets included",
     ),
+    (
+        "DELETE /admin/iam/plugin-resources/{id}/decision",
+        "calls off a handover or a deletion",
+    ),
     ("POST /admin/iam/check", "only asks"),
     ("POST /admin/iam/who-can", "only asks"),
     (

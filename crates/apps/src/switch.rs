@@ -15,6 +15,7 @@ use super::held::Held;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
 use super::subscriptions::{ComponentSubscription, subscriptions};
+use super::versions::went_live;
 use acloud_rights::audit::record_by;
 use acloud_rights::refusals;
 
@@ -225,6 +226,7 @@ async fn point_at(
     .execute(&mut *tx)
     .await?;
     keep_replaced(tx, generation).await?;
+    went_live(tx, generation).await?;
     let kept = i64::try_from(KEPT_EARLIER_GENERATIONS).unwrap_or(i64::MAX);
     sqlx::query("DELETE FROM plugin_component_generations WHERE scope = $1 AND generation < $2")
         .bind(scope)

@@ -344,6 +344,7 @@ mod tests {
                 zone: Zone::new("office"),
                 identity: Identity::User("1".into()),
                 read_only: false,
+                is_guest: false,
             },
             watched: vec![watched("mine"), watched("shared")],
             following: Following {

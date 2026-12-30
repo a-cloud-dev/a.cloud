@@ -73,6 +73,7 @@ fn administration(route: &mut Router) {
     route.put("/users/{id}", users::update);
     route.put("/users/{id}/suspension", admin_users::suspend);
     route.get("/users/{id}/deletion", user_deletions::plan);
+    route.delete("/iam/plugin-resources/{id}/decision", iam::take_back);
     route.post("/iam/check", iam::check);
     route.post("/iam/who-can", iam::who_can);
     route.get("/iam/users/{id}/access", iam::what_can);

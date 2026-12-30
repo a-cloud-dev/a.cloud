@@ -1,5 +1,5 @@
 use acloud_apps::{
-    ComponentArtifact, ComponentInstall, ComponentStaging, Cutover, RequestedCapability,
+    ComponentArtifact, ComponentInstall, ComponentStaging, Cutover, Generation, RequestedCapability,
 };
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::guest::guest;
 use crate::harness::{Env, SCOPE};
 use crate::manifest::EXPORTS;
+use crate::staging::brought;
 
 const NEXT: &str = "2.0.0";
 
@@ -39,6 +40,7 @@ pub async fn update(env: &mut Env, plugin: &str, manifest: &Value) {
         .to_string();
     let blob = blake3::hash(guest()).to_hex().to_string();
     let authority = format!("authority-{plugin}");
+    let files = brought(&env.cloud, plugin, NEXT).await;
     let capabilities = asked(manifest);
     let by = By::System("test");
     let mut c = env.cloud.connection().await.unwrap();
@@ -58,6 +60,7 @@ pub async fn update(env: &mut Env, plugin: &str, manifest: &Value) {
             imports: &[],
             exports: &EXPORTS.map(str::to_owned),
             migrations: &[],
+            files: &files,
             registry_id: None,
         },
         capabilities: &capabilities,
@@ -77,6 +80,10 @@ pub async fn update(env: &mut Env, plugin: &str, manifest: &Value) {
     })
     .await
     .unwrap();
+    prepare(env, &generation).await;
+}
+
+async fn prepare(env: &mut Env, generation: &Generation) {
     let artifacts = generation.graph.order.iter().map(|member| Artifact {
         plugin: PluginId::new(member.plugin.as_str()),
         digest: Digest::new(member.digest.as_str()),

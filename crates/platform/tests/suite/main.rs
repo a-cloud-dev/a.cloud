@@ -51,6 +51,12 @@ mod guest;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
+mod kept;
+#[cfg(test)]
+mod kept_held;
+#[cfg(test)]
+mod kept_longer;
+#[cfg(test)]
 mod languages;
 #[cfg(test)]
 mod lifetime;
@@ -85,6 +91,8 @@ mod outward;
 mod overdue;
 #[cfg(test)]
 mod own_keys;
+#[cfg(test)]
+mod package_files;
 #[cfg(test)]
 mod peers;
 #[cfg(test)]

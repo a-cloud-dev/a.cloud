@@ -1,10 +1,7 @@
 use crate::identity::confirm;
 use crate::support::by;
 use crate::support::groups_of;
-use acloud_api::{
-    AdminUser, DeletedAccountView, InvitationView, UnmanagedResourceView, UserFilterView,
-};
-use acloud_catalog::name_of;
+use acloud_api::{AdminUser, DeletedAccountView, InvitationView, UserFilterView};
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::{NewUser, User, UserFilter, UserUpdate};
@@ -22,7 +19,7 @@ use crate::http::middleware::inertia::language_of;
 use crate::http::{Failure, Result};
 use crate::support::drive;
 use crate::support::props::{every_group, lazy_page, open_teams};
-use crate::support::{Account, retention, views};
+use crate::support::{Account, retention, unmanaged, views};
 
 const PAGE_SIZE: usize = 100;
 
@@ -146,7 +143,7 @@ pub async fn index(
     )
     .with(
         "unmanaged",
-        inertia::lazy(async move || unmanaged(&for_unmanaged, &operator, language).await),
+        inertia::lazy(async move || unmanaged::list(&for_unmanaged, &operator, language).await),
     )
     .with(
         "teams",
@@ -184,27 +181,6 @@ async fn user_data(cloud: Cloud, listing: Listing) -> Result<Value> {
         .collect();
 
     Ok(json!({ "users": users, "hasMore": has_more }))
-}
-
-async fn unmanaged(
-    cloud: &Cloud,
-    operator: &by::Operator,
-    language: &str,
-) -> laravel::Result<Vec<UnmanagedResourceView>> {
-    let found = cloud.app_rights.unmanaged(&operator.by(cloud)).await?;
-    let mut shown = Vec::with_capacity(found.len());
-    for one in found {
-        let mut connection = cloud.connection().await?;
-        shown.push(UnmanagedResourceView {
-            id: one.number,
-            app: name_of(&mut connection, &one.plugin, language).await?,
-            kind: one.kind,
-            number: Some(one.id).filter(|id| id.bytes().all(|byte| byte.is_ascii_digit())),
-            created_at: one.created_at,
-            shared_with: one.shared_with,
-        });
-    }
-    Ok(shown)
 }
 
 async fn deleted_accounts(cloud: &Cloud) -> laravel::Result<Vec<DeletedAccountView>> {

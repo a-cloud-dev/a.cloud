@@ -332,6 +332,12 @@ export type InvitationView = { id: number, email: string, displayName: string, g
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
 
+export type LeftThingDelay = "noAnswer" | "appIsOff";
+
+export type LeftThingState = "undecided" | "handingOver" | "deleting";
+
+export type LeftThingView = { name: string | null, size: number | null, at: number, state: LeftThingState, delay: LeftThingDelay | null, mayBeDone: boolean, };
+
 export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 
 export type LiveJoinAnswer = { member: string, };
@@ -588,7 +594,7 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
-export type UnmanagedResourceView = { id: number, app: string, kind: string, number: string | null, createdAt: number, sharedWith: Array<string>, };
+export type UnmanagedResourceView = { id: number, app: string, kind: string, number: string | null, createdAt: number, sharedWith: Array<string>, isUnanswered: boolean, left: LeftThingView | null, moreOfApp: number, };
 
 export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 

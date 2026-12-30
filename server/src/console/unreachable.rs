@@ -11,20 +11,23 @@ const SENT_MESSAGE_DAYS: i64 = 30;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 #[derive(Default)]
-struct Failed(Vec<&'static str>);
+pub(super) struct Failed(pub(super) Vec<&'static str>);
 
 impl Failed {
-    fn check(&mut self, step: &'static str, result: Result<u64, impl Display>) -> u64 {
+    pub(super) fn check<T: Default>(
+        &mut self,
+        step: &'static str,
+        result: Result<T, impl Display>,
+    ) -> T {
         result.unwrap_or_else(|error| {
             tracing::error!(step, %error, "a cleanup step failed");
             self.0.push(step);
-            0
+            T::default()
         })
     }
 }
 
-pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
-    let mut failed = Failed::default();
+pub(super) async fn purge_unreachable(cloud: &Cloud, failed: &mut Failed) {
     let shares = failed.check("expired shares", sweep_all(&cloud.base).await);
     let finished = unix_now() - SENT_MESSAGE_DAYS * SECONDS_PER_DAY;
     let sent = failed.check("sent messages", forget_messages(cloud, finished).await);
@@ -48,7 +51,6 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
         left,
         "unreachable data purged"
     );
-    failed.0
 }
 
 async fn forget_messages(cloud: &Cloud, before: i64) -> acloud_base::Result<u64> {

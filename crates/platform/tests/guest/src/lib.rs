@@ -32,6 +32,7 @@ macro_rules! errors {
     };
 }
 
+mod brought;
 mod drive;
 mod farewell;
 mod holders;
@@ -384,6 +385,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))
                             .or_else(|| farewell::step(&step))
+                            .or_else(|| brought::brought(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

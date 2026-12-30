@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::PlatformTransaction;
 use acloud_rights::identity::Actor;
-use acloud_rights::{Call as Invocation, Result as CapabilityResult};
+use acloud_rights::{Call as Invocation, Error, Result as CapabilityResult};
 use acloud_runtime::{Fault, FaultKind, Val};
 use async_trait::async_trait;
 
@@ -33,11 +33,21 @@ pub(crate) type Answer = CapabilityResult<Option<Val>>;
 pub(crate) struct Turn<'a> {
     pub(crate) call: &'a Invocation,
     pub(crate) caller: Option<&'a str>,
+    pub(crate) is_guest: bool,
     pub(crate) transaction: &'a mut PlatformTransaction,
     pub(crate) blobs: &'a mut OpenBlobs,
     pub(crate) requests: &'a mut u32,
     pub(crate) answered: &'a mut Option<Vec<u8>>,
     pub(crate) named: &'a mut Option<Actor>,
+}
+
+impl Turn<'_> {
+    pub(crate) const fn refuse_guests(&self) -> CapabilityResult<()> {
+        if self.is_guest {
+            return Err(Error::Denied);
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]

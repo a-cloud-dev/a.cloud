@@ -209,6 +209,7 @@ impl Served {
             zone: Zone::new(trust.zone_id.as_str()),
             identity: Identity::User(user.to_string().into()),
             read_only: false,
+            is_guest: false,
         })
     }
 

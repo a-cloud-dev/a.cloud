@@ -1,4 +1,4 @@
-use acloud_core::hidden::{has_hidden, without_hidden};
+use acloud_base::hidden::{has_hidden, without_hidden};
 
 #[test]
 fn text_of_people_keeps_its_joiners_and_selectors() {

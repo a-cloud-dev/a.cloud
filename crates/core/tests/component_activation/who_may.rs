@@ -1,7 +1,6 @@
 use acloud_apps::{
-    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentGrant, ComponentInstall,
-    ComponentStaging, ComponentSubscription, Cutover, Expected, PluginRegistry, Schema, To, switch,
-    turn, uninstall,
+    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSubscription, Cutover,
+    Expected, Schema, To, switch, turn, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::{By, Client};
@@ -11,6 +10,7 @@ use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
+use crate::samples::{source, staging};
 use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
 
@@ -31,23 +31,6 @@ pub async fn administrator(world: &World, name: &str) -> TestResult<i64> {
         },
     );
     Ok(created.await?.id)
-}
-
-fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> ComponentStaging<'a> {
-    ComponentStaging {
-        artifact: ComponentArtifact {
-            plugin_id: &app.plugin,
-            version: "2.0.0",
-            digest: "2222222222222222222222222222222222222222222222222222222222222222",
-            blob_hash: "2222222222222222222222222222222222222222222222222222222222222222",
-            authority: "authority-app",
-        },
-        manifest,
-        imports: &[],
-        exports: &[],
-        migrations: &[],
-        registry_id: None,
-    }
 }
 
 async fn trying_installs(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
@@ -124,6 +107,25 @@ async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestRe
         tried.push((name, outcome.map(drop)));
     }
     Ok(tried)
+}
+
+async fn trying_versions(world: &World, chain: &Chain, by: &By<'_>) -> Tried {
+    vec![
+        (
+            "require_stored",
+            committed(&world.cloud, async |tx| {
+                acloud_apps::require_stored(tx, SCOPE, &chain.app, by).await
+            })
+            .await,
+        ),
+        (
+            "remove_outdated",
+            acloud_apps::remove_outdated(&world.cloud.base, by)
+                .await
+                .map(drop)
+                .map_err(Into::into),
+        ),
+    ]
 }
 
 async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
@@ -203,20 +205,6 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
     tried
 }
 
-fn source() -> PluginRegistry {
-    PluginRegistry {
-        id: "source".to_owned(),
-        name: "Source".to_owned(),
-        url: "https://plugins.example.test/index.json".to_owned(),
-        public_key_ed25519: "a".repeat(64),
-        enabled: true,
-        etag: String::new(),
-        cached_index_json: json!({}),
-        synced_at: None,
-        sync_error: String::new(),
-    }
-}
-
 async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
     let source = source();
     let results = [
@@ -277,6 +265,7 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
 pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
     let mut tried = trying_installs(world, chain, by).await?;
     tried.extend(trying_generations(world, chain, by).await?);
+    tried.extend(trying_versions(world, chain, by).await);
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);

@@ -203,3 +203,17 @@ pub async fn known_places(db: &PgPool) -> Result<i64> {
         .fetch_one(db)
         .await?)
 }
+
+pub async fn age_versions(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE plugin_component_versions SET used_at = used_at - 2 * 86400")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn lose_versions(owner: &PgPool) -> Result<()> {
+    sqlx::query("ALTER TABLE plugin_component_versions RENAME TO lost_versions")
+        .execute(owner)
+        .await?;
+    Ok(())
+}

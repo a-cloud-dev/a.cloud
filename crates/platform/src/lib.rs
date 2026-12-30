@@ -17,6 +17,7 @@ mod log;
 mod mail_submission;
 mod notifications;
 mod outward;
+mod package_files;
 mod peers;
 mod purge;
 mod reading;
@@ -78,7 +79,7 @@ pub use transactions::PlatformTransaction;
 pub use webhooks::{Hook, HookRefusal, MAX_REPORT_BYTES, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
-pub const WIT: [(&str, &str); 22] = [
+pub const WIT: [(&str, &str); 23] = [
     ("types", include_str!("../wit/types.wit")),
     (
         "webhooks",
@@ -131,6 +132,10 @@ pub const WIT: [(&str, &str); 22] = [
     (
         "blobs",
         <blobs::wire::Blobs as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "package-files",
+        <package_files::PackageFiles as capability::Capability>::ABOUT.wit,
     ),
     (
         "mail-submission",
@@ -218,6 +223,9 @@ impl Platform {
             Box::new(blobs::wire::Blobs {
                 blobs: capabilities.blobs.clone(),
             }),
+            Box::new(package_files::PackageFiles {
+                blobs: capabilities.blobs.clone(),
+            }),
             Box::new(mail_submission::wire::Mail {
                 outgoing: capabilities.outgoing.clone(),
             }),
@@ -302,7 +310,7 @@ impl PlatformProvider for Platform {
             core_invocation(invocation),
             (
                 invocation.files.clone(),
-                invocation.caller.read_only,
+                (invocation.caller.read_only, invocation.caller.is_guest),
                 invocation.caller.zone.as_str(),
                 &invocation.chain,
             ),

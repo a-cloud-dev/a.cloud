@@ -1,16 +1,14 @@
 use acloud_apps::ArtifactRef;
-use acloud_core::iam::By;
-use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store as store;
 use acloud_rights::resources::{Grantee, LiveSubject, PeopleAsked, Watcher};
 
-use crate::harness::{Env, NOTES, subscription};
+use crate::harness::{Env, NOTES};
 use crate::lists::acting;
-use crate::manifest::{SUBSCRIBED, manifest};
+use crate::manifest::manifest;
 use crate::notifications::bell;
 use crate::rights_rules::{deny, watches};
 use crate::search::index;
-use crate::staging::stage;
+use crate::staging::{approve_events, stage};
 use crate::switching::switched;
 
 async fn written_and_shared() -> Env {
@@ -89,14 +87,7 @@ async fn every_action_but_seeing_shows_nothing() {
 const ELSEWHERE: &str = "zzz";
 
 async fn activate_elsewhere(env: &Env, artifact: ArtifactRef) {
-    for (source, name) in SUBSCRIBED {
-        let approved = subscription(&artifact, source, name);
-        committed(&env.cloud, async |tx| {
-            acloud_apps::hear(tx, ELSEWHERE, &approved, &By::System("test")).await
-        })
-        .await
-        .unwrap();
-    }
+    approve_events(&env.cloud, ELSEWHERE, &artifact).await;
     switched(&env.cloud, ELSEWHERE, &[artifact]).await;
 }
 

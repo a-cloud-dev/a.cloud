@@ -39,6 +39,7 @@ pub fn order(offered: &Offered, package: Package, agreed: Agreed) -> Result<Inst
         migrations: component.migrations,
         page: component.page,
         page_files: component.page_files,
+        package_files: component.package_files,
         code: Code::New(component.code),
     })
 }

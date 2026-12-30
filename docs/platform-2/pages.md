@@ -85,7 +85,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | Compression | Brotli once for each content: a later version or another app with the same file takes over what is stored. New files are compressed side by side on half of the cores, so that the server keeps answering. A version from `acloud-plugin dev` is stored as it is: its next one follows in seconds. Served when the browser accepts it; images, `woff` and files under 1 KiB as they are. The page itself is stored with Brotli and gzip in the same step, before the new version is switched on | No work per request, and nobody waits for it after an update or a restart |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |
-| Limits | 32 MiB per asset, 128 MiB of assets, 48 MiB for everything else, 2048 files, 64 MiB compressed package | An office or PDF engine with its fonts fits; sizes are checked on the header of each entry while the package is unpacked |
+| Limits | 32 MiB per asset, 128 MiB of assets together with the files of `package_files`, 48 MiB for everything else, 2048 files, 64 MiB compressed package | An office or PDF engine with its fonts fits; sizes are checked on the header of each entry while the package is unpacked |
 | End | Removed with the version; the blobs are swept | |
 
 The first load is bounded as before: an asset costs nothing until a surface asks for it.

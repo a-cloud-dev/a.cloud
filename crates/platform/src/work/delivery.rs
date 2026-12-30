@@ -9,6 +9,7 @@ use sqlx::PgConnection;
 use super::WorkQueue;
 use super::rest::NextWork;
 use super::schedule::next_run;
+use acloud_rights::resources::HeldFor;
 use acloud_rights::{Result as CapabilityResult, audit};
 
 const FAN_OUT: &str = include_str!("../../sql/work_fan_out.sql");
@@ -32,6 +33,9 @@ const SET_SCHEDULE: &str =
     DO UPDATE SET schedule = excluded.schedule, next_at = excluded.next_at";
 const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
 const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
+const TOLD_OF_A_FAREWELL: &str = "DELETE FROM plugin_work WHERE id = $1
+    RETURNING tenant, plugin_id, (payload -> 'subject' ->> 'id')::bigint AS person,
+        coalesce((payload ->> 'full_at')::bigint, 0) >= $2 AS is_full";
 const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXISTS (
     SELECT 1 FROM plugin_work newer
     WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.kind, newer.name, newer.job_key)
@@ -88,6 +92,20 @@ pub struct Delivery {
     pub name: String,
     pub attempt: u32,
     pub work: Work,
+}
+
+impl Delivery {
+    fn is_farewell(&self) -> bool {
+        self.name == "person.removed"
+            && matches!(&self.work, Work::Event { source, .. } if source == "platform")
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct Farewell {
+    #[sqlx(flatten)]
+    of: HeldFor,
+    is_full: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -254,11 +272,27 @@ impl WorkQueue {
     }
 
     pub async fn done(&self, delivery: &Delivery) -> CapabilityResult<()> {
+        if delivery.is_farewell() {
+            return self.farewell_done(delivery).await;
+        }
         sqlx::query(DONE)
             .bind(delivery.id)
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+
+    async fn farewell_done(&self, delivery: &Delivery) -> CapabilityResult<()> {
+        let mut tx = self.db.begin().await?;
+        let told: Option<Farewell> = sqlx::query_as(TOLD_OF_A_FAREWELL)
+            .bind(delivery.id)
+            .bind(i64::from(delivery.attempt))
+            .fetch_optional(&mut *tx)
+            .await?;
+        if let Some(told) = told.filter(|told| !told.is_full) {
+            told.of.answered(&mut tx).await?;
+        }
+        Ok(tx.commit().await?)
     }
 
     pub async fn failed(

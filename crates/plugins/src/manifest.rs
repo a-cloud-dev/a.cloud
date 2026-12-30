@@ -138,6 +138,8 @@ pub struct PluginManifest {
     pub category: String,
     pub runtime: String,
     pub entry: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package_files: Option<String>,
     #[serde(flatten)]
     pub listing: Listing,
     #[serde(default)]
@@ -266,7 +268,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 43] = [
+const KEYS: [&str; 44] = [
     "apps",
     "dav",
     "serves",
@@ -293,6 +295,7 @@ const KEYS: [&str; 43] = [
     "network",
     "notifications",
     "opens",
+    "package_files",
     "peers",
     "ports",
     "provides",

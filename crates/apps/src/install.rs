@@ -260,11 +260,12 @@ async fn version_is_taken(
     staging: &ComponentStaging<'_>,
 ) -> Result<bool, ComponentError> {
     Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
-         WHERE plugin_id = $1 AND version = $2)",
+        "SELECT EXISTS (SELECT 1 FROM plugin_component_versions
+         WHERE plugin_id = $1 AND version = $2 AND digest <> $3)",
     )
     .bind(staging.artifact.plugin_id)
     .bind(staging.artifact.version)
+    .bind(staging.artifact.digest)
     .fetch_one(tx)
     .await?)
 }

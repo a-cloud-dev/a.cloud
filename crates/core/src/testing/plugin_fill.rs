@@ -263,3 +263,33 @@ pub async fn analyze(db: &PgPool) -> Result<()> {
     sqlx::query("ANALYZE").execute(db).await?;
     Ok(())
 }
+
+pub async fn leave_to_administrators(db: &PgPool, id: &str, name: &str, size: i64) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_resources_kept (number, name, size, left_at)
+         SELECT number, $2, $3, 1700000000 FROM plugin_resources WHERE resource_id = $1",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(size)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn leave_many(db: &PgPool, plugin: &str, count: i64) -> Result<()> {
+    sqlx::query(
+        "WITH made AS (
+             INSERT INTO plugin_resources
+                 (tenant, plugin_id, kind, resource_id, owner_id, shared, created_at)
+             SELECT 'default', $1, 'page', 'many-' || n, NULL, false, 1700000000
+             FROM generate_series(1, $2) n RETURNING number)
+         INSERT INTO plugin_resources_kept (number, name, left_at)
+         SELECT number, 'One of many', 1700000000 FROM made",
+    )
+    .bind(plugin)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(())
+}

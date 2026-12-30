@@ -95,6 +95,7 @@ fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
         |person| Identity::User(person.id.clone()),
     );
     Caller {
+        is_guest: by.is_some() && person.is_none(),
         scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
         tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
         zone: Zone::new(zone),
@@ -357,5 +358,6 @@ mod tests {
         assert_eq!(known.zone, Zone::new("public"));
         assert_eq!(known.identity, Identity::User("7".into()));
         assert_eq!(itself.zone, Zone::new(INTERNAL));
+        assert!(stranger.is_guest && !known.is_guest && !itself.is_guest);
     }
 }

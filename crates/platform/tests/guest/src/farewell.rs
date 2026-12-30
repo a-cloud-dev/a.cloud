@@ -44,6 +44,13 @@ fn standing(ids: &[&str]) -> Result<String, String> {
         .map_err(errors!(identity))
 }
 
+fn left(name: &str, size: &str) -> farewells::Left {
+    farewells::Left {
+        name: name.to_owned(),
+        size: size.parse().ok(),
+    }
+}
+
 pub(crate) fn step(step: &[&str]) -> Option<Result<String, String>> {
     let done = |()| String::new();
     Some(match step {
@@ -53,6 +60,22 @@ pub(crate) fn step(step: &[&str]) -> Option<Result<String, String>> {
             .map(done)
             .map_err(errors!(farewells)),
         ["let-go", event, kind, id] => farewells::unregister(event, kind, id)
+            .map(done)
+            .map_err(errors!(farewells)),
+        ["leave", event, kind, id, name, size] => {
+            farewells::leave(event, kind, id, &left(name, size))
+                .map(done)
+                .map_err(errors!(farewells))
+        }
+        ["leave-later", kind, id, name, size] => {
+            farewells::leave_later(kind, id, &left(name, size))
+                .map(done)
+                .map_err(errors!(farewells))
+        }
+        ["new-owner", event] => farewells::new_owner(event)
+            .map(|found| found.unwrap_or_else(|| "nobody".to_owned()))
+            .map_err(errors!(farewells)),
+        ["settled", event] => farewells::settled(event)
             .map(done)
             .map_err(errors!(farewells)),
         ["standing", ids @ ..] => standing(ids),

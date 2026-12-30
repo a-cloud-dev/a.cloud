@@ -6,6 +6,7 @@ use crate::manifest::{LiveSection, PluginManifest, ResourceSection};
 mod apps;
 mod assets;
 mod component_sections;
+mod files;
 mod openers;
 mod page;
 mod provided_sections;
@@ -14,6 +15,7 @@ mod tools;
 
 pub use assets::asset_media_type;
 pub use component_sections::KEPT_PORTS;
+pub(super) use files::is_folder;
 pub use page::{NavEntry, PackagePage, PageManifest, Side, SurfaceSpec};
 pub use provided_sections::is_field_interface;
 pub use tools::{TOOLS_SCOPE, check_tool_input};
@@ -26,6 +28,7 @@ pub struct ComponentAdmission {
     sha256: String,
     component: Vec<u8>,
     files: BTreeMap<String, Vec<u8>>,
+    package_files: Vec<(String, Vec<u8>)>,
     migrations: Vec<PackageMigration>,
     page: Option<PackagePage>,
 }
@@ -55,6 +58,10 @@ impl ComponentAdmission {
 
     pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.files
+    }
+
+    pub fn take_package_files(&mut self) -> Vec<(String, Vec<u8>)> {
+        std::mem::take(&mut self.package_files)
     }
 
     pub fn migrations(&self) -> &[PackageMigration] {
@@ -93,6 +100,7 @@ pub fn verify_component_package(
     wasmparser::Validator::new()
         .validate_all(&component)
         .map_err(|error| PluginError::InvalidPackage(format!("invalid component: {error}")))?;
+    let package_files = files::take(&manifest, &mut files)?;
     let migrations = migrations(&files)?;
     require_reachable_floor(&manifest, &migrations)?;
     require_sound_resources(&manifest.resources)?;
@@ -108,6 +116,7 @@ pub fn verify_component_package(
         sha256,
         component,
         files,
+        package_files,
         migrations,
         page,
     })

@@ -24,6 +24,7 @@ fn for_good(route: &mut Router) {
     route.delete("/users/{id}", users::destroy);
     route.delete("/users/{id}/purge", user_deletions::purge);
     route.delete("/team-folders/{id}/purge", team_folders::purge);
+    route.delete("/iam/plugin-resources/{id}", iam::delete_left_thing);
     route.delete("/apps/{id}/data", admin_app_data::delete_left);
     route.put("/apps/{id}/opens", admin_app_opens::set);
     route.put("/audit/settings", admin_audit::update_settings);

@@ -8,7 +8,7 @@ use super::{Member, Resource, audited, check_reference, lock_resource, owned};
 use crate::{Call, Error, Result};
 use acloud_base::secret::unix_now;
 
-async fn insert_resource(
+pub(super) async fn insert_resource(
     connection: &mut PgConnection,
     tenant: &str,
     resource: &Resource,

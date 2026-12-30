@@ -4,6 +4,7 @@ mod assets;
 mod claims;
 mod earlier;
 mod error;
+mod files;
 mod generations;
 mod held;
 mod install;
@@ -31,6 +32,7 @@ mod switch;
 mod to_install;
 mod tools;
 mod turn;
+mod versions;
 
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
@@ -38,6 +40,7 @@ pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
+pub use files::PackageFile;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
 pub use installed::{
@@ -67,6 +70,7 @@ pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
 pub use turn::{turn, uninstall};
+pub use versions::{remove_outdated, require_stored};
 
 pub use serving::{
     ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,

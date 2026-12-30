@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acloud_core::Cloud;
+use acloud_core::testing::aging::age_versions;
 use acloud_core::testing::plugin_store::garble_manifest;
 use serde_json::{Value, json};
 
@@ -175,4 +176,24 @@ async fn a_version_another_app_cannot_work_with_names_that_app_and_is_refused() 
     take(&world, &shelf, &[release(MIDDLE, "1.0.0", Fixture::Middle)]).await;
 
     assert_blocked(&world, TAIL, "stillNeeded", &["App chain-middle"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_version_that_is_still_there_is_offered_as_the_way_back() {
+    let (world, shelf, _) = updated().await;
+    let two_shown = app(&world, TAIL).await;
+    take(&world, &shelf, &[release(TAIL, "3.0.0", Fixture::Tail)]).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    age_versions(&cloud.db).await.expect("older");
+    world.app.tick("sweep-storage").await.expect("swept");
+
+    let shown = app(&world, TAIL).await;
+    let versions = shown["versions"].as_array().expect("versions");
+    let numbers: Vec<_> = versions.iter().map(|one| &one["version"]).collect();
+    assert_eq!(numbers, ["3.0.0", "2.0.0"]);
+    let (status, body) = go_back(&world, TAIL, &two_shown).await;
+    assert_eq!(status, 404, "{body}");
+    let (status, body) = go_back(&world, TAIL, &shown).await;
+    assert_eq!(status, 302, "{body}");
+    assert_eq!(app(&world, TAIL).await["versions"][1]["isCurrent"], true);
 }

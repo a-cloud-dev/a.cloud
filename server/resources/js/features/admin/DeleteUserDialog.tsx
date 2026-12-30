@@ -39,7 +39,11 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
           <RadioList
             label={t('admin.users.fate.title')}
             value={mode}
-            options={(['keep', 'user', 'team'] as const).map((id) => ({ id, label: t(`admin.users.fate.${id}`) }))}
+            options={[
+              { id: 'keep', label: t('admin.users.fate.keep') },
+              { id: 'user', label: t('admin.users.fate.user'), hint: t('admin.users.fate.userHint') },
+              { id: 'team', label: t('admin.users.fate.team'), hint: t('admin.users.fate.teamHint') },
+            ]}
             onChange={(next) => {
               if (isMode(next)) {
                 setMode(next)

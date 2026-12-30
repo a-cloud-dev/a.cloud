@@ -1,6 +1,7 @@
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
+use super::decisions::lock_kept;
 use super::managed::Managed;
 use super::members::NewShare;
 use super::ownership::move_owner;
@@ -19,6 +20,7 @@ const LACKS_A_MANAGER: &str = concat!(
     " FROM plugin_resources r WHERE r.number = $1"
 );
 
+const ONE_PERSON: &str = "this belongs to one person, name a person";
 const IS_SELF: &str = "SELECT coalesce($2 = $1, false)
     OR EXISTS (SELECT 1 FROM group_members WHERE group_id = $3 AND user_id = $1)";
 
@@ -97,7 +99,7 @@ async fn appoint(
             })?;
     } else {
         let Grantee::User(person) = share.grantee else {
-            return Err(refused("this belongs to one person, name a person"));
+            return Err(refused(ONE_PERSON));
         };
         move_owner(&mut tx, &found.tenant, &found.resource, person)
             .await
@@ -141,6 +143,14 @@ impl AppRights {
         };
         let kinds = self.plugin_kinds().await?;
         let (mut tx, administrator) = by.begin_administering(&self.db).await?;
+        if let Some(waiting) = lock_kept(&mut tx, number).await? {
+            require_somebody_else(&mut tx, actor, grantee).await?;
+            let Grantee::User(person) = grantee else {
+                return Err(refused(ONE_PERSON));
+            };
+            waiting.give(&mut tx, administrator, person).await?;
+            return Ok(tx.commit().await?);
+        }
         let found = lock_unmanaged(&mut tx, number).await?;
         require_somebody_else(&mut tx, actor, grantee).await?;
         let actions = kinds

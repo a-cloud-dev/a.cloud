@@ -934,6 +934,17 @@ route = "/admin/users"
 control = "Nobody can manage this, Hand over"
 
 [[feature]]
+id = "iam.things-left-to-administrators"
+area = "admin"
+title = "Administrators decide who gets what an app kept of a person who is gone, or that it is deleted, by its name and size alone"
+status = "done"
+endpoints = ["GET /admin/users", "PUT /admin/iam/plugin-resources/{id}/manager", "DELETE /admin/iam/plugin-resources/{id}", "DELETE /admin/iam/plugin-resources/{id}/decision"]
+tests = ["crates/platform/tests/suite/kept_held.rs::a_full_list_holds_everything_of_that_person_and_tells_all_of_it_again", "crates/platform/tests/suite/kept_held.rs::what_an_app_fails_at_is_told_again_once_a_day", "crates/platform/tests/suite/kept_held.rs::what_an_app_passes_over_once_there_is_room_waits_no_longer", "crates/platform/tests/suite/kept_held.rs::after_a_week_without_an_answer_administrators_decide", "crates/platform/tests/suite/kept_held.rs::a_thing_that_waits_is_not_handed_on_either", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::what an app never answered about says so and can be decided", "crates/platform/tests/suite/kept_held.rs::a_decision_taken_back_in_that_instant_is_not_told_again", "crates/platform/tests/suite/kept_held.rs::a_row_says_when_the_app_may_already_have_carried_it_out", "crates/platform/tests/suite/kept.rs::what_an_app_leaves_stays_and_only_administrators_see_its_name_and_size", "crates/platform/tests/suite/kept.rs::a_name_is_one_short_line_without_hidden_signs", "crates/platform/tests/suite/kept.rs::an_app_leaves_only_what_nobody_has_and_only_by_itself", "crates/platform/tests/suite/kept.rs::a_job_leaves_what_lost_its_registration_and_may_correct_the_name", "crates/platform/tests/suite/kept.rs::a_thing_handed_over_belongs_to_the_person_and_only_its_app_hears_it", "crates/platform/tests/suite/kept.rs::a_deleted_thing_stays_until_its_app_has_answered", "crates/platform/tests/suite/kept.rs::only_what_was_left_can_be_deleted", "crates/platform/tests/suite/kept.rs::an_event_that_was_given_up_comes_again_until_it_is_answered", "crates/platform/tests/suite/kept.rs::an_app_that_is_off_is_waited_for_and_one_removed_with_its_data_leaves_nothing", "crates/platform/tests/suite/kept.rs::who_gets_a_thing_and_leaves_before_the_app_answers_leaves_it_again", "crates/platform/tests/suite/kept.rs::the_list_shows_the_50_oldest_of_an_app_and_counts_the_rest", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::deleting what an app left asks first and names it", "server/resources/js/features/admin/unmanagedThings.dom.test.tsx::a decision stands and the row says what it waits for", "server/tests/component_http/unmanaged.rs::an_administrator_deletes_what_an_app_left_and_nobody_else_does", "crates/platform/tests/suite/kept_longer.rs::a_thing_whose_new_owner_goes_before_the_app_answers_is_left_again", "crates/platform/tests/suite/kept_longer.rs::a_thing_whose_new_owner_goes_belongs_to_whom_their_things_went", "crates/platform/tests/suite/kept_longer.rs::a_removed_app_stops_nobodys_clean_up_and_gets_no_decision", "crates/platform/tests/suite/kept_longer.rs::a_full_list_takes_no_more_and_what_a_gone_person_had_waits_for_room", "crates/platform/tests/suite/kept_longer.rs::a_guest_of_an_app_leaves_nothing_to_administrators", "crates/platform/tests/suite/kept_longer.rs::what_a_chosen_person_is_about_to_get_is_not_left", "crates/platform/tests/suite/kept_longer.rs::a_decision_is_taken_back_until_the_app_answers"]
+[feature.ui]
+route = "/admin/users"
+control = "Nobody can manage this, Delete"
+
+[[feature]]
 id = "iam.roles"
 area = "admin"
 title = "The built-in roles of every app and the actions in them, in one catalogue"
@@ -1399,6 +1410,24 @@ route = "/home"
 control = "AI panel: SSE streaming replies, interactive visual and entity blocks, confirmation preview cards and 1-click Drive export"
 
 [[feature]]
+id = "plugins.package-files"
+area = "plugins"
+title = "An app reads files its own package brings, such as a model or a word list, in parts and always of the version that runs"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/package_files.rs::an_app_lists_and_reads_the_files_of_its_package_in_parts",
+  "crates/platform/tests/suite/package_files.rs::no_path_reaches_anything_but_a_file_of_the_own_package",
+  "crates/platform/tests/suite/package_files.rs::after_an_update_an_old_edition_is_refused_unless_the_file_stayed_the_same",
+  "crates/plugins/tests/component_admission.rs::a_package_brings_the_files_of_the_one_folder_it_names",
+  "crates/plugins/tests/component_admission.rs::a_folder_that_is_taken_empty_too_full_or_has_strange_names_is_refused",
+  "crates/core/tests/component_activation/storage.rs::a_file_of_a_package_stays_as_long_as_one_version_has_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "What the app shows from its own files"
+
+[[feature]]
 id = "plugins.pages.failed-visits"
 area = "plugins"
 title = "An app hears that a change failed when the connection broke or the server answered with an error, and does not take it for saved"
@@ -1526,7 +1555,7 @@ control = "Plugin store, tab Plugin engine: trusted sources, installed component
 [[feature]]
 id = "admin.app-store"
 area = "admin"
-title = "An administrator finds an app in the store, sees what it may do, installs or updates it with one confirmation, switches it, goes back to an earlier version and sees its own signed artwork"
+title = "An administrator finds an app in the store, sees what it may do, installs or updates it with one confirmation, switches it, goes back to the version before and sees its own signed artwork"
 status = "done"
 endpoints = [
   "GET /store",
@@ -1538,7 +1567,7 @@ endpoints = [
   "DELETE /admin/apps/{id}",
   "POST /admin/apps/{id}/version",
 ]
-tests = ["server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/rights/src/sentences.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
+tests = ["crates/core/tests/component_activation/outdated.rs::the_live_version_and_the_one_before_stay_and_the_rest_goes_after_a_day", "crates/core/tests/component_activation/outdated.rs::an_app_that_is_switched_off_keeps_its_last_version_and_the_one_before", "crates/core/tests/component_activation/outdated.rs::a_version_taken_back_at_once_does_not_push_out_the_good_one", "crates/core/tests/component_activation/outdated.rs::a_version_that_waits_stays_however_old_it_is", "crates/core/tests/component_activation/outdated.rs::a_removed_version_is_still_known_by_its_number_and_content", "crates/core/tests/component_activation/updated.rs::an_update_never_takes_the_last_good_version_for_the_bad_one", "crates/core/tests/component_activation/updated.rs::an_update_after_a_way_back_keeps_every_version", "crates/core/tests/component_activation/updated.rs::only_what_goes_live_after_the_update_is_cleaned_up_later", "server/tests/sweep.rs::versions_that_cannot_be_removed_do_not_stop_the_storage_sweep", "crates/core/tests/component_activation/outdated.rs::an_activation_that_meets_the_clean_up_gets_a_whole_version_or_none", "server/tests/component_http/generations.rs::a_server_that_was_away_takes_the_live_version_after_the_old_ones_went", "server/tests/component_http/store_versions.rs::only_a_version_that_is_still_there_is_offered_as_the_way_back", "server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork", "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing", "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back", "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called", "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers", "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed", "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new", "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking", "crates/rights/src/sentences.rs::every_capability_is_said_in_words_in_both_languages", "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit"]
 [feature.ui]
 route = "/store"
 control = "Store, app page, Install or Update"

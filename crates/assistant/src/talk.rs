@@ -2,7 +2,7 @@ use acloud_api::{
     AiBlock, AiChatRequest, AiChatResponse, AiConfirmResponse, AiConfirmationPolicy, AiContext,
     AiFault, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace,
 };
-use acloud_core::hidden::without_hidden;
+use acloud_base::hidden::without_hidden;
 use acloud_tools::{Refused, untrusted};
 use tokio::sync::mpsc::UnboundedSender;
 

@@ -61,6 +61,37 @@ pub struct DeletedAccountView {
     pub bytes: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum LeftThingState {
+    Undecided,
+    HandingOver,
+    Deleting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum LeftThingDelay {
+    NoAnswer,
+    AppIsOff,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct LeftThingView {
+    pub name: Option<String>,
+    #[ts(type = "number | null")]
+    pub size: Option<i64>,
+    #[ts(type = "number")]
+    pub at: i64,
+    pub state: LeftThingState,
+    pub delay: Option<LeftThingDelay>,
+    pub may_be_done: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
@@ -73,4 +104,8 @@ pub struct UnmanagedResourceView {
     #[ts(type = "number")]
     pub created_at: i64,
     pub shared_with: Vec<String>,
+    pub is_unanswered: bool,
+    pub left: Option<LeftThingView>,
+    #[ts(type = "number")]
+    pub more_of_app: i64,
 }

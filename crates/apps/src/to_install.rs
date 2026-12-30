@@ -2,6 +2,7 @@ use acloud_store::Migration;
 use bytes::Bytes;
 use serde_json::Value;
 
+use crate::files::PackageFile;
 use crate::model::PluginArtwork;
 use crate::pages::ComponentPage;
 use crate::resolve::{ComponentEdge, ComponentImport};
@@ -25,6 +26,7 @@ pub struct Install {
     pub artwork: Option<Vec<(PluginArtwork, Bytes)>>,
     pub page: Option<ComponentPage>,
     pub page_files: Vec<Bytes>,
+    pub package_files: Vec<(PackageFile, Bytes)>,
     pub code: Code,
 }
 

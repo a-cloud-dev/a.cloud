@@ -100,6 +100,22 @@ impl Arguments for Range {
     }
 }
 
+struct RangeOfEdition;
+
+impl Arguments for RangeOfEdition {
+    type Lifted = (String, String, u64, u32);
+
+    fn are(types: &[Type]) -> bool {
+        matches!(types, [Type::String, Type::String, Type::U64, Type::U32])
+    }
+
+    fn parts((text, edition, from, length): Self::Lifted) -> Parts {
+        let texts = [text, edition].map(Val::String);
+        let range = [Val::U64(from), Val::U32(length)];
+        (texts.into_iter().chain(range).collect(), None)
+    }
+}
+
 trait Answered: ComponentType + Lower + Send + Sync + 'static {
     fn of(said: Result<Said, Fault>) -> Self;
 }
@@ -189,6 +205,8 @@ pub(crate) fn link(
         bind_answer::<TextAndBytes>(linker, core, import, result)
     } else if Range::are(&params) {
         bind_answer::<Range>(linker, core, import, result)
+    } else if RangeOfEdition::are(&params) {
+        bind_answer::<RangeOfEdition>(linker, core, import, result)
     } else {
         Ok(false)
     }
