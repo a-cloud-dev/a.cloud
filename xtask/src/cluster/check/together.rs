@@ -149,6 +149,8 @@ fn moved_to(person: &Person, path: &str, body: &Value) -> Result<String> {
         .to_owned())
 }
 
+const AS_A_BROWSER: [(&str, &str); 1] = [("accept-encoding", "gzip")];
+
 pub fn page_files(ground: &Ground) -> Result<String> {
     let person = ground.person(1)?;
     let mut wanted = BTreeSet::new();
@@ -168,9 +170,10 @@ pub fn page_files(ground: &Ground) -> Result<String> {
     let mut missing = Vec::new();
     for number in &ground.servers {
         for path in &wanted {
-            let reply = person
-                .at(Door::Server(*number))
-                .send("GET", path, &[], Vec::new())?;
+            let reply =
+                person
+                    .at(Door::Server(*number))
+                    .send("GET", path, &AS_A_BROWSER, Vec::new())?;
             if reply.status != 200 {
                 missing.push(format!("{path} on server {number}: {}", reply.status));
             }

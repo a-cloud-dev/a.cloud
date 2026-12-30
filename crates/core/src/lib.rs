@@ -15,6 +15,7 @@ pub mod jobs;
 mod kept_encodings;
 pub mod news;
 pub mod notifications;
+pub mod page_files;
 pub use acloud_people::profile;
 pub mod seals;
 pub mod security_overview;
@@ -86,6 +87,7 @@ pub struct Cloud {
     pub news: news::News,
     pub notifications: notifications::Notifications,
     pub notices: EventBus,
+    pub page_files: page_files::PageFiles,
     pub served: Served,
     pub known_rights: Rights,
     pub proof: Proof,
@@ -290,6 +292,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         blobs: blobs.clone(),
         news: news::News::new(notices.clone()),
         notices,
+        page_files: page_files::PageFiles::new(db.clone()),
         served: Served::new(db.clone(), proof.clone()),
         known_rights: Rights::new(db.clone()),
         proof: proof.clone(),

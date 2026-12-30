@@ -1,3 +1,4 @@
 backup = ["backup_runs"]
 home = ["user_preferences"]
 instance = ["instance_logo"]
+page_files = ["page_files"]

@@ -8,6 +8,7 @@ mod cloud;
 pub(crate) mod component_runtime;
 pub mod extract;
 pub mod opening;
+pub mod page_files;
 mod preview_painter;
 mod relay;
 pub mod seals;

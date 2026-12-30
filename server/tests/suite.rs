@@ -57,6 +57,7 @@ mod nextcloud_sharees;
 mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;
+mod page_files;
 mod pages;
 mod paging;
 mod places;

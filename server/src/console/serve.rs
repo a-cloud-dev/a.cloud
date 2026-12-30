@@ -8,7 +8,7 @@ use tokio::net::TcpListener;
 
 use crate::config::set_runtime_override;
 use crate::http::server::{self, ServeOptions};
-use crate::services::OWNER_CONNECTION;
+use crate::services::{OWNER_CONNECTION, page_files};
 
 #[derive(clap::Parser)]
 #[command(
@@ -33,6 +33,7 @@ impl Serve {
         if migrate(app, &cloud, console).await? != 0 {
             return Ok(1);
         }
+        page_files::share_or_warn(&cloud.page_files).await;
         let config = &app.config().server;
         let listener = TcpListener::bind((config.host.as_str(), config.port)).await?;
         console.info(format!(

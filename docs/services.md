@@ -81,6 +81,8 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1520_servers_bears_0_8_4.sql` leaves everything that 0.8.4 reads and writes as it is, `1530_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
 
+A page of one version asks for scripts, styles and fonts that only this version has. Each server puts its own into the table `page_files` before it takes requests, and answers from there for names it does not have itself. A version nobody runs is forgotten after 7 days, so a tab that was open during an update goes on too. The table is not part of a backup.
+
 ## Not built
 
 Pairing separate services with their own keys, a.cloud as OpenID Connect provider for its services, one event feed for account changes, and a version check between services.
