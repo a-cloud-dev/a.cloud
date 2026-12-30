@@ -3471,6 +3471,7 @@ tests = [
   "crates/platform/tests/suite/switched_back.rs::an_event_withdrawn_in_an_emergency_stays_withdrawn_in_every_version",
   "crates/core/tests/component_activation/switched_by_a_key.rs::a_key_brings_no_connection_back_by_switching_to_an_earlier_version",
   "crates/core/tests/component_activation/switched_by_a_key.rs::the_distrust_of_a_person_is_lifted_only_by_a_person",
+  "crates/core/tests/it/distrust_upgrade.rs::a_distrust_made_before_the_update_is_lifted_only_by_a_person",
   "crates/catalog/src/lib.rs::every_field_of_a_package_says_whether_it_lets_an_app_do_more",
   "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
   "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",

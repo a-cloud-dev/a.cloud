@@ -43,3 +43,7 @@ CREATE TABLE public.plugin_distrusted (
     decided_at bigint NOT NULL,
     decided_by bigint REFERENCES public.users (id) ON DELETE SET NULL
 );
+
+INSERT INTO public.plugin_distrusted (authority, decided_at)
+SELECT id, extract(epoch FROM now())::bigint FROM public.plugin_component_authorities
+WHERE NOT trusted;
