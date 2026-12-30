@@ -16,14 +16,14 @@ export function GroupBody({ group, tiles, wrap }: { group: RibbonGroup; tiles: n
   const { command } = useRibbon()
   const { corner } = group
   return (
-    <div role="group" aria-label={group.label} className="flex max-w-full min-w-0 flex-col items-stretch">
+    <div role="group" aria-label={group.label} className={cn('flex max-w-full min-w-0 items-stretch', wrap ? 'w-full flex-col-reverse gap-1 not-first:border-t not-first:border-border not-first:pt-2' : 'flex-col')}>
       <div className={cn('flex items-stretch gap-1', wrap ? 'flex-wrap' : 'h-22')}>
         {group.controls.map((control, at) => (
           <Control key={'id' in control ? control.id : at} control={control} tiles={tiles} flat={wrap} />
         ))}
       </div>
       <div className={cn('flex h-4 items-center gap-1', wrap ? 'justify-start px-1' : 'justify-center')}>
-        <span aria-hidden className="truncate text-xs leading-none text-subtle">
+        <span aria-hidden className={cn('truncate text-xs', wrap ? 'font-medium text-muted-foreground' : 'leading-none text-subtle')}>
           {group.label}
         </span>
         {corner ? <ToolbarButton data-ribbon-item data-tip={corner.label} label={corner.label} icon={<Icon icon={MoveDownRightIcon} size={10} />} className="h-4 min-w-4" onClick={() => command(corner.id)} /> : null}

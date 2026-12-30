@@ -6,7 +6,7 @@ import { giveFocus } from './dom/returnFocus'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useReturnFocus } from './hooks/useReturnFocus'
 
-type Confirm = { label: string; disabled?: boolean; reason?: string; danger?: boolean } & ({ run: () => void } | { form: string })
+type Confirm = { label: string; cancel?: string; disabled?: boolean; reason?: string; danger?: boolean } & ({ run: () => void } | { form: string })
 
 export type DialogProps = {
   open?: boolean
@@ -57,7 +57,7 @@ export function Dialog({ open = true, onClose, title, description, note, cross, 
   )
 }
 
-function ConfirmButtons({ label, disabled, reason, danger, onCancel, ...does }: Confirm & { onCancel: () => void }) {
+function ConfirmButtons({ label, cancel, disabled, reason, danger, onCancel, ...does }: Confirm & { onCancel: () => void }) {
   const t = useT()
   const act = 'form' in does ? { type: 'submit' as const, form: does.form } : { onClick: does.run }
   const button = (
@@ -67,7 +67,7 @@ function ConfirmButtons({ label, disabled, reason, danger, onCancel, ...does }: 
   )
   return (
     <>
-      <Button onClick={onCancel}>{t('common.cancel')}</Button>
+      <Button onClick={onCancel}>{cancel ?? t('common.cancel')}</Button>
       {disabled && reason ? (
         <Tip label={reason}>
           <span data-slot="dialog-reason" tabIndex={0} aria-label={reason} className="flex flex-col rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
