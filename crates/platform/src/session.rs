@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
 use acloud_rights::identity::Actor;
-use acloud_runtime::{Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val};
+use acloud_runtime::{
+    Caller, Fault, FaultKind, Lent, PlatformRequest, PlatformSession, PluginId, Val,
+};
 use acloud_store::{Mode, Stores};
 use async_trait::async_trait;
 
@@ -23,6 +25,7 @@ struct Ready {
     transaction: PlatformTransaction,
     read_only: bool,
     is_guest: bool,
+    is_by_hand: bool,
     zone: String,
     caller: Option<String>,
     named: Option<Actor>,
@@ -42,9 +45,10 @@ impl Session {
         capabilities: Host,
         host: &Stores,
         invocation: Result<Invocation, Fault>,
-        (files, (read_only, is_guest), zone, chain): (Vec<String>, (bool, bool), &str, &[PluginId]),
+        (files, caller, chain): (Vec<String>, &Caller, &[PluginId]),
         routes: Routes,
     ) -> Self {
+        let read_only = caller.read_only;
         let mode = if read_only {
             Mode::ReadOnly
         } else {
@@ -59,8 +63,9 @@ impl Session {
             ),
             invocation,
             read_only,
-            is_guest,
-            zone: zone.to_owned(),
+            is_guest: caller.is_guest,
+            is_by_hand: caller.is_by_hand,
+            zone: caller.zone.as_str().to_owned(),
             caller: calling(chain),
             named: None,
         });
@@ -90,6 +95,7 @@ async fn run(
         call: &ready.invocation,
         caller: ready.caller.as_deref(),
         is_guest: ready.is_guest,
+        is_by_hand: ready.is_by_hand,
         transaction: &mut ready.transaction,
         blobs,
         requests,

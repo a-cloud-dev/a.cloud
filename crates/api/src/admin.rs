@@ -41,6 +41,10 @@ pub struct AdminUser {
     pub email_confirmed: bool,
     pub is_admin: bool,
     pub is_disabled: bool,
+    pub title: String,
+    pub department: String,
+    pub title_from: Option<String>,
+    pub department_from: Option<String>,
     pub usage: Usage,
     #[ts(type = "number")]
     pub created_at: i64,
@@ -57,6 +61,8 @@ pub struct CreateUserRequest {
     pub is_admin: bool,
     #[ts(type = "number | null")]
     pub quota_bytes: Option<i64>,
+    pub title: Option<String>,
+    pub department: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -69,6 +75,8 @@ pub struct UpdateUserRequest {
     pub is_disabled: bool,
     #[ts(type = "number | null")]
     pub quota_bytes: Option<i64>,
+    pub title: Option<String>,
+    pub department: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

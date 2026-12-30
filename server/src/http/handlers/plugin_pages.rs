@@ -15,7 +15,7 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
+use crate::http::handlers::plugin_api::{caller, pressing, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
@@ -94,6 +94,7 @@ async fn visit(
     incoming: Incoming,
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
+    let caller = pressing(caller, &incoming.parts.method);
     let asked = asked(&incoming.parts.headers);
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;

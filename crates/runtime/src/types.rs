@@ -79,4 +79,5 @@ pub struct Caller {
     pub identity: Identity,
     pub read_only: bool,
     pub is_guest: bool,
+    pub is_by_hand: bool,
 }

@@ -50,6 +50,8 @@ mod paging;
 mod pipeline_fairness;
 mod places;
 mod plans;
+#[cfg(test)]
+mod position;
 mod real_nats;
 mod rights;
 mod seals;

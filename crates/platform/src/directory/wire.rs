@@ -1,4 +1,4 @@
-use crate::{Party, PartyRef};
+use crate::{Party, PartyRef, Position};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
 
@@ -14,6 +14,13 @@ fn party(found: Party) -> Val {
         ("kind", Val::Enum(kind.to_owned())),
         ("id", string(found.id)),
         ("name", string(found.name)),
+    ])
+}
+
+fn position(found: Position) -> Val {
+    record(vec![
+        ("title", string(found.title)),
+        ("department", string(found.department)),
     ])
 }
 
@@ -50,6 +57,7 @@ calls! { pub(crate) enum DirectoryCall {
     reading "members" => Members { group: String, after: Option<String>, limit: u32 },
     reading "accounts" => Accounts { people: Vec<String> },
     reading "time-zones" => TimeZones { people: Vec<String> },
+    reading "positions" => Positions { people: Vec<String> },
     reading "by-address" => ByAddress { addresses: Vec<String> },
 } }
 
@@ -85,6 +93,9 @@ impl Capability for Directory {
             }
             DirectoryCall::TimeZones { people } => {
                 each(self.directory.time_zones(by, &people).await?, string)
+            }
+            DirectoryCall::Positions { people } => {
+                each(self.directory.positions(by, &people).await?, position)
             }
             DirectoryCall::ByAddress { addresses } => {
                 each(self.directory.by_address(by, &addresses).await?, party)

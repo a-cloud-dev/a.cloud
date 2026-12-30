@@ -214,6 +214,8 @@ export const enAdmin = {
   'admin.sso.claimQuota': 'Claim for the quota',
   'admin.sso.claimGroups': 'Claim for groups',
   'admin.sso.claimAdmin': 'Claim for the administrator role',
+  'admin.sso.claimTitle': 'Claim for the job title',
+  'admin.sso.claimDepartment': 'Claim for the department',
   'admin.sso.adminValues': 'Values that make an administrator (comma separated)',
   'admin.sso.providerHandlesSecondFactor': 'The provider takes care of the second factor (otherwise a local second factor is asked for)',
   'admin.sso.syncGroups': 'Remove members from groups the provider no longer lists',

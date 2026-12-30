@@ -6,7 +6,7 @@ export function Toolbar({ children, end, label }: Props) {
   return (
     <div role="toolbar" aria-label={label} data-slot="toolbar" className="mb-4 flex min-h-control flex-wrap items-center gap-2">
       {children}
-      {end ? <div className="ml-auto flex items-center gap-2">{end}</div> : null}
+      {end ? <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{end}</div> : null}
     </div>
   )
 }

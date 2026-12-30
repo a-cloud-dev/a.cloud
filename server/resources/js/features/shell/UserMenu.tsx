@@ -31,6 +31,7 @@ export function useAccountEntries(me: Me, settings?: Settings): MenuEntry[] {
           <Avatar name={me.displayName} id={me.id} size={32} src={avatarUrl(me.id, me.avatarVersion)} />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{me.displayName}</p>
+            {me.title ? <p className="truncate text-xs">{me.title}</p> : null}
             <p className="truncate text-xs text-muted-foreground">{me.email ?? me.username}</p>
           </div>
         </div>

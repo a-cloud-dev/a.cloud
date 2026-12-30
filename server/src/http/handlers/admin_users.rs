@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::identity::confirm;
 use crate::support::groups_of;
 use crate::support::{Account, by};
@@ -15,6 +17,7 @@ use acloud_files::Usage;
 use acloud_people::groups::Which;
 use acloud_people::groups::{self, Group};
 use acloud_people::invitations::Invitation;
+use acloud_people::position;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -160,8 +163,9 @@ async fn detail(
         factors_of(cloud, id),
         events_of(cloud, &found.username),
     )?;
+    let sources = position::sources(&mut *cloud.base.connection().await?).await?;
     Ok(UserDetailView {
-        user: views::admin_user(found, usage),
+        user: views::admin_user(found, usage, &sources),
         groups: groups.iter().map(views::group).collect(),
         sessions,
         factors,
@@ -186,6 +190,7 @@ async fn others(cloud: &Cloud, id: i64) -> laravel::Result<Vec<AdminUser>> {
                     versions: 0,
                     quota: other.quota_bytes,
                 },
+                &HashMap::new(),
             )
         })
         .collect())

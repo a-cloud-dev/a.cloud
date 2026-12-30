@@ -41,6 +41,10 @@ pub struct User {
     pub start_page: String,
     pub time_zone: String,
     pub language: String,
+    pub title: String,
+    pub department: String,
+    pub title_from: Option<i64>,
+    pub department_from: Option<i64>,
 }
 
 #[derive(Clone, Debug)]

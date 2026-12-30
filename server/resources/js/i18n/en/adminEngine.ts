@@ -94,6 +94,7 @@ export const enAdminEngine = {
   'admin.engine.cap.outboundAny': 'Connect to any server on the internet on port {resource}',
   'admin.engine.cap.lookups': 'Look up names on the internet',
   'admin.engine.cap.http': 'Send requests to {resource}',
+  'admin.engine.cap.platformProfiles': 'Change job titles and departments of people',
   'admin.engine.cap.serve': 'Answer programs at {resource}',
   'admin.engine.cap.serviceIdentity': 'Act on its own, without a signed-in user',
   'admin.engine.cap.signing': 'Sign with a key',

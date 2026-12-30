@@ -97,6 +97,8 @@ pub fn map(provider: &Provider, issuer: &str, claims: &Map<String, Value>) -> Op
         })
     });
 
+    let optional = |claim: Option<&str>| claim.and_then(|claim| text(claims, claim));
+
     Some(SsoClaims {
         issuer: issuer.to_owned(),
         subject,
@@ -111,6 +113,8 @@ pub fn map(provider: &Provider, issuer: &str, claims: &Map<String, Value>) -> Op
             .and_then(parse_quota),
         groups,
         is_admin,
+        title: optional(provider.claim_title.as_deref()),
+        department: optional(provider.claim_department.as_deref()),
     })
 }
 

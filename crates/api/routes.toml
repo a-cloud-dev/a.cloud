@@ -75,7 +75,7 @@
 "GET /account/app-files" = { page = "account/AppFiles", props = "given: GivenFileView[]", access = "session" }
 "GET /account/apps" = { page = "account/Apps", props = "tokens: AppTokenView[]", access = "session" }
 "GET /admin" = { page = "admin/Home", props = "stats: SystemStats", access = "admin" }
-"GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], unmanaged: UnmanagedResourceView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no", access = "admin" }
+"GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], unmanaged: UnmanagedResourceView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView, departments: string[]; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no&department=", access = "admin" }
 "GET /admin/users/{id}" = { page = "admin/User", props = "detail: UserDetailView, groups: GroupView[], users: AdminUser[], teams: TeamFolderView[]", access = "admin" }
 "GET /admin/sso" = { page = "admin/Sso", props = "providers: ProviderView[], settings: SsoSettings, enrolled: EnrolledUser[], security: AdminSecurityOverview", access = "admin" }
 "GET /admin/settings" = { page = "admin/Settings", props = "settings: InstanceSettingsView", access = "admin" }

@@ -1,4 +1,5 @@
 use acloud_base::{BrokenBody, Error as CoreError};
+use acloud_people::position::{DELIVERED, MAX_POSITION};
 use laravel::http::{IntoResponse, Response};
 use laravel::validation::InvalidInput;
 
@@ -111,6 +112,8 @@ fn invalid_code(field: &str, reason: &str) -> String {
         ("user", _) => "last_administrator".to_owned(),
         ("name", "forbidden name") => "name_forbidden".to_owned(),
         ("name", _) => "name_invalid".to_owned(),
+        ("title" | "department", DELIVERED) => "from_single_sign_on".to_owned(),
+        ("title" | "department", _) => format!("max_length:{MAX_POSITION}"),
         _ => "invalid".to_owned(),
     }
 }

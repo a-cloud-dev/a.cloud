@@ -59,6 +59,7 @@ mod overlap;
 mod pages;
 mod paging;
 mod places;
+mod position;
 #[cfg(test)]
 #[path = "../../crates/runtime/tests/suite/program.rs"]
 mod program;

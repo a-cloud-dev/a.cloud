@@ -34,6 +34,7 @@ pub(crate) struct Turn<'a> {
     pub(crate) call: &'a Invocation,
     pub(crate) caller: Option<&'a str>,
     pub(crate) is_guest: bool,
+    pub(crate) is_by_hand: bool,
     pub(crate) transaction: &'a mut PlatformTransaction,
     pub(crate) blobs: &'a mut OpenBlobs,
     pub(crate) requests: &'a mut u32,

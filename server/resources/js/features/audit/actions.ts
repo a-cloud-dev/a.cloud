@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = [
   'sso.identity.unlink',
   'admin.user.create',
   'admin.user.update',
+  'person.position',
   'admin.user.delete',
   'admin.user.restore',
   'admin.user.purge',
@@ -116,7 +117,7 @@ export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.,file.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
+  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
 ] as const
 
 export const PERIODS = [

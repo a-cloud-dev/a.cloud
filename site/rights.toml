@@ -15,6 +15,7 @@ sign = "users"
 of = [
   "acloud:platform/identity",
   "acloud:platform/directory",
+  "acloud:platform/profiles",
   "acloud:platform/authorization",
 ]
 

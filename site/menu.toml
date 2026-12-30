@@ -141,7 +141,7 @@ title = "Reference"
 page = [
   { path = "plugin-toml", from = "sdk:crates/acloud-cli/src/declared.rs", title = "plugin.toml" },
   { path = "wit-data", from = "sdk:wit", starts = ["types", "sql", "transactions", "blobs", "files", "render", "config", "secrets"], title = "Interfaces for data", lead = "What an app can keep and read. The SDK for Rust wraps all of this; the exact form matters if you write in another language or want to know what crosses the border." },
-  { path = "wit-people", from = "sdk:wit", starts = ["identity", "authorization", "directory", "notifications", "mail-submission", "live"], title = "Interfaces for people", lead = "Who is there, what they may do, and how an app reaches them." },
+  { path = "wit-people", from = "sdk:wit", starts = ["identity", "authorization", "directory", "profiles", "notifications", "mail-submission", "live"], title = "Interfaces for people", lead = "Who is there, what they may do, and how an app reaches them." },
   { path = "wit-work", from = "sdk:wit", starts = ["events", "jobs", "search", "log", "peers"], title = "Interfaces for work", lead = "What an app does by itself: events, jobs, search and its log." },
   { path = "wit-outside", from = "sdk:wit", starts = ["http-client", "servers", "webhooks", "assistant-tools"], title = "Interfaces to the outside", lead = "Other servers, services that report, and assistants that call an app." },
   { path = "wit-parts", from = "sdk:wit", starts = ["acloud:http/handler", "acloud:page/handler", "acloud:serve/handler", "acloud:service/connections", "acloud:shell/contributions"], title = "What an app answers", lead = "The functions a.cloud calls in your app. The SDK writes them from your code." },

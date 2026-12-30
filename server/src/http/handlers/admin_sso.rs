@@ -49,6 +49,8 @@ pub struct ProviderInput {
     claim_quota: Option<String>,
     claim_groups: Option<String>,
     claim_admin: Option<String>,
+    claim_title: Option<String>,
+    claim_department: Option<String>,
     #[serde(default)]
     admin_values: Vec<String>,
     #[serde(default)]
@@ -231,6 +233,8 @@ fn form(input: &ProviderInput) -> ProviderForm {
         claim_quota: input.claim_quota.clone(),
         claim_groups: input.claim_groups.clone(),
         claim_admin: input.claim_admin.clone(),
+        claim_title: input.claim_title.clone(),
+        claim_department: input.claim_department.clone(),
         admin_values: input.admin_values.clone(),
         sync_groups: input.sync_groups,
         provider_handles_second_factor: input.provider_handles_second_factor,
@@ -257,6 +261,8 @@ fn view(provider: &Provider) -> ProviderView {
         claim_quota: provider.claim_quota.clone(),
         claim_groups: provider.claim_groups.clone(),
         claim_admin: provider.claim_admin.clone(),
+        claim_title: provider.claim_title.clone(),
+        claim_department: provider.claim_department.clone(),
         admin_values: provider.admin_values.clone(),
         sync_groups: provider.sync_groups,
         provider_handles_second_factor: provider.provider_handles_second_factor,

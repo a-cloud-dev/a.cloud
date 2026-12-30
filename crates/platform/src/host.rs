@@ -13,6 +13,7 @@ use crate::{
     PreviewPainter, SearchIndex, Secrets, Servers, Settings, Uploads, Webhooks, WorkQueue,
 };
 use acloud_core::Cloud;
+use acloud_core::iam::Iam;
 use acloud_rights::resources::Resources;
 use acloud_rights::{Result as CapabilityResult, Rights};
 
@@ -44,6 +45,7 @@ pub struct Host {
     pub secrets: Secrets,
     pub keys: OwnKeys,
     pub webhooks: Webhooks,
+    pub(crate) iam: Iam,
     db: PgPool,
     proof: Proof,
     rights: Rights,
@@ -79,6 +81,7 @@ impl Host {
                 vault,
                 public_url: outside.public_url.trim_end_matches('/').into(),
             },
+            iam: cloud.iam.clone(),
             db,
             proof: cloud.proof.clone(),
             rights,

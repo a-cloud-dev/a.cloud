@@ -31,6 +31,8 @@ pub struct SettingsInput {
     link_expiry_days: i64,
     link_password_required: bool,
     nextcloud_clients: bool,
+    #[serde(default)]
+    own_position: bool,
 }
 
 fn view(found: InstanceSettings) -> InstanceSettingsView {
@@ -42,6 +44,7 @@ fn view(found: InstanceSettings) -> InstanceSettingsView {
         link_expiry_days: found.link_expiry_days,
         link_password_required: found.link_password_required,
         nextcloud_clients: found.nextcloud_clients,
+        own_position: found.own_position,
         logo_version: found.logo_version,
     }
 }
@@ -73,6 +76,7 @@ pub async fn update(
         link_expiry_days: input.link_expiry_days,
         link_password_required: input.link_password_required,
         nextcloud_clients: input.nextcloud_clients,
+        own_position: input.own_position,
     };
     cloud
         .instance

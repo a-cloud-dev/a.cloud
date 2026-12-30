@@ -30,6 +30,8 @@ export function problemText(t: Translator, problem: ImportProblemView): string {
       return t('admin.import.problem.invalid_password')
     case 'unknown_group':
       return t('admin.import.problem.unknown_group', { detail })
+    case 'too_long':
+      return problem.field === 'department' ? t('admin.import.problem.long_department') : t('admin.import.problem.long_title')
     case 'invalid_quota':
       return t('admin.import.problem.invalid_quota', { detail })
     default:

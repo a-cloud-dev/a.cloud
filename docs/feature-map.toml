@@ -5691,3 +5691,46 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "New folder"
+
+[[feature]]
+id = "people.position"
+area = "admin"
+title = "People have a job title and a department, set by administrators, by a list of people or by single sign-on, and shown in the account, in suggestions and in the list of users, which can be filtered by department"
+status = "done"
+endpoints = ["POST /admin/users", "PUT /admin/users/{id}", "GET /admin/users", "PUT /account/profile", "GET /share-targets"]
+tests = [
+  "crates/core/tests/it/position.rs::a_title_and_a_department_are_one_line_of_at_most_100_characters",
+  "crates/core/tests/it/position.rs::people_are_listed_by_department_and_found_by_title",
+  "crates/core/tests/it/position.rs::a_list_of_people_brings_titles_and_departments",
+  "crates/core/tests/it/position.rs::what_single_sign_on_delivers_is_not_written_by_hand",
+  "crates/core/tests/it/position.rs::a_provider_that_no_longer_delivers_lets_go",
+  "crates/core/tests/it/position.rs::unlinking_lets_go_of_what_was_delivered",
+  "crates/core/tests/it/position.rs::people_change_their_own_only_where_the_administrator_lets_them",
+  "server/tests/position.rs::an_administrator_gives_people_a_title_and_a_department",
+  "server/tests/position.rs::people_see_their_title_and_change_it_only_when_they_may",
+  "server/tests/position.rs::somebody_to_share_with_is_shown_with_their_title",
+  "server/resources/js/features/admin/position.dom.test.tsx::what single sign-on delivers is locked and says where it comes from",
+  "server/resources/js/features/admin/position.dom.test.tsx::the list of users is filtered by department",
+  "server/resources/js/features/account/position.dom.test.tsx::a person sees the own title and changes it only when allowed",
+]
+[feature.ui]
+route = "/admin/users"
+control = "Job title and Department in the dialog, column and filter Department"
+
+[[feature]]
+id = "plugins.profiles"
+area = "plugins"
+title = "Apps read job titles and departments with the right to names, and change them with a right of its own, only while an administrator uses the app"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/profiles.rs::titles_and_departments_come_wherever_names_come_and_no_further",
+  "crates/platform/tests/suite/profiles.rs::an_administrator_changes_a_title_in_an_app_and_the_log_names_both",
+  "crates/platform/tests/suite/profiles.rs::nobody_but_an_administrator_at_the_app_changes_a_title",
+  "crates/platform/tests/suite/profiles.rs::a_title_is_not_changed_inside_a_transaction_and_what_sign_on_delivers_stays",
+  "crates/platform/src/profiles.rs::only_a_person_at_the_app_itself_gets_through",
+  "server/tests/component_http/chart.rs::an_app_gives_a_title_only_when_an_administrator_presses_in_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Whatever the app offers"

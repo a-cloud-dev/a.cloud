@@ -214,6 +214,8 @@ export const deAdmin = {
   'admin.sso.claimQuota': 'Claim für das Kontingent',
   'admin.sso.claimGroups': 'Claim für Gruppen',
   'admin.sso.claimAdmin': 'Claim für die Administratorrolle',
+  'admin.sso.claimTitle': 'Claim für die Position',
+  'admin.sso.claimDepartment': 'Claim für die Abteilung',
   'admin.sso.adminValues': 'Werte, die zum Administrator machen (mit Komma getrennt)',
   'admin.sso.providerHandlesSecondFactor': 'Der Anbieter kuemmert sich um den zweiten Faktor (sonst wird ein lokaler zweiter Faktor verlangt)',
   'admin.sso.syncGroups': 'Mitglieder aus Gruppen entfernen, die der Anbieter nicht mehr nennt',

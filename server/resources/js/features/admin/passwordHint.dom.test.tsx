@@ -12,7 +12,7 @@ vi.mock('@inertiajs/react', async (original) => ({
   usePage: () => ({ props: { passwordMinLength: 16 }, url: '/admin/users' }),
 }))
 
-const person: AdminUser = { id: 2, username: 'ben', displayName: 'Ben', email: null, emailConfirmed: false, isAdmin: false, isDisabled: false, usage: { used: 0, trashed: 0, quota: null }, createdAt: 1_700_000_000 }
+const person: AdminUser = { id: 2, username: 'ben', displayName: 'Ben', email: null, emailConfirmed: false, isAdmin: false, isDisabled: false, usage: { used: 0, trashed: 0, quota: null }, createdAt: 1_700_000_000, title: '', department: '', titleFrom: null, departmentFrom: null }
 const dialogs: UserDialog[] = [{ kind: 'create' }, { kind: 'reset', user: person }]
 
 test.each(dialogs)('the dialog $kind names the length the server asks for', async (dialog) => {

@@ -1,5 +1,5 @@
 import type { AdminAppView } from '@/types/api'
-import { ArrowUpRightIcon, BadgeCheckIcon, BellIcon, BellRingIcon, BookOpenIcon, BotIcon, ClockIcon, CloudIcon, ContactIcon, DatabaseIcon, EthernetPortIcon, FolderIcon, GlobeIcon, HardDriveIcon, KeyRoundIcon, LinkIcon, type LucideIcon, PaperclipIcon, PenToolIcon, RefreshCwIcon, SearchIcon, SendIcon, ServerIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon } from 'lucide-react'
+import { ArrowUpRightIcon, BadgeCheckIcon, BellIcon, BellRingIcon, BookOpenIcon, BotIcon, ClockIcon, CloudIcon, ContactIcon, DatabaseIcon, EthernetPortIcon, FolderIcon, GlobeIcon, HardDriveIcon, IdCardIcon, KeyRoundIcon, LinkIcon, type LucideIcon, PaperclipIcon, PenToolIcon, RefreshCwIcon, SearchIcon, SendIcon, ServerIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon } from 'lucide-react'
 
 const DEVICE_STORE = 'acloud:device-store'
 
@@ -23,6 +23,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   'acloud:platform/search': SearchIcon,
   'acloud:platform/live': RefreshCwIcon,
   'acloud:platform/blobs': PaperclipIcon,
+  'acloud:platform/profiles': IdCardIcon,
   'acloud:platform/mail-submission': SendIcon,
   'acloud:platform/secrets': KeyRoundIcon,
   'acloud:platform/files': FolderIcon,

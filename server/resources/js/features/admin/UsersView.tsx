@@ -21,7 +21,7 @@ import { InviteDialog } from './users/InviteDialog'
 import { Invitations } from './users/Invitations'
 import { UsersFilters } from './users/UsersFilters'
 import { UsersTable } from './users/UsersTable'
-import { isActive, visitUsers } from './users/usersQuery'
+import { isActive, NO_FILTERS, visitUsers } from './users/usersQuery'
 import { ChevronLeftIcon, ChevronRightIcon, FileUpIcon, MailPlusIcon, UserPlusIcon } from 'lucide-react'
 
 const PAGE_SIZE = 100
@@ -35,15 +35,14 @@ type Props = {
   unmanaged?: UnmanagedResourceView[]
   teams: TeamFolderView[]
   groups?: GroupView[]
+  departments?: string[]
   invitations?: InvitationView[]
   filters?: UserFilterView
 }
 
 type Overlay = 'import' | 'invite' | null
 
-const NO_FILTERS: UserFilterView = { role: '', status: '', group: null, factor: '' }
-
-export function UsersView({ users, query, offset, hasMore = false, deleted = [], unmanaged = [], teams = [], groups = [], invitations = [], filters = NO_FILTERS }: Props) {
+export function UsersView({ users, query, offset, hasMore = false, deleted = [], unmanaged = [], teams = [], groups = [], departments = [], invitations = [], filters = NO_FILTERS }: Props) {
   const t = useT()
   const { me } = usePage().props
   const format = useFormat()
@@ -87,7 +86,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
             <div className="w-full max-w-64">
               <SearchField label={t('admin.users.search')} placeholder={t('admin.users.search')} defaultValue={query} onChange={search} />
             </div>
-            <UsersFilters filters={filters} groups={groups} onChange={(next) => go({ filters: next })} />
+            <UsersFilters filters={filters} groups={groups} departments={departments} onChange={(next) => go({ filters: next })} />
           </>
         ) : null}
       </Toolbar>

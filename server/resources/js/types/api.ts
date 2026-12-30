@@ -36,7 +36,7 @@ export type AdminSettingKind = "text" | "number" | "switch" | "choice";
 
 export type AdminSettingView = { name: string, label: string, hint: string | null, example: string | null, kind: AdminSettingKind, required: boolean, isMissing: boolean, value: string | number | boolean | null, choices: Array<AdminSettingChoiceView>, };
 
-export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
+export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, title: string, department: string, titleFrom: string | null, departmentFrom: string | null, usage: Usage, createdAt: number, };
 
 export type AgendaEntry = { app: string, title: string, detail: string, href: string, startsAt: number | null, isOngoing: boolean, };
 
@@ -196,7 +196,7 @@ export type CreateShareRequest = { grantee: NewShareGrantee, role: Role, expires
 
 export type CreateTeamFolderRequest = { name: string, quotaBytes: number | null, };
 
-export type CreateUserRequest = { username: string, displayName: string, email: string | null, password: string, isAdmin: boolean, quotaBytes: number | null, };
+export type CreateUserRequest = { username: string, displayName: string, email: string | null, password: string, isAdmin: boolean, quotaBytes: number | null, title: string | null, department: string | null, };
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
 
@@ -326,7 +326,7 @@ export type InstalledApp = { id: string, name: string, logo: string | null, apps
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, };
 
-export type InstanceSettingsView = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, logoVersion: number | null, };
+export type InstanceSettingsView = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, ownPosition: boolean, logoVersion: number | null, };
 
 export type InvitationView = { id: number, email: string, displayName: string, groups: Array<string>, quotaBytes: number | null, createdAt: number, expiresAt: number, };
 
@@ -376,7 +376,7 @@ export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: str
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
 
-export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
+export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
 export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, refused: Array<string>, roles: Array<string>, blobBackend: string, eventBus: string, };
 
@@ -440,11 +440,11 @@ export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
 export type Preferences = { theme: string, };
 
-export type ProfileView = { timeZone: string, avatarVersion: number | null, deleteWithPassword: boolean, canEditIdentity: boolean, };
+export type ProfileView = { timeZone: string, avatarVersion: number | null, deleteWithPassword: boolean, canEditIdentity: boolean, canEditPosition: boolean, title: string, department: string, titleFrom: string | null, departmentFrom: string | null, };
 
-export type ProviderRequest = { slug: string, label: string, issuer: string, clientId: string, clientSecret: string | null, clearSecret: boolean, scopes: string, isEnabled: boolean, autoCreate: boolean, linkByVerifiedEmail: boolean, allowedDomains: Array<string>, allowedGroups: Array<string>, claimUsername: string, claimDisplayName: string, claimEmail: string, claimQuota: string | null, claimGroups: string | null, claimAdmin: string | null, adminValues: Array<string>, syncGroups: boolean, providerHandlesSecondFactor: boolean, };
+export type ProviderRequest = { slug: string, label: string, issuer: string, clientId: string, clientSecret: string | null, clearSecret: boolean, scopes: string, isEnabled: boolean, autoCreate: boolean, linkByVerifiedEmail: boolean, allowedDomains: Array<string>, allowedGroups: Array<string>, claimUsername: string, claimDisplayName: string, claimEmail: string, claimQuota: string | null, claimGroups: string | null, claimAdmin: string | null, claimTitle: string | null, claimDepartment: string | null, adminValues: Array<string>, syncGroups: boolean, providerHandlesSecondFactor: boolean, };
 
-export type ProviderView = { id: number, slug: string, label: string, issuer: string, clientId: string, hasSecret: boolean, scopes: string, isEnabled: boolean, autoCreate: boolean, linkByVerifiedEmail: boolean, allowedDomains: Array<string>, allowedGroups: Array<string>, claimUsername: string, claimDisplayName: string, claimEmail: string, claimQuota: string | null, claimGroups: string | null, claimAdmin: string | null, adminValues: Array<string>, syncGroups: boolean, providerHandlesSecondFactor: boolean, callbackUrl: string, backchannelLogoutUrl: string, };
+export type ProviderView = { id: number, slug: string, label: string, issuer: string, clientId: string, hasSecret: boolean, scopes: string, isEnabled: boolean, autoCreate: boolean, linkByVerifiedEmail: boolean, allowedDomains: Array<string>, allowedGroups: Array<string>, claimUsername: string, claimDisplayName: string, claimEmail: string, claimQuota: string | null, claimGroups: string | null, claimAdmin: string | null, claimTitle: string | null, claimDepartment: string | null, adminValues: Array<string>, syncGroups: boolean, providerHandlesSecondFactor: boolean, callbackUrl: string, backchannelLogoutUrl: string, };
 
 export type PublicPasswordRequest = { password: string, };
 
@@ -512,7 +512,9 @@ export type SetupState = { needsSetup: boolean, productName: string, };
 
 export type ShareGrantee = { "kind": "user", person: Person, } | { "kind": "group", id: number, name: string, } | { "kind": "link", url: string, hasPassword: boolean, };
 
-export type ShareTargets = { people: Array<Person>, groups: Array<GroupView>, };
+export type SharePerson = { id: number, username: string, displayName: string, title: string, department: string, };
+
+export type ShareTargets = { people: Array<SharePerson>, groups: Array<GroupView>, };
 
 export type ShareView = { id: number, nodeId: number, grantee: ShareGrantee, role: Role, expiresAt: number | null, };
 
@@ -598,11 +600,11 @@ export type UnmanagedResourceView = { id: number, app: string, kind: string, num
 
 export type UnopenedFile = { app: string, file: number, name: string, address: string, };
 
-export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, };
+export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, nextcloudClients: boolean, ownPosition: boolean, };
 
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 
-export type UpdateProfileRequest = { displayName: string, email: string | null, timeZone: string, };
+export type UpdateProfileRequest = { displayName: string, email: string | null, timeZone: string, title: string | null, department: string | null, };
 
 export type UpdateRefusedNetworksRequest = { refused: Array<string>, };
 
@@ -612,7 +614,7 @@ export type UpdateShareRequest = { role: Role, expiresAt: number | null, passwor
 
 export type UpdateTeamFolderRequest = { name: string, quotaBytes: number | null, };
 
-export type UpdateUserRequest = { displayName: string, email: string | null, isAdmin: boolean, isDisabled: boolean, quotaBytes: number | null, };
+export type UpdateUserRequest = { displayName: string, email: string | null, isAdmin: boolean, isDisabled: boolean, quotaBytes: number | null, title: string | null, department: string | null, };
 
 export type UpdateZonesRequest = { zones: Array<NetworkZoneView>, };
 
@@ -622,7 +624,7 @@ export type UserDetailView = { user: AdminUser, groups: Array<GroupView>, sessio
 
 export type UserFactorsView = { totp: boolean, passkeys: number, recoveryRemaining: number, };
 
-export type UserFilterView = { role: string, status: string, group: number | null, factor: string, };
+export type UserFilterView = { role: string, status: string, group: number | null, factor: string, department: string, };
 
 export type UserGroupsRequest = { groupIds: Array<number>, };
 

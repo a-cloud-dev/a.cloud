@@ -811,3 +811,9 @@ differs = "Upstream leaves out G and answers 404; the desktop client then remove
 behaviour = "The code for connecting a phone is nc://login/user:..&password:..&server:.. with an app password; the values are written as they are, which the names and passwords here allow"
 upstream = "server apps/settings/src/sections/authtokens/components/AuthTokenSetupDialog.vue (qrUrl); android app/src/main/java/com/owncloud/android/authentication/loginurl/LoginDataUrlParser.kt; NextcloudKit Sources/NextcloudKitUI/Features/QRCodeParsing.swift"
 test = "server/src/services/app_passwords.rs :: the_code_reads_as_the_nextcloud_server_writes_it"
+
+[[server]]
+behaviour = "The data of a user has role, organisation and headline"
+upstream = "server apps/provisioning_api/lib/Controller/AUserDataOCSController.php (getUserData lists the account properties); apps/dav/lib/CardDAV/Converter.php (role becomes TITLE, organisation becomes ORG)"
+test = "server/tests/position.rs::nextcloud_clients_read_the_title_as_role"
+differs = "role is the job title. Nextcloud knows no department: organisation carries it, because a vCard keeps the unit of a person in ORG as well; the name of the company is not repeated there. headline is always empty"

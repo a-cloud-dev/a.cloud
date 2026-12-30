@@ -35,7 +35,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog onClose={onClose} title={t('admin.import.title')} description={t('admin.import.lead')} width={720}>
       {step.kind === 'edit' ? (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <p className="text-sm text-muted-foreground">{t('admin.import.columns')}</p>
           <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t('admin.import.sample')} value={csv} onChange={(event) => setCsv(event.target.value)} height={200} />
           <div className="flex flex-wrap items-center gap-3">

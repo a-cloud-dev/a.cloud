@@ -2,6 +2,7 @@ use std::fmt;
 
 use sqlx::PgPool;
 
+use crate::position::{Changeable, let_go};
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
@@ -29,6 +30,8 @@ pub struct Provider {
     pub claim_quota: Option<String>,
     pub claim_groups: Option<String>,
     pub claim_admin: Option<String>,
+    pub claim_title: Option<String>,
+    pub claim_department: Option<String>,
     pub admin_values: Vec<String>,
     pub sync_groups: bool,
     pub provider_handles_second_factor: bool,
@@ -66,6 +69,8 @@ pub struct ProviderForm {
     pub claim_quota: Option<String>,
     pub claim_groups: Option<String>,
     pub claim_admin: Option<String>,
+    pub claim_title: Option<String>,
+    pub claim_department: Option<String>,
     pub admin_values: Vec<String>,
     pub sync_groups: bool,
     pub provider_handles_second_factor: bool,
@@ -130,8 +135,8 @@ impl Providers {
             "INSERT INTO oidc_providers (slug, label, issuer, client_id, client_secret_sealed, scopes,
                is_enabled, auto_create, link_by_verified_email, allowed_domains, allowed_groups,
                claim_username, claim_display_name, claim_email, claim_quota, claim_groups, claim_admin,
-               admin_values, sync_groups, provider_handles_second_factor, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+               admin_values, sync_groups, provider_handles_second_factor, created_at, claim_title, claim_department)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
              RETURNING *",
         )
         .bind(&form.slug)
@@ -155,6 +160,8 @@ impl Providers {
         .bind(form.sync_groups)
         .bind(form.provider_handles_second_factor)
         .bind(unix_now())
+        .bind(&form.claim_title)
+        .bind(&form.claim_department)
         .fetch_one(&self.db)
         .await
         .map_err(|error| Error::from(error).or_exists(&form.slug))
@@ -172,13 +179,15 @@ impl Providers {
             SecretChange::Clear => (true, None),
             SecretChange::Set(sealed) => (true, Some(sealed)),
         };
-        sqlx::query_as(
+        let mut tx = self.db.begin().await?;
+        let updated = sqlx::query_as(
             "UPDATE oidc_providers SET slug=$2, label=$3, issuer=$4, client_id=$5, scopes=$6,
                is_enabled=$7, auto_create=$8, link_by_verified_email=$9, allowed_domains=$10,
                allowed_groups=$11, claim_username=$12, claim_display_name=$13, claim_email=$14,
                claim_quota=$15, claim_groups=$16, claim_admin=$17, admin_values=$18, sync_groups=$19,
                provider_handles_second_factor=$20,
-               client_secret_sealed = CASE WHEN $21 THEN $22 ELSE client_secret_sealed END
+               client_secret_sealed = CASE WHEN $21 THEN $22 ELSE client_secret_sealed END,
+               claim_title=$23, claim_department=$24
              WHERE id = $1 RETURNING *",
         )
         .bind(id)
@@ -203,9 +212,18 @@ impl Providers {
         .bind(form.provider_handles_second_factor)
         .bind(replace)
         .bind(sealed)
-        .fetch_one(&self.db)
+        .bind(&form.claim_title)
+        .bind(&form.claim_department)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|error| Error::from(error).or_exists(&form.slug))
+        .map_err(|error| Error::from(error).or_exists(&form.slug))?;
+        let no_longer = Changeable {
+            title: !form.is_enabled || form.claim_title.is_none(),
+            department: !form.is_enabled || form.claim_department.is_none(),
+        };
+        let_go(&mut tx, id, no_longer, None).await?;
+        tx.commit().await?;
+        Ok(updated)
     }
 
     pub async fn delete(&self, id: i64) -> Result<()> {
@@ -268,6 +286,8 @@ fn validated(form: &ProviderForm) -> Result<ProviderForm> {
         claim_quota: optional(form.claim_quota.as_deref()),
         claim_groups: optional(form.claim_groups.as_deref()),
         claim_admin: optional(form.claim_admin.as_deref()),
+        claim_title: optional(form.claim_title.as_deref()),
+        claim_department: optional(form.claim_department.as_deref()),
         ..form.clone()
     })
 }

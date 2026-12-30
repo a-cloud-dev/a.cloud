@@ -11,7 +11,7 @@ import { requestOf, type ProviderDraft } from './draft'
 
 type Props = { initial: ProviderDraft; id: number | null; callback: string | null; onClose: () => void }
 type TextName = 'slug' | 'label' | 'issuer' | 'clientId' | 'clientSecret' | 'scopes' | 'allowedDomains' | 'allowedGroups' | 'claimUsername' | 'claimDisplayName' | 'claimEmail' | 'adminValues'
-type OptionalName = 'claimQuota' | 'claimGroups' | 'claimAdmin'
+type OptionalName = 'claimQuota' | 'claimGroups' | 'claimAdmin' | 'claimTitle' | 'claimDepartment'
 type FlagName = 'isEnabled' | 'autoCreate' | 'linkByVerifiedEmail' | 'syncGroups' | 'providerHandlesSecondFactor'
 
 export function ProviderDialog({ initial, id, callback, onClose }: Props) {
@@ -81,6 +81,8 @@ export function ProviderDialog({ initial, id, callback, onClose }: Props) {
             {text('claimUsername', t('admin.sso.claimUsername'))}
             {text('claimDisplayName', t('admin.sso.claimDisplayName'))}
             {text('claimEmail', t('admin.sso.claimEmail'))}
+            {optional('claimTitle', t('admin.sso.claimTitle'))}
+            {optional('claimDepartment', t('admin.sso.claimDepartment'))}
             {optional('claimQuota', t('admin.sso.claimQuota'))}
             {optional('claimGroups', t('admin.sso.claimGroups'))}
             {optional('claimAdmin', t('admin.sso.claimAdmin'))}

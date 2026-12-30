@@ -2,6 +2,7 @@ use sqlx::PgPool;
 
 use super::{sso_groups, sso_sync, sso_users};
 use crate::identity::Provider;
+use crate::position::{Changeable, deliver, let_go};
 use crate::users::{User, Users};
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -17,6 +18,8 @@ pub struct SsoClaims {
     pub quota_bytes: Option<i64>,
     pub groups: Option<Vec<String>>,
     pub is_admin: Option<bool>,
+    pub title: Option<String>,
+    pub department: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +34,7 @@ pub enum Denial {
 #[derive(Debug)]
 pub enum Resolution {
     SignedIn {
-        user: User,
+        user: Box<User>,
         created: bool,
         linked: bool,
     },
@@ -150,13 +153,15 @@ impl Links {
                 "this is the only way to sign in to this account",
             ));
         }
-        let removed = sqlx::query("DELETE FROM identities WHERE id = $1 AND user_id = $2")
-            .bind(identity_id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        if removed.rows_affected() == 0 {
-            return Err(Error::NotFound);
+        let provider: Option<i64> = sqlx::query_scalar(
+            "DELETE FROM identities WHERE id = $1 AND user_id = $2 RETURNING provider_id",
+        )
+        .bind(identity_id)
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if let Some(provider) = provider {
+            let_go(&mut tx, provider, Changeable::ALL, Some(user_id)).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -208,7 +213,7 @@ impl Links {
             .await?;
         let user = self.synchronized(provider, claims, user).await?;
         Ok(Resolution::SignedIn {
-            user,
+            user: Box::new(user),
             created: false,
             linked: false,
         })
@@ -227,7 +232,7 @@ impl Links {
         self.link(user_id, provider, claims).await?;
         let user = self.synchronized(provider, claims, user).await?;
         Ok(Resolution::SignedIn {
-            user,
+            user: Box::new(user),
             created: false,
             linked: true,
         })
@@ -262,7 +267,7 @@ impl Links {
             sso_users::create(self.users.homes(), self.users.base(), provider, claims).await?;
         let user = self.synchronized(provider, claims, user).await?;
         Ok(Resolution::SignedIn {
-            user,
+            user: Box::new(user),
             created: true,
             linked: true,
         })
@@ -274,6 +279,7 @@ impl Links {
         claims: &SsoClaims,
         user: User,
     ) -> Result<User> {
+        let user = deliver(&self.db, provider, claims, user).await?;
         let user = sso_sync::attributes(&self.db, &self.users, claims, user).await?;
         if let Some(groups) = &claims.groups {
             sso_groups::sync(&self.db, user.id, groups, provider.sync_groups).await?;

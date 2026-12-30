@@ -11,7 +11,7 @@ import { isActive } from './usersQuery'
 import { problemText, readyCount, resultCsv } from './importModel'
 import { translatorFor } from '@/i18n'
 
-const ANN: AdminUser = { id: 3, username: 'ann', displayName: 'Ann Weber', email: 'ann@example.org', emailConfirmed: true, isAdmin: false, isDisabled: false, usage: { used: 1_000_000, trashed: 2_000, quota: 5_000_000 }, createdAt: 1_700_000_000 }
+const ANN: AdminUser = { id: 3, username: 'ann', displayName: 'Ann Weber', email: 'ann@example.org', emailConfirmed: true, isAdmin: false, isDisabled: false, usage: { used: 1_000_000, trashed: 2_000, quota: 5_000_000 }, createdAt: 1_700_000_000, title: '', department: '', titleFrom: null, departmentFrom: null }
 const STAFF: GroupView = { id: 1, name: 'Staff', memberCount: 2 }
 const OPS: GroupView = { id: 2, name: 'Operations', memberCount: 1 }
 const SESSION: AdminSessionView = { id: 9, device: 'Firefox on Linux', ip: '10.0.0.7', method: 'password', createdAt: 1_700_000_000, lastSeenAt: 1_700_100_000, isSso: false }
@@ -39,13 +39,13 @@ test('only an unconfirmed address is marked and offers to confirm it', () => {
 })
 
 test('the filters show their choices and a way to clear them once one is set', () => {
-  const idle = renderToStaticMarkup(<UsersFilters filters={{ role: '', status: '', group: null, factor: '' }} groups={[STAFF]} onChange={() => undefined} />)
+  const idle = renderToStaticMarkup(<UsersFilters filters={{ role: '', status: '', group: null, factor: '', department: '' }} groups={[STAFF]} departments={[]} onChange={() => undefined} />)
   for (const text of ['Role', 'Status', 'Group', 'Two-factor']) expect(idle).toContain(text)
   expect(idle).not.toContain('Clear all filters')
-  const set = renderToStaticMarkup(<UsersFilters filters={{ role: 'admin', status: '', group: 1, factor: 'no' }} groups={[STAFF]} onChange={() => undefined} />)
+  const set = renderToStaticMarkup(<UsersFilters filters={{ role: 'admin', status: '', group: 1, factor: 'no', department: '' }} groups={[STAFF]} departments={[]} onChange={() => undefined} />)
   for (const text of ['Admin', 'Staff', 'No two-factor', 'Clear all filters']) expect(set).toContain(text)
-  expect(isActive({ role: '', status: '', group: null, factor: '' })).toBe(false)
-  expect(isActive({ role: '', status: '', group: 2, factor: '' })).toBe(true)
+  expect(isActive({ role: '', status: '', group: null, factor: '', department: '' })).toBe(false)
+  expect(isActive({ role: '', status: '', group: 2, factor: '', department: '' })).toBe(true)
 })
 
 test('the person page shows profile, groups, second factors and sessions with their actions', () => {

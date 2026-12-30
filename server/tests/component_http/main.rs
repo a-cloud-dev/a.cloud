@@ -12,6 +12,7 @@ mod badges;
 mod broken_upload;
 mod caller;
 mod chain;
+mod chart;
 mod clock;
 mod export;
 mod generations;

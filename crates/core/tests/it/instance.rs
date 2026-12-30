@@ -15,6 +15,7 @@ fn without_links(found: InstanceSettings) -> InstanceChange {
         link_expiry_days: found.link_expiry_days,
         link_password_required: true,
         nextcloud_clients: found.nextcloud_clients,
+        own_position: found.own_position,
     }
 }
 

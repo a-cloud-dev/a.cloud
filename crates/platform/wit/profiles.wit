@@ -1,0 +1,18 @@
+package acloud:platform@1.0.0;
+
+interface profiles {
+    use types.{error};
+
+    record position-change {
+        title: option<string>,
+        department: option<string>,
+    }
+
+    record allowed-changes {
+        title: bool,
+        department: bool,
+    }
+
+    allowed: func(people: list<string>) -> result<list<option<allowed-changes>>, error>;
+    set-position: func(person: string, change: position-change) -> result<_, error>;
+}

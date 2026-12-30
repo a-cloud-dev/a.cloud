@@ -345,6 +345,7 @@ mod tests {
                 identity: Identity::User("1".into()),
                 read_only: false,
                 is_guest: false,
+                is_by_hand: false,
             },
             watched: vec![watched("mine"), watched("shared")],
             following: Following {

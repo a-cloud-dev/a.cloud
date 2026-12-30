@@ -12,8 +12,10 @@ export function granteeOf(key: string): Grantee | null {
   return match ? { kind: match[1] === 'group' ? 'group' : 'user', id: Number(match[2]) } : null
 }
 
+export const noteOf = ({ title, department, username }: ShareTargets['people'][number]): string => [title || department, username].filter((part) => part !== '').join(' · ')
+
 export function personTargets(people: ShareTargets['people'], taken: ReadonlySet<string>): AccessTarget[] {
-  return people.map((person): AccessTarget => ({ key: keyOf({ kind: 'user', id: person.id }), name: person.displayName, note: person.username, picture: 'person' })).filter(({ key }) => !taken.has(key))
+  return people.map((person): AccessTarget => ({ key: keyOf({ kind: 'user', id: person.id }), name: person.displayName, note: noteOf(person), picture: 'person' })).filter(({ key }) => !taken.has(key))
 }
 
 export function groupTargets(groups: ShareTargets['groups'], taken: ReadonlySet<string>, note?: (members: number) => string): AccessTarget[] {

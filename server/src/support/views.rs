@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acloud_api as api;
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
@@ -12,6 +14,16 @@ pub fn person(user: &User) -> api::Person {
         id: user.id,
         username: user.username.clone(),
         display_name: user.display_name.clone(),
+    }
+}
+
+pub fn share_person(user: &User) -> api::SharePerson {
+    api::SharePerson {
+        id: user.id,
+        username: user.username.clone(),
+        display_name: user.display_name.clone(),
+        title: user.title.clone(),
+        department: user.department.clone(),
     }
 }
 
@@ -31,6 +43,7 @@ pub fn me(user: &User, used: Usage, avatar_version: Option<i64>) -> api::Me {
         email: user.email.clone(),
         email_confirmed: user.email_confirmed,
         is_admin: user.is_admin,
+        title: user.title.clone(),
         usage: usage(used),
         start_page: user.start_page.clone(),
         time_zone: user.time_zone.clone(),
@@ -38,7 +51,11 @@ pub fn me(user: &User, used: Usage, avatar_version: Option<i64>) -> api::Me {
     }
 }
 
-pub fn admin_user(user: &User, used: Usage) -> api::AdminUser {
+pub fn source(from: Option<i64>, sources: &HashMap<i64, String>) -> Option<String> {
+    from.map(|provider| sources.get(&provider).cloned().unwrap_or_default())
+}
+
+pub fn admin_user(user: &User, used: Usage, sources: &HashMap<i64, String>) -> api::AdminUser {
     api::AdminUser {
         id: user.id,
         username: user.username.clone(),
@@ -47,6 +64,10 @@ pub fn admin_user(user: &User, used: Usage) -> api::AdminUser {
         email_confirmed: user.email_confirmed,
         is_admin: user.is_admin,
         is_disabled: user.is_disabled,
+        title: user.title.clone(),
+        department: user.department.clone(),
+        title_from: source(user.title_from, sources),
+        department_from: source(user.department_from, sources),
         usage: usage(used),
         created_at: user.created_at,
     }

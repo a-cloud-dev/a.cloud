@@ -19,6 +19,7 @@ mod notifications;
 mod outward;
 mod package_files;
 mod peers;
+mod profiles;
 mod purge;
 mod reading;
 mod search;
@@ -52,7 +53,7 @@ pub use blobs::{
     AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
 };
 pub use config::{Settings, declared_settings};
-pub use directory::{Directory, Party, PartyRef};
+pub use directory::{Directory, Party, PartyRef, Position};
 pub use farewells::clear_farewells;
 pub use files::{
     DefaultFor, Drive, FileAccess, FileGifts, FileGrant, FileOpeners, FilePage, FolderGrant,
@@ -79,7 +80,7 @@ pub use transactions::PlatformTransaction;
 pub use webhooks::{Hook, HookRefusal, MAX_REPORT_BYTES, OpenedHook, Report, Webhooks};
 pub use work::{Claim, Delivery, NewJob, Work, WorkQueue, WorkRest};
 
-pub const WIT: [(&str, &str); 23] = [
+pub const WIT: [(&str, &str); 24] = [
     ("types", include_str!("../wit/types.wit")),
     (
         "webhooks",
@@ -120,6 +121,10 @@ pub const WIT: [(&str, &str); 23] = [
     (
         "directory",
         <directory::wire::Directory as capability::Capability>::ABOUT.wit,
+    ),
+    (
+        "profiles",
+        <profiles::Profiles as capability::Capability>::ABOUT.wit,
     ),
     (
         "search",
@@ -232,6 +237,10 @@ impl Platform {
             Box::new(directory::wire::Directory {
                 directory: capabilities.directory.clone(),
             }),
+            Box::new(profiles::Profiles {
+                db: capabilities.rights().db().clone(),
+                iam: capabilities.iam.clone(),
+            }),
             Box::new(config::wire::Config {
                 settings: capabilities.settings.clone(),
                 public_url: capabilities.webhooks.public_url.clone(),
@@ -310,8 +319,7 @@ impl PlatformProvider for Platform {
             core_invocation(invocation),
             (
                 invocation.files.clone(),
-                (invocation.caller.read_only, invocation.caller.is_guest),
-                invocation.caller.zone.as_str(),
+                &invocation.caller,
                 &invocation.chain,
             ),
             self.routes.clone(),

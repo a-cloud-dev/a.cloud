@@ -24,6 +24,8 @@ pub fn form(slug: &str) -> ProviderForm {
         claim_quota: None,
         claim_groups: None,
         claim_admin: None,
+        claim_title: None,
+        claim_department: None,
         admin_values: vec![],
         sync_groups: false,
         provider_handles_second_factor: false,

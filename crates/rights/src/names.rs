@@ -22,7 +22,7 @@ const fn declared(
     }
 }
 
-pub(crate) const CAPABILITIES: [Capability; 30] = [
+pub(crate) const CAPABILITIES: [Capability; 31] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -189,11 +189,22 @@ pub(crate) const CAPABILITIES: [Capability; 30] = [
         "acloud:platform/directory",
         (
             "Find people and groups by name",
-            "For example to assign or mention them",
+            "For example to assign or mention them. It also sees their job titles and departments",
         ),
         (
             "Personen und Gruppen beim Namen finden",
-            "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
+            "Zum Beispiel um sie zuzuweisen oder zu erwähnen. Es sieht auch ihre Positionen und Abteilungen",
+        ),
+    ),
+    declared(
+        "acloud:platform/profiles",
+        (
+            "Change job titles and departments of people",
+            "Only when an administrator does it in the app, never by itself. What single sign-on delivers stays",
+        ),
+        (
+            "Positionen und Abteilungen von Personen ändern",
+            "Nur wenn es jemand aus der Verwaltung in der App tut, nie von selbst. Was aus dem Single Sign-on kommt, bleibt",
         ),
     ),
     declared(

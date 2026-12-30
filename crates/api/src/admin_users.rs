@@ -50,6 +50,7 @@ pub struct UserFilterView {
     #[ts(type = "number | null")]
     pub group: Option<i64>,
     pub factor: String,
+    pub department: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
