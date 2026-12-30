@@ -1,3 +1,4 @@
+use std::convert::Infallible;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -6,7 +7,7 @@ use acloud_files::previews::Previews;
 use acloud_platform::PreviewPainter;
 use tokio::sync::Semaphore;
 
-use acloud_render::{Kind, Thumbnails, render_in_child};
+use acloud_render::{Kind, Thumbnails, Visitor, Wanted, can_thumbnail, render_in_child};
 
 const SMALL: u32 = 256;
 const LARGE: u32 = 1024;
@@ -34,17 +35,41 @@ impl ChildPainter {
 }
 
 impl PreviewPainter for ChildPainter {
+    fn draws(&self, mime: &str, size: i64) -> bool {
+        can_thumbnail(mime, size)
+    }
+
+    fn places(&self) -> usize {
+        AT_ONCE
+    }
+
+    fn kept<'a>(
+        &'a self,
+        content: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
+        Box::pin(self.drawn.drawn_before(content, LARGE))
+    }
+
     fn small<'a>(
         &'a self,
         picture: &'a Path,
         content: &'a str,
+        mime: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
         Box::pin(async move {
-            let draw = async {
-                let _permit = self.permits.acquire().await.ok()?;
-                self.painted(picture, LARGE).await
+            let _permit = self.permits.acquire().await.ok()?;
+            let wanted = Wanted {
+                visitor: Visitor::Person(0),
+                content,
+                mime,
+                size: LARGE,
+                is_remote: false,
             };
-            self.drawn.kept(content, LARGE, draw).await
+            let source = std::future::ready(Ok::<_, Infallible>(picture.to_owned()));
+            let drawn = self.drawn.get(wanted, source).await;
+            drawn
+                .inspect_err(|error| tracing::warn!(%error, "a picture was not drawn"))
+                .ok()
         })
     }
 
@@ -61,3 +86,7 @@ impl PreviewPainter for ChildPainter {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "preview_painter_tests.rs"]
+mod tests;

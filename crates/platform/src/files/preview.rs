@@ -2,12 +2,14 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
-use tokio::sync::OwnedMutexGuard;
+use tokio::sync::{Mutex, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore};
 
 use acloud_files::previews::{Previews, keep};
 
+use crate::files::access::Access;
 use crate::files::kinds::person_of;
 use crate::files::{Drive, node_of, refused};
 use crate::{CallBlobs, Uploader};
@@ -19,27 +21,81 @@ use acloud_rights::{
 const MAX_PICTURE: i64 = 1 << 20;
 const MAX_DRAWN_FROM: i64 = 50 << 20;
 
-type Turn = Arc<tokio::sync::Mutex<()>>;
+const FAILURE_KEPT: Duration = Duration::from_secs(3600);
+
+type App = (String, String);
+
+#[derive(Default)]
+struct Waiting {
+    people: HashMap<(App, i64), Arc<Mutex<()>>>,
+    apps: HashMap<App, Arc<Semaphore>>,
+    failed: HashMap<String, Instant>,
+}
 
 #[derive(Clone, Default)]
-pub(super) struct Turns(Arc<Mutex<HashMap<(String, String), Turn>>>);
+pub(super) struct Turns(Arc<std::sync::Mutex<Waiting>>);
 
 impl Turns {
-    async fn of(&self, by: &Invocation) -> OwnedMutexGuard<()> {
+    fn waiting(&self) -> MutexGuard<'_, Waiting> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn of(
+        &self,
+        by: &Invocation,
+        person: i64,
+        places: usize,
+    ) -> CapabilityResult<(OwnedMutexGuard<()>, OwnedSemaphorePermit)> {
         let app = (by.tenant.clone(), by.plugin.clone());
-        let turn = {
-            let mut turns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            turns.entry(app).or_default().clone()
+        let (turn, share) = {
+            let mut waiting = self.waiting();
+            let turn = waiting.people.entry((app.clone(), person)).or_default();
+            let turn = turn.clone();
+            let fresh = || Arc::new(Semaphore::new((places / 2).max(1)));
+            (turn, waiting.apps.entry(app).or_insert_with(fresh).clone())
         };
-        turn.lock_owned().await
+        let turn = turn.lock_owned().await;
+        let place = share.acquire_owned().await;
+        let place =
+            place.map_err(|_| CapabilityError::Invalid("no picture a.cloud can draw".into()))?;
+        Ok((turn, place))
+    }
+
+    fn has_failed(&self, content: &str) -> bool {
+        let failed = self.waiting().failed.get(content).copied();
+        failed.is_some_and(|when| when.elapsed() < FAILURE_KEPT)
+    }
+
+    fn failed(&self, content: &str) {
+        let mut waiting = self.waiting();
+        waiting
+            .failed
+            .retain(|_, when| when.elapsed() < FAILURE_KEPT);
+        waiting.failed.insert(content.to_owned(), Instant::now());
     }
 }
 
 pub trait PreviewPainter: Send + Sync {
+    fn draws(&self, mime: &str, size: i64) -> bool {
+        mime.starts_with("image/") && size <= MAX_DRAWN_FROM
+    }
+
+    fn places(&self) -> usize {
+        2
+    }
+
+    fn kept<'a>(
+        &'a self,
+        _content: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
+        Box::pin(async { None })
+    }
+
     fn small<'a>(
         &'a self,
         picture: &'a Path,
         content: &'a str,
+        mime: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>>;
 
     fn paint<'a>(
@@ -49,32 +105,56 @@ pub trait PreviewPainter: Send + Sync {
 }
 
 impl Drive {
+    async fn seen(
+        &self,
+        by: &Invocation,
+        person: Option<&str>,
+        node: i64,
+    ) -> CapabilityResult<Access> {
+        let Some(person) = person else {
+            return self.access.file_access(by, node).await;
+        };
+        let person = person_of(by, Some(person))?;
+        let holder = (by.tenant.as_str(), by.plugin.as_str());
+        let mut found = self.access.access_by_kind(holder, person, &[node]).await?;
+        found.remove(&node).ok_or(CapabilityError::NotFound)
+    }
+
     pub async fn picture(
         &self,
         by: &Invocation,
         person: Option<&str>,
         id: &str,
     ) -> CapabilityResult<Vec<u8>> {
-        let node = node_of(id)?;
-        let access = match person {
-            Some(person) => {
-                let person = person_of(by, Some(person))?;
-                let holder = (by.tenant.as_str(), by.plugin.as_str());
-                let mut found = self.access.access_by_kind(holder, person, &[node]).await?;
-                found.remove(&node).ok_or(CapabilityError::NotFound)?
-            }
-            None => self.access.file_access(by, node).await?,
-        };
+        let wanted = node_of(id)?;
+        let access = self.seen(by, person, wanted).await?;
         let node = &access.entry.node;
         let not_drawn = || CapabilityError::Invalid("no picture a.cloud can draw".into());
-        if node.is_dir || !node.mime.starts_with("image/") || node.size > MAX_DRAWN_FROM {
+        let is_picture = !node.is_dir && node.mime.starts_with("image/");
+        if !is_picture || !self.painter.draws(&node.mime, node.size) {
             return Err(not_drawn());
         }
         let content = node.content().map_err(refused)?;
-        let _turn = self.turns.of(by).await;
+        if let Some(drawn) = self.painter.kept(content).await {
+            return Ok(drawn);
+        }
+        if self.turns.has_failed(content) {
+            return Err(not_drawn());
+        }
         let source = self.blobs.store.local(content).await.map_err(refused)?;
-        let drawn = self.painter.small(&source, content).await;
-        drawn.ok_or_else(not_drawn)
+        let places = self.painter.places();
+        let turn = self.turns.of(by, access.viewer, places).await?;
+        if self.turns.has_failed(content) {
+            return Err(not_drawn());
+        }
+        let drawn = self.painter.small(&source, content, &node.mime).await;
+        drop(turn);
+        let Some(drawn) = drawn else {
+            self.turns.failed(content);
+            return Err(not_drawn());
+        };
+        self.seen(by, person, wanted).await?;
+        Ok(drawn)
     }
 
     pub async fn set_preview(
@@ -108,7 +188,8 @@ impl Drive {
             .local(&picture.hash)
             .await
             .map_err(refused)?;
-        let turn = self.turns.of(by).await;
+        let places = self.painter.places();
+        let turn = self.turns.of(by, access.viewer, places).await?;
         let painted = self.painter.paint(&source).await;
         drop(turn);
         let painted = painted.ok_or_else(|| {

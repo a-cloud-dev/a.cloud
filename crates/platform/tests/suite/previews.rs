@@ -6,10 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acloud_files::previews::Previews;
-use tokio::sync::Semaphore;
 use acloud_platform::testing::outside::without_painter;
 use acloud_platform::{CallBlobs, FileGrant, Giving, Host, Outside, PreviewPainter};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Principal};
+use tokio::sync::Semaphore;
 
 use crate::drive::{MAIN, by, file, give, own_file, root};
 use crate::harness::{Env, NOTES, OTHER, SCOPE, TestVault};
@@ -21,6 +21,7 @@ impl PreviewPainter for Unchanged {
     fn small<'a>(
         &'a self,
         picture: &'a Path,
+        _: &'a str,
         _: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
         Box::pin(async move {
@@ -202,6 +203,7 @@ impl PreviewPainter for Slow {
         &'a self,
         _: &'a Path,
         _: &'a str,
+        _: &'a str,
     ) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + 'a>> {
         Box::pin(async move {
             let _permit = self.0.acquire().await.ok()?;
@@ -283,7 +285,10 @@ async fn a_picture_too_large_to_draw_is_no_picture() {
 
     let asked = drive.picture(&ada, None, &photo.to_string()).await;
 
-    assert!(matches!(asked, Err(CapabilityError::Invalid(_))), "{asked:?}");
+    assert!(
+        matches!(asked, Err(CapabilityError::Invalid(_))),
+        "{asked:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
