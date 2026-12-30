@@ -21,6 +21,7 @@ import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { keepScroll } from '@/ui/dom/keptScroll'
 import { sayPages } from '@/ui/dom/pageSaid'
+import { sheetsSettled } from '@/ui/dom/sheets'
 import { watchBack } from '@/ui/hooks/useBackCloses'
 import { watchLoadedPages } from '@/features/files/light'
 import { whenIdle } from '@/ui/timers'
@@ -40,6 +41,8 @@ const resolvePage = onceLoaded(async (name) => {
   page.default.layout ??= suite?.default
   return page.default
 })
+
+const styled = sheetsSettled()
 
 let current: Page<SharedPageProps> | undefined
 const underway = new Map<string, Underway>()
@@ -89,7 +92,10 @@ sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
-    resolve: (name) => settledBefore(name)?.then(() => resolvePage(name)) ?? resolvePage(name),
+    resolve: (name) => {
+      const page = settledBefore(name)?.then(() => resolvePage(name)) ?? resolvePage(name)
+      return current ? page : Promise.all([page, styled]).then(([first]) => first)
+    },
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
       return (

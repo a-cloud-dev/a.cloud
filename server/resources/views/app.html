@@ -15,15 +15,22 @@
                 const html = document.documentElement;
                 html.dataset.theme = dark ? 'dark' : 'light';
                 html.lang = (locale || navigator.language).slice(0, 2) === 'de' ? 'de' : 'en';
+                addEventListener('error', ({ target }) => { if (target instanceof HTMLLinkElement) target.dataset.failed = ''; }, true);
             })();
         </script>
         {{ vite_react_refresh() }}
         {% set texts = "resources/js/i18n/" ~ page.props.language %}
+        {% set tags %}
         {% if page.component is startingwith("admin/") or page.url is startingwith("/admin") %}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts", texts ~ "/administration.ts") }}
         {% else %}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx", texts ~ "/base.ts") }}
         {% endif %}
+        {% endset %}
+        {% for tag in tags|lines if 'rel="stylesheet"' in tag %}
+        {{ tag|replace('rel="stylesheet"', 'rel="preload" as="style"'|safe)|safe }}
+        {% endfor %}
+        {{ tags|replace('rel="stylesheet"', 'rel="stylesheet" media="not all"'|safe)|safe }}
         {% if page.props.me %}
         {% set beside = {
             "account": "resources/js/features/account/light.ts",

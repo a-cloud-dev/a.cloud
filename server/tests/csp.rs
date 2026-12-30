@@ -76,6 +76,25 @@ async fn ordinary_pages_keep_the_strict_policy(app: Application) {
 }
 
 #[laravel::test(app = support::app)]
+async fn a_stylesheet_is_asked_for_at_once_and_holds_nothing_back(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let page = app.get("/files").acting_as(&alice).await.text().to_owned();
+    let tags = |mark: &str| page.lines().filter(|line| line.contains(mark)).count();
+
+    assert!(page.contains("<script type=\"module\""), "{page}");
+    assert!(tags("rel=\"stylesheet\"") > 0, "{page}");
+    assert_eq!(tags("&quot;stylesheet"), 0, "{page}");
+    assert_eq!(
+        tags("rel=\"stylesheet\""),
+        tags("rel=\"stylesheet\" media=\"not all\"")
+    );
+    assert_eq!(
+        tags("rel=\"stylesheet\""),
+        tags("rel=\"preload\" as=\"style\"")
+    );
+}
+
+#[laravel::test(app = support::app)]
 async fn built_assets_have_their_type_and_precompressed_variants(app: Application) {
     let _plain = Probe::new("csp-probe-script.js", b"console.log(1);");
     let _brotli = Probe::new("csp-probe-script.js.br", b"brotli bytes");

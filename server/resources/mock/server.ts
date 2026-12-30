@@ -95,7 +95,7 @@ function renderHtml(page: object, component: string, nonce: string): string {
   const pageEntry = built?.page[`resources/js/pages/${component}.tsx`]
   const tags = built
     ? [
-        ...built.css.map((file) => `<link rel="stylesheet" href="/build/${file}">`),
+        ...built.css.flatMap((file) => [`<link rel="preload" as="style" href="/build/${file}">`, `<link rel="stylesheet" media="not all" href="/build/${file}">`]),
         `<script type="module" src="/build/${built.entry}" nonce="${nonce}"></script>`,
         pageEntry ? `<link rel="modulepreload" href="/build/${pageEntry.file}">` : '',
       ].join('\n')
