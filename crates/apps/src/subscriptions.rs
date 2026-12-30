@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::check_scope;
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
@@ -104,7 +105,19 @@ pub async fn hear(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    let entered = enter(c, &subscription.consumer, by).await?;
+    if subscription.approved {
+        entered.require_approval(|| subscription.name.clone())?;
+    }
+    hear_on(c, scope, subscription, entered.by).await
+}
+
+pub(super) async fn hear_on(
+    c: &mut PgConnection,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    by: Administrator<'_>,
+) -> Result<(), ComponentError> {
     lock_scope(c, scope).await?;
     let refused = refusals(c, scope).await?;
     let has_changed = write(c, scope, subscription).await?;
@@ -166,7 +179,7 @@ pub(super) async fn replace_on(
     scope: &str,
     installed: &ArtifactRef,
     wanted: &[ComponentSubscription],
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let held = subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
     let is_wanted = |one: &ComponentSubscription| {
@@ -187,14 +200,17 @@ pub(super) async fn replace_on(
             approved: false,
             ..gone
         };
-        change_on(tx, scope, &revoked, by).await?;
+        change_on(tx, scope, &revoked, entered.by).await?;
     }
     for one in wanted {
         let approved = ComponentSubscription {
             approved: true,
             ..one.clone()
         };
-        change_on(tx, scope, &approved, by).await?;
+        let is_new = change_on(tx, scope, &approved, entered.by).await?;
+        if is_new && approved.consumer != installed.plugin {
+            entered.require(tx, [approved.consumer.as_str()]).await?;
+        }
     }
     Ok(())
 }

@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres};
 
 use super::{ApprovedServer, Servers};
+use acloud_apps::door::enter;
 use acloud_base::rights::commit_rights;
 use acloud_people::{Administrator, By};
 use acloud_rights::audit::record_by;
@@ -164,8 +165,8 @@ impl Servers {
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
+        let by = enter(&mut tx, plugin, by).await?.by();
         acloud_store::lock_app(&mut tx, plugin).await?;
-        let by = by.administering(&mut tx).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
         let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
         let own = format!("{}:{}", server.host, server.port);
@@ -205,8 +206,8 @@ impl Servers {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        let by = enter(&mut tx, plugin, by).await?.by();
         acloud_store::lock_app(&mut tx, plugin).await?;
-        let by = by.administering(&mut tx).await?;
         let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)
             .bind(plugin)
@@ -228,8 +229,8 @@ impl Servers {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        let by = enter(&mut tx, plugin, by).await?.by();
         acloud_store::lock_app(&mut tx, plugin).await?;
-        let by = by.administering(&mut tx).await?;
         sqlx::query(FORGET)
             .bind(tenant)
             .bind(plugin)

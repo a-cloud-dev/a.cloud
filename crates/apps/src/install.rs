@@ -1,13 +1,15 @@
 use acloud_base::{Db, Tx};
-use acloud_people::{Administrator, By};
+use acloud_people::By;
 use sqlx::PgConnection;
 
 use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on, trusts};
 use super::artwork::replace_app_artwork;
 use super::check_scope;
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::held::Held;
+use super::inventory::{approved, granted};
 use super::model::PluginArtwork;
 use super::pages::{ComponentPage, store_page};
 use super::permit::{ComponentGrant, connect_on, grant_on};
@@ -92,7 +94,7 @@ pub async fn plan(
     install.check()?;
     let mut tx = db.begin();
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let entered = enter(c, install.staging.artifact.plugin_id, by).await?;
     let is_trusted = trusts(c, install.staging.artifact.authority).await?;
     let state = lock_expected(
         c,
@@ -121,11 +123,11 @@ pub async fn plan(
         }
         .into());
     }
-    let mut approved: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
-    approved.extend_from_slice(install.connections);
-    let refused = refusals(c, install.scope).await?;
-    let graph = resolve_keeping(&components, &approved, &held, &refused)?;
-    drop(admit(c, &install.staging, by).await?);
+    let mut allowed: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
+    allowed.extend_from_slice(install.connections);
+    let refused = refused_for(c, install, &entered).await?;
+    let graph = resolve_keeping(&components, &allowed, &held, &refused)?;
+    drop(admit(c, &install.staging, &entered).await?);
     let subscriptions = subscriptions(c, install.scope, &graph.order).await?;
     Ok(ComponentPlan {
         revision: state.revision,
@@ -143,12 +145,12 @@ pub async fn preview(
     check_scope(scope)?;
     let mut tx = db.begin();
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let entered = enter(c, staging.artifact.plugin_id, by).await?;
     let active = lock_scope(c, scope).await?.active_generation;
     let plugin = staging.artifact.plugin_id;
     let mut members = other_members(c, scope, active, plugin).await?;
     members.push(ArtifactRef::new(plugin, staging.artifact.digest));
-    drop(admit(c, staging, by).await?);
+    drop(admit(c, staging, &entered).await?);
     Ok(subscriptions(c, scope, &members).await?)
 }
 
@@ -160,7 +162,7 @@ pub async fn install(
 ) -> Result<(Generation, Returned), ComponentError> {
     install.check()?;
     let c = tx.conn().await?;
-    let administrator = by.administering(c).await?;
+    let entered = enter(c, install.staging.artifact.plugin_id, by).await?;
     let state = lock_expected(
         c,
         install.scope,
@@ -168,19 +170,19 @@ pub async fn install(
     )
     .await?;
     let is_on = stays_on(c, install).await?;
-    let returned = admit(c, &install.staging, administrator).await?;
-    set_desired_on(c, install.staging.artifact.plugin_id, is_on, administrator).await?;
-    let refused = refusals(c, install.scope).await?;
-    replace_grants(c, install, &refused, by).await?;
-    replace_approvals(c, install, &refused, by).await?;
-    store_parts(c, install, &refused, administrator).await?;
+    let returned = admit(c, &install.staging, &entered).await?;
+    set_desired_on(c, install.staging.artifact.plugin_id, is_on, entered.by).await?;
+    let refused = refused_for(c, install, &entered).await?;
+    replace_grants(c, install, &refused, &entered).await?;
+    replace_approvals(c, install, &refused, &entered).await?;
+    store_parts(c, install, &refused, &entered).await?;
     let switch = Switch {
         scope: install.scope,
         state,
         artifacts: &planned.graph.order,
         restored: None,
         cutover: install.cutover,
-        by: administrator,
+        entered: &entered,
     };
     let generation = apply(c, switch).await?;
     if generation.graph != planned.graph {
@@ -190,6 +192,22 @@ pub async fn install(
         });
     }
     Ok((generation, returned))
+}
+
+async fn refused_for(
+    tx: &mut PgConnection,
+    install: &ComponentInstall<'_>,
+    entered: &Entered<'_>,
+) -> Result<Refusals, ComponentError> {
+    let refused = refusals(tx, install.scope).await?;
+    if entered.is_manager() {
+        return Ok(refused.without(install.staging.artifact.plugin_id));
+    }
+    Ok(refused)
+}
+
+fn interface_name(interface: &str) -> &str {
+    interface.split('@').next().unwrap_or_default()
 }
 
 async fn other_members(
@@ -224,7 +242,7 @@ async fn stays_on(
 async fn admit(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> Result<Returned, ComponentError> {
     let artifact = staging.artifact;
     let staged_by: Option<String> = sqlx::query_scalar(
@@ -237,7 +255,7 @@ async fn admit(
     let admitted = match staged_by {
         Some(authority) => (authority == artifact.authority).then(Returned::default),
         None if version_is_taken(tx, staging).await? => None,
-        None => stage_on(tx, staging, by).await?,
+        None => stage_on(tx, staging, entered).await?,
     };
     let returned = admitted.ok_or(ComponentError::AdmissionRefused)?;
     sqlx::query(
@@ -249,7 +267,7 @@ async fn admit(
     .bind(artifact.version)
     .bind(staging.manifest)
     .bind(staging.registry_id)
-    .bind(by.id())
+    .bind(entered.by.id())
     .execute(&mut *tx)
     .await?;
     Ok(returned)
@@ -274,7 +292,7 @@ async fn store_parts(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &Refusals,
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     if let Some(page) = install.page {
@@ -286,7 +304,7 @@ async fn store_parts(
             .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
             .cloned()
             .collect();
-        replace_on(tx, install.scope, &install.artifact(), &kept, by).await?;
+        replace_on(tx, install.scope, &install.artifact(), &kept, entered).await?;
     }
     if let Some(artwork) = install.artwork {
         replace_app_artwork(tx, artifact.plugin_id, artwork).await?;
@@ -298,20 +316,29 @@ async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &Refusals,
-    by: &By<'_>,
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
-    clear_grants(tx, install.scope, artifact.plugin_id, by).await?;
+    let held = granted(tx, install.scope).await?;
+    clear_grants(tx, install.scope, artifact.plugin_id, entered.by).await?;
     let allowed = install.capabilities.iter().filter(|wanted| {
         !refused.permission(artifact.plugin_id, wanted.capability, wanted.resource)
     });
     for wanted in allowed {
+        let is_held = held.iter().any(|one| {
+            one.plugin == artifact.plugin_id
+                && one.capability == wanted.capability
+                && one.resource == wanted.resource.unwrap_or_default()
+        });
+        if !is_held {
+            entered.require_approval(|| wanted.capability.to_owned())?;
+        }
         let grant = ComponentGrant {
             plugin: artifact.plugin_id,
             capability: wanted.capability,
             resource: wanted.resource,
         };
-        grant_on(tx, install.scope, (&grant, artifact.digest), by).await?;
+        grant_on(tx, install.scope, (&grant, artifact.digest), entered.by).await?;
     }
     Ok(())
 }
@@ -320,17 +347,26 @@ async fn replace_approvals(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
     refused: &Refusals,
-    by: &By<'_>,
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     let own = (artifact.plugin_id, artifact.digest);
-    clear_connections(tx, install.scope, own, by).await?;
+    let held = approved(tx, install.scope).await?;
+    clear_connections(tx, install.scope, own, entered.by).await?;
     let allowed = install
         .connections
         .iter()
         .filter(|edge| !refused.connection(&edge.consumer, &edge.interface, &edge.provider));
     for edge in allowed {
-        connect_on(tx, install.scope, edge, by).await?;
+        let is_held = held.iter().any(|one| {
+            (&one.consumer, &one.provider) == (&edge.consumer, &edge.provider)
+                && interface_name(&one.interface) == interface_name(&edge.interface)
+        });
+        if !is_held {
+            entered.require(tx, [edge.consumer.as_str()]).await?;
+            entered.require_approval(|| interface_name(&edge.interface).to_owned())?;
+        }
+        connect_on(tx, install.scope, edge, entered.by).await?;
     }
     Ok(())
 }

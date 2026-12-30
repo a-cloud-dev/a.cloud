@@ -27,13 +27,10 @@ async fn installed(world: &World) -> TestResult<String> {
 
 async fn given(world: &World, capability: &str, digest: &str) -> TestResult<Given> {
     Ok(committed(&world.cloud, async |tx| {
-        give(
-            tx.conn().await?,
-            &grant(capability),
-            digest,
-            &By::System("test"),
-        )
-        .await
+        let c = tx.conn().await?;
+        let by = By::System("test");
+        let administrator = by.administering(&mut *c).await?;
+        give(c, &grant(capability), digest, administrator).await
     })
     .await?)
 }
@@ -61,7 +58,10 @@ async fn a_refusal_and_its_end_each_leave_one_row(db: PgPool) -> TestResult {
 
     for _ in 0..2 {
         committed(&world.cloud, async |tx| {
-            take_back(tx.conn().await?, &grant(BLOBS), &By::System("test")).await
+            let c = tx.conn().await?;
+            let by = By::System("test");
+            let administrator = by.administering(&mut *c).await?;
+            take_back(c, &grant(BLOBS), administrator).await
         })
         .await?;
     }

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
+use acloud_apps::door::enter;
 use acloud_apps::settings::{SettingChange, SettingValue};
 use acloud_base::secret::unix_now;
 use acloud_people::{Administrator, By};
@@ -128,13 +129,23 @@ impl Settings {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
-        for (name, value) in changes {
-            write_one(&mut tx, (scope, plugin, name), value.as_ref(), by).await?;
-        }
+        let entered = enter(&mut tx, plugin, by).await?;
+        write_on(&mut tx, (scope, plugin), changes, entered.by()).await?;
         tx.commit().await?;
         Ok(())
     }
+}
+
+async fn write_on(
+    connection: &mut PgConnection,
+    (scope, plugin): (&str, &str),
+    changes: &[SettingChange],
+    by: Administrator<'_>,
+) -> CapabilityResult<()> {
+    for (name, value) in changes {
+        write_one(connection, (scope, plugin, name), value.as_ref(), by).await?;
+    }
+    Ok(())
 }
 
 async fn write_one(

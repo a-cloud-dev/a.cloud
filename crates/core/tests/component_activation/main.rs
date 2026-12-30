@@ -6,6 +6,7 @@ mod doors;
 mod earlier;
 mod grants;
 mod install;
+mod managed;
 mod outdated;
 mod platform_rights;
 mod publisher;

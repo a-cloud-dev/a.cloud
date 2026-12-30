@@ -11,6 +11,7 @@ use acloud_files::blobs::hold;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::claims::add_claims;
+use super::door::{Entered, Named, enter, enter_source};
 use super::error::ComponentError;
 use super::files::{PackageFile, store_files};
 use super::generations::lock_scope;
@@ -53,7 +54,11 @@ pub async fn trust(
     by: &By<'_>,
 ) -> std::result::Result<(), ComponentError> {
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let named = match whom {
+        Trust::Authority(key) => Named { source: "", key },
+        Trust::Registry(source) => Named { source, key: "" },
+    };
+    let entered = enter_source(c, named, by).await?;
     let key;
     let authority = match whom {
         Trust::Authority(authority) => authority,
@@ -62,7 +67,7 @@ pub async fn trust(
             &key
         }
     };
-    Ok(change_trust(c, authority, trusted, by).await?)
+    Ok(change_trust(c, authority, trusted, entered.by).await?)
 }
 
 async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<String> {
@@ -99,9 +104,9 @@ pub async fn stage(
     by: &By<'_>,
 ) -> std::result::Result<Returned, ComponentError> {
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let entered = enter(c, staging.artifact.plugin_id, by).await?;
     lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
-    stage_on(c, staging, by)
+    stage_on(c, staging, &entered)
         .await?
         .ok_or(ComponentError::AdmissionRefused)
 }
@@ -109,16 +114,17 @@ pub async fn stage(
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> std::result::Result<Option<Returned>, ComponentError> {
     check_interfaces(staging)?;
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;
     hold(&mut *tx, &[artifact.blob_hash]).await?;
-    if !insert_identity(tx, staging, by).await? {
+    if !insert_identity(tx, staging, entered.by).await? {
         return Ok(None);
     }
+    entered.hold(tx, artifact.plugin_id).await?;
     let Some(returned) = claim_publisher(tx, artifact).await? else {
         return Ok(None);
     };
@@ -135,7 +141,14 @@ pub(super) async fn stage_on(
         "digest": artifact.digest,
         "authority": artifact.authority,
     });
-    record_by(tx, by, "component.stage", artifact.plugin_id, details).await?;
+    record_by(
+        tx,
+        entered.by,
+        "component.stage",
+        artifact.plugin_id,
+        details,
+    )
+    .await?;
     Ok(Some(returned))
 }
 

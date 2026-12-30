@@ -106,6 +106,13 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::UnsupportedCapability { .. }
         | ComponentError::PortTaken { .. }) => Failure::invalid("capability", refused.to_string()),
         ComponentError::Core(error) => error.into(),
+        managed @ (ComponentError::Managed { .. }
+        | ComponentError::InSet { .. }
+        | ComponentError::NotTaken { .. }
+        | ComponentError::Stopped(_)
+        | ComponentError::NeedsApproval { .. }) => {
+            Failure::from(laravel::abort_with(409, managed.to_string()))
+        }
     }
 }
 

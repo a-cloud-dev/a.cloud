@@ -1,4 +1,4 @@
-use acloud_apps::{INSTALLED_ARTWORK, PluginArtwork, PluginRegistry};
+use acloud_apps::{ComponentError, INSTALLED_ARTWORK, PluginArtwork, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
@@ -165,7 +165,10 @@ async fn a_second_source_with_the_id_of_the_first_is_refused(db: PgPool) -> Test
 
     let refused = add(&second).await;
 
-    assert!(matches!(refused, Err(acloud_base::Error::AlreadyExists(_))));
+    assert!(matches!(
+        refused,
+        Err(ComponentError::Core(acloud_base::Error::AlreadyExists(_)))
+    ));
     let kept = acloud_apps::registries::list(&mut *cloud.connection().await?).await?;
     let same = kept.iter().find(|row| row.id == first.id);
     assert_eq!(same, Some(&first));
@@ -182,7 +185,7 @@ fn moved() -> PluginRegistry {
     }
 }
 
-async fn add(cloud: &Cloud, source: &PluginRegistry) -> acloud_base::Result<PluginRegistry> {
+async fn add(cloud: &Cloud, source: &PluginRegistry) -> Result<PluginRegistry, ComponentError> {
     committed(cloud, async |tx| {
         acloud_apps::registries::add(tx, source, &By::System("test")).await
     })
@@ -245,7 +248,10 @@ async fn a_source_that_is_added_again_unchanged_is_refused_and_not_recorded(
 
     let refused = add(&cloud, &first).await;
 
-    assert!(matches!(refused, Err(acloud_base::Error::AlreadyExists(_))));
+    assert!(matches!(
+        refused,
+        Err(ComponentError::Core(acloud_base::Error::AlreadyExists(_)))
+    ));
     assert!(audit_details(&db, "admin.registry.move").await?.is_empty());
     Ok(())
 }
@@ -298,7 +304,10 @@ async fn two_moves_at_once_leave_one_address_and_a_true_trail(db: PgPool) -> Tes
 
     one?;
     two?;
-    assert!(matches!(three, Err(acloud_base::Error::AlreadyExists(_))));
+    assert!(matches!(
+        three,
+        Err(ComponentError::Core(acloud_base::Error::AlreadyExists(_)))
+    ));
     let written = audit_details(&db, "admin.registry.move").await?;
     let steps = written
         .iter()

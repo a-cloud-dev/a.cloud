@@ -6,6 +6,7 @@ use sqlx::PgConnection;
 
 use super::signing::long_enough;
 use super::{Secrets, checked_value, of_another};
+use acloud_apps::door::enter;
 use acloud_people::By;
 use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
@@ -74,7 +75,7 @@ impl Secrets {
             None => None,
         };
         let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
+        let by = enter(&mut tx, plugin, by).await?.by();
         let (action, host) = match sealed {
             Some((sealed, host)) => {
                 require_declared(&mut tx, (tenant, plugin, name), host).await?;

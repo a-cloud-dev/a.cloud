@@ -1,6 +1,6 @@
 use acloud_base::Result;
 use acloud_base::secret::unix_now;
-use acloud_people::By;
+use acloud_people::Administrator;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -49,9 +49,8 @@ pub async fn give(
     tx: &mut PgConnection,
     grant: &Grant<'_>,
     digest: &str,
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<Given> {
-    let administrator = by.administering(tx).await?;
     if !is_known_capability(grant.capability) {
         return Ok(Given::Unsupported);
     }
@@ -102,8 +101,11 @@ pub async fn give(
     Ok(Given::Done)
 }
 
-pub async fn take_back(tx: &mut PgConnection, grant: &Grant<'_>, by: &By<'_>) -> Result<()> {
-    let administrator = by.administering(tx).await?;
+pub async fn take_back(
+    tx: &mut PgConnection,
+    grant: &Grant<'_>,
+    administrator: Administrator<'_>,
+) -> Result<()> {
     lock_scope(tx, grant.scope).await?;
     let is_newly_refused = remember(tx, grant.scope, &grant.refusal(), false).await?;
     let removed: Vec<String> = sqlx::query_scalar(
@@ -142,9 +144,8 @@ pub async fn clear_grants(
     tx: &mut PgConnection,
     scope: &str,
     app: &str,
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<()> {
-    let administrator = by.administering(tx).await?;
     lock_scope(tx, scope).await?;
     let removed: Vec<String> = sqlx::query_scalar(
         "DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2

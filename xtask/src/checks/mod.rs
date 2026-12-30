@@ -1,4 +1,5 @@
 mod agents;
+mod app_door;
 mod app_logic;
 mod apps;
 mod boundaries;

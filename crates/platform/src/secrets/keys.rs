@@ -13,6 +13,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::signing::declared_key;
 use super::{Vault, checked};
 use crate::allowance::{Allowance, Spent};
+use acloud_apps::door::destroy;
 use acloud_people::By;
 use acloud_rights::audit::{record, record_by};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
@@ -215,7 +216,7 @@ impl OwnKeys {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
+        let by = destroy(&mut tx, plugin, by).await?.by();
         let deleted = sqlx::query(DELETE)
             .bind(tenant)
             .bind(plugin)

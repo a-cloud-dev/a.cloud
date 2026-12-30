@@ -19,6 +19,8 @@ apps = [
     "plugin_component_subscriptions",
     "plugin_component_versions",
     "plugin_data_owners",
+    "plugin_management",
     "plugin_registries",
+    "plugin_source_management",
     "plugins",
 ]
