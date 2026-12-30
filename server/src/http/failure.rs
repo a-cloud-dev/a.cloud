@@ -99,11 +99,13 @@ impl IntoResponse for Failure {
     }
 }
 
+const TOO_SHORT: &str = "use at least ";
+
 fn invalid_code(field: &str, reason: &str) -> String {
-    let minimum = acloud_base::passwords::minimum_length();
     match (field, reason) {
-        ("password", reason) if reason.starts_with("use at least") => {
-            format!("password_too_short:{minimum}")
+        ("password", reason) if reason.starts_with(TOO_SHORT) => {
+            let minimum = reason[TOO_SHORT.len()..].split(' ').next();
+            format!("password_too_short:{}", minimum.unwrap_or_default())
         }
         ("password", reason) if reason.starts_with("use at most") => {
             "password_too_long:72".to_owned()

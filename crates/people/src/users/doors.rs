@@ -7,7 +7,7 @@ use crate::line::one_line;
 use crate::position::{PositionChange, place};
 use crate::sessions::{end_all, end_sign_ins, hold, put_back};
 use crate::tokens::EndedAccess;
-use acloud_base::passwords::hash_password;
+use acloud_base::passwords::hash_new_password;
 use acloud_base::rights::commit_rights;
 use acloud_base::{Error, Result};
 
@@ -25,7 +25,7 @@ impl Users {
         groups: &[i64],
     ) -> Result<User> {
         validate_username(&new.username)?;
-        let password = hash_password(new.password.clone()).await?;
+        let password = hash_new_password(&self.db, new.password.clone()).await?;
         let mut tx = self.base.begin();
         by.administer(&mut tx).await?;
         let user = insert(self.homes.as_ref(), &mut tx, &new, &password).await?;
@@ -130,7 +130,7 @@ impl Users {
         change: PasswordBy<'_>,
         stays: Option<&str>,
     ) -> Result<EndedAccess> {
-        let hash = hash_password(password).await?;
+        let hash = hash_new_password(&self.db, password).await?;
         let mut tx = match change {
             PasswordBy::Owner { .. } => self.db.begin().await?,
             PasswordBy::Administrator(by) => by.begin_administering(&self.db).await?.0,

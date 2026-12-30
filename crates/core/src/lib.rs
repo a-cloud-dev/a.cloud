@@ -167,7 +167,6 @@ impl Cloud {
         cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
         cloud.owner = owner;
         cloud.server_login = login;
-        security_overview::load_password_policy(&cloud.db).await?;
         Ok(cloud)
     }
 

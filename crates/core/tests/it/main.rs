@@ -50,6 +50,7 @@ mod notifications;
 mod one_connection;
 mod other_history;
 mod paging;
+mod password_rule;
 mod people_import;
 mod pipeline_fairness;
 mod places;

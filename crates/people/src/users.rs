@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use crate::line::one_line;
 use crate::{By, Homes};
-use acloud_base::passwords::hash_password;
+use acloud_base::passwords::hash_new_password;
 pub use acloud_base::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
 use acloud_base::secret::unix_now;
 use acloud_base::{Db, Error, Result, Tx};
@@ -140,7 +140,7 @@ impl Users {
         if has_users(&self.db).await? {
             return Err(Error::Forbidden);
         }
-        let password = hash_password(new.password.clone()).await?;
+        let password = hash_new_password(&self.db, new.password.clone()).await?;
         let mut tx = self.base.begin();
         let c = tx.conn().await?;
         sqlx::query("SELECT pg_advisory_xact_lock($1)")

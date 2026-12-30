@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_base::notices::{Notice, notify};
-use acloud_base::passwords::hash_password;
+use acloud_base::passwords::{hash_password, minimum_length};
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Ctx, Error, Result, Tx};
 use sqlx::PgConnection;
@@ -76,7 +76,7 @@ pub async fn share(
     require_sound(Some(terms.permissions), terms.expires_at)?;
     let has_link = with.contains(&Grantee::Link);
     require_link_for(terms.password, has_link)?;
-    let password = hashed(terms.password).await?;
+    let password = hashed(tx, terms.password).await?;
     let owners = owners(tx, nodes).await?;
     let c = tx.conn().await?;
     let link_ends_at = if has_link {
@@ -127,7 +127,7 @@ pub async fn change(
     let (has_expiry, expires_at) = changes.expires_at.parts();
     let (has_password, password) = changes.password.parts();
     require_sound(changes.permissions, expires_at)?;
-    let hash = hashed(password).await?;
+    let hash = hashed(tx, password).await?;
     let owners = tx.hold_found(OWNERS, ids).await?;
     let c = tx.conn().await?;
     let current = all_mine(c, me, ids).await?;
@@ -223,9 +223,12 @@ fn require_shareable(
     Ok(())
 }
 
-async fn hashed(password: Option<&str>) -> Result<Option<String>> {
+async fn hashed(tx: &mut Tx, password: Option<&str>) -> Result<Option<String>> {
     match password {
-        Some(password) => Ok(Some(hash_password(password.to_owned()).await?)),
+        Some(password) => {
+            let minimum = minimum_length(tx.conn().await?).await?;
+            Ok(Some(hash_password(minimum, password.to_owned()).await?))
+        }
         None => Ok(None),
     }
 }

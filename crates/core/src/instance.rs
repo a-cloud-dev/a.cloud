@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acloud_base::audit::{Outcome, record};
+use acloud_base::passwords::minimum_length;
 use acloud_base::rights::{Kept, Proof, advance};
 use acloud_base::{Db, Tx, set_settings, settings};
 use acloud_files::shares::LinkPolicy;
@@ -35,6 +36,7 @@ pub struct Instance {
     db: PgPool,
     iam: Iam,
     nextcloud_clients: Kept<bool>,
+    password_minimum: Kept<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,7 +131,8 @@ impl Instance {
         Self {
             db,
             iam,
-            nextcloud_clients: Kept::under(proof),
+            nextcloud_clients: Kept::under(proof.clone()),
+            password_minimum: Kept::under(proof),
         }
     }
 
@@ -216,6 +219,16 @@ impl Instance {
         let asked = self.nextcloud_clients.moment();
         let fresh = Arc::new(stored_switch(&mut Db::new(self.db.clone()).begin()).await?);
         self.nextcloud_clients.keep(asked, &fresh);
+        Ok(*fresh)
+    }
+
+    pub async fn password_minimum(&self) -> Result<usize> {
+        if let Some(kept) = self.password_minimum.current() {
+            return Ok(*kept);
+        }
+        let asked = self.password_minimum.moment();
+        let fresh = Arc::new(minimum_length(&mut *self.db.acquire().await?).await?);
+        self.password_minimum.keep(asked, &fresh);
         Ok(*fresh)
     }
 

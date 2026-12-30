@@ -1,5 +1,5 @@
 use acloud_base::Ctx;
-use acloud_base::passwords::hash_password;
+use acloud_base::passwords::hash_new_password;
 use acloud_people::invitations::{self, Invitation, NewInvitation};
 use acloud_people::users::User;
 use acloud_people::{By, Client};
@@ -31,7 +31,7 @@ pub async fn pending(cloud: &Cloud) -> Result<Vec<Invitation>> {
 }
 
 pub async fn accept(cloud: &Cloud, token: &str, username: &str, password: &str) -> Result<User> {
-    let hashed = hash_password(password.to_owned()).await?;
+    let hashed = hash_new_password(&cloud.db, password.to_owned()).await?;
     let mut tx = cloud.base.begin();
     let user = invitations::accept(&mut tx, cloud.users.homes(), token, username, &hashed).await?;
     tx.commit().await?;
