@@ -9,7 +9,7 @@ import { useContributeNewEntries } from '@/ui/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
 import { pluginGlyph } from '@/ui/pluginIcons'
 import { newFolder } from './newFolder'
-import { fromFileList, uploads } from '@/features/upload'
+import { fromFileList, upload } from '@/features/upload/light'
 import { createFile } from '@/features/opening/light'
 import { useStoredLocale } from '@/i18n/locale'
 import { FilePlusIcon, FileUpIcon, FolderPlusIcon, FolderUpIcon } from 'lucide-react'
@@ -49,7 +49,7 @@ export function NewMenu() {
     : []
 
   const pick = (files: FileList) => {
-    if (parentId !== null) uploads.add(fromFileList(files), parentId)
+    if (parentId !== null) upload(fromFileList(files), parentId)
   }
 
   useContributeNewEntries('files', entries)

@@ -5,7 +5,7 @@ import { NavItem } from '@/ui/NavItem'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Icon } from '@/ui/Icon'
 import { useDropTarget } from '@/ui/hooks/dnd'
-import { moveEntries, trashEntries } from './fileVisits'
+import { moveEntries, trashEntries } from './lateVisits'
 import { rowsOf } from './propsPatch'
 import { ClockIcon, CloudIcon, HardDriveIcon, HouseIcon, StarIcon, Trash2Icon, UsersIcon } from 'lucide-react'
 
