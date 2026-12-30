@@ -2,9 +2,10 @@ use std::{collections::BTreeSet, path::PathBuf};
 
 use wit_parser::{Function, Resolve, Type, TypeDefKind, TypeId};
 
-const AS_A_BLOCK: [&str; 6] = [
+const AS_A_BLOCK: [&str; 7] = [
     "platform/blobs.[method]upload.write",
     "platform/blobs.read",
+    "platform/files.picture",
     "platform/secrets.sign",
     "platform/webhook-handler.handle",
     "serve/handler.handle",

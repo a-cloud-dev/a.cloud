@@ -11,6 +11,7 @@ pub(crate) struct Call<'a> {
     pub(crate) invocation: &'a Invocation,
     pub(crate) blobs: &'a mut CallBlobs,
     pub(crate) in_transaction: bool,
+    pub(crate) answered: &'a mut Option<Vec<u8>>,
 }
 
 pub(super) fn micros(seconds: i64) -> Val {
@@ -97,7 +98,8 @@ impl Call<'_> {
                     .await
                     .map_err(fault)?,
             ),
-            ("reading" | "readers" | "mine" | "open-for" | "picture" | "still" | "changes", _) => {
+            ("picture", _) => return self.picture(args).await.map(|()| None),
+            ("reading" | "readers" | "mine" | "open-for" | "still" | "changes", _) => {
                 return self.of_kind(function, args).await.map(Some);
             }
             _ => return self.write(function, args).await,

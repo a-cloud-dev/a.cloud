@@ -85,6 +85,21 @@ impl Arguments for TextAndBytes {
     }
 }
 
+struct PersonAndId;
+
+impl Arguments for PersonAndId {
+    type Lifted = (Option<String>, String);
+
+    fn are(types: &[Type]) -> bool {
+        matches!(types, [Type::Option(person), Type::String] if person.ty() == Type::String)
+    }
+
+    fn parts((person, id): Self::Lifted) -> Parts {
+        let person = person.map(|name| Box::new(Val::String(name)));
+        (vec![Val::Option(person), Val::String(id)], None)
+    }
+}
+
 struct Range;
 
 impl Arguments for Range {
@@ -187,6 +202,8 @@ pub(crate) fn link(
         bind_answer::<HandleAndBytes>(linker, core, import, result)
     } else if TextAndBytes::are(&params) {
         bind_answer::<TextAndBytes>(linker, core, import, result)
+    } else if PersonAndId::are(&params) {
+        bind_answer::<PersonAndId>(linker, core, import, result)
     } else if Range::are(&params) {
         bind_answer::<Range>(linker, core, import, result)
     } else {

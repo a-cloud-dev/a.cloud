@@ -189,3 +189,17 @@ async fn an_app_gets_the_small_picture_of_a_picture_it_may_read() {
     let asked = drive.picture(&agent, None, &photo).await;
     assert!(matches!(asked, Err(CapabilityError::NotFound)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_small_picture_crosses_into_the_app_as_bytes() {
+    let env = Env::painted(Arc::new(Unchanged)).await;
+    let home = root(&env, env.ada).await;
+    let node = file(&env, env.ada, home, "a.png", "the file").await;
+    allow(&env, env.ada, false).await;
+
+    let answer = env
+        .as_user(env.ada, &["file-picture", &node.to_string()])
+        .await;
+
+    assert_eq!(answer, "ok:drawn small");
+}

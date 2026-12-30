@@ -10,7 +10,7 @@ use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::Host;
 use acloud_platform::testing::outside::without_painter;
-use acloud_platform::{Border, Outbound, Outward, Platform};
+use acloud_platform::{Border, Outbound, Outside, Outward, Platform, PreviewPainter};
 use acloud_rights::FREE_INTERFACES;
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
@@ -240,16 +240,29 @@ impl Env {
     }
 
     pub async fn with(sql_limits: StoreLimits, limits: Limits) -> Self {
-        Self::build(sql_limits, limits, Outbound::default(), None).await
+        Self::build(sql_limits, limits, Outbound::default(), None, plain()).await
     }
 
     pub async fn with_outbound(outbound: Outbound) -> Self {
-        Self::build(StoreLimits::default(), Limits::default(), outbound, None).await
+        Self::build(
+            StoreLimits::default(),
+            Limits::default(),
+            outbound,
+            None,
+            plain(),
+        )
+        .await
     }
 
     pub async fn behind(outbound: Outbound, outward: Outward) -> Self {
         let (sql, limits) = (StoreLimits::default(), Limits::default());
-        Self::build(sql, limits, outbound, Some(outward)).await
+        Self::build(sql, limits, outbound, Some(outward), plain()).await
+    }
+
+    pub async fn painted(painter: Arc<dyn PreviewPainter>) -> Self {
+        let outside = Outside { painter, ..plain() };
+        let (sql, limits) = (StoreLimits::default(), Limits::default());
+        Self::build(sql, limits, Outbound::default(), None, outside).await
     }
 
     async fn build(
@@ -257,6 +270,7 @@ impl Env {
         limits: Limits,
         outbound: Outbound,
         outward: Option<Outward>,
+        outside: Outside,
     ) -> Self {
         let (cloud, database, dir) = open_cloud().await;
         let border = outward.map(|outward| Border::new(Arc::new(outward), cloud.access.clone()));
@@ -268,7 +282,7 @@ impl Env {
         let generation = activate(&cloud, &artifacts).await;
         let (db, owner) = (cloud.db.clone(), cloud.owner.clone());
         let sql = Stores::new(db, owner, Arc::new(TestVault), sql_limits);
-        let capabilities = Host::new(&cloud, without_painter(Arc::new(TestVault)));
+        let capabilities = Host::new(&cloud, outside);
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();
         let audit = Arc::new(Audit::default());
@@ -369,4 +383,8 @@ impl Env {
             })
             .collect())
     }
+}
+
+fn plain() -> Outside {
+    without_painter(Arc::new(TestVault))
 }

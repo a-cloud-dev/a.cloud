@@ -127,21 +127,18 @@ impl Call<'_> {
                     .await
                     .map_err(fault)?,
             ),
-            _ => return self.of_one(function, args).await,
+            _ => return Err(malformed()),
         })
     }
 
-    async fn of_one(self, function: &str, args: &[Val]) -> Result<Val, Fault> {
+    pub(super) async fn picture(self, args: &[Val]) -> Result<(), Fault> {
+        let [person, id] = args else {
+            return Err(malformed());
+        };
         let drive = &self.capabilities.drive;
-        let by = self.invocation;
-        Ok(match (function, args) {
-            ("picture", [person, id]) => {
-                let person = optional_text(person)?;
-                let drawn = drive.picture(by, person, text(id)?).await;
-                let bytes = drawn.map_err(fault)?.into_iter();
-                Val::List(bytes.map(Val::U8).collect())
-            }
-            _ => return Err(malformed()),
-        })
+        let person = optional_text(person)?;
+        let drawn = drive.picture(self.invocation, person, text(id)?).await;
+        *self.answered = Some(drawn.map_err(fault)?);
+        Ok(())
     }
 }

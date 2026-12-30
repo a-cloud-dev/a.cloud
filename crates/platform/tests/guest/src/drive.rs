@@ -70,6 +70,9 @@ pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
         ["file-mine", kind] => files::mine(None, kind, None, 50, false)
             .map(page)
             .map_err(errors!(files)),
+        ["file-picture", id] => files::picture(None, id)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .map_err(errors!(files)),
         ["file-granted"] => files::granted(None, 50).map(grants).map_err(errors!(files)),
         _ => return None,
     })

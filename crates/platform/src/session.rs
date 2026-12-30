@@ -146,6 +146,7 @@ impl PlatformSession for Session {
                     invocation,
                     in_transaction: ready.transaction.is_open(),
                     blobs: self.blobs.of_call(),
+                    answered: &mut self.answered,
                 };
                 call.run(function, args).await
             }
