@@ -51,8 +51,12 @@ async fn send(world: &World, put: bool, path: &str, body: Value) -> (u16, Value)
 }
 
 async fn hand_over(world: &World, what: &str, node: i64, from: Option<&str>) -> (u16, Value) {
+    hand_all(world, what, &[node], from).await
+}
+
+async fn hand_all(world: &World, what: &str, nodes: &[i64], from: Option<&str>) -> (u16, Value) {
     let path = format!("/account/app-files/{PLUGIN}/begun");
-    let body = json!({ "what": what, "node": node, "from": from });
+    let body = json!({ "what": what, "nodes": nodes, "from": from });
     send(world, false, &path, body).await
 }
 
@@ -108,13 +112,43 @@ async fn a_linked_file_is_given_when_the_person_saves_and_can_be_taken_back() {
     let (status, answer) = hand_over(&world, "event", node, None).await;
 
     assert_eq!(status, 200, "{answer}");
-    assert_eq!(answer, json!({ "id": node.to_string(), "isCopy": false }));
+    assert_eq!(
+        answer,
+        json!([{ "id": node.to_string(), "isCopy": false, "isNew": true }])
+    );
     assert_eq!(given(&world, &world.member).await, [(node, false)]);
     let path = format!("/account/app-files/{PLUGIN}/{node}");
     let taken = world.app.delete(path).acting_as(&world.member);
     let taken = taken.header("x-acloud-zone", "admin").await;
     assert!(taken.status().as_u16() < 400);
     assert!(given(&world, &world.member).await.is_empty());
+}
+
+async fn take_back(world: &World, links: &[i64], copies: &[&str]) -> u16 {
+    let path = format!("/account/app-files/{PLUGIN}/begun/back");
+    let body = json!({ "links": links, "copies": copies });
+    send(world, false, &path, body).await.0
+}
+
+#[tokio::test]
+async fn what_a_failed_save_handed_over_is_taken_back_and_nothing_else() {
+    let (world, _shelf) = installed(LINKED).await;
+    let node = save(&world, &world.member, "offer.pdf").await;
+    let other = save(&world, &world.member, "plan.pdf").await;
+    let none = save(&world, &world.admin, "salaries.pdf").await;
+
+    assert_eq!(hand_all(&world, "event", &[node, none], None).await.0, 404);
+    assert!(given(&world, &world.member).await.is_empty());
+    assert_eq!(hand_all(&world, "event", &[], None).await.0, 422);
+    assert_eq!(hand_all(&world, "event", &[node; 21], None).await.0, 422);
+
+    assert_eq!(hand_over(&world, "event", other, None).await.0, 200);
+    let (_, answer) = hand_all(&world, "event", &[node, other], None).await;
+    assert_eq!(answer[0]["isNew"], true);
+    assert_eq!(answer[1]["isNew"], false);
+    assert_eq!(take_back(&world, &[node], &[]).await, 204);
+    assert_eq!(given(&world, &world.member).await, [(other, false)]);
+    assert_eq!(take_back(&world, &[node], &["absent"]).await, 204);
 }
 
 #[tokio::test]
@@ -125,8 +159,8 @@ async fn a_copy_gives_the_app_nothing_in_files() {
     let (status, answer) = hand_over(&world, "mail", node, None).await;
 
     assert_eq!(status, 200, "{answer}");
-    assert_eq!(answer["isCopy"], true);
-    assert_ne!(answer["id"], node.to_string());
+    assert_eq!(answer[0]["isCopy"], true);
+    assert_ne!(answer[0]["id"], node.to_string());
     assert!(given(&world, &world.member).await.is_empty());
 }
 
@@ -152,7 +186,7 @@ async fn a_file_of_others_and_one_the_giving_app_never_had_are_refused() {
         .header("x-acloud-zone", "admin")
         .header("sec-fetch-site", "cross-site")
         .header("content-type", "application/json")
-        .json(json!({ "what": "event", "node": mine }))
+        .json(json!({ "what": "event", "nodes": [mine] }))
         .await;
     assert_eq!(forged.status().as_u16(), 403);
 }
@@ -176,4 +210,19 @@ async fn the_persons_default_goes_before_the_administrators_and_opens_no_file() 
     let none = json!({ "what": "event", "app": null });
     assert!(send(&world, true, "/account/begins", none).await.0 < 400);
     assert_eq!(begins(&world).await["defaults"], json!({ "event": PLUGIN }));
+}
+
+#[tokio::test]
+async fn an_update_that_begins_to_take_copies_says_so() {
+    let (world, shelf) = installed(LINKED).await;
+    let mut next = app(COPIED);
+    next.version = "1.1.0";
+    shelf.publish(&[next]);
+    world.sync().await;
+
+    let offer = world.offer(PLUGIN).await;
+
+    assert_eq!(offer["isNewlyTakingCopies"], true, "{offer}");
+    assert_eq!(offer["isAskingForMore"], true);
+    world.take_offer(PLUGIN).await;
 }

@@ -15,7 +15,7 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
-use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
+use crate::http::handlers::plugin_api::{caller, held_back, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
@@ -52,8 +52,8 @@ pub(crate) async fn root(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
+    let caller = held_back(caller(&account, &zone), &plugin, "", &parts);
     let incoming = Incoming { parts, body };
-    let caller = caller(&account, &zone);
     visit((&cloud, &runtime), &plugin, "", caller, incoming).await
 }
 
@@ -65,8 +65,8 @@ pub(crate) async fn path(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
+    let caller = held_back(caller(&account, &zone), &plugin, &rest, &parts);
     let incoming = Incoming { parts, body };
-    let caller = caller(&account, &zone);
     visit((&cloud, &runtime), &plugin, &rest, caller, incoming).await
 }
 

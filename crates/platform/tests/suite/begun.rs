@@ -26,10 +26,65 @@ fn other(person: i64) -> Giving<'static> {
 }
 
 async fn copied(env: &Env, person: i64, node: i64) -> Result<String, CapabilityError> {
+    Ok(copies(env, person, &[node]).await?.remove(0))
+}
+
+async fn copies(env: &Env, person: i64, nodes: &[i64]) -> Result<Vec<String>, CapabilityError> {
     let gifts = &env.capabilities.gifts;
-    let entry = gifts.handed_on(person, None, "vpn", node).await?;
-    let copy = env.capabilities.uploads.copy_of(uploader(person), &entry);
-    Ok(copy.await?.id)
+    let entries = gifts.handed_on(person, None, "vpn", nodes).await?;
+    let copies = env
+        .capabilities
+        .uploads
+        .copies_of(uploader(person), &entries);
+    Ok(copies.await?.into_iter().map(|copy| copy.id).collect())
+}
+
+async fn trail(env: &Env, action: &str) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM audit_events WHERE action = $1")
+        .bind(action)
+        .fetch_one(&env.cloud.db)
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn several_files_are_handed_over_all_or_none() {
+    let env = Env::new().await;
+    let gifts = &env.capabilities.gifts;
+    let first = own_file(&env, env.ada, "offer.pdf").await;
+    let second = own_file(&env, env.ada, "plan.pdf").await;
+
+    let with_a_missing = [first, 999_999];
+    let one_is_missing = gifts.handed_on(env.ada, None, "vpn", &with_a_missing);
+    assert!(matches!(
+        one_is_missing.await,
+        Err(CapabilityError::NotFound)
+    ));
+
+    give(&env, env.ada, first, true).await.unwrap();
+    let both = [second, first];
+    let entries = gifts.handed_on(env.ada, None, "vpn", &both).await.unwrap();
+    let given = gifts.link_begun(by(env.ada), &entries).await.unwrap();
+    assert_eq!(given, [(second, true), (first, false)]);
+
+    for _ in 0..39 {
+        copied(&env, env.ada, first).await.unwrap();
+    }
+    let before = trail(&env, "component.file.copy").await;
+    let too_many = copies(&env, env.ada, &[first, second]).await;
+    assert!(matches!(too_many, Err(CapabilityError::Limit(_))));
+    assert_eq!(trail(&env, "component.file.copy").await, before);
+    assert!(copied(&env, env.ada, second).await.is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_leaves_a_line_in_the_trail_like_a_link() {
+    let env = Env::new().await;
+    let node = own_file(&env, env.ada, "offer.pdf").await;
+
+    copied(&env, env.ada, node).await.unwrap();
+
+    assert_eq!(trail(&env, "component.file.copy").await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -86,7 +141,8 @@ async fn an_app_hands_on_only_what_it_was_given_itself() {
     let env = Env::new().await;
     let node = own_file(&env, env.ada, "offer.pdf").await;
     let gifts = &env.capabilities.gifts;
-    let from = |giving| gifts.handed_on(env.ada, Some(giving), "vpn", node);
+    let nodes = [node];
+    let from = |giving| gifts.handed_on(env.ada, Some(giving), "vpn", &nodes);
 
     let before = from(by(env.ada)).await;
     give(&env, env.ada, node, false).await.unwrap();
@@ -103,8 +159,8 @@ async fn nothing_is_handed_on_where_files_are_closed() {
     close_files_outside_the_vpn(&env).await;
     let gifts = &env.capabilities.gifts;
 
-    let outside = gifts.handed_on(env.ada, None, "public", node).await;
-    let inside = gifts.handed_on(env.ada, None, "vpn", node).await;
+    let outside = gifts.handed_on(env.ada, None, "public", &[node]).await;
+    let inside = gifts.handed_on(env.ada, None, "vpn", &[node]).await;
 
     assert!(matches!(outside, Err(CapabilityError::Denied)));
     assert!(inside.is_ok());

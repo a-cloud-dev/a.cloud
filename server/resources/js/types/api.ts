@@ -142,9 +142,11 @@ export type BeginTakes = "line" | "text" | "moment" | "people" | "link" | "files
 
 export type Begins = { apps: Array<BeginApp>, defaults: { [key in string]: string }, };
 
-export type BegunFileRequest = { what: string, node: number, from: string | null, };
+export type BegunBackRequest = { links: number[], copies: Array<string>, };
 
-export type BegunFileView = { id: string, isCopy: boolean, };
+export type BegunFileRequest = { what: string, nodes: number[], from: string | null, };
+
+export type BegunFileView = { id: string, isCopy: boolean, isNew: boolean, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
@@ -550,7 +552,7 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 
 export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, isNewlyTakingCopies: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 

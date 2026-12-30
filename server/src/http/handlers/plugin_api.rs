@@ -1,7 +1,7 @@
 use axum::Extension;
 use axum::body::{Body, Bytes};
 use axum::http::request::Parts;
-use laravel::http::{HeaderMap, StatusCode};
+use laravel::http::{HeaderMap, Method, StatusCode};
 use laravel::prelude::*;
 
 use acloud_core::Cloud;
@@ -33,8 +33,8 @@ pub(crate) async fn root(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
+    let caller = held_back(caller(&account, &zone), &plugin, "", &parts);
     let incoming = Incoming { parts, body };
-    let caller = caller(&account, &zone);
     forward(served, &plugin, "", (account.user.id, caller), incoming).await
 }
 
@@ -46,8 +46,8 @@ pub(crate) async fn path(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
+    let caller = held_back(caller(&account, &zone), &plugin, &rest, &parts);
     let incoming = Incoming { parts, body };
-    let caller = caller(&account, &zone);
     forward(served, &plugin, &rest, (account.user.id, caller), incoming).await
 }
 
@@ -95,6 +95,34 @@ async fn forward(
         headers.push(("content-type".to_owned(), media_type));
     }
     plugin_response(plugin, (status, headers), body)
+}
+
+fn text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers.get(name).and_then(|value| value.to_str().ok())
+}
+
+fn app_of(address: &str) -> Option<&str> {
+    let (_, rest) = address.split_once("://")?;
+    let (_, path) = rest.split_once('/')?;
+    path.strip_prefix("apps/")?.split(['/', '?', '#']).next()
+}
+
+fn is_followed_from_another_app(plugin: &str, rest: &str, parts: &Parts) -> bool {
+    let is_start = rest.is_empty() && parts.uri.query().unwrap_or_default().is_empty();
+    !is_start
+        && text(&parts.headers, "sec-fetch-dest") == Some("document")
+        && text(&parts.headers, "referer")
+            .and_then(app_of)
+            .is_some_and(|app| app != plugin)
+}
+
+pub(super) fn held_back(caller: Caller, plugin: &str, rest: &str, parts: &Parts) -> Caller {
+    let is_held =
+        parts.headers.contains_key("x-begun") || is_followed_from_another_app(plugin, rest, parts);
+    Caller {
+        read_only: caller.read_only || (parts.method == Method::GET && is_held),
+        ..caller
+    }
 }
 
 pub(super) fn refuse_other_sites(headers: &HeaderMap) -> Result<()> {
@@ -152,4 +180,53 @@ fn plugin_response(
         }
     }
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_rights::zones::TrustContext;
+    use axum::http::Request;
+
+    use super::{caller_of, held_back};
+
+    fn is_reading(method: &str, uri: &str, headers: &[(&str, &str)]) -> bool {
+        let mut request = Request::builder().method(method).uri(uri);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let (parts, ()) = request.body(()).expect("a request").into_parts();
+        let rest = uri.split('?').next().unwrap_or_default();
+        let rest = rest
+            .trim_start_matches("/apps/mail")
+            .trim_start_matches('/');
+        let trust = TrustContext {
+            zone_id: "admin".to_owned(),
+            zone_label: "Admin".to_owned(),
+            rank: 0,
+            bound_by_container: false,
+        };
+        held_back(caller_of(1, &trust), "mail", rest, &parts).read_only
+    }
+
+    #[test]
+    fn a_page_that_is_held_back_only_reads() {
+        assert!(is_reading("GET", "/apps/mail/new", &[("x-begun", "held")]));
+        assert!(!is_reading("GET", "/apps/mail/new", &[]));
+        assert!(!is_reading("POST", "/apps/mail", &[("x-begun", "held")]));
+    }
+
+    #[test]
+    fn a_tab_opened_out_of_another_app_only_reads_what_a_link_names() {
+        let from = |app: &'static str| [("sec-fetch-dest", "document"), ("referer", app)];
+        let letters = from("https://cloud.example/apps/letters/3");
+        let own = from("https://cloud.example/apps/mail/3");
+        let home = from("https://cloud.example/home");
+
+        assert!(is_reading("GET", "/apps/mail/?compose=new", &letters));
+        assert!(is_reading("GET", "/apps/mail/7", &letters));
+        assert!(!is_reading("GET", "/apps/mail", &letters));
+        assert!(!is_reading("GET", "/apps/mail/7", &own));
+        assert!(!is_reading("GET", "/apps/mail/7", &home));
+        assert!(!is_reading("GET", "/apps/mail/7", &letters[1..]));
+    }
 }

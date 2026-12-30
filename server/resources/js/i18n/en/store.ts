@@ -21,6 +21,7 @@ export const en = {
   'store.allows': 'What this app may do',
   'store.connects': 'Works together with',
   'store.onlyReads': 'Only reads',
+  'store.takesCopies': 'New in this version: people can send this app copies of files. A copy stays with the app and cannot be taken back in Files.',
   'store.sendsPersonalData': 'This app sees personal data and connects to addresses outside your server. Install it only if you trust its publisher.',
   'store.choose': 'Which app should provide this?',
   'store.chooseNone': 'None',

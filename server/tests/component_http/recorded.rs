@@ -16,6 +16,8 @@ const BROWSER: &str = "A browser of mine";
 const HOST: &str = "tracker.example.org";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const SECTIONS: &str = "[[opens]]\nextensions = [\"docx\"]\npath = \"/open/{file}\"\nwrite = true\n\
+    [[begins]]\nwhat = \"event\"\nicon = \"calendar\"\npath = \"/new\"\n\
+    names = { en = \"Create event\" }\ntakes = { title = \"line\" }\n\
     [servers.requests]\nwhy = { en = \"Sends your web requests\" }\n";
 
 struct Call {
@@ -65,11 +67,13 @@ fn calls_of_apps() -> Vec<Call> {
     let server = json!({ "need": "requests", "host": HOST, "port": 8443, "inNetwork": false,
         "ca": null });
     let opens = json!({ "extension": "docx", "isDefault": true });
+    let begins = json!({ "what": "event", "isDefault": true });
     vec![
         call("PUT /admin/plugins/{id}/component-servers", &server),
         call("PUT /admin/plugins/{id}/component-servers/network", &of),
         call("DELETE /admin/plugins/{id}/component-servers", &of),
         call("PUT /admin/apps/{id}/opens", &opens),
+        call("PUT /admin/apps/{id}/begins", &begins),
     ]
 }
 

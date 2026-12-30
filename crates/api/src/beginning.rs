@@ -76,9 +76,18 @@ pub struct AdminBeginView {
 #[serde(rename_all = "camelCase")]
 pub struct BegunFileRequest {
     pub what: String,
-    #[ts(type = "number")]
-    pub node: i64,
+    #[ts(type = "number[]")]
+    pub nodes: Vec<i64>,
     pub from: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct BegunBackRequest {
+    #[ts(type = "number[]")]
+    pub links: Vec<i64>,
+    pub copies: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -87,4 +96,5 @@ pub struct BegunFileRequest {
 pub struct BegunFileView {
     pub id: String,
     pub is_copy: bool,
+    pub is_new: bool,
 }

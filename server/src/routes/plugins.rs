@@ -98,6 +98,12 @@ fn given_files(route: &mut Router) {
     route
         .post("/account/app-files/{plugin}/begun", beginning::hand_over)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+    route
+        .post(
+            "/account/app-files/{plugin}/begun/back",
+            beginning::take_back,
+        )
+        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route.get("/account/app-files", plugin_choices::index);
     route.delete(
         "/account/app-files/{plugin}/{node}",

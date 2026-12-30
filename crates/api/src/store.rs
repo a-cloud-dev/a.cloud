@@ -172,6 +172,7 @@ pub struct StoreOfferView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub is_asking_for_more: bool,
     pub is_sending_personal_data: bool,
+    pub is_newly_taking_copies: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
 }

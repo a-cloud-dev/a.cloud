@@ -41,6 +41,7 @@ const offer = (changes: Partial<StoreOfferView>): StoreOfferView => ({
   subscriptions: [],
   isAskingForMore: false,
   isSendingPersonalData: false,
+  isNewlyTakingCopies: false,
   turnsOn: false,
   blocked: null,
   ...changes,
@@ -77,4 +78,12 @@ test('an app that could send personal data away is warned about', async () => {
 
   await show(offer({ isSendingPersonalData: true }))
   expect(document.body.textContent).toContain('sees personal data')
+})
+
+test('an update that begins to take copies of files says so', async () => {
+  await show(offer({}))
+  expect(document.body.textContent).not.toContain('copies of files')
+
+  await show(offer({ isNewlyTakingCopies: true }))
+  expect(document.body.textContent).toContain('copies of files')
 })

@@ -21,6 +21,7 @@ export const de = {
   'store.allows': 'Das darf die App',
   'store.connects': 'Arbeitet zusammen mit',
   'store.onlyReads': 'Liest nur',
+  'store.takesCopies': 'Neu in dieser Version: Personen können dieser App Kopien von Dateien geben. Eine Kopie bleibt bei der App und lässt sich in Dateien nicht zurücknehmen.',
   'store.sendsPersonalData': 'Diese App sieht persönliche Daten und verbindet sich mit Adressen außerhalb deines Servers. Installiere sie nur, wenn du dem Anbieter vertraust.',
   'store.choose': 'Welche App soll das übernehmen?',
   'store.chooseNone': 'Keine',

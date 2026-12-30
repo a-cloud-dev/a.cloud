@@ -151,6 +151,33 @@ async fn keeps_data_out_of_the_address_bar(world: &World) {
     assert_eq!(status(world, &world.member, &count).await, 404);
 }
 
+async fn stamp(world: &World, held: bool) -> u16 {
+    let request = world
+        .app
+        .get(format!("{HOME}/stamp"))
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-plugin-call", "1");
+    let answer = if held {
+        request.header("x-begun", "held").await
+    } else {
+        request.await
+    };
+    answer.status().as_u16()
+}
+
+async fn stores_nothing_on_reading_while_held_back(world: &World) {
+    let count = async || {
+        let data = shown(world, &world.member, HOME, "data").await;
+        data["notes"].as_array().map(Vec::len)
+    };
+    let before = count().await;
+    assert!(stamp(world, true).await >= 400);
+    assert_eq!(count().await, before);
+    assert_eq!(stamp(world, false).await, 200);
+    assert_eq!(count().await, before.map(|notes| notes + 1));
+}
+
 async fn serves_the_bundle_compressed(world: &World, bundle: &str) {
     for (accepts, coding) in [
         (Some("gzip, deflate, br"), Some("br")),
@@ -223,6 +250,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     let bundle = plugin["bundle"].as_str().expect("the bundle");
     serves_the_bundle_compressed(&world, bundle).await;
     keeps_data_out_of_the_address_bar(&world).await;
+    stores_nothing_on_reading_while_held_back(&world).await;
     let forged = format!("{HOME}/bundle/{}.js", "0".repeat(64));
     assert_eq!(status(&world, &world.member, &forged).await, 404);
     assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);
