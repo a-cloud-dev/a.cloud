@@ -1,0 +1,59 @@
+{
+  "migration": 1,
+  "floor": 0,
+  "tables": [
+    {
+      "name": "letter",
+      "columns": [
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "index": false,
+          "references": null
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "index": false,
+          "references": null
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "index": false,
+          "references": null
+        },
+        {
+          "name": "copy",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "index": false,
+          "references": null
+        },
+        {
+          "name": "copy_name",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "index": false,
+          "references": null
+        },
+        {
+          "name": "node",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "index": false,
+          "references": null
+        }
+      ]
+    }
+  ]
+}

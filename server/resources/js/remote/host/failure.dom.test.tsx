@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, test, vi } from 'vitest'
 import { RemoteView } from './RemoteView.tsx'
-import { sessionFor } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 let admin = false
 

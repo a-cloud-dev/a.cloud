@@ -10,6 +10,7 @@ import { Frame } from '@/ui/Box'
 import { Button, IconButton } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Icon } from '@/ui/Icon'
+import { ASSISTANT } from '@/ui/dom/crossing'
 import { Markdown } from '@/ui/Markdown'
 import { AiBlockView } from './AiBlockView'
 import { detectAiContext } from './context'
@@ -171,7 +172,7 @@ export function AiPanel() {
               <p className="whitespace-pre-wrap">{entry.content}</p>
             ) : wordsOf(entry) ? (
               <div className="prose-sm text-foreground">
-                <Markdown text={wordsOf(entry)} />
+                <Markdown text={wordsOf(entry)} from={ASSISTANT} />
               </div>
             ) : null}
             {entry.blocks.length > 0 ? (

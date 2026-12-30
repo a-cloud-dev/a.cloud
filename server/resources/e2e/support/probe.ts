@@ -8,6 +8,8 @@ const PROBE_PACKAGE = process.env.ACLOUD_PAGE_PACKAGE ?? join(TARGET, 'page-prob
 
 const EDITIONS_PAGE = resolve(import.meta.dirname, '../../../public/build/plugin-fixtures/editions.js')
 
+const builtPair = (name: string): string => join(TARGET, `page-probe/${name}/target/acloud/${name}-0.1.0.acpkg`)
+
 const requireBuilt = (file: string, script: string): void => {
   if (!existsSync(file)) throw new Error(`${file} is missing: pnpm ${script}`)
 }
@@ -29,4 +31,12 @@ export async function installProbe(page: Page, shelf: Shelf): Promise<void> {
   await shelf.add(page)
   await shelf.trust(page)
   await install(page, 'page-probe')
+}
+
+export async function openPairShelf(): Promise<Shelf> {
+  const letters = builtPair('letters')
+  const planner = builtPair('planner')
+  requireBuilt(letters, 'build:probe')
+  requireBuilt(planner, 'build:probe')
+  return openShelf('Two apps', 'component_http::pages::puts_the_two_apps', { ACLOUD_LETTERS_PACKAGE: letters, ACLOUD_PLANNER_PACKAGE: planner })
 }

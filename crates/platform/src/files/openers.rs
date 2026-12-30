@@ -15,11 +15,23 @@ const UNSET: &str = "DELETE FROM plugin_open_defaults
     WHERE tenant = $1 AND person_id IS NOT DISTINCT FROM $2 AND extension = $3
         AND ($4::text IS NULL OR plugin_id = $4)";
 
+const BEGIN: &str = "begin:";
+
+pub fn begin_key(what: &str) -> String {
+    format!("{BEGIN}{what}")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct OpenDefault {
     pub extension: String,
     pub plugin_id: String,
     pub is_for_all: bool,
+}
+
+impl OpenDefault {
+    pub fn begins(&self) -> Option<&str> {
+        self.extension.strip_prefix(BEGIN)
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -34,8 +34,8 @@ pub(crate) async fn root(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
+    let incoming = Incoming { parts, body };
     forward(served, &plugin, "", (account.user.id, caller), incoming).await
 }
 
@@ -47,8 +47,8 @@ pub(crate) async fn path(
     parts: Parts,
     body: Bytes,
 ) -> Result<Response> {
-    let incoming = Incoming { parts, body };
     let caller = caller(&account, &zone);
+    let incoming = Incoming { parts, body };
     forward(served, &plugin, &rest, (account.user.id, caller), incoming).await
 }
 

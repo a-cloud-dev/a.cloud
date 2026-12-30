@@ -18,7 +18,10 @@ function FoldingRow({ session, node, children = [] }: PartProps<'Row'>) {
   const tell = useTold(session)
   const row = useRef<HTMLDivElement>(null)
   const parts = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined))
-  const actions = parts.flatMap((part, at) => (part && isBarred(part) ? [{ at, ...tell(part) }] : []))
+  const actions = parts.flatMap((part, at) => {
+    const told = part && isBarred(part) ? tell(part) : null
+    return told ? [{ at, ...told }] : []
+  })
   const own = actions.filter(({ action }) => action.icon === 'more' && action.items)
   const leaving = [...own, ...actions.filter((action) => !own.includes(action)).reverse()]
   const folded = useShrinkToFit(row, leaving.length, JSON.stringify(parts.map((part) => [part?.id, part?.props])))

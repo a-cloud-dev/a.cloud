@@ -7,6 +7,7 @@ use tokio::io::AsyncWriteExt;
 use super::reservations::Reservation;
 use super::{AppBlobs, PluginBlob, broken};
 use acloud_base::secret::{random_token, unix_now};
+use acloud_files::Entry;
 use acloud_files::blobs::StoredBlob;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
@@ -84,6 +85,38 @@ impl BlobUpload {
 }
 
 impl Joined {
+    pub(super) fn sharing(entry: &Entry) -> CapabilityResult<Self> {
+        let node = &entry.node;
+        if !is_label(&entry.name, MAX_NAME) || !is_label(&node.mime, MAX_MEDIA_TYPE) {
+            return Err(CapabilityError::Invalid(
+                "a blob has a name and a media type".into(),
+            ));
+        }
+        let hash = node.content().map_err(broken)?;
+        let size = u64::try_from(node.size).unwrap_or(u64::MAX);
+        if size > MAX_UPLOAD_BYTES {
+            return Err(CapabilityError::Limit("a blob is 256 MiB at most".into()));
+        }
+        Ok(Self {
+            stored: StoredBlob {
+                hash: hash.to_owned(),
+                size: node.size,
+            },
+            name: entry.name.clone(),
+            media_type: node.mime.clone(),
+            size,
+            _reservation: None,
+        })
+    }
+
+    pub(super) fn hash(&self) -> &str {
+        &self.stored.hash
+    }
+
+    pub(super) const fn size(&self) -> i64 {
+        self.stored.size
+    }
+
     pub(super) async fn record<'e>(
         &self,
         db: impl sqlx::PgExecutor<'e>,

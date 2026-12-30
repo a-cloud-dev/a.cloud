@@ -62,6 +62,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
         <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
           {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}
           {offer.isSendingPersonalData ? <Callout tone="warning">{t('store.sendsPersonalData')}</Callout> : null}
+          {offer.isNewlyTakingCopies ? <Callout tone="warning">{t('store.takesCopies')}</Callout> : null}
           <PermissionList entries={offer.permissions} connections={offer.connections.filter((view) => view.edge.consumer === id)} events={offer.subscriptions} />
           <StaysOff app={name} offer={offer} />
           {users.length === 0 ? null : (

@@ -7,6 +7,9 @@ import { loadLocale, loadTexts, tNow } from '@/i18n'
 import { textsOf } from '@/i18n/partsOfPage'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
+import { arrival, awaitArrival } from '@/remote/host/carried'
+import { arrivedByLink, watchArrivals } from '@/remote/host/arrivals'
+import { placeNow } from '@/ui/dom/address'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { watchSignIn } from '@/remote/host/signInEnded'
@@ -84,6 +87,8 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 tellServer(getLocale())
 
 watchNames()
+awaitArrival(placeNow())
+watchArrivals()
 watchSignIn()
 confirmRefusedVisits()
 watchDevice()
@@ -100,6 +105,7 @@ void loadLocale(getLocale()).then(() =>
     },
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
+      if (!arrival()) arrivedByLink(page.props.installedApps)
       return (
         <>
           {app}

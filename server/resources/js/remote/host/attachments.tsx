@@ -46,7 +46,7 @@ export default function RemoteAttachments({ session, node }: PartProps<'Attachme
     const own = menuEntries({ items: menu }, (item) => {
       if (item.copy !== undefined) void copy(item.copy)
       if (item.to === undefined) choose?.(item.id, id)
-    }, (to) => linkOf(session, to))
+    }, { link: (to) => linkOf(session, to) })
     return {
       id,
       name,

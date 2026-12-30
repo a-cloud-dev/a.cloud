@@ -1,2 +1,9 @@
 [device]
 keeps = true
+
+[[begins]]
+what = "page-probe:stamp"
+icon = "check"
+path = "/stamp?form=1"
+names = { en = "Stamp" }
+takes = { title = "line" }

@@ -131,6 +131,7 @@ mod tests {
             subscriptions: Vec::new(),
             is_asking_for_more: false,
             is_sending_personal_data: false,
+            is_newly_taking_copies: false,
             turns_on: false,
             blocked: None,
         }

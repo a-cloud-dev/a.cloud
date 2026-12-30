@@ -1,0 +1,18 @@
+category = "productivity"
+icon = "assets/icon.svg"
+
+[names]
+en = "Planner"
+
+[summaries]
+en = "Plan what happens next."
+
+[descriptions]
+en = "Plan what happens next. Made for the browser tests of a.cloud."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-30"
+
+[changelog.entries]
+en = ["First version."]

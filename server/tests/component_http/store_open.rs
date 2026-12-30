@@ -52,7 +52,7 @@ async fn root(world: &World, account: &Account) -> i64 {
         .id
 }
 
-async fn save(world: &World, account: &Account, name: &str) -> i64 {
+pub async fn save(world: &World, account: &Account, name: &str) -> i64 {
     let cloud = world.app.resolve::<Cloud>().await;
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from_static(b"text"),
@@ -82,7 +82,7 @@ async fn open(world: &World, account: &Account, node: i64) -> (u16, String) {
     post(world, account, format!("/files/{node}/open"), body).await
 }
 
-async fn prop(world: &World, account: &Account, page: &str, name: &str) -> Value {
+pub async fn prop(world: &World, account: &Account, page: &str, name: &str) -> Value {
     let response = world
         .app
         .get(page)
@@ -104,7 +104,7 @@ async fn loads_openers(world: &World, page: &str) -> bool {
     response.assert_inertia().prop("openers").is_some()
 }
 
-async fn given(world: &World, account: &Account) -> Vec<(i64, bool)> {
+pub async fn given(world: &World, account: &Account) -> Vec<(i64, bool)> {
     let listed = prop(world, account, "/account/app-files", "given").await;
     listed
         .as_array()

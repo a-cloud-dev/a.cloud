@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, test, vi } from 'vitest'
 import type { GuestMessage, WireNode } from '@a-cloud/ui/protocol'
 import { RemoteView } from './RemoteView.tsx'
-import { sessionFor } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 const arrival = vi.hoisted(() => {
   let arrive: () => void = () => undefined

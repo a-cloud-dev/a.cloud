@@ -3,7 +3,7 @@ import { createStore, useStore } from '@/store'
 import type { Session } from './session.ts'
 
 export type Held = { session: Session; owner: number | undefined; isHere: boolean }
-export type KeptWindow = { title: string; to: string; unsaved: boolean; closes: number | undefined }
+export type KeptWindow = { id: number; title: string; to: string; unsaved: boolean; closes: number | undefined }
 
 const AWAY_WINDOWS = 3
 const SILENCE_MS = 60_000
@@ -28,7 +28,7 @@ export function keptWindow(tree: Tree): KeptWindow | undefined {
   for (const node of tree.nodes.values()) {
     if (node.type !== 'DockWindow' || node.props.keep === undefined) continue
     const closes = node.events.includes('close') ? node.id : undefined
-    return { title: node.props.title, to: node.props.keep.to, unsaved: unsavedIn(tree), closes }
+    return { id: node.id, title: node.props.title, to: node.props.keep.to, unsaved: unsavedIn(tree), closes }
   }
   return undefined
 }

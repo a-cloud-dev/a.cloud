@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-here=$(cd "$(dirname "$0")" && pwd)
+name=${1:-page-probe}
+here=$(cd "$(dirname "$0")/../$name" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 main=$(dirname "$(cd "$root" && git rev-parse --path-format=absolute --git-common-dir)")
 sdk=${ACLOUD_SDK:-$main/../sdk}
@@ -17,15 +18,17 @@ if [ ! -f "$installed/package.json" ]; then
 fi
 ui=$(cd "$installed" && pwd -P)
 plugin="$out/plugin"
+if [ "$name" != page-probe ]; then plugin="$out/$name"; fi
 rm -rf "${plugin:?}/node_modules" "${plugin:?}/surface"
 mkdir -p "$plugin/node_modules/@a-cloud" "$out/home"
-cp -R "$here/src" "$here/page" "$here/migrations" "$here/assets" "$here/surface" "$here/listing.toml" "$here/plugin.toml" "$plugin/"
+cp -R "$here/src" "$here/page" "$here/migrations" "$here/assets" "$here/listing.toml" "$here/plugin.toml" "$plugin/"
+if [ -d "$here/surface" ]; then cp -R "$here/surface" "$plugin/"; fi
 sed "s|{{sdk}}|$sdk/crates/acloud|" "$here/Cargo.toml.in" > "$plugin/Cargo.toml"
 cp "$here/package.json" "$plugin/"
 cp -R "$ui" "$plugin/node_modules/@a-cloud/ui"
 for needed in "$ui"/../../* "$root/server/node_modules/typescript"; do
-    name=$(basename "$needed")
-    if [ "$name" != "@a-cloud" ]; then ln -s "$(cd "$needed" && pwd -P)" "$plugin/node_modules/$name"; fi
+    tool=$(basename "$needed")
+    if [ "$tool" != "@a-cloud" ]; then ln -s "$(cd "$needed" && pwd -P)" "$plugin/node_modules/$tool"; fi
 done
 CARGO_TARGET_DIR="$out/cli" cargo build --locked --manifest-path "$sdk/Cargo.toml" -p acloud-cli
 cd "$plugin"

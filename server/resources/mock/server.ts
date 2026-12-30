@@ -117,6 +117,7 @@ function picked(props: Record<string, unknown>, only: readonly string[]): Record
 
 const CREATES = [['docx', 'Document'], ['xlsx', 'Spreadsheet'], ['pptx', 'Presentation']].map(([extension, en]) => ({ extension, names: { en }, icon: null }))
 const OPENERS = { apps: [{ id: 'office', name: 'Office', logo: null, extensions: ['docx', 'xlsx', 'pptx'], types: [], creates: CREATES }], defaults: {} }
+const BEGINS = { apps: [], defaults: {} }
 const ALWAYS = ['plugin', 'view', 'files', 'watching']
 const ONE_PAGE = { pageName: 'page', previousPage: null, nextPage: null, currentPage: 1 }
 
@@ -130,7 +131,7 @@ function pageObject(result: Extract<PageResult, { component: string }>, session:
   return {
     component: result.component,
     ...('entries' in props ? { scrollProps: { entries: ONE_PAGE } } : {}),
-    props: { ...props, openers: user ? OPENERS : undefined, errors, product: 'a.cloud', passwordMinLength: 10, notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', app: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'files-4', source: 'files', app: 'files', kind: 'shared', details: { by: 'Lea Hoffmann', name: 'Preisliste 2027.xlsx' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }] } : null, me: user, pluginApps: user ? PLUGIN_APPS : [] },
+    props: { ...props, openers: user ? OPENERS : undefined, begins: user ? BEGINS : undefined, errors, product: 'a.cloud', passwordMinLength: 10, notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', app: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'files-4', source: 'files', app: 'files', kind: 'shared', details: { by: 'Lea Hoffmann', name: 'Preisliste 2027.xlsx' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }] } : null, me: user, pluginApps: user ? PLUGIN_APPS : [] },
     url,
     version: manifest()?.version ?? 'dev',
     flash: {},

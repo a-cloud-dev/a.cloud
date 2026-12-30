@@ -151,6 +151,46 @@ async fn keeps_data_out_of_the_address_bar(world: &World) {
     assert_eq!(status(world, &world.member, &count).await, 404);
 }
 
+async fn stamp(world: &World, held: bool) -> u16 {
+    let request = world
+        .app
+        .get(format!("{HOME}/stamp"))
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-plugin-call", "1");
+    let answer = if held {
+        request.header("x-begun", "held").await
+    } else {
+        request.await
+    };
+    answer.status().as_u16()
+}
+
+async fn stamp_in_a_tab(world: &World, from: &str) -> u16 {
+    let request = world.app.get(format!("{HOME}/stamp?form=1"));
+    let request = request
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("sec-fetch-dest", "document")
+        .header("referer", format!("https://cloud.example{from}"));
+    request.await.status().as_u16()
+}
+
+async fn stores_nothing_on_reading_while_held_back(world: &World) {
+    let count = async || {
+        let data = shown(world, &world.member, HOME, "data").await;
+        data["notes"].as_array().map(Vec::len)
+    };
+    let before = count().await;
+    assert_eq!(stamp(world, true).await, 500);
+    assert_eq!(stamp_in_a_tab(world, "/files").await, 500);
+    assert_eq!(count().await, before);
+    assert_eq!(stamp(world, false).await, 200);
+    assert_eq!(count().await, before.map(|notes| notes + 1));
+    stamp_in_a_tab(world, HOME).await;
+    assert_eq!(count().await, before.map(|notes| notes + 2));
+}
+
 async fn serves_the_bundle_compressed(world: &World, bundle: &str) {
     for (accepts, coding) in [
         (Some("gzip, deflate, br"), Some("br")),
@@ -223,6 +263,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     let bundle = plugin["bundle"].as_str().expect("the bundle");
     serves_the_bundle_compressed(&world, bundle).await;
     keeps_data_out_of_the_address_bar(&world).await;
+    stores_nothing_on_reading_while_held_back(&world).await;
     let forged = format!("{HOME}/bundle/{}.js", "0".repeat(64));
     assert_eq!(status(&world, &world.member, &forged).await, 404);
     assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);
@@ -251,4 +292,18 @@ fn writes_the_registry_of_the_browser_test() {
     let package = directory.join(format!("{PLUGIN}-0.1.0.acpkg"));
     std::fs::copy(variable("ACLOUD_PAGE_PACKAGE"), &package).expect("the built package");
     write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &[package]);
+}
+
+#[test]
+#[ignore = "writes the registry that resources/e2e/beginning.spec.ts serves"]
+fn puts_the_two_apps_of_the_browser_test_on_the_shelf() {
+    let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
+    let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
+    let packages = ["ACLOUD_LETTERS_PACKAGE", "ACLOUD_PLANNER_PACKAGE"].map(|name| {
+        let built = std::path::PathBuf::from(variable(name));
+        let package = directory.join(built.file_name().expect("a package"));
+        std::fs::copy(built, &package).expect("the built package");
+        package
+    });
+    write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &packages);
 }

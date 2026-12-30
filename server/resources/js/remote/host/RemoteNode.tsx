@@ -279,6 +279,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteSurface session={session} node={node} />
     case 'Access':
     case 'Attachments':
+    case 'Begin':
+    case 'BegunFiles':
     case 'Comment':
     case 'Reactions':
     case 'NameField':

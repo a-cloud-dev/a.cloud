@@ -55,6 +55,7 @@ mod sdk_texts;
 mod served;
 mod statements;
 mod store;
+mod store_begin;
 mod store_development;
 mod store_drive;
 mod store_events;

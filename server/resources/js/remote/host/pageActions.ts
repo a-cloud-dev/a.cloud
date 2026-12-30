@@ -1,23 +1,23 @@
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
 import type { FileBarValue } from '@a-cloud/ui/filebar'
 import type { TreeNode } from '@a-cloud/ui/check'
-import type { PropsOf } from '@a-cloud/ui/contract'
 import { createFileState, type BarAction, type BarItem, type OpenPage } from '@/ui/fileBar/state'
+import { useT } from '@/i18n'
 import { useAppPage } from '@/ui/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { targetOf } from '@/ui/dom/outside'
-import { chooseItem } from './actions.tsx'
+import { chooseItem, isBegin, type MenuItem } from './actions.tsx'
 import { followLink, linkOf } from './linkOf.ts'
 import { useTree } from './part.ts'
 import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
+import { useBegin, type BeginEntry } from './useBegin.ts'
 
-type Barred = Extract<TreeNode, { type: 'Button' | 'IconButton' | 'Menu' }>
-type Item = PropsOf<'Menu'>['items'][number]
+type Barred = Extract<TreeNode, { type: 'Begin' | 'Button' | 'IconButton' | 'Menu' }>
 type Header = Extract<TreeNode, { type: 'AppHeader' }>
 type Told = { action: BarAction; values: [string, FileBarValue][]; run: Map<string, () => void> }
 
-export const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
+export const isBarred = (node: TreeNode): node is Barred => node.type === 'Begin' || node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
 
 export function barredOf(session: Session, header: Header | undefined, { phone, fill }: { phone: boolean; fill: boolean }): { start: Barred[]; end: Barred[] } {
   const nodes = (header?.children ?? []).flatMap((child) => (typeof child === 'number' ? (session.node(child) ?? []) : []))
@@ -30,19 +30,32 @@ const value = (disabled: boolean | undefined, pressed?: boolean, count?: number)
 export function useTold(session: Session) {
   const copy = useCopy(session)
   const isUploading = useSyncExternalStore(session.uploads.subscribe, session.uploads.count) > 0
-  return (node: Barred): Told => {
+  const t = useT()
+  const beginning = useBegin(session)
+  const begun = ({ id, label, icon }: BeginEntry): BarItem => ({ id, label, icon })
+  return (node: Barred): Told | null => {
     const id = String(node.id)
     const press = () => void (node.events.includes('press') && session.emit(node.id, 'press', null))
+    if (node.type === 'Begin') {
+      const { what, label, with: given, variant = 'outlined', disabled } = node.props
+      const entries = beginning.entries(id, { what, with: given })
+      const [only] = entries
+      if (!only) return null
+      const isOne = what !== undefined && label === undefined
+      const action: BarAction = isOne ? { id, label: only.label, variant: variant === 'quiet' ? 'text' : variant } : { id, label: label ?? t('begin.menu'), variant: 'outlined', items: entries.map(begun) }
+      return { action, values: [[id, value(disabled)]], run: new Map(isOne ? [[id, only.run]] : entries.map((entry) => [entry.id, entry.run])) }
+    }
     if (node.type === 'Menu') {
       const { label, icon, items } = node.props
       const named = (item: string) => `${id}:${item}`
-      const every = items.flatMap((item) => [item, ...(item.items ?? [])])
-      const still = ({ label, icon, danger, separator, keys, signal, signalLabel, ...item }: Item): BarItem => ({ href: linkOf(session, item.to) ?? undefined, id: named(item.id), label, icon, danger, separator, keys, signal, signalLabel, items: item.items?.map(still) })
+      const begins = new Map(items.filter(isBegin).map((item) => [item.id, beginning.entries(named(item.id), item.begin)]))
+      const every = items.flatMap((item) => (isBegin(item) ? [] : [item, ...(item.items ?? [])])).filter((item): item is MenuItem => !isBegin(item))
+      const still = ({ label, icon, danger, separator, keys, signal, signalLabel, ...item }: MenuItem): BarItem => ({ href: linkOf(session, item.to) ?? undefined, id: named(item.id), label, icon, danger, separator, keys, signal, signalLabel, items: item.items?.filter((one): one is MenuItem => !isBegin(one)).map(still) })
       const choose = chooseItem(session, node.id, node.events, copy)
       return {
-        action: { id, label, icon, variant: 'outlined', items: items.map(still) },
+        action: { id, label, icon, variant: 'outlined', items: items.flatMap((item) => (isBegin(item) ? (begins.get(item.id) ?? []).map(begun) : [still(item)])) },
         values: every.map((item) => [named(item.id), value(item.disabled, item.checked)]),
-        run: new Map(every.map((item) => [named(item.id), () => choose(item)])),
+        run: new Map([...every.map((item): [string, () => void] => [named(item.id), () => choose(item)]), ...[...begins.values()].flat().map((entry): [string, () => void] => [entry.id, entry.run])]),
       }
     }
     const href = linkOf(session, node.props.to)
@@ -76,7 +89,7 @@ export function PageActions({ session, header, fill, title, back }: Props) {
   const [state] = useState(() => createFileState())
   const tell = useTold(session)
   const barred = barredOf(session, header, { phone: useIsPhone(), fill })
-  const [start, end] = [barred.start.map(tell), barred.end.map(tell)]
+  const [start, end] = [barred.start.flatMap((node) => tell(node) ?? []), barred.end.flatMap((node) => tell(node) ?? [])]
   const told = [...start, ...end]
   const values = Object.fromEntries(told.flatMap((one) => one.values))
   const run = new Map(told.flatMap((one) => [...one.run]))

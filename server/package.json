@@ -16,14 +16,14 @@
     "mock": "node resources/mock/server.ts",
     "build:gallery": "vite build -c vite.gallery.config.ts",
     "build:plugins": "node scripts/build-plugins.ts",
-    "build:probe": "sh tests/fixtures/page-probe/build.sh",
+    "build:probe": "sh tests/fixtures/page-probe/build.sh && sh tests/fixtures/page-probe/build.sh letters && sh tests/fixtures/page-probe/build.sh planner",
     "e2e": "vite build && pnpm build:gallery && pnpm build:probe && pnpm build:plugins && playwright test"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
-    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.142.0.tgz",
+    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.145.0-next.1.tgz",
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/crimson-pro": "^5.3.1",
     "@fontsource-variable/dancing-script": "^5.3.1",

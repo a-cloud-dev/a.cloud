@@ -20,7 +20,7 @@ async fn get_from(env: &Env, zone: &str, node: i64) -> String {
         .remove(0)
 }
 
-async fn close_files_outside_the_vpn(env: &Env) {
+pub(crate) async fn close_files_outside_the_vpn(env: &Env) {
     env.cloud
         .access
         .save_policies(

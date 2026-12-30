@@ -5,7 +5,7 @@ import type { GuestMessage, WireNode } from '@a-cloud/ui/protocol'
 import { NAV_SLOT, slotTarget } from '@/ui/slot'
 import { PluginNavigation } from './navigation.tsx'
 import { RemoteView } from './RemoteView.tsx'
-import { sessionFor } from './session.ts'
+import { sessionFor } from './sessionFor.ts'
 
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null, usePage: () => ({ props: {}, url: '/apps/notes' }) }))
 

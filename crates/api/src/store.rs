@@ -172,6 +172,7 @@ pub struct StoreOfferView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub is_asking_for_more: bool,
     pub is_sending_personal_data: bool,
+    pub is_newly_taking_copies: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
 }
@@ -388,6 +389,7 @@ pub struct AdminAppView {
     pub servers: Vec<AdminServerNeedView>,
     pub settings: Vec<AdminSettingView>,
     pub opens: Vec<crate::AdminOpenerView>,
+    pub begins: Vec<crate::AdminBeginView>,
     #[ts(type = "number")]
     pub revision: i64,
 }

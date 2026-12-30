@@ -5,6 +5,7 @@ use crate::manifest::{LiveSection, PluginManifest, ResourceSection};
 
 mod apps;
 mod assets;
+mod begins;
 mod component_sections;
 mod files;
 mod openers;
@@ -110,6 +111,7 @@ pub fn verify_component_package(
     require_surface_scope(&manifest, page.as_ref())?;
     tools::admit(&mut manifest, &files)?;
     openers::require_sound(&manifest, page.as_ref(), &files)?;
+    begins::require_sound(&manifest, page.is_some())?;
     apps::require_sound(&manifest, page.as_ref())?;
     Ok(ComponentAdmission {
         manifest,

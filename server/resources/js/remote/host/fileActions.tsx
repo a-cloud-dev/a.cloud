@@ -53,12 +53,12 @@ function Actions({ plugin, node, actions, plain }: { plugin: string; node: numbe
   )
 }
 
-export function useGivenFile(plugin: string, node: number | null, actions: readonly Action[]): { offered: Action[]; run: (action: Action) => Promise<void>; opened: ReactNode } {
+export function useGivenFile(plugin: string, node: number | null, actions: readonly Action[], isNeeded = actions.length > 0): { entry: FileEntry | null; offered: Action[]; run: (action: Action) => Promise<void>; opened: ReactNode } {
   const t = useT()
   const [opened, setOpened] = useState<Opened | null>(null)
   const [changes, setChanges] = useState(0)
   const look = () => (node === null ? Promise.resolve(null) : httpApi.givenFile(plugin, node).catch(() => null))
-  const entry = useAsyncResult<FileEntry | null>(node === null || actions.length === 0 ? null : `${plugin}:${node}:${changes}`, look, null, 0)
+  const entry = useAsyncResult<FileEntry | null>(node === null || !isNeeded ? null : `${plugin}:${node}:${changes}`, look, null, 0)
   const offered = entry ? [...new Set(actions)].filter((action) => KINDS[action].allowed(entry)) : []
   const again = () => setChanges((count) => count + 1)
 
@@ -75,7 +75,7 @@ export function useGivenFile(plugin: string, node: number | null, actions: reado
     setOpened(closes(opened))
     again()
   }
-  return { offered, run, opened: opened ? <Opened plugin={plugin} opened={opened} close={close} /> : null }
+  return { entry, offered, run, opened: opened ? <Opened plugin={plugin} opened={opened} close={close} /> : null }
 }
 
 function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; opened: Opened; close: () => void }) {

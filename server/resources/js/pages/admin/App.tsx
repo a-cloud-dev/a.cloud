@@ -36,6 +36,20 @@ function DefaultFor({ app }: { app: AdminAppView }) {
   )
 }
 
+function DefaultBegins({ app }: { app: AdminAppView }) {
+  const t = useT()
+  const set = (what: string, isDefault: boolean) => router.put(`/admin/apps/${encodeURIComponent(app.card.id)}/begins`, { what, isDefault }, { preserveScroll: true })
+  return (
+    <Card title={t('store.begins')}>
+      {app.begins.map(({ what, name, isDefault }) => (
+        <SettingRow key={what} title={name}>
+          <Switch label={t('store.begins.default', { action: name })} checked={isDefault} onChange={(next) => set(what, next)} />
+        </SettingRow>
+      ))}
+    </Card>
+  )
+}
+
 function KeysTab({ app }: { app: AdminAppView }) {
   return (
     <div className="grid gap-4">
@@ -52,6 +66,7 @@ function tabsOf(app: AdminAppView): Tab[] {
     { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} /> },
     { id: 'keys', label: 'store.keys', shown: app.secrets.length + app.keys.length > 0, body: () => <KeysTab app={app} /> },
     { id: 'opens', label: 'store.opens', shown: app.opens.length > 0, body: () => <DefaultFor app={app} /> },
+    { id: 'begins', label: 'store.begins', shown: app.begins.length > 0, body: () => <DefaultBegins app={app} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
   return all.filter((tab) => tab.shown)

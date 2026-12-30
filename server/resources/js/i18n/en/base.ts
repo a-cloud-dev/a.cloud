@@ -1,4 +1,5 @@
 import { enApps } from './apps'
+import { enBegin } from './begin'
 import { enCore } from './core'
 import { enSchedule } from './schedule'
 import { enFiles } from './files'
@@ -11,6 +12,7 @@ import { enEverywhere } from './everywhere'
 
 export const en = {
   ...enRichtext,
+  ...enBegin,
   ...enCore,
   ...enKit,
   ...enSchedule,

@@ -23,6 +23,7 @@ const NO_FILES: &[&str] = &[
     "/account/agents/*",
     "/account/apps/*",
     "/account/avatar",
+    "/account/begins",
     "/account/identities/*",
     "/account/notices/*",
     "/account/notifications",

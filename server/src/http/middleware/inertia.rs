@@ -18,7 +18,7 @@ use crate::http::Result;
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::Engine;
-use crate::services::opening;
+use crate::services::{beginning, opening};
 use crate::support::props::{kept, lazy_page};
 use crate::support::{Account, notification_feed, plugin_page, views};
 
@@ -118,6 +118,7 @@ async fn remembered(
 ) -> laravel::Result<Props> {
     let listed = Arc::new(opening::AppList::new());
     let files = shows_files(request.path());
+    let begins = files || shows_an_app(request.path());
     let Some(user_id) = person.id else {
         let cloud = person.cloud;
         shared.extend(lazy_page(&["instance", "aiEnabled"], async move {
@@ -126,7 +127,13 @@ async fn remembered(
         return Ok(shared);
     };
     if !shows_a_whole_page(request) {
-        return Ok(on_request(person, user_id, &listed, files, shared));
+        return Ok(on_request(
+            person,
+            user_id,
+            &listed,
+            (files, begins),
+            shared,
+        ));
     }
     let (start, apps) = tokio::try_join!(
         start_of(&person.cloud, Some(user_id)),
@@ -141,6 +148,10 @@ async fn remembered(
         let openers = openers_of(&person, user_id, &listed).await?;
         shared = shared.with("openers", kept("openers", openers)?);
     }
+    if begins {
+        let begins = begins_of(&person, user_id, &listed).await?;
+        shared = shared.with("begins", kept("begins", begins)?);
+    }
     Ok(shared)
 }
 
@@ -148,7 +159,7 @@ fn on_request(
     person: Person,
     user_id: i64,
     listed: &Arc<opening::AppList>,
-    files: bool,
+    (files, begins): (bool, bool),
     shared: Props,
 ) -> Props {
     let (cloud, for_apps) = (person.cloud.clone(), person.clone());
@@ -161,6 +172,13 @@ fn on_request(
         &["instance", "aiEnabled", "preferences"],
         async move { start_data(&cloud, Some(user_id)).await },
     ));
+    if begins {
+        let (person, listed) = (person.clone(), Arc::clone(listed));
+        shared = shared.with(
+            "begins",
+            inertia::lazy(async move || begins_of(&person, user_id, &listed).await),
+        );
+    }
     if files {
         let listed = Arc::clone(listed);
         shared = shared.with(
@@ -203,6 +221,15 @@ struct Start {
     instance: acloud_api::InstanceInfo,
     preferences: acloud_api::Preferences,
     has_ai: bool,
+}
+
+async fn begins_of(
+    person: &Person,
+    user_id: i64,
+    listed: &opening::AppList,
+) -> laravel::Result<acloud_api::Begins> {
+    let (cloud, caller) = (&person.cloud, person.caller.clone());
+    beginning::shared(cloud, caller, user_id, listed, person.language).await
 }
 
 async fn start_of(cloud: &Cloud, person: Option<i64>) -> laravel::Result<Start> {
@@ -288,6 +315,10 @@ fn shows_a_whole_page(request: &Request) -> bool {
 
 fn shows_files(path: &str) -> bool {
     path == "/files" || path.starts_with("/files/") || path == "/account/app-files"
+}
+
+fn shows_an_app(path: &str) -> bool {
+    path.starts_with("/apps/")
 }
 
 pub(crate) async fn resolved_zone(
