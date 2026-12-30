@@ -2,6 +2,7 @@ pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
 pub mod capabilities;
+pub mod confirmations;
 mod connection_room;
 pub mod events;
 pub mod health;
@@ -10,6 +11,7 @@ pub mod home;
 mod homes;
 pub mod iam;
 pub use acloud_people::identity;
+pub mod installations;
 pub mod instance;
 pub mod jobs;
 mod kept_encodings;
@@ -77,11 +79,13 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Blobs,
+    pub confirmations: confirmations::Confirmations,
     pub events: EventBus,
     pub home: home::Home,
     pub iam: Iam,
     pub app_rights: AppRights,
     pub identity: Identity,
+    pub installations: installations::Installations,
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
@@ -291,6 +295,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), Arc::new(homes)),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
+        confirmations: confirmations::Confirmations::new(db.clone()),
         news: news::News::new(notices.clone()),
         notices,
         page_files: page_files::PageFiles::new(db.clone()),
@@ -304,6 +309,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
             iam.clone(),
             identity.notices.clone(),
         ),
+        installations: installations::Installations::new(db.clone()),
         instance: instance::Instance::new(db.clone(), iam.clone(), proof),
         iam: iam.clone(),
         app_rights: AppRights::new(db.clone(), iam.clone()),

@@ -48,8 +48,11 @@ async fn post(
 }
 
 async fn seen(world: &World, who: &Account) -> Value {
-    let response = world
-        .app
+    seen_on(&world.app, who).await
+}
+
+async fn seen_on(server: &Application, who: &Account) -> Value {
+    let response = server
         .get("/store")
         .acting_as(who)
         .header("x-acloud-zone", "admin")
@@ -208,13 +211,14 @@ async fn an_admin_who_loses_the_right_meanwhile_installs_nothing() {
 }
 
 #[tokio::test]
-async fn two_nodes_end_in_one_generation_and_the_other_admin_is_told() {
+async fn two_servers_asked_for_the_same_installation_do_it_once() {
     let (world, shelf) = stocked().await;
     let second = world.database.process().await;
     let body = held(&world, &shelf).await;
     let revision = world.revision().await;
+    let before = shelf.downloads();
 
-    let (a, b, ()) = tokio::join!(
+    let (first, other, ()) = tokio::join!(
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&second, &world.admin, body, &[]),
         async {
@@ -223,13 +227,32 @@ async fn two_nodes_end_in_one_generation_and_the_other_admin_is_told() {
         }
     );
 
-    let (won, lost) = if a.0 == 302 { (a, b) } else { (b, a) };
-    assert_eq!(won.0, 302, "{won:?}");
-    assert!(
-        lost.0 == 409 || lost.1.contains("changed at the same time"),
-        "{lost:?}"
-    );
+    assert_eq!((first.0, other.0), (302, 302), "{first:?} {other:?}");
+    assert_eq!(shelf.downloads() - before, 1);
     assert_eq!(world.revision().await, revision + 1);
+}
+
+#[tokio::test]
+async fn another_server_shows_the_installation_and_how_it_ended() {
+    let (world, shelf) = stocked().await;
+    let second = world.database.process().await;
+    let body = held(&world, &shelf).await;
+
+    post(&world.app, &world.admin, body, &[("x-inertia", "true")]).await;
+    let running = seen_on(&second, &world.admin).await;
+    assert_eq!(running[0]["state"], "preparing", "{running}");
+    shelf.put(PACKAGE, b"not the package".to_vec());
+    shelf.hold_packages(false);
+
+    let mut shown = Value::Null;
+    eventually(async || {
+        shown = seen_on(&second, &world.admin).await;
+        shown[0]["state"] != "preparing"
+    })
+    .await;
+    assert_eq!(shown[0]["state"], "refused", "{shown}");
+    assert!(shown[0]["reason"].is_string(), "{shown}");
+    assert_eq!(seen(&world, &world.admin).await, json!([]));
 }
 
 #[tokio::test]

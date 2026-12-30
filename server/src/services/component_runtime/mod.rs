@@ -19,7 +19,9 @@ pub(crate) use acloud_engine::{
     Unheld, Visitor, Watched, logo_address,
 };
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
-pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};
+pub(crate) use installations::{
+    Asked, Installation, Installations, Outcome, Verdict, delivered, is_preparing, shown_to, within,
+};
 
 pub(crate) fn register(builder: ApplicationBuilder) -> ApplicationBuilder {
     let around = Around::default();

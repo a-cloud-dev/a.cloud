@@ -24,9 +24,7 @@ use crate::http::handlers::store::serve_artwork;
 use crate::http::handlers::unopened::unopened;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{
-    Engine, Flight, Installations, PageVisit, RuntimeFailure,
-};
+use crate::services::component_runtime::{Engine, Flight, PageVisit, RuntimeFailure, is_preparing};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
@@ -165,10 +163,7 @@ async fn opened(
     }
     match flight.open_page(plugin, caller).await {
         Err(RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint)
-            if is_visit
-                && laravel::resolve::<Installations>()
-                    .await?
-                    .is_preparing(plugin) =>
+            if is_visit && is_preparing(&*laravel::resolve::<Cloud>().await?, plugin).await? =>
         {
             Ok(None)
         }

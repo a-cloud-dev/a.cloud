@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::installing;
 use crate::services::catalog::{at, load_for};
-use crate::services::component_runtime::{Engine, Installations};
+use crate::services::component_runtime::{Engine, is_preparing};
 use crate::support::Account;
 use crate::support::by::{self, Operator};
 use crate::support::props::lazy_page;
@@ -140,8 +140,7 @@ async fn app_data(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let installations = installing::shown(operator.id(), &found).await?;
-    let is_wanted =
-        query.install.is_some() && !laravel::resolve::<Installations>().await?.is_preparing(&id);
+    let is_wanted = query.install.is_some() && !is_preparing(&cloud, &id).await?;
     let card = app.card(language);
     let wants_offer = is_wanted && (card.state != StoreAppState::Installed || card.cannot_start);
     let offer = if wants_offer {
