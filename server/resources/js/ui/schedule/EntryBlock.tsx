@@ -7,7 +7,7 @@ import { sameEntry, spokenTitle } from './items'
 import type { MachineStore } from './machineStore'
 import type { Block } from './dayLayout'
 import { MIN_BLOCK_PX } from './geometry'
-import { AlsoBars, CheckMark, chipClass } from './chip'
+import { AlsoBars, CheckMark, chipClass, EntryIcon } from './chip'
 
 const COMPACT_PX = 36
 const LINE_PX = 16
@@ -86,6 +86,7 @@ export const EntryBlock = memo(function EntryBlock({ block, hourHeight, columnPx
         <div className={compact ? 'contents' : 'overflow-hidden'} style={compact ? undefined : { maxHeight: lines * LINE_PX }}>
           <span className={cn('block truncate font-medium', wraps && 'whitespace-normal', compact && 'max-w-full')} style={compact ? line : wraps ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: titleLines } : undefined}>
             {entry.check ? <CheckMark check={entry.check} /> : null}
+            <EntryIcon icon={entry.icon} />
             {title}
           </span>
           {hasTime ? <span className={cn('block truncate', compact && 'flex-none')} style={compact ? line : undefined}>{` ${shown}`}</span> : null}

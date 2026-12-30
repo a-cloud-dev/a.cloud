@@ -1,5 +1,6 @@
 import { CheckIcon } from 'lucide-react'
 import { cn } from '../cn'
+import { Icon, type LucideIcon } from '../Icon'
 import { ENTRY_FILL, ENTRY_HATCH, ENTRY_LINE, ENTRY_PAST } from '../theme/entryFill'
 import { SIGNAL_BG, type Signal } from '../theme/signal'
 import type { Item } from './items'
@@ -14,7 +15,7 @@ export function lookOf({ entry, isPast }: Pick<Item, 'entry' | 'isPast'>): strin
 
 export function chipClass(item: Item, selected: boolean, dragging = false): string {
   return cn(
-    'absolute box-border cursor-pointer overflow-hidden rounded-sm ring-1 ring-background outline-none hover:brightness-95 focus-visible:z-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
+    '@container/entry absolute box-border cursor-pointer overflow-hidden rounded-sm ring-1 ring-background outline-none hover:brightness-95 focus-visible:z-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
     lookOf(item),
     selected && 'z-3 shadow-md ring-2 ring-primary ring-offset-1 ring-offset-background',
     dragging && 'opacity-40',
@@ -36,4 +37,8 @@ export function CheckMark({ check, className }: { check: 'open' | 'done'; classN
       {check === 'done' ? <CheckIcon className="size-2" strokeWidth={4} /> : null}
     </span>
   )
+}
+
+export function EntryIcon({ icon, className = 'size-3 @max-[5rem]/entry:hidden' }: { icon: LucideIcon | undefined; className?: string }) {
+  return icon ? <Icon icon={icon} className={cn('mr-1 inline-block align-[-0.15em]', className)} /> : null
 }

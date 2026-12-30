@@ -10,7 +10,7 @@ import { byStart, intervalOfSpan, spokenTitle, type Item } from './items'
 import { previewOf, type Cell, type Emit, type MachineState } from './machine'
 import { dayNumberOf, isoWeekNumber, isoWeekday, zoneTable, ymdOfDay } from './time'
 import { layoutMonthWeek } from './month'
-import { AlsoBars, CheckMark, chipClass } from './chip'
+import { AlsoBars, CheckMark, chipClass, EntryIcon } from './chip'
 import { clamp } from './geometry'
 import { useGridInteraction } from './gridInteraction'
 import { MorePopover, type MoreAsked } from './MorePopover'
@@ -161,7 +161,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                               title={title}
                               aria-label={`${spokenTitle(entry, t)}, ${fmt.dateTimeRange(startMs, endMs, entry.allDay, startDay, endDay)}`}
                             >
-                              {props.compact ? null : <span className="block truncate">{entry.check ? <CheckMark check={entry.check} /> : null}{title}</span>}
+                              {props.compact ? null : <span className="block truncate">{entry.check ? <CheckMark check={entry.check} /> : null}<EntryIcon icon={entry.icon} />{title}</span>}
                               <AlsoBars signals={entry.also} />
                             </div>
                           )
@@ -178,7 +178,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                               tabIndex={tabbableId === key ? 0 : -1}
                               data-occ={key}
                               data-focus={key}
-                              className={cn('absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through', props.selectedId === key && 'ring-2 ring-primary', props.compact ? 'h-2 overflow-hidden px-0' : 'after:absolute after:inset-x-0 after:-inset-y-0.75')}
+                              className={cn('@container/entry absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through', props.selectedId === key && 'ring-2 ring-primary', props.compact ? 'h-2 overflow-hidden px-0' : 'after:absolute after:inset-x-0 after:-inset-y-0.75')}
                               style={{ top: itemTop + line.lane * lineHeight, left: `calc(${(posOf(line.column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
                               title={`${title}\n${fmt.time(startMs)}`}
                               aria-label={spokenTitle({ ...entry, title: `${fmt.timeTight(startMs)} ${title}` }, t)}
@@ -188,7 +188,7 @@ export function MonthGrid({ rootRef, ...props }: Props) {
                                 <>
                                   <span className="flex-none text-subtle">{fmt.timeTight(startMs)}</span>
                                   {' '}
-                                  <span className="truncate font-medium">{title}</span>
+                                  <span className="truncate font-medium"><EntryIcon icon={entry.icon} className="size-3 @max-[7rem]/entry:hidden" />{title}</span>
                                 </>
                               )}
                             </div>

@@ -1,3 +1,4 @@
+import type { LucideIcon } from '../Icon'
 import type { Signal } from '../theme/signal'
 
 type ScheduleClock = 'auto' | '12' | '24'
@@ -11,6 +12,7 @@ type ScheduleAction = { id: string; label: string; icon: 'accept' | 'decline' }
 export type ScheduleEntry = ScheduleSpan & {
   key: string
   title: string
+  icon?: LucideIcon
   color: Signal
   state: 'firm' | 'tentative' | 'unanswered' | 'free'
   editable: boolean

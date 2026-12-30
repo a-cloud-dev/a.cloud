@@ -3,6 +3,7 @@ import { Popover } from '../Popover'
 import { cn } from '../cn'
 import { Dot } from '../kit/Dot'
 import { RowButton } from '../kit/RowButton'
+import { EntryIcon } from './chip'
 import { useScheduleText } from './context'
 import { compareItems, type Item } from './items'
 
@@ -37,7 +38,7 @@ export function MorePopover({ asked, onOpen, onGotoDay, onClose }: Props) {
               <RowButton title={title} onClick={() => leave(() => onOpen(key))}>
                 <Dot signal={entry.color} />
                 <span className="flex-none text-muted-foreground">{allDay ? t('plugin.calendar.allDay') : fmt.timeTight(startMs)}</span>
-                <span className={cn('min-w-0 truncate font-medium', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}>{title}</span>
+                <span className={cn('min-w-0 truncate font-medium', isPast && 'text-muted-foreground', entry.declined && 'text-muted-foreground line-through')}><EntryIcon icon={entry.icon} className="size-3.5" />{title}</span>
               </RowButton>
             </li>
           )
