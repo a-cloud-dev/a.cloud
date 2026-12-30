@@ -8,7 +8,23 @@ One repository, one version, one release. A service that faces hostile input or 
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |
 | db | PostgreSQL | yes | `deploy/compose.yml` |
 
-## Several servers: a trial, not for real data
+## How the containers are set up
+
+The server listens on port 8080 inside its container and is published on `127.0.0.1` only. The database is never published; it lives on an internal network. The root filesystem is read-only, the server runs as a user without rights and drops all capabilities; the database keeps the five it needs to start.
+
+## Several copies of the server on one machine
+
+Sessions and the cache live in PostgreSQL, so several replicas can share one database. They also need the same `/data` and the same `APP_KEY`:
+
+```sh
+docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
+```
+
+With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Three replicas need [more database connections](#connections-to-the-database) than `compose.yml` allows.
+
+Traefik speaks HTTP/1.1 to a.cloud. `ACLOUD_BACKEND_SCHEME=h2c` in `deploy/.env` switches to HTTP/2 without encryption, which was slower for large files when it was measured. The Traefik file sets no limit for the size of a request.
+
+## Several servers with different roles: a trial, not for real data
 
 `deploy/docker-compose.enterprise.yml` runs the cloud image several times with different roles: one for the apps in the open network, one for files, administration and apps in the internal one, one for search. Files go to S3, events over NATS. **Do not keep real data in it:** the servers of this file have not been tried together, and its S3 server keeps every file once, on one disk.
 
@@ -41,6 +57,18 @@ And in this setup:
 For real use take `deploy/compose.yml`.
 
 Both web servers listen on `127.0.0.1` only: the one for the open network on port 8080, so stop `deploy/compose.yml` first or change its `HTTP_PORT`, the internal one on 8443. Put your reverse proxy before them, or give `PUBLIC_HTTP_BIND` and `VPN_HTTP_BIND` the address of the network each of them belongs to. The private network is not the protection.
+
+### Settings of a single process
+
+`deploy/compose.yml` needs none of these. They are for a Compose file of your own.
+
+| Setting | Without it | Meaning |
+| --- | --- | --- |
+| `ACLOUD_ROLES` | `all` | what the process does, separated by commas: `files`, `dav`, `admin`, `ai`, `mcp`, `plugins`, `worker-search`, `worker-storage` |
+| `ACLOUD_ZONE` | none | the network zone every request to this process counts for |
+| `ACLOUD_ZONE_HEADER` | `x-acloud-zone` | the header in which a trusted proxy names the zone |
+| `DATA_DIR` | must be set | the folder for files, pieces of uploads and prepared apps |
+| `SWEEP_INTERVAL_SECONDS` | `3600` | how often files, versions and uploads nobody needs are removed |
 
 ### Tests against a real S3 server
 

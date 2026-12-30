@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/images/files.webp" alt="The files of a.cloud in the browser: folders and documents in a list, with a filter by name" width="960">
-</p>
+<h1 align="center">a.cloud</h1>
 
 <p align="center">
   <strong>Your files and your team on your own server.</strong><br>
@@ -8,21 +6,28 @@
 </p>
 
 <p align="center">
-  <a href="docs/install.md"><strong>Install, update, save and restore</strong></a> &nbsp; · &nbsp;
-  <a href="docs/README.md">All documents</a> &nbsp; · &nbsp;
-  <a href="docs/releases">Release notes</a> &nbsp; · &nbsp;
-  <a href="docs/feature-map.toml">Feature map</a> &nbsp; · &nbsp;
-  <a href="LICENSE">AGPL-3.0</a>
+  <a href="docs/install.md">Install</a> &nbsp; · &nbsp;
+  <a href="https://a-cloud-dev.github.io/a.cloud/">Website and handbook</a> &nbsp; · &nbsp;
+  <a href="https://github.com/a-cloud-dev/a.cloud/releases">Releases</a> &nbsp; · &nbsp;
+  <a href="CONTRIBUTING.md">Take part</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](docs/nextcloud-clients.md) for files or mount them over WebDAV. AI agents connect through MCP at `/mcp`, with a token a person makes under Account, Agents.
+<p align="center">
+  <img src="docs/images/files.webp" alt="The files of a.cloud in the browser: folders and documents in a list, with a filter by name" width="960">
+</p>
 
-**Apps as plugins.** a.cloud itself is files, sharing, search, accounts and administration. Calendar, contacts, mail, chat, wiki, projects and editors for documents are not part of it. Apps are installed from the store in the administration.
+## What it does
 
-> [!NOTE]
-> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Read the known limits in the [notes for 0.7](docs/releases/0.7.md) first.
+- **Files:** upload, preview, share with people, groups or by link, and bring back what was deleted or changed.
+- **Search:** one box for names, the words inside files, people and what your apps hold.
+- **Sync:** the sync apps of Nextcloud and any WebDAV program [connect to it](docs/nextcloud-clients.md).
+- **Safe sign-in:** a second factor, passkeys and [single sign-on](docs/sign-in.md).
+- **Administration:** people, groups, [rules for who may do what](docs/permissions.md), a log of what happened, and backups.
+- **Assistants:** AI agents connect through MCP, with a key a person makes and can take back.
 
-## Quick start
+a.cloud itself stays small. **Apps** come from the App Store in the administration: Calendar, Chat, Contacts, Mail, Office, PDF, Projects and Wiki. Each runs in a sandbox and gets only the rights an administrator allows. Their code is in [plugins](https://github.com/a-cloud-dev/plugins).
+
+## Try it
 
 On a Linux machine with Git and Docker with Compose 2.24.4 or newer:
 
@@ -39,117 +44,26 @@ docker compose -f deploy/compose.yml up -d
 
 Open http://localhost:8080 on the same machine. The first page creates the first administrator.
 
-[Installing, updating, saving and restoring](docs/install.md) has the rest: the installation behind Traefik with https, all settings, backups and the way back.
+For others to use it, with https, updates and backups: [installing, updating, saving and restoring](docs/install.md).
 
-<details>
-<summary><strong>How the containers are set up, a check from outside, and replicas</strong></summary>
+## Where it stands
 
-The server listens on port 8080 inside the container and is published on `127.0.0.1` only. The database is never published; it lives on an internal network. The root filesystem is read-only, all capabilities are dropped, and the server runs as a user without rights.
+a.cloud is young, before version 1.0. Try it with sample files and test your backups before you move a team.
 
-To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
+- The sync apps for phones were checked against recorded requests, not yet on a real phone ([report](conformance/REPORT.md)).
+- Several servers with different roles are a trial ([services](docs/services.md)).
+- What is missing and what comes later is in the [roadmap](docs/ROADMAP.md).
 
-Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `/data` and the same `APP_KEY`:
+## Take part
 
-```sh
-docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
-```
+| You want to | Go to |
+| --- | --- |
+| Report a fault or an idea | [Issues](https://github.com/a-cloud-dev/a.cloud/issues) |
+| Report a security fault | [Privately](https://github.com/a-cloud-dev/a.cloud/security/advisories/new), never in an issue |
+| Change a.cloud | [`CONTRIBUTING.md`](CONTRIBUTING.md) and [working on a.cloud](docs/develop.md) |
+| Write an app of your own | [The SDK and its guide](https://github.com/a-cloud-dev/sdk) |
+| Read how it is built | [All documents](docs/README.md) |
 
-With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Three replicas need more database connections than the 100 of `compose.yml`: `docs/services.md` has the numbers.
+## Licence
 
-To try the installation behind Traefik on one machine, with a Traefik of its own and a self-signed certificate (not for production):
-
-```sh
-docker compose -p acloud-demo --env-file deploy/.env --env-file deploy/demo.env \
-  -f deploy/compose.yml -f deploy/compose.traefik.yml -f deploy/compose.demo.yml up -d
-```
-
-Then open `https://acloud.localhost:8443` and accept the certificate warning.
-
-The Traefik file speaks HTTP/1.1 to a.cloud. `ACLOUD_BACKEND_SCHEME=h2c` in `deploy/.env` switches to HTTP/2 without encryption, which measured slower for large files, see Throughput. It sets no limit for the size of a request.
-
-Base images are pinned by digest in `deploy/Dockerfile`, `deploy/Dockerfile.db` and `deploy/compose.demo.yml`, so a build never silently picks up a different image. To update one, look up the new digest of the tag (`docker buildx imagetools inspect <image:tag>`) and replace it together with the tag.
-
-</details>
-
-### Building the images yourself
-
-Only for development. `deploy/compose.build.yml` adds the source builds and names the results `acloud:local` and `acloud-db:local`:
-
-```sh
-docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
-```
-
-The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The images of a release come from `.github/workflows/release.yml`, which runs only while GitHub Actions is switched on (see `docs/ci.md`). [Packages](https://github.com/orgs/a-cloud-dev/packages) shows which versions exist.
-
-### Licences
-
-a.cloud is AGPL-3.0-or-later, see `LICENSE` and `NOTICE`. `THIRD-PARTY-LICENCES.txt` holds the licence texts of all foreign software in the images and goes into each of them; the page "About a.cloud" links to it. After a change of a lock file run `cargo xtask licences` and commit the file, `cargo xtask verify` says when it no longer fits. What no lock file knows stands in `vendor/acloud-licences/data/list.toml`, a copy of the same crate in the SDK.
-
-A signed-in person also finds there the texts packed with each app they may open.
-
-The embed image is not published yet, the reason stands there at `held`. Built at home, it links the ONNX Runtime itself.
-
-Known about two parts:
-
-- `hayro-font` 0.6.0 reads fonts in PDF files. Its package says MIT OR Apache-2.0 and does not say where its tables come from. `glyph_names.rs` has all 4281 names of the Adobe Glyph List (BSD-3-Clause, the text is in the file) and 127 more, `tex_glyph_names.rs` has 282 names, `metrics.rs` has the widths of the 14 standard fonts. The origin of the 127, the 282 and the widths is not known.
-- The database image stands on the PostgreSQL image on Alpine Linux, see `docs/database-image.md`.
-
-### Sending mail
-
-The server sends no mail on its own. Under Administration → Outgoing mail an administrator enters an existing mail server, for example Amazon SES, Brevo or the one of the organisation. Apps send invitations and messages through it.
-
-## Connect and sign in
-
-- [Connecting Nextcloud clients](docs/nextcloud-clients.md): the sync apps for phones and computers, and WebDAV.
-- [Sign-in providers](docs/sign-in.md): single sign-on with Keycloak and other OpenID Connect providers.
-
-## Previews of PDF and text files
-
-Thumbnails of PDF, text and Markdown files are made by a separate process, `acloud-render`, that gets the file on its standard input, has CPU, memory and core-dump limits, and a 15 second timeout. The same holds for the text extractor, `acloud-extract`, and for `acloud-compile`, which prepares apps.
-
-On Linux the child also shuts itself in before it reads a byte: it sets its limit of open files to zero, so that on every kernel it can open neither a socket nor a file any more, and it applies the newest rules of Landlock the kernel knows. What a child that was taken over through a harmful file could still do depends on the kernel:
-
-| Kernel | For example | A child that was taken over could still |
-| --- | --- | --- |
-| 6.12 or newer, recommended | Debian 13 | change permissions and dates of files of the server |
-| 6.2 to 6.11 | Ubuntu 24.04 with its first kernel | also send signals to the server and so end it |
-| 5.13 to 6.1 | Debian 12, Ubuntu 22.04 | also empty files of the server, without reading them |
-| older, or without Landlock | Docker Desktop | the child refuses to run |
-
-The server says in its log at the start and on the page System health which protection its kernel lacks. Landlock needs `CONFIG_SECURITY_LANDLOCK` and `landlock` in the active security modules (`lsm=` on the kernel command line, or the default list of your distribution). Without it there are no previews and no search inside PDF and Office files, unless you set `ACLOUD_ALLOW_UNCONFINED=1` (in `deploy/.env`, passed on by `compose.yml`). The child then still opens no socket and no file, but if it is taken over it can delete, rename and empty every file of the server, end the server, and where the system lets processes of one user look into each other, read its memory with all keys. Use it only where nobody uploads files you do not trust. With Landlock in the kernel the setting changes nothing. The Linux test that proves the confinement fails instead of skipping when the environment variable `CI` is set.
-
-## Throughput
-
-One 512 MB file, one WebDAV `PUT` and one `GET` with curl, three runs each. Every number below was measured on 2026-12-16 with a build of the profile that was then called `quick` (thin LTO, 16 codegen units): the native process is that build, the Docker rows ran in the image `acloud:local` built from it. These are the same settings the release profile has now, but no number below was measured with the current release image. Both sets ran on the same Apple silicon laptop while other work was running on it.
-
-| Where | Protocol | Upload MB/s | Download MB/s |
-| --- | --- | --- | --- |
-| Native process, no Docker | HTTP/1.1 | 221 to 395 | 713 to 2923 (page cache) |
-| Native process, no Docker | h2c | 161 to 285 | 466 to 607 |
-| Docker Desktop, published port | HTTP/1.1 | 64 to 86 | 89 to 117 |
-| Docker Desktop, published port | h2c | 46 to 55 | 1 to 48 (the run ended when Docker Desktop restarted) |
-| Docker Desktop, plain nginx serving the same file | HTTP/1.1 | | 94 to 131 |
-
-Reading the table: inside Docker Desktop the published port is the limit, since nginx serving a static file through it is no faster than a.cloud. On Linux or natively a.cloud is limited by the disk. HTTP/1.1 was faster than h2c for large bodies in both settings, which is why Traefik talks HTTP/1.1 to the backend by default. Traefik itself was not measured. `cargo xtask bench <url> --user <name> --password <app password>` repeats the upload and download measurement over HTTP/1.1.
-
-Memory under stalled clients, measured the same day with a release build: 600 stalled downloads held 195 MB over idle and 600 stalled uploads 35 MB. That relies on read buffers being allocated on the async workers and upload buffers not being allocated before the first full chunk arrives; allocating them on blocking threads held several times as much.
-
-## Benchmarks
-
-`bench/run.sh` compares a.cloud with the official `nextcloud:35.0.4-apache` and `nextcloud:35.0.4-fpm` images (`NEXTCLOUD_VERSION` changes the version), each with PostgreSQL and Redis, tuned as Nextcloud recommends (opcache, APCu, Redis locking, an app password). All app containers get the same CPU and memory limits and the same data, and `oha` runs in a container. It prints a markdown table with p50, p99 and throughput together with the machine and the image versions. A table is only worth something from a quiet machine; there are no published numbers.
-
-## Development
-
-Requires the Rust toolchain from `rust-version` in `Cargo.toml`, PostgreSQL, Node 24 and pnpm.
-
-```sh
-export DATABASE_URL=postgres://acloud@127.0.0.1:5499/acloud
-cargo xtask verify            # every rule of AGENTS.md as a check, with file:line and the fix
-cargo xtask verify --only react
-cargo xtask ci --linux        # every merge check, locally, Rust checks on Linux in Docker (docs/ci.md)
-cargo xtask ci-db status      # the private PostgreSQL the checks use
-cargo xtask smoke http://127.0.0.1:8080 --user NAME --password APP_PASSWORD_OR_PASSWORD
-cargo xtask nextcloud-drift   # recorded upstream files that changed since the pinned commit
-```
-
-Tests run against a real PostgreSQL from `DATABASE_URL`. `AGENTS.md` describes the layout and the rules; the rules are enforced by `xtask`, not by prose. GitHub Actions is switched off for the organisation, so GitHub runs no checks: run `cargo xtask ci` before every merge and keep `target/ci/report.json` as evidence (`docs/ci.md`). Run `cargo xtask nextcloud-drift` by hand.
+[AGPL-3.0-or-later](LICENSE), see also [`NOTICE`](NOTICE). The licences of foreign software are in [`THIRD-PARTY-LICENCES.txt`](THIRD-PARTY-LICENCES.txt).

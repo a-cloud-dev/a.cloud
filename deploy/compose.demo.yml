@@ -1,7 +1,7 @@
 # DEMO ONLY. Not for production: a self-signed certificate, a Traefik that reads
 # container labels through a read-only Docker API proxy, no resource isolation
-# beyond the limits below. Run your own Traefik in production and read the
-# Traefik section of the README.
+# beyond the limits below. Run your own Traefik in production and read
+# docs/install.md.
 services:
   docker-api:
     image: tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2

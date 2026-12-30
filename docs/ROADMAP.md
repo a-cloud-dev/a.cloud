@@ -1,20 +1,19 @@
 # Roadmap
 
-## Today
+## What is not there
 
-The core has files, sharing, trash, versions, search, users, groups, rights, administration, notifications, the assistant, Nextcloud client sync and the web app. Sign-in has single sign-on through OpenID Connect, two-factor, passkeys, sessions and an audit log. No LDAP: directories connect through an identity provider.
+- Old versions and the trash are kept until somebody deletes them. Nothing empties them by itself.
+- The sync apps of Nextcloud cannot show or restore old versions; the web page can.
+- No LDAP: directories connect through an identity provider.
+- Previews and search inside files stop at 64 MB per file.
+- The members of a group are not told when something is shared with the group.
 
-Everything else is an app from the store: documents, calendar, contacts, mail, chat, projects and more. Their sources are in [a-cloud-dev/plugins](https://github.com/a-cloud-dev/plugins). `nextcloud-parity.toml` tracks what is missing against Nextcloud.
+Everything a person would call an app comes from the store, and its source is in [plugins](https://github.com/a-cloud-dev/plugins).
 
 ## Later
 
 - Confirming an address by a mailed link. The server can send messages, the link is not built; until then an administrator confirms it in the user list.
-- Notices for groups and team folders: when a group is given a file or a team folder, each member is told once, not the one who shares and not who has it already. Today only a person who is given a file directly is told.
+- Notices for groups and team folders: when a group is given a file or a team folder, each member is told once, not the one who shares and not who has it already.
 - Sign-in: keeping the count of failed attempts when an app password succeeds; one answer under single sign-on only, whether or not the password was right; unlinking single sign-on only while another way to sign in remains.
 - The live stream of changes: its clock after the computer was suspended.
-- Apps give the words of a file, so that `crates/extract` can go:
-  1. An app names in its manifest the kinds of files it reads (PDF: the PDF app, DOCX, XLSX and PPTX: Office), open to every author.
-  2. The host calls it with the file and gets the words back, with limits for time, memory and length. It runs once per content, and the words are kept as today.
-  3. The app takes the place of `Documents` behind the trait `Reader` in `crates/core/src/sources/words.rs`. Nothing else in the search changes.
-  4. Without the app a file is found by its name. Installing the app reads the files that are already there, removing it takes their words out of the index.
-  5. Mail and Wiki use the same way for attachments and delete their own readers. The code an author writes is shown to the owner before it is built.
+- Apps give the words of a file, so that `crates/extract` can go. An app names the kinds of files it reads, the server calls it once per content with limits for time, memory and length, and keeps the words. It takes the place of `Documents` behind the trait `Reader` in `crates/core/src/sources/words.rs`. Without the app a file is found by its name.
