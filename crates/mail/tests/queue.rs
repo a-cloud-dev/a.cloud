@@ -69,6 +69,15 @@ async fn claim_again(db: &PgPool) -> Due {
 }
 
 #[sqlx::test(migrations = "../core/migrations")]
+async fn a_message_for_now_is_due_in_every_part_of_a_second(db: PgPool) {
+    for _ in 0..6 {
+        let id = queued(&db, &["a@example.net"]).await;
+        assert_eq!(claimed(&db).await.map(|due| due.id), Some(id));
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    }
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
 async fn a_message_is_claimed_when_due_and_by_one_worker_only(db: PgPool) {
     let later = queued(&db, &["x@example.net"]).await;
     let soon = unix_now() + 600;

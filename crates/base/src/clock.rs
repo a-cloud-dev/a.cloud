@@ -6,7 +6,7 @@ use sqlx::{PgConnection, PgPool};
 use crate::Result;
 
 const MICROS: &str = "SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint";
-const SECONDS: &str = "SELECT extract(epoch FROM now())::bigint";
+const SECONDS: &str = "SELECT floor(extract(epoch FROM now()))::bigint";
 const GOOD_FOR: Duration = Duration::from_secs(30);
 
 pub async fn seconds(c: &mut PgConnection) -> Result<i64> {
