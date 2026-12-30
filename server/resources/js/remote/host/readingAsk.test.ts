@@ -3,17 +3,19 @@ import type { ReadingView } from '@/types/api'
 import { settled } from './readingAsk.ts'
 
 const found = (state: ReadingView['state'], kinds: string[] = []): ReadingView => ({ state, kinds, asks: ['application/pdf'], withShared: false, why: null, inAgentKeys: false })
-const quiet = { isPressed: false, isLeft: false }
-const pressed = { isPressed: true, isLeft: true }
+const quiet = { isPressed: false, hasAsked: false }
+const pressed = { isPressed: true, hasAsked: false }
+const again = { isPressed: true, hasAsked: true }
 
 describe('when a.cloud asks to let an app read all files of a kind', () => {
   it('asks a person who was never asked', () => {
     expect(settled(found('notAsked'), quiet)).toBe('ask')
   })
 
-  it('stays away after "not now" until the person presses', () => {
-    expect(settled(found('notAsked'), { isPressed: false, isLeft: true })).toBe('leave')
-    expect(settled(found('notAsked'), pressed)).toBe('ask')
+  it('asks at most once per opening of the page', () => {
+    expect(settled(found('notAsked'), again)).toBe('leave')
+    expect(settled(found('refused'), again)).toBe('denied')
+    expect(settled(found('given', ['image/*']), again)).toBe('leave')
   })
 
   it('after "no" asks only on a press of the person', () => {

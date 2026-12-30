@@ -94,8 +94,17 @@ function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; 
   )
 }
 
+function useFolderName(place: FileEntry['place']): string | null {
+  const t = useT()
+  if (!place) return null
+  if (place.kind === 'root') return t('nav.myFiles')
+  return place.kind === 'shared' ? t('nav.shared') : place.name
+}
+
 function TrashQuestion({ entry, onClose }: { entry: FileEntry; onClose: () => void }) {
   const t = useT()
+  const folder = useFolderName(entry.place)
+  const question = folder === null ? t('plugin.file.trash', { name: entry.name }) : t('plugin.file.trashFrom', { name: entry.name, folder })
   const trash = () => {
     onClose()
     trashEntries([entry])
@@ -103,7 +112,7 @@ function TrashQuestion({ entry, onClose }: { entry: FileEntry; onClose: () => vo
   return (
     <Dialog
       onClose={onClose}
-      title={t('plugin.file.trash', { name: entry.name })}
+      title={question}
       actions={
         <>
           <Button variant="text" onClick={onClose}>

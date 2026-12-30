@@ -30,7 +30,7 @@ The window repeats the rule in one sentence before you save it.
 
 An app can ask a person to read all their files of a kind, for example all files named as PDF. The administrator can switch this off for everybody, and each person takes it back under **Files in apps**. a.cloud cannot check that an app deletes what it has read.
 
-An agent never reads by this consent, neither directly nor through work it has caused. Giving the consent takes the app out of the person's agent keys. What the app has stored reaches an agent only if the person puts the app into a key again, and the key page then says so.
+An agent never reads by this consent, neither directly nor through work it has caused. Giving the consent takes the app out of the person's agent keys. What the app has stored reaches an agent only if the person puts the app into a key again, and the key page then says so. The mark follows jobs, not data: a tool can leave a note in the app's own tables which a scheduled job reads later with the consent, and a.cloud does not see that. An app that may read by consent is trusted with this.
 
 ## Find out why
 

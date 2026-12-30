@@ -12,7 +12,7 @@ import type { PartProps } from './part.ts'
 import type { Session } from './session.ts'
 import { settled } from './readingAsk.ts'
 
-const leftForNow = new WeakSet<Session>()
+const asked = new WeakSet<Session>()
 const sharedTicked = new WeakMap<Session, boolean>()
 
 export function RemoteReadingRequest({ session, node: { id, props, events } }: PartProps<'ReadingRequest'>) {
@@ -30,7 +30,6 @@ export function RemoteReadingRequest({ session, node: { id, props, events } }: P
     emit('close', null)
   }
   const notNow = () => {
-    leftForNow.add(session)
     setAsking(null)
     emit('close', null)
   }
@@ -38,8 +37,11 @@ export function RemoteReadingRequest({ session, node: { id, props, events } }: P
     const isPressed = session.isPressed()
     void httpApi.reading(session.plugin.id).then((found) => {
       if (isStale()) return
-      const next = settled(found, { isPressed, isLeft: leftForNow.has(session) })
-      if (next === 'ask') setAsking(found)
+      const next = settled(found, { isPressed, hasAsked: asked.has(session) })
+      if (next === 'ask') {
+        asked.add(session)
+        setAsking(found)
+      }
       else if (next === 'leave') emit('close', null)
       else finish(next === 'given')
     }, notifyFailure)

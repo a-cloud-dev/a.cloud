@@ -147,4 +147,20 @@ describe('the actions of a file an app shows', () => {
 
     expect(trigger(container)).toBeUndefined()
   })
+
+  test.each([
+    [{ kind: 'folder', id: 7, name: 'Invoices' }, '“Invoices”'],
+    [{ kind: 'team', id: 3, name: 'Marketing' }, '“Marketing”'],
+    [{ kind: 'root', id: null, name: '' }, '“My files”'],
+    [{ kind: 'shared', id: null, name: '' }, '“Shared with me”'],
+  ] as const)('name the folder of the file in the trash question, for %j', async (place, named) => {
+    answer = async () => ({ ...file, place })
+    const { container } = await draw([[2, 'FileActions', { node: '42', actions: ['trash'] }, [], []]])
+    await wait()
+    await open(container)
+    await act(async () => void item('Move to trash')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wait()
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(named)
+  })
 })
