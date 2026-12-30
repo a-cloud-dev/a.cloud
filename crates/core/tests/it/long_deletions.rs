@@ -38,6 +38,19 @@ async fn erasing_a_person_ends_in_the_time_of_other_statements_and_then_deletes_
     assert_eq!(users.deletion_plan(leaver).await.unwrap().files, 1);
 }
 
+#[sqlx::test]
+async fn erasing_a_team_folder_may_last_longer_than_other_statements(db: PgPool) {
+    let w = world(db);
+    let team = w.cloud.teams.create("Old", None).await.unwrap();
+    w.cloud.teams.delete(team.id).await.unwrap();
+    lasts_longer(&w.db, "DELETE ON nodes").await.unwrap();
+
+    let short = world(hurried(&w.db).await.unwrap());
+    short.cloud.teams.purge(team.id).await.unwrap();
+
+    assert!(w.cloud.teams.find(team.id).await.is_err());
+}
+
 const HELD: &str = "CREATE FUNCTION held() RETURNS trigger LANGUAGE plpgsql
     AS $$ BEGIN PERFORM pg_advisory_xact_lock(-77); RETURN NULL; END $$;
     CREATE TRIGGER zz_held AFTER DELETE ON users FOR EACH STATEMENT EXECUTE FUNCTION held()";

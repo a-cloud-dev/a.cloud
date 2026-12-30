@@ -593,7 +593,7 @@ area = "admin"
 title = "Manage team folders owned by the organisation, with group roles and quota"
 status = "done"
 endpoints = ["GET /admin/team-folders", "POST /admin/team-folders", "PUT /admin/team-folders/{id}", "DELETE /admin/team-folders/{id}", "POST /admin/team-folders/{id}/restore", "DELETE /admin/team-folders/{id}/purge", "PUT /admin/team-folders/{id}/groups", "DELETE /admin/team-folders/{id}/groups/{group}"]
-tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
+tests = ["server/tests/team_folders.rs::an_administrator_creates_a_team_folder_and_names_stay_unique", "server/resources/js/features/admin/dialogs.dom.test.tsx::a team folder is created with its quota in bytes, a refused name stands at its field", "server/tests/team_folders.rs::group_roles_decide_who_gets_the_folder", "server/tests/team_folders.rs::team_folders_can_be_deleted_restored_and_purged", "crates/core/tests/it/long_deletions.rs::erasing_a_team_folder_may_last_longer_than_other_statements", "server/tests/team_folders.rs::team_folders_are_for_administrators_only"]
 [feature.ui]
 route = "/admin/team-folders"
 control = "Team folder cards, create form, role selects"
@@ -1553,6 +1553,7 @@ endpoints = [
   "DELETE /admin/plugins/{id}/component-keys",
 ]
 tests = [
+  "crates/platform/tests/suite/recovery.rs::deleting_the_data_of_an_app_may_last_longer_than_other_statements",
   "server/tests/component_http/store_remove.rs::a_removed_app_is_listed_with_its_data_until_that_is_deleted",
   "server/tests/component_http/store_remove.rs::removing_with_the_second_choice_leaves_nothing_behind",
   "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx::keeps the data unless the second choice is made",
