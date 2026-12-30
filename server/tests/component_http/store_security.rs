@@ -63,6 +63,7 @@ async fn the_store_is_behind_the_network_zone_of_administration() {
         .app
         .post(format!("/store/apps/{TAIL}/install"))
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "public")
         .header("accept", "application/json")
         .json(request)

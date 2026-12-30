@@ -1,9 +1,10 @@
 use acloud_base::{Attempts, Db, address_key};
 use sqlx::PgPool;
 
-use super::recovery;
+use super::{Notices, recovery};
 use crate::By;
-use crate::sessions::end_all_and_forget_keys;
+use crate::guesses::{Guesses, Place};
+use crate::sessions::{end_all_and_forget_keys, hold, put_back};
 use acloud_base::rights::commit_rights;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
@@ -12,6 +13,10 @@ const FAILURE_WINDOW: i64 = 15 * 60;
 const CODES_FROM_ONE_PLACE: Attempts = Attempts::new(5, FAILURE_WINDOW);
 const CODES: Attempts = Attempts::new(30, FAILURE_WINDOW);
 const PASSWORDS: Attempts = Attempts::new(10, FAILURE_WINDOW);
+const ONE_DAY: i64 = 86_400;
+const CODES_OF_STRANGERS_A_DAY: Attempts = Attempts::new(100, ONE_DAY);
+const WARNINGS_A_DAY: Attempts = Attempts::new(1, ONE_DAY);
+const CODES_GUESSED: &str = "codes_guessed";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TotpState {
@@ -26,7 +31,11 @@ pub struct Factors {
 }
 
 pub enum Guess {
-    Code { from_one_place: String, all: String },
+    Code {
+        from_one_place: String,
+        all: String,
+        of_strangers: Option<String>,
+    },
     Password(String),
 }
 
@@ -39,16 +48,56 @@ impl Factors {
     }
 
     pub async fn guess(&self, user_id: i64, address: &str) -> Result<Guess> {
-        let all = format!("2fa|{user_id}");
-        let from_one_place = format!("{all}|{}", address_key(address));
+        let places: Vec<Place> = Place::network(address).into_iter().collect();
+        let is_stranger = !Guesses::new(self.db.clone())
+            .has_signed_in_from(user_id, &places)
+            .await?;
+        let own = format!("2fa|{user_id}");
+        let all = if is_stranger {
+            strangers_key(user_id)
+        } else {
+            own.clone()
+        };
+        let from_one_place = format!("{own}|{}", address_key(address));
         CODES_FROM_ONE_PLACE
             .count(&self.base, &from_one_place)
             .await?;
         CODES.count(&self.base, &all).await?;
+        let of_strangers = if is_stranger {
+            Some(self.count_a_stranger(user_id).await?)
+        } else {
+            None
+        };
         Ok(Guess::Code {
             from_one_place,
             all,
+            of_strangers,
         })
+    }
+
+    async fn count_a_stranger(&self, user_id: i64) -> Result<String> {
+        let key = day_key(user_id);
+        match CODES_OF_STRANGERS_A_DAY.count(&self.base, &key).await {
+            Ok(()) => Ok(key),
+            Err(Error::Throttled) => {
+                self.warn(user_id).await?;
+                Err(Error::Throttled)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn warn(&self, user_id: i64) -> Result<()> {
+        let once = warned_key(user_id);
+        match WARNINGS_A_DAY.count(&self.base, &once).await {
+            Ok(()) => {
+                Notices::new(self.db.clone())
+                    .create(user_id, CODES_GUESSED, "{}")
+                    .await
+            }
+            Err(Error::Throttled) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     pub async fn guess_password(&self, user_id: i64) -> Result<Guess> {
@@ -63,8 +112,12 @@ impl Factors {
             Guess::Code {
                 from_one_place,
                 all,
+                of_strangers,
             } => {
                 Attempts::forget(&self.base, from_one_place).await?;
+                if let Some(key) = of_strangers {
+                    Attempts::take_back(&self.base, key).await?;
+                }
                 Attempts::take_back(&self.base, all).await
             }
         }
@@ -104,6 +157,17 @@ impl Factors {
     }
 
     pub async fn confirm_totp(&self, user_id: i64, step: i64) -> Result<Vec<String>> {
+        self.confirm_totp_staying(user_id, step, None).await
+    }
+
+    pub async fn confirm_totp_staying(
+        &self,
+        user_id: i64,
+        step: i64,
+        stays: Option<&str>,
+    ) -> Result<Vec<String>> {
+        let mut tx = self.db.begin().await?;
+        let held = hold(&mut tx, user_id, stays).await?;
         let confirmed = sqlx::query(
             "UPDATE user_security SET totp_confirmed_at = $2, totp_last_step = $3
              WHERE user_id = $1 AND totp_secret_sealed IS NOT NULL AND totp_confirmed_at IS NULL",
@@ -111,11 +175,13 @@ impl Factors {
         .bind(user_id)
         .bind(unix_now())
         .bind(step)
-        .execute(&self.db)
+        .execute(&mut *tx)
         .await?;
         if confirmed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
+        put_back(&mut tx, held).await?;
+        tx.commit().await?;
         let codes = recovery::generate();
         recovery::replace(&self.db, user_id, &codes).await?;
         Ok(codes)
@@ -141,7 +207,7 @@ impl Factors {
         .bind(user_id)
         .execute(&self.db)
         .await?;
-        self.drop_recovery_without_factor(user_id).await
+        recovery::drop_without_factor(&self.db, user_id).await
     }
 
     pub async fn enrolled(&self) -> Result<Vec<(i64, String)>> {
@@ -197,14 +263,22 @@ impl Factors {
         commit_rights(tx).await?;
         Ok(())
     }
+}
 
-    async fn drop_recovery_without_factor(&self, user_id: i64) -> Result<()> {
-        if !self.has_factor(user_id).await? {
-            sqlx::query("DELETE FROM recovery_codes WHERE user_id = $1")
-                .bind(user_id)
-                .execute(&self.db)
-                .await?;
-        }
-        Ok(())
-    }
+fn strangers_key(user_id: i64) -> String {
+    format!("2fa-strangers|{user_id}")
+}
+
+fn day_key(user_id: i64) -> String {
+    format!("2fa-day|{user_id}")
+}
+
+fn warned_key(user_id: i64) -> String {
+    format!("2fa-warned|{user_id}")
+}
+
+pub(crate) async fn lift_code_pause(base: &Db, user_id: i64) -> Result<()> {
+    Attempts::forget(base, &strangers_key(user_id)).await?;
+    Attempts::forget(base, &day_key(user_id)).await?;
+    Attempts::forget(base, &warned_key(user_id)).await
 }

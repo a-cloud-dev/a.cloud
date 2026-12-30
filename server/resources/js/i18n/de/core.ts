@@ -259,6 +259,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'error.code.password_required': 'Gib das Passwort ein',
   'error.code.password_throttled': 'Zu viele Versuche. Versuche es später erneut.',
   'error.code.credentials_invalid': 'Benutzername oder Passwort stimmen nicht',
+  'error.code.password_paused':
+    'Zu viele falsche Passwörter für dieses Konto. Versuche es später erneut, oder melde dich mit einem Passkey oder in einem Browser an, den du schon benutzt hast. Die Administration kann die Sperre mit einem neuen Passwort aufheben.',
   'error.code.login_throttled': 'Zu viele Versuche. Versuche es in {n} Sekunden erneut.',
   'error.code.cannot_delete_self': 'Du kannst dein eigenes Konto nicht löschen',
   'error.code.last_administrator': 'Mindestens ein Administrator muss bleiben',

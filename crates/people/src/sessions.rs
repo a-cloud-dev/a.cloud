@@ -1,6 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 
 use crate::By;
+use crate::guesses;
 use crate::identity::Step;
 use crate::tokens::{EndedAccess, end_access_of};
 use crate::users::Credentials;
@@ -9,9 +10,11 @@ use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Error, Result};
 
 mod ending;
+mod keeping;
 mod marks;
 
 use ending::{Told, Which, end};
+pub(crate) use keeping::{hold, put_back};
 pub use marks::mark_of;
 
 const TOKEN_LENGTH: usize = 48;
@@ -303,6 +306,7 @@ pub async fn end_everyone_except(db: &PgPool, by: &By<'_>, keep_user: i64) -> Re
         .fetch_all(&mut *tx)
         .await?;
     end_what_remembers(&mut tx, &people).await?;
+    guesses::forget_places(&mut tx, &people).await?;
     let removed = sqlx::query("DELETE FROM login_sessions WHERE user_id <> $1")
         .bind(keep_user)
         .execute(&mut *tx)
@@ -326,6 +330,7 @@ async fn end_but(
     told: Told,
 ) -> Result<u64> {
     end_what_remembers(c, &[user_id]).await?;
+    guesses::forget_places(c, &[user_id]).await?;
     let ended = end(c, user_id, Which::AllBut(keep_id), told).await?;
     Ok(ended.len() as u64)
 }
@@ -337,6 +342,7 @@ pub async fn end_all(c: &mut PgConnection, person: i64) -> Result<EndedAccess> {
 
 pub async fn end_sign_ins(c: &mut PgConnection, person: i64) -> Result<()> {
     end_what_remembers(c, &[person]).await?;
+    guesses::forget_places(c, &[person]).await?;
     sqlx::query("DELETE FROM login_sessions WHERE user_id = $1")
         .bind(person)
         .execute(&mut *c)

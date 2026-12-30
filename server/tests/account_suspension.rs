@@ -26,6 +26,7 @@ async fn an_account_with_a_limit_of_nothing_is_suspended_and_restored(app: Appli
     for suspended in [true, false] {
         app.put(format!("/admin/users/{}/suspension", bob.user.id))
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .json(serde_json::json!({ "isSuspended": suspended }))
             .await
             .assert_status(302);

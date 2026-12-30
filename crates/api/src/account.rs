@@ -70,6 +70,16 @@ pub struct Person {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct ConfirmationMethods {
+    pub password: bool,
+    pub code: bool,
+    pub passkey: bool,
+    pub fresh: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,

@@ -15,6 +15,7 @@ async fn the_last_member_of_a_group_can_be_removed(app: Application) {
 
     app.put(format!("/admin/groups/{}/members", group.id))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/groups")
         .json(json!({"userIds": []}))
         .await
@@ -52,6 +53,7 @@ async fn connecting_a_client_flashes_its_name_to_the_next_page(app: Application)
 
     app.post(format!("/login/flow/{}", flow.login_token))
         .acting_as(&account)
+        .with_session(crate::support::confirmed())
         .with_session(
             serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } }),
         )

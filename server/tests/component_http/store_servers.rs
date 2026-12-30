@@ -26,6 +26,7 @@ async fn installed() -> World {
         .app
         .post(format!("/store/apps/{PLUGIN}/install"))
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(request)
@@ -39,6 +40,7 @@ async fn enter(world: &World, account: &Account, body: Value) -> u16 {
         .app
         .put(format!("/admin/plugins/{PLUGIN}/component-servers"))
         .acting_as(account)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(body)
@@ -84,6 +86,7 @@ async fn an_administrator_enters_one_server_and_removes_it_again() {
         .app
         .delete(format!("/admin/plugins/{PLUGIN}/component-servers"))
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(json!({ "host": HOST, "port": 8443 }))
@@ -138,6 +141,7 @@ async fn an_administrator_allows_an_entry_inside_the_network_and_its_authority_s
             .app
             .put(format!("/admin/plugins/{PLUGIN}/component-servers/network"))
             .acting_as(&account)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("accept", "application/json")
             .json(json!({ "host": host, "port": 8443 }))

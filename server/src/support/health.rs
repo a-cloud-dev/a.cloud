@@ -1,3 +1,4 @@
+use std::net::IpAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
@@ -23,6 +24,17 @@ pub fn binary(id: &'static str, program: &Path) -> Check {
             id,
             Status::Error,
             vec![("path", path), ("error", error.to_string())],
+        ),
+    }
+}
+
+pub fn forwarding(relay: Option<IpAddr>) -> Check {
+    match relay {
+        None => Check::new("forwarding", Status::Ok, Vec::new()),
+        Some(proxy) => Check::new(
+            "forwarding",
+            Status::Warning,
+            vec![("address", proxy.to_string())],
         ),
     }
 }

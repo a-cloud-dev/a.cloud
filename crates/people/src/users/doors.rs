@@ -2,7 +2,8 @@ use super::{
     NewUser, PasswordBy, User, UserUpdate, Users, insert, require_an_admin, validate_username,
 };
 use crate::By;
-use crate::sessions::{end_all, end_sign_ins};
+use crate::guesses;
+use crate::sessions::{end_all, end_sign_ins, hold, put_back};
 use crate::tokens::EndedAccess;
 use acloud_base::passwords::hash_password;
 use acloud_base::rights::commit_rights;
@@ -100,11 +101,23 @@ impl Users {
         password: String,
         change: PasswordBy<'_>,
     ) -> Result<EndedAccess> {
+        self.change_password_staying(id, password, change, None)
+            .await
+    }
+
+    pub async fn change_password_staying(
+        &self,
+        id: i64,
+        password: String,
+        change: PasswordBy<'_>,
+        stays: Option<&str>,
+    ) -> Result<EndedAccess> {
         let hash = hash_password(password).await?;
         let mut tx = match change {
             PasswordBy::Owner { .. } => self.db.begin().await?,
             PasswordBy::Administrator(by) => by.begin_administering(&self.db).await?.0,
         };
+        let held = hold(&mut tx, id, stays).await?;
         let changed = sqlx::query("UPDATE users SET password = $2 WHERE id = $1 AND NOT is_team")
             .bind(id)
             .bind(hash)
@@ -122,7 +135,9 @@ impl Users {
                 end_all(&mut tx, id).await?
             }
         };
+        put_back(&mut tx, held).await?;
         commit_rights(tx).await?;
+        guesses::lift(&self.base, id).await?;
         Ok(ended)
     }
 }

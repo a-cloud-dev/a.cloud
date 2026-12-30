@@ -96,6 +96,7 @@ impl Admin {
         };
         request
             .acting_as(&self.account)
+            .with_session(crate::support::confirmed())
             .header("user-agent", BROWSER)
             .header("accept", "application/json")
             .json(body)
@@ -106,6 +107,7 @@ impl Admin {
         self.app
             .post("/admin/settings/logo")
             .acting_as(&self.account)
+            .with_session(crate::support::confirmed())
             .header("user-agent", BROWSER)
             .body(picture(shade))
             .await

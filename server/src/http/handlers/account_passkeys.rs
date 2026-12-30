@@ -5,7 +5,7 @@ use serde::Deserialize;
 use webauthn_rs::prelude::{CreationChallengeResponse, RegisterPublicKeyCredential};
 
 use crate::http::{Failure, Result};
-use crate::identity::login::{self, Arrival};
+use crate::identity::login::{self, Arrival, DEVICE_KEY};
 use crate::identity::{confirm, webauthn};
 use crate::support::Account;
 
@@ -52,7 +52,13 @@ pub async fn store(
     cloud
         .identity
         .passkeys
-        .add(account.user.id, key.cred_id(), &body.name, &stored)
+        .add_staying(
+            account.user.id,
+            key.cred_id(),
+            &body.name,
+            &stored,
+            session.get::<String>(DEVICE_KEY).as_deref(),
+        )
         .await
         .map_err(|error| Failure::on_field(error, "passkey"))?;
     login::renew(

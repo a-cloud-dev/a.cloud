@@ -43,15 +43,18 @@ async fn only_administrators_change_the_security_settings(app: Application) {
 
     app.put("/admin/security/password-policy")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(json!({"minLength": 14}))
         .await
         .assert_forbidden();
     app.delete("/admin/security/sessions")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
     app.delete(format!("/admin/security/users/{}/tokens", member.user.id))
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
 }
@@ -63,11 +66,13 @@ async fn the_password_policy_changes_what_a_new_password_needs_and_is_audited(ap
 
     app.put("/admin/security/password-policy")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"minLength": 3}))
         .await
         .assert_status(422);
     app.put("/admin/security/password-policy")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"minLength": 14}))
         .await
         .assert_redirect();
@@ -110,6 +115,7 @@ async fn the_password_policy_changes_what_a_new_password_needs_and_is_audited(ap
 
     app.put("/admin/security/password-policy")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"minLength": 10}))
         .await
         .assert_redirect();
@@ -126,6 +132,7 @@ async fn ending_every_session_keeps_mine(app: Application) {
 
     app.delete("/admin/security/sessions")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     assert_eq!(
@@ -172,6 +179,7 @@ async fn the_overview_counts_sessions_and_revoking_tokens_empties_a_person(app: 
 
     app.delete(format!("/admin/security/users/{}/tokens", other.user.id))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     assert!(

@@ -14,11 +14,13 @@ mod steps;
 
 use sqlx::PgPool;
 
+pub use crate::guesses::{Admission, Guesses, Place};
 pub use crate::sessions::{
     ConnectedApp, Listed, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
     mark_of,
 };
 pub use devices::Devices;
+pub(crate) use factors::lift_code_pause;
 pub use factors::{Factors, Guess, TotpState};
 pub use notices::{Notice, Notices};
 pub use passkeys::{PasskeyRow, Passkeys};
@@ -38,6 +40,7 @@ pub struct Identity {
     pub sessions: LoginSessions,
     pub steps: Steps,
     pub devices: Devices,
+    pub guesses: Guesses,
     pub notices: Notices,
     pub policy: Policy,
 }
@@ -52,6 +55,7 @@ impl Identity {
             sessions: LoginSessions::new(db.clone()),
             steps: Steps::new(db.clone()),
             devices: Devices::new(db.clone()),
+            guesses: Guesses::new(db.clone()),
             notices: Notices::new(db.clone()),
             policy: Policy::new(db),
         }

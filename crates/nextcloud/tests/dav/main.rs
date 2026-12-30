@@ -14,6 +14,8 @@ mod client_contract;
 mod common;
 #[cfg(test)]
 mod dead_props;
+
+mod guessing;
 #[cfg(test)]
 mod lock_rules;
 #[cfg(test)]

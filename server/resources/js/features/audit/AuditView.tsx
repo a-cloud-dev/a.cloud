@@ -5,7 +5,6 @@ import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Empty } from '@/ui/Empty'
-import { TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
 import { ROW_CLASS } from '@/ui/Toolbar'
 import { useListKeys } from '@/ui/hooks/useListKeys'
@@ -13,6 +12,7 @@ import { StatusChip } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { AuditDetail } from './AuditDetail'
 import { AuditToolbar } from './AuditToolbar'
+import { Retention } from './Retention'
 import { filtersOf, outcomeText, queryOf, sentenceOf, signalOf, type Filters } from './model'
 
 type Props = { page: AuditPage; settings: AuditSettings }
@@ -77,14 +77,7 @@ export function AuditView({ page, settings }: Props) {
           </Button>
         </div>
       ) : null}
-      <Card title={t('audit.retentionTitle')} description={t('audit.retentionBody')} className="mt-6 max-w-140">
-        <TextField
-          label={t('audit.retentionDays')}
-          type="number"
-          defaultValue={settings.retentionDays}
-          onBlur={(event) => router.put('/admin/audit/settings', { retentionDays: Number(event.target.value) }, { preserveScroll: true })}
-        />
-      </Card>
+      <Retention days={settings.retentionDays} />
       <AuditDetail entry={selected} onClose={() => setSelected(null)} />
     </Page>
   )

@@ -78,3 +78,29 @@ pub async fn stale_session(app: &Application, login: &TestResponse) -> TestRespo
         .with_session(json!({ "identity": { "confirmed": 1 } }))
         .await
 }
+
+pub async fn stored_provider(cloud: &Cloud, issuer: &str) -> acloud_core::identity::Provider {
+    let form = acloud_core::identity::ProviderForm {
+        slug: "there".to_owned(),
+        label: "There".to_owned(),
+        issuer: issuer.to_owned(),
+        client_id: "a.cloud".to_owned(),
+        scopes: "openid".to_owned(),
+        is_enabled: true,
+        auto_create: false,
+        link_by_verified_email: false,
+        allowed_domains: Vec::new(),
+        allowed_groups: Vec::new(),
+        claim_username: "preferred_username".to_owned(),
+        claim_display_name: "name".to_owned(),
+        claim_email: "email".to_owned(),
+        claim_quota: None,
+        claim_groups: None,
+        claim_admin: None,
+        admin_values: Vec::new(),
+        sync_groups: false,
+        provider_handles_second_factor: false,
+    };
+    let created = cloud.identity.providers.create(&form, None).await;
+    created.expect("provider")
+}

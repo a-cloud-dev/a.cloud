@@ -96,8 +96,10 @@ pub async fn cancel(
 pub async fn destroy(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
+    session: Session,
     cloud: Inject<Cloud>,
 ) -> Result<Redirect> {
+    confirm::require(&session)?;
     cloud.identity.links.unlink(account.user.id, id).await?;
 
     Ok(Redirect::back())

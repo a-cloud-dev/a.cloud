@@ -1,6 +1,7 @@
 use acloud_api::{LoginOptions, SsoButton};
+use acloud_base::Error;
 use acloud_core::Cloud;
-use acloud_core::identity::Step;
+use acloud_core::identity::{Admission, Step};
 use acloud_sso::Oidc;
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -12,12 +13,11 @@ use laravel::validation::ValidRequest;
 use crate::http::{Failure, Result};
 use crate::identity::challenge::{self, PendingLogin};
 use crate::identity::login::{self, Arrival, DEVICE_KEY, ERROR_KEY, SignIn};
-use crate::identity::{steps, vault};
+use crate::identity::{known_browser, steps, vault};
 use crate::support::Account;
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 const ADDRESS_LIMIT: Limit = Limit::per_minute(40);
-const NAME_LIMIT: Limit = Limit::per_hour(30);
 
 #[laravel::input]
 #[validate(anyone)]
@@ -61,12 +61,14 @@ pub async fn store(
     cloud: Inject<Cloud>,
     input: ValidRequest<Login>,
 ) -> Result<Redirect> {
-    let key = throttle(&input).await?;
+    let key = throttle(&cloud, &input).await?;
+    let admission = admit(&cloud, &input).await?;
 
     let Some(account) = auth.validate(&input.login, &input.password).await? else {
         refuse(&cloud, &input, "credentials_invalid").await;
         return Err(Failure::invalid("login", "credentials_invalid"));
     };
+    cloud.identity.guesses.forgive(&admission).await?;
     if cloud
         .identity
         .policy
@@ -94,32 +96,45 @@ pub async fn store(
     Ok(login::landing(&session, &cloud).await?)
 }
 
-async fn throttle(input: &ValidRequest<Login>) -> Result<String> {
-    let name = input.login.to_lowercase();
+async fn throttle(cloud: &Cloud, input: &ValidRequest<Login>) -> Result<String> {
+    let name = cloud.identity.guesses.subject(&input.login).await?;
     let ip = input.request().ip();
     let key = format!("login:{name}|{ip}");
     let spraying = format!(
         "login-address:{}",
         acloud_base::address_key(&ip.to_string())
     );
-    let guessing = format!("login-name:{name}");
     if rate_limit::attempt(&spraying, ADDRESS_LIMIT)
         .await?
         .is_err()
     {
         return Err(Failure::invalid("login", "login_throttled:60"));
     }
-    for (bucket, limit) in [(&key, LOGIN_LIMIT), (&guessing, NAME_LIMIT)] {
-        if let Err(blocked) = rate_limit::attempt(bucket, limit).await? {
-            let seconds = blocked.retry_after().as_secs().max(1);
-            return Err(Failure::invalid(
-                "login",
-                format!("login_throttled:{seconds}"),
-            ));
-        }
+    if let Err(blocked) = rate_limit::attempt(&key, LOGIN_LIMIT).await? {
+        let seconds = blocked.retry_after().as_secs().max(1);
+        return Err(Failure::invalid(
+            "login",
+            format!("login_throttled:{seconds}"),
+        ));
     }
 
     Ok(key)
+}
+
+async fn admit(cloud: &Cloud, input: &ValidRequest<Login>) -> Result<Admission> {
+    let arrival = Arrival::of(input.request());
+    let places = known_browser::places(&arrival);
+    let guesses = &cloud.identity.guesses;
+    match guesses.admit(&input.login, &places).await {
+        Ok(admission) => Ok(admission),
+        Err(Error::Throttled) => {
+            guesses
+                .note(&input.login, &arrival.ip, "form", "password_paused")
+                .await?;
+            Err(Failure::invalid("login", "password_paused"))
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 async fn refuse(cloud: &Cloud, input: &ValidRequest<Login>, reason: &str) {

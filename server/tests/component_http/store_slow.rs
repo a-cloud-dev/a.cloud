@@ -37,6 +37,7 @@ async fn post(
     let mut request = app
         .post(INSTALL)
         .acting_as(who)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json");
     for (name, value) in headers {

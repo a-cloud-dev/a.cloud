@@ -180,3 +180,26 @@ pub async fn somebody_waits_for_a_row(db: &PgPool) -> Result<bool> {
     .fetch_one(db)
     .await?)
 }
+
+pub async fn age_attempts(db: &PgPool, seconds: i64, keys_like: &[&str]) -> Result<()> {
+    sqlx::query("UPDATE login_attempts SET started = started - $1 WHERE key LIKE ANY($2)")
+        .bind(seconds)
+        .bind(keys_like)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn age_known_places(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE account_places SET seen_at = seen_at - $1")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn known_places(db: &PgPool) -> Result<i64> {
+    Ok(sqlx::query_scalar("SELECT count(*) FROM account_places")
+        .fetch_one(db)
+        .await?)
+}

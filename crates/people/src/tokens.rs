@@ -4,6 +4,7 @@ use crate::By as Actor;
 use acloud_base::{Attempts, Db, address_key};
 use sqlx::{PgConnection, PgPool};
 
+use crate::guesses::{self, Guesses, Place};
 use crate::identity::second_factor_applies;
 use crate::person_named;
 use crate::users::{User, Users};
@@ -58,6 +59,7 @@ struct LoginAttempt {
 pub struct Tokens {
     db: PgPool,
     users: Users,
+    guesses: Guesses,
     kept: Arc<SignIns>,
     base: Db,
     inflight: Flights,
@@ -67,6 +69,7 @@ impl Tokens {
     pub fn new(db: PgPool, users: Users) -> Self {
         Self {
             base: Db::new(db.clone()),
+            guesses: Guesses::new(db.clone()),
             db,
             users,
             kept: Arc::default(),
@@ -96,7 +99,7 @@ impl Tokens {
             .await?
         {
             Some(claimed) => Ok((claimed.user, By::AppPassword(claimed.token_id))),
-            None => self.password_user(login, secret).await,
+            None => self.password_user(login, secret, client).await,
         };
         let (user, by) = found?;
         self.forgive(&attempt).await?;
@@ -271,11 +274,38 @@ impl Tokens {
         Ok((user, secret))
     }
 
-    async fn password_user(&self, login: &str, secret: &str) -> Result<(User, By)> {
-        let (user, hash) = self.users.verify_login(login, secret).await?;
+    async fn password_user(&self, login: &str, secret: &str, client: &str) -> Result<(User, By)> {
+        let places: Vec<Place> = Place::network(client).into_iter().collect();
+        let guess = match self.guesses.admit(login, &places).await {
+            Ok(guess) => guess,
+            Err(refused) => {
+                if matches!(refused, Error::Throttled) {
+                    self.guesses
+                        .note(login, client, "basic", "password_paused")
+                        .await?;
+                }
+                return Err(refused);
+            }
+        };
+        let (user, hash) = match self.users.verify_login(login, secret).await {
+            Ok(found) => found,
+            Err(error) => {
+                if matches!(error, Error::Unauthorized) {
+                    if secret.len() == TOKEN_LENGTH {
+                        self.guesses.count_once(&guess, secret).await?;
+                    }
+                    self.guesses
+                        .note(login, client, "basic", "password_incorrect")
+                        .await?;
+                }
+                return Err(error);
+            }
+        };
+        self.guesses.forgive(&guess).await?;
         if second_factor_applies(&self.db, user.id).await? {
             return Err(Error::Unauthorized);
         }
+        guesses::remember(&self.db, user.id, &places).await?;
         Ok((user, By::Password(hash)))
     }
 }

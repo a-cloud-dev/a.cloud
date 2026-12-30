@@ -216,6 +216,7 @@ async fn a_reset_ends_app_passwords(app: &Application, admin: &Account, account:
         .expect("an app password");
     app.put(format!("/admin/users/{}/password", account.user.id))
         .acting_as(admin)
+        .with_session(support::confirmed())
         .from("/admin/users")
         .json(json!({ "password": "set by an administrator" }))
         .await

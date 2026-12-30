@@ -5,10 +5,6 @@ use serde_json::json;
 
 use crate::support;
 
-fn fresh() -> serde_json::Value {
-    serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
-}
-
 async fn alive(app: &Application, session: &TestResponse) -> bool {
     app.get("/files")
         .with_cookies_from(session)
@@ -62,7 +58,7 @@ async fn app_passwords_and_login_flows_need_a_fresh_confirmation(app: Applicatio
     assert_eq!(refused.json()["code"], "confirmation_required");
     app.post("/account/apps")
         .acting_as(&account)
-        .with_session(fresh())
+        .with_session(support::confirmed())
         .json(json!({ "name": "phone" }))
         .await
         .assert_status(201);
@@ -79,7 +75,7 @@ async fn app_passwords_and_login_flows_need_a_fresh_confirmation(app: Applicatio
     refused.assert_invalid_messages(&[("confirmation", "confirmation_required")]);
     app.post(format!("/login/flow/{}", flow.login_token))
         .acting_as(&account)
-        .with_session(fresh())
+        .with_session(support::confirmed())
         .await
         .assert_redirect();
 }
@@ -91,6 +87,7 @@ async fn a_policy_that_would_lock_out_its_author_is_refused_with_the_reason(app:
     let refused = app
         .put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .from("/admin/sso")
         .json(json!({ "ssoOnly": false, "twoFactorPolicy": "all" }))
         .await;

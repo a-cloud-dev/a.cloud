@@ -50,6 +50,7 @@ async fn seeded_export(app: &Application, admin: &app::support::Account) -> Stri
     let response = app
         .get("/admin/audit/export?action=export.kept")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .await;
     response.assert_ok();
     response.text()

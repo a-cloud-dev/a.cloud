@@ -1,3 +1,4 @@
+use crate::identity::confirm;
 use crate::support::groups_of;
 use crate::support::{Account, by};
 use acloud_api::{
@@ -16,6 +17,7 @@ use acloud_people::groups::{self, Group};
 use acloud_people::invitations::Invitation;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::session::Session;
 use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
@@ -206,10 +208,14 @@ pub async fn set_groups(
 pub async fn suspend(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
+    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<Suspension>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
+    if !input.is_suspended && cloud.users.find(id).await?.is_disabled {
+        confirm::require(&session)?;
+    }
     let operator = by::operator(&account, &arrived);
     cloud
         .users

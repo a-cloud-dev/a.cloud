@@ -110,3 +110,7 @@ pub async fn app_password(app: &Application, account: &Account) -> String {
 
     secret
 }
+
+pub fn confirmed() -> serde_json::Value {
+    serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
+}

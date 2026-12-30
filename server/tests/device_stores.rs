@@ -85,7 +85,7 @@ async fn a_new_password_ends_no_store_here_or_elsewhere(app: Application) {
         .await;
 
     let seen = asked(&app, &changed, &[&mark, &other]).await;
-    assert_ne!(mark_in(&seen), mark);
+    assert_eq!(mark_in(&seen), mark);
     assert_eq!(seen["ended"], json!([]));
     let there = asked(&app, &elsewhere, &[&other]).await;
     assert_eq!(there["signIn"], Value::Null);

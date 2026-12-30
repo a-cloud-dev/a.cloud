@@ -1,5 +1,6 @@
 use std::net::{IpAddr, SocketAddr};
 
+use acloud_base::relayed;
 use axum::extract::{ConnectInfo, Request};
 use axum::http::HeaderMap;
 use axum::middleware::Next;
@@ -22,6 +23,12 @@ pub struct Edge {
 }
 
 impl Edge {
+    fn untrusted_relay(&self, peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+        let peer = peer?.to_canonical();
+        let relays = headers.contains_key("x-forwarded-for");
+        (relays && !self.proxies.trusts(peer)).then_some(peer)
+    }
+
     fn drop_a_strangers_zone(&self, peer: Option<IpAddr>, headers: &mut HeaderMap) {
         if !peer.is_some_and(|peer| self.proxies.trusts(peer.to_canonical())) {
             headers.remove(self.zone_header.as_str());
@@ -34,22 +41,29 @@ pub fn client_address(peer: IpAddr, headers: &HeaderMap, proxies: &TrustedProxie
     if !proxies.trusts(peer) {
         return peer;
     }
-    let forwarded: Vec<IpAddr> = headers
+    let mut outermost = peer;
+    let forwarded = headers
         .get_all("x-forwarded-for")
         .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .filter_map(|entry| entry.trim().parse::<IpAddr>().ok())
-        .map(|address| address.to_canonical())
-        .collect();
+        .flat_map(|value| value.to_str().unwrap_or("?").split(','));
+    for entry in forwarded.collect::<Vec<_>>().into_iter().rev() {
+        let Some(address) = address_of(entry.trim()) else {
+            return outermost;
+        };
+        if !proxies.trusts(address) {
+            return address;
+        }
+        outermost = address;
+    }
+    outermost
+}
 
-    forwarded
-        .iter()
-        .rev()
-        .find(|address| !proxies.trusts(**address))
-        .or_else(|| forwarded.first())
-        .copied()
-        .unwrap_or(peer)
+fn address_of(entry: &str) -> Option<IpAddr> {
+    let address = entry
+        .parse::<IpAddr>()
+        .or_else(|_| entry.parse::<SocketAddr>().map(|socket| socket.ip()))
+        .or_else(|_| entry.trim_matches(['[', ']']).parse::<IpAddr>());
+    Some(address.ok()?.to_canonical())
 }
 
 pub async fn stamp_client_address(
@@ -62,13 +76,14 @@ pub async fn stamp_client_address(
         .get::<ConnectInfo<SocketAddr>>()
         .map(|info| info.0.ip());
     edge.drop_a_strangers_zone(peer, request.headers_mut());
+    let relay = edge.untrusted_relay(peer, request.headers());
     if let Some(peer) = peer {
         let address = client_address(peer, request.headers(), &edge.proxies);
         request
             .extensions_mut()
             .insert(acloud_rights::zones::ClientAddress(address.to_string()));
     }
-    next.run(request).await
+    relayed::through(relay, next.run(request)).await
 }
 
 #[cfg(test)]
@@ -129,5 +144,19 @@ mod tests {
         );
 
         assert_eq!(found, "198.51.100.1".parse::<IpAddr>().expect("ip"));
+    }
+
+    #[test]
+    fn a_client_cannot_name_itself_in_front_of_what_the_proxy_added() {
+        let peer = "10.0.0.1".parse().expect("address");
+        for (value, expected) in [
+            ("6.6.6.6, 198.51.100.7:443", "198.51.100.7"),
+            ("6.6.6.6, [2001:db8::7]:443", "2001:db8::7"),
+            ("6.6.6.6, unknown", "10.0.0.1"),
+            ("6.6.6.6, unknown, 10.0.0.2", "10.0.0.2"),
+        ] {
+            let found = client_address(peer, &headers(value), &proxies());
+            assert_eq!(found.to_string(), expected, "{value}");
+        }
     }
 }

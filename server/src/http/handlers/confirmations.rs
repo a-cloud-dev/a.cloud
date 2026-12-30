@@ -1,3 +1,4 @@
+use acloud_api::ConfirmationMethods;
 use acloud_core::Cloud;
 use acloud_core::identity::Step;
 use laravel::hash::Password;
@@ -22,12 +23,35 @@ pub struct Confirmation {
     code: Option<String>,
 }
 
+async fn may_use_password(cloud: &Cloud, account: &Account) -> Result<bool> {
+    let user = &account.user;
+    let policy = &cloud.identity.policy;
+    Ok(!policy.refuses_password(user.is_admin).await?
+        && cloud.identity.links.has_password(user.id).await?)
+}
+
 async fn throttled(account: &Account, ip: std::net::IpAddr) -> Result<()> {
     let key = format!("confirm:{}|{ip}", account.user.id);
     if rate_limit::attempt(&key, CONFIRM_LIMIT).await?.is_err() {
         return Err(Failure::invalid("confirmation", "throttled"));
     }
     Ok(())
+}
+
+pub async fn methods(
+    Authenticated(account): Authenticated<Account>,
+    session: Session,
+    cloud: Inject<Cloud>,
+) -> Result<Json<ConfirmationMethods>> {
+    let id = account.user.id;
+    let factors = &cloud.identity.factors;
+    let has_authenticator = factors.totp(id).await?.is_some_and(|t| t.is_confirmed);
+    Ok(Json(ConfirmationMethods {
+        password: may_use_password(&cloud, &account).await?,
+        code: has_authenticator || factors.recovery_remaining(id).await? > 0,
+        passkey: !cloud.identity.passkeys.list(id).await?.is_empty(),
+        fresh: confirm::is_fresh(&session),
+    }))
 }
 
 pub async fn store(
@@ -47,11 +71,12 @@ pub async fn store(
                 }
                 Err(error) => return Err(error.into()),
             };
-            let valid = cloud
-                .users
-                .verify_password_of(user.id, password.as_str())
-                .await
-                .is_ok();
+            let valid = may_use_password(&cloud, &account).await?
+                && cloud
+                    .users
+                    .verify_password_of(user.id, password.as_str())
+                    .await
+                    .is_ok();
             if valid {
                 cloud.identity.factors.forgive(&guess).await?;
             }

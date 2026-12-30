@@ -1,5 +1,6 @@
 iam = ["iam_rules"]
 identity = [
+    "account_places",
     "ended_sign_ins",
     "identities",
     "known_devices",

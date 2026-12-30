@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session", "server/tests/hardening/known_places.rs::strangers_cannot_lock_out_a_browser_or_network_used_before", "server/tests/hardening/known_places.rs::a_right_password_alone_makes_no_place_known", "server/tests/hardening/known_places.rs::a_forged_forwarded_address_makes_no_place_known", "crates/nextcloud/tests/dav/guessing.rs::one_account_has_one_budget_of_guesses_across_all_addresses"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
@@ -669,8 +669,8 @@ id = "two-factor.confirmation"
 area = "account"
 title = "Turning protection off, changing passkeys and showing recovery codes need a confirmation from the last five minutes"
 status = "done"
-endpoints = ["POST /account/security/confirm", "POST /account/security/confirm/passkey/options", "POST /account/security/confirm/passkey"]
-tests = ["server/tests/second_factor/confirmation.rs::a_fresh_sign_in_may_turn_protection_off_and_a_stale_session_may_not", "server/tests/second_factor/confirmation.rs::confirming_with_the_password_a_code_or_a_recovery_code_unlocks_for_a_while"]
+endpoints = ["GET /account/security/confirm", "POST /account/security/confirm", "POST /account/security/confirm/passkey/options", "POST /account/security/confirm/passkey"]
+tests = ["server/tests/second_factor/confirmation.rs::a_fresh_sign_in_may_turn_protection_off_and_a_stale_session_may_not", "server/tests/second_factor/confirmation.rs::confirming_with_the_password_a_code_or_a_recovery_code_unlocks_for_a_while", "server/tests/hardening/fresh_confirmation.rs::the_dialog_learns_which_ways_an_account_has"]
 [feature.ui]
 route = "/account/security"
 control = "Confirm it is you card"

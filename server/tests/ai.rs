@@ -42,6 +42,7 @@ async fn a_refused_ai_form_names_the_field_and_keeps_the_key_out_of_the_session(
 ) {
     app.put("/admin/ai")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/ai")
         .json(ai_form("not a model"))
         .header("accept", support::VISIT)
@@ -54,6 +55,7 @@ async fn the_connection_test_tells_its_result_on_the_page_once(app: &Application
     let probe = app
         .post("/admin/ai/test")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/ai")
         .json(json!({}))
         .header("accept", support::VISIT)
@@ -106,6 +108,7 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
 
     app.put("/admin/ai")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/ai")
         .json(ai_form("qwen2.5:14b"))
         .header("accept", support::VISIT)

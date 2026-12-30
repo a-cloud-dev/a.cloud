@@ -7,6 +7,7 @@ use crate::handlers::{
     app_password, autocomplete, avatar, capabilities, groupfolders, login_flow, notifications,
     preview, sharees, shares, status, unified_search, user, webfinger,
 };
+use crate::own_site::refuse_writes_of_other_sites;
 use crate::search_limit::limit_searches;
 
 const OCS_ROOTS: [&str; 4] = [
@@ -22,7 +23,10 @@ pub fn routes(route: &mut Router) {
         route.prefix(root).group(plain);
     }
     for root in OCS_ROOTS {
-        route.prefix(root).group(ocs);
+        route
+            .prefix(root)
+            .middleware(refuse_writes_of_other_sites)
+            .group(ocs);
     }
     route.get("/.well-known/webfinger", webfinger::show);
 }

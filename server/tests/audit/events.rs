@@ -200,6 +200,7 @@ async fn only_administrators_search_the_log_and_set_the_retention(app: Applicati
         .has_count("page.events", 0);
     app.put("/admin/audit/settings")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({ "retentionDays": 30 }))
         .await
         .assert_redirect();

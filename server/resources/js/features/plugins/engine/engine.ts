@@ -113,6 +113,7 @@ export function requirements(engine: ComponentEngineView): Requirement[] {
 }
 
 export function failureOf(errors: Readonly<Record<string, string>>): Failure | null {
+  if (errors.confirmation !== undefined) return null
   if (errors.revision !== undefined) return { kind: 'conflict', reason: null }
   if (errors.generation !== undefined) return { kind: 'refused', reason: errors.generation }
   const reason = Object.values(errors)[0]

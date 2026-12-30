@@ -207,6 +207,7 @@ pub async fn add_provider(app: &Application, overrides: Value) {
     let admin = crate::support::member(app, "root", true).await;
     app.post("/admin/sso/providers")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/sso")
         .json(provider_body(overrides))
         .await

@@ -1,4 +1,5 @@
 import type { MessageKey } from '@/i18n'
+import { shownErrors } from '@/i18n/serverErrors'
 import type { StoreOutdatedRefusal } from '@/types/api'
 
 export type Refusal = { message: MessageKey; app?: string; details: string }
@@ -15,7 +16,7 @@ const WHY: Readonly<Record<string, MessageKey>> = {
 const NEEDS_UPDATE: keyof StoreOutdatedRefusal = 'needsUpdate'
 
 export function refusalOf(errors: Readonly<Record<string, string>>): Refusal | null {
-  const found = Object.entries(errors).filter(([field]) => field !== NEEDS_UPDATE)
+  const found = shownErrors(errors).filter(([field]) => field !== NEEDS_UPDATE)
   const app = errors[NEEDS_UPDATE]
   if (found.length === 0 && app === undefined) return null
   const details = found.map(([field, reason]) => `${field}: ${reason}`).join('\n')

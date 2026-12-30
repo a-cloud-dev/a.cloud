@@ -238,6 +238,7 @@ async fn an_app_that_does_not_fit_is_refused_by_name() {
         .app
         .post("/admin/plugins/components/activate")
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("x-inertia", "true")
         .json(body)

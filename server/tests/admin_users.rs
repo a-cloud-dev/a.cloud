@@ -22,21 +22,24 @@ async fn only_administrators_reach_the_user_management_routes(app: Application) 
     }
     app.post("/admin/users/import")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(json!({"csv": "username\nx", "dryRun": true, "allOrNothing": false}))
         .await
         .assert_forbidden();
     app.post("/admin/invitations")
-        .acting_as(&member)
+        .acting_as(&member).with_session(crate::support::confirmed())
         .json(json!({"email": "a@example.org", "displayName": "", "groupIds": [], "quotaBytes": null, "validDays": 7}))
         .await
         .assert_forbidden();
     app.put(format!("/admin/users/{id}/groups"))
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(json!({"groupIds": []}))
         .await
         .assert_forbidden();
     app.delete(format!("/admin/users/{id}/sessions"))
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
 }
@@ -93,6 +96,7 @@ async fn the_detail_page_edits_groups(app: Application) {
 
     app.put(format!("/admin/users/{id}/groups"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"groupIds": [staff.id]}))
         .await
         .assert_redirect();
@@ -144,6 +148,7 @@ async fn the_detail_page_ends_sessions(app: Application) {
     let first = cloud.identity.sessions.list(id).await.expect("list")[0].id;
     app.delete(format!("/admin/users/{id}/sessions/{first}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     assert_eq!(
@@ -152,6 +157,7 @@ async fn the_detail_page_ends_sessions(app: Application) {
     );
     app.delete(format!("/admin/users/{id}/sessions"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     assert!(
@@ -172,6 +178,7 @@ async fn the_import_previews_then_creates(app: Application) {
     let preview = app
         .post("/admin/users/import")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"csv": csv, "dryRun": true, "allOrNothing": false}))
         .await;
     preview.assert_ok().assert_json(json!({
@@ -181,6 +188,7 @@ async fn the_import_previews_then_creates(app: Application) {
     let done = app
         .post("/admin/users/import")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"csv": csv, "dryRun": false, "allOrNothing": false}))
         .await;
     done.assert_ok();
@@ -197,6 +205,7 @@ async fn the_import_previews_then_creates(app: Application) {
     assert!(cloud.users.find_by_username("new.one").await.is_ok());
     app.post("/admin/users/import")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({"csv": "", "dryRun": true, "allOrNothing": false}))
         .await
         .assert_status(422);
@@ -205,7 +214,7 @@ async fn the_import_previews_then_creates(app: Application) {
 async fn invite(app: &Application, admin: &app::support::Account, email: &str) -> (i64, String) {
     let created = app
         .post("/admin/invitations")
-        .acting_as(admin)
+        .acting_as(admin).with_session(crate::support::confirmed())
         .json(json!({"email": email, "displayName": "", "groupIds": [], "quotaBytes": null, "validDays": 7}))
         .await;
     created.assert_ok();
@@ -281,6 +290,7 @@ async fn a_revoked_invitation_never_works(app: Application) {
 
     app.delete(format!("/admin/invitations/{id}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     app.get(format!("/invite/{token}")).await.assert_not_found();
@@ -323,6 +333,7 @@ async fn an_administrator_confirms_an_address_in_one_step(app: Application) {
 
     app.post(path.clone())
         .acting_as(&mia)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
     app.get("/admin/users")
@@ -330,7 +341,11 @@ async fn an_administrator_confirms_an_address_in_one_step(app: Application) {
         .await
         .assert_inertia()
         .equals("users.0.emailConfirmed", false);
-    app.post(path).acting_as(&admin).await.assert_redirect();
+    app.post(path)
+        .acting_as(&admin)
+        .with_session(crate::support::confirmed())
+        .await
+        .assert_redirect();
 
     let found = cloud.users.find(mia.user.id).await.expect("user");
     assert_eq!(found.confirmed_email(), Some("mia@example.org"));

@@ -179,7 +179,9 @@ pub(crate) async fn install(
         operator,
     };
     installing::prepared(&headers, asked, async move {
-        wanted.install().await.map_err(laravel::Error::from)
+        Box::pin(wanted.install())
+            .await
+            .map_err(laravel::Error::from)
     })
     .await
 }

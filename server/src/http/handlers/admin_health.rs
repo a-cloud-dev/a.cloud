@@ -1,4 +1,7 @@
+use std::net::IpAddr;
+
 use acloud_api::{HealthCheckView, HealthFact, HealthStatus, SearchGivenUp};
+use acloud_base::relayed;
 use acloud_core::Cloud;
 use acloud_core::health::{self, Check, Status};
 use acloud_render::Protection;
@@ -52,6 +55,7 @@ pub(crate) async fn show(
                 cloud_config.data_dir.clone(),
                 Engine::clone(&runtime),
                 language,
+                relayed::relay(),
             ),
         ),
     ))
@@ -62,6 +66,7 @@ async fn check_data(
     data_dir: std::path::PathBuf,
     runtime: Engine,
     language: String,
+    relay: Option<IpAddr>,
 ) -> Result<Value> {
     let mut found = health::checks(&cloud, &data_dir).await;
     found.push(binary("renderer", acloud_render::child_program()));
@@ -70,6 +75,7 @@ async fn check_data(
     found.push(health::plugin_storage(&cloud).await);
     found.push(probes::sandbox(Protection::of_this_kernel()));
     found.extend(runtime.parts_checks(&language).await);
+    found.push(probes::forwarding(relay));
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 

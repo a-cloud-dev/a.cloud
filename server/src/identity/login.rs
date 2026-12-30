@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::identity::audit::{Actor, Object, record};
-use crate::identity::steps;
+use crate::identity::{known_browser, steps};
 use crate::support::Account;
 
 const ASKED_FOR: &str = "url.intended";
@@ -16,6 +16,7 @@ pub const ERROR_KEY: &str = "sso_error";
 pub struct Arrival {
     pub ip: String,
     pub user_agent: String,
+    pub browser: Option<String>,
 }
 
 impl Arrival {
@@ -23,6 +24,7 @@ impl Arrival {
         Self {
             ip: request.ip().to_string(),
             user_agent: request.header("user-agent").unwrap_or_default().to_owned(),
+            browser: known_browser::of(request),
         }
     }
 }
@@ -98,7 +100,9 @@ pub async fn renew(
 ) -> laravel::Result<()> {
     let renewed = cloud.users.credentials(user_id).await?;
     enter(auth, session, cloud, &Account::from(renewed), false).await?;
-    bind(session, cloud, arrival, user_id, "session", None).await?;
+    if !session.has(DEVICE_KEY) {
+        bind(session, cloud, arrival, user_id, "session", None).await?;
+    }
     super::confirm::mark(session);
 
     Ok(())
@@ -193,6 +197,7 @@ pub async fn bind(
         })
         .await?;
     session.put(DEVICE_KEY, token);
+    known_browser::know(session, cloud, arrival, user_id).await?;
     Ok(())
 }
 

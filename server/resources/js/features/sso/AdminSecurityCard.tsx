@@ -13,7 +13,10 @@ export function AdminSecurityCard({ settings, enrolled }: Props) {
   return (
     <Card title={t('admin.twofactor.title')} description={t('admin.twofactor.body')} label={t('admin.twofactor.policy')}>
       <div className="max-w-80">
-        <SelectField label={t('admin.twofactor.policy')} value={settings.twoFactorPolicy} onChange={(event) => router.put('/admin/sso/settings', { ...settings, twoFactorPolicy: event.target.value }, { preserveScroll: true })}>
+        <SelectField label={t('admin.twofactor.policy')} value={settings.twoFactorPolicy} onChange={(event) => {
+          const twoFactorPolicy = event.target.value
+          router.put('/admin/sso/settings', { ...settings, twoFactorPolicy }, { preserveScroll: true })
+        }}>
           <option value="off">{t('admin.twofactor.off')}</option>
           <option value="optional">{t('admin.twofactor.optional')}</option>
           <option value="admins">{t('admin.twofactor.admins')}</option>

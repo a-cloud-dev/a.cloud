@@ -60,7 +60,12 @@ async fn trace(mut request: Request, next: Next, stateless: bool) -> laravel::Re
     let claimed_login = basic_login.as_deref().filter(|_| is_refused_login);
     let proven_login = basic_login.as_deref().filter(|_| !is_refused_login);
     let actor = actor_of(account.as_ref(), &cloud, proven_login).await;
-    let object = Object::new(matched.object, &matched.id, label);
+    let id = if matched.object == "client" {
+        ""
+    } else {
+        &matched.id
+    };
+    let object = Object::new(matched.object, id, label);
     let noted = response.extensions().get::<Noted>();
     let details: Vec<(&str, &str)> = claimed_login
         .map(|login| ("claimedLogin", login))
@@ -99,6 +104,13 @@ async fn label_of(cloud: &Cloud, matched: &Matched, request: &Request) -> String
             .ok()
             .and_then(|groups| groups.into_iter().find(|group| group.id == id))
             .map(|group| group.name),
+        ("client", _) => Some(
+            cloud
+                .tokens
+                .flow_client(&matched.id)
+                .await
+                .unwrap_or_default(),
+        ),
         ("provider", Ok(id)) => cloud
             .identity
             .providers

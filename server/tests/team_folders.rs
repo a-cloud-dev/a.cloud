@@ -27,6 +27,7 @@ async fn team_folders_are_for_administrators_only(app: Application) {
         .assert_forbidden();
     app.post("/admin/team-folders")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(json!({"name": "Mine", "quotaBytes": null}))
         .await
         .assert_forbidden();
@@ -38,12 +39,14 @@ async fn an_administrator_creates_a_team_folder_and_names_stay_unique(app: Appli
 
     app.post("/admin/team-folders")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/team-folders")
         .json(json!({"name": "Marketing", "quotaBytes": 1000}))
         .await
         .assert_redirect_back();
     app.post("/admin/team-folders")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/team-folders")
         .form([("name", "marketing")])
         .await
@@ -75,6 +78,7 @@ async fn group_roles_decide_who_gets_the_folder(app: Application) {
 
     app.put(format!("/admin/team-folders/{}/groups", team.id))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/team-folders")
         .json(json!({"groupId": group.id, "role": "editor"}))
         .await
@@ -103,6 +107,7 @@ async fn unknown_roles_are_refused_and_removed_groups_lose_the_folder(app: Appli
 
     app.put(format!("/admin/team-folders/{}/groups", team.id))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/team-folders")
         .form([
             ("groupId", group.id.to_string()),
@@ -115,6 +120,7 @@ async fn unknown_roles_are_refused_and_removed_groups_lose_the_folder(app: Appli
         team.id, group.id
     ))
     .acting_as(&admin)
+    .with_session(crate::support::confirmed())
     .from("/admin/team-folders")
     .await
     .assert_redirect_back();
@@ -130,6 +136,7 @@ async fn team_folders_can_be_deleted_restored_and_purged(app: Application) {
 
     app.delete(format!("{url}/purge"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
     for (verb, path) in [
@@ -144,6 +151,7 @@ async fn team_folders_can_be_deleted_restored_and_purged(app: Application) {
         };
         request
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .from("/admin/team-folders")
             .await
             .assert_redirect_back();

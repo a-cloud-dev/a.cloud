@@ -51,6 +51,7 @@ fn doors() -> Vec<(&'static str, String)> {
 async fn switch(app: &Application, admin: &Account, on: bool) {
     app.put("/admin/settings")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .json(json!({
             "name": "Acme", "language": "en", "startPage": "home",
             "linksEnabled": true, "linkExpiryDays": 0, "linkPasswordRequired": false,

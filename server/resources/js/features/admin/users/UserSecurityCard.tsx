@@ -31,7 +31,7 @@ export function FactorsCard({ id, name, factors }: { id: number; name: string; f
           confirmLabel={t('admin.user.resetFactors')}
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
-            router.delete(`/admin/users/${id}/second-factor`, keep)
+            router.delete(`/admin/users/${id}/second-factor`, { ...keep })
             setConfirming(false)
           }}
         />

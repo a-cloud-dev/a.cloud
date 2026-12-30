@@ -55,6 +55,7 @@ export const en = {
   'notices.read': 'Mark all as read',
   'sessions.noApps': 'No apps are connected.',
   'notices.newDevice': 'New sign-in from {device} · {ip}',
+  'notices.codesGuessed': 'Many wrong codes were tried for your account, so codes from new networks are paused for up to a day. If that was not you, somebody knows your password: change it now.',
   'account.appFiles.defaults': 'Default apps',
   'account.appFiles.defaultFor': '.{extension} files',
   'account.appFiles.automatic': 'Automatic',

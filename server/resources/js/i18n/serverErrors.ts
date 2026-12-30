@@ -15,6 +15,7 @@ const CODES: Record<string, MessageKey> = {
   password_required: 'error.code.password_required',
   password_throttled: 'error.code.password_throttled',
   credentials_invalid: 'error.code.credentials_invalid',
+  password_paused: 'error.code.password_paused',
   login_throttled: 'error.code.login_throttled',
   cannot_delete_self: 'error.code.cannot_delete_self',
   last_administrator: 'error.code.last_administrator',
@@ -61,6 +62,10 @@ export function serverError(t: Translator, raw: string | null | undefined): stri
   const key = CODES[match[1] ?? '']
   if (!key) return t('error.generic')
   return t(key, { n: Number(match[2] ?? 0) })
+}
+
+export function shownErrors(errors: Readonly<Record<string, string>>): [string, string][] {
+  return Object.entries(errors).filter(([, code]) => code !== 'confirmation_required')
 }
 
 function codeOf(failure: unknown): string | null {

@@ -222,6 +222,7 @@ instance = "InstanceInfo"
 "POST /account/security/totp" = { output = "TotpSetup", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "PUT /account/security/totp" = { input = "CodeRequest", output = "RecoveryCodes", access = "session", trail = { action = "two_factor.totp.enable", object = "user" } }
 "POST /account/security/recovery-codes" = { output = "RecoveryCodes", access = "session", trail = { action = "two_factor.recovery.regenerate", object = "user" } }
+"GET /account/security/confirm" = { output = "ConfirmationMethods", access = "session" }
 "POST /account/security/confirm" = { input = "ConfirmationRequest", output = "204", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /account/security/confirm/passkey/options" = { output = "PasskeyRequestOptions", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }
 "POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session", trail = { none = "only prepares or asks, the step that follows is recorded" } }

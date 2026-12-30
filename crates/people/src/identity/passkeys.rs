@@ -1,3 +1,5 @@
+use super::recovery;
+use crate::sessions::{hold, put_back};
 use sqlx::PgPool;
 
 use acloud_base::secret::unix_now;
@@ -65,6 +67,18 @@ impl Passkeys {
         name: &str,
         credential: &str,
     ) -> Result<i64> {
+        self.add_staying(user_id, credential_id, name, credential, None)
+            .await
+    }
+
+    pub async fn add_staying(
+        &self,
+        user_id: i64,
+        credential_id: &[u8],
+        name: &str,
+        credential: &str,
+        stays: Option<&str>,
+    ) -> Result<i64> {
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM passkeys WHERE user_id = $1")
             .bind(user_id)
             .fetch_one(&self.db)
@@ -76,7 +90,9 @@ impl Passkeys {
             "" => "Passkey",
             name => name,
         };
-        sqlx::query_scalar(
+        let mut tx = self.db.begin().await?;
+        let held = hold(&mut tx, user_id, stays).await?;
+        let added = sqlx::query_scalar(
             "INSERT INTO passkeys (user_id, credential_id, name, credential, created_at)
              VALUES ($1, $2, $3, $4, $5) RETURNING id",
         )
@@ -85,9 +101,12 @@ impl Passkeys {
         .bind(name.chars().take(MAX_NAME).collect::<String>())
         .bind(credential)
         .bind(unix_now())
-        .fetch_one(&self.db)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|error| Error::from(error).or_exists("passkey"))
+        .map_err(|error| Error::from(error).or_exists("passkey"))?;
+        put_back(&mut tx, held).await?;
+        tx.commit().await?;
+        Ok(added)
     }
 
     pub async fn record_use(
@@ -118,6 +137,6 @@ impl Passkeys {
         if removed.rows_affected() == 0 {
             return Err(Error::NotFound);
         }
-        Ok(())
+        recovery::drop_without_factor(&self.db, user_id).await
     }
 }

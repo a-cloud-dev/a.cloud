@@ -74,6 +74,7 @@ impl Model {
         });
         app.put("/admin/ai")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .from("/admin/ai")
             .json(settings)
             .header("accept", support::VISIT)
@@ -88,7 +89,12 @@ async fn asked(app: &Application, person: &Account, title: Option<&str>) -> Valu
         "messages": [{"role": "user", "content": "please"}],
         "context": {"app": "files", "path": "/files", "title": title},
     });
-    let answer = app.post("/ai/chat").acting_as(person).json(request).await;
+    let answer = app
+        .post("/ai/chat")
+        .acting_as(person)
+        .with_session(crate::support::confirmed())
+        .json(request)
+        .await;
     answer.assert_ok().json()
 }
 
@@ -219,6 +225,7 @@ async fn a_step_that_waits_for_a_yes_says_so_as_a_code(app: Application) {
     let refused = app
         .post("/ai/confirm")
         .acting_as(&person)
+        .with_session(crate::support::confirmed())
         .json(refused)
         .await;
     assert_eq!(
@@ -244,10 +251,18 @@ async fn an_error_of_the_provider_reaches_the_page_as_a_code_and_never_as_its_te
         "messages": [{"role": "user", "content": "please"}],
         "context": {"app": "files", "path": "/files"},
     });
-    let streamed = app.post("/ai/chat/stream").acting_as(&person);
+    let streamed = app
+        .post("/ai/chat/stream")
+        .acting_as(&person)
+        .with_session(crate::support::confirmed());
     let streamed = streamed.json(request.clone()).await.text();
     assert!(streamed.contains("key_refused"), "{streamed}");
-    let whole = app.post("/ai/chat").acting_as(&person).json(request).await;
+    let whole = app
+        .post("/ai/chat")
+        .acting_as(&person)
+        .with_session(crate::support::confirmed())
+        .json(request)
+        .await;
     for page in [streamed, whole.text()] {
         assert!(
             !page.contains("sk-abc") && !page.contains("10.0.0.5"),
@@ -258,6 +273,7 @@ async fn an_error_of_the_provider_reaches_the_page_as_a_code_and_never_as_its_te
     let probe = app
         .post("/admin/ai/test")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/ai")
         .json(json!({}))
         .header("accept", support::VISIT)

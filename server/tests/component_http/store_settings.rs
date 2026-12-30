@@ -79,6 +79,7 @@ async fn installed(app: Release) -> World {
         .app
         .post(format!("/store/apps/{id}/install"))
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(request)
@@ -92,6 +93,7 @@ async fn save(world: &World, account: &Account, id: &str, values: Value) -> (u16
         .app
         .put(format!("/admin/plugins/{id}/component-settings"))
         .acting_as(account)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(json!({ "values": values }))
@@ -179,6 +181,7 @@ async fn a_wrong_value_is_named_at_its_setting_and_nothing_is_saved() {
             .app
             .put(format!("/admin/plugins/{HARBOUR}/component-settings"))
             .acting_as(&world.admin)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("x-inertia", "true")
             .from("/admin/apps/harbour")

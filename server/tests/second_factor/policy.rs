@@ -7,6 +7,7 @@ use crate::support;
 async fn set_policy(app: &Application, admin: &app::support::Account, policy: &str) {
     app.put("/admin/sso/settings")
         .acting_as(admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": false, "twoFactorPolicy": policy }))
         .await
         .assert_redirect();
@@ -37,6 +38,7 @@ async fn a_policy_for_administrators_sends_only_them_to_set_a_factor_up(app: App
     page.assert_inertia().equals("security.mustEnroll", true);
     app.put("/admin/sso/settings")
         .acting_as(&admin)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": false, "twoFactorPolicy": "off" }))
         .await
         .assert_forbidden();
@@ -65,6 +67,7 @@ async fn only_administrators_change_the_policy(app: Application) {
 
     app.put("/admin/sso/settings")
         .acting_as(&member)
+        .with_session(support::confirmed())
         .json(json!({ "ssoOnly": false, "twoFactorPolicy": "off" }))
         .await
         .assert_forbidden();

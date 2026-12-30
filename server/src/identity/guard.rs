@@ -5,6 +5,7 @@ use laravel::http::header::SET_COOKIE;
 use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
+use super::known_browser;
 use super::login::{Arrival, DEVICE_KEY, bind_remembered};
 use crate::services::signed_in;
 use crate::support::Account;
@@ -133,12 +134,13 @@ pub async fn every_sign_in_is_listed(
         if is_asked_by_a_page && response.status() == StatusCode::UNAUTHORIZED {
             response.extensions_mut().insert(KeepsItsCookies);
         }
-        return Ok(response);
+        return Ok(known_browser::hand_out(&session, response));
     };
     if owner != Some(account.user.id) && !list(&session, &cloud, &request, &account).await? {
         auth.logout().await?;
     }
-    Ok(next.run(request).await)
+    let response = next.run(request).await;
+    Ok(known_browser::hand_out(&session, response))
 }
 
 async fn list(

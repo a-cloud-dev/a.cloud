@@ -26,6 +26,7 @@ async fn a_stored_change_of_rights_is_a_success_without_the_other_servers(app: A
     let request = app
         .post("/admin/iam/rules")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/permissions")
         .header("accept", support::VISIT)
         .json(rule);
@@ -58,6 +59,7 @@ async fn a_change_that_touches_no_right_waits_for_no_server(app: Application) {
     let request = app
         .put(format!("/files?parentId={home}&name=letter.txt"))
         .acting_as(&mia)
+        .with_session(crate::support::confirmed())
         .header("content-type", "application/octet-stream")
         .header("accept", "application/json")
         .body("hello");
