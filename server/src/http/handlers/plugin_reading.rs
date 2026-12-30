@@ -10,7 +10,7 @@ use crate::http::Result;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_choices::{gifts, refused};
 use crate::http::middleware::zone::ResolvedZone;
-use crate::support::Account;
+use crate::support::{Account, by};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -37,14 +37,14 @@ pub(crate) async fn show(
     cloud: Inject<Cloud>,
 ) -> Result<Json<ReadingView>> {
     let caller = caller(&account, &zone);
-    let by = Giving {
+    let giving = Giving {
         scope: caller.scope.as_str(),
         tenant: caller.tenant.as_str(),
         plugin: &plugin,
         person: account.user.id,
     };
     let gifts = gifts(&cloud);
-    let reading = gifts.reading_of(by).await.map_err(refused)?;
+    let reading = gifts.reading_of(giving).await.map_err(refused)?;
     let why = gifts
         .reading_why(&plugin, &account.user.language)
         .await
@@ -69,14 +69,15 @@ pub(crate) async fn choose(
     input: ValidRequest<Choice>,
 ) -> Result<Json<ReadingAnswer>> {
     refuse_other_sites(&headers)?;
-    let (input, _) = input.into_parts();
+    let (input, arrived) = input.into_parts();
+    let client = by::client(&arrived);
     let input = ReadingRequest {
         allow: input.allow,
         kinds: input.kinds,
         with_shared: input.with_shared,
     };
     let caller = caller(&account, &zone);
-    let by = Giving {
+    let giving = Giving {
         scope: caller.scope.as_str(),
         tenant: caller.tenant.as_str(),
         plugin: &plugin,
@@ -85,11 +86,14 @@ pub(crate) async fn choose(
     let gifts = gifts(&cloud);
     let left_agents = if input.allow {
         gifts
-            .allow_reading(by, input.kinds, input.with_shared)
+            .allow_reading(giving, &client, input.kinds, input.with_shared)
             .await
             .map_err(refused)?
     } else {
-        gifts.refuse_reading(by).await.map_err(refused)?;
+        gifts
+            .refuse_reading(giving, &client)
+            .await
+            .map_err(refused)?;
         0
     };
     Ok(Json(ReadingAnswer { left_agents }))
@@ -100,14 +104,19 @@ pub(crate) async fn destroy(
     Extension(zone): Extension<ResolvedZone>,
     Params(plugin): Params<String>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Redirect> {
     let caller = caller(&account, &zone);
-    let by = Giving {
+    let giving = Giving {
         scope: caller.scope.as_str(),
         tenant: caller.tenant.as_str(),
         plugin: &plugin,
         person: account.user.id,
     };
-    gifts(&cloud).take_reading_back(by).await.map_err(refused)?;
+    let client = by::client(&request);
+    gifts(&cloud)
+        .take_reading_back(giving, &client)
+        .await
+        .map_err(refused)?;
     Ok(Redirect::back())
 }

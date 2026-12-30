@@ -35,10 +35,13 @@ fn call(route: &'static str, body: &Value) -> Call {
     }
 }
 
+const READS_ALL: &str = "[[reads_all]]\nkinds = [\"application/pdf\"]\n\
+    why = { en = \"Shows your documents\" }\n";
+
 fn app_with_everything() -> Release {
     let mut release = release(PLUGIN, "1.0.0", Fixture::Gallery);
     release.scopes = r#""acloud:platform/files", "acloud:platform/servers""#;
-    release.sections = SECTIONS;
+    release.sections = Box::leak(format!("{SECTIONS}{READS_ALL}").into_boxed_str());
     release.assets.push(("page/page.js", b"export {}".to_vec()));
     release.assets.push(("page/page.json", PAGE.into()));
     release
@@ -60,16 +63,27 @@ fn rule(name: &str) -> Value {
     })
 }
 
+fn of_reading(route: &'static str, body: &Value) -> Call {
+    let at = call(route, body);
+    Call {
+        path: at.path.replace("{plugin}", PLUGIN),
+        ..at
+    }
+}
+
 fn calls_of_apps() -> Vec<Call> {
     let of = json!({ "host": HOST, "port": 8443 });
     let server = json!({ "need": "requests", "host": HOST, "port": 8443, "inNetwork": false,
         "ca": null });
     let opens = json!({ "extension": "docx", "isDefault": true });
+    let agreed = json!({ "allow": true, "kinds": ["application/pdf"], "withShared": false });
     vec![
         call("PUT /admin/plugins/{id}/component-servers", &server),
         call("PUT /admin/plugins/{id}/component-servers/network", &of),
         call("DELETE /admin/plugins/{id}/component-servers", &of),
         call("PUT /admin/apps/{id}/opens", &opens),
+        of_reading("PUT /account/app-files/{plugin}/reading", &agreed),
+        of_reading("DELETE /account/app-files/{plugin}/reading", &Value::Null),
     ]
 }
 

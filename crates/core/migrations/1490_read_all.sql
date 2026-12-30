@@ -200,14 +200,9 @@ BEGIN
                 is_used = is_used OR effect ->> 'kind' = 'release'
             WHERE id = effect ->> 'key' AND tenant = of_tenant AND plugin_id = of_plugin;
         ELSIF effect ->> 'kind' = 'secret-set' THEN
-            INSERT INTO public.plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
-            VALUES (of_tenant, of_plugin, effect ->> 'key', effect -> 'payload' ->> 'sealed',
-                effect -> 'payload' ->> 'host', micros)
-            ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
-                host = excluded.host, updated_at = excluded.updated_at;
+            PERFORM public.plugin_keep_secret(of_plugin, of_tenant, effect ->> 'key', effect -> 'payload');
         ELSIF effect ->> 'kind' = 'secret-remove' THEN
-            DELETE FROM public.plugin_secrets
-            WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = effect ->> 'key';
+            PERFORM public.plugin_drop_secret(of_plugin, of_tenant, effect ->> 'key', effect -> 'payload');
             DELETE FROM public.plugin_keys
             WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = effect ->> 'key';
             IF FOUND THEN

@@ -15,7 +15,7 @@ pub(crate) async fn allow(env: &Env, person: i64, with_shared: bool) {
     let kinds = KINDS.map(str::to_owned).to_vec();
     env.capabilities
         .gifts
-        .allow_reading(by(person), kinds, with_shared)
+        .allow_reading(by(person), &Default::default(), kinds, with_shared)
         .await
         .unwrap();
 }
@@ -129,7 +129,7 @@ async fn the_app_is_nudged_when_something_changed_and_when_reading_ends() {
 
     env.capabilities
         .gifts
-        .take_reading_back(by(env.ada))
+        .take_reading_back(by(env.ada), &Default::default())
         .await
         .unwrap();
     let ended = heard_at(&env, now() + 3 * minute).await;

@@ -1,12 +1,14 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use crate::files::kinds_feed::relist;
 use crate::files::kinds_walk::Feed;
 use crate::files::kinds_watch::emit;
 use crate::files::{FileGifts, Giving, node_of};
+use acloud_base::Ctx;
 use acloud_base::secret::unix_now;
 use acloud_people::agents::leave_app;
+use acloud_people::{By, Client};
 use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult, audit,
 };
@@ -38,8 +40,9 @@ const TAKE_BACK: &str = "DELETE FROM plugin_kind_grants
 const GIVEN_BY: &str = "SELECT plugin_id, kinds, with_shared, given_at FROM plugin_kind_grants
     WHERE tenant = $1 AND person_id = $2 AND given_at IS NOT NULL AND kinds <> '{}'
     ORDER BY plugin_id";
-const PEOPLE: &str = "SELECT count(DISTINCT person_id) FROM plugin_kind_grants
-    WHERE plugin_id = $1 AND given_at IS NOT NULL AND kinds <> '{}'";
+const SWITCH: &str = "SELECT kinds_declared_by($1), kinds_permitted_to($1),
+    (SELECT count(DISTINCT person_id) FROM plugin_kind_grants
+    WHERE plugin_id = $1 AND given_at IS NOT NULL AND kinds <> '{}')";
 const DROP_OF_APP: &str = "DELETE FROM plugin_kind_grants WHERE plugin_id = $1
     RETURNING tenant, person_id, given_at IS NOT NULL";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,9 +91,15 @@ fn sorted(mut kinds: Vec<String>) -> Vec<String> {
 }
 
 pub(super) fn person_of(by: &Invocation, named: Option<&str>) -> CapabilityResult<i64> {
+    if by.agent_key.is_some() {
+        return Err(CapabilityError::Denied);
+    }
+    holder_of(by, named)
+}
+
+pub(super) fn holder_of(by: &Invocation, named: Option<&str>) -> CapabilityResult<i64> {
     let named = named.map(node_of).transpose()?;
     match (&by.principal, named) {
-        _ if by.agent_key.is_some() => Err(CapabilityError::Denied),
         (Principal::User(acting), None) => Ok(*acting),
         (Principal::User(acting), Some(named)) if named == *acting => Ok(named),
         (Principal::User(_), Some(_)) => Err(CapabilityError::Denied),
@@ -177,6 +186,7 @@ impl FileGifts {
     pub async fn allow_reading(
         &self,
         by: Giving<'_>,
+        client: &Client,
         kinds: Vec<String>,
         with_shared: bool,
     ) -> CapabilityResult<u64> {
@@ -209,18 +219,18 @@ impl FileGifts {
         relist(&mut tx, feed).await?;
         let what = json!({ "kinds": kinds, "with_shared": with_shared });
         let action = "component.reading.give";
-        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        self.note(&mut tx, (by, client), action, what).await?;
         let left = leave_app(&mut tx, by.person, by.plugin).await?;
         if left > 0 {
             let what = json!({ "keys": left });
             let action = "component.reading.leave_agents";
-            audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+            self.note(&mut tx, (by, client), action, what).await?;
         }
         tx.commit().await?;
         Ok(left)
     }
 
-    pub async fn refuse_reading(&self, by: Giving<'_>) -> CapabilityResult<()> {
+    pub async fn refuse_reading(&self, by: Giving<'_>, client: &Client) -> CapabilityResult<()> {
         let mut tx = self.access.db.begin().await?;
         let now = reading(&mut tx, (by.tenant, by.plugin), by.person).await?;
         sqlx::query(REFUSE)
@@ -233,12 +243,12 @@ impl FileGifts {
             .await?;
         let what = json!({ "kinds": now.asks });
         let action = "component.reading.refuse";
-        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        self.note(&mut tx, (by, client), action, what).await?;
         tx.commit().await?;
         Ok(())
     }
 
-    pub async fn take_reading_back(&self, by: Giving<'_>) -> CapabilityResult<()> {
+    pub async fn take_reading_back(&self, by: Giving<'_>, client: &Client) -> CapabilityResult<()> {
         let mut tx = self.access.db.begin().await?;
         let removed = sqlx::query(TAKE_BACK)
             .bind(by.tenant)
@@ -253,7 +263,7 @@ impl FileGifts {
         let whose = (by.tenant, by.plugin, by.person);
         emit(&mut tx, whose, "reading.ended", now_micros()).await?;
         let action = "component.reading.take_back";
-        audit::record(&mut tx, Some(by.person), action, by.plugin, json!({})).await?;
+        self.note(&mut tx, (by, client), action, json!({})).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -271,18 +281,28 @@ impl FileGifts {
     }
 
     pub async fn reading_switch(&self, plugin: &str) -> CapabilityResult<ReadingSwitch> {
-        let mut c = self.access.db.acquire().await?;
-        let asks = kinds_of(&mut c, DECLARED, plugin).await?;
-        let permitted = kinds_of(&mut c, PERMITTED, plugin).await?;
-        let people = sqlx::query_scalar(PEOPLE)
+        let (asks, permitted, people): (Vec<String>, Vec<String>, i64) = sqlx::query_as(SWITCH)
             .bind(plugin)
-            .fetch_one(&mut *c)
+            .fetch_one(&self.access.db)
             .await?;
         Ok(ReadingSwitch {
             is_allowed: !permitted.is_empty(),
             asks,
             people,
         })
+    }
+
+    async fn note(
+        &self,
+        tx: &mut PgConnection,
+        (by, client): (Giving<'_>, &Client),
+        action: &str,
+        details: Value,
+    ) -> CapabilityResult<()> {
+        let person = Ctx::person(by.person, &self.access.iam);
+        let from = By::Person(person, client.clone());
+        audit::record_from(tx, &from, action, by.plugin, details).await?;
+        Ok(())
     }
 }
 

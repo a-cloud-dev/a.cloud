@@ -24,7 +24,7 @@ fn of(env: &Env, person: i64) -> Invocation {
 async fn allow(env: &Env, person: i64, with_shared: bool) -> u64 {
     env.capabilities
         .gifts
-        .allow_reading(by(person), asks(), with_shared)
+        .allow_reading(by(person), &Default::default(), asks(), with_shared)
         .await
         .unwrap()
 }
@@ -194,7 +194,10 @@ async fn taken_back_or_no_longer_permitted_reading_ends_at_once() {
     allow(&env, env.ada, false).await;
     let gifts = &env.capabilities.gifts;
 
-    gifts.take_reading_back(by(env.ada)).await.unwrap();
+    gifts
+        .take_reading_back(by(env.ada), &Default::default())
+        .await
+        .unwrap();
     assert!(!is_readable(&env, env.ada, mine).await);
 
     allow(&env, env.ada, false).await;
@@ -218,17 +221,23 @@ async fn a_refusal_is_remembered_and_agreeing_needs_the_kinds_that_were_shown() 
     let env = Env::new().await;
     let gifts = &env.capabilities.gifts;
 
-    gifts.refuse_reading(by(env.ada)).await.unwrap();
+    gifts
+        .refuse_reading(by(env.ada), &Default::default())
+        .await
+        .unwrap();
     let refused = gifts.reading_of(by(env.ada)).await.unwrap();
     assert_eq!(refused.state, ReadingState::Refused);
 
     let other = gifts
-        .allow_reading(by(env.ada), vec![PDF.into()], false)
+        .allow_reading(by(env.ada), &Default::default(), vec![PDF.into()], false)
         .await;
     assert!(matches!(other, Err(CapabilityError::Conflict(_))));
 
     allow(&env, env.ada, false).await;
-    gifts.refuse_reading(by(env.ada)).await.unwrap();
+    gifts
+        .refuse_reading(by(env.ada), &Default::default())
+        .await
+        .unwrap();
     let given = gifts.reading_of(by(env.ada)).await.unwrap();
     assert_eq!((given.state, given.kinds), (ReadingState::Given, asks()));
 }

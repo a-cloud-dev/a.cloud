@@ -113,6 +113,7 @@ export const deAdminEngine = {
   'admin.engine.cap.platformBlobs': 'Eigene Dateien aufbewahren',
   'admin.engine.cap.platformMailSubmission': 'In deinem Namen E-Mails senden',
   'admin.engine.cap.platformSecrets': 'Passwörter und Zugangsschlüssel aufbewahren',
+  'admin.engine.cap.readAll': 'Alle Dateien einer Art lesen, wenn die Person zustimmt',
   'admin.engine.cap.platformFiles': 'Mit Dateien arbeiten, die du auswählst',
   'admin.engine.cap.platformHttpClient': 'Daten über das Internet senden und holen',
   'admin.engine.cap.platformAssistantTools': 'Assistenten Werkzeuge anbieten',

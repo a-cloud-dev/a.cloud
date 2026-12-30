@@ -105,6 +105,9 @@ async fn settle(
     rows: &[Row],
     covers: &mut [Option<Cover>],
 ) -> crate::Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
     let people: BTreeSet<i64> = rows
         .iter()
         .flat_map(|row| [row.grantor, row.viewer])
