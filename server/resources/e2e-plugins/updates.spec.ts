@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
-import { enter, requestLog } from './shell.ts'
+import { expect, test, type Page, type Request } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
+import { enter, requestLog, update } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
   await enter(page)
@@ -7,9 +8,11 @@ test.beforeEach(async ({ page }) => {
 
 const editor = (page: Page) => page.locator('.ProseMirror')
 
-const update = (page: Page) => page.request.post('/__mock/plugins/update')
+const kept = (page: Page, words: string) => expect(page.getByText(`"text":"${words}"`)).toBeVisible()
 
 const editions = async (page: Page) => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
+
+const editionOf = (request: Request): string | undefined => request.headers()['x-plugin-edition']
 
 async function reloadAgainIfTheQuestionWasWithdrawn(page: Page, words: string): Promise<void> {
   await page.evaluate(() => Object.assign(window, { isBefore: true }))
@@ -45,7 +48,7 @@ test('whoever writes goes on at the same place without a click when the app is u
 test('letters still on their way when the app is updated are in the text', async ({ page }) => {
   await writeAround(page)
   const before = await editor(page).elementHandle()
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens at noon')
   await page.request.post('/__mock/rooms/slow?line=700')
   await page.keyboard.type(' again', { delay: 30 })
 
@@ -60,7 +63,7 @@ test('letters still on their way when the app is updated are in the text', async
 
 test('letters still on their way are in the text when somebody reloads before the page hears of the update', async ({ page }) => {
   await writeAround(page)
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens at noon')
   await page.request.post('/__mock/rooms/slow?line=700')
   await page.keyboard.type(' again', { delay: 30 })
 
@@ -71,7 +74,7 @@ test('letters still on their way are in the text when somebody reloads before th
   await page.request.post('/__mock/rooms/slow?')
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
   expect(await editions(page)).toBe(2)
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens again at noon')
   await page.reload()
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
 })
@@ -103,15 +106,19 @@ test('a page takes the update as soon as nothing on it is unsaved any more', asy
 })
 
 test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
-  const words = 'Pier 4 is'
+  const words = 'Pier 4 is still'
   await page.goto('/apps/showcase/echo')
   const note = page.getByLabel('Note', { exact: true })
   await note.click()
+  const firstLetter = page.waitForRequest((request) => editionOf(request) !== undefined)
   await page.keyboard.type(words.slice(0, 5), { delay: 40 })
+  const before = editionOf(await firstLetter)
 
+  const knowsOfTheUpdate = page.waitForRequest((request) => ![undefined, before].includes(editionOf(request)))
   await update(page)
   await page.keyboard.type(words.slice(5), { delay: 40 })
-  await page.waitForTimeout(1500)
+  await knowsOfTheUpdate
+  await painted(page)
   await expect(note).toBeFocused()
   await page.keyboard.type(' open', { delay: 40 })
   await expect(note).toHaveValue(`${words} open`)
