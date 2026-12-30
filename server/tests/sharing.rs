@@ -61,6 +61,20 @@ async fn password_protected_links_open_only_after_unlocking(app: Application) {
         .assert_inertia()
         .equals("share.needsPassword", false)
         .has("view.folder");
+
+    let id = created.json()["id"].as_i64().expect("id");
+    app.put(format!("/shares/{id}"))
+        .acting_as(&alice)
+        .json(json!({"role": "viewer", "expiresAt": null, "password": {"kind": "set", "password": "link-password-2"}}))
+        .await
+        .assert_ok();
+
+    app.get(format!("/s/{token}"))
+        .with_cookies_from(&unlocked)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("share.needsPassword", true);
 }
 
 #[laravel::test(app = support::app)]

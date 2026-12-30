@@ -12,6 +12,7 @@ use crate::sql::query;
 query!(LINK, "shares/link.sql");
 
 const GUESSES: Attempts = Attempts::new(10, 60);
+const GUESSES_ON_A_LINK: Attempts = Attempts::new(1_000, 3_600);
 const MAX_TOKEN_CHARS: usize = 64;
 
 #[derive(sqlx::FromRow)]
@@ -24,6 +25,14 @@ struct LinkRow {
 
 pub async fn link(c: &mut PgConnection, gate: &dyn Gate, token: &str) -> Result<Share> {
     Ok(open(c, gate, token).await?.0)
+}
+
+pub async fn link_stamp(
+    c: &mut PgConnection,
+    gate: &dyn Gate,
+    token: &str,
+) -> Result<(Share, Option<String>)> {
+    open(c, gate, token).await
 }
 
 pub async fn unlock_link(
@@ -40,11 +49,29 @@ pub async fn unlock_link(
     let token: String = token.chars().take(MAX_TOKEN_CHARS).collect();
     let key = format!("link|{client}|{token}");
     GUESSES.count(db, &key).await?;
+    let on_the_link = format!("link|*|{token}");
+    count_on_the_link(db, gate, &share, &on_the_link).await?;
     if !verify_hash(password.to_owned(), hash).await? {
         return Err(Error::Unauthorized);
     }
     Attempts::forget(db, &key).await?;
+    Attempts::take_back(db, &on_the_link).await?;
     Ok(share)
+}
+
+async fn count_on_the_link(db: &Db, gate: &dyn Gate, share: &Share, key: &str) -> Result<()> {
+    let counted = GUESSES_ON_A_LINK.count(db, key).await;
+    if matches!(counted, Err(Error::Throttled)) {
+        gate.refused(Refusal {
+            actor: Actor::Link(share.id),
+            action: "files.share.unlock".to_owned(),
+            kind: "share",
+            object: share.id,
+            rule: None,
+            reason: "too many wrong passwords for this link".to_owned(),
+        });
+    }
+    counted
 }
 
 async fn open(
