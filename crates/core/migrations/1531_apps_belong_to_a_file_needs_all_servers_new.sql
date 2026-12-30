@@ -2,12 +2,15 @@ CREATE TABLE public.plugin_management (
     plugin_id text NOT NULL PRIMARY KEY REFERENCES public.plugins (id) ON DELETE CASCADE,
     manager_id text NOT NULL REFERENCES public.app_managers (id),
     set_name text NOT NULL CHECK (set_name ~ '^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$'),
-    since bigint NOT NULL,
-    stopped_at bigint,
+    since bigint NOT NULL
+);
+
+CREATE TABLE public.plugin_stops (
+    plugin_id text NOT NULL PRIMARY KEY REFERENCES public.plugins (id) ON DELETE CASCADE,
+    stopped_at bigint NOT NULL,
     stopped_by bigint REFERENCES public.users (id) ON DELETE SET NULL,
-    stopped_what text,
-    stopped_why text CHECK (char_length(stopped_why) BETWEEN 1 AND 300),
-    CHECK (num_nulls(stopped_at, stopped_what, stopped_why) IN (0, 3))
+    what text NOT NULL,
+    why text NOT NULL CHECK (char_length(why) BETWEEN 1 AND 300)
 );
 
 CREATE INDEX plugin_management_of_manager ON public.plugin_management (manager_id, set_name);

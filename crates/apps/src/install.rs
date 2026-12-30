@@ -13,6 +13,7 @@ use super::inventory::{approved, granted};
 use super::model::PluginArtwork;
 use super::pages::{ComponentPage, store_page};
 use super::permit::{ComponentGrant, connect_on, grant_on};
+use super::reach::require_known_reach;
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
@@ -172,10 +173,11 @@ pub async fn install(
     let is_on = stays_on(c, install).await?;
     let returned = admit(c, &install.staging, &entered).await?;
     set_desired_on(c, install.staging.artifact.plugin_id, is_on, entered.by).await?;
+    let known = Known::load(c, install.scope, state.active_generation).await?;
     let refused = refused_for(c, install, &entered).await?;
-    replace_grants(c, install, &refused, &entered).await?;
-    replace_approvals(c, install, &refused, &entered).await?;
-    store_parts(c, install, &refused, &entered).await?;
+    replace_grants(c, install, (&refused, &known), &entered).await?;
+    replace_approvals(c, install, (&refused, &known), &entered).await?;
+    store_parts(c, install, (&refused, &known), &entered).await?;
     let switch = Switch {
         scope: install.scope,
         state,
@@ -192,6 +194,22 @@ pub async fn install(
         });
     }
     Ok((generation, returned))
+}
+
+struct Known {
+    refused: Refusals,
+    heard: Vec<ComponentSubscription>,
+}
+
+impl Known {
+    async fn load(c: &mut PgConnection, scope: &str, active: i64) -> Result<Self, ComponentError> {
+        let refused = refusals(c, scope).await?;
+        let graph = load_graph(c, scope, active).await?;
+        let members = graph.map(|(_, graph)| graph.order).unwrap_or_default();
+        let mut heard = subscriptions(c, scope, &members).await?;
+        heard.retain(|one| one.approved && !refused.event(&one.consumer, &one.source, &one.name));
+        Ok(Self { refused, heard })
+    }
 }
 
 async fn refused_for(
@@ -244,6 +262,7 @@ async fn admit(
     staging: &ComponentStaging<'_>,
     entered: &Entered<'_>,
 ) -> Result<Returned, ComponentError> {
+    require_known_reach(tx, staging, entered).await?;
     let artifact = staging.artifact;
     let staged_by: Option<String> = sqlx::query_scalar(
         "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
@@ -291,7 +310,7 @@ async fn version_is_taken(
 async fn store_parts(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &Refusals,
+    (refused, known): (&Refusals, &Known),
     entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
@@ -304,7 +323,8 @@ async fn store_parts(
             .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
             .cloned()
             .collect();
-        replace_on(tx, install.scope, &install.artifact(), &kept, entered).await?;
+        let own = install.artifact();
+        replace_on(tx, install.scope, &own, (&kept, &known.heard), entered).await?;
     }
     if let Some(artwork) = install.artwork {
         replace_app_artwork(tx, artifact.plugin_id, artwork).await?;
@@ -315,7 +335,7 @@ async fn store_parts(
 async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &Refusals,
+    (refused, known): (&Refusals, &Known),
     entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
@@ -330,7 +350,11 @@ async fn replace_grants(
                 && one.capability == wanted.capability
                 && one.resource == wanted.resource.unwrap_or_default()
         });
-        if !is_held {
+        let is_refused =
+            known
+                .refused
+                .permission(artifact.plugin_id, wanted.capability, wanted.resource);
+        if !is_held || is_refused {
             entered.require_approval(|| wanted.capability.to_owned())?;
         }
         let grant = ComponentGrant {
@@ -346,7 +370,7 @@ async fn replace_grants(
 async fn replace_approvals(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
-    refused: &Refusals,
+    (refused, known): (&Refusals, &Known),
     entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
@@ -362,7 +386,10 @@ async fn replace_approvals(
             (&one.consumer, &one.provider) == (&edge.consumer, &edge.provider)
                 && interface_name(&one.interface) == interface_name(&edge.interface)
         });
-        if !is_held {
+        let is_refused = known
+            .refused
+            .connection(&edge.consumer, &edge.interface, &edge.provider);
+        if !is_held || is_refused {
             entered.require(tx, [edge.consumer.as_str()]).await?;
             entered.require_approval(|| interface_name(&edge.interface).to_owned())?;
         }

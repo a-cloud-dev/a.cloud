@@ -9,7 +9,8 @@ use sqlx::PgConnection;
 mod keys;
 
 pub use keys::{
-    KeyView, ManagerView, NewKey, Opened, end_key, make_key, managers, open_key, require_maker,
+    KeyView, ManagerView, NewKey, Opened, end_key, end_keys_of_a_backup, make_key, managers,
+    open_key, require_maker,
 };
 
 pub const KEY_PREFIX: &str = "acmanage_";

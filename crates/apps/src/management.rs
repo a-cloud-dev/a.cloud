@@ -20,18 +20,18 @@ use super::subscriptions::{ComponentSubscription, hear_on};
 const LONGEST_REASON: usize = 300;
 
 const MANAGED: &str = "SELECT m.plugin_id AS app, m.manager_id AS manager, m.set_name,
-        m.since, m.stopped_at, u.display_name AS stopped_by, m.stopped_what, m.stopped_why
-    FROM plugin_management m LEFT JOIN users u ON u.id = m.stopped_by ORDER BY m.plugin_id";
+        m.since, s.stopped_at, u.display_name AS stopped_by, s.what AS stopped_what,
+        s.why AS stopped_why
+    FROM plugin_management m LEFT JOIN plugin_stops s ON s.plugin_id = m.plugin_id
+    LEFT JOIN users u ON u.id = s.stopped_by ORDER BY m.plugin_id";
 const MANAGED_SOURCES: &str = "SELECT source_id, manager_id, set_name
     FROM plugin_source_management ORDER BY source_id";
 const SOURCE: &str = "SELECT r.name, m.manager_id FROM plugin_registries r
     LEFT JOIN plugin_source_management m ON m.source_id = r.id WHERE r.id = $1";
-const STOP: &str = "UPDATE plugin_management
-    SET stopped_at = $2, stopped_by = $3, stopped_what = $4, stopped_why = $5
-    WHERE plugin_id = $1";
-const HAND_BACK: &str = "UPDATE plugin_management
-    SET stopped_at = NULL, stopped_by = NULL, stopped_what = NULL, stopped_why = NULL
-    WHERE plugin_id = $1 AND stopped_at IS NOT NULL";
+const STOP: &str = "INSERT INTO plugin_stops (plugin_id, stopped_at, stopped_by, what, why)
+    VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id) DO UPDATE
+    SET stopped_at = $2, stopped_by = $3, what = $4, why = $5";
+const HAND_BACK: &str = "DELETE FROM plugin_stops WHERE plugin_id = $1";
 const END: &str = "DELETE FROM plugin_management WHERE plugin_id = $1 RETURNING manager_id";
 const REMEMBER_END: &str = "INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
     VALUES ($1, $2, $3)

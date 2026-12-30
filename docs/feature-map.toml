@@ -3438,6 +3438,8 @@ tests = [
   "crates/core/tests/component_activation/managed.rs::a_change_of_others_reaches_a_managed_app_only_through_the_same_connections",
   "crates/core/tests/component_activation/managed.rs::an_emergency_stops_the_manager_until_it_is_handed_back",
   "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_no_change_of_other_apps",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_management_and_every_manager",
   "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
   "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
   "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",
@@ -3456,8 +3458,13 @@ endpoints = ["POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "
 tests = [
   "crates/core/tests/component_activation/managed.rs::a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may",
   "crates/core/tests/component_activation/managed.rs::a_manager_is_no_administrator_and_no_agent_makes_a_key",
+  "crates/core/tests/component_activation/taken_over.rs::the_database_keeps_sources_from_a_key_for_named_apps",
+  "crates/core/tests/component_activation/backup.rs::a_restore_ends_every_key_of_a_manager",
+  "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
+  "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
+  "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
   "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
-  "server/tests/component_http/managed.rs::too_many_wrong_keys_from_one_network_are_not_looked_at",
+  "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",
   "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
   "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
 ]

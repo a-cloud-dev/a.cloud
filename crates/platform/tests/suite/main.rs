@@ -185,6 +185,10 @@ mod watch;
 #[cfg(test)]
 mod web;
 #[cfg(test)]
+mod widening;
+#[cfg(test)]
+mod widening_versions;
+#[cfg(test)]
 mod withdrawal;
 #[cfg(test)]
 mod work;

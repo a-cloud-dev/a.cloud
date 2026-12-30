@@ -21,6 +21,8 @@ const MAKE_KEY: &str = "INSERT INTO app_manager_keys
     VALUES ($1, $2, $3, $4, $5::text[]::cidr[], $6, $7, $8, $9, $10) RETURNING id";
 const END_KEY: &str = "UPDATE app_manager_keys SET ended_at = $2, ended_why = 'revoked'
     WHERE id = $1 AND ended_at IS NULL RETURNING manager_id, name";
+const END_ALL: &str = "UPDATE app_manager_keys SET ended_at = $1, ended_why = 'restore'
+    WHERE ended_at IS NULL";
 const OPEN: &str = "UPDATE app_manager_keys k SET last_used_at = $2, last_used_from = $3
     WHERE k.key_hash = $1 AND k.ended_at IS NULL AND k.expires_at > $2 AND k.made_by IS NOT NULL
       AND (cardinality(k.networks) = 0 OR $3::inet <<= ANY (k.networks))
@@ -216,6 +218,11 @@ pub async fn end_key(tx: &mut Tx, id: i64, why: &str, by: &By<'_>) -> Result<()>
         .about("manager", &manager, &manager)
         .with(details.into());
     append(c, &[event]).await
+}
+
+pub async fn end_keys_of_a_backup(c: &mut PgConnection) -> Result<()> {
+    sqlx::query(END_ALL).bind(unix_now()).execute(c).await?;
+    Ok(())
 }
 
 pub async fn open_key(tx: &mut Tx, secret: &str, address: &str) -> Result<Opened> {

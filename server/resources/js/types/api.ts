@@ -424,7 +424,7 @@ export type ManagementView = { manager: string, set: string, since: number, last
 
 export type ManagerAbility = "apps:read" | "apps:write" | "apps:approve" | "sources:write" | "pools:write";
 
-export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft";
+export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft" | "restored";
 
 export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
 

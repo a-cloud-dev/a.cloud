@@ -24,6 +24,7 @@ pub enum ManagerKeyState {
     Expired,
     Revoked,
     MakerLeft,
+    Restored,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

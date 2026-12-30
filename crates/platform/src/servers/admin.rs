@@ -165,7 +165,9 @@ impl Servers {
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
-        let by = enter(&mut tx, plugin, by).await?.by();
+        let entered = enter(&mut tx, plugin, by).await?;
+        entered.require_approval(|| format!("{}:{}", server.host, server.port))?;
+        let by = entered.by();
         acloud_store::lock_app(&mut tx, plugin).await?;
         refuse_entered(&mut tx, (tenant, plugin), server).await?;
         let replaced = make_room(&mut tx, (tenant, plugin), &server.need).await?;
@@ -206,7 +208,9 @@ impl Servers {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        let by = enter(&mut tx, plugin, by).await?.by();
+        let entered = enter(&mut tx, plugin, by).await?;
+        entered.require_approval(|| format!("{host}:{port}"))?;
+        let by = entered.by();
         acloud_store::lock_app(&mut tx, plugin).await?;
         let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)

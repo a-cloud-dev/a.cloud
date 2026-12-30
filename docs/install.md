@@ -222,7 +222,7 @@ With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in a
 
 ## Restore
 
-A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`.
+A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`. Keys of managers, with which apps are kept from a file, end with the restore, so that a revoked key does not come back: make new ones afterwards.
 
 1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`. For 0.6 see [going back to 0.6](#going-back-to-06).
 2. Copy the backup to `/srv/acloud-backups`, readable for the user 65532: `sudo chown -R 65532:65532 /srv/acloud-backups`.

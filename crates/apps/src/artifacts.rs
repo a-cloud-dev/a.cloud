@@ -16,6 +16,7 @@ use super::error::ComponentError;
 use super::files::{PackageFile, store_files};
 use super::generations::lock_scope;
 use super::model::is_registry_key;
+use super::reach::require_known_reach;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
 use super::versions::remember;
@@ -59,6 +60,9 @@ pub async fn trust(
         Trust::Registry(source) => Named { source, key: "" },
     };
     let entered = enter_source(c, named, by).await?;
+    if trusted {
+        entered.require_approval(|| named.source_or_key().to_owned())?;
+    }
     let key;
     let authority = match whom {
         Trust::Authority(authority) => authority,
@@ -105,6 +109,7 @@ pub async fn stage(
 ) -> std::result::Result<Returned, ComponentError> {
     let c = tx.conn().await?;
     let entered = enter(c, staging.artifact.plugin_id, by).await?;
+    require_known_reach(c, staging, &entered).await?;
     lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
     stage_on(c, staging, &entered)
         .await?

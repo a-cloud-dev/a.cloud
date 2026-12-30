@@ -75,10 +75,15 @@ impl Secrets {
             None => None,
         };
         let mut tx = self.db.begin().await?;
-        let by = enter(&mut tx, plugin, by).await?.by();
+        let entered = enter(&mut tx, plugin, by).await?;
+        let by = entered.by();
         let (action, host) = match sealed {
             Some((sealed, host)) => {
                 require_declared(&mut tx, (tenant, plugin, name), host).await?;
+                let sent_to = hosts_of(&mut tx, (tenant, plugin), &[name]).await?;
+                if sent_to.get(name).map(String::as_str) != Some(host) {
+                    entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
+                }
                 let kept = sqlx::query(KEEP)
                     .bind(tenant)
                     .bind(plugin)

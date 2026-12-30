@@ -21,6 +21,7 @@ mod order;
 pub mod pages;
 mod permanent;
 mod permit;
+mod reach;
 pub mod registries;
 mod resolve;
 mod schema;

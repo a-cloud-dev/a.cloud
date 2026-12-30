@@ -117,7 +117,7 @@ async fn a_key_is_shown_once_and_opens_only_the_door_for_machines() {
 }
 
 #[tokio::test]
-async fn too_many_wrong_keys_from_one_network_are_not_looked_at() {
+async fn wrong_keys_are_slowed_down_and_never_lock_out_the_right_one() {
     let world = World::new().await;
     let key = world
         .manager_key("terraform-prod", &["apps:read"], json!({}))
@@ -126,7 +126,8 @@ async fn too_many_wrong_keys_from_one_network_are_not_looked_at() {
         assert_eq!(world.ask("acmanage_wrong", "/manage/v1/key").await.0, 401);
     }
 
-    assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 429);
+    assert_eq!(world.ask("acmanage_wrong", "/manage/v1/key").await.0, 429);
+    assert_eq!(world.ask(&key, "/manage/v1/key").await.0, 200);
 }
 
 #[tokio::test]

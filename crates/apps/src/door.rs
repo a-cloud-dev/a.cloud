@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acloud_base::secret::unix_now;
 use acloud_people::managers::{Ability, Reach};
 use acloud_people::{Administrator, By};
+use acloud_rights::Refusals;
 use sqlx::PgConnection;
 
 use super::DEFAULT_COMPONENT_SCOPE;
@@ -13,10 +14,11 @@ use super::stopped::Stopped;
 
 const LOCK: &str = "SELECT scope FROM plugin_component_scopes WHERE scope = $1 FOR UPDATE";
 const APPS: &str = "SELECT p.id, coalesce(p.manifest_json ->> 'name', p.id) AS name,
-        m.manager_id, m.set_name, m.stopped_at, u.display_name AS stopped_by, m.stopped_what,
-        m.stopped_why
+        m.manager_id, m.set_name, s.stopped_at, u.display_name AS stopped_by,
+        s.what AS stopped_what, s.why AS stopped_why
     FROM plugins p LEFT JOIN plugin_management m ON m.plugin_id = p.id
-    LEFT JOIN users u ON u.id = m.stopped_by
+    LEFT JOIN plugin_stops s ON s.plugin_id = p.id
+    LEFT JOIN users u ON u.id = s.stopped_by
     WHERE p.id = ANY ($1)";
 const SOURCES: &str = "SELECT r.id, r.name, m.manager_id, m.set_name, NULL::bigint AS stopped_at,
         NULL AS stopped_by, NULL AS stopped_what, NULL AS stopped_why
@@ -132,6 +134,16 @@ pub(super) struct Named<'a> {
     pub(super) key: &'a str,
 }
 
+impl<'a> Named<'a> {
+    pub(super) const fn source_or_key(self) -> &'a str {
+        if self.source.is_empty() {
+            self.key
+        } else {
+            self.source
+        }
+    }
+}
+
 pub(super) async fn enter_source<'a>(
     c: &mut PgConnection,
     Named { source, key }: Named<'_>,
@@ -228,10 +240,7 @@ impl<'a> Entered<'a> {
         self.reach.as_ref().is_none_or(may)
     }
 
-    pub(super) fn require_approval(
-        &self,
-        what: impl FnOnce() -> String,
-    ) -> Result<(), ComponentError> {
+    pub fn require_approval(&self, what: impl FnOnce() -> String) -> Result<(), ComponentError> {
         if self.allows_new() {
             return Ok(());
         }
@@ -343,8 +352,12 @@ impl<'a> Entered<'a> {
         c: &mut PgConnection,
         before: Option<&Graph>,
         after: &Graph,
+        refused: &Refusals,
     ) -> Result<(), ComponentError> {
-        let (before, after) = (before.map(wired).unwrap_or_default(), wired(after));
+        let before = before
+            .map(|graph| wired(graph, refused))
+            .unwrap_or_default();
+        let after = wired(after, refused);
         let changed: BTreeSet<&str> = before
             .keys()
             .chain(after.keys())
@@ -357,7 +370,7 @@ impl<'a> Entered<'a> {
 
 type Wired<'a> = (&'a str, BTreeSet<(&'a str, &'a str)>);
 
-fn wired(graph: &Graph) -> BTreeMap<&str, Wired<'_>> {
+fn wired<'a>(graph: &'a Graph, refused: &Refusals) -> BTreeMap<&'a str, Wired<'a>> {
     graph
         .order
         .iter()
@@ -366,6 +379,7 @@ fn wired(graph: &Graph) -> BTreeMap<&str, Wired<'_>> {
                 .edges
                 .iter()
                 .filter(|edge| edge.consumer == member.plugin)
+                .filter(|edge| !refused.connection(&edge.consumer, &edge.interface, &edge.provider))
                 .map(|edge| (edge.interface.as_str(), edge.provider.as_str()));
             let wired = (member.digest.as_str(), used.collect());
             (member.plugin.as_str(), wired)

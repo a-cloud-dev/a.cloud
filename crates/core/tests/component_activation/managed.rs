@@ -181,11 +181,11 @@ async fn an_emergency_stops_the_manager_until_it_is_handed_back(db: PgPool) -> T
         Err(ComponentError::Core(Error::Forbidden))
     ));
     committed(&world.cloud, async |tx| hand_back(tx, "base", &anna).await).await?;
-    let still = turned(&world, true, &by).await;
+    turned(&world, true, &by).await?;
+    let still = permitted(&world, Change::Connect(&chain.query), &by).await;
     assert!(matches!(still, Err(ComponentError::Stopped(ref one)) if one.name == "app"));
     committed(&world.cloud, async |tx| hand_back(tx, "app", &anna).await).await?;
     permitted(&world, Change::Connect(&chain.query), &by).await?;
-    turned(&world, true, &by).await?;
     assert_eq!(world.audited("component.emergency").await?, 2);
     assert_eq!(world.audited("component.hand_back").await?, 2);
     Ok(())
@@ -342,5 +342,34 @@ async fn a_manager_is_no_administrator_and_no_agent_makes_a_key(db: PgPool) -> T
         by.administering(&mut c).await,
         Err(Error::Forbidden)
     ));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_emergency_stops_no_change_of_other_apps(db: PgPool) -> TestResult {
+    let (world, chain, root, first) = started(db).await?;
+    let (by, anna) = (by_key(&world, &first), world.cloud.by(root));
+    taken(&world, &by, &["app", "base"]).await?;
+    let unrelated = world.stage(spec("unrelated")).await?;
+    let grant = acloud_apps::ComponentGrant {
+        plugin: "base",
+        capability: "acloud:platform/config",
+        resource: None,
+    };
+    let with = [&chain.app, &chain.middle, &chain.base, &unrelated];
+    let without = [&chain.app, &chain.middle, &chain.base];
+
+    for emergency in [
+        Withdraw::Connection(&chain.query),
+        Withdraw::Permission(grant),
+        Withdraw::App("base"),
+    ] {
+        committed(&world.cloud, async |tx| {
+            stop(tx, emergency, "leaks", &anna).await
+        })
+        .await?;
+        moved(&world, &with, &anna).await?;
+        moved(&world, &without, &anna).await?;
+    }
     Ok(())
 }

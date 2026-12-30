@@ -177,7 +177,7 @@ pub(super) async fn apply(
         require_every_edge(target, &graph)?;
     }
     entered
-        .require_others_unchanged(tx, before.as_ref(), &graph)
+        .require_others_unchanged(tx, before.as_ref(), &graph, &refused)
         .await?;
     let generation = Generation {
         scope: scope.to_owned(),

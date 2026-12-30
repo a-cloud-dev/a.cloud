@@ -1,6 +1,6 @@
 use acloud_apps::ComponentError;
 use acloud_apps::management::{
-    Ending, Owned, adopt, allow_again, end, managed, managed_from_sources,
+    Ending, Owned, Withdraw, adopt, allow_again, end, managed, managed_from_sources, stop,
 };
 use acloud_base::Error;
 use acloud_core::iam::By;
@@ -11,6 +11,7 @@ use sqlx::PgPool;
 use crate::managed::{OF_APPS, by_key, key, started, taken, wanted};
 use crate::samples::source;
 use crate::support::{TestResult, World, authority_of, spec};
+use crate::who_may::turned;
 
 #[sqlx::test]
 async fn an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may(db: PgPool) -> TestResult {
@@ -145,5 +146,47 @@ async fn a_source_names_the_managed_apps_that_come_from_it(db: PgPool) -> TestRe
     let named = managed_from_sources(&mut c).await?;
 
     assert_eq!(named.get(&from.id), Some(&vec!["base".to_owned()]));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_emergency_outlives_the_management_and_every_manager(db: PgPool) -> TestResult {
+    let (world, _, root, first) = started(db).await?;
+    let (by, anna) = (by_key(&world, &first), world.cloud.by(root));
+    let other = key(&world, root, &wanted("somebody", &Ability::ALL, &[])).await?;
+    taken(&world, &by, &["base"]).await?;
+    for app in ["base", "middle"] {
+        committed(&world.cloud, async |tx| {
+            stop(tx, Withdraw::App(app), "leaks", &anna).await
+        })
+        .await?;
+    }
+    committed(&world.cloud, async |tx| {
+        end(tx, Ending::AllOf("terraform-prod"), &anna).await
+    })
+    .await?;
+
+    let by = by_key(&world, &other);
+    taken(&world, &by, &["base", "middle"]).await?;
+    let refused = turned(&world, true, &by).await;
+
+    assert!(
+        matches!(refused, Err(ComponentError::Stopped(_))),
+        "{refused:?}"
+    );
+    let mut c = world.cloud.connection().await?;
+    let found = managed(&mut c).await?;
+    assert!(found.values().all(|app| app.stopped_at.is_some()));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn the_database_keeps_sources_from_a_key_for_named_apps(db: PgPool) -> TestResult {
+    let (world, _, _, first) = started(db).await?;
+    let narrowed = sqlx::query("UPDATE app_manager_keys SET apps = '{app}' WHERE id = $1")
+        .bind(first.id)
+        .execute(&world.db)
+        .await;
+    assert!(narrowed.is_err());
     Ok(())
 }

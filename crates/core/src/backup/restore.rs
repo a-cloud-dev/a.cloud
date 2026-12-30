@@ -220,6 +220,7 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
 async fn finish(mut tx: Transaction<'_, Postgres>, names: &[String]) -> Result<()> {
     switch_user_triggers(&mut tx, names, "ENABLE").await?;
     acloud_base::rights::advance(&mut tx).await?;
+    acloud_people::managers::end_keys_of_a_backup(&mut tx).await?;
     sqlx::query("SELECT read_feeds_start_anew()")
         .execute(&mut *tx)
         .await?;

@@ -20,7 +20,7 @@ CREATE TABLE public.app_manager_keys (
     last_used_at bigint,
     last_used_from text,
     ended_at bigint,
-    ended_why text CHECK (ended_why IN ('revoked', 'maker')),
+    ended_why text CHECK (ended_why IN ('revoked', 'maker', 'restore')),
     CHECK (expires_at > made_at AND expires_at <= made_at + 365 * 86400),
     CHECK (apps IS NULL OR NOT abilities && ARRAY['sources:write', 'pools:write']),
     CHECK ((ended_at IS NULL) = (ended_why IS NULL))

@@ -217,3 +217,18 @@ async fn an_approval_revoked_before_the_backup_cannot_be_revived_by_its_serial(
     assert!(fresh > spent, "serial {fresh} was already spent");
     Ok(())
 }
+
+#[sqlx::test]
+async fn a_restore_ends_every_key_of_a_manager(db: PgPool) -> TestResult {
+    let (world, _, _, key) = crate::managed::started(db).await?;
+
+    let target = restored(&world).await?;
+
+    let ended: Option<String> =
+        sqlx::query_scalar("SELECT ended_why FROM app_manager_keys WHERE id = $1")
+            .bind(key.id)
+            .fetch_one(&target.db)
+            .await?;
+    assert_eq!(ended.as_deref(), Some("restore"));
+    Ok(())
+}

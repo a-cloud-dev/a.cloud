@@ -14,9 +14,6 @@ pub(crate) async fn opened(cloud: &Cloud, arrived: &Request) -> Result<Opened> {
     let address = client(arrived).address;
     let bucket = format!("manage-wrong:{}", acloud_base::address_key(&address));
     let limit = Limit::per_minute(WRONG_PER_MINUTE);
-    if rate_limit::check(&bucket, limit).await?.is_err() {
-        return Err(Failure::from(laravel::abort(429)));
-    }
     let secret = arrived.bearer_token().unwrap_or_default();
     let mut tx = cloud.base.begin();
     match open_key(&mut tx, secret, &address).await {
@@ -24,15 +21,18 @@ pub(crate) async fn opened(cloud: &Cloud, arrived: &Request) -> Result<Opened> {
             tx.commit().await?;
             Ok(opened)
         }
-        Err(error) => {
+        Err(acloud_base::Error::Unauthorized) => {
+            if rate_limit::check(&bucket, limit).await?.is_err() {
+                return Err(Failure::from(laravel::abort(429)));
+            }
             rate_limit::hit(&bucket, limit).await?;
-            Err(match error {
-                acloud_base::Error::Unauthorized => {
-                    Failure::from(laravel::abort_with(401, "this key opens nothing"))
-                }
-                other => other.into(),
-            })
+            tracing::warn!(%address, "a wrong key for the management of apps");
+            Err(Failure::from(laravel::abort_with(
+                401,
+                "this key opens nothing",
+            )))
         }
+        Err(other) => Err(other.into()),
     }
 }
 
