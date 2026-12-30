@@ -291,6 +291,9 @@ impl Tokens {
             Ok(found) => found,
             Err(error) => {
                 if matches!(error, Error::Unauthorized) {
+                    if secret.len() == TOKEN_LENGTH {
+                        self.guesses.count_once(&guess, secret).await?;
+                    }
                     self.guesses
                         .note(login, client, "basic", "password_incorrect")
                         .await?;

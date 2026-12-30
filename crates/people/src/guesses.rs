@@ -30,7 +30,12 @@ const REMEMBER: &str = "WITH oldest AS (
      INSERT INTO account_places AS known (user_id, place, kind, seen_at)
      SELECT $1, new.place, new.kind, $4 FROM unnest($2::bytea[], $3::text[]) AS new (place, kind)
      ON CONFLICT (user_id, place) DO UPDATE SET seen_at = $4 WHERE known.seen_at <= $5";
-const PERSON: &str = concat!("SELECT ", person_named!("$1"));
+const PERSON: &str = concat!(
+    "SELECT found.id, COALESCE(found.id::text, 'x:' || lower($1)) FROM (SELECT ",
+    person_named!("$1"),
+    " AS id) AS found"
+);
+const RETRIES_THAT_COUNT: Attempts = Attempts::new(1, ONE_DAY);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -62,7 +67,10 @@ impl Place {
 }
 
 #[derive(Debug)]
-pub struct Admission(Vec<(Attempts, String)>);
+pub struct Admission {
+    budgets: Vec<(Attempts, String)>,
+    subject: String,
+}
 
 #[derive(Clone)]
 pub struct Guesses {
@@ -80,40 +88,51 @@ impl Guesses {
     }
 
     pub async fn admit(&self, login: &str, places: &[Place]) -> Result<Admission> {
-        let person = self.person(login).await?;
-        let subject = person.map_or_else(
-            || format!("x:{}", login.to_lowercase()),
-            |id| id.to_string(),
-        );
+        let (person, subject) = self.person(login).await?;
         let known = self.known(person, places).await?;
         let budgets = budgets(&subject, known);
         for (budget, key) in &budgets {
             budget.count(&self.base, key).await?;
         }
-        Ok(Admission(budgets))
+        Ok(Admission { budgets, subject })
     }
 
     pub async fn forgive(&self, admission: &Admission) -> Result<()> {
-        for (_, key) in &admission.0 {
+        for (_, key) in &admission.budgets {
             Attempts::take_back(&self.base, key).await?;
         }
         Ok(())
     }
 
+    pub async fn count_once(&self, admission: &Admission, secret: &str) -> Result<()> {
+        let seen = hex(&digest(secret));
+        let key = format!("guess-again|{}|{seen}", admission.subject);
+        match RETRIES_THAT_COUNT.count(&self.base, &key).await {
+            Ok(()) => Ok(()),
+            Err(Error::Throttled) => self.forgive(admission).await,
+            Err(error) => Err(error),
+        }
+    }
+
+    pub async fn subject(&self, login: &str) -> Result<String> {
+        Ok(self.person(login).await?.1)
+    }
+
     pub async fn note(&self, login: &str, address: &str, method: &str, reason: &str) -> Result<()> {
-        let Some(person) = self.person(login).await? else {
-            return Ok(());
-        };
-        let once = format!("guess-noted|{person}|{reason}");
+        let (person, subject) = self.person(login).await?;
+        let once = format!("guess-noted|{subject}|{reason}");
         match NOTES_OF_AN_HOUR.count(&self.base, &once).await {
             Ok(()) => {}
             Err(Error::Throttled) => return Ok(()),
             Err(error) => return Err(error),
         }
-        let name: String = sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
+        let name: Option<String> = sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
             .bind(person)
-            .fetch_one(&self.db)
+            .fetch_optional(&self.db)
             .await?;
+        let (Some(person), Some(name)) = (person, name) else {
+            return Ok(());
+        };
         let details = serde_json::json!({ "method": method, "reason": reason });
         let event = Event::new(Some(person), "auth.login", Outcome::Fail)
             .about("user", &person.to_string(), &name)
@@ -130,12 +149,12 @@ impl Guesses {
     }
 
     pub async fn is_familiar(&self, login: &str, places: &[Place]) -> Result<bool> {
-        let person = self.person(login).await?;
+        let (person, _) = self.person(login).await?;
         Ok(self.known(person, places).await?.is_some())
     }
 
-    async fn person(&self, login: &str) -> Result<Option<i64>> {
-        Ok(sqlx::query_scalar(PERSON)
+    async fn person(&self, login: &str) -> Result<(Option<i64>, String)> {
+        Ok(sqlx::query_as(PERSON)
             .bind(login)
             .fetch_one(&self.db)
             .await?)

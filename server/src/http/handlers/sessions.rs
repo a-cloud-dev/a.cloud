@@ -61,7 +61,7 @@ pub async fn store(
     cloud: Inject<Cloud>,
     input: ValidRequest<Login>,
 ) -> Result<Redirect> {
-    let key = throttle(&input).await?;
+    let key = throttle(&cloud, &input).await?;
     let admission = admit(&cloud, &input).await?;
 
     let Some(account) = auth.validate(&input.login, &input.password).await? else {
@@ -96,8 +96,8 @@ pub async fn store(
     Ok(login::landing(&session, &cloud).await?)
 }
 
-async fn throttle(input: &ValidRequest<Login>) -> Result<String> {
-    let name = input.login.to_lowercase();
+async fn throttle(cloud: &Cloud, input: &ValidRequest<Login>) -> Result<String> {
+    let name = cloud.identity.guesses.subject(&input.login).await?;
     let ip = input.request().ip();
     let key = format!("login:{name}|{ip}");
     let spraying = format!(

@@ -216,3 +216,19 @@ async fn a_forgotten_browser_secret_never_counts_again(pool: PgPool) {
 
     assert!(!guesses.knows(harness.user.id, &browser).await.unwrap());
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_old_device_with_a_removed_app_password_counts_once(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let tokens = &harness.cloud.tokens;
+    let (token, stale) = tokens.issue(harness.user.id, "old phone").await.unwrap();
+    tokens.revoke(harness.user.id, token.id).await.unwrap();
+
+    for number in 0..60 {
+        let status = harness.guess_from(&stranger(number), &stale).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "retry {number}");
+    }
+
+    let status = harness.guess_from("203.0.113.9", PASSWORD).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
