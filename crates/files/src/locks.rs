@@ -2,6 +2,9 @@ use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Actor, Ctx, Error, Keys, Result, Tx};
 use sqlx::PgConnection;
 
+use crate::Permissions;
+use crate::held::hold;
+
 const CHECK: &str = include_str!("../sql/locks/check.sql");
 const COVERING: &str = include_str!("../sql/locks/covering.sql");
 const APPLYING: &str = include_str!("../sql/locks/applying.sql");
@@ -130,6 +133,9 @@ pub async fn lock(tx: &mut Tx, ctx: &Ctx<'_>, new: &NewLock<'_>) -> Result<Lock>
     }
     let person = ctx.require_person()?;
     let now = unix_now();
+    hold(tx, ctx, new.node_id)
+        .await?
+        .require(Permissions::UPDATE)?;
     let c = tx.conn().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
         .bind(ONE_AT_A_TIME.0)
