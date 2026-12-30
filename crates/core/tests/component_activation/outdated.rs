@@ -13,12 +13,12 @@ use crate::support::{SCOPE, TestResult, World, authority_of, spec, world};
 
 const APP: &str = "spare";
 
-async fn stage(world: &World, version: &'static str) -> TestResult<ArtifactRef> {
+pub async fn stage(world: &World, version: &'static str) -> TestResult<ArtifactRef> {
     let spare = spec(APP).version(version).brings("version.txt", version);
     world.stage(spare).await
 }
 
-async fn went_live(world: &World, versions: &[&'static str]) -> TestResult<Vec<ArtifactRef>> {
+pub async fn went_live(world: &World, versions: &[&'static str]) -> TestResult<Vec<ArtifactRef>> {
     let mut live = Vec::new();
     for version in versions {
         let staged = stage(world, version).await?;
@@ -28,11 +28,11 @@ async fn went_live(world: &World, versions: &[&'static str]) -> TestResult<Vec<A
     Ok(live)
 }
 
-async fn clean_up(world: &World) -> TestResult<usize> {
+pub async fn clean_up(world: &World) -> TestResult<usize> {
     Ok(remove_outdated(&world.cloud.base, &By::System("test")).await?)
 }
 
-async fn stored(world: &World) -> TestResult<Vec<String>> {
+pub async fn stored(world: &World) -> TestResult<Vec<String>> {
     Ok(sqlx::query_scalar(
         "SELECT version FROM plugin_component_artifacts WHERE plugin_id = $1 ORDER BY version",
     )
@@ -233,26 +233,5 @@ async fn an_activation_that_meets_the_clean_up_gets_a_whole_version_or_none(
             Err(error) => return Err(error.into()),
         }
     }
-    Ok(())
-}
-
-#[sqlx::test]
-async fn a_server_that_is_updated_knows_what_its_versions_were(db: PgPool) -> TestResult {
-    let world = world(db)?;
-    let live = went_live(&world, &["1.9.0", "1.10.0", "1.11.0"]).await?;
-    stage(&world, "2.0.0").await?;
-    stage(&world, "1.2.0").await?;
-    world.activate(&[&live[2]]).await?;
-    sqlx::query("DELETE FROM plugin_component_versions")
-        .execute(&world.db)
-        .await?;
-    let migration = include_str!("../../migrations/1502_versions_of_apps.sql");
-    let filled = &migration[migration.rfind("WITH stretches").ok_or("no data")?..];
-    sqlx::query(filled).execute(&world.db).await?;
-    age_versions(&world.db).await?;
-
-    clean_up(&world).await?;
-
-    assert_eq!(stored(&world).await?, ["1.10.0", "1.11.0", "2.0.0"]);
     Ok(())
 }

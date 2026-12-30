@@ -210,3 +210,10 @@ pub async fn age_versions(db: &PgPool) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn lose_versions(owner: &PgPool) -> Result<()> {
+    sqlx::query("ALTER TABLE plugin_component_versions RENAME TO lost_versions")
+        .execute(owner)
+        .await?;
+    Ok(())
+}

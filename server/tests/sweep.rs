@@ -235,3 +235,18 @@ async fn one_failing_cleanup_does_not_stop_the_others_and_is_reported(app: Appli
     );
     assert_the_rest_was_done(&cloud, stuck, gone).await;
 }
+
+#[laravel::test(app = support::app)]
+async fn versions_that_cannot_be_removed_do_not_stop_the_storage_sweep(app: Application) {
+    let ann = member(&app, "ann").await;
+    let ben = member(&app, "ben").await;
+    let cloud = app.resolve::<Cloud>().await;
+    locked_folder_with_an_expired_share(&cloud, ann, ben).await;
+    aging::lose_versions(&cloud.owner).await.expect("lose");
+
+    let message = failing_sweep(&app).await;
+
+    assert!(message.contains("old versions of apps"), "{message}");
+    assert_eq!(aging::lock_count(&cloud.db).await.expect("locks"), 0);
+    assert!(given_by(&cloud, ann).await.is_empty());
+}
