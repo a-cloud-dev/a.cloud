@@ -195,3 +195,24 @@ async fn revoking_an_app_password_forgets_the_networks(pool: PgPool) {
     assert_eq!(known_places(&pool).await.unwrap(), 1);
     assert!(guesses.knows(harness.user.id, &browser).await.unwrap());
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_forgotten_browser_secret_never_counts_again(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let browser = [Place::browser("the laptop")];
+    let guesses = &harness.cloud.identity.guesses;
+    guesses.know(harness.user.id, &browser).await.unwrap();
+
+    let by = By::System("test");
+    let password = "another long password".to_owned();
+    let change = PasswordBy::Administrator(&by);
+    harness
+        .cloud
+        .users
+        .change_password(harness.user.id, password, change)
+        .await
+        .unwrap();
+    guesses.know(harness.user.id, &browser).await.unwrap();
+
+    assert!(!guesses.knows(harness.user.id, &browser).await.unwrap());
+}

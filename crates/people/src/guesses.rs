@@ -23,7 +23,8 @@ const REMEMBER: &str = "WITH oldest AS (
        DELETE FROM account_places WHERE user_id = $1 AND place IN (
          SELECT place FROM (
            SELECT place, row_number() OVER (PARTITION BY kind ORDER BY seen_at DESC, place) AS number
-           FROM account_places WHERE user_id = $1 AND NOT place = ANY($2)) AS kept
+           FROM account_places
+           WHERE user_id = $1 AND NOT forgotten AND NOT place = ANY($2)) AS kept
          WHERE number >= $6)
      )
      INSERT INTO account_places AS known (user_id, place, kind, seen_at)
@@ -144,7 +145,7 @@ impl Guesses {
         let keys: Vec<&[u8]> = places.iter().map(|place| place.key.as_slice()).collect();
         let found: Option<Vec<u8>> = sqlx::query_scalar(
             "SELECT place FROM account_places
-             WHERE user_id = $1 AND place = ANY($2) AND seen_at > $3
+             WHERE user_id = $1 AND place = ANY($2) AND seen_at > $3 AND NOT forgotten
              ORDER BY kind = 'browser' DESC LIMIT 1",
         )
         .bind(person)
@@ -160,6 +161,17 @@ impl Guesses {
 
     pub async fn knows(&self, person: i64, places: &[Place]) -> Result<bool> {
         Ok(self.known(Some(person), places).await?.is_some())
+    }
+
+    pub async fn has_forgotten(&self, person: i64, place: &Place) -> Result<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM account_places
+             WHERE user_id = $1 AND place = $2 AND forgotten)",
+        )
+        .bind(person)
+        .bind(place.key.as_slice())
+        .fetch_one(&self.db)
+        .await?)
     }
 
     pub async fn know(&self, person: i64, places: &[Place]) -> Result<()> {
@@ -210,8 +222,14 @@ pub async fn remember(db: &PgPool, person: i64, places: &[Place]) -> Result<()> 
 }
 
 pub async fn forget_places(c: &mut PgConnection, people: &[i64]) -> Result<()> {
-    sqlx::query("DELETE FROM account_places WHERE user_id = ANY($1)")
+    sqlx::query("DELETE FROM account_places WHERE user_id = ANY($1) AND kind = $2")
         .bind(people)
+        .bind(NETWORK)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("UPDATE account_places SET forgotten = true, seen_at = $2 WHERE user_id = ANY($1)")
+        .bind(people)
+        .bind(unix_now())
         .execute(c)
         .await?;
     Ok(())

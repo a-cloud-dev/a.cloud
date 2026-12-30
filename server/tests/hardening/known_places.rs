@@ -122,12 +122,12 @@ async fn signing_out_everywhere_else_forgets_the_other_browsers(app: Application
     let account = support::member(&app, "alice", false).await;
     let other = browser_of(&sign_in(&app, HOME, "alice").await);
     let mine = sign_in(&app, [192, 0, 2, 20], "alice").await;
-    let kept = browser_of(&mine);
-    app.delete("/account/sessions")
+    let ended = app
+        .delete("/account/sessions")
         .with_ip([192, 0, 2, 20])
         .with_cookies_from(&mine)
-        .await
-        .assert_redirect();
+        .await;
+    let kept = browser_of(&ended.assert_redirect());
 
     strangers_guess(&app, "alice").await;
 
@@ -211,4 +211,29 @@ async fn the_browser_cookie_tells_nothing_and_stays_with_this_host(app: Applicat
     assert_eq!(value.len(), 48);
     assert!(!header.contains("alice"), "{header}");
     assert!(!header.contains(&value), "{header}");
+}
+
+#[laravel::test(app = support::app)]
+async fn signing_out_everywhere_hands_this_browser_a_new_secret(app: Application) {
+    let _clock = app.freeze_time();
+    let account = support::member(&app, "alice", false).await;
+    let old = browser_of(&sign_in(&app, HOME, "alice").await);
+
+    let ended = app
+        .delete("/account/sessions")
+        .with_ip(HOME)
+        .cookie(BROWSER, &old)
+        .acting_as(&account)
+        .await;
+    let new = browser_of(&ended);
+    assert_ne!(new, old);
+
+    strangers_guess(&app, "alice").await;
+
+    sign_in_with(&app, ELSEWHERE, &old)
+        .await
+        .assert_invalid_messages(PAUSED);
+    sign_in_with(&app, ELSEWHERE, &new)
+        .await
+        .assert_authenticated_as(&account);
 }

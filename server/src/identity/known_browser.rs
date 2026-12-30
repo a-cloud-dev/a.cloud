@@ -41,10 +41,10 @@ pub async fn know(
     arrival: &Arrival,
     user_id: i64,
 ) -> acloud_base::Result<()> {
-    let secret = arrival
-        .browser
-        .clone()
-        .unwrap_or_else(|| random_token(SECRET_LENGTH));
+    let secret = match &arrival.browser {
+        Some(presented) if !is_spent(cloud, user_id, presented).await? => presented.clone(),
+        _ => random_token(SECRET_LENGTH),
+    };
     let places: Vec<Place> = [Place::browser(&secret)]
         .into_iter()
         .chain(Place::network(&arrival.ip))
@@ -52,6 +52,11 @@ pub async fn know(
     cloud.identity.guesses.know(user_id, &places).await?;
     session.put(HANDED_OUT, secret);
     Ok(())
+}
+
+async fn is_spent(cloud: &Cloud, user_id: i64, secret: &str) -> acloud_base::Result<bool> {
+    let place = Place::browser(secret);
+    cloud.identity.guesses.has_forgotten(user_id, &place).await
 }
 
 pub fn hand_out(session: &Session, response: Response) -> Response {

@@ -1,3 +1,5 @@
+ALTER TABLE public.account_places ADD COLUMN forgotten boolean DEFAULT false NOT NULL;
+
 CREATE FUNCTION public.forget_the_networks_of_a_revoked_app_password() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
