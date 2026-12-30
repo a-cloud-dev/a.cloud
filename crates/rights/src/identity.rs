@@ -10,7 +10,16 @@ const KNOWN_TO_THE_APP: &str = "SELECT id FROM users WHERE id = ANY($1)
             WHERE tenant = $2 AND plugin_id = $3 AND (user_id = users.id
                 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = users.id)))
         OR EXISTS (SELECT 1 FROM plugin_file_grants
+            WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id)
+        OR EXISTS (SELECT 1 FROM plugin_people
             WHERE tenant = $2 AND plugin_id = $3 AND person_id = users.id))";
+const MET: &str = "WITH met AS (
+        INSERT INTO plugin_people (tenant, plugin_id, person_id) VALUES ($2, $3, $1)
+        ON CONFLICT DO NOTHING
+    )
+    SELECT username, display_name, time_zone, language FROM users
+    WHERE id = $1 AND NOT is_disabled";
+const DIRECTORY: &str = "acloud:platform/directory";
 pub const MAX_LOOKUP: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +53,7 @@ pub async fn actor(rights: &Rights, by: &Call, named: &mut Option<Actor>) -> Res
         return Ok(actor.clone());
     }
     let mut c = rights.db().acquire().await?;
-    let actor = read(&mut c, user).await?.ok_or(Error::Denied)?;
+    let actor = read(&mut c, by, user).await?.ok_or(Error::Denied)?;
     *named = Some(actor.clone());
     Ok(actor)
 }
@@ -60,14 +69,13 @@ fn service(name: &str) -> Actor {
     }
 }
 
-async fn read(c: &mut PgConnection, user: i64) -> Result<Option<Actor>> {
-    let found: Option<(String, String, String, String)> = sqlx::query_as(
-        "SELECT username, display_name, time_zone, language FROM users
-         WHERE id = $1 AND NOT is_disabled",
-    )
-    .bind(user)
-    .fetch_optional(c)
-    .await?;
+async fn read(c: &mut PgConnection, by: &Call, user: i64) -> Result<Option<Actor>> {
+    let found: Option<(String, String, String, String)> = sqlx::query_as(MET)
+        .bind(user)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .fetch_optional(c)
+        .await?;
     Ok(
         found.map(|(account, display_name, time_zone, language)| Actor {
             id: user.to_string(),
@@ -108,14 +116,33 @@ pub async fn standing_of(rights: &Rights, by: &Call, ids: &[String]) -> Result<V
     Ok(told.collect())
 }
 
+async fn met_by_the_app(
+    rights: &Rights,
+    by: &Call,
+    actor: i64,
+    wanted: Vec<i64>,
+) -> Result<Vec<i64>> {
+    let mut known: Vec<i64> = sqlx::query_scalar(KNOWN_TO_THE_APP)
+        .bind(&wanted)
+        .bind(&by.tenant)
+        .bind(&by.plugin)
+        .fetch_all(rights.db())
+        .await?;
+    known.extend(wanted.into_iter().filter(|one| *one == actor));
+    Ok(known)
+}
+
 pub async fn people(rights: &Rights, by: &Call, ids: &[String]) -> Result<Vec<Person>> {
-    rights.person(by).await?;
+    let person = rights.person(by).await?;
     if ids.len() > MAX_LOOKUP {
         return Err(Error::Limit(format!(
             "at most {MAX_LOOKUP} people in one lookup"
         )));
     }
-    let wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+    let mut wanted: Vec<i64> = ids.iter().filter_map(|id| id.parse().ok()).collect();
+    if rights.require(by, DIRECTORY).await.is_err() {
+        wanted = met_by_the_app(rights, by, person, wanted).await?;
+    }
     let found: Vec<(i64, String)> = sqlx::query_as(
         "SELECT id, display_name FROM users
          WHERE id = ANY($1) AND NOT is_disabled ORDER BY id",

@@ -15,7 +15,7 @@ The interfaces an app may import from the platform, and the rules they follow. T
 
 | Interface | Offers |
 | --- | --- |
-| `identity` | The current actor with language and time zone, and names of people the actor may see |
+| `identity` | The current actor with language and time zone, and names of people the app has met: who opened it, owns or is given something in it, or gave it a file. Any person only with `directory` |
 | `authorization` | Whether the actor may do an action on a generic resource reference, and shares of resources the plugin owns |
 | `sql` | The [relational store](#the-relational-store) of the plugin |
 | `blobs` | Content of the plugin by key, streamed in bounded chunks |
