@@ -165,6 +165,7 @@ async fn a_withdrawn_right_ends_connections_in_time_while_apps_are_being_prepare
     let installing = async {
         app.post(format!("/store/apps/{COMING}/install"))
             .acting_as(&site.world.admin)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("accept", "application/json")
             .json(wanted)

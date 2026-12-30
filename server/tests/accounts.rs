@@ -95,6 +95,7 @@ async fn state_changing_requests_without_a_csrf_token_are_refused(app: Applicati
 
     app.post("/logout")
         .acting_as(&account)
+        .with_session(crate::support::confirmed())
         .header("sec-fetch-site", "cross-site")
         .await
         .assert_forbidden()
@@ -121,6 +122,7 @@ async fn administration_needs_an_administrator(app: Application) {
         .assert_forbidden();
     app.post("/admin/users")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(json!({"username": "mallory", "password": support::PASSWORD}))
         .await
         .assert_forbidden();
@@ -156,12 +158,14 @@ async fn administrators_create_users_and_duplicates_name_the_field(app: Applicat
 
     app.post("/admin/users")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .form(body)
         .await
         .assert_redirect_back();
     app.post("/admin/users")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .form(body)
         .await
@@ -372,13 +376,19 @@ async fn a_storage_limit_of_nothing_or_less_is_refused(app: Application) {
         let changes = serde_json::json!({"displayName": "Root", "quotaBytes": quota});
         let invite = serde_json::json!({"email": "eve@example.org", "quotaBytes": quota});
         for response in [
-            app.post("/admin/users").acting_as(&admin).json(new).await,
+            app.post("/admin/users")
+                .acting_as(&admin)
+                .with_session(crate::support::confirmed())
+                .json(new)
+                .await,
             app.put(format!("/admin/users/{}", admin.user.id))
                 .acting_as(&admin)
+                .with_session(crate::support::confirmed())
                 .json(changes)
                 .await,
             app.post("/admin/invitations")
                 .acting_as(&admin)
+                .with_session(crate::support::confirmed())
                 .json(invite)
                 .await,
         ] {

@@ -1,6 +1,7 @@
 mod admin_only;
 mod compression;
 mod csp;
+mod fresh_sign_in;
 pub(crate) mod inertia;
 mod page_media;
 mod per_network;
@@ -13,6 +14,7 @@ pub mod zone;
 pub use admin_only::ensure_admin;
 pub use compression::compression;
 pub use csp::{cache_build_assets, csp_headers};
+pub use fresh_sign_in::confirmed;
 pub use inertia::HandleInertiaRequests;
 pub use page_media::{PageMedia, reload_when_media_changes, require_media};
 pub use per_network::PerNetwork;

@@ -25,6 +25,7 @@ fn form(host: &str, port: u16, username: &str, password: Option<&str>) -> Value 
 async fn save(app: &Application, admin: &Account, form: Value) {
     app.put(PAGE)
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .from(PAGE)
         .json(form)
         .header("accept", support::VISIT)
@@ -38,15 +39,21 @@ async fn only_administrators_reach_the_mail_server(app: Application) {
     app.get(PAGE).acting_as(&alice).await.assert_forbidden();
     app.put(PAGE)
         .acting_as(&alice)
+        .with_session(crate::support::confirmed())
         .json(form("relay.example.org", 587, "", None))
         .await
         .assert_forbidden();
     app.post(PROBE)
         .acting_as(&alice)
+        .with_session(crate::support::confirmed())
         .json(json!({"to": "ann@example.org"}))
         .await
         .assert_forbidden();
-    app.delete(PAGE).acting_as(&alice).await.assert_forbidden();
+    app.delete(PAGE)
+        .acting_as(&alice)
+        .with_session(crate::support::confirmed())
+        .await
+        .assert_forbidden();
 }
 
 async fn trail(app: &Application) -> Vec<Recorded> {
@@ -73,10 +80,15 @@ async fn every_change_of_the_mail_server_says_who_and_where_to_but_not_the_passw
     .await;
     app.put(PAGE)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(form("not a host", 465, "", None))
         .await
         .assert_status(422);
-    app.delete(PAGE).acting_as(&admin).await.assert_redirect();
+    app.delete(PAGE)
+        .acting_as(&admin)
+        .with_session(crate::support::confirmed())
+        .await
+        .assert_redirect();
 
     let rows = trail(&app).await;
     let said: Vec<_> = rows
@@ -140,6 +152,7 @@ async fn the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login(a
     ] {
         app.put(PAGE)
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .from(PAGE)
             .json(changed)
             .header("accept", support::VISIT)
@@ -159,6 +172,7 @@ async fn a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login(app: 
     ] {
         app.put(PAGE)
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .from(PAGE)
             .json(refused)
             .header("accept", support::VISIT)
@@ -185,6 +199,7 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
     let to = json!({"to": "ann@example.org"});
     app.post(PROBE)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from(PAGE)
         .json(to.clone())
         .header("accept", support::VISIT)
@@ -194,6 +209,7 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
     let probe = app
         .post(PROBE)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from(PAGE)
         .json(to)
         .header("accept", support::VISIT)
@@ -212,6 +228,7 @@ async fn the_test_needs_a_server_and_says_why_one_does_not_answer(app: Applicati
     );
     app.delete(PAGE)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from(PAGE)
         .await
         .assert_redirect_back();
@@ -301,6 +318,7 @@ async fn a_server_with_an_unknown_certificate_gets_nothing(app: Application) {
     let probe = app
         .post(PROBE)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from(PAGE)
         .json(json!({"to": "ann@example.org"}))
         .header("accept", support::VISIT)

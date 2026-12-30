@@ -7,7 +7,7 @@ use acloud_api::{
 use acloud_catalog::name_of;
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
-use acloud_core::users::{NewUser, UserFilter, UserUpdate};
+use acloud_core::users::{NewUser, User, UserFilter, UserUpdate};
 use acloud_people::groups::Which;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page};
@@ -227,14 +227,10 @@ async fn invitations(cloud: &Cloud) -> laravel::Result<Vec<InvitationView>> {
 
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
-    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<NewAccount>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    if input.is_admin {
-        confirm::require(&session)?;
-    }
     let operator = by::operator(&account, &arrived);
     let new = NewUser {
         username: input.username,
@@ -262,7 +258,7 @@ pub async fn update(
     input: ValidRequest<AccountChanges>,
 ) -> Result<Redirect> {
     let (input, arrived) = input.into_parts();
-    if input.is_admin && !cloud.users.find(id).await?.is_admin {
+    if widens(&cloud.users.find(id).await?, &input) {
         confirm::require(&session)?;
     }
     let operator = by::operator(&account, &arrived);
@@ -280,6 +276,14 @@ pub async fn update(
         .map_err(|error| Failure::on_field(error, "email"))?;
 
     Ok(Redirect::back())
+}
+
+fn widens(user: &User, changes: &AccountChanges) -> bool {
+    let address = changes.email.as_deref().map(str::trim);
+    let promotes = changes.is_admin && !user.is_admin;
+    let lets_back_in = user.is_disabled && !changes.is_disabled;
+    let moves = address.filter(|address| !address.is_empty()) != user.email.as_deref();
+    promotes || lets_back_in || moves
 }
 
 pub async fn destroy(

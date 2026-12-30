@@ -1,8 +1,8 @@
-import { router } from '@inertiajs/react'
 import type { VisitOptions } from '@inertiajs/core'
 import { loadTexts, tNow } from '@/i18n'
 import { dismissSnackbar, notify } from '@/ui/dom/snackbar'
 import { nameAt } from '@/http/refused'
+import { visitAgain } from '@/http/visitAgain'
 
 export type Underway = VisitOptions & { url: URL }
 type Refusal = { status: number; data: unknown }
@@ -21,12 +21,6 @@ export function plainVisit(underway: readonly Underway[], address: string | unde
   return asked.every(({ method }) => method === 'get') ? asked.at(-1) : undefined
 }
 
-function askAgain({ url, ...visit }: Underway): void {
-  router.flushAll()
-  const afresh = { ...visit, id: undefined, cancelled: undefined, completed: undefined, interrupted: undefined }
-  router.visit(url, afresh)
-}
-
 export async function tellRefusal({ status, data }: Refusal, underway: readonly Underway[], shown: Shown): Promise<void> {
   const { url, props } = answerOf(data)
   const visit = status >= 500 ? plainVisit(underway, url) : undefined
@@ -37,6 +31,6 @@ export async function tellRefusal({ status, data }: Refusal, underway: readonly 
     id: `refused-${told}`,
     tone: 'error',
     durationMs: LONG_ENOUGH_TO_READ_MS,
-    action: visit && { label: tNow('error.again'), run: () => askAgain(visit) },
+    action: visit && { label: tNow('error.again'), run: () => visitAgain(visit) },
   })
 }

@@ -1,4 +1,3 @@
-use crate::identity::confirm;
 use acloud_api::{EnrolledUser, ProviderView, SsoSettings};
 use acloud_core::Cloud;
 use acloud_core::identity::{Provider, ProviderForm, SecretChange, TwoFactorPolicy};
@@ -116,12 +115,10 @@ async fn sso_data(cloud: Cloud) -> Result<Value> {
 }
 
 pub async fn store(
-    session: Session,
     cloud: Inject<Cloud>,
     oidc: Inject<Oidc>,
     Valid(input): Valid<ProviderInput>,
 ) -> Result<Redirect> {
-    confirm::require(&session)?;
     let form = form(&input);
     reachable(&oidc, &form.issuer).await?;
     let sealed = secret(&input)?;
@@ -137,12 +134,10 @@ pub async fn store(
 
 pub async fn update(
     Params(id): Params<i64>,
-    session: Session,
     cloud: Inject<Cloud>,
     oidc: Inject<Oidc>,
     Valid(input): Valid<ProviderInput>,
 ) -> Result<Redirect> {
-    confirm::require(&session)?;
     let form = form(&input);
     reachable(&oidc, &form.issuer).await?;
     let change = match (secret(&input)?, input.clear_secret) {
@@ -160,12 +155,7 @@ pub async fn update(
     Ok(Redirect::back())
 }
 
-pub async fn destroy(
-    Params(id): Params<i64>,
-    session: Session,
-    cloud: Inject<Cloud>,
-) -> Result<Redirect> {
-    confirm::require(&session)?;
+pub async fn destroy(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
     cloud.identity.providers.delete(id).await?;
 
     Ok(Redirect::back())
@@ -173,11 +163,9 @@ pub async fn destroy(
 
 pub async fn update_settings(
     Authenticated(account): Authenticated<Account>,
-    session: Session,
     cloud: Inject<Cloud>,
     Valid(input): Valid<SettingsInput>,
 ) -> Result<Redirect> {
-    confirm::require(&session)?;
     let Some(policy) = TwoFactorPolicy::parse(&input.two_factor_policy) else {
         return Err(Failure::invalid("twoFactorPolicy", "invalid"));
     };

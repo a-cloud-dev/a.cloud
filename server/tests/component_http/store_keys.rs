@@ -30,6 +30,7 @@ async fn installed() -> World {
         .app
         .post(format!("/store/apps/{PLUGIN}/install"))
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(request)
@@ -43,6 +44,7 @@ async fn put(world: &World, account: &Account, body: Value) -> u16 {
         .app
         .put(format!("/admin/plugins/{PLUGIN}/component-secrets"))
         .acting_as(account)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json")
         .json(body)

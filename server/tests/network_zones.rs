@@ -62,7 +62,7 @@ async fn seed_secret_file(app: &Application, owner: &Account) -> i64 {
 
 async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
     app.put("/admin/network/zones")
-        .acting_as(admin)
+        .acting_as(admin).with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .json(json!({
             "zones": [
@@ -76,6 +76,7 @@ async fn configure_vpn_files_policy(app: &Application, admin: &Account) {
 
     app.put("/admin/network/policies")
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .json(json!({
             "policies": [
@@ -140,6 +141,7 @@ async fn an_administrator_names_networks_apps_never_connect_to(app: Application)
             .header("accept", support::VISIT)
             .from("/admin/network")
             .acting_as(account)
+            .with_session(crate::support::confirmed())
             .await
     };
 
@@ -171,6 +173,7 @@ async fn saving_that_would_shut_the_administrator_out_is_refused(app: Applicatio
     let refused = app
         .put("/admin/network/policies")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "vpn")
         .from("/admin/network")
         .json(policy)
@@ -194,6 +197,7 @@ async fn a_header_counts_only_when_the_saving_request_carries_it(app: Applicatio
     let refused = app
         .put("/admin/network/policies")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/network")
         .json(policy)
         .header("accept", support::VISIT)

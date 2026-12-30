@@ -16,6 +16,7 @@ import { notifyError } from '@/ui/dom/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import type { Underway } from '@/refusedVisit'
 import { noticeSignOut } from '@/http/signedOut'
+import { confirmRefusedVisits } from '@/http/confirmVisits'
 import { isAddressUnder } from '@/ui/dom/address'
 import { keepFocus } from '@/ui/dom/keptFocus'
 import { keepScroll } from '@/ui/dom/keptScroll'
@@ -79,6 +80,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 tellServer(getLocale())
 
 watchSignIn()
+confirmRefusedVisits()
 watchDevice()
 watchBack()
 keepFocus()

@@ -35,7 +35,11 @@ Networks the account is known from and all other networks have separate limits p
 
 ## Confirmation
 
-Handing out access asks for a fresh confirmation, no older than five minutes: resetting somebody's password or second factor, creating or promoting an administrator, adding, changing or removing a sign-in provider and its settings, and unlinking a provider from the own account. An administrator who signs in only over a provider and has no password, authenticator or passkey signs in again to confirm.
+What makes a way in or widens access asks the administrator for a confirmation no older than five minutes: accounts, invitations and imports, a changed or hand-confirmed mail address, passwords and second factors of others, letting an account back in, restoring, group members and team folder groups, access rules, sign-in providers, instance, network and mail settings, app sources, installation, versions, permissions and connections. The page asks and then sends what was typed. Taking access away, signing out and deleting do not ask.
+
+These routes are one group in `server/src/routes/widening.rs`. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
+
+A recent sign-in counts as a confirmation. Where the provider still has its own session, signing in again over it asks for nothing, so for people without a password, authenticator or passkey the confirmation proves no more than that browser.
 
 ## Limits
 

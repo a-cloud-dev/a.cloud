@@ -228,6 +228,7 @@ async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
     };
     let response = request
         .acting_as(&world.admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .header("user-agent", BROWSER)
         .header("content-type", kind)

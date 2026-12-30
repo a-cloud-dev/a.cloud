@@ -127,6 +127,7 @@ impl MailServer {
         let admin = support::member(app, "root", true).await;
         app.put(PAGE)
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .json(form("localhost", self.port, "relay-user", Some(SECRET)))
             .await
             .assert_redirect();

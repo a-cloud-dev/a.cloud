@@ -1,4 +1,3 @@
-use crate::identity::confirm;
 use crate::support::Account;
 use crate::support::by;
 use acloud_core::Cloud;
@@ -21,11 +20,9 @@ pub async fn update(
     Authenticated(account): Authenticated<Account>,
 
     Params(id): Params<i64>,
-    session: Session,
     cloud: Inject<Cloud>,
     input: ValidRequest<Reset>,
 ) -> Result<Response> {
-    confirm::require(&session)?;
     let (input, arrived) = input.into_parts();
     let operator = by::operator(&account, &arrived);
     let ended = cloud

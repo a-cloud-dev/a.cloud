@@ -1,6 +1,5 @@
 import { usePage } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
-import { askWhenStale } from '@/http/confirmation'
 import { useT } from '@/i18n'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { FormDialog, type FormFields } from '@/ui/FormDialog'
@@ -41,7 +40,6 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
           width={520}
           transform={(data) => ({ ...detailsOf(data), username: textOf(data.username), password: String(data.password ?? '') })}
           onClose={onClose}
-          refused={askWhenStale}
         >
           {(error) => (
             <>
@@ -67,7 +65,6 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
           width={520}
           transform={(data) => ({ ...detailsOf(data), isDisabled: data.isDisabled !== undefined })}
           onClose={onClose}
-          refused={askWhenStale}
         >
           {(error) => (
             <>
@@ -92,7 +89,6 @@ export function UserDialogs({ dialog, users, teams, onClose }: Props) {
           action={`/admin/users/${user.id}/password`}
           method="put"
           onClose={onClose}
-          refused={askWhenStale}
         >
           {(error) => <Password label={t('account.security.new')} error={error('password')} autoFocus />}
         </FormDialog>

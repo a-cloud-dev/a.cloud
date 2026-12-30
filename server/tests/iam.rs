@@ -53,6 +53,7 @@ async fn write_rule(
 ) -> TestResponse {
     app.request(method, path)
         .acting_as(admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/permissions")
         .json(rule)
         .header("accept", support::VISIT)
@@ -81,11 +82,13 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
     });
     app.post("/admin/iam/check")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(check.clone())
         .await
         .assert_forbidden();
     app.post("/admin/iam/check")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(check)
         .await
         .assert_ok()
@@ -106,10 +109,12 @@ async fn rules_are_created_checked_explained_and_deleted_over_http(app: Applicat
     let path = format!("/admin/iam/rules/{}", made.id);
     app.delete(&path)
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .await
         .assert_forbidden();
     app.delete(&path)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/iam")
         .await
         .assert_redirect_back();
@@ -175,6 +180,7 @@ async fn federated_and_link_shares_over_ocs_follow_the_rules(app: Application) {
     ] {
         app.post("/admin/iam/rules")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .json(json!({
                 "name": name, "description": null, "effect": "deny",
                 "actions": [action], "principal": null, "scope": null,
@@ -200,11 +206,13 @@ async fn only_an_administrator_names_a_manager_and_never_of_a_managed_resource(a
 
     app.put(&route)
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(manager.clone())
         .await
         .assert_forbidden();
     app.put(&route)
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(manager.clone())
         .await
         .assert_status(422);
@@ -213,6 +221,7 @@ async fn only_an_administrator_names_a_manager_and_never_of_a_managed_resource(a
         number + 1000
     ))
     .acting_as(&admin)
+    .with_session(crate::support::confirmed())
     .json(manager)
     .await
     .assert_not_found();

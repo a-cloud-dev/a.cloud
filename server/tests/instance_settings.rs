@@ -42,11 +42,13 @@ async fn only_administrators_change_the_instance_and_every_page_carries_it(app: 
 
     app.put("/admin/settings")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .json(settings(json!({})))
         .await
         .assert_forbidden();
     app.put("/admin/settings")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(settings(json!({})))
         .await
         .assert_redirect();
@@ -66,6 +68,7 @@ async fn only_administrators_change_the_instance_and_every_page_carries_it(app: 
     rejected(
         &app.put("/admin/settings")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .json(settings(json!({"name": "  "})))
             .await,
         "name",
@@ -100,11 +103,13 @@ async fn switching_links_off_blocks_them_through_an_iam_rule(app: Application) {
 
     app.put("/admin/settings")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(settings(json!({"linksEnabled": false})))
         .await
         .assert_redirect();
     app.post(&path)
         .acting_as(&alice)
+        .with_session(crate::support::confirmed())
         .json(link)
         .await
         .assert_forbidden();
@@ -122,6 +127,7 @@ async fn the_sharing_policy_fills_in_the_terms_of_new_links(app: Application) {
 
     app.put("/admin/settings")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(settings(
             json!({"linkPasswordRequired": true, "linkExpiryDays": 7}),
         ))
@@ -129,12 +135,16 @@ async fn the_sharing_policy_fills_in_the_terms_of_new_links(app: Application) {
         .assert_redirect();
     assert!(!has_sharing_rule(&cloud, admin.user.id).await);
     rejected(
-        &app.post(&path).acting_as(&alice).json(link).await,
+        &app.post(&path)
+            .acting_as(&alice)
+            .with_session(crate::support::confirmed())
+            .json(link)
+            .await,
         "password",
     );
     let created = app
         .post(&path)
-        .acting_as(&alice)
+        .acting_as(&alice).with_session(crate::support::confirmed())
         .json(json!({"grantee": {"kind": "link"}, "role": "viewer", "expiresAt": null, "password": "link-password-1"}))
         .await;
     created.assert_created();
@@ -145,6 +155,7 @@ async fn the_sharing_policy_fills_in_the_terms_of_new_links(app: Application) {
     rejected(
         &app.put(&share)
             .acting_as(&alice)
+            .with_session(crate::support::confirmed())
             .json(change("clear"))
             .header("accept", "application/json")
             .await,
@@ -153,6 +164,7 @@ async fn the_sharing_policy_fills_in_the_terms_of_new_links(app: Application) {
     let kept = app
         .put(&share)
         .acting_as(&alice)
+        .with_session(crate::support::confirmed())
         .json(change("keep"))
         .header("accept", "application/json")
         .await;
@@ -168,12 +180,14 @@ async fn the_logo_is_validated_reencoded_and_served_publicly(app: Application) {
     app.get("/instance/logo").await.assert_not_found();
     app.post("/admin/settings/logo")
         .acting_as(&member)
+        .with_session(crate::support::confirmed())
         .body(png(40, 40))
         .await
         .assert_forbidden();
     rejected(
         &app.post("/admin/settings/logo")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .header("accept", "application/json")
             .body("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>")
             .await,
@@ -181,6 +195,7 @@ async fn the_logo_is_validated_reencoded_and_served_publicly(app: Application) {
     );
     app.post("/admin/settings/logo")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .body(png(900, 300))
         .await
         .assert_no_content();
@@ -193,6 +208,7 @@ async fn the_logo_is_validated_reencoded_and_served_publicly(app: Application) {
     assert_eq!((decoded.width(), decoded.height()), (512, 171));
     app.delete("/admin/settings/logo")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .await
         .assert_redirect();
     app.get("/instance/logo").await.assert_not_found();

@@ -45,6 +45,7 @@ async fn deleting_keeps_the_account_listed_and_restorable(app: Application) {
 
     app.delete(format!("/admin/users/{leaver}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .json(json!({"mode": "keep", "targetId": null}))
         .await
@@ -59,6 +60,7 @@ async fn deleting_keeps_the_account_listed_and_restorable(app: Application) {
 
     app.post(format!("/admin/users/{leaver}/restore"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .await
         .assert_redirect_back();
@@ -78,12 +80,14 @@ async fn files_can_go_to_a_person_and_a_target_is_required(app: Application) {
 
     app.delete(format!("/admin/users/{leaver}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .json(json!({"mode": "user", "targetId": null}))
         .await
         .assert_unprocessable();
     app.delete(format!("/admin/users/{leaver}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .json(json!({"mode": "user", "targetId": heir.user.id}))
         .await
@@ -106,6 +110,7 @@ async fn files_can_go_to_a_team_folder(app: Application) {
     let (second, second_folder) = leaver_with_a_file(&app, "second").await;
     app.delete(format!("/admin/users/{second}"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .json(json!({"mode": "team", "targetId": team.id}))
         .await
@@ -143,6 +148,7 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
 
     app.delete(format!("/admin/users/{leaver}/purge"))
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .from("/admin/users")
         .await
         .assert_redirect_back();

@@ -178,6 +178,7 @@ impl World {
         };
         let response = request
             .acting_as(&self.admin)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("accept", "application/json")
             .json(body)

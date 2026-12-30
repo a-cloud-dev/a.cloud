@@ -179,6 +179,7 @@ async fn a_refusal_says_that_links_are_turned_off(app: Application) {
     let link = alice.all().await[0].clone();
     app.put("/admin/settings")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .json(json!({
             "name": "a.cloud", "language": "en", "startPage": "home", "linksEnabled": false,
             "linkExpiryDays": 0, "linkPasswordRequired": false, "nextcloudClients": true

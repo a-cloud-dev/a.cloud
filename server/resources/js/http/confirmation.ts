@@ -27,11 +27,3 @@ export function usePendingConfirmation(): boolean {
 }
 
 export const CONFIRMATION_REQUIRED = 'confirmation_required'
-
-export function askWhenStale(errors: Record<string, string>, retry: () => void): void {
-  if (errors.confirmation === CONFIRMATION_REQUIRED) askConfirmation(retry)
-}
-
-export function whenConfirmed(visit: (onError: (errors: Record<string, string>) => void) => void): void {
-  visit((errors) => askWhenStale(errors, () => whenConfirmed(visit)))
-}

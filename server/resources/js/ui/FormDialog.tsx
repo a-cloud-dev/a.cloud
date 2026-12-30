@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from 'react'
-import type { FormComponentProps, FormComponentRef } from '@inertiajs/core'
+import { type ReactNode } from 'react'
+import type { FormComponentProps } from '@inertiajs/core'
 import { Form } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
@@ -19,20 +19,18 @@ type Props = Shell & Sent & {
   done?: string
   only?: string[]
   secondary?: ReactNode
-  refused?: (errors: Record<string, string>, retry: () => void) => void
   children: (error: (field: string) => string | null) => ReactNode
 }
 
-export function FormDialog({ action, method, transform, submit, ready = true, done, only, secondary, refused, onClose, children, ...shell }: Props) {
+export function FormDialog({ action, method, transform, submit, ready = true, done, only, secondary, onClose, children, ...shell }: Props) {
   const t = useT()
-  const form = useRef<FormComponentRef>(null)
   const finish = () => {
     onClose()
     if (done) notify(done)
   }
   return (
     <Dialog {...shell} onClose={onClose}>
-      <Form<FormFields> ref={form} onError={(errors) => refused?.(errors, () => form.current?.submit())} action={action} method={method} transform={transform} className="grid gap-3" options={{ preserveScroll: true, preserveState: true, only }} onSuccess={finish}>
+      <Form<FormFields> action={action} method={method} transform={transform} className="grid gap-3" options={{ preserveScroll: true, preserveState: true, only }} onSuccess={finish}>
         {({ errors, processing }) => {
           const placed = new Set<string>()
           const fields = children((field) => {

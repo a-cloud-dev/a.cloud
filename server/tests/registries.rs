@@ -19,6 +19,7 @@ async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) 
     let added = app
         .post("/admin/store/registries")
         .acting_as(&admin)
+        .with_session(crate::support::confirmed())
         .header("x-acloud-zone", "admin")
         .json(json!({
             "name": "Gone",
@@ -42,6 +43,7 @@ async fn a_registry_without_a_key_is_not_added(app: Application) {
         let added = app
             .post("/admin/store/registries")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("accept", "application/json")
             .json(json!({
@@ -65,6 +67,7 @@ async fn a_name_that_belongs_to_a_source_already_is_refused_and_changes_nothing(
     let add = async |name: &str, url: &str, key: &str| {
         app.post("/admin/store/registries")
             .acting_as(&admin)
+            .with_session(crate::support::confirmed())
             .header("x-acloud-zone", "admin")
             .header("accept", "application/json")
             .json(json!({
