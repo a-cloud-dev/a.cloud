@@ -26,6 +26,7 @@ const WAITS: Waits = Waits {
 };
 const SOON: Duration = Duration::from_secs(90);
 const AT_ONCE: Duration = Duration::from_secs(10);
+const LONGER_THAN_OTHER_REQUESTS: Duration = Duration::from_secs(32);
 const LOOK: Duration = Duration::from_millis(50);
 const INSTALLED: &str = "installed";
 const COMING: &str = "coming";
@@ -123,10 +124,40 @@ async fn the_port_of_an_app_that_is_ready_late_opens_at_once() {
 
     compiler.go_on(Fixture::Scanner);
     compiler.has_finished(Fixture::Scanner).await;
+    is_loaded(&site.world, &node).await;
 
     let opened = tokio::time::timeout(AT_ONCE, site.connect(SECOND)).await;
     let mut client = opened.expect("the port opens at once");
     assert_eq!(client.ask("echo here").await, "here");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn an_administrator_is_told_the_truth_about_an_activation_that_takes_long() {
+    let compiler = Compiler::new();
+    let (world, digests) = World::installed().await;
+    world.approve_chain(&digests).await;
+    let app = compiler.node(&world.database, &[]).await;
+    let world = World { app, ..world };
+    compiler.hold(Fixture::Front);
+    let going_on = async {
+        compiler.is_at(Fixture::Front).await;
+        tokio::time::sleep(LONGER_THAN_OTHER_REQUESTS).await;
+        compiler.go_on(Fixture::Front);
+    };
+
+    let ((status, body), ()) = tokio::join!(world.activate(&digests), going_on);
+
+    assert_eq!(status, 302, "{body}");
+    assert_eq!(world.call("lamp").await.0, 200);
+}
+
+async fn is_loaded(world: &World, node: &Application) {
+    soon(async {
+        while world.engine(node, "").await["runtime"]["loadedWorkloads"] == 0 {
+            tokio::time::sleep(LOOK).await;
+        }
+    })
+    .await;
 }
 
 async fn soon<T>(what: impl Future<Output = T>) -> T {

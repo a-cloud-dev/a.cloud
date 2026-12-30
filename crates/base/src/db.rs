@@ -8,6 +8,7 @@ use crate::turns::{Turn, Turns};
 
 pub const BACKUP_LOCK: (i32, i32) = (0x6163_6c64, 3);
 
+const LARGE_CHANGE: &str = "SET LOCAL statement_timeout = '10min'";
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(account)::text)
     FROM (SELECT unnest($1::bigint[]) AS account ORDER BY account) AS sorted";
 
@@ -74,6 +75,13 @@ impl Tx {
         };
         self.hold(&found).await?;
         Ok(found)
+    }
+
+    pub async fn change_much(&mut self) -> Result<()> {
+        sqlx::query(LARGE_CHANGE)
+            .execute(self.conn().await?)
+            .await?;
+        Ok(())
     }
 
     pub async fn conn(&mut self) -> Result<&mut PgConnection> {

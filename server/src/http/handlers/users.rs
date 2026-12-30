@@ -15,7 +15,7 @@ use laravel::validation::ValidRequest;
 use serde_json::{Value, json};
 
 use crate::http::handlers::admin_users;
-use crate::http::handlers::user_deletions::deleted_view;
+use crate::http::handlers::user_deletions::{deleted_view, not_deleted};
 use crate::http::middleware::inertia::language_of;
 use crate::http::{Failure, Result};
 use crate::support::drive;
@@ -311,7 +311,7 @@ pub async fn destroy(
         .users
         .remove(&operator.by(&cloud), id, fate, days)
         .await
-        .map_err(|error| Failure::on_field(error, "targetId"))?;
+        .map_err(not_deleted)?;
 
     Ok(Redirect::back())
 }

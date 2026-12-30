@@ -1,3 +1,4 @@
+use acloud_core::testing::haste::{hurried, lasts_longer};
 use acloud_core::testing::holds::hold_written;
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_core::testing::plugin_store as store;
@@ -173,4 +174,22 @@ async fn a_busy_app_can_still_be_switched_off() {
 
     writing.rollback().await.unwrap();
     assert!(matches!(done, Ok(Ok(_))), "{done:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_the_data_of_an_app_may_last_longer_than_other_statements() {
+    let env = Env::migrated().await;
+    env.remove(NOTES).await;
+    lasts_longer(&env.cloud.owner, "DELETE ON plugin_sql_schemas")
+        .await
+        .unwrap();
+    let mut short = env.cloud.clone();
+    short.owner = hurried(&env.cloud.owner).await.unwrap();
+
+    purge_app(&short, &env.sql, NOTES, &env.cloud.by(env.ada))
+        .await
+        .unwrap();
+
+    let left = store::plugin_role_count(&env.cloud.db).await.unwrap();
+    assert_eq!(left, 0);
 }

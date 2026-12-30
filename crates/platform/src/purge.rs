@@ -69,6 +69,7 @@ pub async fn purge_app(
     let administrator = by.administering(c).await?;
     acloud_store::lock_app(c, app).await?;
     require_left(c, app).await?;
+    tx.change_much().await?;
     forget_capabilities(&mut tx, app, by).await?;
     acloud_apps::forget(&mut tx, app, by).await?;
     acloud_store::forget(&mut tx, app).await?;

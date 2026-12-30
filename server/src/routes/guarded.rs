@@ -12,6 +12,14 @@ use crate::http::handlers::{
     team_folder_groups, team_folders, user_deletions, user_passwords, users,
 };
 
+pub fn takes_long() -> Timeout {
+    Timeout::after(10.minutes())
+}
+
+fn removes_a_person() -> Timeout {
+    Timeout::after(2.minutes())
+}
+
 pub fn routes(route: &mut Router) {
     route.prefix("/admin").middleware(confirmed).group(accounts);
     route.prefix("/admin").middleware(confirmed).group(instance);
@@ -21,11 +29,19 @@ pub fn routes(route: &mut Router) {
 }
 
 fn for_good(route: &mut Router) {
-    route.delete("/users/{id}", users::destroy);
-    route.delete("/users/{id}/purge", user_deletions::purge);
-    route.delete("/team-folders/{id}/purge", team_folders::purge);
+    route
+        .delete("/users/{id}", users::destroy)
+        .middleware(removes_a_person());
+    route
+        .delete("/users/{id}/purge", user_deletions::purge)
+        .middleware(removes_a_person());
+    route
+        .delete("/team-folders/{id}/purge", team_folders::purge)
+        .middleware(takes_long());
     route.delete("/iam/plugin-resources/{id}", iam::delete_left_thing);
-    route.delete("/apps/{id}/data", admin_app_data::delete_left);
+    route
+        .delete("/apps/{id}/data", admin_app_data::delete_left)
+        .middleware(takes_long());
     route.put("/apps/{id}/opens", admin_app_opens::set);
     route.put("/apps/{id}/begins", admin_app_begins::set);
     route.put("/audit/settings", admin_audit::update_settings);
@@ -37,7 +53,9 @@ fn for_good(route: &mut Router) {
 
 fn accounts(route: &mut Router) {
     route.post("/users", users::store);
-    route.post("/users/import", admin_users::import);
+    route
+        .post("/users/import", admin_users::import)
+        .middleware(takes_long());
     route.put("/users/{id}/groups", admin_users::set_groups);
     route.post("/users/{id}/email-confirmation", admin_users::confirm_email);
     route.post("/users/{id}/restore", user_deletions::restore);
@@ -77,8 +95,10 @@ fn apps(route: &mut Router) {
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
     route
         .post("/apps/{id}/version", admin_apps::set_version)
-        .middleware(Timeout::after(10.minutes()));
-    route.post("/apps/{id}/allow", admin_allow::allow);
+        .middleware(takes_long());
+    route
+        .post("/apps/{id}/allow", admin_allow::allow)
+        .middleware(takes_long());
     route
         .put(
             "/store/registries/{id}/component-trust",
@@ -126,15 +146,17 @@ fn apps(route: &mut Router) {
         .middleware(LimitBody::bytes(4 * 1024));
     route
         .post("/plugins/components/activate", components::activate)
-        .middleware(LimitBody::bytes(64 * 1024));
+        .middleware(LimitBody::bytes(64 * 1024))
+        .middleware(takes_long());
     route
         .post("/plugins/components/rollback", components::rollback)
-        .middleware(LimitBody::bytes(4 * 1024));
+        .middleware(LimitBody::bytes(4 * 1024))
+        .middleware(takes_long());
 }
 
 fn store(route: &mut Router) {
     route
         .post("/store/apps/{id}/install", store_install::install)
         .middleware(LimitBody::bytes(64 * 1024))
-        .middleware(Timeout::after(10.minutes()));
+        .middleware(takes_long());
 }

@@ -34,6 +34,10 @@ export function problemText(t: Translator, problem: ImportProblemView): string {
       return problem.field === 'department' ? t('admin.import.problem.long_department') : t('admin.import.problem.long_title')
     case 'invalid_quota':
       return t('admin.import.problem.invalid_quota', { detail })
+    case 'failed':
+      return t('admin.import.problem.failed', { detail })
+    case 'not_tried':
+      return t('admin.import.problem.not_tried', { detail })
     default:
       return t('admin.import.problem.rejected', { detail })
   }
