@@ -5,7 +5,7 @@ import { isOwnVisit } from '@/ui/dom/ownVisits'
 import { carry, isAwaited, type Giver } from './carried.ts'
 import { READING } from './reading.ts'
 import { windowIds } from './kept.ts'
-import { leaveOthers, sessions } from './openSessions.ts'
+import { leaveOthers, openSessions, sessions } from './openSessions.ts'
 import type { Session } from './session.ts'
 
 function giverOf(app: string, address: string): Giver | null {
@@ -48,7 +48,9 @@ export function watchCrossings(): () => void {
     router.on('before', ({ detail: { visit } }) => {
       const { url, prefetch, async: isBeside } = visit
       const to = appOf(url.pathname)
-      if (visit.method !== 'get' || to === null) return
+      if (visit.method !== 'get') return
+      if (!prefetch && !isBeside) openSessions().filter(({ plugin }) => plugin.id !== to).forEach(({ begun }) => begun.leading())
+      if (to === null) return
       const session = sessions.get(to)
       const isLeading = !prefetch && !isBeside && appOf(location.pathname) === to && placeOf(url.pathname) !== placeOf(location.pathname)
       const lead = isLeading ? (session?.begun.leadsOn(isOwnVisit()) ?? 'held') : 'held'

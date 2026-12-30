@@ -4,9 +4,9 @@ import { carry, type Carried } from './carried.ts'
 import { prepareLateParts } from './lateParts.ts'
 import { createSession } from './session.ts'
 
-type Input = { down: number; at: number; target: Element | null }
+type Input = { down: number; at: number; target: Element | null; typed: boolean }
 const world = vi.hoisted(() => {
-  const input: { last: { down: number; at: number; target: Element | null } | null; stirred: number; inFrame: boolean } = { last: null, stirred: -Infinity, inFrame: false }
+  const input: { last: { down: number; at: number; target: Element | null; typed: boolean } | null; stirred: number; inFrame: boolean } = { last: null, stirred: -Infinity, inFrame: false }
   return { input, now: 0, handOver: vi.fn(), takeBack: vi.fn(), call: vi.fn() }
 })
 
@@ -32,9 +32,9 @@ export const carried = (app = 'planner', files = [FILE]): Carried => ({
 })
 export const [TITLE, SAVE, FORM, KEYS, OTHER] = [2, 4, 5, 6, 7]
 export const [BOLD, PINNED, MORE, PLAIN, NEXT] = [11, 12, 13, 14, 15]
-export const [ASK, DANGER, SNOOZE, LATER, TOOL, LOOSE, SEARCH] = [30, 31, 32, 34, 35, 36, 37]
+export const [ASK, DANGER, SNOOZE, LATER, TOOL, LOOSE, SEARCH, TABS] = [30, 31, 32, 34, 35, 36, 37, 39]
 const nodes: WireNode[] = [
-  [1, 'Page', { title: 'New' }, [], [FORM, ASK, DANGER, 33, LOOSE]],
+  [1, 'Page', { title: 'New' }, [], [FORM, ASK, DANGER, 33, LOOSE, TABS]],
   [FORM, 'Form', {}, ['submit'], [TITLE, 3, SAVE, KEYS, OTHER, 10, PINNED, MORE, PLAIN, NEXT, SNOOZE, SEARCH]],
   [TITLE, 'TextField', { label: 'Title', value: 'Offer' }, ['change'], []],
   [3, 'BegunFiles', { files: [FILE] }, ['remove'], []],
@@ -56,6 +56,7 @@ const nodes: WireNode[] = [
   [TOOL, 'Button', { type: 'submit' }, ['press'], ['Apply']],
   [LOOSE, 'Button', { type: 'submit' }, ['press'], ['Look']],
   [SEARCH, 'SearchField', { label: 'Search', value: '' }, ['submit'], []],
+  [TABS, 'Tabs', { label: 'Parts', items: [{ id: 'a', label: 'A' }], active: 'a' }, ['change'], []],
 ]
 
 export function opened() {
@@ -76,6 +77,7 @@ export function opened() {
   mount()
   const windows = (...ids: number[]) =>
     say({ t: 'commit', i: instance, nodes: [...nodes, [20, 'Windows', {}, [], ids], ...ids.map((one): WireNode => [one, 'DockWindow', { title: 'New' }, ['close'], []])], roots: [1, 20], ack: 0 })
+  const handled = (more: WireNode[] = []) => say({ t: 'commit', i: instance, nodes: more, roots: [1], ack: session.sequence() })
   let id = 0
   const send = async (method: 'get' | 'post', data: Record<string, Json> = {}) => {
     id += 1
@@ -87,10 +89,10 @@ export function opened() {
       return answer.errors
     })
   }
-  const input = (down = world.now, at = down, target: Element | null = null) => (world.input.last = { down, at, target })
+  const input = (down = world.now, at = down, target: Element | null = null, typed = true) => (world.input.last = { down, at, target, typed })
   const act = (node: number, name: string, detail: Json = null) => session.emit(node, name, detail)
-  const visit = (path: string, method: 'get' | 'post' = 'get') => say({ t: 'visit', i: instance, id: (id += 1), method, path })
-  return { session, said, send, visit, windows, mount, input, act, destroyed, ready: () => say({ t: 'ready' }), remember: (value: Json) => say({ t: 'remember', i: instance, key: 'k', value }) }
+  const visit = (path: string, method: 'get' | 'post' = 'get', asks?: true) => say({ t: 'visit', i: instance, id: (id += 1), method, path, ...(asks && { asks }) })
+  return { session, said, send, visit, windows, mount, handled, input, act, destroyed, ready: () => say({ t: 'ready' }), remember: (value: Json) => say({ t: 'remember', i: instance, key: 'k', value }) }
 }
 
 export function begun(files = [FILE]) {

@@ -64,7 +64,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     visits.acted()
     gifts.acted(name)
     presses.acted(name, sequence)
-    begun.acted(name, state.tree, node)
+    begun.acted({ name, seq: sequence, node, tree: state.tree })
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
   }
@@ -100,7 +100,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const overLimit = createOverLimit(plugin)
-  const begun = createBegun(plugin.id, { changed: () => set({}), windows: () => windowIds(state.tree) })
+  const begun = createBegun(plugin.id, { changed: () => set({}), windows: () => windowIds(state.tree), close: (window) => void emit(window, 'close', null) })
   const changes = createChanges((message) => realm?.post(message), later)
   const post = (message: HostMessage) => {
     if (ready) changes.say(message)
@@ -157,6 +157,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
   const visit = (message: Visit) => {
     if (isAway) return answer(message, { visit: 'away' })
+    if (message.method === 'get' && !message.background) begun.leading()
     if (target(message.path) === null) return
     departures.ask(message.asks, () => visits.add(message), (errors) => answer(message, errors))
   }
@@ -181,7 +182,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const mountRealm = () => {
     if (!shown || begun.isComing()) return
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered: memory.open(view), kit: UI_LEVEL, narrow, ...begun.once() })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered: memory.open(view), kit: UI_LEVEL, narrow, ...begun.given() })
   }
 
   const speaks = ({ i, node }: { i: number; node: number }) => i === instance || keptTree(state.tree).nodes.has(node)
@@ -193,7 +194,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     } else if (message.t === 'commit' && message.i === instance) {
       try {
         set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null, 'lenient', overLimit), ack: Math.max(state.ack, message.ack), standing: false })
-        begun.drawn()
+        begun.drawn(state.tree, { ack: state.ack, isIdle: !settling.isBusy() })
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
@@ -285,10 +286,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       empty()
       boot()
     },
-    close: () => {
-      if (keptTree(state.tree) === emptyTree) return
-      empty()
-    },
+    close: () => void (keptTree(state.tree) !== emptyTree && empty()),
     left: () => (memory.forget(), begun.left() && empty()),
     endBegun: () => (memory.forget(), begun.end(), empty()),
     destroy: stop,

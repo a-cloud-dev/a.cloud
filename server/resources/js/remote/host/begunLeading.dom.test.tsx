@@ -1,29 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { begun, carried, FILE, NEXT, opened, startAnew, theWorld, TITLE } from './begunPage.dom.tsx'
+import { inertia, went } from './begunRouter.dom.tsx'
 import { carry } from './carried.ts'
 import { watchCrossings } from './crossings.ts'
 import { sessions } from './openSessions.ts'
 
-type Options = { onSuccess?: () => void; onFinish?: () => void; method?: string; async?: boolean }
-type Visit = { method: string; url: URL; prefetch: boolean; async: boolean; headers: Record<string, string> }
-type Event = { detail: { visit: Visit } }
-
-type Went = { address: string; headers: Record<string, string>; options: Options }
-const inertia = vi.hoisted((): { before: Set<(event: Event) => unknown>; went: Went[] } => ({ before: new Set(), went: [] }))
-vi.mock('@inertiajs/react', async (original) => ({
-  ...(await original<typeof import('@inertiajs/react')>()),
-  router: {
-    on: (name: string, run: (event: Event) => unknown) => {
-      if (name === 'before') inertia.before.add(run)
-      return () => inertia.before.delete(run)
-    },
-    visit: (address: string, options: Options = {}) => {
-      const visit = { method: options.method ?? 'get', url: new URL(address, location.origin), prefetch: false, async: options.async ?? false, headers: {} }
-      if ([...inertia.before].map((run) => run({ detail: { visit } })).includes(false)) return
-      inertia.went.push({ address: `${visit.url.pathname}${visit.url.search}${visit.url.hash}`, headers: visit.headers, options })
-    },
-  },
-}))
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), router: (await import('./begunRouter.dom.tsx')).router }))
 
 const world = theWorld()
 startAnew()
@@ -42,10 +24,6 @@ const HELD = { 'X-Begun': 'held' }
 const shownIn = (page: ReturnType<typeof opened>) => {
   sessions.set('planner', page.session)
   return page
-}
-const went = async () => {
-  await Promise.resolve()
-  return inertia.went.map(({ address, headers }) => ({ address, headers }))
 }
 
 test('a pressed link to another path ends what was begun: worker, values and files are gone, the target opens as always', async () => {
@@ -184,48 +162,6 @@ const waitsFor = async (page: ReturnType<typeof opened>) => {
   await Promise.resolve()
   return joined
 }
-
-test('a press that leads on lets nothing go that waited for the person', async () => {
-  const page = shownIn(begun())
-  const joined = await waitsFor(page)
-  page.input()
-  page.act(NEXT, 'press')
-  await went()
-  expect(joined).not.toHaveBeenCalled()
-  page.visit('/sent')
-  await went()
-  world.now += 60_000
-  page.input()
-  page.act(TITLE, 'change', 'typed')
-  await went()
-  expect(joined).not.toHaveBeenCalled()
-})
-
-test('what waited goes on once a press is known not to have led on: by typing, by what the app stores, or a while after the last press', async () => {
-  vi.useFakeTimers()
-  const pressed = async () => {
-    const page = shownIn(begun())
-    const joined = await waitsFor(page)
-    page.input()
-    page.act(NEXT, 'press')
-    return { ...page, joined }
-  }
-  const typed = await pressed()
-  typed.act(TITLE, 'change', 'typed')
-  const again = await pressed()
-  world.now += 100
-  again.input()
-  again.act(NEXT, 'press')
-  const stored = await pressed()
-  stored.visit('/', 'post')
-  const waited = await pressed()
-  await went()
-  expect([typed, again, stored, waited].map(({ joined }) => joined.mock.calls.length)).toEqual([1, 0, 1, 0])
-  vi.advanceTimersByTime(3000)
-  await went()
-  expect([again, waited].map(({ joined }) => joined.mock.calls.length)).toEqual([1, 1])
-  vi.useRealTimers()
-})
 
 test('a pressed button that leads on beside an older letter leaves the refusal where it is', async () => {
   const page = shownIn(opened())

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { begun, carried, FILE, opened, REFUSED, SAVE, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
+import { begun, carried, FILE, NEXT, opened, REFUSED, SAVE, TITLE, theWorld, startAnew } from './begunPage.dom.tsx'
 import { carry } from './carried.ts'
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -61,6 +61,7 @@ test('another view of the app keeps the guard, back and forth as well', async ()
     mount(view)
     expect(await send('post')).toEqual(REFUSED)
   }
+  world.now += 1000
   input()
   act(TITLE, 'change', 'typed')
   mount('New')
@@ -173,4 +174,50 @@ test('a window that belongs to what was begun is named after it until it is sent
   expect(session.begun.from(23)).toBeUndefined()
   visit('/', 'post')
   await vi.waitFor(() => expect(session.begun.from(22)).toBeUndefined())
+})
+
+const givenIn = (said: ReturnType<typeof begun>['said']) => said.flatMap((message) => (message.t === 'mount' ? ['begun' in message ? message.begun : null] : []))
+
+test('a form drawn anew gets the values again as long as nobody touched it, and is held as before', async () => {
+  const { session, said, mount, send, input, act } = begun()
+  input()
+  act(NEXT, 'press')
+  mount('New')
+  expect(givenIn(said)).toEqual([carried().message, carried().message])
+  expect(session.begun.shown()?.from.name).toBe('Letters')
+  expect(await send('post')).toEqual(REFUSED)
+})
+
+test('once somebody typed, the values and the line go together', () => {
+  const { session, said, mount, input, act } = begun()
+  input()
+  act(TITLE, 'change', 'typed')
+  mount('New')
+  expect(givenIn(said)).toEqual([carried().message, null])
+  expect(session.begun.shown()).toBeNull()
+})
+
+test('a page that stopped and starts anew gets the values again, or loses the line with them', () => {
+  const untouched = begun()
+  untouched.session.retry()
+  untouched.ready()
+  expect(givenIn(untouched.said)).toEqual([carried().message, carried().message])
+  const typed = begun()
+  typed.input()
+  typed.act(TITLE, 'change', 'typed')
+  typed.session.retry()
+  typed.ready()
+  expect(givenIn(typed.said)).toEqual([carried().message, null])
+  expect(typed.session.begun.shown()).toBeNull()
+})
+
+test('a form that lives on in its window is not given the values a second time, and the line goes when that window is closed', () => {
+  const { session, said, mount, windows } = begun()
+  windows(22)
+  mount('Other')
+  expect(givenIn(said)).toEqual([carried().message, null])
+  expect(session.begun.shown()).not.toBeNull()
+  mount('Other')
+  expect(givenIn(said)).toEqual([carried().message, null, null])
+  expect(session.begun.shown()).toBeNull()
 })

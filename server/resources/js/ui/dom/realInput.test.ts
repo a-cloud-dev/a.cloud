@@ -11,7 +11,7 @@ test('a key of a person counts, one made by a script, held down or without a let
   for (const silent of ['Tab', 'Escape', 'ArrowDown', 'PageUp', 'Home', 'End', 'Shift', 'Unidentified', '']) inputs.keyDown(key(`Code${silent}`, { key: silent }), null, 3)
   expect(inputs.last()).toBeNull()
   inputs.keyDown(key('KeyB'), null, 4)
-  expect(inputs.last()).toEqual({ down: 4, at: 4, target: null })
+  expect(inputs.last()).toEqual({ down: 4, at: 4, target: null, typed: false })
 })
 
 test('a key still held counts from the moment it went down, never again before it is let go', () => {
@@ -33,7 +33,7 @@ test('a pointer counts when it is let go, from the moment it went down, and scro
   expect(inputs.last()).toBeNull()
   inputs.pointerDown(real, 30)
   inputs.pointerUp(real, null, 700)
-  expect(inputs.last()).toEqual({ down: 30, at: 700, target: null })
+  expect(inputs.last()).toEqual({ down: 30, at: 700, target: null, typed: false })
 })
 
 test('everything a person touches is known as a stir, also what does not count', () => {

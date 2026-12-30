@@ -1,3 +1,4 @@
+import type { BegunMessage } from '@a-cloud/ui/begin'
 import type { Errors } from '@a-cloud/ui/protocol'
 import type { Tree } from '@a-cloud/ui/check'
 import { tNow } from '@/i18n'
@@ -7,32 +8,37 @@ import { arrival, take, type Carried, type Giver } from './carried.ts'
 import { createHanding, type Sent } from './handing.ts'
 import { warnOfReading } from './begunWarning.ts'
 import { savingBy } from './saving.ts'
-import { createTouch } from './touch.ts'
+import { createTouch, type Handled } from './touch.ts'
 
-type Deps = { changed: () => void; windows: () => readonly number[] }
+type Deps = { changed: () => void; windows: () => readonly number[]; close: (window: number) => void }
 type Lead = 'held' | 'free' | 'ends'
+type Acted = { name: string; seq: number; node: number; tree: Tree }
 
 const REFUSED: Errors = { visit: 'begun' }
 
-export function createBegun(app: string, { changed, windows }: Deps) {
+const questionsIn = (tree: Tree): ReadonlySet<number> => new Set([...tree.nodes.values()].flatMap((node) => (node.type === 'Dialog' && node.props.open ? [node.id] : [])))
+
+export function createBegun(app: string, { changed, windows, close }: Deps) {
   const touch = createTouch(() => {
     nameWindows()
     changed()
   })
   const handing = createHanding(app)
   let current: Carried | null = null
-  let isNew = false
   let isComing = false
   let isShown = false
+  let hasWindow = false
   let before: ReadonlySet<number> = new Set()
   let named: ReadonlyMap<number, Carried> = new Map()
   let turn = 0
 
   const isStrict = (): boolean => !touch.isTouched() && current?.isLink !== true
 
+  const ownWindows = (): number[] => windows().filter((id) => !before.has(id))
+
   const nameWindows = () => {
     const from = current
-    if (from) named = new Map([...named, ...windows().filter((id) => !before.has(id)).map((id): [number, Carried] => [id, from])])
+    if (from) named = new Map([...named, ...ownWindows().map((id): [number, Carried] => [id, from])])
   }
 
   const begin = (next: Carried | null) => {
@@ -43,8 +49,8 @@ export function createBegun(app: string, { changed, windows }: Deps) {
     if (!touch.isTouched()) nameWindows()
     before = new Set(windows())
     current = next
-    isNew = true
     isShown = true
+    hasWindow = false
     handing.add(next)
     touch.begin()
   }
@@ -56,12 +62,16 @@ export function createBegun(app: string, { changed, windows }: Deps) {
     return errors
   }
 
-  const end = () => {
-    touch.end()
+  const forget = () => {
     handing.end()
     current = null
     isShown = false
     named = new Map()
+  }
+
+  const end = () => {
+    touch.end()
+    forget()
   }
 
   return {
@@ -83,23 +93,31 @@ export function createBegun(app: string, { changed, windows }: Deps) {
       })
     },
     isComing: () => isComing,
-    once: () => {
-      if (!current?.message || !isNew) return {}
-      isNew = false
+    given: (): { begun?: BegunMessage } => {
+      if (!isShown || !current?.message || ownWindows().length > 0) return {}
+      if (touch.isTouched() || hasWindow) {
+        isShown = false
+        return {}
+      }
+      touch.begin()
       return { begun: current.message }
     },
-    drawn: touch.drawn,
+    drawn: (tree: Tree, state: Omit<Handled, 'questions'>) => {
+      hasWindow ||= current !== null && ownWindows().length > 0
+      touch.drawn()
+      touch.handled({ ...state, questions: questionsIn(tree) })
+    },
     look: touch.look,
     free: touch.free,
     mayWrite: touch.mayWrite,
-    acted: (name: string, tree: Tree, node: number) => {
-      const input = handing.isEmpty() ? null : touch.did(name)
-      const saving = input && savingBy(name, tree, node, input.target)
-      if (saving) handing.pressed(saving, input)
+    acted: ({ name, seq, node, tree }: Acted) => {
+      const input = handing.isEmpty() ? null : touch.did({ name, seq, questions: questionsIn(tree) })
+      if (input) handing.pressed(savingBy(name, tree, node, input.target), input)
     },
+    leading: () => touch.goes('leads'),
     sending: async <T extends Sent>(message: T, send: (message: T, isHeld: boolean) => Promise<Errors>): Promise<Errors> => {
       if (message.method === 'get') {
-        handing.passed()
+        if (message.t === 'call') touch.goes('asks')
         return reading(message, send)
       }
       if (!touch.mayWrite()) return REFUSED
@@ -126,9 +144,16 @@ export function createBegun(app: string, { changed, windows }: Deps) {
     addressFor: (url: URL): string => withoutValues(url, touch.isTouched() ? {} : (current?.message?.values ?? {})),
     left: (): boolean => {
       isShown = false
-      if (touch.isTouched() || before.size > 0) return false
-      end()
-      return true
+      if (touch.isTouched()) return false
+      if (before.size === 0) {
+        end()
+        return true
+      }
+      const own = ownWindows()
+      touch.drop()
+      forget()
+      own.forEach(close)
+      return false
     },
     end,
     isStrict,

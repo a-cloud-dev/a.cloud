@@ -13,8 +13,7 @@ type Opening = { carried: Carried; files: ReadonlyMap<string, BegunFile>; given:
 type Press = { at: number; submits: boolean; shown: ReadonlySet<string>; input: RealInput }
 type Handed = { opening: Opening; answers: readonly { ref: string; file: BegunFileView }[] }
 
-const SAVE_LASTS_MS = 10_000
-const SENDS_WITHIN_MS = 1000
+const PRESS_LASTS_MS = 30_000
 
 const swapped = (value: Json, given: ReadonlyMap<string, string>): Json => {
   if (typeof value === 'string') return given.get(value) ?? value
@@ -33,6 +32,7 @@ export function createHanding(app: string) {
   let openings: readonly Opening[] = []
   let pressed: Press | null = null
   let used: RealInput | null = null
+  let underway: ReadonlyMap<string, Promise<unknown>> = new Map()
   const rows = new Set<() => readonly string[]>()
 
   const given = (): Map<string, string> => new Map(openings.flatMap((opening) => [...opening.given]))
@@ -66,7 +66,7 @@ export function createHanding(app: string) {
     pressed = null
     if (press === null) return null
     used = press.input
-    return performance.now() - press.at < (press.submits ? SAVE_LASTS_MS : SENDS_WITHIN_MS) ? press : null
+    return performance.now() - press.at < PRESS_LASTS_MS ? press : null
   }
 
   const handAll = async (wanted: ReadonlySet<string>): Promise<readonly Handed[]> => {
@@ -79,15 +79,35 @@ export function createHanding(app: string) {
     throw failed.reason
   }
 
-  const sending = async <T extends Sent>(message: T, send: (message: T) => Promise<Errors>): Promise<Errors> => {
-    const press = passed()
+  const namedIn = (message: Sent): string[] => {
     const written = JSON.stringify([message.data ?? null, message.files ?? []])
+    return openings.flatMap(({ files }) => [...files.keys()]).filter((ref) => written.includes(`"${ref}"`))
+  }
+
+  const inTurn = async (refs: readonly string[], run: () => Promise<Errors>): Promise<Errors> => {
+    const before = refs.flatMap((ref) => underway.get(ref) ?? [])
+    const running = before.length > 0 ? Promise.allSettled(before).then(run) : run()
+    underway = new Map([...underway, ...refs.map((ref): [string, Promise<unknown>] => [ref, running])])
+    try {
+      return await running
+    } finally {
+      underway = new Map([...underway].filter(([, one]) => one !== running))
+    }
+  }
+
+  const sending = <T extends Sent>(message: T, send: (message: T) => Promise<Errors>): Promise<Errors> => {
+    const named = namedIn(message)
+    return named.length === 0 ? send(message) : inTurn(named, () => sendWith(named, message, send))
+  }
+
+  const sendWith = async <T extends Sent>(named: readonly string[], message: T, send: (message: T) => Promise<Errors>): Promise<Errors> => {
     const before = given()
-    const wanted = openings.flatMap(({ files }) => [...files.keys()]).filter((ref) => !before.has(ref) && written.includes(`"${ref}"`))
+    const wanted = named.filter((ref) => !before.has(ref))
     let handed: readonly Handed[] = []
     if (wanted.length > 0) {
+      const press = 'background' in message && message.background ? null : passed()
       try {
-        if (!press || !wanted.every((ref) => press.shown.has(ref))) throw new Error('files are handed over with the first request of a press that saves, while BegunFiles shows them')
+        if (!press || !wanted.every((ref) => press.shown.has(ref))) throw new Error('files are handed over once with a press that saves, while BegunFiles shows them')
         handed = await handAll(new Set(wanted))
       } catch (cause) {
         console.warn(`plugin ${app}: ${String(cause)}`)
@@ -118,10 +138,11 @@ export function createHanding(app: string) {
         return () => void rows.delete(shown)
       },
     },
-    pressed: (saving: Exclude<Saving, null>, input: RealInput) => {
-      if (input !== used) pressed = { at: performance.now(), submits: saving === 'submits', shown: new Set([...rows].flatMap((shown) => shown())), input }
+    pressed: (saving: Saving, input: RealInput) => {
+      if (saving === null) {
+        if (pressed && input !== pressed.input && !(pressed.submits && input.typed)) pressed = null
+      } else if (input !== used) pressed = { at: performance.now(), submits: saving === 'submits', shown: new Set([...rows].flatMap((shown) => shown())), input }
     },
-    passed,
     sending,
     end: () => {
       openings = []

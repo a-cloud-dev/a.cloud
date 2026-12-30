@@ -1,6 +1,11 @@
 type Trusted = { isTrusted: boolean }
 type Key = Trusted & { key?: string; code: string; repeat: boolean }
-export type RealInput = { down: number; at: number; target: EventTarget | null }
+export type RealInput = { down: number; at: number; target: EventTarget | null; typed: boolean }
+
+const WRITTEN_IN = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])'
+
+const isWritten = (key: string | undefined, target: EventTarget | null): boolean =>
+  key !== 'Enter' && typeof Element !== 'undefined' && target instanceof Element && target.closest(WRITTEN_IN) !== null
 
 const SILENT: ReadonlySet<string | undefined> = new Set([undefined, '', 'Unidentified', 'Process', 'Tab', 'Escape', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'])
 
@@ -16,7 +21,7 @@ export function createInputs() {
       if (repeat || SILENT.has(key)) return
       const down = held.get(code) ?? now
       held.set(code, down)
-      last = { down, at: now, target }
+      last = { down, at: now, target, typed: isWritten(key, target) }
     },
     keyUp: ({ code }: { code: string }) => void held.delete(code),
     pointerDown: ({ isTrusted }: Trusted, now: number) => {
@@ -26,7 +31,7 @@ export function createInputs() {
     },
     pointerUp: ({ isTrusted }: Trusted, target: EventTarget | null, now: number) => {
       if (!isTrusted || pointer === null) return
-      last = { down: pointer, at: now, target }
+      last = { down: pointer, at: now, target, typed: false }
       pointer = null
     },
     pointerCancel: () => {

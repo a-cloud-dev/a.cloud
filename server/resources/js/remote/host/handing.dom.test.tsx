@@ -127,48 +127,89 @@ test.each([
   expect(await send('post', { files: [FILE.id] })).toEqual({})
 })
 
-test('files go with the first request of a press or not at all', async () => {
+test('files go once with a press, with the request that names them, whatever else is asked in between', async () => {
   for (const method of ['get', 'post'] as const) {
     const { send, act, input } = begun()
     input()
     act(SAVE, 'press')
     await send(method, { title: 'draft' })
-    act(SAVE, 'press')
-    expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
-    input()
-    act(SAVE, 'press')
     expect(await send('post', { files: [FILE.id] })).toEqual({})
+    expect(world.handOver).toHaveBeenCalledTimes(1)
+    world.handOver.mockClear()
   }
+  const { send, act, input } = begun([FILE, SECOND])
+  input()
+  act(SAVE, 'press')
+  expect(await send('post', { files: [FILE.id] })).toEqual({})
+  act(SAVE, 'press')
+  expect(await send('post', { files: [SECOND.id] })).toHaveProperty('files')
 })
 
-test('a button that does not submit in a form hands over only what it sends at once', async () => {
-  for (const node of [PLAIN, LOOSE]) {
+test('an app that waits five seconds for its draft still hands over with the press, one that waits longer than half a minute does not', async () => {
+  for (const node of [SAVE, PLAIN, LOOSE]) {
     const { send, act, input } = begun()
     input()
-    act(node, 'press')
-    world.now += 1500
-    expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
+    act(TITLE, 'change', 'typed')
+    let done = () => {}
+    world.call.mockImplementationOnce(() => new Promise((resolve) => (done = () => resolve({ errors: {}, value: null }))))
+    const draft = send('post', { title: 'draft' })
+    await vi.waitFor(() => expect(world.call).toHaveBeenCalled())
     input()
     act(node, 'press')
+    world.now += 5000
+    done()
+    await draft
+    await send('get')
     expect(await send('post', { files: [FILE.id] })).toEqual({})
+    world.call.mockClear()
+
+    const late = begun()
+    late.input()
+    late.act(node, 'press')
+    world.now += 30_000
+    expect(await late.send('post', { files: [FILE.id] })).toHaveProperty('files')
+    world.call.mockClear()
   }
 })
 
-test('a request that was on its way when the button was pressed neither counts nor buys time', async () => {
+test('the next press ends what a press allows, and so does typing unless a form was submitted', async () => {
+  const after = async (first: number, node: number, event: string) => {
+    const { send, act, input } = begun()
+    input()
+    act(first, 'press')
+    world.now += 100
+    input(world.now, world.now, null, event === 'change')
+    act(node, event)
+    return Object.keys(await send('post', { files: [FILE.id] }))
+  }
+  expect(await after(SAVE, PINNED, 'press')).toEqual(['files'])
+  expect(await after(PLAIN, TITLE, 'change')).toEqual(['files'])
+  expect(await after(SAVE, TITLE, 'change')).toEqual([])
+})
+
+test('of two requests at once with the same file the second waits for the first', async () => {
   const { send, act, input } = begun()
+  let done = (_errors: Record<string, string>) => {}
+  const slow = () => world.call.mockImplementationOnce(() => new Promise((resolve) => (done = (errors) => resolve({ errors, value: null }))))
+  slow()
   input()
-  act(TITLE, 'change', 'typed')
-  let done = () => {}
-  world.call.mockImplementationOnce(() => new Promise((resolve) => (done = () => resolve({ errors: {}, value: null }))))
-  const draft = send('post', { title: 'draft' })
-  await vi.waitFor(() => expect(world.call).toHaveBeenCalled())
-  input()
-  act(PLAIN, 'press')
-  world.now += 4000
-  done()
-  await draft
-  expect(await send('post', { files: [FILE.id] })).toHaveProperty('files')
-  input()
-  act(PLAIN, 'press')
-  expect(await send('post', { files: [FILE.id] })).toEqual({})
+  act(SAVE, 'press')
+  const first = send('post', { files: [FILE.id] })
+  const second = send('post', { files: [FILE.id] })
+  await vi.waitFor(() => expect(world.call).toHaveBeenCalledTimes(1))
+  done({})
+  expect([await first, await second]).toEqual([{}, {}])
+  expect(world.handOver).toHaveBeenCalledTimes(1)
+
+  const other = begun()
+  slow()
+  world.call.mockClear()
+  other.input()
+  other.act(SAVE, 'press')
+  const failing = other.send('post', { files: [FILE.id] })
+  const waiting = other.send('post', { files: [FILE.id] })
+  await vi.waitFor(() => expect(world.call).toHaveBeenCalledTimes(1))
+  done({ title: 'missing' })
+  expect(await failing).toEqual({ title: 'missing' })
+  expect(await waiting).toHaveProperty('files')
 })
