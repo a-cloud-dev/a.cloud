@@ -1,6 +1,7 @@
 import { http } from '@inertiajs/react'
 import { HttpResponseError } from '@inertiajs/core'
 import * as v from 'valibot'
+import { noticeSignOut } from './signedOut'
 import { readXsrfToken } from './xsrf'
 
 type RoomName = { plugin: string; digest: string; kind: string; id: string }
@@ -41,10 +42,14 @@ type Held = { name: RoomName; listen: Listener; id: string | null; member: Promi
 const appended = v.object({ outcome: v.picklist(['stored', 'behind', 'full']), version: v.number() })
 
 const FORBIDDEN = 403
+const NOT_FOUND = 404
+const TIMED_OUT = 408
 const CONFLICT = 409
 const GONE = 410
 const TOO_MANY = 429
 const SERVER_FAILED = 500
+const TOKEN_REFUSED = 'x-csrf-error'
+const SETS_A_TOKEN = '/about'
 const LOST_SEATS_ARE_FREE_MS = 46_000
 const SOONEST_MS = 2_000
 const LATEST_MS = 20_000
@@ -56,7 +61,25 @@ const hasStatus = (failure: unknown, status: number): boolean => failure instanc
 
 export const isRefused = (failure: unknown): boolean => hasStatus(failure, CONFLICT)
 
-const isPassing = (failure: unknown): boolean => !(failure instanceof HttpResponseError) || failure.response.status >= SERVER_FAILED
+const isPassing = (failure: unknown): boolean => !(failure instanceof HttpResponseError) || failure.response.status >= SERVER_FAILED || failure.response.status === TIMED_OUT
+
+const isTokenRefused = (failure: unknown): boolean => failure instanceof HttpResponseError && failure.response.status === FORBIDDEN && TOKEN_REFUSED in failure.response.headers
+
+const isWithdrawn = (failure: unknown): boolean => (hasStatus(failure, FORBIDDEN) && !isTokenRefused(failure)) || hasStatus(failure, NOT_FOUND)
+
+const fetchToken = async () => void (await http.getClient().request({ method: 'get', url: SETS_A_TOKEN }))
+
+export const withFreshToken = (post: Post, renew: () => Promise<void>): Post => async (url, body) => {
+  try {
+    return await post(url, body)
+  } catch (failure) {
+    if (!isTokenRefused(failure)) throw failure
+    await renew().catch((cause: unknown) => {
+      throw isPassing(cause) ? cause : failure
+    })
+    return post(url, body)
+  }
+}
 
 const inertiaPost: Post = async (url, data) => {
   const response = await http.getClient().request({ method: 'post', url, data, headers: { Accept: 'application/json' } })
@@ -121,8 +144,10 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
       if (!seats.has(entry)) return
       const { kind, id } = entry.name
       if (hasStatus(failure, TOO_MANY)) return findNoSeat(entry)
-      if (hasStatus(failure, FORBIDDEN)) return take(entry, { t: 'closed', room: { kind, id }, reason: 'revoked' })
-      if (!isPassing(failure)) throw failure
+      if (!isPassing(failure)) {
+        if (failure instanceof HttpResponseError) noticeSignOut(failure.response.status)
+        return take(entry, { t: 'closed', room: { kind, id }, reason: isWithdrawn(failure) ? 'revoked' : 'updated' })
+      }
       entry.missed += 1
       tryAgain(entry, comingBack(entry.missed))
     }
@@ -137,7 +162,7 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
     try {
       await post(address(entry.name, 'presence'), { member: id })
     } catch (failure) {
-      if (hasStatus(failure, GONE) && entry.id === id && seats.has(entry)) await enter(entry)
+      if ((hasStatus(failure, GONE) || isWithdrawn(failure)) && entry.id === id && seats.has(entry)) await enter(entry)
     }
   }
 
@@ -225,4 +250,4 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
 
 export type LiveRooms = ReturnType<typeof createLiveRooms>
 
-export const liveRooms = createLiveRooms(inertiaPost, () => crypto.randomUUID(), closingPost)
+export const liveRooms = createLiveRooms(withFreshToken(inertiaPost, fetchToken), () => crypto.randomUUID(), closingPost)

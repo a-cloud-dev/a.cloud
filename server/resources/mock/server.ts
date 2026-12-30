@@ -48,6 +48,8 @@ function cookies(request: IncomingMessage): Record<string, string> {
   }))
 }
 
+const tokens = new WeakMap<Session, string>()
+
 function sessionFor(request: IncomingMessage, setCookies: string[]): { session: Session; xsrf: string } {
   const jar = cookies(request)
   let session = sessions.get(jar.session ?? '')
@@ -56,11 +58,10 @@ function sessionFor(request: IncomingMessage, setCookies: string[]): { session: 
     sessions.set(session.id, session)
     setCookies.push(`session=${session.id}; Path=/; HttpOnly; SameSite=Lax`)
   }
-  let xsrf = jar['XSRF-TOKEN']
-  if (!xsrf) {
-    xsrf = randomBytes(16).toString('hex')
-    setCookies.push(`XSRF-TOKEN=${xsrf}; Path=/; SameSite=Lax`)
-  }
+  const xsrf = tokens.get(session) ?? randomBytes(16).toString('hex')
+  tokens.set(session, xsrf)
+  const isReading = request.method === 'GET'
+  if (isReading && jar['XSRF-TOKEN'] !== xsrf) setCookies.push(`XSRF-TOKEN=${xsrf}; Path=/; SameSite=Lax`)
   return { session, xsrf }
 }
 
