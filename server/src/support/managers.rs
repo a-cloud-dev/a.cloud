@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    EndedManagement, ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState,
-    ManagerKeyView, ManagerView, RunningSet, StopLeftBehind,
+    AppManagementView, EndedManagement, ManagedThing, ManagementStopView, ManagementView,
+    ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, RunningSet, StopLeftBehind,
 };
-use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
-use acloud_apps::stopped::{LeftBehind, WHOLE_APP, stops_left_behind};
+use acloud_apps::management::{Ended, Managed, ended_managements, managed, managed_sources};
+use acloud_apps::stopped::{LeftBehind, Stopped, WHOLE_APP, stop_of, stops_left_behind};
 use acloud_apps::{Running, installed, registries, running_sets, shown_name_in};
 use acloud_core::Cloud;
 use acloud_people::managers::{Ability, KeyView, managers};
@@ -68,17 +68,21 @@ fn running_view(run: &Running) -> RunningSet {
     }
 }
 
+fn stop_view(stop: Stopped) -> ManagementStopView {
+    ManagementStopView {
+        by: Some(stop.by).filter(|by| !by.is_empty()),
+        at: stop.at,
+        is_whole_app: stop.what == WHOLE_APP,
+        what: stop.what,
+        why: stop.why,
+    }
+}
+
 fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     StopLeftBehind {
         app,
-        name: stop.name,
-        stop: ManagementStopView {
-            by: Some(stop.by).filter(|by| !by.is_empty()),
-            at: stop.at,
-            is_whole_app: stop.what == WHOLE_APP,
-            what: stop.what,
-            why: stop.why,
-        },
+        name: stop.name.clone(),
+        stop: stop_view(stop),
     }
 }
 
@@ -131,4 +135,33 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
     let ended = ended_managements(&mut c).await?.into_iter();
     let ended: Vec<EndedManagement> = ended.map(|one| ended_view(one, &apps)).collect();
     Ok(json!({ "managers": all, "apps": choices, "stops": stops, "ended": ended }))
+}
+
+fn management_view(found: Managed, keys: &[KeyView]) -> ManagementView {
+    let now = acloud_base::secret::unix_now();
+    let is_valid = |key: &KeyView| state_of(key, now) == ManagerKeyState::Valid;
+    ManagementView {
+        has_key: keys.iter().any(is_valid),
+        last_seen_at: keys.iter().filter_map(|key| key.last_used_at).max(),
+        manager: found.manager,
+        set: found.set_name,
+        since: found.since,
+    }
+}
+
+pub(crate) async fn app_management(cloud: &Cloud, app: &str) -> Result<AppManagementView> {
+    let mut c = cloud.connection().await?;
+    let found = managed(&mut c).await?.remove(app);
+    let all = managers(&mut c).await?;
+    let ended = ended_managements(&mut c).await?.into_iter();
+    let ended = ended.filter(|one| !one.is_source && one.id == app);
+    Ok(AppManagementView {
+        managed: found.map(|found| {
+            let own = all.iter().find(|one| one.id == found.manager);
+            let keys = own.map(|one| one.keys.as_slice()).unwrap_or_default();
+            management_view(found, keys)
+        }),
+        stop: stop_of(&mut c, app).await?.map(stop_view),
+        ended: ended.map(|one| one.manager).collect(),
+    })
 }

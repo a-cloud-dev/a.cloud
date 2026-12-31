@@ -24,6 +24,10 @@ pub async fn stops_left_behind(c: &mut PgConnection) -> acloud_base::Result<Vec<
     Ok(sqlx::query_as(LEFT_BEHIND).fetch_all(c).await?)
 }
 
+pub async fn stop_of(c: &mut PgConnection, app: &str) -> acloud_base::Result<Option<Stopped>> {
+    first_stopped(c, &[app]).await
+}
+
 pub(super) async fn first_stopped(
     c: &mut PgConnection,
     apps: &[&str],

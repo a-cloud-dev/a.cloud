@@ -109,6 +109,8 @@ An app in the file belongs to the file as a whole: version, on and off, settings
 
 ## Two ways out
 
+The page of a managed app says "Managed by" with the name of the manager. Its settings, servers, keys and versions stand there as text without fields. Which app opens a kind of file by itself stays a choice made there, as it is a choice between apps. Both ways out are on the same page:
+
 1. **Emergency.** An administrator switches the app off or withdraws a permission, a connection or an event, with a reason, or revokes the key. From then on no key changes this app, also not one of another manager and also not after the management ended, until an administrator hands it back. What was withdrawn needs `apps:approve` to come back. Other apps can still be changed. Removing the app does not lift this, and a permission withdrawn afterwards does not replace the stop of the whole app. What was withdrawn also stays withdrawn when somebody goes back to an earlier version.
 2. **End of the management.** Everything stays as it is and is open again. The same manager takes the app or the source in again only after an administrator allowed it.
 

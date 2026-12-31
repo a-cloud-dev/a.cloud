@@ -26,6 +26,7 @@ use crate::services::catalog::{HOST, load_for};
 use crate::services::component_runtime::{Asked, Engine, Outcome};
 use crate::support::Account;
 use crate::support::by;
+use crate::support::managers::app_management;
 use crate::support::props::lazy_page;
 
 #[laravel::input]
@@ -104,6 +105,7 @@ async fn app_data(
     let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let reading = admin_app_reading::listed(&cloud, &id).await?;
+    let management = app_management(&cloud, &id).await?;
     let app = AdminAppView {
         works_without,
         is_enabled: !card.is_off,
@@ -121,6 +123,7 @@ async fn app_data(
         opens,
         begins,
         reading,
+        management,
         revision: standing.revision,
     };
     let installations = installing::shown(user_id, &found).await?;

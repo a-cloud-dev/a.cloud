@@ -120,10 +120,10 @@ pub use manage::{
     WantedState,
 };
 pub use managers::{
-    AllowManagementRequest, CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest,
-    EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing, ManagementRefusalCode,
-    ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView,
-    ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
+    AllowManagementRequest, AppManagementView, CreateManagerKeyRequest, CreatedManagerKey,
+    EmergencyReasonRequest, EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing,
+    ManagementRefusalCode, ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState,
+    ManagerKeyView, ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,

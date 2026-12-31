@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Item, List } from '@/ui/List'
 
-export function AppVersions({ app }: { app: AdminAppView }) {
+export function AppVersions({ app, readOnly = false }: { app: AdminAppView; readOnly?: boolean }) {
   const t = useT()
   const goBack = (version: AdminAppVersionView) =>
     router.post(`/admin/apps/${encodeURIComponent(app.card.id)}/version`, { digest: version.digest, expectedRevision: app.revision, permissions: version.permissions.map((view) => view.permission), connections: version.connections.map((view) => view.edge), turnOn: !app.isEnabled })
@@ -29,7 +29,7 @@ export function AppVersions({ app }: { app: AdminAppView }) {
           title={version.version}
           description={summary(version)}
           trailing={
-            version.isCurrent || version.unusable ? undefined : (
+            readOnly || version.isCurrent || version.unusable ? undefined : (
               <Button variant="outlined" onClick={() => goBack(version)}>
                 {t(app.isEnabled ? 'store.goBack' : 'store.goBackOn', { version: version.version })}
               </Button>

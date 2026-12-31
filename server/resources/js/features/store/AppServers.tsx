@@ -12,7 +12,7 @@ import { Trash2Icon } from 'lucide-react'
 import { AddServerDialog } from './AddServerDialog'
 import { addressOf, nameOf, problemOf } from './serverState'
 
-type RowProps = { id: string; server: AdminServerView }
+type RowProps = { id: string; server: AdminServerView; readOnly: boolean }
 
 function Where({ server }: { server: AdminServerView }) {
   const t = useT()
@@ -26,7 +26,7 @@ function Where({ server }: { server: AdminServerView }) {
   )
 }
 
-function Row({ id, server }: RowProps) {
+function Row({ id, server, readOnly }: RowProps) {
   const t = useT()
   const [asking, setAsking] = useState<'remove' | 'allow' | null>(null)
   const name = nameOf(server)
@@ -50,14 +50,14 @@ function Row({ id, server }: RowProps) {
         trailing={
           <>
             <Where server={server} />
-            <IconButton icon={Trash2Icon} label={`${t('store.servers.remove')}: ${name}`} onClick={() => setAsking('remove')} />
+            {readOnly ? null : <IconButton icon={Trash2Icon} label={`${t('store.servers.remove')}: ${name}`} onClick={() => setAsking('remove')} />}
           </>
         }
         below={
           problem ? (
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <p className="text-sm">{t(`store.servers.${problem}`)}</p>
-              {problem === 'refused' ? (
+              {problem === 'refused' && !readOnly ? (
                 <Button variant="outlined" onClick={() => setAsking('allow')}>
                   {t('store.servers.allow')}
                 </Button>
@@ -72,11 +72,11 @@ function Row({ id, server }: RowProps) {
   )
 }
 
-function Need({ id, need, entered }: { id: string; need: AdminServerNeedView; entered: readonly AdminServerView[] }) {
+function Need({ id, need, entered, readOnly }: { id: string; need: AdminServerNeedView; entered: readonly AdminServerView[]; readOnly: boolean }) {
   const t = useT()
   const [adding, setAdding] = useState(false)
   const empty = need.entries.length === 0
-  const add = (
+  const add = readOnly ? undefined : (
     <Button variant={empty ? 'filled' : 'outlined'} onClick={() => setAdding(true)}>
       {t(!empty && !need.many ? 'store.servers.change' : 'store.servers.add')}
     </Button>
@@ -92,7 +92,7 @@ function Need({ id, need, entered }: { id: string; need: AdminServerNeedView; en
       ) : (
         <List label={need.why}>
           {need.entries.map((server) => (
-            <Row key={nameOf(server)} id={id} server={server} />
+            <Row key={nameOf(server)} id={id} server={server} readOnly={readOnly} />
           ))}
         </List>
       )}
@@ -101,12 +101,12 @@ function Need({ id, need, entered }: { id: string; need: AdminServerNeedView; en
   )
 }
 
-export function AppServers({ id, needs }: { id: string; needs: readonly AdminServerNeedView[] }) {
+export function AppServers({ id, needs, readOnly = false }: { id: string; needs: readonly AdminServerNeedView[]; readOnly?: boolean }) {
   const entered = needs.flatMap((need) => need.entries)
   return (
     <div className="grid grid-cols-1 gap-6">
       {needs.map((need) => (
-        <Need key={need.name} id={id} need={need} entered={entered} />
+        <Need key={need.name} id={id} need={need} entered={entered} readOnly={readOnly} />
       ))}
     </div>
   )

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
+import { managedByAProgram } from './support/stops'
 import { install, openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'app-settings' })
@@ -87,4 +88,48 @@ test('an administrator enters what an installed app needs', async ({ page }) => 
   await expect(page.getByLabel('Days ahead')).toHaveValue('14')
   await expect(page.getByRole('switch', { name: 'Show the moon' })).not.toBeChecked()
   await expect(page.getByRole('button', { name: /^Heights in/ })).toContainText('Feet')
+})
+
+test('a managed app can only be looked at, and an administrator has two ways out', async ({ page, cloud }) => {
+  managedByAProgram(cloud.databaseUrl, 'harbour', 'terraform-prod')
+  await page.goto('/admin/apps/harbour?tab=settings')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Managed by terraform-prod')).toBeVisible()
+  await expect(main.getByText('The program has no valid key at the moment.')).toBeVisible()
+  await expect(main.getByText('Bremen')).toBeVisible()
+  await expect(main.getByRole('textbox')).toHaveCount(0)
+  await expect(main.getByRole('switch')).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Save' })).toHaveCount(0)
+  await shoot(page, 'managed-settings')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 375)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await page.goto('/admin/apps/harbour')
+  await shoot(page, 'managed-permissions')
+  await main.getByRole('button', { name: 'Withdraw: Read its settings' }).click()
+  const withdraw = page.getByRole('dialog')
+  await withdraw.getByLabel('Reason').fill('It reads too much')
+  await withdraw.getByRole('button', { name: 'Withdraw' }).click()
+  await expect(main.getByText('A permission was withdrawn')).toBeVisible()
+  await expect(main.getByText(/^Read its settings, by .*It reads too much/)).toBeVisible()
+
+  await main.getByRole('button', { name: 'Switch off in an emergency' }).click()
+  const stop = page.getByRole('dialog')
+  await stop.getByLabel('Reason').fill('It sends to the wrong people')
+  await shoot(page, 'managed-stop')
+  await stop.getByRole('button', { name: 'Switch off in an emergency' }).click()
+  await expect(main.getByText(/It sends to the wrong people/)).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Switch off in an emergency' })).toHaveCount(0)
+  await shoot(page, 'managed-stopped')
+  await main.getByRole('button', { name: 'Hand back' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hand back' }).click()
+  await expect(main.getByText(/It sends to the wrong people/)).toHaveCount(0)
+
+  await main.getByRole('button', { name: 'Set up by hand again' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Set up by hand again' }).click()
+  await expect(main.getByText('terraform-prod no longer sets up this app.')).toBeVisible()
+  await expect(main.getByRole('switch', { name: 'App harbour turned on' })).toBeVisible()
+  await main.getByRole('button', { name: 'Allow again' }).click()
+  await expect(main.getByText('terraform-prod no longer sets up this app.')).toHaveCount(0)
 })

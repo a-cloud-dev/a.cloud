@@ -3492,6 +3492,20 @@ tests = [
 ]
 
 [[feature]]
+id = "plugins.managers.app-page"
+area = "plugins"
+title = "The page of a managed app names its manager, shows everything as text, and offers an administrator both ways out: the emergency with a reason, and setting it up by hand again"
+status = "done"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Withdraw, Switch off in an emergency, Hand back, Set up by hand again, Allow again" }
+endpoints = ["GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/managed_page.rs::the_page_of_an_app_says_who_manages_it_and_both_ways_out",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::the settings of a managed app are words and no fields",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::servers, keys and what was turned off offer nothing to change",
+  "server/resources/e2e/app-settings.spec.ts::a managed app can only be looked at, and an administrator has two ways out",
+]
+
+[[feature]]
 id = "plugins.managers.command-line"
 area = "plugins"
 title = "From any machine, the command line lists the settings of an app, writes the present apps as a file, takes apps in, shows what a file would change with more rights first, and applies it; it never shows a secret"
