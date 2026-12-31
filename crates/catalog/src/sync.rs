@@ -83,6 +83,9 @@ pub(crate) async fn sync(
     registry: &PluginRegistry,
     by: &By<'_>,
 ) -> Result<(), SourceError> {
+    let mut tx = at.db.begin();
+    acloud_apps::index_age::forget_future_date(&mut tx, registry, by).await?;
+    tx.commit().await?;
     let outcome = refresh(at, registry, by).await;
     let report = match &outcome {
         Ok(Some(problems)) => problems.join("; "),

@@ -8,12 +8,12 @@ import { expect, type Page } from '@playwright/test'
 export type Shelf = { name: string; add: (page: Page) => Promise<void>; trust: (page: Page) => Promise<void>; turnTo: (edition: string) => void; close: () => void }
 
 export async function addRegistry(page: Page, name: string, url: string, key: string): Promise<void> {
-  await page.getByRole('button', { name: 'Add registry' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add registry' })
-  await dialog.getByLabel('Registry name').fill(name)
-  await dialog.getByLabel('Index URL').fill(url)
-  await dialog.getByLabel('Ed25519 public key (hex)').fill(key)
-  await dialog.getByRole('button', { name: 'Add registry' }).click()
+  await page.getByRole('button', { name: 'Add source' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add source' })
+  await dialog.getByLabel('Name', { exact: true }).fill(name)
+  await dialog.getByLabel('Address of the list').fill(url)
+  await dialog.getByLabel('Public key').fill(key)
+  await dialog.getByRole('button', { name: 'Add source' }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -40,12 +40,12 @@ export async function openShelf(title: string, writer: string, given: Record<str
     name,
     add: async (page) => {
       await page.goto('/admin/store')
-      await page.getByRole('tab', { name: /^Registries/ }).click()
+      await page.getByRole('tab', { name: /^Sources/ }).click()
       await addRegistry(page, name, `${base}/index.json`, readFileSync(join(directory, 'public.key'), 'utf8'))
       await expect(page.getByText(name, { exact: true })).toBeVisible()
     },
     trust: async (page) => {
-      await page.getByRole('tab', { name: /^Plugin engine/ }).click()
+      await page.getByRole('tab', { name: /^Trust and permissions/ }).click()
       const trust = page.getByRole('switch', { name: `Trust components from ${name}` })
       await trust.click()
       await expect(trust).toBeChecked()

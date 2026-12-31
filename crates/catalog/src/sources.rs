@@ -1,5 +1,5 @@
 use acloud_api::{PluginRegistryView, RegistryTokenView};
-use acloud_apps::index_age::tell_silence;
+use acloud_apps::index_age::{ListDate, list_dates, tell_silence};
 use acloud_apps::registry_token::{self, TokenMark, token_marks};
 use acloud_apps::{PluginRegistry, registries};
 use acloud_base::secret::unix_now;
@@ -18,9 +18,10 @@ const READ_AGAIN_SECONDS: i64 = 3_600;
 pub async fn sources(c: &mut PgConnection) -> acloud_base::Result<Vec<PluginRegistryView>> {
     let rows = registries::list(c).await?;
     let marks = token_marks(c).await?;
+    let dates = list_dates(c).await?;
     Ok(rows
         .iter()
-        .map(|row| view(row, marks.get(&row.id)))
+        .map(|row| view(row, (marks.get(&row.id), dates.get(&row.id))))
         .collect())
 }
 
@@ -61,8 +62,10 @@ pub async fn add_source(
     tx.commit().await?;
     let failure = sync(at, &added, by).await.err();
     let now = source(at, &added.id).await.unwrap_or(added);
-    let marks = token_marks(&mut *at.db.connection().await?).await?;
-    let shown = view(&now, marks.get(&now.id));
+    let mut connection = at.db.connection().await?;
+    let marks = token_marks(&mut connection).await?;
+    let dates = list_dates(&mut connection).await?;
+    let shown = view(&now, (marks.get(&now.id), dates.get(&now.id)));
     Ok(PluginRegistryView {
         sync_error: failure.map(|error| error.report()).or(shown.sync_error),
         ..shown
@@ -113,7 +116,10 @@ pub(crate) async fn source(at: &At<'_>, id: &str) -> Result<PluginRegistry, Sour
     Ok(found.ok_or(acloud_base::Error::NotFound)?)
 }
 
-fn view(row: &PluginRegistry, token: Option<&TokenMark>) -> PluginRegistryView {
+fn view(
+    row: &PluginRegistry,
+    (token, date): (Option<&TokenMark>, Option<&ListDate>),
+) -> PluginRegistryView {
     let plugin_count = u32::try_from(packages(row).len()).unwrap_or(0);
     PluginRegistryView {
         id: row.id.clone(),
@@ -122,6 +128,8 @@ fn view(row: &PluginRegistry, token: Option<&TokenMark>) -> PluginRegistryView {
         public_key_ed25519: row.public_key_ed25519.clone(),
         enabled: row.enabled,
         synced_at: row.synced_at,
+        list_made_at: date.map(|date| date.made_at),
+        is_list_old: date.is_some_and(|date| date.is_old),
         plugin_count,
         sync_error: Some(row.sync_error.clone()).filter(|error| !error.is_empty()),
         needs_key: row.needs_key(),

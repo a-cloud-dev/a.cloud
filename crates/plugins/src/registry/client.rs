@@ -63,7 +63,9 @@ impl RegistryClient {
         let etag = previous_etag.filter(|value| !value.trim().is_empty());
         let response = self.transport.get(url, url, etag).await?;
         if response.status() == StatusCode::NOT_MODIFIED {
-            return Ok(FetchIndexResult::NotModified);
+            return etag
+                .map(|_| FetchIndexResult::NotModified)
+                .ok_or_else(|| failed("the registry sent no list of apps"));
         }
         require_success(&response)?;
         let etag = header(&response, "etag").unwrap_or_default();

@@ -45,6 +45,10 @@ async fn a_token_moves_with_the_path_and_not_to_another_host_port_or_scheme(
             ..first.clone()
         };
 
+        let planned = (here.id.as_str(), next.url.as_str());
+        let early = sealed_token(&mut *cloud.connection().await?, planned).await?;
+        assert_eq!(early, None, "{url} is not the kept address yet");
+
         here = add(&cloud, &next).await?;
 
         assert_eq!(mark(&cloud).await?.is_some(), stays, "{url}");

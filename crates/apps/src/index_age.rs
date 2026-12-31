@@ -13,6 +13,13 @@ use super::withdrawals::administrators;
 
 const LEEWAY_SECONDS: i64 = 86_400;
 const SILENCE_SECONDS: i64 = 7 * 86_400;
+const OLD_LIST_SECONDS: i64 = 30 * 86_400;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct ListDate {
+    pub made_at: i64,
+    pub is_old: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum IndexFault {
@@ -81,7 +88,7 @@ pub async fn tell_silence(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> 
     let silent: Option<String> = sqlx::query_scalar(
         "UPDATE plugin_registries SET silence_told_at = extract(epoch FROM now())::bigint
          WHERE id = $1 AND url = $2 AND silence_told_at IS NULL
-           AND synced_at <= extract(epoch FROM now())::bigint - $3
+           AND COALESCE(synced_at, placed_at) <= extract(epoch FROM now())::bigint - $3
          RETURNING name",
     )
     .bind(&source.id)
@@ -92,16 +99,57 @@ pub async fn tell_silence(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> 
     let Some(name) = silent else {
         return Ok(());
     };
-    let people = administrators(c).await?;
     let title = format!("{name} could not be read for 7 days");
+    tell(tx, ("registry_silent", &title), name).await
+}
+
+pub async fn forget_future_date(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
+    let c = tx.conn().await?;
+    read_source(c, by).await?;
+    let ahead: Option<String> = sqlx::query_scalar(
+        "UPDATE plugin_registries SET index_made_at = NULL
+         WHERE id = $1 AND index_made_at > extract(epoch FROM now())::bigint + $2
+         RETURNING name",
+    )
+    .bind(&source.id)
+    .bind(LEEWAY_SECONDS)
+    .fetch_optional(c)
+    .await?;
+    let Some(name) = ahead else {
+        return Ok(());
+    };
+    let title = format!("the kept date of the list of {name} was in the future");
+    tell(tx, ("registry_date", &title), name).await
+}
+
+async fn tell(tx: &mut Tx, (kind, title): (&str, &str), name: String) -> Result<()> {
+    let people = administrators(tx.conn().await?).await?;
     let notice = Notice {
         app: "store",
-        kind: "registry_silent",
-        title: &title,
-        details: BTreeMap::from([("name".to_owned(), name.clone())]),
+        kind,
+        title,
+        details: BTreeMap::from([("name".to_owned(), name)]),
         href: Some("/admin/store?tab=registries"),
     };
     notify(tx, &people, &notice).await
+}
+
+pub async fn list_dates(c: &mut PgConnection) -> Result<BTreeMap<String, ListDate>> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: String,
+        #[sqlx(flatten)]
+        date: ListDate,
+    }
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT id, index_made_at AS made_at,
+             index_made_at < extract(epoch FROM now())::bigint - $1 AS is_old
+         FROM plugin_registries WHERE index_made_at IS NOT NULL",
+    )
+    .bind(OLD_LIST_SECONDS)
+    .fetch_all(c)
+    .await?;
+    Ok(rows.into_iter().map(|row| (row.id, row.date)).collect())
 }
 
 #[cfg(test)]

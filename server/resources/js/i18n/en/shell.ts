@@ -51,7 +51,8 @@ export const enShell = {
   'notices.newDevice': 'New sign-in from {device} · {ip}',
   'notices.codesGuessed': 'Many wrong codes were tried for your account, so codes from new networks are paused for up to a day. If that was not you, somebody knows your password: change it now.',
   'notices.ownPassword': '{app} needs its own password',
-  'notices.appStopped': '{name} {version} was turned off: the registry withdrew this version. {reason}',
-  'notices.appWithdrawn': 'The registry withdrew {name} {version}. {reason}',
-  'notices.registrySilent': 'The registry {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
+  'notices.appStopped': '{name} {version} was turned off: its source withdrew this version. {reason}',
+  'notices.appWithdrawn': 'The source of {name} withdrew version {version}. {reason}',
+  'notices.registrySilent': 'The app source {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
+  'notices.registryDate': 'The last list of the app source {name} was dated in the future, so older lists could not be refused. Check the clock of this server.',
 } as const

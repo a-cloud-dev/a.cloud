@@ -23,7 +23,7 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 19] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 20] = [
     (
         APPS,
         "begin_run",
@@ -70,6 +70,11 @@ const PAST_THE_DOOR: [(&str, &str, &str); 19] = [
         APPS,
         "tell_silence",
         "it only tells the administrators that a source is silent",
+    ),
+    (
+        APPS,
+        "forget_future_date",
+        "it only drops a date that no list can have and tells the administrators",
     ),
     (
         APPS,

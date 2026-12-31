@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acloud_apps::registries::{add, keep_index};
 use acloud_apps::withdrawals::{Withdrawal, in_effect, overrule};
-use acloud_apps::{ArtifactRef, ComponentError, Cutover, Expected, To};
+use acloud_apps::{ArtifactRef, ComponentError, ComponentSet, Cutover, Expected, To, switch_set};
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use sqlx::PgPool;
@@ -67,6 +67,27 @@ impl Shop {
     async fn is_on(&self) -> TestResult<bool> {
         let on = sqlx::query_scalar("SELECT enabled FROM plugins WHERE id = 'app'");
         Ok(on.fetch_one(&self.world.db).await?)
+    }
+
+    async fn applied(&self) -> Result<(), ComponentError> {
+        let mut connection = self.world.cloud.connection().await?;
+        let standing = acloud_apps::standing(&mut connection, SCOPE).await?;
+        drop(connection);
+        let on = ["app".to_owned()];
+        let set = ComponentSet {
+            scope: SCOPE,
+            expected_revision: standing.revision,
+            named: &[],
+            installs: &[],
+            on: &on,
+            off: &[],
+            removed: &[],
+        };
+        let by = By::System("test");
+        let done = committed(&self.world.cloud, async |tx| {
+            switch_set(tx, &set, &by).await
+        });
+        done.await.map(drop)
     }
 
     async fn overrule(&self, version: &str) -> Result<(), ComponentError> {
@@ -297,5 +318,59 @@ async fn an_overruled_version_keeps_its_pages_after_the_next_update(db: PgPool) 
     shop.world.activate(&[&shop.second]).await?;
 
     assert!(is_reachable(&shop.world, &shop.first).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_decision_ends_when_the_reason_changes(db: PgPool) -> TestResult {
+    let shop = shop(db).await?;
+    shop.world.activate(&[&shop.first]).await?;
+    let because = |version: Option<&str>, reason: &str| Withdrawal {
+        reasons: BTreeMap::from([("en".to_owned(), reason.to_owned())]),
+        ..withdrawal(version, true)
+    };
+    let every = because(None, "It loses mail.");
+    shop.read("source", std::slice::from_ref(&every)).await?;
+    shop.overrule("1.0.0").await?;
+    shop.world.turn("app", true).await?;
+    shop.read("source", std::slice::from_ref(&every)).await?;
+    assert!(shop.is_on().await?, "the same reason asks no more");
+
+    let worse = because(Some("1.0.0"), "It sends mail to strangers.");
+    for (listed, stopped) in [
+        (vec![every.clone(), worse], 2),
+        (vec![because(None, "It deletes files.")], 3),
+    ] {
+        shop.read("source", &listed).await?;
+
+        assert!(!shop.is_on().await?);
+        assert_eq!(shop.told("app_stopped").await?, stopped);
+        assert!(is_withdrawn(&shop.world.turn("app", true).await));
+        shop.overrule("1.0.0").await?;
+        shop.world.turn("app", true).await?;
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_set_that_turns_a_stopped_app_on_loses_against_the_stop(db: PgPool) -> TestResult {
+    let shop = shop(db).await?;
+    shop.world.activate(&[&shop.first]).await?;
+    let stop = [withdrawal(None, true)];
+    for round in 0..10 {
+        shop.read("source", &[]).await?;
+        shop.world.turn("app", false).await?;
+
+        let (on, read) = tokio::join!(shop.applied(), shop.read("source", &stop));
+
+        read?;
+        assert!(on.is_ok() || is_withdrawn(&on), "round {round}: {on:?}");
+        assert!(!shop.is_on().await?, "round {round}");
+        assert!(is_withdrawn(&shop.applied().await), "round {round}");
+        assert!(!shop.is_on().await?, "round {round}");
+    }
+    shop.overrule("1.0.0").await?;
+    shop.applied().await?;
+    assert!(shop.is_on().await?);
     Ok(())
 }

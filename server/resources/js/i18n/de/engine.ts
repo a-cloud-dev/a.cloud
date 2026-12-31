@@ -12,7 +12,7 @@ export const de = {
   'admin.engine.status.reload': 'Erneut prüfen',
   'admin.engine.sources.title': 'Vertrauenswürdige Quellen',
   'admin.engine.sources.body': 'Nur Komponenten einer vertrauten Quelle lassen sich installieren und ausführen.',
-  'admin.engine.sources.empty': 'Noch keine Registry mit Signaturschlüssel. Füge eine unter Registries hinzu.',
+  'admin.engine.sources.empty': 'Noch keine Quelle mit öffentlichem Schlüssel. Füge eine unter Quellen hinzu.',
   'admin.engine.sources.trust': 'Komponenten von {name} vertrauen',
   'admin.engine.sources.distrustTitle': '{name} nicht mehr vertrauen?',
   'admin.engine.sources.distrustBody': 'Die Komponenten aus dieser Quelle antworten sofort nicht mehr, laufende Aufrufe beim jeweils nächsten Schritt.',

@@ -55,7 +55,7 @@ const card = (page: Page, name: string) => page.getByRole('region', { name, exac
 const confirm = (page: Page, button: string) => page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: button, exact: true }).click()
 
 async function syncRegistry(page: Page): Promise<void> {
-  await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Sync' }).click()
+  await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Check now' }).click()
   await expect(page.getByText('Catalog synced', { exact: true })).toBeVisible()
 }
 
@@ -143,14 +143,14 @@ test('an administrator installs, approves, activates, revokes and rolls back com
   await page.goto('/admin/store')
 
   await test.step('add the registry and trust its key', async () => {
-    await tab(page, /^Registries/)
+    await tab(page, /^Sources/)
     const key = readFileSync(join(directory, 'public.key'), 'utf8')
     await addRegistry(page, `Gone ${REGISTRY}`, `${base}/missing.json`, key)
-    await expect(page.getByText(`Gone ${REGISTRY} was added, but its catalog could not be loaded. Sync to try again.`)).toBeVisible()
+    await expect(page.getByText(`Gone ${REGISTRY} was added, but its list of apps could not be read. Try again with Check now.`)).toBeVisible()
     await expect(page.getByText('the registry answered with HTTP 404', { exact: false })).toBeVisible()
     await addRegistry(page, REGISTRY, `${base}/index.json`, key)
     await expect(page.getByText(REGISTRY, { exact: true })).toBeVisible()
-    await tab(page, /^Plugin engine/)
+    await tab(page, /^Trust and permissions/)
     const trust = page.getByRole('switch', { name: `Trust components from ${REGISTRY}` })
     await trust.focus()
     await page.keyboard.press('Space')

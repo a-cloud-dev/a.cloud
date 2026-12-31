@@ -1,6 +1,9 @@
 ALTER TABLE plugin_registries
     ADD COLUMN index_made_at BIGINT CHECK (index_made_at >= 0),
-    ADD COLUMN silence_told_at BIGINT;
+    ADD COLUMN silence_told_at BIGINT,
+    ADD COLUMN placed_at BIGINT NOT NULL DEFAULT extract(epoch FROM now())::bigint;
+
+UPDATE plugin_registries SET etag = '';
 
 CREATE TABLE plugin_withdrawals (
     registry_id TEXT NOT NULL REFERENCES plugin_registries(id) ON DELETE CASCADE,
@@ -15,6 +18,7 @@ CREATE TABLE plugin_withdrawals_met (
     plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,
     version TEXT NOT NULL,
     stops BOOLEAN NOT NULL,
+    reasons JSONB NOT NULL,
     met_at BIGINT NOT NULL,
     overruled_at BIGINT,
     overruled_by BIGINT REFERENCES users(id) ON DELETE SET NULL,

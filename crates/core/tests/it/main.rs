@@ -61,6 +61,7 @@ mod plans;
 #[cfg(test)]
 mod position;
 mod real_nats;
+mod registry_upgrade;
 mod rights;
 mod seals;
 mod second_factor;

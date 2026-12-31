@@ -512,7 +512,7 @@ export type PlannedAction = "install" | "update" | "change" | "remove" | "nothin
 
 export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<string>, notes: Array<string>, };
 
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, token: RegistryTokenView | null, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, listMadeAt: number | null, isListOld: boolean, pluginCount: number, syncError: string | null, needsKey: boolean, token: RegistryTokenView | null, };
 
 export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 

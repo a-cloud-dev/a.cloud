@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use acloud_outbound::{Client, Policy, Settings};
 use acloud_plugins::{
-    PluginError, RegistryClient, RegistryToken, TokenFault, sign_bytes, verify_signature,
+    FetchIndexResult, PluginError, RegistryClient, RegistryToken, TokenFault, sign_bytes,
+    verify_signature,
 };
 use ed25519_dalek::SigningKey;
 
@@ -223,5 +224,22 @@ async fn a_refusal_says_what_is_wrong_and_never_the_token() -> Tested {
             }
         }
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_answer_that_nothing_changed_counts_only_when_it_was_asked_for() -> Tested {
+    let home = Host::open()?;
+    home.put("/index.json", 304, "", b"");
+    let address = home.at("/index.json");
+    let key = hex::encode(SigningKey::from_bytes(&[42; 32]).verifying_key().to_bytes());
+    let client = reader(&address)?;
+
+    for etag in [None, Some(""), Some(" ")] {
+        let answer = client.fetch_index_if_changed(&address, &key, etag).await;
+        assert!(answer.is_err(), "{etag:?}");
+    }
+    let known = client.fetch_index_if_changed(&address, &key, Some("seen"));
+    assert!(matches!(known.await?, FetchIndexResult::NotModified));
     Ok(())
 }

@@ -19,7 +19,8 @@ use super::registry_token::{forget, is_same_place};
 use super::withdrawals::{Withdrawal, take_over};
 
 const MOVE: &str = "UPDATE plugin_registries r
-    SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
+    SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = '',
+        silence_told_at = NULL, placed_at = extract(epoch FROM now())::bigint
     FROM (SELECT id, url FROM plugin_registries WHERE id = $1 FOR UPDATE) before
     WHERE r.id = before.id AND r.public_key_ed25519 = $3 AND r.url <> $2
     RETURNING r.id, r.name, r.url, r.public_key_ed25519, r.enabled, r.etag,

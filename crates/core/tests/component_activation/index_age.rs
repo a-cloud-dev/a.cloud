@@ -1,6 +1,6 @@
-use acloud_apps::index_age::tell_silence;
+use acloud_apps::index_age::{forget_future_date, list_dates, tell_silence};
 use acloud_apps::registries::{add, keep_index};
-use acloud_apps::{ComponentError, IndexFault};
+use acloud_apps::{ComponentError, IndexFault, PluginRegistry};
 use acloud_base::secret::unix_now;
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
@@ -117,5 +117,84 @@ async fn administrators_are_told_once_that_a_registry_stays_silent(db: PgPool) -
     assert_eq!(silent(9).await?, 1);
     read(&world, None).await?;
     assert_eq!(silent(8).await?, 2);
+    Ok(())
+}
+
+async fn told(world: &World, kind: &str) -> TestResult<i64> {
+    let told = "SELECT count(*) FROM suite_notifications WHERE kind = $1";
+    let told = sqlx::query_scalar(told).bind(kind);
+    Ok(told.fetch_one(&world.db).await?)
+}
+
+#[sqlx::test]
+async fn a_source_that_moved_and_was_never_read_is_silent_from_the_move(db: PgPool) -> TestResult {
+    let world = with_source(db).await?;
+    administrator(&world, "root").await?;
+    let by = By::System("test");
+    read(&world, None).await?;
+    sqlx::query("UPDATE plugin_registries SET synced_at = 0, silence_told_at = 1, placed_at = 0")
+        .execute(&world.db)
+        .await?;
+    let moved = PluginRegistry {
+        url: "https://moved.example/index.json".to_owned(),
+        ..source()
+    };
+    committed(&world.cloud, async |tx| add(tx, &moved, &by).await).await?;
+
+    for (days, expected) in [(0, 0), (6, 0), (2, 1), (1, 1)] {
+        sqlx::query("UPDATE plugin_registries SET placed_at = placed_at - $1")
+            .bind(days * DAY)
+            .execute(&world.db)
+            .await?;
+        committed(&world.cloud, async |tx| tell_silence(tx, &moved, &by).await).await?;
+        assert_eq!(told(&world, "registry_silent").await?, expected);
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_kept_date_in_the_future_is_told_to_the_administrators_once(db: PgPool) -> TestResult {
+    let world = with_source(db).await?;
+    administrator(&world, "root").await?;
+    let by = By::System("test");
+    let now = unix_now();
+    for (kept, left, expected) in [
+        (now + DAY / 2, Some(now + DAY / 2), 0),
+        (IN_2099, None, 1),
+        (now, Some(now), 1),
+    ] {
+        sqlx::query("UPDATE plugin_registries SET index_made_at = $1")
+            .bind(kept)
+            .execute(&world.db)
+            .await?;
+        for _ in 0..2 {
+            committed(&world.cloud, async |tx| {
+                forget_future_date(tx, &source(), &by).await
+            })
+            .await?;
+        }
+        assert_eq!(accepted(&world).await?, left);
+        assert_eq!(told(&world, "registry_date").await?, expected);
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_list_is_old_after_thirty_days(db: PgPool) -> TestResult {
+    let world = with_source(db).await?;
+    assert!(
+        list_dates(&mut *world.cloud.connection().await?)
+            .await?
+            .is_empty()
+    );
+    for (days, is_old) in [(31, true), (29, false)] {
+        let made_at = unix_now() - days * DAY;
+        read(&world, Some(made_at)).await?;
+        let dates = list_dates(&mut *world.cloud.connection().await?).await?;
+        assert_eq!(
+            (dates["source"].made_at, dates["source"].is_old),
+            (made_at, is_old)
+        );
+    }
     Ok(())
 }

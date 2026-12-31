@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlusIcon } from 'lucide-react'
 import type { PluginRegistryView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
 import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -36,16 +36,24 @@ function AddRegistryDialog({ onClose }: { onClose: () => void }) {
 export function RegistriesPanel({ registries, syncingId, onSync }: Props) {
   const t = useT()
   const [adding, setAdding] = useState(false)
+  const format = useFormat()
   const troubled = registries.filter((found) => found.syncError !== null)
 
   return (
-    <Card title={t('admin.store.registries')} description={t('admin.store.registriesBody')}>
+    <Card label={t('admin.store.tab.registries')}>
       <div className="flex min-w-0 flex-col gap-4">
         {troubled.map((found) => (
           <Callout key={found.id} tone="danger" title={t(found.syncedAt === null ? 'admin.store.registryUnreachable' : 'admin.store.registryTrouble', { name: found.name })}>
             <p className="break-words">{serverError(t, found.syncError)}</p>
           </Callout>
         ))}
+        {registries.map((found) =>
+          found.isListOld && found.listMadeAt !== null ? (
+            <Callout key={found.id} tone="warning" title={t('admin.store.listOld', { name: found.name })}>
+              <p>{t('admin.store.listOldBody', { date: format.date(found.listMadeAt) })}</p>
+            </Callout>
+          ) : null,
+        )}
         {registries.map((found) => (
           <RegistryRow key={found.id} registry={found} isSyncing={syncingId === found.id} onSync={() => onSync(found.id)} />
         ))}

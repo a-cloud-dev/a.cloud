@@ -99,8 +99,8 @@ pub async fn overrule(
     let operator = enter(c, plugin, by).await?.by;
     let version: Option<String> = sqlx::query_scalar(
         "INSERT INTO plugin_withdrawals_met AS m
-             (plugin_id, version, stops, met_at, overruled_at, overruled_by)
-         SELECT plugin_id, version, stops, $2, $2, $3 FROM plugin_withdrawals_in_effect
+             (plugin_id, version, stops, reasons, met_at, overruled_at, overruled_by)
+         SELECT plugin_id, version, stops, reasons, $2, $2, $3 FROM plugin_withdrawals_in_effect
          WHERE plugin_id = $1 AND version = $4 AND stops
          ON CONFLICT (plugin_id, version, stops) DO UPDATE
              SET overruled_at = excluded.overruled_at, overruled_by = excluded.overruled_by

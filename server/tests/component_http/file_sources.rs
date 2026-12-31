@@ -90,6 +90,30 @@ async fn a_file_reads_a_private_source_with_the_token_of_the_administrator() {
 }
 
 #[tokio::test]
+async fn a_file_sends_the_token_only_to_the_kept_address() {
+    let (world, shelf, key) = opened().await;
+    shelf.door.asks_for(TOKEN);
+    world.subscribe(&shelf).await;
+    let path = format!("/admin/store/registries/{REGISTRY}/token");
+    let token = json!({ "token": TOKEN });
+    let (status, body) = world.admin_send("PUT", &path, token).await;
+    assert_eq!(status, 302, "{body}");
+    let what = json!({ "set": "office", "sources": [REGISTRY], "apps": [] });
+    adopted(&world, &key, what).await;
+    shelf.door.heard();
+    let mut wanted = file(&shelf, "1.0.0");
+    let elsewhere = format!("{}/of-a-neighbour/index.json", shelf.url);
+    wanted["sources"][REGISTRY]["url"] = json!(elsewhere);
+
+    let told = refused(&world, &key, "/manage/v1/plan", &wanted).await;
+
+    assert!(told.contains("cannot be read"), "{told}");
+    let heard = shelf.door.heard();
+    assert!(!heard.is_empty());
+    assert!(heard.iter().all(|(_, one)| one.is_none()), "{heard:?}");
+}
+
+#[tokio::test]
 async fn a_file_updates_an_app_only_from_the_source_it_came_from() {
     let (world, shelf, key) = opened().await;
     let mut wanted = file(&shelf, "1.0.0");

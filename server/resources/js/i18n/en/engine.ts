@@ -12,7 +12,7 @@ export const en = {
   'admin.engine.status.reload': 'Check again',
   'admin.engine.sources.title': 'Trusted sources',
   'admin.engine.sources.body': 'Only components signed by a trusted source can be installed and run.',
-  'admin.engine.sources.empty': 'No registry with a signing key yet. Add one under Registries.',
+  'admin.engine.sources.empty': 'No source with a public key yet. Add one under Sources.',
   'admin.engine.sources.trust': 'Trust components from {name}',
   'admin.engine.sources.distrustTitle': 'Stop trusting {name}?',
   'admin.engine.sources.distrustBody': 'Its components stop answering at once, including running calls at their next step.',

@@ -56,7 +56,7 @@ Every entry call and every hop asks the core again: live membership, approval, a
 
 ## Administration
 
-The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
+The page App sources (`/admin/store`, tab Trust and permissions) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
 
 A change against an outdated revision comes back as `errors.revision`, a refused or unknown generation as `errors.generation`; nothing is applied. Revoking, switching an app off, distrusting a source, rolling back and an immediate cutover ask for confirmation first. Capabilities and interfaces the page does not know are shown by their raw name.
 

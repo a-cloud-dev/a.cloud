@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use acloud_base::hidden::without_hidden;
 use serde::{Deserialize, Serialize};
 
 const MOST: usize = 2_000;
@@ -74,8 +75,7 @@ impl TryFrom<Written> for WithdrawnEntry {
         let mut reason = written.reason;
         let reasons = LANGUAGES.iter().filter_map(|language| {
             let text = reason.remove(*language)?;
-            let shown = text.chars().filter(|one| !one.is_control());
-            let shown: String = shown.take(LONGEST_REASON).collect();
+            let shown: String = without_hidden(&text).chars().take(LONGEST_REASON).collect();
             (!shown.trim().is_empty()).then(|| ((*language).to_owned(), shown))
         });
         Ok(Self {
@@ -132,6 +132,18 @@ mod tests {
 
         let every = read(json!({ "id": "mail", "versions": "all", "action": "warn" }))?;
         assert_eq!((every.versions, every.stops), (None, false));
+        Ok(())
+    }
+
+    #[test]
+    fn a_reason_holds_no_signs_that_nobody_sees() -> Result<(), serde_json::Error> {
+        let written = "It \u{202e}loses\u{2066}\u{200f} mail.\u{0}\u{200b}";
+        let entry = read(json!({
+            "id": "mail", "versions": "all", "action": "stop",
+            "reason": { "en": written, "de": "\u{202e}\u{2069}" },
+        }))?;
+        assert_eq!(entry.reasons["en"], "It loses mail.");
+        assert!(!entry.reasons.contains_key("de"));
         Ok(())
     }
 

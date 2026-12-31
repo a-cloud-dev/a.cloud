@@ -26,6 +26,7 @@ export function RegistryRow({ registry, isSyncing, onSync }: Props) {
         <div className="min-w-0 flex-1 basis-52">
           <p className="font-medium text-foreground">{registry.name}</p>
           <p className="truncate text-xs text-muted-foreground">{registry.url}</p>
+          {registry.listMadeAt === null ? null : <p className="text-xs text-muted-foreground">{t('admin.store.listFrom', { date: format.date(registry.listMadeAt) })}</p>}
           {token ? <p className="text-xs text-muted-foreground">{token.setBy === null ? t('admin.store.tokenSetOn', { date: setOn }) : t('admin.store.tokenSetBy', { date: setOn, name: token.setBy })}</p> : null}
         </div>
         <div className="flex items-center gap-2">

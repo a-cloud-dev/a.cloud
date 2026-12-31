@@ -1,6 +1,6 @@
 WITH met AS (
-    INSERT INTO plugin_withdrawals_met (plugin_id, version, stops, met_at)
-    SELECT plugin_id, version, stops, $2 FROM plugin_withdrawals_in_effect
+    INSERT INTO plugin_withdrawals_met (plugin_id, version, stops, reasons, met_at)
+    SELECT plugin_id, version, stops, reasons, $2 FROM plugin_withdrawals_in_effect
     WHERE registry_id = $1
     ON CONFLICT (plugin_id, version, stops) DO NOTHING
     RETURNING plugin_id, version, stops

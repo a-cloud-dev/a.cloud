@@ -12,7 +12,7 @@ use crate::samples::{client, is_forbidden, permitted, source, turned};
 use crate::support::{Chain, QUERY, SCOPE, TestResult, World, chain, spec, world};
 use crate::who_may::{administrator, everything};
 
-const LEFT_OPEN: [(&str, &str); 18] = [
+const LEFT_OPEN: [(&str, &str); 19] = [
     ("plan_switch", "it only looks"),
     ("switch to releases", "the same releases change nothing"),
     ("switch to a generation", "the same releases change nothing"),
@@ -23,6 +23,7 @@ const LEFT_OPEN: [(&str, &str); 18] = [
     ("still_current", "reading a source changes no app"),
     ("keep_index", "a source may withdraw its apps"),
     ("tell_silence", "it only tells the administrators"),
+    ("forget_future_date", "it only tells the administrators"),
     (
         "set_token",
         "a token is never in a file, a person enters it",

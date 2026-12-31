@@ -67,16 +67,13 @@ pub(super) async fn forget(c: &mut PgConnection, id: &str, by: Administrator<'_>
 }
 
 pub async fn sealed_token(c: &mut PgConnection, (id, url): (&str, &str)) -> Result<Option<String>> {
-    let kept: Option<(String, String)> = sqlx::query_as(
-        "SELECT url, token_sealed FROM plugin_registries
-         WHERE id = $1 AND token_sealed IS NOT NULL",
-    )
-    .bind(id)
-    .fetch_optional(c)
-    .await?;
-    Ok(kept
-        .filter(|(home, _)| is_same_place(home, url))
-        .map(|(_, sealed)| sealed))
+    let kept: Option<Option<String>> =
+        sqlx::query_scalar("SELECT token_sealed FROM plugin_registries WHERE id = $1 AND url = $2")
+            .bind(id)
+            .bind(url)
+            .fetch_optional(c)
+            .await?;
+    Ok(kept.flatten())
 }
 
 pub async fn token_marks(c: &mut PgConnection) -> Result<BTreeMap<String, TokenMark>> {

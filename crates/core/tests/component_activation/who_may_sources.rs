@@ -81,9 +81,14 @@ pub async fn trying_withdrawals(world: &World, by: &By<'_>) -> Tried {
         acloud_apps::index_age::tell_silence(tx, &source, by).await
     });
     let told = told.await;
+    let forgot = committed(&world.cloud, async |tx| {
+        acloud_apps::index_age::forget_future_date(tx, &source, by).await
+    });
+    let forgot = forgot.await;
     vec![
         ("keep_index", kept),
         ("overrule", overruled),
         ("tell_silence", told.map_err(Into::into)),
+        ("forget_future_date", forgot.map_err(Into::into)),
     ]
 }

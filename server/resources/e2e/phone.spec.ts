@@ -29,10 +29,10 @@ test('on a phone the sort menu replaces the column headers', async ({ page }) =>
   await expect(page).toHaveURL(/sort=size/)
 })
 
-test('on a phone every control of a registry is on the screen', async ({ page }) => {
+test('on a phone every control of an app source is on the screen', async ({ page }) => {
   await signIn(page)
   await page.goto('/admin/store')
-  await page.getByRole('tab', { name: /^Registries/ }).click()
+  await page.getByRole('tab', { name: /^Sources/ }).click()
   await expect(page.getByRole('button', { name: /^More for / }).first()).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('button', { name: 'Add registry' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Add source' })).toBeInViewport({ ratio: 1 })
 })

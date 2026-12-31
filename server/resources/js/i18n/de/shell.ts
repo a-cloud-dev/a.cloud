@@ -52,7 +52,8 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'notices.newDevice': 'Neue Anmeldung von {device} · {ip}',
   'notices.codesGuessed': 'Für dein Konto wurden viele falsche Codes ausprobiert. Codes aus neuen Netzwerken sind deshalb für bis zu einen Tag angehalten. Wenn du das nicht warst, kennt jemand dein Passwort: Ändere es jetzt.',
   'notices.ownPassword': '{app} braucht ein eigenes Passwort',
-  'notices.appStopped': '{name} {version} wurde ausgeschaltet: Die Registry hat diese Version zurückgezogen. {reason}',
-  'notices.appWithdrawn': 'Die Registry hat {name} {version} zurückgezogen. {reason}',
-  'notices.registrySilent': 'Die Registry {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
+  'notices.appStopped': '{name} {version} wurde ausgeschaltet: Die Quelle hat diese Version zurückgezogen. {reason}',
+  'notices.appWithdrawn': 'Die Quelle von {name} hat Version {version} zurückgezogen. {reason}',
+  'notices.registrySilent': 'Die App-Quelle {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
+  'notices.registryDate': 'Die letzte Liste der App-Quelle {name} trug ein Datum in der Zukunft. Ältere Listen ließen sich so nicht ablehnen. Prüfe die Uhr dieses Servers.',
 }

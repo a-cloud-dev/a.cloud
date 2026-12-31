@@ -12,6 +12,9 @@ pub struct PluginRegistryView {
     pub enabled: bool,
     #[ts(type = "number | null")]
     pub synced_at: Option<i64>,
+    #[ts(type = "number | null")]
+    pub list_made_at: Option<i64>,
+    pub is_list_old: bool,
     pub plugin_count: u32,
     pub sync_error: Option<String>,
     pub needs_key: bool,
