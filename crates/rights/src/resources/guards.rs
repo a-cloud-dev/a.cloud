@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::others::REGISTERED;
-use super::{check_reference, lock_resource, noted, owned};
+use super::{Noted, check_reference, lock_resource, noted, owned};
 use crate::lens::{LiveRights, declared_kinds};
 use crate::{Call, Error, Result};
 
@@ -125,7 +125,12 @@ impl Resources {
             .execute(&mut *tx)
             .await?;
         let details = json!({"kind": kind, "id": id});
-        noted(&mut tx, invocation, user, "component.guard", details).await?;
+        let done = Noted {
+            user,
+            action: "component.guard",
+            details,
+        };
+        noted(&mut tx, invocation, done).await?;
         tx.commit().await?;
         Ok(())
     }

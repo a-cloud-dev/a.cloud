@@ -81,6 +81,7 @@ refused = [
   'SELECT * FROM acloud_plugin_host.record_migration',
   'SELECT acloud_plugin_host.tenant()',
   'SELECT acloud_plugin_host.emit($1, $2)',
+  'SELECT acloud_plugin_host.apply($1)',
   'SELECT acloud_plugin_host.put($1, $2, $3, $4)',
   '''SELECT * FROM notes, dblink('x', 'y') AS (a int)''',
   '''SELECT * FROM notes, dblink('x', 'y') AS t(a int)''',

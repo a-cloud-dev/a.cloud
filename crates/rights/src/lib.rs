@@ -34,7 +34,7 @@ pub use ports::{
 };
 pub use principal::{Call, Principal};
 pub use refusals::{EventChoice, Refusal, Refusals, decide_event, refusals};
-pub use removed::{FORGET_MET, forget_app};
+pub use removed::{FORGET_MET, FORGET_PENDING, forget_app};
 pub use sentences::{
     CapabilitySentence, KNOWN_CAPABILITIES, capability_sentence, is_known_capability,
 };

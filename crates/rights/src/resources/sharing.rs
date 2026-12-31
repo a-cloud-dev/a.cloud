@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use super::delegation::{Change, require_manager_left, require_may_change};
 use super::members::NewShare;
 use super::{
-    Asker, Grantee, Resource, ResourceShare, Resources, check_reference, noted, owned,
+    Asker, Grantee, Noted, Resource, ResourceShare, Resources, check_reference, noted, owned,
     require_named,
 };
 use crate::{Call, Error, Result};
@@ -39,9 +39,10 @@ impl Resources {
     ) -> Result<ResourceShare> {
         let asker = self.asker(invocation).await?;
         let mut tx = self.db.begin().await?;
-        let shared = self
+        let (shared, done) = self
             .share_on(&mut tx, invocation, asker, (kind, id), (grantee, actions))
             .await?;
+        noted(&mut tx, invocation, done).await?;
         tx.commit().await?;
         Ok(shared)
     }
@@ -53,7 +54,7 @@ impl Resources {
         asker: Asker,
         (kind, id): (&str, &str),
         (grantee, actions): (Grantee, &[String]),
-    ) -> Result<ResourceShare> {
+    ) -> Result<(ResourceShare, Noted)> {
         check_reference(kind, id)?;
         let user = asker.person;
         self.declared(connection, invocation, kind)
@@ -82,8 +83,12 @@ impl Resources {
             require_manager_left(connection, invocation, &resource).await?;
         }
         let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
-        noted(connection, invocation, user, "component.share", details).await?;
-        Ok(share)
+        let done = Noted {
+            user,
+            action: "component.share",
+            details,
+        };
+        Ok((share, done))
     }
 
     pub async fn shares(
@@ -130,8 +135,10 @@ impl Resources {
     pub async fn revoke_share(&self, invocation: &Call, share: i64) -> Result<()> {
         let user = self.rights.person(invocation).await?;
         let mut tx = self.db.begin().await?;
-        self.revoke_share_on(&mut tx, invocation, user, share)
+        let done = self
+            .revoke_share_on(&mut tx, invocation, user, share)
             .await?;
+        noted(&mut tx, invocation, done).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -142,7 +149,7 @@ impl Resources {
         invocation: &Call,
         user: i64,
         share: i64,
-    ) -> Result<()> {
+    ) -> Result<Noted> {
         let (resource, grantee) = find_share(connection, invocation, share).await?;
         let standing = self
             .standing(connection, invocation, &resource, user)
@@ -161,7 +168,11 @@ impl Resources {
             require_manager_left(connection, invocation, &resource).await?;
         }
         let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
-        noted(connection, invocation, user, "component.unshare", details).await
+        Ok(Noted {
+            user,
+            action: "component.unshare",
+            details,
+        })
     }
 }
 

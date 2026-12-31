@@ -4,6 +4,7 @@ pub mod history;
 pub mod library;
 pub mod locks;
 pub mod notices;
+pub mod pending_rights;
 pub mod plans;
 pub mod plugin_fill;
 pub mod plugin_secrets;

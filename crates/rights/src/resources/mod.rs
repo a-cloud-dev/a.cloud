@@ -10,6 +10,7 @@ mod managed;
 mod members;
 mod others;
 mod ownership;
+mod pending;
 mod people;
 mod recovery;
 mod sharing;
@@ -35,6 +36,7 @@ pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
 pub use left::{Left, Settled, Thing, ThingPage, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
+pub use pending::{Change, Touched, sweep_kept};
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use unmanaged::Unmanaged;
 pub use visible::{Audience, Declarations, Entry, entries_seen};
@@ -122,14 +124,22 @@ fn owned(invocation: &Call, kind: &str, id: &str) -> Resource {
     }
 }
 
-async fn noted(
-    connection: &mut PgConnection,
-    invocation: &Call,
+#[derive(Debug)]
+pub struct Noted {
     user: i64,
-    action: &str,
+    action: &'static str,
     details: Value,
-) -> Result<()> {
-    record(connection, Some(user), action, &invocation.plugin, details).await?;
+}
+
+async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) -> Result<()> {
+    record(
+        connection,
+        Some(what.user),
+        what.action,
+        &invocation.plugin,
+        what.details,
+    )
+    .await?;
     Ok(())
 }
 

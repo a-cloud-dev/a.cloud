@@ -14,6 +14,10 @@ FROM (
     UNION ALL
     SELECT 'GRANT EXECUTE ON FUNCTION acloud_plugin_host.put(text, text, text, jsonb) TO %1$I'
     UNION ALL
+    SELECT 'GRANT EXECUTE ON FUNCTION acloud_plugin_host.resource_state(text, text, text, text) TO %1$I'
+    UNION ALL
+    SELECT 'GRANT EXECUTE ON FUNCTION acloud_plugin_host.write_rights(text, text, jsonb) TO %1$I'
+    UNION ALL
     SELECT format('GRANT EXECUTE ON FUNCTION %s TO %%1$I', p.oid::regprocedure)
     FROM pg_proc p
     WHERE current_setting('is_superuser') = 'on'
