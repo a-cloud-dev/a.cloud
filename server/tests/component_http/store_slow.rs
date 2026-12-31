@@ -220,13 +220,16 @@ async fn two_servers_asked_for_the_same_installation_do_it_once() {
     let revision = world.revision().await;
     let before = shelf.downloads();
 
-    let (first, other, ()) = tokio::join!(
+    let at_once = [("prefer", "wait=0")];
+    let joined = tokio::join!(
+        post(&world.app, &world.admin, body.clone(), &at_once),
+        post(&second, &world.admin, body.clone(), &at_once),
+    );
+    assert_eq!((joined.0.0, joined.1.0), (503, 503), "{joined:?}");
+    shelf.hold_packages(false);
+    let (first, other) = tokio::join!(
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&second, &world.admin, body, &[]),
-        async {
-            eventually(async || shelf.downloads() - before == 2).await;
-            shelf.hold_packages(false);
-        }
     );
 
     assert_eq!((first.0, other.0), (302, 302), "{first:?} {other:?}");

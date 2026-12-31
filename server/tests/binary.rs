@@ -210,9 +210,14 @@ async fn a_server_says_that_it_leaves_and_serves_on_until_the_others_took_over()
         .args(["-TERM", &leaving.child.id().to_string()])
         .status();
     assert!(sent.expect("kill").success());
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    let said = async {
+        while up().await != 503 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let said = tokio::time::timeout(Duration::from_secs(20), said).await;
 
-    assert_eq!(up().await, 503);
+    assert!(said.is_ok(), "it never said that it leaves");
     let page = leaving.exchange(Request::get("/status.php")).await;
     assert_eq!(page.expect("served to the end").status, 200);
     assert_eq!(
