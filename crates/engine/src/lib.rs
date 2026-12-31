@@ -42,7 +42,7 @@ pub use failure::Failure;
 pub use flight::Flight;
 pub use generations::{Lease, Status, Switch, Target};
 pub use held_rooms::{Decided, Place, StreamPlace};
-pub use many::{SetChange, WantedSecret};
+pub use many::{SetChange, Tried, WantedSecret};
 pub use page::{Unheld, Visitor};
 pub use page_wire::PageVisit;
 pub use platform::{PendingMigration, SchemaFailure};

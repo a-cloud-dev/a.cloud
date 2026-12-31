@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde_json::json;
@@ -13,6 +13,8 @@ use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = ANY($3)";
+const KEPT_FOR: &str = "SELECT plugin_id AS app, name, host FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = ANY($2)";
 const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false)
       AND NOT coalesce(manifest_json -> 'signing' -> $2 ? 'kind', false))";
@@ -40,6 +42,26 @@ impl fmt::Debug for NewSecret {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "NewSecret(.., {})", self.host)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, sqlx::FromRow)]
+pub struct KeptSecret {
+    pub app: String,
+    pub name: String,
+    pub host: String,
+}
+
+pub async fn kept_for(
+    c: &mut PgConnection,
+    tenant: &str,
+    apps: &[&str],
+) -> acloud_base::Result<BTreeSet<KeptSecret>> {
+    let rows: Vec<KeptSecret> = sqlx::query_as(KEPT_FOR)
+        .bind(tenant)
+        .bind(apps)
+        .fetch_all(c)
+        .await?;
+    Ok(rows.into_iter().collect())
 }
 
 pub async fn hosts_of(

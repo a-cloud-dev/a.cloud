@@ -1,9 +1,12 @@
 use std::sync::LazyLock;
 
-use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentStaging, PluginRegistry};
+use acloud_apps::{
+    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentStaging, PluginRegistry,
+};
+use acloud_core::iam::{By, Client};
 use serde_json::json;
 
-use crate::support::authority_of;
+use crate::support::{SCOPE, World, authority_of};
 
 static OF_THE_APP: LazyLock<String> = LazyLock::new(|| authority_of("app"));
 
@@ -36,5 +39,22 @@ pub fn source() -> PluginRegistry {
         cached_index_json: json!({}),
         synced_at: None,
         sync_error: String::new(),
+    }
+}
+
+pub async fn permitted(
+    world: &World,
+    change: Change<'_>,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    acloud_apps::permit(&mut tx, SCOPE, change, by).await?;
+    Ok(tx.commit().await?)
+}
+
+pub fn client() -> Client {
+    Client {
+        address: "192.0.2.7".to_owned(),
+        agent: "test".to_owned(),
     }
 }

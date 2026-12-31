@@ -16,7 +16,7 @@ pub(crate) use acloud_engine::{
     AgendaItem, Answer, Content, Decided, Engine, Flight, HttpReply, HttpRequest, PageAnswer,
     PageAsked, PageVisit, PendingMigration, Place, Presentation, SchemaFailure, ServedReply,
     ServedRequest, SetChange, ShownFile, ShownPage, Source, Status, StreamPlace, Switch, Target,
-    ToolFailure, Unheld, Visitor, WantedSecret, Watched, logo_address,
+    ToolFailure, Tried, Unheld, Visitor, WantedSecret, Watched, logo_address,
 };
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};

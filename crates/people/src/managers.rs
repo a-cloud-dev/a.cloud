@@ -98,6 +98,10 @@ impl Reach {
         self.takes_over
     }
 
+    pub const fn is_limited(&self) -> bool {
+        self.apps.is_some()
+    }
+
     pub fn reaches(&self, app: &str) -> bool {
         self.apps.as_ref().is_none_or(|apps| apps.contains(app))
     }

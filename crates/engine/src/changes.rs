@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use acloud_apps::settings::SettingChange;
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, Generation, Install};
 use acloud_base::rights::{noting_rights, settle};
@@ -8,7 +6,7 @@ use acloud_rights::Error as CapabilityError;
 
 use super::failure::Failure;
 use super::generations::Switch;
-use super::many::SetChange;
+use super::many::{SetChange, Tried};
 use super::surroundings::{Lost, apart};
 use super::{Engine, Flight};
 use acloud_core::iam::Operator;
@@ -75,10 +73,11 @@ impl Changes {
         .await
     }
 
-    pub async fn try_set(&self, change: Arc<SetChange>) -> Result<(), Failure> {
+    pub async fn try_set(&self, change: SetChange) -> Result<(SetChange, Tried), Failure> {
         self.made(|changes| async move {
             let core = &changes.flight.core;
-            core.try_set(&change, &changes.operator).await
+            let tried = core.try_set(&change, &changes.operator).await?;
+            Ok((change, tried))
         })
         .await
     }

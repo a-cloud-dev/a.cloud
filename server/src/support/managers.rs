@@ -5,7 +5,7 @@ use acloud_api::{
     StopLeftBehind,
 };
 use acloud_apps::management::{managed, managed_sources};
-use acloud_apps::stopped::{Stopped, WHOLE_APP, stops_left_behind};
+use acloud_apps::stopped::{LeftBehind, WHOLE_APP, stops_left_behind};
 use acloud_apps::{installed, registries, shown_name_in};
 use acloud_core::Cloud;
 use acloud_people::managers::{Ability, KeyView, managers};
@@ -61,9 +61,10 @@ fn thing(id: &str, names: &BTreeMap<String, String>) -> ManagedThing {
     }
 }
 
-fn left_behind(stop: Stopped) -> StopLeftBehind {
+fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     StopLeftBehind {
-        app: stop.name,
+        app,
+        name: stop.name,
         stop: ManagementStopView {
             by: Some(stop.by).filter(|by| !by.is_empty()),
             at: stop.at,

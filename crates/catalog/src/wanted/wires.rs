@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acloud_apps::{ComponentEdge, InstalledComponent, shown_name_in};
 
-use super::Candidate;
+use super::{Candidate, Now};
 use crate::connections::offering;
 use crate::standing::Standing;
 
@@ -39,12 +39,13 @@ pub(super) struct Used {
 }
 
 pub(super) fn used(
-    candidate: &Candidate,
+    (candidate, now): (&Candidate, &Now),
     providers: &[Provider<'_>],
     wanted: &[String],
 ) -> Result<Used, Vec<String>> {
     let (app, version) = (&candidate.manifest.name, &candidate.manifest.version);
     let (mut edges, mut open, mut wrong) = (Vec::new(), BTreeSet::new(), Vec::new());
+    let sees = |id: &str| now.sees(&candidate.id, id);
     for import in &candidate.imports {
         let offering: Vec<&Provider<'_>> = providers
             .iter()
@@ -55,6 +56,8 @@ pub(super) fn used(
             .iter()
             .filter(|one| wanted.iter().any(|name| name == one.id))
             .collect();
+        let seen: Vec<&str> = offering.iter().map(|one| one.id).collect();
+        let seen: Vec<&str> = seen.into_iter().filter(|id| sees(id)).collect();
         let names = |all: &mut dyn Iterator<Item = &str>| all.collect::<Vec<_>>().join(", ");
         match named.as_slice() {
             [one] => edges.push(ComponentEdge {
@@ -64,15 +67,14 @@ pub(super) fn used(
                 provider: one.id.to_owned(),
                 provider_digest: one.digest.to_owned(),
             }),
-            [] if import.required && offering.is_empty() => wrong.push(format!(
-                "{app} {version} needs an app that offers {}. None is installed or in the file.",
-                import.interface
-            )),
+            [] if import.required && seen.is_empty() => {
+                wrong.push(none_offers((app, version), &import.interface, now));
+            }
             [] if import.required => wrong.push(format!(
                 "{app} {version} needs one of these apps: {}. Add it to connections.",
-                names(&mut offering.iter().map(|one| one.id))
+                names(&mut seen.into_iter())
             )),
-            [] => open.extend(offering.iter().map(|one| one.id.to_owned())),
+            [] => open.extend(seen.into_iter().map(str::to_owned)),
             several => wrong.push(format!(
                 "{app} {version} uses only one of these apps: {}. Name one in connections.",
                 names(&mut several.iter().map(|one| one.id))
@@ -83,7 +85,9 @@ pub(super) fn used(
     let unused = wanted.iter().filter(|name| !is_used(name));
     let unused = unused.filter(|_| wrong.is_empty()).map(|name| {
         let is_there = providers.iter().any(|one| one.id == name);
-        if is_there {
+        if !sees(name) {
+            format!("{app} {version} cannot use {name}. Take it out of connections.")
+        } else if is_there {
             format!("{app} {version} does not use {name}. Take it out of connections.")
         } else {
             format!("{name} is not installed and not in the file, so {app} cannot use it.")
@@ -99,11 +103,21 @@ pub(super) fn used(
     }
 }
 
+fn none_offers((app, version): (&str, &str), interface: &str, now: &Now) -> String {
+    let needs = format!("{app} {version} needs an app that offers {interface}.");
+    if now.reach.is_limited() {
+        format!("{needs} This key may set up none. Name one in connections.")
+    } else {
+        format!("{needs} None is installed or in the file.")
+    }
+}
+
 pub(super) fn of_others(
-    standing: &Standing,
+    now: &Now,
     candidates: &[Candidate],
     gone: &BTreeSet<String>,
 ) -> Result<Vec<ComponentEdge>, Vec<String>> {
+    let standing = &now.standing;
     let is_in_file = |app: &str| candidates.iter().any(|one| one.id == app);
     let (mut edges, mut wrong) = (Vec::new(), Vec::new());
     let others = standing.edges.iter();
@@ -121,10 +135,10 @@ pub(super) fn of_others(
                 provider_digest: provider.digest.clone(),
             }),
             Some(_) if edge.required => {
-                wrong.push(needed(standing, edge.consumer.as_str(), &edge.provider))
+                wrong.push(needed(now, edge.consumer.as_str(), &edge.provider))
             }
             None if edge.required && gone.contains(&edge.provider) => {
-                wrong.push(needed(standing, edge.consumer.as_str(), &edge.provider));
+                wrong.push(needed(now, edge.consumer.as_str(), &edge.provider));
             }
             _ => {}
         }
@@ -136,15 +150,20 @@ pub(super) fn of_others(
     }
 }
 
-fn needed(standing: &Standing, consumer: &str, provider: &str) -> String {
+fn needed(now: &Now, consumer: &str, provider: &str) -> String {
+    let standing = &now.standing;
     let named = |app: &str| {
         let manifest = standing.app(app).map(|found| &found.manifest_json);
         let name = manifest.and_then(|manifest| shown_name_in(manifest, "en"));
         name.unwrap_or(app).to_owned()
     };
+    let who = if now.reach.reaches(consumer) {
+        named(consumer)
+    } else {
+        "Another app".to_owned()
+    };
     format!(
-        "{} still needs {}, which would no longer offer it.",
-        named(consumer),
+        "{who} still needs {}, which would no longer offer it.",
         named(provider)
     )
 }

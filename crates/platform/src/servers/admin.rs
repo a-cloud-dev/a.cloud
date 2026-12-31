@@ -20,7 +20,7 @@ const KEPT: &str = "SELECT need, host, port, in_network, ca FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 ORDER BY need, created_at, host, port";
 const IS_ENTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4)";
-const ALLOW: &str = "UPDATE plugin_servers SET in_network = true
+const SET_NETWORK: &str = "UPDATE plugin_servers SET in_network = $5
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4
     RETURNING need, host, port, in_network, ca";
 const ONLY_ONE: &str = "DELETE FROM plugin_servers
@@ -172,11 +172,11 @@ impl Servers {
     pub async fn allow_in_network(
         &self,
         at: (&str, &str),
-        server: (&str, i32),
+        (host, port): (&str, i32),
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        allow_on(&mut tx, at, server, by).await?;
+        set_network(&mut tx, at, (host, port, true), by).await?;
         commit_rights(tx).await?;
         Ok(())
     }
@@ -188,13 +188,65 @@ impl Servers {
         by: &By<'_>,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
-        remove_on(&mut tx, at, server, by).await?;
+        take_out(&mut tx, at, server, by).await?;
+        forget_unbound_secrets(&mut tx, at).await?;
         commit_rights(tx).await?;
         Ok(())
     }
 }
 
-pub async fn approve_on(
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerChange {
+    pub gone: Vec<(String, i32)>,
+    pub narrowed: Vec<(String, i32)>,
+    pub added: Vec<ApprovedServer>,
+    pub opened: Vec<(String, i32)>,
+}
+
+pub async fn change_on(
+    tx: &mut PgConnection,
+    at: (&str, &str),
+    change: &ServerChange,
+    by: &By<'_>,
+) -> CapabilityResult<()> {
+    for (host, port) in &change.gone {
+        take_out(tx, at, (host, *port), by).await?;
+    }
+    for (host, port) in &change.narrowed {
+        set_network(tx, at, (host, *port, false), by).await?;
+    }
+    for server in &change.added {
+        enter_server(tx, at, server, by).await?;
+    }
+    for (host, port) in &change.opened {
+        set_network(tx, at, (host, *port, true), by).await?;
+    }
+    forget_unbound_secrets(tx, at).await
+}
+
+async fn forget_unbound_secrets(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+) -> CapabilityResult<()> {
+    sqlx::query(FORGET_UNBOUND_SECRETS)
+        .bind(tenant)
+        .bind(plugin)
+        .execute(tx)
+        .await?;
+    Ok(())
+}
+
+async fn approve_on(
+    tx: &mut PgConnection,
+    at: (&str, &str),
+    server: &ApprovedServer,
+    by: &By<'_>,
+) -> CapabilityResult<()> {
+    enter_server(tx, at, server, by).await?;
+    forget_unbound_secrets(tx, at).await
+}
+
+async fn enter_server(
     tx: &mut PgConnection,
     (tenant, plugin): (&str, &str),
     server: &ApprovedServer,
@@ -219,11 +271,6 @@ pub async fn approve_on(
         .bind(&server.ca)
         .execute(&mut *tx)
         .await?;
-    sqlx::query(FORGET_UNBOUND_SECRETS)
-        .bind(tenant)
-        .bind(plugin)
-        .execute(&mut *tx)
-        .await?;
     let kept: Vec<ApprovedServer> = sqlx::query_as(KEPT)
         .bind(tenant)
         .bind(plugin)
@@ -236,30 +283,33 @@ pub async fn approve_on(
     Ok(())
 }
 
-pub async fn allow_on(
+async fn set_network(
     tx: &mut PgConnection,
     (tenant, plugin): (&str, &str),
-    (host, port): (&str, i32),
+    (host, port, is_inside): (&str, i32, bool),
     by: &By<'_>,
 ) -> CapabilityResult<()> {
     let entered = enter(tx, plugin, by).await?;
-    entered.require_approval(|| format!("{host}:{port}"))?;
+    if is_inside {
+        entered.require_approval(|| format!("{host}:{port}"))?;
+    }
     let by = entered.by();
     acloud_store::lock_app(tx, plugin).await?;
-    let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
+    let changed: Option<ApprovedServer> = sqlx::query_as(SET_NETWORK)
         .bind(tenant)
         .bind(plugin)
         .bind(host)
         .bind(port)
+        .bind(is_inside)
         .fetch_optional(&mut *tx)
         .await?;
     let server =
-        allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
+        changed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
     note_approval(tx, (tenant, plugin), (&server, None), by).await?;
     Ok(())
 }
 
-pub async fn remove_on(
+async fn take_out(
     tx: &mut PgConnection,
     (tenant, plugin): (&str, &str),
     (host, port): (&str, i32),
@@ -272,11 +322,6 @@ pub async fn remove_on(
         .bind(plugin)
         .bind(host)
         .bind(port)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query(FORGET_UNBOUND_SECRETS)
-        .bind(tenant)
-        .bind(plugin)
         .execute(&mut *tx)
         .await?;
     let details = json!({ "scope": tenant, "host": host, "port": port });

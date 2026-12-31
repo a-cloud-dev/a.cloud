@@ -27,10 +27,14 @@ Keys are made and revoked under "Managed from a file" in the administration. The
 2. `POST /manage/v1/plan` says what would change and changes nothing. It checks names, kinds and limits against the signed package of exactly the wanted version and lists every mistake at once. When the version changes it names dropped, renamed and newly required settings.
 3. `POST /manage/v1/apply` carries out exactly the plan whose `seen` it is given. If anything changed since, it answers 409 with the code `changed` and does nothing.
 
-- All apps of the file switch together or none does. New sources are saved just before that, in a step of their own.
+- All apps of the file switch together or none does. New sources are saved just before that, in a step of their own. When the change fails, the source and the trust this run brought are taken back; if that is not possible, the answer says so.
 - An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
 - An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
 - Only the permissions, connections and events named in the file are given.
+- A secret that belongs to a server is forgotten with this server. The plan names each one. A server that leaves the own network keeps its secret.
+- A key for some apps gets the same 403 for every other app, installed or not. It is not told which other apps offer something.
+- A new source is shown with its public key. An access inside its address is never given out; it stays when the file holds the address without it.
+- A wrong file is answered with the place of the mistake, never with the value.
 - A plan cannot tell whether the value of a secret changed. It says that the secret is written again.
 - Pools are refused for now.
 

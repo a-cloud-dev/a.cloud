@@ -5,7 +5,7 @@ mod signing;
 mod vault;
 pub(crate) mod wire;
 
-pub use admin::{NewSecret, hosts_of};
+pub use admin::{KeptSecret, NewSecret, hosts_of, kept_for};
 pub use keys::{MadeKey, OwnKeys, made_by};
 pub(crate) use vault::Vault;
 

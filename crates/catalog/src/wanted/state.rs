@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{StorePermission, WantedApp, WantedSource, WantedState};
+use acloud_apps::registries::without_secrets;
 use acloud_apps::{
     ComponentEdge, ComponentGrantRecord, DEFAULT_COMPONENT_SCOPE, InstalledComponent, approved,
     granted, registries, settings,
@@ -98,7 +99,7 @@ pub async fn present(
     let sources = sources.map(|one| {
         let source = WantedSource {
             name: one.name,
-            url: one.url,
+            url: without_secrets(&one.url),
             public_key: one.public_key_ed25519,
         };
         (one.id, source)

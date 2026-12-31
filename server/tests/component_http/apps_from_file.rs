@@ -20,7 +20,7 @@ impl World {
         (response.status().as_u16(), answer)
     }
 
-    async fn planned(&self, key: &str, wanted: &Value) -> Value {
+    pub async fn planned(&self, key: &str, wanted: &Value) -> Value {
         let (status, plan) = self
             .tell(key, "/manage/v1/plan", json!({ "wanted": wanted }))
             .await;
@@ -28,7 +28,7 @@ impl World {
         plan
     }
 
-    async fn applied(&self, key: &str, wanted: &Value) -> Value {
+    pub async fn applied(&self, key: &str, wanted: &Value) -> Value {
         let plan = self.planned(key, wanted).await;
         let body = json!({ "wanted": wanted, "seen": plan["seen"] });
         let (status, done) = self.tell(key, "/manage/v1/apply", body).await;
@@ -36,7 +36,7 @@ impl World {
         done
     }
 
-    async fn wrong(&self, key: &str, wanted: &Value) -> Vec<String> {
+    pub async fn wrong(&self, key: &str, wanted: &Value) -> Vec<String> {
         let (status, answer) = self
             .tell(key, "/manage/v1/plan", json!({ "wanted": wanted }))
             .await;

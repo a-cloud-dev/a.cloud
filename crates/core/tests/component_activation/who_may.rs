@@ -1,17 +1,18 @@
 use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
-    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet, ComponentSubscription,
-    Cutover, Expected, Schema, To, switch, switch_set, turn, uninstall,
+    Brought, Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet,
+    ComponentSubscription, Cutover, Expected, Schema, To, bring_in, switch, switch_set, take_back,
+    turn, uninstall,
 };
 use acloud_base::{Ctx, Error};
-use acloud_core::iam::{By, Client};
+use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store::stores;
 use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::samples::{source, staging};
+use crate::samples::{client, source, staging};
 use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
 
@@ -276,6 +277,16 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
     ]
 }
 
+async fn trying_brought(world: &World, by: &By<'_>) -> Tried {
+    let sources = [source()];
+    let mut tx = world.cloud.base.begin();
+    let brought = bring_in(&mut tx, (&sources, &[]), by).await;
+    drop(tx);
+    let mut tx = world.cloud.base.begin();
+    let taken_back = take_back(&mut tx, &Brought::default(), by).await;
+    vec![("take_back", taken_back), ("bring_in", brought.map(drop))]
+}
+
 async fn trying_management(world: &World, by: &By<'_>) -> Tried {
     let app = Owned::App("app");
     vec![
@@ -313,6 +324,7 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
+    tried.extend(trying_brought(world, by).await);
     Ok(tried)
 }
 
@@ -322,13 +334,6 @@ fn let_through(tried: Tried) -> Vec<&'static str> {
         .filter(|(_, outcome)| !matches!(outcome, Err(ComponentError::Core(Error::Forbidden))))
         .map(|(name, _)| name)
         .collect()
-}
-
-pub fn client() -> Client {
-    Client {
-        address: "192.0.2.7".to_owned(),
-        agent: "test".to_owned(),
-    }
 }
 
 #[sqlx::test]
@@ -382,15 +387,5 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
 pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
     let mut tx = world.cloud.base.begin();
     turn(&mut tx, "base", is_on, by).await?;
-    Ok(tx.commit().await?)
-}
-
-pub async fn permitted(
-    world: &World,
-    change: Change<'_>,
-    by: &By<'_>,
-) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    acloud_apps::permit(&mut tx, SCOPE, change, by).await?;
     Ok(tx.commit().await?)
 }

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{WantedApp, WantedSource, WantedState};
+use acloud_apps::registries::without_secrets;
 use acloud_apps::{ComponentImport, InstalledComponent, PluginRegistry, registries};
 use acloud_people::By;
 use acloud_people::managers::Ability;
@@ -50,6 +51,7 @@ pub(super) struct Sources {
     pub(super) all: BTreeMap<String, PluginRegistry>,
     pub(super) changed: Vec<PluginRegistry>,
     pub(super) held: Vec<String>,
+    pub(super) notes: Vec<String>,
 }
 
 pub(super) fn sources(
@@ -62,6 +64,7 @@ pub(super) fn sources(
     let mut all: BTreeMap<String, PluginRegistry> =
         known.map(|one| (one.id.clone(), one)).collect();
     let (mut changed, mut held, mut problems) = (Vec::new(), Vec::new(), Vec::new());
+    let mut notes = Vec::new();
     for (id, one) in wanted {
         let key = one.public_key.trim();
         if require_public_key(key).is_err() {
@@ -77,6 +80,12 @@ pub(super) fn sources(
                 ));
             }
             Some(before) if before.url == one.url.trim() => held.push(id.clone()),
+            Some(before) if without_secrets(&before.url) == one.url.trim() => {
+                held.push(id.clone());
+                notes.push(format!(
+                    "The address of the source {id} holds an access that is not in the file. It stays."
+                ));
+            }
             Some(before) => changed.push(PluginRegistry {
                 url: one.url.trim().to_owned(),
                 ..before.clone()
@@ -86,7 +95,12 @@ pub(super) fn sources(
     }
     all.extend(changed.iter().map(|one| (one.id.clone(), one.clone())));
     if problems.is_empty() {
-        Ok(Sources { all, changed, held })
+        Ok(Sources {
+            all,
+            changed,
+            held,
+            notes,
+        })
     } else {
         Err(problems)
     }

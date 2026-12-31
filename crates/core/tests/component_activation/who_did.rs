@@ -3,8 +3,9 @@ use acloud_base::Ctx;
 use acloud_core::iam::By;
 use sqlx::PgPool;
 
+use crate::samples::{client, permitted};
 use crate::support::{TestResult, chain, world};
-use crate::who_may::{administrator, client, everything, permitted, turned};
+use crate::who_may::{administrator, everything, turned};
 
 #[sqlx::test]
 async fn what_an_administrator_does_with_apps_is_recorded_with_where_it_came_from(

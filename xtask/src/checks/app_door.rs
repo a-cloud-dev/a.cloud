@@ -22,7 +22,12 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 12] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 13] = [
+    (
+        APPS,
+        "take_back",
+        "it undoes only what a failed change of the manager itself brought, also when its key has ended",
+    ),
     (APPS, "plan_switch", "it only looks and rolls back"),
     (
         APPS,

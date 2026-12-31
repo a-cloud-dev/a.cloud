@@ -9,7 +9,7 @@ use laravel::validation::ValidRequest;
 use serde_json::Value;
 
 use crate::http::{Failure, Result};
-use crate::services::app_file::{Desk, Problem};
+use crate::services::app_file::{self, Desk, Problem};
 use crate::services::component_runtime::Engine;
 use crate::support::by::client;
 use crate::support::managers::ability_view;
@@ -100,7 +100,7 @@ pub(crate) struct VersionQuery {
 }
 
 fn read(wanted: Value) -> std::result::Result<WantedState, Problem> {
-    serde_json::from_value(wanted).map_err(|error| Problem::wrong(vec![error.to_string()]))
+    app_file::read(wanted).map_err(|sentence| Problem::wrong(vec![sentence]))
 }
 
 fn answered<T: serde::Serialize>(answer: std::result::Result<T, Problem>) -> Result<Response> {

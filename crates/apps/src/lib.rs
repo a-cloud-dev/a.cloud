@@ -1,6 +1,7 @@
 mod artifacts;
 pub mod artwork;
 mod assets;
+mod brought;
 mod claims;
 pub mod door;
 mod earlier;
@@ -46,6 +47,7 @@ mod widens;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
+pub use brought::{Brought, bring_in, take_back};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;

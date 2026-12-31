@@ -1,10 +1,9 @@
-use std::sync::Arc;
-
 use acloud_api::{
     ManagePlanView, OfferedSetting, PlannedAction, WantedSecret, WantedServer, WantedState,
 };
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_apps::management::{Owned, adopt};
+use acloud_apps::registries::without_secrets;
 use acloud_catalog::{Planned, manifest_of_version, offered_settings, plan_set, present};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
@@ -15,9 +14,11 @@ use acloud_plugins::RegistryClient;
 use super::catalog::at;
 use super::component_runtime::{Engine, SetChange};
 
+mod form;
 mod parts;
 mod problem;
 
+pub(crate) use form::read;
 use parts::Part;
 pub(crate) use problem::Problem;
 
@@ -50,9 +51,15 @@ fn sealed(mut view: ManagePlanView, change: &SetChange) -> ManagePlanView {
 
 fn source_lines(planned: &Planned) -> Vec<String> {
     let changed = planned.sources.iter();
-    let changed = changed.map(|one| format!("+ source {} {}", one.id, one.url));
+    let changed = changed.map(|one| {
+        let (id, key) = (&one.id, one.public_key_ed25519.trim().to_ascii_lowercase());
+        format!(
+            "+ source {id} {}, signed with the key {key}",
+            without_secrets(&one.url)
+        )
+    });
     let trusted = planned.trusted.iter();
-    let trusted = trusted.map(|id| format!("+ trust in the key of the source {id}"));
+    let trusted = trusted.map(|id| format!("+ trust in the source {id}: its apps may run here"));
     changed.chain(trusted).collect()
 }
 
@@ -97,15 +104,18 @@ impl Desk<'_> {
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
         }
+        let changes = self.runtime.changes(self.operator.clone()).await?;
+        let (change, tried) = changes.try_set(change).await?;
+        let problems = parts::consequences(&mut view, (wanted, &planned.manifests), tried);
+        if !problems.is_empty() {
+            return Err(Problem::wrong(problems));
+        }
         let view = sealed(view, &change);
         Ok(Prepared { view, change })
     }
 
     pub(crate) async fn plan(&self, wanted: &WantedState) -> Result<ManagePlanView, Problem> {
-        let Prepared { view, change } = self.prepared(wanted).await?;
-        let changes = self.runtime.changes(self.operator.clone()).await?;
-        changes.try_set(Arc::new(change)).await?;
-        Ok(view)
+        Ok(self.prepared(wanted).await?.view)
     }
 
     pub(crate) async fn apply(

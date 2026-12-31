@@ -50,6 +50,28 @@ impl Problem {
         )
     }
 
+    fn with_sources_left(self, sources: &[String]) -> Self {
+        let left = format!(
+            "The apps were not changed, but these sources of apps and the trust in them stay: {}. \
+             An administrator can take the trust away under Admin, Advanced.",
+            sources.join(", ")
+        );
+        match self {
+            Self::Told(status, mut problem) => {
+                if problem.problems.is_empty() {
+                    problem.problems.push(problem.sentence.clone());
+                }
+                problem.sentence = format!("{} {left}", problem.sentence);
+                problem.problems.push(left);
+                Self::Told(status, problem)
+            }
+            Self::Other(failure) => {
+                tracing::error!(?failure, "a set of apps could not be changed");
+                Self::told(500, "failed", format!("The change failed. {left}"))
+            }
+        }
+    }
+
     fn refused(refused: Refused) -> Self {
         let parts = refused.parts.into_iter();
         Self::Told(
@@ -128,6 +150,9 @@ impl From<RuntimeFailure> for Problem {
                 | EngineError::NeedsUpdate { .. }
                 | EngineError::NotNow(_)),
             ) => Self::told(422, "wrong", error.to_string()),
+            RuntimeFailure::SourcesStay { error, sources } => {
+                Self::from(*error).with_sources_left(&sources)
+            }
             other => Self::Other(runtime_failure(other)),
         }
     }

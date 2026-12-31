@@ -24,7 +24,7 @@ const GONE_OTHERWISE: [&str; 4] = [
     "plugin_component_generations",
     "plugin_component_members",
 ];
-const NOT_THE_APPS: [&str; 1] = ["plugin_artwork"];
+const NOT_THE_APPS: [&str; 3] = ["plugin_artwork", "plugin_management_ended", "plugin_stops"];
 
 const TAKEN_WHILE_ABSENT: [&str; 2] = ["plugin_data_owners", "notification_preferences"];
 const UNGUARDED: &str = "SELECT name FROM unnest($1::text[]) AS name

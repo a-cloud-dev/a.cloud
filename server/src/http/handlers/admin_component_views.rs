@@ -147,6 +147,7 @@ pub(crate) fn runtime_failure(error: RuntimeFailure) -> Failure {
     let status = match error {
         RuntimeFailure::Component(error) => return component_failure(error),
         RuntimeFailure::Core(error) => return error.into(),
+        RuntimeFailure::SourcesStay { error, .. } => return runtime_failure(*error),
         RuntimeFailure::Schema(failure) => return schema_failure(failure),
         RuntimeFailure::Prepare(Engine::Incompatible(reason)) => {
             return Failure::invalid("generation", format!("cannot be prepared: {reason}"));

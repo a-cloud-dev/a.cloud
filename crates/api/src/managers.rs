@@ -198,5 +198,6 @@ pub struct ManageKeyView {
 #[serde(rename_all = "camelCase")]
 pub struct StopLeftBehind {
     pub app: String,
+    pub name: String,
     pub stop: ManagementStopView,
 }

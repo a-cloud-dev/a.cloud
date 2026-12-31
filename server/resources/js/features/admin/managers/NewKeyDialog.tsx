@@ -9,8 +9,10 @@ import { Callout } from '@/ui/Callout'
 import { CopyField } from '@/ui/CopyField'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Checkbox, SelectField, TextField } from '@/ui/Fields'
-import { ABILITIES, listOf, offeredAbilities, type OfferedAbility } from './model'
+import { ABILITIES, listOf, offeredAbilities, warningsOf, type OfferedAbility } from './model'
 
+const GROUP = 'm-0 grid min-w-0 gap-1 border-0 p-0'
+const LEGEND = 'mb-1 p-0 text-xs font-medium text-muted-foreground'
 const DAYS = [30, 90, 365] as const
 const FIRST: readonly OfferedAbility[] = ['apps:read', 'apps:write']
 
@@ -35,20 +37,32 @@ function Made({ secret, onClose }: { secret: string; onClose: () => void }) {
   )
 }
 
+function Tick({ name, label, hint, checked, onChange }: { name: string; label: string; hint: string; checked?: boolean; onChange?: (isOn: boolean) => void }) {
+  return (
+    <div>
+      <Checkbox label={label} name={name} checked={checked} onChange={onChange ? (event) => onChange(event.target.checked) : undefined} />
+      <p className="pl-6 text-sm text-muted-foreground">{hint}</p>
+    </div>
+  )
+}
+
 function Abilities({ isForAllApps, chosen, onChange }: { isForAllApps: boolean; chosen: readonly OfferedAbility[]; onChange: (chosen: OfferedAbility[]) => void }) {
   const t = useT()
+  const warnings = warningsOf(chosen)
   return (
-    <fieldset className="grid gap-1">
-      <legend className="mb-1 text-xs font-medium text-muted-foreground">{t('admin.managers.may')}</legend>
+    <fieldset className={GROUP}>
+      <legend className={LEGEND}>{t('admin.managers.may')}</legend>
       {offeredAbilities(isForAllApps).map((ability) => {
         const { label, hint } = ABILITIES[ability]
-        return (
-          <div key={ability}>
-            <Checkbox label={t(label)} name={ability} checked={chosen.includes(ability)} onChange={(event) => onChange(turned(chosen, ability, event.target.checked))} />
-            <p className="pl-6 text-sm text-muted-foreground">{t(hint)}</p>
-          </div>
-        )
+        return <Tick key={ability} name={ability} label={t(label)} hint={t(hint)} checked={chosen.includes(ability)} onChange={(isOn) => onChange(turned(chosen, ability, isOn))} />
       })}
+      {warnings.length > 0 ? (
+        <Callout className="mt-1">
+          {warnings.map((warning) => (
+            <p key={warning}>{t(warning)}</p>
+          ))}
+        </Callout>
+      ) : null}
     </fieldset>
   )
 }
@@ -70,7 +84,7 @@ export function NewKeyDialog({ manager, apps, onClose }: Props) {
     void run(async () => {
       const created = await httpApi.createManagerKey({
         manager: manager ?? text('manager'),
-        name: text('name'),
+        name: text(manager === undefined ? 'manager' : 'name'),
         abilities,
         networks: listOf(text('networks')),
         apps: [...(named ?? [])],
@@ -89,22 +103,21 @@ export function NewKeyDialog({ manager, apps, onClose }: Props) {
       ) : (
         <form onSubmit={submit} className="grid gap-4">
           {error ? <Callout tone="warning">{error}</Callout> : null}
-          {manager === undefined ? <TextField name="manager" label={t('admin.managers.manager')} helper={t('admin.managers.managerHint')} pattern="[a-z0-9\-]{1,48}" required autoComplete="off" /> : null}
-          <TextField name="name" label={t('admin.managers.name')} helper={t('admin.managers.nameHint')} maxLength={64} required autoComplete="off" />
+          {manager === undefined ? <TextField name="manager" label={t('admin.managers.manager')} helper={t('admin.managers.managerHint')} pattern="[a-z0-9\-]{1,48}" required autoComplete="off" /> : <TextField name="name" label={t('admin.managers.name')} helper={t('admin.managers.nameHint')} maxLength={64} required autoComplete="off" />}
           <SelectField label={t('admin.managers.apps')} value={isForAllApps ? 'all' : 'named'} onChange={(event) => setNamed(event.target.value === 'all' ? null : [])}>
             <option value="all">{t('admin.managers.allApps')}</option>
             <option value="named">{t('admin.managers.namedApps')}</option>
           </SelectField>
           {isForAllApps ? null : (
-            <fieldset className="grid gap-1">
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">{t('admin.managers.namedApps')}</legend>
+            <fieldset className={GROUP}>
+              <legend className={LEGEND}>{t('admin.managers.namedApps')}</legend>
               {apps.map(({ id, name }) => (
                 <Checkbox key={id} label={name} checked={named.includes(id)} onChange={(event) => setNamed(turned(named, id, event.target.checked))} />
               ))}
             </fieldset>
           )}
           <Abilities isForAllApps={isForAllApps} chosen={abilities} onChange={setChosen} />
-          <Checkbox name="takesOver" label={t('admin.managers.takesOver')} />
+          <Tick name="takesOver" label={t('admin.managers.takesOver')} hint={t('admin.managers.takesOverHint')} />
           <TextField name="networks" label={t('admin.managers.networks')} helper={t('admin.managers.networksHint')} autoComplete="off" />
           <SelectField name="days" label={t('admin.managers.lasts')} defaultValue="90">
             {DAYS.map((days) => (

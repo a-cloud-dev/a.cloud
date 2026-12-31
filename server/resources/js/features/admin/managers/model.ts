@@ -9,6 +9,13 @@ export const ABILITIES = {
   'sources:write': { label: 'admin.managers.ability.sources', hint: 'admin.managers.ability.sourcesHint' },
 } as const satisfies Partial<Record<ManagerAbility, { label: MessageKey; hint: MessageKey }>>
 
+const WARNINGS = [
+  ['apps:approve', 'admin.managers.ability.approveWarning'],
+  ['sources:write', 'admin.managers.ability.sourcesWarning'],
+] as const satisfies readonly (readonly [ManagerAbility, MessageKey])[]
+
+export const warningsOf = (chosen: readonly ManagerAbility[]): MessageKey[] => WARNINGS.filter(([ability]) => chosen.includes(ability)).map(([, warning]) => warning)
+
 export type OfferedAbility = keyof typeof ABILITIES
 
 const OF_THE_INSTANCE: readonly OfferedAbility[] = ['sources:write']

@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{PlannedAction, PlannedApp, WantedApp};
+use acloud_api::{ManagePlanView, PlannedAction, PlannedApp, WantedApp, WantedState};
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
 use acloud_platform::secrets::hosts_of;
-use acloud_platform::servers::approved;
+use acloud_platform::servers::{ServerChange, approved};
 use acloud_platform::{ApprovedServer, NewSecret};
 use acloud_plugins::PluginManifest;
 
-use crate::services::component_runtime::{SetChange, WantedSecret};
+use crate::services::component_runtime::{SetChange, Tried, WantedSecret};
 
 pub(super) struct Part<'a> {
     pub(super) id: &'a str,
@@ -39,6 +39,40 @@ fn changed(plan: &mut PlannedApp, sentence: String) {
         plan.action = PlannedAction::Change;
     }
     plan.changes.push(sentence);
+}
+
+pub(super) fn consequences(
+    view: &mut ManagePlanView,
+    (wanted, manifests): (&WantedState, &BTreeMap<String, PluginManifest>),
+    tried: Tried,
+) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for secret in tried.forgotten {
+        let (app, name, host) = (&secret.app, &secret.name, &secret.host);
+        let named = wanted.apps.get(app).map(|app| &app.secrets);
+        if named.is_some_and(|secrets| secrets.contains_key(name)) {
+            let shown = manifests.get(app).map_or(app, |manifest| &manifest.name);
+            wrong.push(format!(
+                "The secret {name} of {shown} goes to {host}, which is no longer one of its servers. \
+                 Take the secret out of the file too, or keep the server."
+            ));
+        } else if let Some(plan) = view.apps.iter_mut().find(|plan| plan.app == *app) {
+            let is_kept_note = |note: &String| *note == stays(name);
+            plan.notes.retain(|note| !is_kept_note(note));
+            changed(plan, format!("- secret {name} {host}"));
+        }
+    }
+    for app in tried.returned {
+        if let Some(plan) = view.apps.iter_mut().find(|plan| plan.app == app) {
+            plan.notes
+                .push("Its data from before is still here and is used again.".to_owned());
+        }
+    }
+    wrong
+}
+
+fn stays(secret: &str) -> String {
+    format!("The secret {secret} is not in the file. It stays as it is.")
 }
 
 impl Part<'_> {
@@ -87,14 +121,11 @@ impl Part<'_> {
         let same = |one: &ApprovedServer, other: &ApprovedServer| {
             (&one.need, &one.host, one.port) == (&other.need, &other.host, other.port)
         };
-        let id = || self.id.to_owned();
+        let mut servers = ServerChange::default();
         for old in &before {
-            let kept = wanted.iter().find(|new| same(old, new));
-            let is_narrowed = kept.is_some_and(|new| old.in_network && !new.in_network);
-            if kept.is_none() || is_narrowed {
+            if !wanted.iter().any(|new| same(old, new)) {
                 changed(plan, format!("- server {}", named(old)));
-                let gone = (id(), old.host.clone(), old.port);
-                change.gone_servers.push(gone);
+                servers.gone.push((old.host.clone(), old.port));
             }
         }
         for new in wanted {
@@ -102,14 +133,21 @@ impl Part<'_> {
                 Some(old) if old.in_network == new.in_network => {}
                 Some(old) if new.in_network => {
                     changed(plan, format!("+ server {}", named(&new)));
-                    change.opened.push((id(), old.host.clone(), old.port));
+                    servers.opened.push((old.host.clone(), old.port));
                 }
-                found => {
+                Some(old) => {
+                    let said = format!("~ server {}: no longer in the own network", named(&new));
+                    changed(plan, said);
+                    servers.narrowed.push((old.host.clone(), old.port));
+                }
+                None => {
                     changed(plan, format!("+ server {}", named(&new)));
-                    let ca = found.and_then(|old| old.ca.clone());
-                    change.servers.push((id(), ApprovedServer { ca, ..new }));
+                    servers.added.push(new);
                 }
             }
+        }
+        if servers != ServerChange::default() {
+            change.servers.push((self.id.to_owned(), servers));
         }
         Ok(Vec::new())
     }
@@ -175,9 +213,7 @@ impl Part<'_> {
         let unnamed = before
             .keys()
             .filter(|name| !self.wanted.secrets.contains_key(*name));
-        let unnamed =
-            unnamed.map(|name| format!("The secret {name} is not in the file. It stays as it is."));
-        plan.notes.extend(unnamed);
+        plan.notes.extend(unnamed.map(|name| stays(name)));
         Ok(wrong)
     }
 }

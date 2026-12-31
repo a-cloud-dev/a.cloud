@@ -3465,6 +3465,14 @@ tests = [
   "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
   "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
   "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+  "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
+  "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
+  "server/tests/component_http/file_limits.rs::a_secret_whose_server_goes_is_named_before_it_is_forgotten",
+  "server/tests/component_http/file_limits.rs::a_plan_never_says_less_than_applying_it_does",
+  "server/tests/component_http/file_limits.rs::a_failed_run_takes_back_the_source_and_the_trust_it_brought",
+  "server/tests/component_http/file_limits.rs::an_access_in_the_address_of_a_source_is_not_given_out",
+  "server/src/services/app_file/form.rs::a_mistake_is_named_by_its_place_and_never_by_its_value",
+  "server/src/services/app_file/form.rs::a_wrong_and_a_missing_word_are_named",
 ]
 
 [[feature]]

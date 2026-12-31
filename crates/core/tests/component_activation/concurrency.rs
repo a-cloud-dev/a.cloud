@@ -3,8 +3,9 @@ use acloud_base::Error;
 use acloud_core::iam::By;
 use sqlx::PgPool;
 
+use crate::samples::permitted;
 use crate::support::{SCOPE, STORE, TestResult, chain, world};
-use crate::who_may::{administrator, permitted, turned};
+use crate::who_may::{administrator, turned};
 
 const CONTENDERS: usize = 16;
 

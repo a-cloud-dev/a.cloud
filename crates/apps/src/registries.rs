@@ -89,10 +89,13 @@ async fn relocate(
     Ok(source)
 }
 
-fn without_secrets(address: &str) -> String {
+pub fn without_secrets(address: &str) -> String {
     let place = address.split(['?', '#']).next().unwrap_or_default();
     let (scheme, rest) = place.split_once("://").unwrap_or(("", place));
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    if place == address && !authority.contains('@') {
+        return address.to_owned();
+    }
     let host = authority.rsplit('@').next().unwrap_or_default();
     format!("{scheme}://{host}/{path}")
 }

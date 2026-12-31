@@ -3,19 +3,22 @@ use std::sync::Arc;
 
 use acloud_apps::settings::SettingChange;
 use acloud_apps::{
-    ComponentInstall, ComponentSet, Cutover, DEFAULT_COMPONENT_SCOPE, Install, PackageFile,
-    PluginArtwork, PluginRegistry, RequestedCapability, Switched, Trust, registries, switch_set,
-    trust,
+    Brought, ComponentInstall, ComponentSet, Cutover, DEFAULT_COMPONENT_SCOPE, Install,
+    PackageFile, PluginArtwork, PluginRegistry, RequestedCapability, Switched, bring_in,
+    switch_set, take_back,
 };
 use acloud_base::Tx;
 use acloud_core::iam::{By, Operator};
-use acloud_platform::servers::{allow_on, approve_on, remove_on};
-use acloud_platform::{ApprovedServer, NewSecret, configure_on};
+use acloud_platform::secrets::{KeptSecret, kept_for};
+use acloud_platform::servers::{ServerChange, change_on};
+use acloud_platform::{NewSecret, configure_on};
 
 use super::failure::Failure;
 use super::generations::Serving;
 use super::install::{described, hash_of, new_code, package_files, requested, settle, staging};
 use super::running::Core;
+
+const UNDOING: &str = "undo-failed-change";
 
 pub struct WantedSecret {
     pub app: String,
@@ -34,10 +37,14 @@ pub struct SetChange {
     pub off: Vec<String>,
     pub removed: Vec<String>,
     pub settings: Vec<(String, Vec<SettingChange>)>,
-    pub gone_servers: Vec<(String, String, i32)>,
-    pub servers: Vec<(String, ApprovedServer)>,
-    pub opened: Vec<(String, String, i32)>,
+    pub servers: Vec<(String, ServerChange)>,
     pub secrets: Vec<WantedSecret>,
+}
+
+#[derive(Debug, Default)]
+pub struct Tried {
+    pub forgotten: Vec<KeptSecret>,
+    pub returned: Vec<String>,
 }
 
 struct Parts<'a> {
@@ -76,14 +83,14 @@ impl<'a> Parts<'a> {
 }
 
 impl SetChange {
-    async fn add_sources(&self, tx: &mut Tx, by: &By<'_>) -> Result<(), Failure> {
-        for source in &self.sources {
-            registries::add(tx, source, by).await?;
-        }
-        for source in &self.trusted {
-            trust(tx, Trust::Registry(source), true, by).await?;
-        }
-        Ok(())
+    async fn add_sources(&self, tx: &mut Tx, by: &By<'_>) -> Result<Brought, Failure> {
+        Ok(bring_in(tx, (&self.sources, &self.trusted), by).await?)
+    }
+
+    async fn secrets(&self, tx: &mut Tx) -> Result<BTreeSet<KeptSecret>, Failure> {
+        let apps = self.named.iter().chain(&self.removed);
+        let apps: Vec<&str> = apps.map(String::as_str).collect();
+        Ok(kept_for(tx.conn().await?, DEFAULT_COMPONENT_SCOPE, &apps).await?)
     }
 
     async fn configure(&self, core: &Core, tx: &mut Tx, by: &By<'_>) -> Result<(), Failure> {
@@ -92,17 +99,9 @@ impl SetChange {
             let at = (DEFAULT_COMPONENT_SCOPE, app.as_str());
             configure_on(c, at, settings, by).await?;
         }
-        for (app, host, port) in &self.gone_servers {
+        for (app, servers) in &self.servers {
             let at = (DEFAULT_COMPONENT_SCOPE, app.as_str());
-            remove_on(c, at, (host, *port), by).await?;
-        }
-        for (app, server) in &self.servers {
-            let at = (DEFAULT_COMPONENT_SCOPE, app.as_str());
-            approve_on(c, at, server, by).await?;
-        }
-        for (app, host, port) in &self.opened {
-            let at = (DEFAULT_COMPONENT_SCOPE, app.as_str());
-            allow_on(c, at, (host, *port), by).await?;
+            change_on(c, at, servers, by).await?;
         }
         for WantedSecret { app, name, new } in &self.secrets {
             let at = (DEFAULT_COMPONENT_SCOPE, app.as_str(), name.as_str());
@@ -138,7 +137,7 @@ impl Core {
         &self,
         change: &SetChange,
         operator: &Operator,
-    ) -> Result<(), Failure> {
+    ) -> Result<Tried, Failure> {
         let parts: Vec<Parts<'_>> = change.installs.iter().map(Parts::of).collect();
         let installs: Vec<_> = parts
             .iter()
@@ -146,9 +145,19 @@ impl Core {
             .collect();
         let by = operator.by(&self.cloud);
         let mut tx = self.cloud.base.begin();
-        change.add_sources(&mut tx, &by).await?;
-        change.carry_out(self, (&mut tx, &installs), &by).await?;
-        Ok(())
+        drop(change.add_sources(&mut tx, &by).await?);
+        let before = change.secrets(&mut tx).await?;
+        let switched = change.carry_out(self, (&mut tx, &installs), &by).await?;
+        let after: BTreeSet<_> = change.secrets(&mut tx).await?;
+        let is_kept = |one: &KeptSecret| {
+            let mut kept = after.iter();
+            kept.any(|other| (&one.app, &one.name) == (&other.app, &other.name))
+        };
+        let returned = switched.returned.iter().filter_map(|one| one.app());
+        Ok(Tried {
+            forgotten: before.into_iter().filter(|one| !is_kept(one)).collect(),
+            returned: returned.map(str::to_owned).collect(),
+        })
     }
 
     pub(super) async fn apply_set(
@@ -156,12 +165,38 @@ impl Core {
         change: SetChange,
         operator: &Operator,
     ) -> Result<(), Failure> {
-        self.try_set(&change, operator).await?;
         let change = &self.packed(change).await?;
-        let by = operator.by(&self.cloud);
         let mut tx = self.cloud.base.begin();
-        change.add_sources(&mut tx, &by).await?;
+        let by = operator.by(&self.cloud);
+        let brought = change.add_sources(&mut tx, &by).await?;
         tx.commit().await?;
+        let Err(error) = self.carried_through(change, operator).await else {
+            return Ok(());
+        };
+        if brought.is_empty() {
+            return Err(error);
+        }
+        let mut tx = self.cloud.base.begin();
+        let undone = match take_back(&mut tx, &brought, &By::System(UNDOING)).await {
+            Ok(()) => tx.commit().await.map_err(Failure::from),
+            Err(refused) => Err(refused.into()),
+        };
+        let Err(why) = undone else {
+            return Err(error);
+        };
+        tracing::error!(%why, "the sources of a failed change stay");
+        Err(Failure::SourcesStay {
+            error: Box::new(error),
+            sources: brought.names(),
+        })
+    }
+
+    async fn carried_through(
+        &self,
+        change: &SetChange,
+        operator: &Operator,
+    ) -> Result<(), Failure> {
+        let by = operator.by(&self.cloud);
         let parts: Vec<Parts<'_>> = change.installs.iter().map(Parts::of).collect();
         let installs: Vec<_> = parts
             .iter()

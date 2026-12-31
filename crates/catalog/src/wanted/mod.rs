@@ -7,7 +7,7 @@ use acloud_apps::{
     management, registries,
 };
 use acloud_people::By;
-use acloud_people::managers::Ability;
+use acloud_people::managers::{Ability, Reach};
 use acloud_plugins::PluginManifest;
 use serde_json::Value;
 
@@ -65,6 +65,7 @@ struct Now {
     approved: Vec<ComponentEdge>,
     entered: BTreeMap<String, BTreeMap<String, Value>>,
     in_set: BTreeSet<String>,
+    reach: Reach,
 }
 
 impl Now {
@@ -76,10 +77,14 @@ impl Now {
             by.managing(c, Ability::WriteSources).await?;
         }
         let reach = reach.ok_or(acloud_base::Error::Forbidden)?;
+        if wanted.apps.keys().any(|app| !reach.reaches(app)) {
+            return Err(acloud_base::Error::Forbidden.into());
+        }
         let managed = management::managed(c).await?.into_values();
         let in_set = managed
             .filter(|one| one.manager == reach.manager && one.set_name == reach.set)
             .map(|one| one.app)
+            .filter(|app| reach.reaches(app))
             .collect();
         let registries = registries::list(c).await?;
         let trusted = acloud_apps::trusted(c).await?;
@@ -94,7 +99,13 @@ impl Now {
             approved,
             entered,
             in_set,
+            reach,
         })
+    }
+
+    fn sees(&self, consumer: &str, app: &str) -> bool {
+        let is_used = |edge: &ComponentEdge| edge.consumer == consumer && edge.provider == app;
+        self.reach.reaches(app) || self.approved.iter().any(is_used)
     }
 
     fn holds(&self, app: &str, permission: &StorePermission) -> bool {
@@ -152,7 +163,7 @@ pub async fn plan_set(
         settings: Vec::new(),
         manifests: BTreeMap::new(),
         apps: Vec::new(),
-        notes: Vec::new(),
+        notes: found.notes,
     };
     with_apps(at, (&now, wanted), (candidates, left), planned).await
 }
@@ -236,14 +247,14 @@ fn checked(
     gone: &BTreeSet<String>,
 ) -> Result<AllChecked, PlanError> {
     let mut problems = Vec::new();
-    let others = wires::of_others(&now.standing, &candidates, gone)
-        .unwrap_or_else(|wrong| note(&mut problems, wrong));
+    let others =
+        wires::of_others(now, &candidates, gone).unwrap_or_else(|wrong| note(&mut problems, wrong));
     let mut used = Vec::new();
     {
         let providers = wires::providers(&now.standing, &candidates, gone);
         for one in &candidates {
             let named = &wanted.apps[&one.id].connections;
-            match wires::used(one, &providers, named) {
+            match wires::used((one, now), &providers, named) {
                 Ok(found) => used.push(found),
                 Err(wrong) => problems.extend(wrong),
             }
