@@ -6,8 +6,8 @@ use acloud_api::{
 };
 use laravel::console::{Console, clap, command};
 
-use super::door::{Door, No, Told, told};
-use super::file::{self, Written};
+use super::door::{Door, No, Told, something_else, told};
+use super::file::{self, Variables, Written};
 use super::shown;
 
 const FILE: &str = "acloud.toml";
@@ -34,24 +34,46 @@ fn ended(outcome: Told<u8>, console: &mut Console) -> laravel::Result<u8> {
     Ok(if no.is_passing { TRY_AGAIN } else { REFUSED })
 }
 
-async fn written(path: &Path, removes: bool) -> Told<(Door, WantedState)> {
+struct Asked {
+    door: Door,
+    wanted: WantedState,
+    variables: Variables,
+}
+
+async fn written(path: &Path, removes: bool) -> Told<Asked> {
     let text = tokio::fs::read_to_string(path).await;
     let text = text.map_err(|error| told(format!("{}: {error}", path.display())))?;
     let Written {
         manager,
+        variables,
         mut wanted,
     } = file::read(&text, variable)?;
     wanted.remove |= removes;
     let door = Door::from_environment(variable)?;
     door.require_manager(manager.as_deref()).await?;
-    Ok((door, wanted))
+    Ok(Asked {
+        door,
+        wanted,
+        variables,
+    })
 }
 
-async fn planned(door: &Door, wanted: &WantedState) -> Told<ManagePlanView> {
+async fn planned(asked: &Asked) -> Told<ManagePlanView> {
     let body = ManagePlanRequest {
-        wanted: wanted.clone(),
+        wanted: asked.wanted.clone(),
     };
-    door.post("/manage/v1/plan", &body).await
+    let view: ManagePlanView = asked.door.post("/manage/v1/plan", &body).await?;
+    if !shown::is_mark(&view.seen) {
+        return Err(something_else());
+    }
+    Ok(shown::with_variables(view, &asked.variables))
+}
+
+fn mark(text: &str) -> Result<String, &'static str> {
+    let is_mark = shown::is_mark(text);
+    is_mark
+        .then(|| text.to_owned())
+        .ok_or("a mark is the 64 characters that plan shows")
 }
 
 fn show(view: &ManagePlanView, console: &mut Console) {
@@ -93,8 +115,7 @@ impl Plan {
 
 impl Plan {
     async fn show(&self, console: &mut Console) -> Told<u8> {
-        let (door, wanted) = written(&self.file, self.remove).await?;
-        let view = planned(&door, &wanted).await?;
+        let view = planned(&written(&self.file, self.remove).await?).await?;
         if self.json {
             let text = serde_json::to_string_pretty(&view);
             console.line(text.map_err(|error| told(error.to_string()))?);
@@ -121,7 +142,11 @@ pub(super) struct Apply {
     remove: bool,
     #[arg(long, help = "Do not ask, apply the plan that is shown")]
     yes: bool,
-    #[arg(long, help = "Apply only if the plan is still the one with this mark")]
+    #[arg(
+        long,
+        value_parser = mark,
+        help = "Apply only if the plan is still the one with this mark"
+    )]
     seen: Option<String>,
 }
 
@@ -142,11 +167,11 @@ fn outdated() -> No {
 #[command]
 impl Apply {
     async fn handle(self, console: &mut Console) -> laravel::Result<u8> {
-        let (door, wanted) = match written(&self.file, self.remove).await {
+        let asked = match written(&self.file, self.remove).await {
             Ok(found) => found,
             Err(no) => return finished(Err(no), console),
         };
-        let view = match planned(&door, &wanted).await {
+        let view = match planned(&asked).await {
             Ok(view) => view,
             Err(no) => return finished(Err(no), console),
         };
@@ -169,6 +194,7 @@ impl Apply {
             console.info("Nothing was changed.");
             return Ok(REFUSED);
         }
+        let Asked { door, wanted, .. } = asked;
         let body = ManageApplyRequest {
             seen: self.seen.unwrap_or(view.seen),
             wanted,

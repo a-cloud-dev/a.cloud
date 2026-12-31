@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 const ADDRESS: &str = "ACLOUD_URL";
 const KEY: &str = "ACLOUD_KEY";
 const LONGEST_MINUTES: i64 = 10;
-const PASSING: [&str; 3] = ["busy", "changed", "ended"];
+const PASSING: [&str; 2] = ["busy", "changed"];
 
 pub(super) type Told<T> = Result<T, No>;
 
@@ -44,6 +44,10 @@ pub(super) struct Door {
 
 pub(super) fn told(sentence: impl Into<String>) -> No {
     vec![sentence.into()].into()
+}
+
+pub(super) fn something_else() -> No {
+    told("a.cloud answered something else. Is it up to date?")
 }
 
 fn refused(status: u16, problem: ManageProblem) -> No {
@@ -139,9 +143,7 @@ impl Door {
     ) -> Told<T> {
         let request = client::get(format!("{}{path}", self.address)).query(query);
         let answer = self.answered(request).await?;
-        answer
-            .json()
-            .map_err(|_| told("a.cloud answered something else. Is it up to date?"))
+        answer.json().map_err(|_| something_else())
     }
 
     pub(super) async fn post<T: DeserializeOwned>(
@@ -150,9 +152,7 @@ impl Door {
         body: &impl Serialize,
     ) -> Told<T> {
         let answer = self.send(path, body).await?;
-        answer
-            .json()
-            .map_err(|_| told("a.cloud answered something else. Is it up to date?"))
+        answer.json().map_err(|_| something_else())
     }
 
     pub(super) async fn send(&self, path: &str, body: &impl Serialize) -> Told<client::Response> {
@@ -178,6 +178,16 @@ impl Door {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_an_administrator_ended_is_not_tried_again_by_itself() {
+        let code_of = |code: &str| {
+            let problem = serde_json::json!({ "code": code, "sentence": "No." });
+            refused(409, serde_json::from_value(problem).expect("a problem")).is_passing
+        };
+        assert!(code_of("busy") && code_of("changed"));
+        assert!(!code_of("ended"));
+    }
 
     #[test]
     fn a_key_travels_only_over_https_or_inside_this_machine() {

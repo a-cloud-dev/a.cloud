@@ -160,7 +160,7 @@ pub async fn plan_set(
     let is_known = |one: &PluginRegistry| now.registries.iter().any(|known| known.id == one.id);
     let added = found.changed.iter().filter(|one| !is_known(one));
     let added = added.map(|one| one.id.clone()).collect();
-    let mut shelves = Shelves::new(at, &found.all);
+    let mut shelves = Shelves::new(at, &found.all, may_change_sources);
     let (mut candidates, mut problems) = (Vec::new(), Vec::new());
     for (id, app) in &wanted.apps {
         match shelves.candidate(&now.standing, (id, app)).await {

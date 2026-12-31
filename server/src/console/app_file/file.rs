@@ -1,12 +1,18 @@
+use std::collections::BTreeMap;
+
 use acloud_api::WantedState;
 use serde_json::{Map, Value};
 
 use crate::services::app_file::form;
 
+const FOR_APPS: &str = "ACLOUD_SECRET_";
+
 type Read<T> = Result<T, Vec<String>>;
+pub(super) type Variables = BTreeMap<(String, String), String>;
 
 pub(super) struct Written {
     pub(super) manager: Option<String>,
+    pub(super) variables: Variables,
     pub(super) wanted: WantedState,
 }
 
@@ -21,6 +27,27 @@ fn is_variable(name: &str) -> bool {
         && name
             .chars()
             .all(|one| is_letter(one) || one.is_ascii_digit())
+}
+
+fn is_for_apps(name: &str) -> bool {
+    is_variable(name)
+        && name
+            .strip_prefix(FOR_APPS)
+            .is_some_and(|rest| !rest.is_empty())
+}
+
+fn checked_variable(named: &Value, (app, name): (&str, &str)) -> Result<String, String> {
+    let such = variable_for(app, name);
+    match named.as_str().filter(|named| is_variable(named)) {
+        Some(named) if is_for_apps(named) => Ok(named.to_owned()),
+        Some(named) => Err(format!(
+            "{named} is not for apps, so the secret {name} of {app} cannot come from it. Only \
+             variables that begin with {FOR_APPS} can be sent to an app, such as {such}."
+        )),
+        None => Err(format!(
+            "env at the secret {name} of {app} must name a variable, such as {such}."
+        )),
+    }
 }
 
 fn misplaced(text: &str, error: &toml::de::Error) -> String {
@@ -38,24 +65,22 @@ fn with_value(
     secret: &mut Map<String, Value>,
     (app, name): (&str, &str),
     read: &impl Fn(&str) -> Option<String>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     if secret.contains_key("value") {
         return Err(format!(
-            "The secret {name} of {app} stands in the file. Write env = \"NAME\" and set it there."
+            "The secret {name} of {app} stands in the file. Write env = \"{}\" and set it there.",
+            variable_for(app, name)
         ));
     }
     let Some(variable) = secret.remove("env") else {
-        return Ok(());
+        return Ok(None);
     };
-    let variable = variable.as_str().filter(|name| is_variable(name));
-    let variable = variable.ok_or_else(|| {
-        format!("env at the secret {name} of {app} must name a variable, such as MAIL_TOKEN.")
-    })?;
-    let value = read(variable).filter(|value| !value.is_empty());
+    let variable = checked_variable(&variable, (app, name))?;
+    let value = read(&variable).filter(|value| !value.is_empty());
     let value =
         value.ok_or_else(|| format!("{variable} is not set. {app} needs it for {name}."))?;
     secret.insert("value".to_owned(), Value::from(value));
-    Ok(())
+    Ok(Some(variable))
 }
 
 pub(super) fn read(text: &str, variable: impl Fn(&str) -> Option<String>) -> Read<Written> {
@@ -64,15 +89,19 @@ pub(super) fn read(text: &str, variable: impl Fn(&str) -> Option<String>) -> Rea
     if manager.as_ref().is_some_and(|name| !name.is_string()) {
         return Err(vec!["manager must be a name in quotes.".to_owned()]);
     }
-    let mut wrong = Vec::new();
+    let (mut wrong, mut variables) = (Vec::new(), Variables::new());
     let apps = value.get_mut("apps").and_then(Value::as_object_mut);
     for (id, app) in apps.into_iter().flatten() {
         for (name, secret) in secrets_of(app) {
             let Some(secret) = secret.as_object_mut() else {
                 continue;
             };
-            if let Err(sentence) = with_value(secret, (id, name), &variable) {
-                wrong.push(sentence);
+            match with_value(secret, (id, name), &variable) {
+                Ok(None) => {}
+                Ok(Some(from)) => {
+                    variables.insert((id.clone(), name.clone()), from);
+                }
+                Err(sentence) => wrong.push(sentence),
             }
         }
     }
@@ -82,6 +111,7 @@ pub(super) fn read(text: &str, variable: impl Fn(&str) -> Option<String>) -> Rea
     let wanted = form::read(value).map_err(|sentence| vec![sentence])?;
     Ok(Written {
         manager: manager.and_then(|name| name.as_str().map(str::to_owned)),
+        variables,
         wanted,
     })
 }
@@ -96,7 +126,7 @@ fn is_empty(value: &Value) -> bool {
 }
 
 fn variable_for(app: &str, name: &str) -> String {
-    format!("{app}_{name}")
+    let name: String = format!("{app}_{name}")
         .chars()
         .map(|one| {
             if one.is_ascii_alphanumeric() {
@@ -105,7 +135,8 @@ fn variable_for(app: &str, name: &str) -> String {
                 '_'
             }
         })
-        .collect()
+        .collect();
+    format!("{FOR_APPS}{name}")
 }
 
 pub(super) fn write(state: &WantedState) -> Read<String> {
@@ -154,7 +185,7 @@ settings = { retention_days = 365 }
 [apps.mail]
 version = "0.8.0"
 enabled = false
-secrets.token = { env = "MAIL_TOKEN", host = "mail.example.org" }
+secrets.token = { env = "ACLOUD_SECRET_MAIL_TOKEN", host = "mail.example.org" }
 
 [[apps.mail.servers]]
 need = "incoming"
@@ -163,14 +194,21 @@ port = 993
 "#;
 
     fn environment(name: &str) -> Option<String> {
-        (name == "MAIL_TOKEN" || name == "MAIL_TOKEN_2").then(|| "test-only-9d2f".to_owned())
+        (name == "ACLOUD_SECRET_MAIL_TOKEN" || name == "ACLOUD_KEY")
+            .then(|| "test-only-9d2f".to_owned())
     }
 
     #[test]
     fn a_file_is_read_with_its_secrets_from_the_environment() {
-        let Written { manager, wanted } = read(FILE, environment).expect("a file");
+        let Written {
+            manager,
+            variables,
+            wanted,
+        } = read(FILE, environment).expect("a file");
 
         assert_eq!(manager.as_deref(), Some("home"));
+        let from = &variables[&("mail".to_owned(), "token".to_owned())];
+        assert_eq!(from, "ACLOUD_SECRET_MAIL_TOKEN");
         assert_eq!(wanted.apps["chat"].settings["retention_days"], 365);
         assert!(wanted.apps["chat"].enabled);
         let secret = &wanted.apps["mail"].secrets["token"];
@@ -181,11 +219,35 @@ port = 993
     #[test]
     fn a_missing_variable_and_a_secret_in_the_file_are_refused_without_the_value() {
         let missing = read(FILE, |_| None).err().expect("missing");
-        assert_eq!(missing, ["MAIL_TOKEN is not set. mail needs it for token."]);
-        let written = FILE.replace("env = \"MAIL_TOKEN\"", "value = \"hunter2\"");
+        assert_eq!(
+            missing,
+            ["ACLOUD_SECRET_MAIL_TOKEN is not set. mail needs it for token."]
+        );
+        let written = FILE.replace("env = \"ACLOUD_SECRET_MAIL_TOKEN\"", "value = \"hunter2\"");
         let refused = read(&written, environment).err().expect("refused");
         assert!(refused[0].starts_with("The secret token of mail stands in the file."));
         assert!(!refused[0].contains("hunter2"));
+    }
+
+    #[test]
+    fn a_file_reaches_only_variables_that_are_meant_for_apps() {
+        for name in [
+            "ACLOUD_KEY",
+            "ACLOUD_SECRET_",
+            "AWS_SECRET_KEY",
+            "PATH",
+            "XACLOUD_SECRET_A",
+        ] {
+            let text = FILE.replace("ACLOUD_SECRET_MAIL_TOKEN", name);
+            let read = read(&text, |_| Some("test-only-9d2f".to_owned()));
+            let wrong = read.err().expect(name).concat();
+            assert!(
+                wrong.starts_with(&format!("{name} is not for apps")),
+                "{wrong}"
+            );
+            assert!(wrong.contains("ACLOUD_SECRET_MAIL_TOKEN"), "{wrong}");
+            assert!(!wrong.contains("test-only-9d2f"), "{wrong}");
+        }
     }
 
     #[test]
@@ -195,6 +257,7 @@ port = 993
         let text = write(&read_once).expect("a text");
 
         assert!(!text.contains("test-only-9d2f"), "{text}");
+        assert!(text.contains("\"ACLOUD_SECRET_MAIL_TOKEN\""), "{text}");
         assert_eq!(
             read(&text, environment).expect("the same").wanted,
             read_once

@@ -58,7 +58,7 @@ pub enum ComponentError {
     )]
     SetIsBusy,
     #[error(
-        "This apply was given up: its server did not answer for a while, or an administrator ended it. No app was changed. Plan again."
+        "This apply was ended: an administrator stopped it, or its server did not answer for a while. No app was changed. Find out why first. Then whoever holds the key may plan and apply again."
     )]
     RunGivenUp,
     #[error(transparent)]

@@ -8,6 +8,7 @@ use acloud_apps::{DEFAULT_COMPONENT_SCOPE, unfinished};
 use acloud_catalog::{Planned, manifest_of_version, offered_settings, plan_set, present};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
+use acloud_platform::Host;
 use acloud_platform::secrets::hosts_of;
 use acloud_platform::servers::approved;
 use acloud_plugins::RegistryClient;
@@ -38,15 +39,13 @@ struct Prepared {
     change: SetChange,
 }
 
-fn sealed(mut view: ManagePlanView, change: &SetChange) -> ManagePlanView {
+fn sealed(mut view: ManagePlanView) -> ManagePlanView {
     view.is_changing = !(view.sources.is_empty()
         && view
             .apps
             .iter()
             .all(|app| app.action == PlannedAction::Nothing));
-    let written = change.secrets.iter().map(|one| (&one.app, &one.name));
-    let written: Vec<_> = written.collect();
-    let text = serde_json::json!([&view, written]).to_string();
+    let text = serde_json::json!(view).to_string();
     view.seen = blake3::hash(text.as_bytes()).to_hex().to_string();
     view
 }
@@ -98,6 +97,8 @@ impl Desk<'_> {
             settings: planned.settings,
             ..SetChange::default()
         };
+        let host = laravel::resolve::<Host>().await;
+        let host = host.map_err(|error| Problem::Other(error.into()))?;
         let mut problems = Vec::new();
         for plan in &mut view.apps {
             let Some((id, wanted)) = wanted.apps.get_key_value(&plan.app) else {
@@ -110,7 +111,8 @@ impl Desk<'_> {
                 manifest,
             };
             problems.extend(part.servers(self.cloud, (plan, &mut change)).await?);
-            problems.extend(part.secrets(self.cloud, (plan, &mut change)).await?);
+            let kept = (self.cloud, &host.secrets);
+            problems.extend(part.secrets(kept, (plan, &mut change)).await?);
         }
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
@@ -122,7 +124,7 @@ impl Desk<'_> {
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
         }
-        let view = sealed(view, &change);
+        let view = sealed(view);
         Ok(Prepared { view, change })
     }
 

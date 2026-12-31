@@ -191,12 +191,12 @@ async fn a_key_that_only_writes_widens_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere() {
+async fn a_secret_gets_no_new_value_and_no_new_server_without_an_approval() {
     let (env, writes) = started().await;
     let (by, ada) = (by_key(&env.cloud, &writes), env.cloud.by(env.ada));
-    let set = async |host: &str, by: &By<'_>| {
+    let write = async |value: &str, host: &str, by: &By<'_>| {
         let new = NewSecret {
-            value: VALUE.to_owned(),
+            value: value.to_owned(),
             host: host.to_owned(),
         };
         let name = (MAIN, NOTES, "key");
@@ -208,12 +208,20 @@ async fn a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere() {
         )
     };
 
+    let set = async |host: &str, by: &By<'_>| write(VALUE, host, by).await;
+
     assert_eq!(set("api.example.test", &ada).await, "managed");
     let approves = key(&env, &[Ability::WriteApps, Ability::ApproveApps]).await;
     let approving = by_key(&env.cloud, &approves);
     assert_eq!(set("api.example.test", &approving).await, "let through");
     assert_eq!(set("api.example.test", &by).await, "let through");
     assert_eq!(set("other.example.test", &by).await, "needs_approval");
+    let other = format!("{VALUE}-other");
+    let host = "api.example.test";
+    assert_eq!(write(&other, host, &by).await, "needs_approval");
+    assert_eq!(write(&other, host, &approving).await, "let through");
+    assert_eq!(write(&other, host, &by).await, "let through");
+    assert_eq!(set(host, &by).await, "needs_approval");
 }
 
 #[tokio::test(flavor = "multi_thread")]

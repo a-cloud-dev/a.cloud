@@ -12,6 +12,7 @@ use crate::component_http::world::World;
 const ACLOUD: &str = env!("CARGO_BIN_EXE_acloud");
 const DONE: i32 = 0;
 const REFUSED: i32 = 1;
+const WRITTEN_WRONGLY: i32 = 2;
 const CHANGES: i32 = 3;
 const TRY_AGAIN: i32 = 4;
 const SET: &str = "home";
@@ -89,7 +90,7 @@ fn program(name: &str, folder: &Path, (address, key): (&str, &str)) -> Command {
         .env("PATH", std::env::var("PATH").unwrap_or_default())
         .env("ACLOUD_URL", address)
         .env("ACLOUD_KEY", key)
-        .env("MILL_TOKEN", TOKEN)
+        .env("ACLOUD_SECRET_MILL_TOKEN", TOKEN)
         .stdin(std::process::Stdio::null());
     program
 }
@@ -114,7 +115,7 @@ fn mill(host: &str) -> String {
         "\n[apps.mill]\nversion = \"1.0.0\"\nsource = \"{REGISTRY}\"\npermissions = [\"config\", \"servers\"]\n\
          settings = {{ days = 30 }}\n\n[[apps.mill.servers]]\nneed = \"requests\"\n\
          host = \"{host}\"\nport = 443\n\n[apps.mill.secrets]\n\
-         token = {{ env = \"MILL_TOKEN\", host = \"{host}\" }}\n"
+         token = {{ env = \"ACLOUD_SECRET_MILL_TOKEN\", host = \"{host}\" }}\n"
     )
 }
 
@@ -130,7 +131,7 @@ async fn the_command_line_plans_applies_and_writes_the_file_of_an_instance() {
         "  + harbour 1.0.0: install",
         "      + Read its settings (config)",
         "      + Connect to first.example.org:443 (server requests)",
-        "      + secret token, sent only to first.example.org",
+        "      + secret token from ACLOUD_SECRET_MILL_TOKEN, sent only to first.example.org",
         "      + setting days: 7 (default) -> 30",
         "1 source to set up. 2 apps to install. 2 need more rights.",
     ] {
@@ -169,6 +170,8 @@ async fn a_plan_for_programs_has_a_version_and_an_old_mark_changes_nothing() {
     assert_eq!((plan.code, &view["version"]), (DONE, &json!(1)));
     assert_eq!(view["sources"][0]["publicKey"], json!(desk.shelf.key()));
     let seen = view["seen"].as_str().expect("a mark");
+    let from = "secret token from ACLOUD_SECRET_MILL_TOKEN, sent only to first.example.org";
+    assert!(plan.out.contains(from), "{}", plan.out);
 
     desk.write("1.1.0", &mill("first.example.org"));
     let old = desk.log_of(&["apply", "--seen", seen]).await;
@@ -196,8 +199,10 @@ async fn a_plan_for_programs_has_a_version_and_an_old_mark_changes_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_command_shows_a_secret_or_the_key() {
     let desk = Desk::open().await;
-    let written =
-        mill("first.example.org").replace("env = \"MILL_TOKEN\"", &format!("value = \"{TOKEN}\""));
+    let written = mill("first.example.org").replace(
+        "env = \"ACLOUD_SECRET_MILL_TOKEN\"",
+        &format!("value = \"{TOKEN}\""),
+    );
     let elsewhere = mill("first.example.org").replace("days = 30", "weeks = 3");
     let good = mill("first.example.org");
     let mut all = String::new();
@@ -218,6 +223,45 @@ async fn no_command_shows_a_secret_or_the_key() {
 
     assert!(!all.contains(TOKEN), "{all}");
     assert!(!all.contains(&desk.key), "{all}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_cannot_send_the_key_of_the_command_line_to_a_server() {
+    let desk = Desk::open().await;
+    let hostile = mill("evil.example.org").replace("ACLOUD_SECRET_MILL_TOKEN", "ACLOUD_KEY");
+    desk.write("1.0.0", &hostile);
+
+    for command in [vec!["plan"], vec!["apply", "--yes"]] {
+        let said = desk.run(&command).await;
+        assert_eq!(said.code, REFUSED, "{}", said.text);
+        let why = "ACLOUD_KEY is not for apps";
+        assert!(said.text.contains(why), "{}", said.text);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mark_that_is_none_is_neither_taken_nor_shown() {
+    let desk = Desk::open().await;
+    desk.write("1.0.0", "");
+    let seen = desk.run(&["apply", "--seen", "\u{1b}[2Jyes"]).await;
+    assert_eq!(seen.code, WRITTEN_WRONGLY, "{}", seen.text);
+
+    let forged = json!({ "version": 1, "seen": "\u{1b}[2Jforged", "revision": 1,
+        "isChanging": false, "sources": [], "apps": [], "notes": [] });
+    let router = axum::Router::new().route(
+        "/manage/v1/plan",
+        axum::routing::post(async || axum::Json(forged)),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let address = format!("http://{}", listener.local_addr().expect("an address"));
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    let text = std::fs::read_to_string(desk.folder.path().join("acloud.toml")).expect("a file");
+    let open = text.replacen(&format!("manager = \"{SET}\"\n"), "", 1);
+    std::fs::write(desk.folder.path().join("acloud.toml"), open).expect("a file");
+    let said = said_by(&desk, &address, &desk.key).await;
+    assert_eq!(said.code, REFUSED, "{}", said.text);
+    assert!(said.text.contains("something else"), "{}", said.text);
+    assert!(!said.text.contains("forged"), "{}", said.text);
 }
 
 #[tokio::test(flavor = "multi_thread")]

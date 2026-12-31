@@ -6,6 +6,7 @@ use sqlx::PgConnection;
 
 use super::signing::long_enough;
 use super::{Secrets, checked_value, of_another};
+use crate::webhooks::same;
 use acloud_apps::door::enter;
 use acloud_people::By;
 use acloud_rights::audit::record_by;
@@ -13,6 +14,8 @@ use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = ANY($3)";
+const HELD: &str = "SELECT host, sealed FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND person_id IS NULL FOR UPDATE";
 const KEPT_FOR: &str = "SELECT plugin_id AS app, name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = ANY($2)";
 const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
@@ -79,6 +82,23 @@ pub async fn hosts_of(
 }
 
 impl Secrets {
+    pub async fn holds(
+        &self,
+        c: &mut PgConnection,
+        (tenant, plugin, name): (&str, &str, &str),
+        new: &NewSecret,
+    ) -> acloud_base::Result<bool> {
+        let held: Option<(String, String)> = sqlx::query_as(HELD)
+            .bind(tenant)
+            .bind(plugin)
+            .bind(name)
+            .fetch_optional(c)
+            .await?;
+        let held = held.filter(|(host, _)| *host == new.host);
+        let held = held.and_then(|(_, sealed)| self.vault.open(&sealed).ok());
+        Ok(held.is_some_and(|value| same(&value, &new.value)))
+    }
+
     pub async fn administer(
         &self,
         at: (&str, &str, &str),
@@ -101,13 +121,14 @@ impl Secrets {
         let sealed = new.map(|new| self.sealed_new(new)).transpose()?;
         let entered = enter(tx, plugin, by).await?;
         let by = entered.by();
-        let (action, host) = match sealed {
-            Some((sealed, host)) => {
+        let (action, host) = match new.zip(sealed) {
+            Some((new, sealed)) => {
+                let host = new.host.as_str();
                 require_declared(tx, (tenant, plugin, name), host).await?;
-                let sent_to = hosts_of(tx, (tenant, plugin), &[name]).await?;
-                if sent_to.get(name).map(String::as_str) != Some(host) {
-                    entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
+                if self.holds(tx, (tenant, plugin, name), new).await? {
+                    return Ok(());
                 }
+                entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
                 keep(tx, (tenant, plugin, name), (sealed, host)).await?;
                 ("component.secret.set", Some(host))
             }
@@ -126,12 +147,11 @@ impl Secrets {
         Ok(())
     }
 
-    fn sealed_new<'a>(&self, new: &'a NewSecret) -> CapabilityResult<(String, &'a str)> {
+    fn sealed_new(&self, new: &NewSecret) -> CapabilityResult<String> {
         if new.host.is_empty() {
             long_enough(&new.value)?;
         }
-        let sealed = self.vault.seal(checked_value(&new.value)?)?;
-        Ok((sealed, new.host.as_str()))
+        self.vault.seal(checked_value(&new.value)?)
     }
 }
 

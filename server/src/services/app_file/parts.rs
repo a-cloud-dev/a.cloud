@@ -7,7 +7,7 @@ use acloud_api::{
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_apps::Unfinished;
 use acloud_core::Cloud;
-use acloud_platform::secrets::hosts_of;
+use acloud_platform::secrets::{Secrets, hosts_of};
 use acloud_platform::servers::{ServerChange, approved};
 use acloud_platform::{ApprovedServer, NewSecret};
 use acloud_plugins::PluginManifest;
@@ -46,13 +46,22 @@ fn server_line(mark: PlannedMark, server: &ApprovedServer) -> PlannedChange {
     )
 }
 
-fn secret_line(mark: PlannedMark, (name, host): (&str, &str)) -> PlannedChange {
-    let says = if host.is_empty() {
-        format!("secret {name}")
+fn sent_to(what: String, host: &str) -> String {
+    if host.is_empty() {
+        what
     } else {
-        format!("secret {name}, sent only to {host}")
-    };
+        format!("{what}, sent only to {host}")
+    }
+}
+
+fn secret_line(mark: PlannedMark, (name, host): (&str, &str)) -> PlannedChange {
+    let says = sent_to(format!("secret {name}"), host);
     PlannedChange::new((mark, PlannedPart::Secret), name, says)
+}
+
+fn new_value_line((name, host): (&str, &str)) -> PlannedChange {
+    let says = sent_to(format!("secret {name}: new value"), host);
+    PlannedChange::new((PlannedMark::Change, PlannedPart::Secret), name, says)
 }
 
 fn changed(plan: &mut PlannedApp, change: PlannedChange) {
@@ -214,7 +223,7 @@ impl Part<'_> {
 
     pub(super) async fn secrets(
         &self,
-        cloud: &Cloud,
+        (cloud, kept): (&Cloud, &Secrets),
         (plan, change): (&mut PlannedApp, &mut SetChange),
     ) -> acloud_base::Result<Vec<String>> {
         let manifest = self.manifest;
@@ -225,41 +234,39 @@ impl Part<'_> {
             .collect();
         let asked: Vec<&str> = names.iter().map(|name| name.as_str()).collect();
         let at = (DEFAULT_COMPONENT_SCOPE, self.id);
-        let before = hosts_of(&mut *cloud.connection().await?, at, &asked).await?;
+        let mut c = cloud.connection().await?;
+        let before = hosts_of(&mut c, at, &asked).await?;
         let mut wrong = Vec::new();
         for (name, secret) in &self.wanted.secrets {
-            let is_same = before.get(name).is_some_and(|host| *host == secret.host);
-            let value = match (asked.contains(&name.as_str()), &secret.value) {
-                (true, Some(value)) => value,
-                (true, None) if is_same => continue,
-                (true, None) => {
-                    wrong.push(self.without_value(name));
-                    continue;
-                }
-                (false, _) => {
-                    wrong.push(self.unknown_secret(name, &names));
-                    continue;
-                }
-            };
-            if is_same {
-                plan.notes
-                    .push(format!("The secret {name} is written again."));
-            } else {
-                let mark = if before.contains_key(name) {
-                    PlannedMark::Change
-                } else {
-                    PlannedMark::Add
-                };
-                let line = secret_line(mark, (name, &secret.host));
-                changed(plan, line.widening(true));
+            if !asked.contains(&name.as_str()) {
+                wrong.push(self.unknown_secret(name, &names));
+                continue;
             }
+            let host = before.get(name);
+            let is_there = host == Some(&secret.host);
+            let Some(value) = &secret.value else {
+                if !is_there {
+                    wrong.push(self.without_value(name));
+                }
+                continue;
+            };
+            let new = NewSecret {
+                value: value.clone(),
+                host: secret.host.clone(),
+            };
+            if kept.holds(&mut c, (at.0, at.1, name), &new).await? {
+                continue;
+            }
+            let line = match host {
+                Some(_) if is_there => new_value_line((name, &secret.host)),
+                Some(_) => secret_line(PlannedMark::Change, (name, &secret.host)),
+                None => secret_line(PlannedMark::Add, (name, &secret.host)),
+            };
+            changed(plan, line.widening(true));
             change.secrets.push(WantedSecret {
                 app: self.id.to_owned(),
                 name: name.clone(),
-                new: NewSecret {
-                    value: value.clone(),
-                    host: secret.host.clone(),
-                },
+                new,
             });
         }
         let unnamed = before

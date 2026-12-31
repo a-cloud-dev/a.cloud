@@ -11,8 +11,8 @@ A **manager**, for example `terraform-prod`, keeps apps, their settings and thei
 | Ability | Allows |
 | --- | --- |
 | `apps:read` | Reading which apps are installed, how they are set up and which settings they offer |
-| `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off, the same secret for the same address |
-| `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, secrets for a new address, trust in a signing key |
+| `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off. A secret that is stored already with the same value and address needs nothing more |
+| `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, every new value and every new address of a secret, trust in a signing key |
 | `sources:write` | Adding, moving and trusting sources. A key without it may use a source that the file describes exactly as it stands; for every other one, also one that does not exist, it gets the same answer. Only for keys that are not limited to named apps, as a source reaches every app |
 
 `apps:write` together with `apps:approve` is nearly an administrator. No key deletes the data of an app, makes keys, touches sign-in or the trail, or reads content.
@@ -52,7 +52,7 @@ version = "0.8.0"
 permissions = ["config", "secrets", "servers"]
 connections = ["contacts"]
 settings = { days = 30 }
-secrets.token = { env = "MAIL_TOKEN", host = "mail.example.org" }
+secrets.token = { env = "ACLOUD_SECRET_MAIL_TOKEN", host = "mail.example.org:993" }
 
 [[apps.mail.servers]]
 need = "incoming"
@@ -62,7 +62,7 @@ port = 993
 
 - `apply --yes` applies the plan it has just made. `apply --seen MARK` applies only the plan with this mark, for example the one somebody looked at in an earlier step. In both cases a change in between stops it, and the plan as it is now is shown with its new mark.
 - `plan` and `apply` take the name of the file as well, and `--remove` to take away apps that are missing in it.
-- A secret comes from the variable that `env` names. One written into the file is refused. A secret with only its `host` stays as it is.
+- A secret comes from the variable that `env` names. **Its name must begin with `ACLOUD_SECRET_`.** Every other one is refused, so that a file from somebody else cannot send your key or another password to a server. The plan shows the variable beside each secret: `secret token from ACLOUD_SECRET_MAIL_TOKEN, sent only to mail.example.org:993`. A secret written into the file is refused. One with only its `host` stays as it is. With a port other than 443, `host` holds the port.
 - Nothing is told by colour alone, and there is none without a terminal or with `NO_COLOR`.
 
 | Code at the end | Means |
@@ -72,6 +72,8 @@ port = 993
 | 2 | The command is written wrongly |
 | 3 | Something would change. Only with `plan --check` |
 | 4 | Try again with a new plan: another apply is running, something changed since the plan, or a.cloud did not answer |
+
+An apply that an administrator ended is refused with 1 and not with 4, so that no pipeline starts at once again what somebody stopped.
 
 `acloud plan --json` writes the plan for programs, alone on the standard output. What was refused stands on the error output, as always.
 
@@ -98,7 +100,10 @@ port = 993
 - A key for some apps gets the same 403 for every other app, installed or not. It is not told which other apps offer something.
 - A new source is shown with its public key. An access inside its address is never given out; it stays when the file holds the address without it.
 - A wrong file is answered with the place of the mistake, never with the value.
-- A plan cannot tell whether the value of a secret changed. It says that the secret is written again.
+- `plan` gets the values of the secrets as well, over the same connection. They are compared with the stored ones, never logged and never in an answer. The same value for the same address writes nothing. A new one stands under "More rights" as `secret token: new value`, counts as a change and needs `apps:approve`: with it a key could forge signatures or send data into another account.
+- The mark covers whether a value is new, not which one it is. If somebody puts a second new value into the variable between `plan` and `apply --seen`, the second one is written.
+- A key with `apps:write` can test with `plan` whether a guessed value is the stored one. Secrets are long and random for that reason too.
+- When a source or a package cannot be read, only a key with `sources:write` is told why. Others get the name of the source.
 - Pools are refused for now.
 
 Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`; an administrator can end it at once on the page Managed from a file. A run that cannot be taken back is logged and stops no other. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.

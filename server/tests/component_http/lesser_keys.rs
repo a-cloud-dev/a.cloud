@@ -108,3 +108,84 @@ async fn a_key_that_only_reads_is_told_what_it_lacks() {
     let said = answer["sentence"].to_string();
     assert!(said.contains("apps:write"), "{said}");
 }
+
+fn with_token(value: &str) -> Value {
+    let mut wanted = app();
+    wanted["permissions"] = json!(["config", "servers"]);
+    wanted["servers"] = json!([{ "need": "requests", "host": HOST, "port": 443 }]);
+    wanted["secrets"] = json!({ "token": { "value": value, "host": HOST } });
+    json!({ MILL: wanted })
+}
+
+#[tokio::test]
+async fn a_key_without_approval_puts_no_new_value_into_a_secret() {
+    let bench = Bench::open(&[grinding(MILL)]).await;
+    let first = bench.file(&with_token("test-only-first"));
+    bench.world.applied(&bench.key, &first).await;
+    let abilities = ["apps:read", "apps:write"];
+    let writer = bench.world.manager_key("home", &abilities, json!({})).await;
+    let other = bench.file(&with_token("test-only-second"));
+
+    let (status, same) = told(&bench, &writer, &first).await;
+    assert_eq!(
+        (status, &same["isChanging"]),
+        (200, &json!(false)),
+        "{same}"
+    );
+    assert!(!same.to_string().contains("secret"), "{same}");
+    let (status, answer) = told(&bench, &writer, &other).await;
+    assert_eq!(
+        (status, &answer["code"]),
+        (409, &json!("needs_approval")),
+        "{answer}"
+    );
+    let problems = answer["problems"].to_string();
+    let new = format!("secret token: new value, sent only to {HOST}");
+    assert!(problems.contains(&new), "{answer}");
+
+    let body = json!({ "wanted": other, "seen": same["seen"] });
+    let (status, late) = bench.world.tell(&bench.key, "/manage/v1/apply", body).await;
+    assert_eq!((status, &late["code"]), (409, &json!("changed")), "{late}");
+    let (status, plan) = told(&bench, &bench.key, &other).await;
+    assert_eq!((status, &plan["isChanging"]), (200, &json!(true)), "{plan}");
+    let change = &plan["apps"][0]["changes"][0];
+    assert_eq!(
+        (&change["mark"], &change["widens"]),
+        (&json!("change"), &json!(true))
+    );
+    assert_eq!(change["says"], json!(new));
+    bench.world.applied(&bench.key, &other).await;
+    let (_, now) = told(&bench, &writer, &other).await;
+    assert_eq!(now["isChanging"], false, "{now}");
+    let all = [same, answer, late, plan, now]
+        .map(|one| one.to_string())
+        .concat();
+    assert!(!all.contains("test-only"), "{all}");
+}
+
+#[tokio::test]
+async fn a_key_without_sources_is_told_only_the_name_of_a_source_that_fails() {
+    let bench = Bench::open(&[harbour("1.0.0"), harbour("1.1.0")]).await;
+    let first = bench.file(&harbour_at("1.0.0"));
+    bench.world.applied(&bench.key, &first).await;
+    let abilities = ["apps:read", "apps:write"];
+    let writer = bench.world.manager_key("home", &abilities, json!({})).await;
+    let file = bench.file(&harbour_at("1.1.0"));
+    let said = async |key: &str| {
+        let (status, answer) = told(&bench, key, &file).await;
+        assert_eq!(status, 422, "{answer}");
+        let path = "/manage/v1/apps/harbour/settings?version=1.1.0";
+        let (status, settings) = bench.world.ask(key, path).await;
+        assert_eq!(status, 422, "{settings}");
+        [answer["sentence"].clone(), settings["sentence"].clone()]
+    };
+
+    bench.shelf.put("/harbour-1.1.0.acpkg", b"none".to_vec());
+    let package = format!("The package of harbour from the source {REGISTRY} cannot be read.");
+    assert_eq!(said(&writer).await, [json!(package), json!(package)]);
+    bench.shelf.put("/index.json", b"{}".to_vec());
+    let index = format!("The source {REGISTRY} cannot be read.");
+    assert_eq!(said(&writer).await, [json!(index), json!(index)]);
+    let more = said(&bench.key).await;
+    assert!(more.iter().all(|one| *one != json!(index)), "{more:?}");
+}

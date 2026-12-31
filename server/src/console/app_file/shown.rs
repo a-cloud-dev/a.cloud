@@ -1,10 +1,14 @@
 use acloud_api::{
     ManagePlanView, OfferedSettings, PlannedAction, PlannedApp, PlannedChange, PlannedMark,
-    PlannedSource,
+    PlannedPart, PlannedSource,
 };
 use serde_json::Value;
 
 use super::door::No;
+use super::file::Variables;
+
+const MARK_LENGTH: usize = 64;
+const SENT: &str = ", sent only to ";
 
 const TURNING: [std::ops::RangeInclusive<char>; 2] =
     ['\u{202a}'..='\u{202e}', '\u{2066}'..='\u{2069}'];
@@ -14,6 +18,46 @@ pub(super) fn plain(text: &str) -> String {
     text.chars()
         .map(|one| if is_hidden(one) { ' ' } else { one })
         .collect()
+}
+
+pub(super) fn is_mark(text: &str) -> bool {
+    text.len() == MARK_LENGTH
+        && text
+            .bytes()
+            .all(|one| matches!(one, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn coming_from(says: &str, variable: &str) -> String {
+    match says.split_once(SENT) {
+        Some((what, host)) => format!("{what} from {variable}{SENT}{host}"),
+        None => format!("{says} from {variable}"),
+    }
+}
+
+pub(super) fn with_variables(view: ManagePlanView, variables: &Variables) -> ManagePlanView {
+    let named = |app: &str, one: PlannedChange| {
+        let is_written = one.part == PlannedPart::Secret && one.mark != PlannedMark::Remove;
+        let from = variables.get(&(app.to_owned(), one.name.clone()));
+        match from.filter(|_| is_written) {
+            Some(from) => PlannedChange {
+                says: coming_from(&one.says, from),
+                ..one
+            },
+            None => one,
+        }
+    };
+    let apps = view.apps.into_iter().map(|app| PlannedApp {
+        changes: app
+            .changes
+            .into_iter()
+            .map(|one| named(&app.app, one))
+            .collect(),
+        ..app
+    });
+    ManagePlanView {
+        apps: apps.collect(),
+        ..view
+    }
 }
 
 pub(super) fn refusal(no: &No) -> Vec<String> {
@@ -224,6 +268,14 @@ mod tests {
         let lines = plan(&view("Read\n+ nothing\u{1b}[2J\u{202e}more"));
 
         assert_eq!(lines[5], "      + Read + nothing [2J more");
+    }
+
+    #[test]
+    fn a_mark_has_one_form() {
+        assert!(is_mark(&"0a".repeat(32)));
+        for wrong in ["", "ab", &"0A".repeat(32), &"\u{1b}[".repeat(32)] {
+            assert!(!is_mark(wrong), "{wrong:?}");
+        }
     }
 
     #[test]

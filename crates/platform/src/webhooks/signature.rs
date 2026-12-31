@@ -38,7 +38,7 @@ fn keyed(secret: &str, parts: &[&[u8]], sent: &[u8]) -> bool {
     mac.verify_slice(sent).is_ok()
 }
 
-fn same(left: &str, right: &str) -> bool {
+pub(crate) fn same(left: &str, right: &str) -> bool {
     Sha256::digest(left).ct_eq(&Sha256::digest(right)).into()
 }
 

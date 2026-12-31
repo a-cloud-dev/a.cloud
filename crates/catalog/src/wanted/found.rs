@@ -6,11 +6,14 @@ use acloud_apps::{ComponentImport, InstalledComponent, PluginRegistry, registrie
 use acloud_people::By;
 use acloud_people::managers::Ability;
 use acloud_plugins::offers::is_beyond;
-use acloud_plugins::{FetchIndexResult, PluginManifest, RegistryIndex, require_public_key};
+use acloud_plugins::{
+    FetchIndexResult, PluginError, PluginManifest, RegistryIndex, require_public_key,
+};
 use serde_json::json;
 
 use super::PlanError;
 use crate::At;
+use crate::admission::PackageError;
 use crate::catalog::Offered;
 use crate::package::{Package, fetch};
 use crate::standing::Standing;
@@ -146,16 +149,43 @@ pub(super) fn sources(
 pub(super) struct Shelves<'a> {
     at: &'a At<'a>,
     sources: &'a BTreeMap<String, PluginRegistry>,
+    tells_why: bool,
     read: BTreeMap<String, RegistryIndex>,
 }
 
 impl<'a> Shelves<'a> {
-    pub(super) const fn new(at: &'a At<'a>, sources: &'a BTreeMap<String, PluginRegistry>) -> Self {
+    pub(super) const fn new(
+        at: &'a At<'a>,
+        sources: &'a BTreeMap<String, PluginRegistry>,
+        tells_why: bool,
+    ) -> Self {
         Self {
             at,
             sources,
+            tells_why,
             read: BTreeMap::new(),
         }
+    }
+
+    fn unread(&self, what: &str, why: &PluginError) -> PlanError {
+        wrong(if self.tells_why {
+            format!("{what} cannot be read: {why}")
+        } else {
+            format!("{what} cannot be read.")
+        })
+    }
+
+    async fn package(&self, offered: &Offered) -> Result<Package, PlanError> {
+        fetch(self.at, offered).await.map_err(|error| match error {
+            PackageError::Package(why) => {
+                let (app, source) = (&offered.entry.id, &offered.registry.id);
+                self.unread(
+                    &format!("The package of {app} from the source {source}"),
+                    &why,
+                )
+            }
+            other => other.into(),
+        })
     }
 
     async fn index(&mut self, source: &PluginRegistry) -> Result<&RegistryIndex, PlanError> {
@@ -164,9 +194,7 @@ impl<'a> Shelves<'a> {
             let answer = client
                 .fetch_index_if_changed(&source.url, &source.public_key_ed25519, None)
                 .await
-                .map_err(|error| {
-                    wrong(format!("The source {} cannot be read: {error}", source.id))
-                })?;
+                .map_err(|why| self.unread(&format!("The source {}", source.id), &why))?;
             let index = match answer {
                 FetchIndexResult::Updated { index, .. } => index,
                 FetchIndexResult::NotModified => RegistryIndex::default(),
@@ -240,7 +268,7 @@ impl<'a> Shelves<'a> {
         let source = record.and_then(|found| found.source_registry_id.as_deref());
         let source = wanted.source.as_deref().or(source);
         let offered = self.offered((id, Some(&wanted.version)), source).await?;
-        let package = fetch(self.at, &offered).await?;
+        let package = self.package(&offered).await?;
         unpacked(offered, package)
     }
 }
@@ -253,9 +281,10 @@ pub async fn manifest_of(
     let mut tx = at.db.begin();
     let c = tx.conn().await?;
     let reach = by.managing(c, Ability::ReadApps).await?.reach;
-    if reach.is_some_and(|reach| !reach.reaches(id)) {
+    if reach.as_ref().is_some_and(|reach| !reach.reaches(id)) {
         return Err(acloud_base::Error::Forbidden.into());
     }
+    let tells_why = reach.is_none_or(|reach| reach.may(Ability::WriteSources));
     let known = registries::list(c).await?;
     let standing = Standing::read(&mut tx).await?;
     drop(tx);
@@ -264,12 +293,12 @@ pub async fn manifest_of(
         return Ok(stored(row)?.manifest);
     }
     let found = sources(known, &BTreeMap::new()).map_err(PlanError::Wrong)?;
-    let mut shelves = Shelves::new(at, &found.all);
+    let mut shelves = Shelves::new(at, &found.all, tells_why);
     let source = standing
         .app(id)
         .and_then(|found| found.source_registry_id.as_deref());
     let offered = shelves.offered((id, version), source).await?;
-    Ok(fetch(at, &offered).await?.manifest)
+    Ok(shelves.package(&offered).await?.manifest)
 }
 
 fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
