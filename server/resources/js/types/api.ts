@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, management: AppManagementView, revision: number, };
 
 export type AdminBeginRequest = { what: string, isDefault: boolean, };
 
@@ -123,6 +123,8 @@ export type ApiError = { code: string, message: string, field: string | null, };
 export type AppEntry = { id: string, name: string, icon: string, href: string, };
 
 export type AppLicences = { name: string, href: string, };
+
+export type AppManagementView = { managed: ManagementView | null, stop: ManagementStopView | null, ended: Array<string>, };
 
 export type AppPasswordTarget = { id: string, name: string, };
 
@@ -424,7 +426,7 @@ export type ManageKeyView = { manager: string, key: string, abilities: Array<Man
 
 export type ManagePlanRequest = { wanted: WantedState, };
 
-export type ManagePlanView = { seen: string, revision: number, isChanging: boolean, sources: Array<string>, apps: Array<PlannedApp>, notes: Array<string>, };
+export type ManagePlanView = { version: number, seen: string, revision: number, isChanging: boolean, sources: Array<PlannedSource>, apps: Array<PlannedApp>, notes: Array<string>, };
 
 export type ManageProblem = { code: string, sentence: string, parts: { [key in string]: string }, problems: Array<string>, };
 
@@ -434,7 +436,7 @@ export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_
 
 export type ManagementStopView = { by: string | null, at: number, what: string, isWholeApp: boolean, why: string, };
 
-export type ManagementView = { manager: string, set: string, since: number, lastRunAt: number | null, keyEndedAt: number | null, stop: ManagementStopView | null, };
+export type ManagementView = { manager: string, set: string, since: number, lastSeenAt: number | null, hasKey: boolean, };
 
 export type ManagerAbility = "apps:read" | "apps:write" | "apps:approve" | "sources:write" | "pools:write";
 
@@ -442,7 +444,7 @@ export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft" | "r
 
 export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
 
-export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, };
+export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, running: Array<RunningSet>, };
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, showsPosition: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
@@ -508,7 +510,15 @@ export type PlaceKind = "root" | "folder" | "team" | "shared";
 
 export type PlannedAction = "install" | "update" | "change" | "remove" | "nothing";
 
-export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<string>, notes: Array<string>, };
+export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<PlannedChange>, notes: Array<string>, };
+
+export type PlannedChange = { mark: PlannedMark, part: PlannedPart, name: string, says: string, widens: boolean, };
+
+export type PlannedMark = "add" | "change" | "remove";
+
+export type PlannedPart = "permission" | "connection" | "event" | "server" | "secret" | "setting" | "itself" | "switch";
+
+export type PlannedSource = { id: string, mark: PlannedMark, url: string, publicKey: string, isNewlyTrusted: boolean, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
@@ -545,6 +555,8 @@ export type ResetPasswordRequest = { password: string, };
 export type ResourceAccess = { "state": "available" } | { "state": "zoneRestricted", requiredZone: string, zoneLabel: string, };
 
 export type Role = "viewer" | "editor";
+
+export type RunningSet = { set: string, since: number, };
 
 export type SaveOutgoingServerRequest = { host: string, port: number, username: string, password: string | null, sender: string, };
 

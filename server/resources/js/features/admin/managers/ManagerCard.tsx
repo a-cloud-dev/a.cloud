@@ -11,6 +11,7 @@ import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit'
 import { ABILITIES, STATES, isEnded, isOffered } from './model'
 import { NewKeyDialog } from './NewKeyDialog'
+import { RunningSets } from './RunningSets'
 
 type Open = 'key' | 'end' | null
 
@@ -66,6 +67,11 @@ export function ManagerCard({ manager, apps }: { manager: ManagerView; apps: rea
         </>
       }
     >
+      {manager.running.length > 0 ? (
+        <List label={t('admin.managers.runsOf', { name: manager.id })}>
+          <RunningSets manager={manager} />
+        </List>
+      ) : null}
       <List label={t('admin.managers.keysOf', { name: manager.id })}>
         {manager.keys.map((entry) => (
           <KeyRow key={entry.id} entry={entry} />

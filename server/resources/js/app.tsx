@@ -7,6 +7,7 @@ import { loadLocale, loadTexts, tNow } from '@/i18n'
 import { textsOf } from '@/i18n/partsOfPage'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { onceLoaded } from '@/pageComponents'
+import { prepareMenu } from '@/apps/navs'
 import { arrival, awaitArrival } from '@/remote/host/carried'
 import { arrivedByLink, watchArrivals } from '@/remote/host/arrivals'
 import { placeNow } from '@/ui/dom/address'
@@ -41,6 +42,7 @@ const resolvePage = onceLoaded(async (name) => {
     STANDS_ALONE.test(name) ? undefined : import('@/layouts/SuiteLayout'),
     loadTexts([...textsOf(name), ...(isAddressUnder('/admin') ? textsOf('admin/') : [])]),
     name === 'plugins/View' ? prepareApp() : undefined,
+    prepareMenu(name),
   ])
   page.default.layout ??= suite?.default
   return page.default

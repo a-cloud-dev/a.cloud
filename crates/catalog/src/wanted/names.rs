@@ -37,14 +37,13 @@ pub(super) fn permissions(
     let missing = by_name
         .iter()
         .filter(|(name, _)| !named.contains(name.as_str()));
-    let missing = missing.map(|(name, permission)| {
-        let title = described([(*permission).clone()], "en");
-        let title = title.first().map_or("", |view| view.title.as_str());
+    let missing = missing.map(|(_, permission)| {
         let or_stay = before
             .filter(|before| before != version)
             .map(|before| format!(", or stay on {before}"));
         format!(
-            "{app} {version} also asks for: {title} ({name}). Add it to permissions{}.",
+            "{app} {version} also asks for: {}. Add it to permissions{}.",
+            says(permission),
             or_stay.unwrap_or_default()
         )
     });
@@ -58,6 +57,12 @@ pub(super) fn permissions(
     } else {
         Err(wrong)
     }
+}
+
+pub(super) fn says(permission: &StorePermission) -> String {
+    let title = described([permission.clone()], "en");
+    let title = title.first().map_or("", |view| view.title.as_str());
+    format!("{title} ({})", permission_name(permission))
 }
 
 pub(super) struct Heard {

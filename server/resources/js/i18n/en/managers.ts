@@ -23,7 +23,7 @@ export const en = {
   'admin.managers.ability.write': 'Install and set up apps',
   'admin.managers.ability.writeHint': 'Also plan changes, update apps and switch them on or off.',
   'admin.managers.ability.approve': 'Allow new permissions',
-  'admin.managers.ability.approveHint': 'Apps get the permissions the file names without anyone being asked.',
+  'admin.managers.ability.approveHint': 'Apps get the permissions and new passwords the file names without anyone being asked.',
   'admin.managers.ability.approveWarning': 'Whoever has this key can give apps more permissions without asking you.',
   'admin.managers.ability.sources': 'Change app sources',
   'admin.managers.ability.sourcesHint': 'Where apps may come from. Applies to the whole a.cloud.',
@@ -52,6 +52,12 @@ export const en = {
   'admin.managers.manages': 'Sets up {things}',
   'admin.managers.managesNothing': 'Sets up nothing yet',
   'admin.managers.keysOf': 'Keys of {name}',
+  'admin.managers.runsOf': 'What {name} is setting up',
+  'admin.managers.running': 'Setting up “{set}” now',
+  'admin.managers.runningSince': 'Since {when}. If this does not finish, you can end it.',
+  'admin.managers.endRun': 'End',
+  'admin.managers.endRunTitle': 'End setting up “{set}”?',
+  'admin.managers.endRunBody': 'The app sources it added are taken away again. No app changes. The program can then start over.',
   'admin.managers.endAll': 'Set up by hand again',
   'admin.managers.endAllTitle': 'Set up the apps of {name} by hand again?',
   'admin.managers.endAllBody': '{things} stay as they are, and you change them on their pages again. The program cannot take them back until you allow it.',
@@ -68,4 +74,4 @@ export const en = {
   'admin.managers.endedSource': 'App source {name}',
   'admin.managers.endedOn': 'Set up by {manager} until {day}',
   'admin.managers.allowAgain': 'Allow again',
-} as const
+}

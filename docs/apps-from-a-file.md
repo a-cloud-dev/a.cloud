@@ -11,15 +11,80 @@ A **manager**, for example `terraform-prod`, keeps apps, their settings and thei
 | Ability | Allows |
 | --- | --- |
 | `apps:read` | Reading which apps are installed, how they are set up and which settings they offer |
-| `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off, the same secret for the same address |
-| `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, secrets for a new address, trust in a signing key |
-| `sources:write` | Adding and moving sources. Only for keys that are not limited to named apps, as a source reaches every app |
+| `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off. A secret that is stored already with the same value and address needs nothing more |
+| `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, every new value and every new address of a secret, trust in a signing key |
+| `sources:write` | Adding, moving and trusting sources. A key without it may use a source that the file describes exactly as it stands; for every other one, also one that does not exist, it gets the same answer. Only for keys that are not limited to named apps, as a source reaches every app |
 
 `apps:write` together with `apps:approve` is nearly an administrator. No key deletes the data of an app, makes keys, touches sign-in or the trail, or reads content.
 
 An app or a source that somebody set up by hand is taken over only by a key with the tick "may take over apps that are already set up".
 
 Keys are made and revoked under "Managed from a file" in the administration. The page also shows apps that were stopped and since removed, with the way to hand them back.
+
+## The command line
+
+The program `acloud` does this from any machine, also from a pipeline. It needs no database and no server beside it, only two variables:
+
+| Variable | Holds |
+| --- | --- |
+| `ACLOUD_URL` | The address, such as `https://cloud.example.org`. Without `https://` it is refused, except for this machine |
+| `ACLOUD_KEY` | The key. It is never shown and is no option, as options stay in the history of a shell |
+
+| Command | Does |
+| --- | --- |
+| `acloud export > acloud.toml` | Writes the present state as a file. Secrets are named, never written |
+| `acloud adopt chat --source official` | Takes in apps and sources that were set up by hand, without changing them |
+| `acloud settings chat@0.4.0` | Lists the settings a version offers |
+| `acloud plan` | Shows what would change, first everything that gives an app more rights, and changes nothing |
+| `acloud apply` | Shows the plan and asks. Without a terminal it needs `--yes` or `--seen` |
+
+```toml
+manager = "home"
+set = "main"
+
+[sources.official]
+name = "a.cloud"
+url = "https://apps.example.org/index.json"
+public_key = "the whole key, 64 characters"
+
+[apps.mail]
+version = "0.8.0"
+permissions = ["config", "secrets", "servers"]
+connections = ["contacts"]
+settings = { days = 30 }
+secrets.token = { env = "ACLOUD_SECRET_MAIL_TOKEN", host = "mail.example.org:993" }
+
+[[apps.mail.servers]]
+need = "incoming"
+host = "mail.example.org"
+port = 993
+```
+
+- `apply --yes` applies the plan it has just made. `apply --seen MARK` applies only the plan with this mark, for example the one somebody looked at in an earlier step. In both cases a change in between stops it, and the plan as it is now is shown with its new mark. The mark covers neither the values of the secrets nor the names of their variables: it only knows whether a value is new. Whoever may change the file or the variables between the two steps decides what is written.
+- `plan` and `apply` take the name of the file as well, and `--remove` to take away apps that are missing in it.
+- A secret comes from the variable that `env` names. **Its name must begin with `ACLOUD_SECRET_`.** Every other one is refused without being repeated in the message, so that a file from somebody else cannot send your key or another password to a server. The plan shows the variable beside each secret: `secret token from ACLOUD_SECRET_MAIL_TOKEN, sent only to mail.example.org:993`. A secret written into the file is refused. One with only its `host` stays as it is. With a port other than 443, `host` holds the port.
+- Nothing is told by colour alone, and there is none without a terminal or with `NO_COLOR`.
+
+| Code at the end | Means |
+| --- | --- |
+| 0 | Done, or nothing to do |
+| 1 | Refused, or something in the file or the surroundings is wrong. The text says what |
+| 2 | The command is written wrongly |
+| 3 | Something would change. Only with `plan --check` |
+| 4 | Try again with a new plan: another apply is running, something changed since the plan, too many wrong values for a secret, or a.cloud did not answer |
+
+An apply that an administrator ended is refused with 1 and not with 4, so that no pipeline starts at once again what somebody stopped.
+
+`acloud plan --json` writes the plan for programs, alone on the standard output. What was refused stands on the error output, as always.
+
+| Field | Holds |
+| --- | --- |
+| `version` | The form of this answer, now 1. It rises when a field changes its meaning or goes; new fields may come without it |
+| `seen` | The mark for `--seen` |
+| `isChanging` | Whether anything would change |
+| `sources` | Each new, moved or newly trusted source with `mark`, `url`, `publicKey` and `isNewlyTrusted` |
+| `apps` | Each app with `action` (`install`, `update`, `change`, `remove`, `nothing`), `from`, `to`, `changes` and `notes` |
+| `changes` | `mark` (`add`, `change`, `remove`), `part` (`permission`, `connection`, `event`, `server`, `secret`, `setting`, `itself`, `switch`), `name`, the sentence `says`, and `widens` when the app may do more afterwards |
 
 ## Plan and apply
 
@@ -28,8 +93,6 @@ Keys are made and revoked under "Managed from a file" in the administration. The
 3. `POST /manage/v1/apply` carries out exactly the plan whose `seen` it is given. If anything changed since, it answers 409 with the code `changed` and does nothing.
 
 - All apps of the file switch together or none does. New sources are saved just before that, in a step of their own. When the change fails, the source and the trust this run brought are taken back; if that is not possible, the answer says so.
-
-Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.
 - An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
 - An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
 - Only the permissions, connections and events named in the file are given.
@@ -37,14 +100,21 @@ Each run is noted in the database. When its server dies half way, another server
 - A key for some apps gets the same 403 for every other app, installed or not. It is not told which other apps offer something.
 - A new source is shown with its public key. An access inside its address is never given out; it stays when the file holds the address without it.
 - A wrong file is answered with the place of the mistake, never with the value.
-- A plan cannot tell whether the value of a secret changed. It says that the secret is written again.
+- `plan` gets the values of the secrets as well, over the same connection. They are compared with the stored ones, never logged and never in an answer. The same value for the same address writes nothing. A new one stands under "More rights" as `secret token: new value`, counts as a change and needs `apps:approve`: with it a key could forge signatures or send data into another account.
+- The mark covers whether a value is new, not which one it is. If somebody puts a second new value into the variable between `plan` and `apply --seen`, the second one is written.
+- A key without `apps:approve` cannot use `plan` to find out a stored secret by guessing. After ten wrong values for one secret of an app, all such keys of this manager get 429 with the code `throttled` for up to an hour, also for the right value, and the audit log tells it once. The stored value itself is never counted. Whoever plans a new value again and again with such a key reaches this limit too; let a key with `apps:approve` write it.
+- When a source or a package cannot be read, only a key with `sources:write` is told why. Others get the name of the source.
 - Pools are refused for now.
+
+Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`; an administrator can end it at once on the page Managed from a file. A run that cannot be taken back is logged and stops no other. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.
 
 ## What is locked
 
 An app in the file belongs to the file as a whole: version, on and off, settings, secrets, servers, permissions, the connections and events it uses. No administrator and no other manager changes it. What people set for themselves stays open, and so do the connections other apps have to it.
 
 ## Two ways out
+
+The page of a managed app says "Managed by" with the name of the manager. Its settings, servers, keys and versions stand there as text without fields. Which app opens a kind of file by itself stays a choice made there, as it is a choice between apps. Both ways out are on the same page:
 
 1. **Emergency.** An administrator switches the app off or withdraws a permission, a connection or an event, with a reason, or revokes the key. From then on no key changes this app, also not one of another manager and also not after the management ended, until an administrator hands it back. What was withdrawn needs `apps:approve` to come back. Other apps can still be changed. Removing the app does not lift this, and a permission withdrawn afterwards does not replace the stop of the whole app. What was withdrawn also stays withdrawn when somebody goes back to an earlier version.
 2. **End of the management.** Everything stays as it is and is open again. The same manager takes the app or the source in again only after an administrator allowed it.

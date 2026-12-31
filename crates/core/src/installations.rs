@@ -5,6 +5,7 @@ use crate::Result;
 use crate::secret::digest;
 
 const KEPT_SECONDS: i64 = 3600;
+const FINISHED_SECONDS: i64 = 86_400;
 const IS_STOPPED: &str = "(app_installations.outcome IS NULL AND (
     app_installations.changed_at < extract(epoch FROM now()) - 3600
     OR (app_installations.server LIKE 'server-%' AND NOT EXISTS (
@@ -111,6 +112,11 @@ impl Installations {
             Some(row) => Begun::Before(row.state()),
             None => Begun::Another,
         })
+    }
+
+    pub async fn forget_finished(&self) -> Result<u64> {
+        let forgotten = sqlx::query(FORGET_OLD).bind(FINISHED_SECONDS);
+        Ok(forgotten.execute(&self.db).await?.rows_affected())
     }
 
     pub async fn end(&self, wanted: Wanted<'_>, server: &str, outcome: &Value) -> Result<()> {

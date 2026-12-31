@@ -55,6 +55,10 @@ impl Bench {
     }
 
     pub fn file(&self, apps: &Value) -> Value {
+        let mut apps = apps.clone();
+        for app in apps.as_object_mut().expect("apps").values_mut() {
+            app["source"] = json!(REGISTRY);
+        }
         json!({
             "set": "home",
             "sources": { REGISTRY: {
@@ -101,11 +105,13 @@ async fn a_limited_key_learns_nothing_about_an_app_beyond_it() {
             json!({ "version": "1.0.0", "secrets": { "token": { "host": "guess" } } }),
         ] {
             let wanted = json!({ "wanted": { "set": "home", "apps": { id: wrong } } });
-            answers.push(bench.world.tell(&limited, "/manage/v1/plan", wanted).await);
+            let (status, answer) = bench.world.tell(&limited, "/manage/v1/plan", wanted).await;
+            let sentence = answer["sentence"].to_string().replace(id, "NAMED");
+            answers.push((status, answer["code"].clone(), sentence));
         }
     }
-    let (status, first) = &answers[0];
-    assert_eq!((*status, &first["code"]), (403, &json!("forbidden")));
+    let (status, code, _) = &answers[0];
+    assert_eq!((*status, code), (403, &json!("forbidden")));
     assert!(answers.iter().all(|one| one == &answers[0]), "{answers:?}");
 
     let own = json!({ "wanted": { "set": "home", "apps": {} } });
@@ -177,8 +183,11 @@ async fn a_secret_whose_server_goes_is_named_before_it_is_forgotten() {
     wanted["secrets"] = json!({});
     let file = bench.file(&json!({ MILL: wanted }));
     let plan = bench.world.planned(&bench.key, &file).await;
-    let said = plan["apps"][0]["changes"].to_string();
-    assert!(said.contains(&format!("- secret token {FIRST}")), "{plan}");
+    let said = plan["apps"][0]["changes"].as_array().expect("changes");
+    let secret = said.iter().find(|one| one["part"] == "secret");
+    let secret = secret.expect("the secret is named");
+    assert_eq!(secret["mark"], "remove", "{plan}");
+    assert!(secret["says"].to_string().contains(FIRST), "{plan}");
     assert_eq!(plan["apps"][0]["notes"], json!([]), "{plan}");
 }
 
@@ -225,7 +234,10 @@ fn unsaid(before: &Value, after: &Value, plan: &Value) -> Vec<String> {
             .filter_map(|one| one["changes"].as_array())
             .flatten()
             .collect();
-        let said: Vec<&str> = said.into_iter().filter_map(Value::as_str).collect();
+        let said: Vec<&str> = said
+            .into_iter()
+            .filter_map(|one| one["says"].as_str())
+            .collect();
         let (old, new) = (&before["apps"][id], &after["apps"][id]);
         let old = if old.is_null() { &nothing } else { old };
         let new = if new.is_null() { &nothing } else { new };

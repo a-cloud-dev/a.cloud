@@ -391,6 +391,7 @@ pub struct AdminAppView {
     pub opens: Vec<crate::AdminOpenerView>,
     pub begins: Vec<crate::AdminBeginView>,
     pub reading: Option<crate::AdminReadingView>,
+    pub management: crate::AppManagementView,
     #[ts(type = "number")]
     pub revision: i64,
 }

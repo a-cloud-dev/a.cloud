@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 
+use acloud_api::{PlannedChange, PlannedMark, PlannedPart};
 use acloud_apps::settings::{MAX_SETTING_TEXT, SettingChange, SettingValue};
 use acloud_plugins::PluginManifest;
 use acloud_plugins::manifest::ConfigFieldSpec;
 use serde_json::Value;
 
+use super::offers::default_of;
 use crate::settings::checked_setting;
 
 const SECRET: &str = "secret";
@@ -102,13 +104,24 @@ pub(super) fn kind(spec: &ConfigFieldSpec) -> String {
     .to_owned()
 }
 
+fn setting(mark: PlannedMark, name: &str, says: String) -> PlannedChange {
+    PlannedChange::new((mark, PlannedPart::Setting), name, says)
+}
+
+fn unset(spec: &ConfigFieldSpec) -> String {
+    match default_of(&spec.field_type, spec.default.as_deref()) {
+        Value::Null => "not set".to_owned(),
+        default => format!("{default} (default)"),
+    }
+}
+
 pub(super) fn changes(
     manifest: &PluginManifest,
     entered: Option<&Entered>,
     kept: &BTreeMap<String, SettingValue>,
-) -> (Vec<SettingChange>, Vec<String>) {
+) -> (Vec<SettingChange>, Vec<PlannedChange>) {
     let (mut changes, mut said) = (Vec::new(), Vec::new());
-    for (name, _) in offered(manifest) {
+    for (name, spec) in offered(manifest) {
         let before = entered.and_then(|entered| entered.get(name));
         let after = kept.get(name);
         if before == after.map(SettingValue::json).as_ref() {
@@ -116,10 +129,18 @@ pub(super) fn changes(
         }
         said.push(match (before, after) {
             (Some(before), Some(after)) => {
-                format!("~ setting {name}: {before} becomes {}", after.json())
+                let says = format!("setting {name}: {before} -> {}", after.json());
+                setting(PlannedMark::Change, name, says)
             }
-            (_, Some(after)) => format!("+ setting {name}: {}", after.json()),
-            _ => format!("- setting {name}: back to its default"),
+            (_, Some(after)) => {
+                let says = format!("setting {name}: {} -> {}", unset(spec), after.json());
+                setting(PlannedMark::Add, name, says)
+            }
+            (before, None) => {
+                let before = before.map(Value::to_string).unwrap_or_default();
+                let says = format!("setting {name}: {before} -> {}", unset(spec));
+                setting(PlannedMark::Remove, name, says)
+            }
         });
         changes.push((name.clone(), after.cloned()));
     }

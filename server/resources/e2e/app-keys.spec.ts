@@ -1,26 +1,6 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { endedManagement, stopOfARemovedApp } from './support/stops'
-
-const SHOTS = process.env.SHOTS
-const SIZES = [
-  { width: 1280, height: 900 },
-  { width: 375, height: 812 },
-]
-
-async function shoot(page: Page, name: string): Promise<void> {
-  for (const size of SIZES) {
-    await page.setViewportSize(size)
-    await expect(page.locator('body')).toHaveJSProperty('scrollWidth', size.width)
-    if (!SHOTS) continue
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
-      await page.screenshot({ path: `${SHOTS}/${name}-${size.width}-${colorScheme}.png`, animations: 'disabled' })
-    }
-  }
-  await page.emulateMedia({ colorScheme: 'light' })
-  await page.setViewportSize({ width: 1280, height: 900 })
-}
+import { shoot, speakGerman } from './support/pictures'
+import { endedManagement, stopOfARemovedApp, unfinishedRun } from './support/stops'
 
 test('an administrator makes a key, sees it once, takes it away and hands a stopped app back', async ({ page, cloud }) => {
   await page.goto('/admin/managers')
@@ -44,6 +24,7 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
 
   stopOfARemovedApp(cloud.databaseUrl, { id: 'harbour', name: 'Harbour' }, 'It sent mail to the wrong people')
   endedManagement(cloud.databaseUrl, { id: 'lighthouse', name: 'Lighthouse' }, 'terraform-prod')
+  unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'office')
   await page.reload()
   expect(await page.content()).not.toContain(secret)
   const keys = page.getByRole('list', { name: 'Keys of terraform-prod' })
@@ -59,6 +40,11 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
   await expect(keys.getByText('Revoked')).toBeVisible()
   await expect(keys.getByRole('button', { name: 'Revoke' })).toHaveCount(0)
 
+  const runs = page.getByRole('list', { name: 'What terraform-prod is setting up' })
+  await runs.getByRole('button', { name: 'End' }).click()
+  await page.getByRole('dialog', { name: 'End setting up “office”?' }).getByRole('button', { name: 'End' }).click()
+  await expect(runs).toHaveCount(0)
+
   const ended = page.getByRole('list', { name: 'No longer set up by a program' })
   await expect(ended.getByText('Lighthouse')).toBeVisible()
   await ended.getByRole('button', { name: 'Allow again' }).click()
@@ -72,9 +58,19 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' })
 
-  test('the page of the keys speaks German', async ({ page }) => {
+  test('the page of the keys speaks German', async ({ page, cloud }) => {
+    unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'intranet')
+    await speakGerman(page, cloud.url)
     await page.goto('/admin/managers')
     await expect(page.getByRole('heading', { name: 'Aus einer Datei verwaltet', level: 1 })).toBeVisible()
+    const runs = page.getByRole('list', { name: 'Was terraform-prod gerade einrichtet' })
+    await expect(runs.getByText('intranet')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Übersicht' })).toBeVisible()
+    await shoot(page, 'haengt')
+    await runs.getByRole('button', { name: 'Beenden' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await shoot(page, 'haengt-beenden')
+    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
     await page.getByRole('button', { name: 'Neuer Schlüssel' }).first().click()
     await expect(page.getByRole('dialog', { name: 'Neuer Schlüssel' }).getByLabel('Name des Programms')).toBeVisible()
     await shoot(page, 'neu')

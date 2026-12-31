@@ -1,13 +1,18 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use acloud_api::{PlannedAction, PlannedApp, StorePermission, WantedApp};
+use acloud_api::{
+    PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, StorePermission, WantedApp,
+};
 use acloud_apps::settings::SettingChange;
-use acloud_apps::{ComponentEdge, ComponentSubscription};
-use acloud_plugins::PluginManifest;
+use acloud_apps::{ComponentEdge, ComponentSubscription, more_by_itself};
+use acloud_plugins::{PluginManifest, unversioned};
 
 use super::found::Candidate;
 use super::settings_of::{changed_settings, changes, wanted_settings};
 use super::{Now, names, wires};
+use crate::events::event_title;
+
+type Titles = BTreeMap<(String, String), String>;
 
 pub(super) struct Checked {
     pub(super) candidate: Candidate,
@@ -74,7 +79,7 @@ pub(super) fn one(
         is_wanted_on: wanted.enabled,
         candidate,
     };
-    let mut all = differences(now, &checked);
+    let mut all = differences(now, &checked, &used.titles);
     all.append(&mut changes);
     let action = match active {
         None => PlannedAction::Install,
@@ -102,11 +107,19 @@ fn uses(edges: &[ComponentEdge], app: &str, digest: Option<&str>) -> BTreeSet<(S
         .collect()
 }
 
-fn listens(now: &Now, app: &str) -> BTreeSet<String> {
+fn event_name(one: &ComponentSubscription) -> String {
+    format!("{}/{}", one.source, one.name)
+}
+
+fn titled(event: &ComponentSubscription) -> (String, String) {
+    let name = event_name(event);
+    let says = format!("{} ({name})", event_title(event, "en"));
+    (name, says)
+}
+
+fn listens<'a>(now: &'a Now, app: &'a str) -> impl Iterator<Item = &'a ComponentSubscription> + 'a {
     let all = now.standing.subscriptions.iter();
-    all.filter(|one| one.consumer == app && one.approved)
-        .map(|one| format!("{}/{}", one.source, one.name))
-        .collect()
+    all.filter(move |one| one.consumer == app && one.approved)
 }
 
 fn active_digest<'a>(now: &'a Now, app: &str) -> Option<&'a str> {
@@ -114,69 +127,107 @@ fn active_digest<'a>(now: &'a Now, app: &str) -> Option<&'a str> {
     row.map(|row| row.digest.as_str())
 }
 
-fn granted_names(now: &Now, app: &str) -> BTreeSet<String> {
+fn permission_names(permissions: impl Iterator<Item = StorePermission>) -> Told {
+    permissions
+        .map(|one| (names::permission_name(&one), names::says(&one)))
+        .collect()
+}
+
+fn granted(now: &Now, app: &str) -> Told {
     let own = now.granted.iter().filter(|one| one.plugin == app);
-    own.map(|one| {
-        names::permission_name(&StorePermission {
-            capability: one.capability.clone(),
-            resource: Some(one.resource.clone()).filter(|resource| !resource.is_empty()),
-        })
-    })
-    .collect()
+    permission_names(own.map(|one| StorePermission {
+        capability: one.capability.clone(),
+        resource: Some(one.resource.clone()).filter(|resource| !resource.is_empty()),
+    }))
 }
 
 pub(super) fn needs_install(now: &Now, one: &Checked) -> bool {
     let app = &one.candidate.id;
     let digest = one.candidate.digest.as_str();
-    let events: BTreeSet<String> = event_names(&one.events);
+    let heard: BTreeSet<String> = listens(now, app).map(event_name).collect();
     active_digest(now, app) != Some(digest)
         || !one.permissions.iter().all(|wanted| now.holds(app, wanted))
         || uses(&now.approved, app, Some(digest)) != uses(&one.edges, app, None)
-        || listens(now, app) != events
+        || heard != one.events.iter().map(event_name).collect()
 }
 
-fn event_names(events: &[ComponentSubscription]) -> BTreeSet<String> {
-    let names = events.iter();
-    names
-        .map(|one| format!("{}/{}", one.source, one.name))
-        .collect()
-}
+type Told = BTreeMap<String, String>;
 
-fn compared(what: &str, before: &BTreeSet<String>, after: &BTreeSet<String>) -> Vec<String> {
-    let new = after
-        .difference(before)
-        .map(|name| format!("+ {what} {name}"));
-    let gone = before
-        .difference(after)
-        .map(|name| format!("- {what} {name}"));
+fn compared(part: PlannedPart, before: &Told, after: &Told) -> Vec<PlannedChange> {
+    let new = after.iter().filter(|(name, _)| !before.contains_key(*name));
+    let new = new.map(|(name, says)| {
+        PlannedChange::new((PlannedMark::Add, part), name, says).widening(true)
+    });
+    let gone = before.iter().filter(|(name, _)| !after.contains_key(*name));
+    let gone = gone.map(|(name, says)| PlannedChange::new((PlannedMark::Remove, part), name, says));
     new.chain(gone).collect()
 }
 
-fn differences(now: &Now, one: &Checked) -> Vec<String> {
+fn connections(now: &Now, uses: BTreeSet<(String, String)>, titles: &Titles) -> Told {
+    let told = uses.into_iter().map(|(interface, provider)| {
+        let interface = unversioned(&interface).to_owned();
+        let row = now.standing.active().find(|row| row.plugin == provider);
+        let known = || wires::offers_of(row?).remove(&interface);
+        let key = (interface.clone(), provider);
+        let title = titles.get(&key).cloned().or_else(known);
+        let title = title.filter(|title| !title.is_empty());
+        let title = title.unwrap_or_else(|| "Work together with it".to_owned());
+        let provider = key.1;
+        let says = format!("{title} (from {provider})");
+        (format!("{provider} {interface}"), says)
+    });
+    told.collect()
+}
+
+fn itself(now: &Now, one: &Checked) -> Vec<PlannedChange> {
+    let app = one.candidate.id.as_str();
+    let active = now.standing.active().find(|row| row.plugin == app);
+    if active.is_some_and(|row| row.digest == one.candidate.digest) {
+        return Vec::new();
+    }
+    let Ok(manifest) = serde_json::to_value(&one.candidate.manifest) else {
+        return Vec::new();
+    };
+    let wider = more_by_itself(active.map(|row| &row.manifest), &manifest);
+    wider
+        .map(|(section, says)| {
+            let says = format!("{says} ({section})");
+            PlannedChange::new((PlannedMark::Add, PlannedPart::Itself), section, says)
+                .widening(true)
+        })
+        .collect()
+}
+
+fn switched(mark: PlannedMark, says: &str) -> PlannedChange {
+    PlannedChange::new((mark, PlannedPart::Switch), "enabled", says)
+}
+
+fn differences(now: &Now, one: &Checked, titles: &Titles) -> Vec<PlannedChange> {
     let app = one.candidate.id.as_str();
     let digest = active_digest(now, app);
-    let names = |edges: BTreeSet<(String, String)>| -> BTreeSet<String> {
-        edges.into_iter().map(|(_, provider)| provider).collect()
-    };
-    let permissions = one.permissions.iter().map(names::permission_name).collect();
-    let mut found = compared("permission", &granted_names(now, app), &permissions);
+    let permissions = permission_names(one.permissions.iter().cloned());
+    let mut found = compared(PlannedPart::Permission, &granted(now, app), &permissions);
     let before = digest.map(|digest| uses(&now.approved, app, Some(digest)));
-    let before = names(before.unwrap_or_default());
     found.extend(compared(
-        "connection",
-        &before,
-        &names(uses(&one.edges, app, None)),
+        PlannedPart::Connection,
+        &connections(now, before.unwrap_or_default(), titles),
+        &connections(now, uses(&one.edges, app, None), titles),
     ));
     found.extend(compared(
-        "event",
-        &listens(now, app),
-        &event_names(&one.events),
+        PlannedPart::Event,
+        &listens(now, app).map(titled).collect(),
+        &one.events.iter().map(titled).collect(),
     ));
+    found.extend(itself(now, one));
     let is_on = now.standing.app(app).is_some_and(|record| record.enabled);
     match (is_on, one.is_wanted_on) {
-        (false, true) if digest.is_some() => found.push("switched on".to_owned()),
-        (true, false) => found.push("switched off".to_owned()),
-        (false, false) if digest.is_none() => found.push("installed switched off".to_owned()),
+        (false, true) if digest.is_some() => {
+            found.push(switched(PlannedMark::Add, "switched on"));
+        }
+        (true, false) => found.push(switched(PlannedMark::Remove, "switched off")),
+        (false, false) if digest.is_none() => {
+            found.push(switched(PlannedMark::Remove, "installed switched off"));
+        }
         _ => {}
     }
     found

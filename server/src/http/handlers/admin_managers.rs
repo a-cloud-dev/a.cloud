@@ -1,6 +1,6 @@
 use acloud_api::{CreatedManagerKey, WithdrawnThing};
 use acloud_apps::management::{self, Ending, Owned, Withdraw};
-use acloud_apps::{ComponentEdge, ComponentGrant, ComponentSubscription};
+use acloud_apps::{ComponentEdge, ComponentGrant, ComponentSubscription, give_up_set};
 use acloud_core::Cloud;
 use acloud_people::managers::{self, Ability, NewKey};
 use axum::http::HeaderMap;
@@ -239,6 +239,21 @@ pub(crate) async fn end_source(
 ) -> Result<Redirect> {
     let what = Ending::One(Owned::Source(&source));
     ended(&account.0, &cloud, &arrived, what).await
+}
+
+pub(crate) async fn end_run(
+    Authenticated(account): Authenticated<Account>,
+    Params((manager, set)): Params<(String, String)>,
+    cloud: Inject<Cloud>,
+    arrived: Request,
+) -> Result<Redirect> {
+    let operator = by::operator(&account, &arrived);
+    let mut tx = cloud.base.begin();
+    give_up_set(&mut tx, (&manager, &set), &operator.by(&cloud))
+        .await
+        .map_err(component_failure)?;
+    tx.commit().await?;
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn end_all(

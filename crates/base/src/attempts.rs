@@ -1,3 +1,7 @@
+use std::cmp::Ordering;
+
+use sqlx::PgConnection;
+
 use crate::secret::unix_now;
 use crate::{Db, Error, Result};
 
@@ -12,7 +16,21 @@ const COUNT: &str = "INSERT INTO login_attempts AS kept (key, attempts, started)
 const FORGET: &str = "DELETE FROM login_attempts WHERE key = $1";
 const TAKE_BACK: &str =
     "UPDATE login_attempts SET attempts = GREATEST(attempts - 1, 0) WHERE key = $1";
+const HOLD: &str = "INSERT INTO login_attempts AS kept (key, attempts, started) VALUES ($1, 0, $2)
+    ON CONFLICT (key) DO UPDATE SET
+        attempts = CASE WHEN kept.started <= $2 - $3 THEN 0 ELSE kept.attempts END,
+        started = CASE WHEN kept.attempts = 0 OR kept.started <= $2 - $3 THEN $2
+            ELSE kept.started END
+    RETURNING attempts";
+const ONE_MORE: &str = "UPDATE login_attempts SET attempts = attempts + 1 WHERE key = $1";
 const CLEAN_UP: &str = "DELETE FROM login_attempts WHERE started <= $1";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    Open,
+    JustOver,
+    Over,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Attempts {
@@ -44,6 +62,25 @@ impl Attempts {
             return Err(Error::Throttled);
         }
         Ok(attempts)
+    }
+
+    pub async fn hold(self, c: &mut PgConnection, key: &str) -> Result<Held> {
+        let attempts: i32 = sqlx::query_scalar(HOLD)
+            .bind(key)
+            .bind(unix_now())
+            .bind(self.window)
+            .fetch_one(c)
+            .await?;
+        Ok(match attempts.cmp(&self.limit) {
+            Ordering::Less => Held::Open,
+            Ordering::Equal => Held::JustOver,
+            Ordering::Greater => Held::Over,
+        })
+    }
+
+    pub async fn one_more(c: &mut PgConnection, key: &str) -> Result<()> {
+        sqlx::query(ONE_MORE).bind(key).execute(c).await?;
+        Ok(())
     }
 
     pub async fn clean_up(db: &Db) -> Result<()> {

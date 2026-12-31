@@ -4,6 +4,7 @@ use crate::support;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::confirmations::Unconfirmed;
+use acloud_core::installations::{State, Wanted};
 use acloud_core::testing::aging;
 use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
@@ -146,6 +147,45 @@ async fn the_storage_sweep_forgets_what_the_assistant_asked_and_nobody_answered(
 
     let left = aging::kept_confirmations(&cloud.db).await;
     assert_eq!(left.expect("count"), 0);
+}
+
+const fn notes(app: &str, actor: i64) -> Wanted<'_> {
+    Wanted {
+        app,
+        name: "Notes",
+        actor,
+        request: "first",
+    }
+}
+
+async fn states(cloud: &Cloud) -> [Option<State>; 2] {
+    let of = async |app| cloud.installations.state(app).await.expect("state");
+    [of("finished").await, of("running").await]
+}
+
+#[laravel::test(app = support::app)]
+async fn the_storage_sweep_forgets_a_finished_installation_after_a_day(app: Application) {
+    let ann = member(&app, "ann").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let (all, done) = (&cloud.installations, serde_json::json!("installed"));
+    for one in [notes("finished", ann), notes("running", ann)] {
+        all.begin(one, "worker").await.expect("begun");
+    }
+    let ended = all.end(notes("finished", ann), "worker", &done).await;
+    ended.expect("ended");
+
+    let nearly = aging::age_installations(&cloud.db, DAY - 60).await;
+    nearly.expect("age");
+    sweep(&app).await;
+    let stopped = Some(State::Stopped);
+    assert_eq!(
+        states(&cloud).await,
+        [Some(State::Over(done)), stopped.clone()]
+    );
+    aging::age_installations(&cloud.db, 61).await.expect("age");
+    sweep(&app).await;
+
+    assert_eq!(states(&cloud).await, [None, stopped]);
 }
 
 #[laravel::test(app = support::app)]

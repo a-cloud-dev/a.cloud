@@ -113,6 +113,72 @@ pub enum PlannedAction {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PlannedChange {
+    pub mark: PlannedMark,
+    pub part: PlannedPart,
+    pub name: String,
+    pub says: String,
+    pub widens: bool,
+}
+
+impl PlannedChange {
+    pub fn new(
+        (mark, part): (PlannedMark, PlannedPart),
+        name: impl Into<String>,
+        says: impl Into<String>,
+    ) -> Self {
+        Self {
+            mark,
+            part,
+            name: name.into(),
+            says: says.into(),
+            widens: false,
+        }
+    }
+
+    #[must_use]
+    pub fn widening(self, widens: bool) -> Self {
+        Self { widens, ..self }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedMark {
+    Add,
+    Change,
+    Remove,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedPart {
+    Permission,
+    Connection,
+    Event,
+    Server,
+    Secret,
+    Setting,
+    Itself,
+    Switch,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedSource {
+    pub id: String,
+    pub mark: PlannedMark,
+    pub url: String,
+    pub public_key: String,
+    pub is_newly_trusted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct PlannedApp {
     pub app: String,
     pub name: String,
@@ -120,7 +186,7 @@ pub struct PlannedApp {
     pub from: Option<String>,
     pub to: Option<String>,
     pub digest: Option<String>,
-    pub changes: Vec<String>,
+    pub changes: Vec<PlannedChange>,
     pub notes: Vec<String>,
 }
 
@@ -128,11 +194,12 @@ pub struct PlannedApp {
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ManagePlanView {
+    pub version: u8,
     pub seen: String,
     #[ts(type = "number")]
     pub revision: i64,
     pub is_changing: bool,
-    pub sources: Vec<String>,
+    pub sources: Vec<PlannedSource>,
     pub apps: Vec<PlannedApp>,
     pub notes: Vec<String>,
 }
