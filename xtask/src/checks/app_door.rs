@@ -9,10 +9,11 @@ use super::apps::{Function, constants_writing, functions, leading_to, writers};
 
 const APPS: &str = "crates/apps";
 const PLATFORM: &str = "crates/platform";
-pub(super) const DOORS: [&str; 6] = [
+pub(super) const DOORS: [&str; 7] = [
     "destroy",
     "enter",
     "enter_everything",
+    "enter_pool",
     "enter_source",
     "enter_to_adopt",
     "enter_to_try",

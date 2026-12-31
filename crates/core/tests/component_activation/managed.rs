@@ -89,7 +89,8 @@ async fn nobody_but_its_manager_changes_a_managed_app(db: PgPool) -> TestResult 
     world.stage(spec("other")).await?;
     taken(&world, &by, &["app", "middle", "base", "other"]).await?;
     committed(&world.cloud, async |tx| {
-        acloud_apps::registries::add(tx, &source(), &by).await
+        acloud_apps::registries::add(tx, &source(), &by).await?;
+        acloud_apps::pools::set_pool(tx, "chat", 1, &by).await
     })
     .await?;
 

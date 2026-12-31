@@ -1,8 +1,9 @@
+mod from_a_file;
+
 use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
-    Brought, Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet,
-    ComponentSubscription, Cutover, Expected, Schema, To, begin_run, bring_in, end_run,
-    give_up_runs, give_up_set, switch, switch_set, turn, undo_run, uninstall,
+    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet, ComponentSubscription,
+    Cutover, Expected, Schema, To, give_up_set, switch, switch_set, turn, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::By;
@@ -277,26 +278,6 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
     ]
 }
 
-async fn trying_brought(world: &World, by: &By<'_>) -> Tried {
-    let sources = [source()];
-    let mut tx = world.cloud.base.begin();
-    let brought = bring_in(&mut tx, (&sources, &[]), by).await;
-    drop(tx);
-    let at = ("terraform-prod", "main", "server-one");
-    let mut tx = world.cloud.base.begin();
-    let begun = begin_run(&mut tx, at, &Brought::default(), by).await;
-    let ended = end_run(&mut tx, 0, by).await;
-    let undone = undo_run(&mut tx, 0, by).await;
-    let given_up = give_up_runs(&world.cloud.base, &[], by).await;
-    vec![
-        ("bring_in", brought.map(drop)),
-        ("begin_run", begun.map(drop)),
-        ("end_run", ended),
-        ("undo_run", undone.map(drop)),
-        ("give_up_runs", given_up.map(drop)),
-    ]
-}
-
 async fn trying_management(world: &World, by: &By<'_>) -> Tried {
     let app = Owned::App("app");
     vec![
@@ -338,7 +319,8 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
-    tried.extend(trying_brought(world, by).await);
+    tried.extend(from_a_file::trying_brought(world, by).await);
+    tried.extend(from_a_file::trying_pools(world, by).await);
     Ok(tried)
 }
 
