@@ -135,8 +135,8 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <ManagedApp app={{ id, name: app.card.name, turnedOff: app.turnedOff }} management={app.management} />
         <Installations list={installations} about={id} />
-        {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
         <Withdrawn app={app} />
+        {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
         {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{problem}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>

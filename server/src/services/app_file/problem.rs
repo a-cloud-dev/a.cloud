@@ -80,7 +80,7 @@ impl Problem {
     fn with_sources_left(self, sources: &[String]) -> Self {
         let left = format!(
             "The apps were not changed, but these sources of apps and the trust in them stay: {}. \
-             An administrator can take the trust away under Admin, Advanced.",
+             An administrator can take the trust away under Administration, App sources.",
             sources.join(", ")
         );
         match self {

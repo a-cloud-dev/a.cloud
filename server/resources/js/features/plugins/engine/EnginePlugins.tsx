@@ -1,23 +1,15 @@
 import type { ComponentArtifactView } from '@/types/api'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { SelectField, Switch } from '@/ui/Fields'
+import { Switch } from '@/ui/Fields'
 import type { Ask } from './confirm'
-import { encodeSelection, select, shortDigest, type EnginePlugin, type Selection } from './engine'
-import { reviewSelection, type EngineActions } from './useEngineActions'
-import { VersionDetails } from './VersionDetails'
+import { shownVersion, type EnginePlugin } from './engine'
+import type { EngineActions } from './useEngineActions'
+import { VersionState } from './VersionState'
 
-type Props = {
-  plugins: EnginePlugin[]
-  active: ComponentArtifactView[]
-  selection: Selection
-  onSelect: (next: Selection) => void
-  actions: EngineActions
-  ask: Ask
-}
+type Props = { plugins: EnginePlugin[]; active: ComponentArtifactView[]; actions: EngineActions; ask: Ask }
 
-export function EnginePlugins({ plugins, active, selection, onSelect, actions, ask }: Props) {
+export function EnginePlugins({ plugins, active, actions, ask }: Props) {
   const t = useT()
 
   const toggle = (plugin: EnginePlugin, enabled: boolean) => {
@@ -34,32 +26,20 @@ export function EnginePlugins({ plugins, active, selection, onSelect, actions, a
   return (
     <Card title={t('admin.engine.plugins.title')} description={t('admin.engine.plugins.body')}>
       {plugins.length === 0 ? <p className="text-sm text-muted-foreground">{t('admin.engine.plugins.empty')}</p> : null}
-      {plugins.map((plugin) => (
-        <section key={plugin.id} aria-label={plugin.name} className="grid min-w-0 gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="min-w-0 break-all text-base font-semibold">{plugin.name}</h3>
-            <Switch label={t('admin.engine.plugins.enable', { name: plugin.name })} checked={plugin.enabled} disabled={actions.busy} onChange={(enabled) => toggle(plugin, enabled)} />
-          </div>
-          <div className="max-w-sm">
-            <SelectField label={t('admin.engine.plugins.choose', { name: plugin.name })} value={selection[plugin.id] ?? ''} onChange={(event) => onSelect(select(selection, plugin.id, event.target.value))}>
-              <option value="">{t('admin.engine.plugins.leftOut')}</option>
-              {plugin.versions.map((version) => (
-                <option key={version.digest} value={version.digest}>{`${version.version} (${shortDigest(version.digest)})`}</option>
-              ))}
-            </SelectField>
-          </div>
-          {plugin.versions.map((version) => (
-            <VersionDetails key={version.digest} version={version} active={active} />
-          ))}
-        </section>
-      ))}
-      {plugins.length === 0 ? null : (
-        <div className="flex justify-end">
-          <Button variant="filled" disabled={Object.keys(selection).length === 0} onClick={() => reviewSelection(encodeSelection(selection))}>
-            {t('admin.engine.plugins.review')}
-          </Button>
-        </div>
-      )}
+      <ul className="min-w-0 divide-y divide-border">
+        {plugins.map((plugin) => {
+          const version = shownVersion(plugin, active)
+          return (
+            <li key={plugin.id} className="flex items-center justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-words">{plugin.name}</p>
+                {version ? <VersionState version={version} active={active} /> : null}
+              </div>
+              <Switch label={t('admin.engine.plugins.enable', { name: plugin.name })} checked={plugin.enabled} disabled={actions.busy} onChange={(enabled) => toggle(plugin, enabled)} />
+            </li>
+          )
+        })}
+      </ul>
     </Card>
   )
 }

@@ -1495,6 +1495,7 @@ tests = [
   "crates/core/tests/component_activation/withdrawn.rs::an_overruled_version_keeps_its_pages_after_the_next_update",
   "server/tests/component_http/surface_late.rs::a_days_old_edition_ends_when_its_registry_stops_that_version",
   "server/resources/js/features/store/Withdrawn.dom.test.tsx::a stopped app says why and asks before it is turned on again",
+  "server/resources/js/pages/admin/App.dom.test.tsx::that a version was withdrawn is said before what else the app needs",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"
@@ -1518,6 +1519,12 @@ tests = [
   "crates/core/tests/it/registry_upgrade.rs::a_source_read_before_the_update_is_read_anew",
   "crates/plugins/tests/registry_token.rs::an_answer_that_nothing_changed_counts_only_when_it_was_asked_for",
   "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::a source shows the date of its list and warns when it is old",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::what is wrong with a source stands once in its own row, the worst first",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::above the list stands only that no source can be read at all",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::a source says how many apps it lists",
+  "crates/core/tests/component_activation/index_age.rs::a_kept_date_ahead_of_the_clock_outlives_every_older_list",
+  "crates/core/tests/it/registry_upgrade.rs::what_an_older_server_reads_after_the_update_is_read_anew",
+  "crates/core/tests/component_activation/undone.rs::an_address_that_is_taken_back_is_silent_only_from_then_on",
   "crates/core/tests/component_activation/index_age_restored.rs::a_backup_brings_no_older_list_back_and_locks_no_registry_out",
   "crates/core/tests/component_activation/index_age_restored.rs::a_backup_keeps_what_was_withdrawn_and_what_a_person_decided",
 ]
@@ -1536,6 +1543,10 @@ tests = [
   "server/tests/component_http/store_sources.rs::an_installed_app_is_updated_only_by_the_source_it_came_from",
   "server/tests/component_http/store_sources.rs::an_entry_with_a_name_no_app_can_have_is_left_out_and_reported",
   "server/tests/component_http/store_sources.rs::a_source_with_several_versions_offers_the_newest_that_is_not_withdrawn",
+  "server/tests/component_http/store_sources.rs::the_newest_version_that_fits_this_cloud_goes_before_a_newer_one",
+  "server/tests/component_http/store_sources.rs::an_early_version_is_offered_only_to_whoever_runs_one",
+  "crates/core/tests/it/registry_upgrade.rs::the_preset_source_is_called_like_the_store",
+  "crates/core/tests/it/registry_upgrade.rs::a_name_somebody_gave_the_preset_source_stays",
   "crates/core/tests/component_activation/publisher.rs::an_app_is_only_updated_from_the_registry_it_came_from",
   "server/resources/js/features/store/Sources.dom.test.tsx::each source shows its name and address and installs from there",
   "server/resources/js/features/store/Sources.dom.test.tsx::what an app may do is said only once its source is chosen",
@@ -1657,10 +1668,13 @@ tests = [
   "crates/platform/tests/suite/people.rs::the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it",
   "crates/platform/tests/suite/people.rs::a_thing_for_everyone_names_every_enabled_person_and_an_unknown_one_nobody",
   "crates/platform/tests/suite/people.rs::a_plugin_asks_for_the_people_through_its_interface",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::an administrator reads sources, apps and permissions in plain words",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::what only its makers need stays behind the technical details",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::apps that could not be started are told before everything else",
 ]
 [feature.ui]
 route = "/admin/store"
-control = "App sources, tab Trust and permissions: trusted sources, installed components, review, permissions and connections, generations"
+control = "App sources, tab Trust and permissions: trusted sources, installed apps, permissions and connections, Technical details: status, earlier states, versions, review"
 
 
 [[feature]]

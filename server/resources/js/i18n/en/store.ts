@@ -53,7 +53,7 @@ export const en = {
   'store.refused.server': '{name} could not be installed: it does not fit this a.cloud.',
   'store.refused.outdated': '{name} could not be installed: the app and this a.cloud do not fit together. Update both.',
   'store.refused.rights': '{name} could not be installed: it asks for rights this a.cloud does not give.',
-  'store.refused.token': '{name} could not be installed: its source did not let this server read it. Check the read token under Advanced, Sources.',
+  'store.refused.token': '{name} could not be installed: its source did not let this server read it. Check the read token under App sources.',
   'store.refused.changed': '{name} could not be installed: something changed in the meantime. Please try again.',
   'store.refused.unknown': '{name} could not be installed.',
   'store.refused.show': 'Show details',

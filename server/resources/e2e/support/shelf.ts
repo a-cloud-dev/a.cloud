@@ -46,7 +46,7 @@ export async function openShelf(title: string, writer: string, given: Record<str
     },
     trust: async (page) => {
       await page.getByRole('tab', { name: /^Trust and permissions/ }).click()
-      const trust = page.getByRole('switch', { name: `Trust components from ${name}` })
+      const trust = page.getByRole('switch', { name: `Trust apps from ${name}` })
       await trust.click()
       await expect(trust).toBeChecked()
     },

@@ -2,13 +2,32 @@ import { useState } from 'react'
 import { KeyRoundIcon, MoreVerticalIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import type { PluginRegistryView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
+import { serverError } from '@/i18n/serverErrors'
 import { Frame } from '@/ui/Box'
 import { Button, IconButton } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { StatusChip } from '@/ui/kit'
 import { EnterToken, RemoveToken } from './RegistryToken'
 
 type Props = { registry: PluginRegistryView; isSyncing: boolean; onSync: () => void }
+
+function Trouble({ registry: { syncError, syncedAt, isListOld } }: { registry: PluginRegistryView }) {
+  const t = useT()
+  if (syncError === null && !isListOld) return null
+  const failed = syncedAt === null ? 'admin.store.registryUnreachable' : 'admin.store.registryTrouble'
+  return (
+    <Callout tone={syncError === null ? 'warning' : 'danger'} title={t(syncError === null ? 'admin.store.listOld' : failed)} className="mt-3">
+      {syncError === null ? null : <p className="break-words">{serverError(t, syncError)}</p>}
+      {isListOld ? (
+        <p>
+          {syncError === null ? null : `${t('admin.store.listOld')} `}
+          {t('admin.store.listOldBody')}
+        </p>
+      ) : null}
+    </Callout>
+  )
+}
 
 export function RegistryRow({ registry, isSyncing, onSync }: Props) {
   const t = useT()
@@ -30,13 +49,14 @@ export function RegistryRow({ registry, isSyncing, onSync }: Props) {
           {token ? <p className="text-xs text-muted-foreground">{token.setBy === null ? t('admin.store.tokenSetOn', { date: setOn }) : t('admin.store.tokenSetBy', { date: setOn, name: token.setBy })}</p> : null}
         </div>
         <div className="flex items-center gap-2">
-          <StatusChip tone="neutral" label={`${registry.pluginCount}`} />
+          <StatusChip outlined label={t.plural('admin.store.appCount', registry.pluginCount)} />
           <Button variant="outlined" compact icon={RefreshCwIcon} disabled={isSyncing} onClick={onSync}>
             {t('admin.store.sync')}
           </Button>
           <Menu align="end" trigger={<IconButton small icon={MoreVerticalIcon} label={t('admin.store.registryMore', { name: registry.name })} />} entries={entries} />
         </div>
       </div>
+      <Trouble registry={registry} />
       {asked === 'enter' ? <EnterToken registry={registry} onClose={() => setAsked(null)} /> : null}
       {asked === 'remove' ? <RemoveToken registry={registry} onClose={() => setAsked(null)} /> : null}
     </Frame>
