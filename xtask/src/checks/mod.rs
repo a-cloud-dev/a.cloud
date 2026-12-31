@@ -2,6 +2,7 @@ mod agents;
 mod app_logic;
 mod apps;
 mod boundaries;
+mod browser_waits;
 mod comments;
 pub mod compat;
 mod contract;
@@ -117,6 +118,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "secrets",
         run: secrets::run,
+    },
+    Check {
+        name: "browser-waits",
+        run: browser_waits::run,
     },
     Check {
         name: "test-programs",

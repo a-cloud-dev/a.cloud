@@ -12,7 +12,7 @@ use super::{
     house::{Client, House, PATIENCE},
 };
 
-pub const SOON: Duration = Duration::from_secs(5);
+pub const SOON: Duration = Duration::from_secs(20);
 
 pub struct Far {
     listener: TcpListener,

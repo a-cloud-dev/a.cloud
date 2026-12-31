@@ -1,8 +1,9 @@
 use acloud_files::shares::{Grantee, Terms};
 use acloud_files::uploads::{Space, Upload};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acloud_base::Error;
+use acloud_base::rights::WITHDRAWN_WITHIN;
 use acloud_core::Cloud;
 use acloud_core::users::UserUpdate;
 use acloud_files::Permissions;
@@ -26,7 +27,6 @@ async fn revocations_reach_other_processes_within_moments(db: PgPool) {
         .await
         .unwrap();
     let c2 = Cloud::with_pool(db.clone(), dir2.path()).unwrap();
-    tokio::time::sleep(Duration::from_millis(500)).await;
     let id = user(&w1, "alice").await;
     let (_, secret) = w1.cloud.tokens.issue(id, "dev").await.unwrap();
     assert!(
@@ -54,7 +54,7 @@ async fn revocations_reach_other_processes_within_moments(db: PgPool) {
         .update(&acloud_core::iam::By::System("test"), id, &update)
         .await
         .unwrap();
-    let mut remaining = 40;
+    let withdrawn = Instant::now();
     loop {
         let token = c2.tokens.authenticate("alice", &secret, "ip1").await;
         let password = c2
@@ -64,9 +64,8 @@ async fn revocations_reach_other_processes_within_moments(db: PgPool) {
         if token.is_err() && password.is_err() {
             break;
         }
-        remaining -= 1;
         assert!(
-            remaining > 0,
+            withdrawn.elapsed() < WITHDRAWN_WITHIN,
             "the other process kept serving a disabled user"
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -78,7 +77,6 @@ async fn revoked_tokens_stop_working_in_other_processes(db: PgPool) {
     let w1 = world(db.clone());
     let dir2 = tempfile::tempdir().unwrap();
     let c2 = Cloud::with_pool(db.clone(), dir2.path()).unwrap();
-    tokio::time::sleep(Duration::from_millis(500)).await;
     let id = user(&w1, "alice").await;
     let (token, secret) = w1.cloud.tokens.issue(id, "dev").await.unwrap();
     assert!(
@@ -88,15 +86,14 @@ async fn revoked_tokens_stop_working_in_other_processes(db: PgPool) {
             .is_ok()
     );
     w1.cloud.tokens.revoke(id, token.id).await.unwrap();
-    let mut remaining = 40;
+    let withdrawn = Instant::now();
     while c2
         .tokens
         .authenticate("alice", &secret, "ip1")
         .await
         .is_ok()
     {
-        remaining -= 1;
-        assert!(remaining > 0);
+        assert!(withdrawn.elapsed() < WITHDRAWN_WITHIN);
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }

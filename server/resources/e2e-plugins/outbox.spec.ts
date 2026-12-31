@@ -20,11 +20,14 @@ test('on a phone the round button goes and comes with a list that scrolls in a f
   await start(page, 'outbox')
   const round = page.locator('[data-slot="round-action"]')
   const list = page.frameLocator('iframe[title="Messages"]').locator('[data-list]')
-  const scroll = (by: number) => list.evaluate((element, top) => element.scrollBy({ top, behavior: 'instant' }), by)
+  const scroll = (by: number) =>
+    list.evaluate((element, top) => {
+      element.scrollBy({ top, behavior: 'instant' })
+      return new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+    }, by)
   await expect(list).toBeVisible()
   await expect(round).toHaveCSS('opacity', '1')
   await scroll(300)
-  await page.waitForTimeout(100)
   await scroll(100)
   await expect(round).toHaveCSS('opacity', '0')
   await scroll(-20)

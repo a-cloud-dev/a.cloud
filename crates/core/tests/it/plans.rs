@@ -1,5 +1,7 @@
 use acloud_base::{Ask, Ctx};
-use acloud_core::testing::plans::{Plans, fill_folder, looks_into, plan_here, trash_all_below};
+use acloud_core::testing::plans::{
+    Plans, fill_folder, looks_into, plan_here, rows_read, share_everything_below, trash_all_below,
+};
 use acloud_core::testing::plugin_fill::analyze;
 use acloud_files::{By, Of, Permissions, View, list, whole};
 use sqlx::PgPool;
@@ -139,4 +141,34 @@ async fn a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one(pool
     }
 
     assert!(found.iter().all(|(few, many)| few == many), "{found:?}");
+}
+
+async fn shares_read(pool: &PgPool, me: i64, folder: i64, plans: Plans) -> i64 {
+    let (db, _) = one_connection_and_gate(pool).await;
+    let ctx = Ctx::person(me, &Open);
+    let mut tx = db.begin();
+    let c = tx.conn().await.unwrap();
+    plan_here(c, plans).await.unwrap();
+    let before = rows_read(c, "shares").await.unwrap();
+    let found = whole(c, &ctx, Of::Folder(folder)).await.unwrap();
+    assert_eq!(found.len(), usize::try_from(FEW).unwrap());
+    rows_read(c, "shares").await.unwrap() - before
+}
+
+#[sqlx::test]
+async fn a_listing_reads_no_more_shares_however_many_there_are_elsewhere(pool: PgPool) {
+    let w = world(pool.clone());
+    let ann = user(&w, "ann").await;
+    let root = root_id(&w, ann).await;
+    let small = dir(&w, ann, root, "small").await.node.id;
+    let large = dir(&w, ann, root, "large").await.node.id;
+    fill_folder(&pool, small, FEW).await.unwrap();
+    fill_folder(&pool, large, 20_000).await.unwrap();
+    share_everything_below(&pool, large).await.unwrap();
+    analyze(&pool).await.unwrap();
+
+    for plans in Plans::BOTH {
+        let read = shares_read(&pool, ann, small, plans).await;
+        assert!(read < 100, "{plans:?}: {read} rows of shares");
+    }
 }

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Request } from '@playwright/test'
+import { painted, timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const GAPS_MS = [0, 10, 20, 40]
@@ -15,6 +16,11 @@ for (const slow of ['Jonas', 'Mira'])
       await new Promise((resolve) => setTimeout(resolve, SLOW_MS))
       await route.continue().catch(() => undefined)
     })
+    const open = new Set<Request>()
+    page.on('request', (request) => void (request.url().includes('/talk/') && open.add(request)))
+    page.on('requestfinished', (request) => void open.delete(request))
+    page.on('requestfailed', (request) => void open.delete(request))
+    await page.clock.install()
     for (const gap of GAPS_MS) {
       await page.goto('/apps/showcase/talk/Lea')
       await expect(page.getByText('Open: Lea')).toBeVisible()
@@ -25,10 +31,11 @@ for (const slow of ['Jonas', 'Mira'])
       }
       const [first, last] = [await at('Jonas'), await at('Mira')]
       await page.mouse.click(...first)
-      await page.waitForTimeout(gap)
+      await timePasses(page, gap)
       await page.mouse.click(...last)
       await expect(page.getByText('Open: Mira')).toBeVisible()
-      await page.waitForTimeout(SLOW_MS + 200)
+      await expect.poll(() => open.size).toBe(0)
+      await painted(page)
       await expect(page.getByText('Open: Mira'), `${gap} ms apart`).toBeVisible()
       await expect(page).toHaveURL(/\/talk\/Mira$/)
     }
@@ -63,7 +70,7 @@ test('a call shows above an open window of an app on a phone and can be answered
   const card = page.locator('[data-slot="notice"]')
   await expect(card).toContainText('is calling')
   await page.screenshot({ path: `test-results/call-above-window-${info.project.name}.png` })
-  await card.getByRole('button', { name: 'Answer' }).click({ timeout: 3_000 })
+  await card.getByRole('button', { name: 'Answer' }).click()
   await expect(card).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: 'New letter' })).toBeVisible()
 })

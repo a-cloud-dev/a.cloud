@@ -56,7 +56,7 @@ async fn reserved(pool: &PgPool) -> i64 {
 }
 
 async fn until_reserved(pool: &PgPool, is_reached: impl Fn(i64) -> bool) {
-    for _ in 0..200 {
+    for _ in 0..800 {
         if is_reached(reserved(pool).await) {
             return;
         }

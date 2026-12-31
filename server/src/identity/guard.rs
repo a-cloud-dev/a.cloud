@@ -1,7 +1,7 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
 use laravel::auth::Auth;
-use laravel::http::header::SET_COOKIE;
+use laravel::http::header::{HeaderName, HeaderValue, SET_COOKIE};
 use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
@@ -11,6 +11,8 @@ use crate::services::signed_in;
 use crate::support::Account;
 
 const RELOAD_HEADER: &str = "x-page-reload";
+const PURPOSE: HeaderName = HeaderName::from_static("purpose");
+const STREAMS: [&str; 2] = ["/news/stream", "/apps/{plugin}/watch/{viewer}/{about}"];
 const ENDED: &str = "sign_in_ended";
 const XSRF_COOKIE: &str = "XSRF-TOKEN";
 
@@ -35,6 +37,19 @@ fn is_never_a_page(accepted: &str) -> bool {
     ["text/event-stream", "application/json", "image/"]
         .iter()
         .any(|kind| accepted.starts_with(kind))
+}
+
+#[middleware]
+pub async fn only_pages_are_led_back_to(mut request: Request, next: Next) -> Response {
+    let is_stream = request
+        .current_route()
+        .is_some_and(|route| STREAMS.contains(&route.uri()));
+    if *request.method() == Method::GET && (is_stream || is_asked_by_a_page(&request)) {
+        request
+            .headers_mut()
+            .insert(PURPOSE, HeaderValue::from_static("prefetch"));
+    }
+    next.run(request).await
 }
 
 #[middleware]

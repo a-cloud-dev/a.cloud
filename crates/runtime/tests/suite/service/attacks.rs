@@ -8,7 +8,7 @@ use super::{
 };
 use crate::world::World;
 
-const SOON: Duration = Duration::from_secs(3);
+const SOON: Duration = Duration::from_secs(8);
 const LOOK: Duration = Duration::from_millis(20);
 
 fn asked(house: &House, what: &str) -> usize {

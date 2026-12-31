@@ -33,10 +33,10 @@ async fn a_client_may_send_its_first_encrypted_bytes_at_once() {
 async fn the_switch_does_not_wait_for_a_busy_part() {
     let house = House::open(ServiceLimits::default()).await;
     let mut client = house.enter().await;
-    assert_eq!(client.ask("secure-and-rest 1500").await, "go");
+    assert_eq!(client.ask("secure-and-rest 5000").await, "go");
     let begun = std::time::Instant::now();
     let mut client = house.encrypt(client.into_inner()).await;
-    assert!(begun.elapsed().as_millis() < 1_400);
+    assert!(begun.elapsed().as_millis() < 4_900);
     assert_eq!(client.ask("secret").await, "yes");
 }
 
@@ -55,7 +55,7 @@ async fn commands_sent_along_with_the_switch_are_thrown_away() {
 async fn commands_the_server_read_before_the_switch_never_reach_the_part() {
     let house = House::open(ServiceLimits::default()).await;
     let mut client = house.enter().await;
-    client.say("receive-and-secure 600").await;
+    client.say("receive-and-secure 3000").await;
     tokio::time::sleep(Duration::from_millis(200)).await;
     client.say("echo smuggled").await;
     assert_eq!(client.hear().await, "go");

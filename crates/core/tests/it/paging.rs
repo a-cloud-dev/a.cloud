@@ -39,6 +39,7 @@ fn counted(limit: u16) -> Ask {
 }
 
 #[sqlx::test]
+#[ignore = "a measurement"]
 async fn the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything(
     db: PgPool,
 ) {

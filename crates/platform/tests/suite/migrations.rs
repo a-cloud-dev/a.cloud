@@ -108,7 +108,17 @@ async fn a_login_created_during_a_migration_reaches_the_new_tables() {
 async fn an_abandoned_migration_leaves_no_login_behind() {
     let env = Env::migrated().await;
     let migrating = upgrade(&env, stmt::SLOW_MIGRATION);
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    let begun = async {
+        while !store::migrator_can_log_in(&env.cloud.db, NOTES)
+            .await
+            .unwrap()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(MIGRATION_PATIENCE, begun)
+        .await
+        .unwrap();
     migrating.abort();
 
     let mut is_open = true;

@@ -32,6 +32,7 @@ pub struct TestHost {
     pub gone: Mutex<HashSet<i64>>,
     pub is_closed_house: AtomicBool,
     pub sign_ins: Semaphore,
+    pub go_on: Semaphore,
     pub asked: Mutex<Vec<String>>,
     pub routes: Mutex<HashMap<String, Vec<SocketAddr>>>,
     pub on_the_way: Arc<AtomicUsize>,
@@ -69,6 +70,10 @@ impl ServiceHost for TestHost {
             "upper" => Ok(input.to_ascii_uppercase()),
             "slow" => {
                 tokio::time::sleep(Duration::from_millis(300)).await;
+                Ok(input)
+            }
+            "held" => {
+                self.go_on.acquire().await.unwrap().forget();
                 Ok(input)
             }
             "lost" => panic!("the step is lost"),
@@ -271,6 +276,7 @@ impl House {
             gone: Mutex::default(),
             is_closed_house: AtomicBool::new(false),
             sign_ins: Semaphore::new(100),
+            go_on: Semaphore::new(0),
             asked: Mutex::default(),
             routes: Mutex::default(),
             on_the_way: Arc::default(),

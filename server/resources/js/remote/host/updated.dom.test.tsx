@@ -152,24 +152,53 @@ test('an update comes after the field is left, also when the server answers righ
   expect(edition()).toBe('newer')
 })
 
-const aMinuteLater = () => {
+const HOUR = 60 * 60_000
+
+const anHourLater = () => {
   const now = performance.now()
-  vi.spyOn(performance, 'now').mockReturnValue(now + 60_001)
+  vi.spyOn(performance, 'now').mockReturnValue(now + HOUR)
   const reached = edition()
   vi.mocked(performance.now).mockRestore()
   return reached
 }
 
-test('an update comes when nobody has written for a minute and the app has heard every letter', async () => {
+test('an update waits until the field is left, however long nobody writes in it', async () => {
   await writing('finder')
 
-  expect(aMinuteLater()).toBe('newer')
+  expect(anHourLater()).toBe('older')
+  expect(document.activeElement).toBe(field())
+
+  await leave()
+  await wait(400)
+  expect(edition()).toBe('newer')
+})
+
+test('an update waits for a field that has the keyboard before the first letter', async () => {
+  const { show } = await opened('finder')
+  await act(async () => field()?.focus())
+
+  await show(newer)
+
+  expect(edition()).toBe('older')
+  expect(holdsWork(sessionFor(newer))).toBe(false)
+})
+
+test('a field that is taken out of the page holds nothing back', async () => {
+  const { show } = await opened('finder')
+  const input = document.body.appendChild(document.createElement('input'))
+  input.focus()
+  await show(newer)
+  expect(edition()).toBe('older')
+
+  input.remove()
+
+  expect(edition()).toBe('newer')
 })
 
 test('words the app hears only when the field is left outlive any pause', async () => {
   await writing()
 
-  expect(aMinuteLater()).toBe('older')
+  expect(anHourLater()).toBe('older')
 
   await leave()
   await wait(400)
@@ -190,6 +219,7 @@ test('a text that several people share takes the update at once, also while some
   const shared = document.body.appendChild(document.createElement('div'))
   shared.dataset.sharedText = ''
   const words = shared.appendChild(document.createElement('textarea'))
+  words.focus()
   words.dispatchEvent(new Event('input', { bubbles: true }))
   expect(holdsWork(sessionFor(older))).toBe(false)
 
@@ -203,6 +233,7 @@ test.each(['number', 'date', 'email'])('an update waits while somebody writes in
   await opened('finder')
   const input = Object.assign(document.createElement('input'), { type: kind })
   document.body.append(input)
+  input.focus()
 
   input.dispatchEvent(new Event('input', { bubbles: true }))
 

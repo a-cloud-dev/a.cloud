@@ -99,17 +99,18 @@ async fn withdrawing_ends_an_answer_that_is_still_arriving() {
         let (env, dir) = ready(&web).await;
         let other = elsewhere(&env, &dir).await;
         let url = web.url(OWN, "/drip");
-        let started = Instant::now();
 
-        let (line, ()) = tokio::join!(get(&env, &url, &[]), async {
+        let (line, since) = tokio::join!(get(&env, &url, &[]), async {
             while web.seen().is_empty() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
+            let since = Instant::now();
             withdraw(&env, &other, what, web.port).await;
+            since
         });
 
         assert_eq!(line, "err:denied:", "{what:?}");
-        assert!(started.elapsed() < PROMPT, "{what:?}");
+        assert!(since.elapsed() < PROMPT, "{what:?}");
     }
 }
 
@@ -121,21 +122,22 @@ async fn withdrawing_ends_an_answer_of_a_public_host_that_is_still_arriving() {
         let dir = tempfile::tempdir().unwrap();
         let other = elsewhere(&env, &dir).await;
         let url = web.url(PUBLIC, "/drip");
-        let started = Instant::now();
 
-        let (line, ()) = tokio::join!(get(&env, &url, &[]), async {
+        let (line, since) = tokio::join!(get(&env, &url, &[]), async {
             while web.seen().is_empty() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
+            let since = Instant::now();
             if is_app_off {
                 withdraw(&env, &other, Withdrawal::App, web.port).await;
             } else {
                 revoke(&other, "http", Some(PUBLIC)).await;
             }
+            since
         });
 
         assert_eq!(line, "err:denied:", "app off: {is_app_off}");
-        assert!(started.elapsed() < PROMPT, "app off: {is_app_off}");
+        assert!(since.elapsed() < PROMPT, "app off: {is_app_off}");
     }
 }
 

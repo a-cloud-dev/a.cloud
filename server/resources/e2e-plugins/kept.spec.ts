@@ -36,7 +36,7 @@ test('a kept window runs on while the person is in another app, and leads back',
   await page.emulateMedia({ colorScheme: 'light' })
   await shot('home-phone')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.waitForTimeout(2000)
+  await expect.poll(() => seconds(page)).toBeGreaterThanOrEqual(Math.max(before, 0) + 2)
 
   await pill.getByRole('button', { name: 'Back to Tea timer' }).click()
   await expect(page).toHaveURL(/\/apps\/easel\/timer/)

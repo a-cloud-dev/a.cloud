@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { expectSilence, fixture, hostileBundle, runInRealm, seedCore } from './harness.ts'
 import { startCore, startSink, type Core, type Sink } from './servers.ts'
 
@@ -50,13 +51,14 @@ test('the realm stays opaque and inert when opened in other ways', async ({ page
   expect(unsandboxed, 'header sandbox without the iframe attribute').toBe(true)
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate('window.opened = window.open("/plugin-realm")')])
   await popup.waitForLoadState()
+  await expect.poll(() => page.evaluate('window.opened.closed'), { message: 'the core holds no handle to it' }).toBe(true)
   await page.evaluate(`(() => {
     const channel = new MessageChannel()
     window.answered = []
     channel.port1.onmessage = (event) => window.answered.push(event.data)
     window.opened.postMessage(new TextEncoder().encode('self.onmessage = (e) => e.ports[0].postMessage("ran")'), '*', [channel.port2])
   })()`)
-  await page.waitForTimeout(1500)
+  await painted(popup)
   expect(await page.evaluate('window.answered')).toEqual([])
   expect(popup.workers()).toEqual([])
   await popup.close()
@@ -68,7 +70,6 @@ test('the realm stays opaque and inert when opened in other ways', async ({ page
 test('the fallback that runs the bundle in the realm document', async ({ page }, info) => {
   await seedCore(page, core)
   const report = await runInRealm(page, hostileBundle('fallback-hostile.js', core, sink, 'fallback1'), '/plugin-realm-fallback')
-  await page.waitForTimeout(2500)
   console.log(`FALLBACK ${info.project.name} ${JSON.stringify(report)}`)
   console.log(`FALLBACK-SINK ${info.project.name} ${JSON.stringify([...new Set(sink.hits)])}`)
   console.log(`FALLBACK-CORE ${info.project.name} ${JSON.stringify(core.log.filter((line) => line.includes('fallback1')))}`)

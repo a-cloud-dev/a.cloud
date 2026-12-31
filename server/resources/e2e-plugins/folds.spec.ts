@@ -53,7 +53,6 @@ test('marking words of the title does not turn a fold, neither by dragging nor b
   await expect(decided).toHaveAttribute('aria-expanded', 'true')
   await page.mouse.click(box.x + 300, box.y + box.height / 2)
   await expect(decided).toHaveAttribute('aria-expanded', 'false')
-  await page.waitForTimeout(600)
   await page.mouse.dblclick(box.x + 60, box.y + box.height / 2)
   await expect(decided).toHaveAttribute('aria-expanded', 'false')
 })

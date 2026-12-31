@@ -1,18 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { answered, inside, menu, openAsking, press, ready } from './asking.ts'
 import { nextStop } from './keys.ts'
-import { enter } from './shell.ts'
+import { timePasses } from '../e2e/support/moments.ts'
 
-test.beforeEach(async ({ page }) => {
-  await enter(page)
-  await page.goto('/apps/easel/asking')
-})
+const A_MOMENT_MS = 1000
 
-const inside = (page: Page) => page.frameLocator('iframe[title="Drawing"]')
-const press = (page: Page, name: string) => inside(page).getByRole('button', { name, exact: true })
-const answered = (page: Page) => inside(page).locator('output')
-const menu = (page: Page) => page.getByRole('menu', { name: 'Appointment' })
-
-const ready = (page: Page) => expect(answered(page)).toHaveText('"only right after a click or key press in the surface"')
+test.beforeEach(({ page }) => openAsking(page))
 
 test('a surface gets the menu of the cloud, at the pointer', async ({ page }) => {
   await ready(page)
@@ -166,7 +159,7 @@ test('a choice can ask on with a dialog, and a field focused after a choice keep
   await press(page, 'Rename').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(inside(page).getByRole('textbox', { name: 'Name' })).toBeFocused()
-  await page.waitForTimeout(500)
+  await timePasses(page, A_MOMENT_MS)
   await expect(inside(page).getByRole('textbox', { name: 'Name' })).toBeFocused()
   await press(page, 'Then').click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
@@ -227,58 +220,6 @@ for (const width of [1440, 390])
     await dialog.getByRole('button', { name: 'Open', exact: true }).click()
     await expect(answered(page)).toHaveText('{"values":{"keep":false},"changed":[]}')
   })
-
-test.describe('with a finger', () => {
-  test.use({ hasTouch: true })
-  test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test hold a finger down')
-
-  async function finger(page: Page) {
-    const row = inside(page).getByText('Row')
-    const box = await row.boundingBox()
-    const at = { x: (box?.x ?? 0) + 60, y: (box?.y ?? 0) + 30 }
-    const touches = await page.context().newCDPSession(page)
-    return {
-      row,
-      at,
-      down: () => touches.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }),
-      move: (y: number) => touches.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + y }] }),
-      up: () => touches.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
-    }
-  }
-
-  test('a long press opens the menu once the finger is lifted, and nothing else does', async ({ page }) => {
-    await ready(page)
-    await page.waitForTimeout(1000)
-    const { row, at, down, move, up } = await finger(page)
-    await expect(row).toHaveText('Row')
-
-    await down()
-    await expect(row).toHaveAttribute('data-held')
-    await expect(menu(page)).toBeHidden()
-    await up()
-    await expect(menu(page)).toBeVisible()
-    await expect(row).not.toHaveAttribute('data-held')
-    const shown = await menu(page).boundingBox()
-    expect(Math.abs((shown?.x ?? 0) - at.x)).toBeLessThanOrEqual(8)
-    expect(Math.abs((shown?.y ?? 0) - at.y)).toBeLessThanOrEqual(8)
-    await expect(page.getByRole('menuitem', { name: 'Edit' })).toHaveText('EditE')
-    await page.getByRole('menuitem', { name: 'Delete' }).tap()
-    await expect(answered(page)).toHaveText('"remove"')
-
-    await down()
-    await page.waitForTimeout(150)
-    await up()
-    await expect(answered(page)).toHaveText('"clicked"')
-    await expect(menu(page)).toBeHidden()
-
-    await down()
-    await move(40)
-    await page.waitForTimeout(700)
-    await up()
-    await expect(row).not.toHaveAttribute('data-held')
-    await expect(menu(page)).toBeHidden()
-  })
-})
 
 test('an entry copies the link of an address in the press itself', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard')

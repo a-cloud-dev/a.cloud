@@ -141,7 +141,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_load_that_hangs_refuses_in_time_and_holds_nobody_up_after() {
         let loads = Loads::<u64>::default();
         let hangs = || loads.begun_after_now(|_| std::future::pending());

@@ -1,8 +1,11 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 import { act, clear, EMPTY, get, heldIn, keys, openVault, put, steer, vaultOf } from './vault.ts'
 
 test.beforeEach(async ({ page }) => enter(page))
+
+const locksAskedFor = (page: Page) => page.evaluate(async () => (await navigator.locks.query()).pending?.filter(({ name }) => name?.includes('"held"')).length)
 
 test('a store keeps bytes over a reload and names several at once', async ({ page }) => {
   const vault = await openVault(page)
@@ -123,8 +126,10 @@ test('two tabs are one device: they share the store, count together and wait for
 
   await one.evaluate(`void window.surface.store.lock('held', () => new Promise(() => {})); 0`)
   await one.evaluate(`window.surface.store.keys()`)
-  const waiting = act(two, `return store.lock('held', async () => 'mine now')`)
-  expect(await Promise.race([waiting, beside.waitForTimeout(500).then(() => 'waits')])).toBe('waits')
+  let isIn = false
+  const waiting = act(two, `return store.lock('held', async () => 'mine now')`).finally(() => (isIn = true))
+  await expect.poll(() => locksAskedFor(beside)).toBe(1)
+  expect(isIn).toBe(false)
   await page.goto('/files')
   expect(await waiting).toEqual({ value: 'mine now' })
 })
@@ -182,14 +187,16 @@ test('without the server a new page gets no store, an open one goes on', async (
 
 test('a surface that is refused or clears again and again asks the server once every few seconds', async ({ page }) => {
   await steer(page, 'app=easel&is=off')
+  await page.clock.install()
   const vault = await openVault(page)
+  await page.clock.pauseAt(Date.now() + 60_000)
   const refused = await act(vault, `const codes = new Set(); for (let at = 0; at < 60; at += 1) await store.keys().catch(({ code }) => codes.add(code)); return [...codes]`)
   expect(refused).toEqual({ value: ['unavailable'] })
   const { asked } = await steer(page, 'app=easel&is=open')
   expect(asked).toBeLessThanOrEqual(2)
 
   await vault.evaluate(`for (let at = 0; at < 60; at += 1) void window.surface.store.clear().catch(() => undefined); 0`)
-  await page.waitForTimeout(3000)
+  await timePasses(page, 3000)
   expect((await steer(page, '')).asked - asked).toBeLessThanOrEqual(2)
 })
 

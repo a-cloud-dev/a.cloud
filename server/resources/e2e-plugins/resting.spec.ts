@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Actions for the selection' })
@@ -80,6 +81,9 @@ test.describe('with a finger', () => {
     return send
   }
   const opened = (page: Page) => page.getByText('Last opened:')
+  const LONGER_THAN_A_HOLD_MS = 1000
+
+  test.beforeEach(({ page }) => page.clock.install())
 
   test('a long press starts choosing while the finger is still down, and does not open the row', async ({ page }) => {
     await start(page, 'shape=tabs')
@@ -87,8 +91,8 @@ test.describe('with a finger', () => {
     await send('touchStart')
     await expect(bar(page).getByRole('status')).toHaveText('1 selected')
     await send('touchEnd')
-    await page.waitForTimeout(400)
-    await expect(bar(page).getByRole('status')).toHaveText('1 selected')
+    await tick(page, 3)
+    await expect(bar(page).getByRole('status')).toHaveText('2 selected')
     await expect(opened(page)).toHaveText('Last opened: nothing')
   })
 
@@ -99,7 +103,8 @@ test.describe('with a finger', () => {
     const send = await finger(page)
     await send('touchStart')
     await send('touchMove', -40)
-    await page.waitForTimeout(700)
+    await timePasses(page, LONGER_THAN_A_HOLD_MS)
+    await expect(bar(page)).toHaveCount(0)
     await send('touchEnd')
     await expect(bar(page)).toHaveCount(0)
   })
