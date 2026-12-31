@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::share::Pace;
@@ -7,6 +9,7 @@ pub(super) const CHUNK: usize = 8 * KIB;
 
 #[derive(Clone, Debug)]
 pub struct ServiceLimits {
+    pub servers: Arc<AtomicUsize>,
     pub max_connections: usize,
     pub max_unidentified_per_address: usize,
     pub max_line_out_bytes: usize,
@@ -47,6 +50,7 @@ pub struct ServiceLimits {
 impl Default for ServiceLimits {
     fn default() -> Self {
         Self {
+            servers: Arc::new(AtomicUsize::new(1)),
             max_connections: 2_000,
             max_unidentified_per_address: 20,
             max_line_out_bytes: 64 * KIB,
@@ -92,7 +96,20 @@ impl Default for ServiceLimits {
     }
 }
 
+pub(super) fn share_of(servers: &AtomicUsize, limit: usize) -> usize {
+    limit
+        .div_ceil(servers.load(Ordering::Relaxed).max(1))
+        .max(1)
+}
+
 impl ServiceLimits {
+    pub fn among(servers: Arc<AtomicUsize>) -> Self {
+        Self {
+            servers,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn part_in_bytes(&self) -> usize {
         self.max_part_in_bytes.max(CHUNK)
     }

@@ -118,14 +118,14 @@ async fn what_came_due_while_an_app_was_removed_is_never_sent(db: PgPool) -> Tes
             let mut claimed = Vec::new();
             while !stop.load(Ordering::Relaxed) {
                 claimed.extend(
-                    claim(&mut *base.connection().await?)
+                    claim(&mut *base.connection().await?, "worker-test")
                         .await?
                         .map(|due| due.id),
                 );
                 tokio::task::yield_now().await;
             }
             claimed.extend(
-                claim(&mut *base.connection().await?)
+                claim(&mut *base.connection().await?, "worker-test")
                     .await?
                     .map(|due| due.id),
             );

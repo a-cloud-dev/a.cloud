@@ -1,3 +1,5 @@
+mod reach;
+
 use super::raw;
 use crate::error::{Error, Result};
 use serde_json::Value;
@@ -43,9 +45,11 @@ impl Reply {
     }
 }
 
+#[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
     base: String,
+    always: Vec<(String, String)>,
     cookies: BTreeMap<String, String>,
     version: String,
     basic: Option<(String, String)>,
@@ -60,6 +64,7 @@ impl Client {
         Self {
             agent: ureq::Agent::new_with_config(config),
             base: base.trim_end_matches('/').to_owned(),
+            always: Vec::new(),
             cookies: BTreeMap::new(),
             version: String::new(),
             basic: None,
@@ -98,6 +103,9 @@ impl Client {
                 "Authorization",
                 format!("Basic {}", base64(&format!("{user}:{secret}"))),
             );
+        }
+        for (name, value) in &self.always {
+            builder = builder.header(name, value);
         }
         for (name, value) in headers {
             builder = builder.header(*name, *value);
@@ -143,6 +151,7 @@ impl Client {
         let mut sent: Vec<(String, String)> = headers
             .iter()
             .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+            .chain(self.always.iter().cloned())
             .collect();
         if !self.cookies.is_empty() {
             sent.push(("Cookie".to_owned(), cookie_header(&self.cookies)));

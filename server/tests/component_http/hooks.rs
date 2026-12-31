@@ -1,10 +1,12 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
+use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
 use acloud_core::testing::hooks::{
     add_old_repeats, age_repeats, hook_rows, old_repeats, queued_hooks,
 };
-use acloud_platform::{Delivery, Work, WorkQueue};
+use acloud_platform::{Claim, Delivery, Work, WorkQueue};
 use hmac::{Hmac, Mac};
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -21,6 +23,7 @@ pub(super) const PUSH: &[u8] = br#"{"ref":"refs/heads/main","commits":1}"#;
 pub(super) const SENDER: [u8; 4] = [192, 0, 2, 10];
 const OTHER_SENDER: [u8; 4] = [198, 51, 100, 4];
 pub(super) const WAIT: Duration = Duration::from_secs(20);
+const LONGER_THAN_A_PAUSE: i64 = 2 * 60 * 60 * 1_000_000;
 const SECTIONS: &str = "[capabilities]\nscopes = [\"acloud:platform/webhooks\"]\n\
     [[jobs]]\nname = \"run\"\n[webhooks.git]\ntitle = { en = \"Hear about pushes\" }\n\
     signature = { scheme = \"hmac-sha256\", header = \"X-Hub-Signature-256\", prefix = \"sha256=\" }\n";
@@ -271,6 +274,25 @@ async fn a_used_address_can_be_replaced_by_a_new_one() {
     );
 }
 
+async fn failed_report(queue: &WorkQueue, now: i64) -> Option<Delivery> {
+    let claim = Claim {
+        by: "server-test",
+        now,
+        running: &BTreeMap::new(),
+        per_plugin: 10,
+        limit: 10,
+    };
+    let claimed = queue
+        .claim(DEFAULT_COMPONENT_SCOPE, claim)
+        .await
+        .expect("a claim");
+    for one in &claimed {
+        queue.failed(one, "it failed", now).await.expect("failed");
+    }
+    let is_report = |one: &Delivery| matches!(one.work, Work::Webhook { .. });
+    claimed.into_iter().find(is_report)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_report_that_is_given_up_on_is_not_kept() {
     let hooked = opened().await;
@@ -280,25 +302,25 @@ async fn a_report_that_is_given_up_on_is_not_kept() {
         202
     );
     let cloud = hooked.world.app.resolve::<Cloud>().await;
+    let queue = WorkQueue::new(cloud.db.clone());
     let id = hook_rows(&cloud.db, PLUGIN).await.expect("rows")[0].0;
-    let delivery = Delivery {
-        id,
-        scope: String::new(),
-        tenant: "main".into(),
-        plugin: PLUGIN.into(),
-        name: "git".into(),
-        attempt: 10,
-        agent_key: None,
-        work: Work::Job {
-            input: String::new(),
-        },
+    let mut now = queue.now().await.expect("the time");
+    let mut last = None;
+
+    loop {
+        now += LONGER_THAN_A_PAUSE;
+        let Some(report) = failed_report(&queue, now).await else {
+            break;
+        };
+        last = Some(report);
+    }
+
+    let last = last.expect("a report");
+    let whole = Work::Webhook {
+        about: "project-7".into(),
+        body: PUSH.to_vec(),
     };
-
-    WorkQueue::new(cloud.db.clone())
-        .failed(&delivery, "it failed", 1)
-        .await
-        .expect("given up");
-
+    assert_eq!((last.id, last.attempt, last.work), (id, 10, whole));
     let kept = hook_rows(&cloud.db, PLUGIN).await.expect("rows");
     assert_eq!(kept, [(id, "{}".to_owned())]);
 }

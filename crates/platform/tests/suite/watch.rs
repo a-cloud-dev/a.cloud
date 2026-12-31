@@ -31,6 +31,7 @@ pub(crate) async fn heard_at(env: &Env, at: i64) -> Vec<String> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let running = std::collections::BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         now: at + 1,
         running: &running,
         per_plugin: 100,
@@ -163,6 +164,7 @@ async fn hourly_jobs(env: &Env, at: i64) -> Vec<String> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let running = std::collections::BTreeMap::new();
     let claim = Claim {
+        by: "worker-test",
         now: at + 1,
         running: &running,
         per_plugin: 100,

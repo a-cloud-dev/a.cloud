@@ -15,7 +15,6 @@ pub mod profile;
 pub mod rules;
 pub mod sessions;
 pub mod teams;
-pub mod throttle;
 pub mod tokens;
 pub mod users;
 

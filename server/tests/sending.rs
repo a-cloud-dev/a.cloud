@@ -268,7 +268,7 @@ async fn a_due_message_goes_out_encrypted_and_each_recipient_gets_its_own_answer
         .await
         .expect("queue");
 
-    assert_eq!(relay.send_due().await.expect("send"), 1);
+    assert_eq!(relay.send_due("server-one").await.expect("send"), 1);
 
     let (state, statuses, details) = aging::message_statuses(&cloud.db, id)
         .await
@@ -289,7 +289,7 @@ async fn a_server_without_encryption_gets_neither_the_login_nor_the_message(app:
         .await
         .expect("queue");
 
-    relay.send_due().await.expect("send");
+    relay.send_due("server-one").await.expect("send");
 
     let (state, statuses, details) = aging::message_statuses(&cloud.db, id)
         .await

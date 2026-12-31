@@ -2,6 +2,7 @@ pub use acloud_base::address_key;
 pub use acloud_people::agents;
 pub mod backup;
 pub mod capabilities;
+pub mod confirmations;
 mod connection_room;
 pub mod events;
 pub mod health;
@@ -10,21 +11,23 @@ pub mod home;
 mod homes;
 pub mod iam;
 pub use acloud_people::identity;
+pub mod installations;
 pub mod instance;
 pub mod jobs;
 mod kept_encodings;
 pub mod news;
 pub mod notifications;
+pub mod page_files;
 pub use acloud_people::profile;
 pub mod seals;
 pub mod security_overview;
 mod server_login;
+pub mod servers;
 pub mod sources;
 pub mod storage_summary;
 pub mod teams;
 #[cfg(feature = "testing")]
 pub mod testing;
-pub use acloud_people::throttle;
 pub use acloud_people::tokens;
 pub mod transfers;
 pub use acloud_people::users;
@@ -45,7 +48,7 @@ use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
-pub use connection_room::most_connections;
+pub use connection_room::{most_connections, request_connections};
 pub use kept_encodings::KeptEncodings;
 pub use server_login::ServerLogin;
 
@@ -75,22 +78,26 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Blobs,
+    pub confirmations: confirmations::Confirmations,
     pub events: EventBus,
     pub home: home::Home,
     pub iam: Iam,
     pub app_rights: AppRights,
     pub identity: Identity,
+    pub installations: installations::Installations,
     pub instance: instance::Instance,
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
     pub news: news::News,
     pub notifications: notifications::Notifications,
     pub notices: EventBus,
+    pub page_files: page_files::PageFiles,
     pub served: Served,
     pub known_rights: Rights,
     pub proof: Proof,
     pub readers: sources::Readers,
     pub search: Search,
+    pub servers: servers::Servers,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
@@ -104,8 +111,10 @@ pub struct Cloud {
 
 async fn migrated(url: &str) -> Result<PgConnection> {
     let mut database = PgConnection::connect(url).await?;
-    let migrator = sqlx::migrate!();
+    let mut migrator = sqlx::migrate!();
     history::refuse_earlier(&mut database, &migrator).await?;
+    history::refuse_unbearable(&mut database, &migrator).await?;
+    migrator.set_ignore_missing(true);
     migrator.run(&mut database).await?;
     if let Err(error) = acloud_search::update_vectors(&mut database).await {
         tracing::warn!(%error, "the vector extension of the database keeps its old version");
@@ -163,7 +172,6 @@ impl Cloud {
         cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
         cloud.owner = owner;
         cloud.server_login = login;
-        security_overview::load_password_policy(&cloud.db).await?;
         Ok(cloud)
     }
 
@@ -281,13 +289,16 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         proof,
     } = base;
     let readers = sources::Readers::default();
+    let servers = servers::Servers::new(db.clone());
     Ok(Cloud {
         access: Access::new(base.clone(), proof.clone()),
         agents: Agents::new(db.clone(), Arc::new(homes)),
         backups: Backups::new(db.clone(), blobs.clone(), data.to_path_buf()),
         blobs: blobs.clone(),
+        confirmations: confirmations::Confirmations::new(db.clone()),
         news: news::News::new(notices.clone()),
         notices,
+        page_files: page_files::PageFiles::new(db.clone()),
         served: Served::new(db.clone(), proof.clone()),
         known_rights: Rights::new(db.clone()),
         proof: proof.clone(),
@@ -298,6 +309,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
             iam.clone(),
             identity.notices.clone(),
         ),
+        installations: installations::Installations::new(db.clone()),
         instance: instance::Instance::new(db.clone(), iam.clone(), proof),
         iam: iam.clone(),
         app_rights: AppRights::new(db.clone(), iam.clone()),
@@ -307,8 +319,9 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
+        servers: servers.clone(),
         teams: Teams::new(base.clone()),
-        transfers: transfers::Transfers::default(),
+        transfers: transfers::Transfers::default().among(servers),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::new(Db::new(db.clone()), blobs),
         users,

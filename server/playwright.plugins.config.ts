@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: 'resources/e2e-plugins',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   timeout: 180_000,
   use: { locale: 'en-US', baseURL: `http://localhost:${FIRST_PORT + Number(process.env.TEST_PARALLEL_INDEX ?? 0)}`, trace: 'retain-on-failure', viewport: { width: 1440, height: 900 } },

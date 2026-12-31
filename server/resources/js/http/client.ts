@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { BegunBackRequest, CreatedManagerKey, CreateManagerKeyRequest, BegunFileRequest, BegunFileView, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest, ReadingAnswer, ReadingRequest, ReadingView } from '@/types/api'
+import type { BegunBackRequest, CreatedManagerKey, CreateManagerKeyRequest, BegunFileRequest, BegunFileView, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, LinkRules, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest, ReadingAnswer, ReadingRequest, ReadingView } from '@/types/api'
 import { withQuery } from './url'
 import { noticeSignOut } from './signedOut'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
@@ -68,6 +68,7 @@ export const httpApi = {
   createShare: (id: number, body: CreateShareRequest) => call<ShareView>('post', `/files/${id}/shares`, body),
   updateShare: (id: number, body: UpdateShareRequest) => call<ShareView>('put', `/shares/${id}`, body),
   deleteShare: (id: number) => call<void>('delete', `/shares/${id}`),
+  shareRules: (signal?: AbortSignal) => call<LinkRules>('get', '/share-rules', undefined, signal),
   shareTargets: (q: string, signal?: AbortSignal) => call<ShareTargets>('get', withQuery('/share-targets', { q }), undefined, signal),
   deletionPlan: (id: number) => call<DeletionPlanView>('get', `/admin/users/${id}/deletion`),
   createAgentToken: (body: CreateAgentTokenRequest) => confirmed(() => call<CreatedAgentToken>('post', '/account/agents', body)),

@@ -254,6 +254,7 @@ export const enCore = {
   'error.code.name_forbidden': 'That name is not allowed',
   'error.code.name_invalid': 'That name contains characters that are not allowed',
   'error.code.username_invalid': 'Use letters, numbers, dots, dashes and underscores',
+  'error.code.cloud_unreachable': 'The cloud cannot be reached just now. Nothing was changed. Try again in a moment.',
   'error.code.password_too_short': 'Use at least {n} characters',
   'error.code.password_too_long': 'Use at most {n} characters',
   'error.code.password_incorrect': 'The password is not correct',

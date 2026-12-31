@@ -1,10 +1,8 @@
-use std::time::Duration;
-
 use acloud_core::Cloud;
 use acloud_core::instance::{InstanceChange, InstanceSettings};
 use sqlx::PgPool;
 
-use crate::common::{user, world};
+use crate::common::{until, user, world};
 
 fn without_links(found: InstanceSettings) -> InstanceChange {
     InstanceChange {
@@ -46,17 +44,6 @@ async fn admin(w: &crate::common::World, db: &PgPool) -> i64 {
         .await
         .unwrap();
     root
-}
-
-async fn until(what: impl AsyncFn() -> bool) {
-    let waiting = async {
-        while !what().await {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), waiting)
-        .await
-        .unwrap();
 }
 
 #[sqlx::test]

@@ -80,12 +80,12 @@ impl Relay {
         Ok(Some(self.hand_over(&server, recipients, message).await))
     }
 
-    pub async fn send_due(&self) -> Result<usize> {
+    pub async fn send_due(&self, by: &str) -> Result<usize> {
         let Some(server) = self.server().await? else {
             return Ok(0);
         };
         for sent in 0..MAX_PER_TICK {
-            let Some(due) = claim(&mut *self.db.connection().await?).await? else {
+            let Some(due) = claim(&mut *self.db.connection().await?, by).await? else {
                 return Ok(sent);
             };
             let attempt = self.hand_over(&server, &due.waiting(), &due.content).await;

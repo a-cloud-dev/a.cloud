@@ -217,6 +217,8 @@ docker compose -f deploy/compose.yml ps
 
 With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in all three.
 
+**With several servers** the proxy in front has to ask each one for `/up` every 2 seconds, and a server needs up to 40 seconds to stop. With a proxy configuration of your own, enter both before the update: [Updating several servers](services.md#updating-several-servers) has an example. One server alone needs nothing new.
+
 > [!WARNING]
 > There is no update from 0.6 or older: 0.7 starts with an empty database and does not start on an older one. Read the [notes for 0.7](releases/0.7.md) first.
 

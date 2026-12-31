@@ -14,7 +14,7 @@ async fn queue(w: &World, id: i64, op: Op) {
     tx.commit().await.unwrap();
 }
 
-async fn pending(w: &World) -> i64 {
+pub async fn pending(w: &World) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM search_outbox WHERE claimed_by IS NULL")
         .fetch_one(&w.db)
         .await

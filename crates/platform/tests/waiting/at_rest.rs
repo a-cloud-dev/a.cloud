@@ -57,6 +57,7 @@ impl Server {
     async fn look(&self, at: i64, taken: &mut Vec<String>) -> Result<(), CapabilityError> {
         self.capabilities.prepare_work(SCOPE, at).await?;
         let claim = Claim {
+            by: "worker-test",
             now: at,
             running: &BTreeMap::new(),
             per_plugin: 100,
