@@ -6,6 +6,7 @@ use sqlx::migrate::Migrator;
 use sqlx::{Connection, PgConnection};
 
 const NEWEST_BEFORE_WITHDRAWALS: i64 = 1550;
+const NEWEST_BEFORE_THE_NAME: i64 = 1552;
 
 async fn upgraded(newest: i64, before: &str, after: &str) -> Vec<(String, String, String)> {
     let made = create_database(&std::env::var("DATABASE_URL").unwrap())
@@ -46,4 +47,23 @@ async fn what_an_older_server_reads_after_the_update_is_read_anew() {
     let kept = upgraded(NEWEST_BEFORE_WITHDRAWALS, "", read).await;
 
     assert_eq!(kept[0].2, "");
+}
+
+#[tokio::test]
+async fn the_preset_source_is_called_like_the_store() {
+    let kept = upgraded(NEWEST_BEFORE_THE_NAME, "", "").await;
+
+    assert_eq!(
+        (kept[0].0.as_str(), kept[0].1.as_str()),
+        ("official", "a.cloud App Store")
+    );
+}
+
+#[tokio::test]
+async fn a_name_somebody_gave_the_preset_source_stays() {
+    let renamed = "UPDATE plugin_registries SET name = 'Our mirror' WHERE id = 'official'";
+
+    let kept = upgraded(NEWEST_BEFORE_THE_NAME, renamed, "").await;
+
+    assert_eq!(kept[0].1, "Our mirror");
 }
