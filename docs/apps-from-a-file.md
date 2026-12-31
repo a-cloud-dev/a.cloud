@@ -28,8 +28,6 @@ Keys are made and revoked under "Managed from a file" in the administration. The
 3. `POST /manage/v1/apply` carries out exactly the plan whose `seen` it is given. If anything changed since, it answers 409 with the code `changed` and does nothing.
 
 - All apps of the file switch together or none does. New sources are saved just before that, in a step of their own. When the change fails, the source and the trust this run brought are taken back; if that is not possible, the answer says so.
-
-Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.
 - An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
 - An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
 - Only the permissions, connections and events named in the file are given.
@@ -39,6 +37,8 @@ Each run is noted in the database. When its server dies half way, another server
 - A wrong file is answered with the place of the mistake, never with the value.
 - A plan cannot tell whether the value of a secret changed. It says that the secret is written again.
 - Pools are refused for now.
+
+Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`; an administrator can end it at once on the page Managed from a file. A run that cannot be taken back is logged and stops no other. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.
 
 ## What is locked
 

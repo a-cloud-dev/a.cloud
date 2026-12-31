@@ -257,4 +257,6 @@ export const enAudit = {
   'audit.sentence.manager.key.create': '{actor} made a key for a program that sets up apps',
   'audit.action.manager.key.revoke': 'Revoked the key of a program',
   'audit.sentence.manager.key.revoke': '{actor} revoked a key of a program that sets up apps',
+  'audit.action.manager.run.give_up': 'Ended an unfinished apply of a program',
+  'audit.sentence.manager.run.give_up': '{actor} ended an apply of the program “{object}” that did not finish',
 } as const

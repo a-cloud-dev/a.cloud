@@ -1,6 +1,8 @@
 use acloud_base::{Db, Tx};
 use acloud_people::By;
 use acloud_people::managers::Ability;
+use acloud_rights::audit::record_by;
+use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
@@ -16,13 +18,15 @@ const BEGIN: &str = "INSERT INTO plugin_set_runs (manager_id, set_name, server, 
     WHERE plugin_set_runs.stays IS NOT NULL
     RETURNING attempt";
 const END: &str = "DELETE FROM plugin_set_runs WHERE attempt = $1 AND stays IS NULL";
-const HAS_STOPPED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_set_runs
-    WHERE stays IS NULL AND (server = ANY($1)
-        OR begun_at < extract(epoch FROM now()) - $2))";
-const STOPPED: &str = "SELECT attempt, brought FROM plugin_set_runs
+const STOPPED: &str = "SELECT attempt FROM plugin_set_runs
     WHERE stays IS NULL AND (server = ANY($1)
         OR begun_at < extract(epoch FROM now()) - $2)
-    ORDER BY attempt FOR UPDATE";
+    ORDER BY attempt";
+const OF_A_SET: &str = "SELECT attempt FROM plugin_set_runs
+    WHERE manager_id = $1 AND set_name = $2 AND stays IS NULL";
+const RUNNING: &str = "SELECT manager_id AS manager, set_name AS set, begun_at FROM plugin_set_runs
+    WHERE stays IS NULL ORDER BY manager_id, set_name";
+const STAYS: &str = "SELECT stays FROM plugin_set_runs WHERE attempt = $1";
 const OPEN: &str = "SELECT brought FROM plugin_set_runs
     WHERE attempt = $1 AND stays IS NULL FOR UPDATE";
 const LEAVE_ALONE: &str = "UPDATE plugin_set_runs r SET brought = jsonb_build_object(
@@ -71,7 +75,7 @@ pub async fn end_run(tx: &mut Tx, attempt: i64, by: &By<'_>) -> Result<(), Compo
     by.managing(c, Ability::WriteApps).await?;
     let ended = sqlx::query(END).bind(attempt).execute(c).await?;
     if ended.rows_affected() == 0 {
-        return Err(ComponentError::SetIsBusy);
+        return Err(ComponentError::RunGivenUp);
     }
     Ok(())
 }
@@ -85,9 +89,15 @@ pub async fn undo_run(
     overrule(c, by).await?;
     let brought: Option<Json<Brought>> = sqlx::query_scalar(OPEN)
         .bind(attempt)
-        .fetch_optional(c)
+        .fetch_optional(&mut *c)
         .await?;
-    let Json(brought) = brought.ok_or(ComponentError::SetIsBusy)?;
+    let Some(Json(brought)) = brought else {
+        let stays: Option<Option<Vec<String>>> = sqlx::query_scalar(STAYS)
+            .bind(attempt)
+            .fetch_optional(c)
+            .await?;
+        return Ok(stays.flatten().unwrap_or_default());
+    };
     let stays = take_back(tx, &brought, by).await?;
     end_run(tx, attempt, by).await?;
     Ok(stays)
@@ -105,34 +115,93 @@ pub(super) async fn leave_alone(
     Ok(())
 }
 
-pub async fn give_up_runs(db: &Db, gone: &[String], by: &By<'_>) -> Result<usize, ComponentError> {
+async fn give_up(tx: &mut Tx, attempt: i64, by: &By<'_>) -> Result<bool, ComponentError> {
+    let c = tx.conn().await?;
+    overrule(c, by).await?;
+    let brought: Option<Json<Brought>> = sqlx::query_scalar(OPEN)
+        .bind(attempt)
+        .fetch_optional(c)
+        .await?;
+    let Some(Json(brought)) = brought else {
+        return Ok(false);
+    };
+    let stays = take_back(tx, &brought, by).await?;
+    sqlx::query(GIVE_UP)
+        .bind(attempt)
+        .bind(stays)
+        .execute(tx.conn().await?)
+        .await?;
+    Ok(true)
+}
+
+#[derive(Debug, Default)]
+#[must_use = "a run that could not be undone is told"]
+pub struct GivenUp {
+    pub undone: usize,
+    pub failed: Vec<(i64, ComponentError)>,
+}
+
+pub async fn give_up_runs(
+    db: &Db,
+    gone: &[String],
+    by: &By<'_>,
+) -> Result<GivenUp, ComponentError> {
     let mut tx = db.begin();
     let c = tx.conn().await?;
     by.administering(c).await?;
-    let has_stopped: bool = sqlx::query_scalar(HAS_STOPPED)
-        .bind(gone)
-        .bind(LONGEST_SECONDS)
-        .fetch_one(&mut *c)
-        .await?;
-    if !has_stopped {
-        return Ok(0);
-    }
-    overrule(c, by).await?;
-    let stopped: Vec<(i64, Json<Brought>)> = sqlx::query_as(STOPPED)
+    let stopped: Vec<i64> = sqlx::query_scalar(STOPPED)
         .bind(gone)
         .bind(LONGEST_SECONDS)
         .fetch_all(c)
         .await?;
-    for (attempt, Json(brought)) in &stopped {
-        let stays = take_back(&mut tx, brought, by).await?;
-        sqlx::query(GIVE_UP)
-            .bind(attempt)
-            .bind(stays)
-            .execute(tx.conn().await?)
-            .await?;
+    drop(tx);
+    let mut given_up = GivenUp::default();
+    for attempt in stopped {
+        match give_up_alone(db, attempt, by).await {
+            Ok(is_undone) => given_up.undone += usize::from(is_undone),
+            Err(error) => given_up.failed.push((attempt, error)),
+        }
     }
+    Ok(given_up)
+}
+
+async fn give_up_alone(db: &Db, attempt: i64, by: &By<'_>) -> Result<bool, ComponentError> {
+    let mut tx = db.begin();
+    let is_undone = give_up(&mut tx, attempt, by).await?;
     tx.commit().await?;
-    Ok(stopped.len())
+    Ok(is_undone)
+}
+
+pub async fn give_up_set(
+    tx: &mut Tx,
+    (manager, set): (&str, &str),
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let c = tx.conn().await?;
+    let entered = overrule(c, by).await?;
+    let attempt: Option<i64> = sqlx::query_scalar(OF_A_SET)
+        .bind(manager)
+        .bind(set)
+        .fetch_optional(&mut *c)
+        .await?;
+    let Some(attempt) = attempt else {
+        return Ok(());
+    };
+    let details = json!({ "set": set });
+    record_by(c, entered.by(), "manager.run.give_up", manager, details).await?;
+    give_up(tx, attempt, by).await?;
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct Running {
+    pub manager: String,
+    pub set: String,
+    pub begun_at: i64,
+}
+
+pub async fn running_sets(c: &mut PgConnection) -> acloud_base::Result<Vec<Running>> {
+    Ok(sqlx::query_as(RUNNING).fetch_all(c).await?)
 }
 
 pub async fn unfinished(

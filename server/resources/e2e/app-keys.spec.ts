@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { endedManagement, stopOfARemovedApp } from './support/stops'
+import { endedManagement, stopOfARemovedApp, unfinishedRun } from './support/stops'
 
 const SHOTS = process.env.SHOTS
 const SIZES = [
@@ -44,6 +44,7 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
 
   stopOfARemovedApp(cloud.databaseUrl, { id: 'harbour', name: 'Harbour' }, 'It sent mail to the wrong people')
   endedManagement(cloud.databaseUrl, { id: 'lighthouse', name: 'Lighthouse' }, 'terraform-prod')
+  unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'office')
   await page.reload()
   expect(await page.content()).not.toContain(secret)
   const keys = page.getByRole('list', { name: 'Keys of terraform-prod' })
@@ -58,6 +59,11 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
   await revoke.getByRole('button', { name: 'Revoke' }).click()
   await expect(keys.getByText('Revoked')).toBeVisible()
   await expect(keys.getByRole('button', { name: 'Revoke' })).toHaveCount(0)
+
+  const runs = page.getByRole('list', { name: 'What terraform-prod is setting up' })
+  await runs.getByRole('button', { name: 'End' }).click()
+  await page.getByRole('dialog', { name: 'End setting up “office”?' }).getByRole('button', { name: 'End' }).click()
+  await expect(runs).toHaveCount(0)
 
   const ended = page.getByRole('list', { name: 'No longer set up by a program' })
   await expect(ended.getByText('Lighthouse')).toBeVisible()

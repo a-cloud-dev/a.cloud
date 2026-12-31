@@ -57,6 +57,10 @@ pub enum ComponentError {
         "An apply of this set is still running, or its server has just gone. Try again in a minute."
     )]
     SetIsBusy,
+    #[error(
+        "This apply was given up: its server did not answer for a while, or an administrator ended it. No app was changed. Plan again."
+    )]
+    RunGivenUp,
     #[error(transparent)]
     Core(#[from] acloud_base::Error),
 }

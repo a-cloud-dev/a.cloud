@@ -81,8 +81,8 @@ pub(super) fn half_way(last: Unfinished) -> Vec<String> {
         }
         Unfinished::Stopped { taken_back, stays } => (taken_back, stays),
     };
-    let said = "The last apply of this set stopped half way, because its server went away. \
-         It changed no app.";
+    let said = "The last apply of this set stopped half way: its server went away, or an \
+         administrator ended it. It changed no app.";
     let mut told = vec![said.to_owned()];
     if !taken_back.is_empty() {
         let names = taken_back.join(", ");

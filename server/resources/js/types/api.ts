@@ -442,7 +442,7 @@ export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft" | "r
 
 export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
 
-export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, };
+export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, running: Array<RunningSet>, };
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, showsPosition: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
@@ -545,6 +545,8 @@ export type ResetPasswordRequest = { password: string, };
 export type ResourceAccess = { "state": "available" } | { "state": "zoneRestricted", requiredZone: string, zoneLabel: string, };
 
 export type Role = "viewer" | "editor";
+
+export type RunningSet = { set: string, since: number, };
 
 export type SaveOutgoingServerRequest = { host: string, port: number, username: string, password: string | null, sender: string, };
 

@@ -122,7 +122,7 @@ pub use managers::{
     AllowManagementRequest, CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest,
     EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing, ManagementRefusalCode,
     ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView,
-    ManagerView, StopLeftBehind, WithdrawnThing,
+    ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,

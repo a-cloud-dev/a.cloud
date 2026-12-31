@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use acloud_api::{
     EndedManagement, ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState,
-    ManagerKeyView, ManagerView, StopLeftBehind,
+    ManagerKeyView, ManagerView, RunningSet, StopLeftBehind,
 };
 use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
 use acloud_apps::stopped::{LeftBehind, WHOLE_APP, stops_left_behind};
-use acloud_apps::{installed, registries, shown_name_in};
+use acloud_apps::{Running, installed, registries, running_sets, shown_name_in};
 use acloud_core::Cloud;
 use acloud_people::managers::{Ability, KeyView, managers};
 use axum::http::HeaderMap;
@@ -61,6 +61,13 @@ fn thing(id: &str, names: &BTreeMap<String, String>) -> ManagedThing {
     }
 }
 
+fn running_view(run: &Running) -> RunningSet {
+    RunningSet {
+        set: run.set.clone(),
+        since: run.begun_at,
+    }
+}
+
 fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     StopLeftBehind {
         app,
@@ -104,10 +111,13 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
         sources.into_iter().map(|one| (one.id, one.name)).collect();
     let owned = managed(&mut c).await?;
     let held = managed_sources(&mut c).await?;
+    let running = running_sets(&mut c).await?;
     let all = managers(&mut c).await?.into_iter().map(|one| {
         let own = owned.values().filter(|app| app.manager == one.id);
         let from = held.iter().filter(|source| source.manager_id == one.id);
+        let open = running.iter().filter(|run| run.manager == one.id);
         ManagerView {
+            running: open.map(running_view).collect(),
             apps: own.map(|app| thing(&app.app, &apps)).collect(),
             sources: from.map(|one| thing(&one.source_id, &sources)).collect(),
             keys: one.keys.into_iter().map(|key| key_view(key, now)).collect(),

@@ -122,6 +122,7 @@ impl From<ComponentError> for Problem {
             ComponentError::Core(error) => error.into(),
             ComponentError::Conflict { .. } => Self::changed(),
             busy @ ComponentError::SetIsBusy => Self::told(409, "busy", busy.to_string()),
+            ended @ ComponentError::RunGivenUp => Self::told(409, "ended", ended.to_string()),
             other => Self::told(422, "wrong", other.to_string()),
         }
     }

@@ -78,7 +78,10 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
-pub use runs::{Unfinished, begin_run, end_run, give_up_runs, undo_run, unfinished};
+pub use runs::{
+    GivenUp, Running, Unfinished, begin_run, end_run, give_up_runs, give_up_set, running_sets,
+    undo_run, unfinished,
+};
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};

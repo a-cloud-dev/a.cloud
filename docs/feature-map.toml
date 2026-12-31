@@ -3433,7 +3433,7 @@ area = "plugins"
 title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
 status = "planned"
 ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
-endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management", "DELETE /admin/managers/{id}/runs/{set}"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
   "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
@@ -3479,6 +3479,9 @@ tests = [
   "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
   "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
   "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
+  "crates/core/tests/component_activation/undone.rs::a_run_that_cannot_be_undone_stops_no_other",
+  "crates/core/tests/component_activation/undone.rs::a_server_that_wakes_late_tells_what_was_really_left",
+  "crates/core/tests/component_activation/undone.rs::an_administrator_ends_a_set_that_stays_busy",
 ]
 
 [[feature]]

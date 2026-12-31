@@ -126,6 +126,7 @@ export const AUDIT_ACTIONS = [
   'manager.create',
   'manager.key.create',
   'manager.key.revoke',
+  'manager.run.give_up',
 ] as const
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]

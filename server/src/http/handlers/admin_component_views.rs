@@ -96,6 +96,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::LeftData { .. }
         | ComponentError::SetIsBusy
+        | ComponentError::RunGivenUp
         | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
         }

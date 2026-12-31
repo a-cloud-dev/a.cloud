@@ -2,7 +2,7 @@ use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, 
 use acloud_apps::{
     Brought, Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet,
     ComponentSubscription, Cutover, Expected, Schema, To, begin_run, bring_in, end_run,
-    give_up_runs, switch, switch_set, turn, undo_run, uninstall,
+    give_up_runs, give_up_set, switch, switch_set, turn, undo_run, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::By;
@@ -285,8 +285,6 @@ async fn trying_brought(world: &World, by: &By<'_>) -> Tried {
     let at = ("terraform-prod", "main", "server-one");
     let mut tx = world.cloud.base.begin();
     let begun = begin_run(&mut tx, at, &Brought::default(), by).await;
-    drop(tx);
-    let mut tx = world.cloud.base.begin();
     let ended = end_run(&mut tx, 0, by).await;
     let undone = undo_run(&mut tx, 0, by).await;
     let given_up = give_up_runs(&world.cloud.base, &[], by).await;
@@ -321,6 +319,10 @@ async fn trying_management(world: &World, by: &By<'_>) -> Tried {
         ("end", {
             let mut tx = world.cloud.base.begin();
             end(&mut tx, Ending::One(app), by).await
+        }),
+        ("give_up_set", {
+            let mut tx = world.cloud.base.begin();
+            give_up_set(&mut tx, ("terraform-prod", "main"), by).await
         }),
     ]
 }
@@ -391,7 +393,7 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
     assert_eq!(refused, 0);
     assert_eq!(
         management_is_for_people(&world, &world.cloud.by(root)).await,
-        ["stop", "hand_back", "allow_again", "end"]
+        ["stop", "hand_back", "allow_again", "end", "give_up_set"]
     );
     Ok(())
 }

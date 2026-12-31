@@ -257,4 +257,6 @@ export const deAudit = {
   'audit.sentence.manager.key.create': '{actor} hat einen Schlüssel für ein Programm gemacht, das Apps einrichtet',
   'audit.action.manager.key.revoke': 'Den Schlüssel eines Programms widerrufen',
   'audit.sentence.manager.key.revoke': '{actor} hat den Schlüssel eines Programms widerrufen, das Apps einrichtet',
+  'audit.action.manager.run.give_up': 'Ein hängendes Einrichten eines Programms beendet',
+  'audit.sentence.manager.run.give_up': '{actor} hat ein Einrichten durch das Programm „{object}“ beendet, das nicht fertig wurde',
 } as const
