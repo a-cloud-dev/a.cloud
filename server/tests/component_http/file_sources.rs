@@ -84,6 +84,12 @@ async fn a_file_reads_a_private_source_with_the_token_of_the_administrator() {
     elsewhere.publish(&[harbour("1.1.0")]);
     let plan = world.planned(&key, &file(&elsewhere, "1.1.0")).await;
     assert_eq!(plan["apps"][0]["action"], "update", "{plan}");
+    assert_eq!(
+        plan["notes"],
+        json!([
+            "The source fixtures moves to another host. Its read token is deleted. An administrator has to enter one for the new place if it needs one."
+        ])
+    );
     let heard = elsewhere.door.heard();
     assert!(!heard.is_empty());
     assert!(heard.iter().all(|(_, one)| one.is_none()), "{heard:?}");

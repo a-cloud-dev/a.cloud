@@ -93,7 +93,7 @@ pub async fn token_marks(c: &mut PgConnection) -> Result<BTreeMap<String, TokenM
     Ok(rows.into_iter().map(|row| (row.id, row.mark)).collect())
 }
 
-pub(super) fn is_same_place(before: &str, after: &str) -> bool {
+pub fn is_same_place(before: &str, after: &str) -> bool {
     match (Url::parse(before), Url::parse(after)) {
         (Ok(before), Ok(after)) => before.origin() == after.origin(),
         _ => false,

@@ -4,6 +4,7 @@ use acloud_api::{
     PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, StorePermission,
     WantedState,
 };
+use acloud_apps::registry_token::{is_same_place, token_marks};
 use acloud_apps::settings::{self, SettingChange};
 use acloud_apps::{
     ComponentEdge, ComponentGrantRecord, DEFAULT_COMPONENT_SCOPE, Install, PluginRegistry,
@@ -73,6 +74,7 @@ struct Now {
     entered: BTreeMap<String, BTreeMap<String, Value>>,
     in_set: BTreeSet<String>,
     reach: Reach,
+    with_token: BTreeSet<String>,
 }
 
 impl Now {
@@ -108,6 +110,7 @@ impl Now {
         let granted = acloud_apps::granted(c, DEFAULT_COMPONENT_SCOPE).await?;
         let approved = acloud_apps::approved(c, DEFAULT_COMPONENT_SCOPE).await?;
         let entered = settings::entered(c, DEFAULT_COMPONENT_SCOPE).await?;
+        let with_token = token_marks(c).await?.into_keys().collect();
         Ok(Self {
             standing: Standing::read(&mut tx).await?,
             registries,
@@ -117,7 +120,24 @@ impl Now {
             entered,
             in_set,
             reach,
+            with_token,
         })
+    }
+
+    fn lost_tokens(&self, changed: &[PluginRegistry]) -> Vec<String> {
+        let loses = |moved: &&PluginRegistry| {
+            let mut known = self.registries.iter();
+            self.with_token.contains(&moved.id)
+                && known.any(|one| one.id == moved.id && !is_same_place(&one.url, &moved.url))
+        };
+        let told = |moved: &PluginRegistry| {
+            format!(
+                "The source {} moves to another host. Its read token is deleted. \
+                 An administrator has to enter one for the new place if it needs one.",
+                moved.id
+            )
+        };
+        changed.iter().filter(loses).map(told).collect()
     }
 
     fn sees(&self, consumer: &str, app: &str) -> bool {
@@ -156,6 +176,7 @@ pub async fn plan_set(
     if !may_change_sources {
         found.notes.clear();
     }
+    found.notes.extend(now.lost_tokens(&found.changed));
     let trusted = wanted.sources.iter();
     let trusted = trusted.filter(|(_, one)| !is_trusted(&now.trusted, &one.public_key));
     let trusted = trusted.map(|(id, _)| id.clone()).collect();
