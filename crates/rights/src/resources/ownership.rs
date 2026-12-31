@@ -66,7 +66,7 @@ impl Resources {
         insert_resource(connection, &invocation.tenant, &resource, Some(user)).await?;
         let details = json!({"kind": kind, "id": id});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.register",
             details,
         })
@@ -116,7 +116,7 @@ impl Resources {
         require_manager_left(connection, invocation, &resource).await?;
         let details = json!({"kind": kind, "id": id, "members": members.len()});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.register",
             details,
         })
@@ -167,7 +167,7 @@ impl Resources {
         met(connection, app, grantee).await?;
         let details = json!({"kind": kind, "id": id, "owner": new_owner});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.transfer",
             details,
         })
@@ -206,7 +206,7 @@ impl Resources {
         delete(connection, &invocation.tenant, &resource).await?;
         let details = json!({"kind": resource.kind, "id": resource.id});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.unregister",
             details,
         })

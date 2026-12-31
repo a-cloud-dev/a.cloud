@@ -84,7 +84,7 @@ impl Resources {
         }
         let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
         let done = Noted {
-            user,
+            user: Some(user),
             action: "component.share",
             details,
         };
@@ -174,7 +174,7 @@ impl Resources {
         }
         let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.unshare",
             details,
         })

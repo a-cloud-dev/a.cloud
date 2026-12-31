@@ -1,9 +1,12 @@
 use acloud_base::Tx;
 use acloud_people::gone::{Receiver, receiver};
-use acloud_rights::resources::{Leaves, Resource, Thing, ThingPage, leave_later, new_owner};
+use acloud_rights::resources::{
+    Gone, Leaves, Resource, Thing, ThingPage, leave_later, new_owner, noted,
+};
 use acloud_rights::{Call, Error, Result as CapabilityResult};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
+use sqlx::PgConnection;
 
 use super::{decided, held_back, settled, told};
 use crate::Host;
@@ -87,6 +90,7 @@ fn thing(by: &Call, kind: String, id: String) -> Resource {
 
 async fn things(
     tx: &mut Tx,
+    held: &mut PgConnection,
     by: &Call,
     (event, after, limit): (&str, Option<String>, u32),
 ) -> CapabilityResult<Val> {
@@ -98,9 +102,30 @@ async fn things(
         )));
     }
     let after = after.map_or(Ok(0), |after| number(&after, "a page"))?;
-    Ok(shown_page(
-        left.things(tx.conn().await?, after, limit).await?,
-    ))
+    Ok(shown_page(left.things(held, after, limit).await?))
+}
+
+async fn give_up(
+    tx: &mut Tx,
+    turn: &mut Turn<'_>,
+    event: String,
+    (thing, gone): (Resource, Gone),
+) -> CapabilityResult<()> {
+    let by = turn.call;
+    let left = told(tx, by, &event).await?;
+    if turn.transaction.is_open() {
+        let asked = (thing, gone);
+        return turn.transaction.pend_left(left, event, asked).await;
+    }
+    let done = match gone {
+        Gone::HandOver { to } => left.hand_over(tx.conn().await?, &thing, to).await?,
+        Gone::LetGo => left.let_go(tx.conn().await?, &thing).await?,
+    };
+    noted(tx.conn().await?, by, done).await?;
+    match gone {
+        Gone::HandOver { .. } => Ok(()),
+        Gone::LetGo => forget_about(tx, &by.tenant, &thing).await,
+    }
 }
 
 async fn leave(
@@ -159,24 +184,25 @@ impl Capability for Farewells {
                 event,
                 after,
                 limit,
-            } => Some(things(&mut tx, by, (&event, after, limit)).await?),
+            } => {
+                let asked = (event.as_str(), after, limit);
+                let mut reading = turn.transaction.reading().await?;
+                Some(things(&mut tx, &mut reading, by, asked).await?)
+            }
             FarewellCall::HandOver {
                 event,
                 kind,
                 id,
                 person,
             } => {
-                let left = told(&mut tx, by, &event).await?;
                 let to = number(&person, "a person")?;
-                let thing = thing(by, kind, id);
-                left.hand_over(tx.conn().await?, &thing, to).await?;
+                let asked = (thing(by, kind, id), Gone::HandOver { to });
+                give_up(&mut tx, turn, event, asked).await?;
                 None
             }
             FarewellCall::Unregister { event, kind, id } => {
-                let left = told(&mut tx, by, &event).await?;
-                let thing = thing(by, kind, id);
-                left.let_go(tx.conn().await?, &thing).await?;
-                forget_about(&mut tx, &by.tenant, &thing).await?;
+                let asked = (thing(by, kind, id), Gone::LetGo);
+                give_up(&mut tx, turn, event, asked).await?;
                 None
             }
             FarewellCall::Leave {

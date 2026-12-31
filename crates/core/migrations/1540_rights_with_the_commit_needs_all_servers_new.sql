@@ -39,6 +39,19 @@ DECLARE
     of_kind text;
     of_id text;
 BEGIN
+    IF jsonb_typeof(change -> 'told') = 'object' THEN
+        PERFORM 1 FROM public.plugin_work
+            WHERE kind = 'event' AND name = 'person.removed' AND scope = change -> 'told' ->> 'scope'
+              AND tenant = of_tenant AND plugin_id = of_plugin
+              AND payload ->> 'source' = 'platform' AND payload ->> 'id' = change -> 'told' ->> 'event'
+              AND claimed_until > (extract(epoch FROM clock_timestamp()) * 1000000)::bigint
+              AND failed_at IS NULL
+            FOR SHARE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'the app is no longer told of this person'
+                USING ERRCODE = 'serialization_failure';
+        END IF;
+    END IF;
     FOR one IN SELECT value FROM jsonb_array_elements(change -> 'resources')
         ORDER BY (value ->> 'kind') COLLATE "C", (value ->> 'id') COLLATE "C"
     LOOP
@@ -57,6 +70,14 @@ BEGIN
         IF acloud_plugin_host.resource_state(of_plugin, of_tenant, of_kind, of_id)
             IS DISTINCT FROM earlier THEN
             RAISE EXCEPTION 'the rights of % % changed meanwhile', of_kind, of_id
+                USING ERRCODE = 'serialization_failure';
+        END IF;
+        IF one ->> 'left' IS NOT NULL AND (
+            NOT EXISTS (SELECT 1 FROM public.plugin_resources_left
+                WHERE number = (earlier ->> 'number')::bigint AND person = (one ->> 'left')::bigint)
+            OR EXISTS (SELECT 1 FROM public.plugin_resources_kept
+                WHERE number = (earlier ->> 'number')::bigint AND decided = 'delete')) THEN
+            RAISE EXCEPTION 'what becomes of % % was settled meanwhile', of_kind, of_id
                 USING ERRCODE = 'serialization_failure';
         END IF;
         IF earlier IS NOT NULL AND earlier -> 'number' IS DISTINCT FROM later -> 'number' THEN
@@ -110,6 +131,10 @@ BEGIN
             ON CONFLICT (tenant, plugin_id, kind, resource_id)
             DO UPDATE SET needs = excluded.needs
             WHERE plugin_live_guards.needs IS DISTINCT FROM excluded.needs;
+        END IF;
+        IF one ->> 'left' IS NOT NULL THEN
+            DELETE FROM public.plugin_resources_kept WHERE number = (later ->> 'number')::bigint;
+            DELETE FROM public.plugin_resources_left WHERE number = (later ->> 'number')::bigint;
         END IF;
     END LOOP;
     INSERT INTO public.plugin_people (tenant, plugin_id, person_id)

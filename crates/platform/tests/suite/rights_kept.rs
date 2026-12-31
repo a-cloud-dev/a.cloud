@@ -1,6 +1,6 @@
 use acloud_core::testing::pending_rights as pending;
 use acloud_core::testing::plugin_sql as stmt;
-use acloud_rights::resources::{Change, Grantee, Resource, Touched, sweep_kept};
+use acloud_rights::resources::{Change, ClaimedEvent, Grantee, Resource, Touched, sweep_kept};
 use sqlx::{Connection, PgConnection};
 
 use crate::harness::{Env, NOTES, OTHER};
@@ -145,4 +145,24 @@ async fn rights_nobody_applied_in_time_are_refused_and_swept() {
     assert_eq!(late.as_deref(), Some(NO_PRIVILEGE));
     assert_eq!(sweep_kept(&mut swept).await.unwrap(), 1);
     assert!(!bob_reads(&env).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_farewell_whose_claim_is_gone_applies_nothing() {
+    let env = env().await;
+    let by = acting(&env, env.ada, "main");
+    let change = Change {
+        told: Some(ClaimedEvent {
+            scope: "default".into(),
+            event: "never".into(),
+        }),
+        ..Change::default()
+    };
+    let ways = &env.capabilities.resources;
+    let token = ways.keep(&by, &change).await.unwrap();
+    let mut login = login_as(&env, NOTES, "main").await;
+
+    let lost = apply(&mut login, &token).await;
+
+    assert_eq!(lost.as_deref(), Some(CHANGED_MEANWHILE));
 }

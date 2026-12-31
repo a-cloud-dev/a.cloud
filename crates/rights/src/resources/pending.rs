@@ -1,156 +1,17 @@
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::types::Json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
+use super::left::Left;
 use super::sharing::find_share;
 use super::{
-    Asker, Grantee, Member, Noted, Resource, ResourceShare, Resources, RoomGuard, check_reference,
-    owned,
+    Asker, Change, ClaimedEvent, Gone, Noted, Resource, ResourceShare, Resources, Touched, Write,
+    check_reference, owned,
 };
-use crate::audit::app_event;
 use crate::{Call, Error, Result};
 
-const MAX_PENDING_ROWS: usize = 500;
-const OWNER: &str = "@owner";
-const MANAGER: &str = "@manager";
 const CHANGED: &str = "the rights changed meanwhile, try again";
 const PATIENCE: &str = "SET LOCAL lock_timeout = '2s'";
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Change {
-    pub resources: Vec<Touched>,
-    pub audit: Vec<Value>,
-    pub met: Vec<i64>,
-    pub directory: bool,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Touched {
-    pub kind: String,
-    pub id: String,
-    pub before: Value,
-    pub after: Value,
-    pub guard: Option<Value>,
-    pub mine: Vec<String>,
-}
-
-#[derive(Debug)]
-pub enum Write {
-    Register {
-        kind: String,
-        id: String,
-    },
-    RegisterShared {
-        kind: String,
-        id: String,
-        members: Vec<Member>,
-    },
-    Transfer {
-        kind: String,
-        id: String,
-        owner: i64,
-    },
-    Unregister {
-        kind: String,
-        id: String,
-    },
-    Share {
-        kind: String,
-        id: String,
-        grantee: Grantee,
-        actions: Vec<String>,
-    },
-    Revoke {
-        share: i64,
-    },
-    Guard {
-        kind: String,
-        id: String,
-        guard: RoomGuard,
-    },
-}
-
-impl Write {
-    fn named(&self) -> Vec<i64> {
-        let user = |grantee: &Grantee| match grantee {
-            Grantee::User(person) => Some(*person),
-            Grantee::Group(_) | Grantee::Everyone => None,
-        };
-        match self {
-            Self::RegisterShared { members, .. } => members
-                .iter()
-                .filter_map(|member| user(&member.grantee))
-                .collect(),
-            Self::Share { grantee, .. } => user(grantee).into_iter().collect(),
-            Self::Transfer { owner, .. } => vec![*owner],
-            _ => Vec::new(),
-        }
-    }
-}
-
-impl Change {
-    pub fn is_empty(&self) -> bool {
-        self.resources.is_empty()
-    }
-
-    pub fn note(&mut self, invocation: &Call, done: Noted) {
-        let event = app_event(
-            Some(done.user),
-            done.action,
-            &invocation.plugin,
-            done.details,
-        );
-        self.audit.push(acloud_base::audit::columns(&event));
-    }
-
-    fn find(&self, resource: &Resource) -> Option<&Touched> {
-        self.resources
-            .iter()
-            .find(|one| one.kind == resource.kind && one.id == resource.id)
-    }
-
-    fn with(&self, touched: Touched) -> Result<Self> {
-        let mut next = self.clone();
-        next.resources
-            .retain(|one| (&one.kind, &one.id) != (&touched.kind, &touched.id));
-        next.resources.push(touched);
-        if next.rows() > MAX_PENDING_ROWS {
-            return Err(Error::Limit(
-                "one transaction changes too many rights".into(),
-            ));
-        }
-        Ok(next)
-    }
-
-    fn name(&mut self, people: Vec<i64>) {
-        self.met.extend(people);
-        self.met.sort_unstable();
-        self.met.dedup();
-    }
-
-    fn rows(&self) -> usize {
-        let shares = |one: &Touched| one.after["shares"].as_array().map_or(0, Vec::len);
-        self.resources.iter().map(|one| 1 + shares(one)).sum()
-    }
-
-    fn without_trail(&self) -> Self {
-        Self {
-            audit: Vec::new(),
-            ..self.clone()
-        }
-    }
-}
-
-impl Touched {
-    fn note_guard(&mut self, write: &Write) {
-        match write {
-            Write::Guard { guard, .. } => self.guard = serde_json::to_value(guard).ok(),
-            Write::Unregister { .. } => self.guard = None,
-            _ => {}
-        }
-    }
-}
 
 async fn about_of(
     connection: &mut PgConnection,
@@ -283,6 +144,7 @@ impl Resources {
             before,
             guard: None,
             mine,
+            left: None,
         })
     }
 
@@ -324,46 +186,41 @@ impl Resources {
         Ok((None, done))
     }
 
-    async fn mine_on(
+    pub async fn pend_left(
         &self,
-        connection: &mut PgConnection,
-        invocation: &Call,
-        asker: Asker,
-        resource: &Resource,
-    ) -> Result<Vec<String>> {
-        let declared = self
-            .declared(connection, invocation, &resource.kind)
-            .await?;
-        let standing = self
-            .standing(connection, invocation, resource, asker.person)
-            .await?;
-        let held = standing.held(connection, asker.person).await?;
-        let mut mine: Vec<String> = declared
-            .actions()
-            .iter()
-            .filter(|action| held.may(action))
-            .cloned()
-            .collect();
-        mine.extend(held.is_owner().then(|| OWNER.to_owned()));
-        mine.extend(held.may_manage().then(|| MANAGER.to_owned()));
-        Ok(mine)
-    }
-
-    pub async fn require_still(&self, invocation: &Call, change: &Change) -> Result<()> {
-        let asker = self.asker(invocation).await?;
-        if change.directory && !asker.has_directory {
-            return Err(Error::Denied);
-        }
-        let mut connection = self.db.acquire().await?;
-        for touched in change.resources.iter().filter(|one| !one.before.is_null()) {
-            let resource = owned(invocation, &touched.kind, &touched.id);
-            let now = self
-                .mine_on(&mut connection, invocation, asker, &resource)
-                .await?;
-            if !touched.mine.iter().all(|right| now.contains(right)) {
-                return Err(Error::Denied);
+        left: Left<'_>,
+        claim: ClaimedEvent,
+        change: &mut Change,
+        (resource, what): (Resource, Gone),
+    ) -> Result<()> {
+        let invocation = left.by;
+        let mut held = change.clone();
+        held.told = Some(claim);
+        let mut tx = self.holding(invocation, &held).await?;
+        let about = (resource.kind.as_str(), resource.id.as_str());
+        let mut touched = match held.find(&resource) {
+            Some(seen) => seen.clone(),
+            None => {
+                let before = self.state_on(&mut tx, invocation, about).await?;
+                Touched {
+                    kind: resource.kind.clone(),
+                    id: resource.id.clone(),
+                    after: before.clone(),
+                    before,
+                    ..Touched::default()
+                }
             }
-        }
+        };
+        let done = match what {
+            Gone::HandOver { to } => left.hand_over(&mut tx, &resource, to).await?,
+            Gone::LetGo => left.let_go(&mut tx, &resource).await?,
+        };
+        touched.left = Some(left.person);
+        touched.after = self.state_on(&mut tx, invocation, about).await?;
+        tx.rollback().await?;
+        let mut next = held.with(touched)?;
+        next.note(invocation, done);
+        *change = next;
         Ok(())
     }
 

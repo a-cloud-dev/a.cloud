@@ -1,3 +1,4 @@
+mod change;
 mod decisions;
 mod declared;
 mod delegation;
@@ -15,6 +16,8 @@ mod people;
 mod recovery;
 mod sharing;
 mod standing;
+mod still;
+mod thing;
 mod unmanaged;
 mod view;
 mod visible;
@@ -29,16 +32,18 @@ use crate::{Call, Error, Result, Rights};
 use self::sharing::ShareRow;
 use self::standing::Standing;
 pub use crate::identity::Naming as Asker;
+pub use change::{Change, Claim as ClaimedEvent, Gone, Touched, Write};
 pub use decisions::lock_answers;
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
 pub use held::HeldFor;
 pub use kept::LEFT_PER_APP;
 pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
-pub use left::{Left, Settled, Thing, ThingPage, settle};
+pub use left::{Left, Settled, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
-pub use pending::{Change, Touched, Write, sweep_kept};
+pub use pending::sweep_kept;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
+pub use thing::{Thing, ThingPage};
 pub use unmanaged::Unmanaged;
 pub use view::{About, Reading};
 pub use visible::{Audience, Declarations, Entry, entries_seen};
@@ -128,15 +133,15 @@ fn owned(invocation: &Call, kind: &str, id: &str) -> Resource {
 
 #[derive(Debug)]
 pub struct Noted {
-    user: i64,
+    user: Option<i64>,
     action: &'static str,
     details: Value,
 }
 
-async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) -> Result<()> {
+pub async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) -> Result<()> {
     record(
         connection,
-        Some(what.user),
+        what.user,
         what.action,
         &invocation.plugin,
         what.details,
@@ -149,7 +154,7 @@ async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) ->
 pub struct Resources {
     db: PgPool,
     rights: Rights,
-    pending: Option<std::sync::Arc<pending::Change>>,
+    pending: Option<std::sync::Arc<Change>>,
 }
 
 impl Resources {

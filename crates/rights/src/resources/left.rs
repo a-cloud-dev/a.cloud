@@ -10,7 +10,7 @@ use super::kept::{DECIDED, Decision};
 use super::managed::Managed;
 use super::members::NewShare;
 use super::ownership::{delete, move_owner};
-use super::{Grantee, Resource, ResourceShare, ShareRow, check_reference};
+use super::{Grantee, Noted, Resource, ResourceShare, ShareRow, Thing, ThingPage, check_reference};
 use crate::audit::record;
 use crate::lens::Shown;
 use crate::{Call, Error, Result};
@@ -67,20 +67,6 @@ const SETTLED: &str = "WITH kept AS (DELETE FROM plugin_resources_kept WHERE num
     DELETE FROM plugin_resources_left WHERE number = $1";
 const IS_DECIDED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources_kept
     WHERE number = $1 AND decided = 'delete')";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Thing {
-    pub kind: String,
-    pub id: String,
-    pub is_owned: bool,
-    pub shares: Vec<ResourceShare>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ThingPage {
-    pub things: Vec<Thing>,
-    pub next: Option<i64>,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Settled {
@@ -187,11 +173,26 @@ impl Place<'_> {
         }
     }
 
-    async fn note(&self, conn: &mut PgConnection, action: &str, owner: Option<i64>) -> Result<()> {
+    fn said(&self, action: &'static str, owner: Option<i64>) -> Noted {
         let details = json!({"tenant": self.tenant, "kind": self.resource.kind,
             "id": self.resource.id, "owner": owner,
             "reason": "the person it belonged to is gone"});
-        Ok(record(conn, None, action, &self.resource.owner, details).await?)
+        Noted {
+            user: None,
+            action,
+            details,
+        }
+    }
+
+    async fn note(
+        &self,
+        conn: &mut PgConnection,
+        action: &'static str,
+        owner: Option<i64>,
+    ) -> Result<()> {
+        let said = self.said(action, owner);
+        let app = &self.resource.owner;
+        Ok(record(conn, None, action, app, said.details).await?)
     }
 
     async fn hand_on(&self, conn: &mut PgConnection, to: Option<i64>) -> Result<Settled> {
@@ -292,7 +293,7 @@ impl Left<'_> {
         conn: &mut PgConnection,
         resource: &Resource,
         to: i64,
-    ) -> Result<()> {
+    ) -> Result<Noted> {
         let place = self.place(conn, resource).await?;
         let is_chosen = receiver(conn, self.person).await? == Receiver::Person(to);
         let may_share_it: bool = sqlx::query_scalar(MAY_SHARE_IT)
@@ -304,8 +305,8 @@ impl Left<'_> {
             return Err(Error::Denied);
         }
         place.give(conn, to).await?;
-        place.note(conn, "component.transfer", Some(to)).await?;
-        place.settled(conn).await
+        place.settled(conn).await?;
+        Ok(place.said("component.transfer", Some(to)))
     }
 
     async fn alone<'a>(self, conn: &mut PgConnection, resource: &'a Resource) -> Result<Place<'a>>
@@ -327,10 +328,10 @@ impl Left<'_> {
         Ok(self.alone(conn, resource).await?.number)
     }
 
-    pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<()> {
+    pub async fn let_go(self, conn: &mut PgConnection, resource: &Resource) -> Result<Noted> {
         let place = self.alone(conn, resource).await?;
         delete(conn, place.tenant, resource).await?;
-        place.note(conn, "component.unregister", None).await
+        Ok(place.said("component.unregister", None))
     }
 }
 

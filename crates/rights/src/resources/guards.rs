@@ -149,7 +149,7 @@ impl Resources {
             .await?;
         let details = json!({"kind": kind, "id": id});
         Ok(Noted {
-            user,
+            user: Some(user),
             action: "component.guard",
             details,
         })

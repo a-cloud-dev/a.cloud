@@ -131,6 +131,8 @@ mod rights_asked;
 #[cfg(test)]
 mod rights_commit;
 #[cfg(test)]
+mod rights_farewell;
+#[cfg(test)]
 mod rights_held;
 #[cfg(test)]
 mod rights_kept;
