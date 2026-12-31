@@ -69,6 +69,16 @@ pnpm --dir server build && pnpm --dir server build:plugins
 pnpm --dir server exec playwright test -c playwright.plugins.config.ts surface --project=webkit
 ```
 
+A browser test waits for what should happen, never for a fixed time. Time that has to pass runs on the clock of the page (`page.clock.install()` before the page loads, then `timePasses` of `server/resources/e2e/support/moments.ts`). The check `browser-waits` refuses a new `waitForTimeout`; its list names the two security tests that keep one.
+
+Speed is measured by hand on a quiet machine and never decides about a release. In the browser that is every `*.measure.ts`, in Rust every test with `#[ignore = "a measurement"]`:
+
+```sh
+MEASURE=1 pnpm --dir server exec playwright test
+MEASURE=1 pnpm --dir server exec playwright test -c playwright.plugins.config.ts --project=chromium
+cargo test -p acloud-core --test it -- --ignored --nocapture the_start_page_reads
+```
+
 Without a download, a WebKit that is already in the browser cache (`~/Library/Caches/ms-playwright` on macOS) can be close enough: put `launchOptions: { executablePath: '<cache>/webkit-<revision>/pw_run.sh' }` into the `use` of that project and do not commit it. The revision Playwright expects is in `browsers.json` of `playwright-core`. Playwright 1.66.1 expects 2413 and ran the surface specs with 2405. For the real server add a project `webkit` with the same `use` to a copy of `playwright.config.ts`.
 
 ## Tools

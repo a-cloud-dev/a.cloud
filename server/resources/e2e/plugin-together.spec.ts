@@ -99,10 +99,11 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   })
 
   await test.step('one goes offline, types and comes back', async () => {
+    const failed = other.page.waitForEvent('requestfailed', (request) => request.url().endsWith('/ops'))
     await context.setOffline(true)
     await other.page.keyboard.type('offline words ')
     await page.keyboard.type('meanwhile ')
-    await other.page.waitForTimeout(3000)
+    await failed
     await context.setOffline(false)
     await same(page, other.page)
     await expect(editor(page)).toContainText('offline words')
@@ -112,7 +113,7 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   await test.step('undo takes back only the own words', async () => {
     await page.keyboard.press('End')
     await page.keyboard.type(' mine')
-    await page.waitForTimeout(800)
+    await same(page, other.page)
     await other.page.keyboard.press('End')
     await other.page.keyboard.type(' theirs')
     await same(page, other.page)
@@ -122,10 +123,18 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   })
 
   await test.step('writing is withdrawn in the middle of typing', async () => {
-    const typing = other.page.keyboard.type('one two three four five six seven eight nine ten', { delay: 100 })
-    await other.page.waitForTimeout(1000)
-    await share('/only')
-    await expect(editor(other.page)).toHaveAttribute('contenteditable', 'false', { timeout: 15_000 })
+    let isWithdrawn = false
+    const typing = (async () => {
+      while (!isWithdrawn) await other.page.keyboard.type('and on ', { delay: 100 })
+      await other.page.keyboard.type('nine ten', { delay: 100 })
+    })()
+    try {
+      await expect(editor(page)).toContainText('and on')
+      await share('/only')
+      await expect(editor(other.page)).toHaveAttribute('contenteditable', 'false')
+    } finally {
+      isWithdrawn = true
+    }
     await typing
     await editor(page).click()
     await page.keyboard.press('End')

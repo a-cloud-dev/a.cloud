@@ -77,7 +77,8 @@ async fn one_account_cannot_hold_more_simultaneous_transfers_than_its_cap() {
     let mut refused = 0;
     for socket in &mut sockets {
         let mut head = vec![0_u8; 12];
-        let read = tokio::time::timeout(Duration::from_secs(5), socket.read_exact(&mut head)).await;
+        let read =
+            tokio::time::timeout(Duration::from_secs(30), socket.read_exact(&mut head)).await;
         match (read, head.as_slice()) {
             (Ok(Ok(_)), b"HTTP/1.1 200") => served += 1,
             (Ok(Ok(_)), b"HTTP/1.1 429") => refused += 1,

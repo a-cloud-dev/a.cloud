@@ -63,6 +63,7 @@ mod pages;
 mod paging;
 mod places;
 mod position;
+mod previous_page;
 #[cfg(test)]
 #[path = "../../crates/runtime/tests/suite/program.rs"]
 mod program;

@@ -53,17 +53,6 @@ test('a surface draws itself and talks with its page', async ({ page }, info) =>
   await page.getByRole('button', { name: 'Greet the surface' }).click()
   await expect(inside.getByRole('heading', { name: 'greet: from the page' })).toBeVisible()
 
-  for (const round of ['first', 'second', 'third']) {
-    await body.click()
-    await page.keyboard.type(`${round} round of measured keys`, { delay: 40 })
-  }
-  await inside.getByRole('button', { name: 'Delays' }).click()
-  const line = await page.getByText(/^delays \[/).textContent()
-  const delays: number[] = JSON.parse(line?.slice('delays '.length) ?? '[]')
-  const sorted = delays.toSorted((left, right) => left - right)
-  const median = sorted[Math.floor(sorted.length / 2)] ?? -1
-  console.log(`${info.project.name}: first picture ${await firstPicture(page)} ms, key to drawing median ${median} ms, worst ${sorted.at(-1)} ms`)
-  expect(median).toBeLessThan(50)
   await page.screenshot({ path: `test-results/surface-${info.project.name}.png` })
 })
 

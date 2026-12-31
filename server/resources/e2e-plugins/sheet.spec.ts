@@ -1,8 +1,11 @@
 import { expect, test as base, type Page } from '@playwright/test'
+import { timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const PAGE = '/apps/easel/long-letter'
 const SHEET = '**/build/assets/app-*.css'
+const WAITS_FOR_THE_SHEET_MS = 3000
+const START = new Date(2027, 0, 5, 10, 0)
 
 type Frame = { styled: boolean; bar: number[] }
 
@@ -33,6 +36,10 @@ const holdBack = (page: Page, ms: number) =>
     await new Promise((done) => setTimeout(done, ms))
     await route.continue().catch(() => undefined)
   })
+const timeStands = async (page: Page) => {
+  await page.clock.install({ time: START })
+  await page.clock.pauseAt(START)
+}
 const drawn = (page: Page) => page.evaluate<Frame[]>('frames')
 const answer = (page: Page) => page.getByRole('button', { name: 'Answer' })
 const isStyled = (page: Page) => page.evaluate(() => getComputedStyle(document.body).margin === '0px')
@@ -49,16 +56,27 @@ test('a page whose stylesheet comes late is not drawn before it, and nothing jum
 })
 
 test('a page whose stylesheet fails is drawn at once without it', async ({ page }) => {
+  await timeStands(page)
   await page.route(SHEET, (route) => route.abort())
   await page.goto(PAGE, { waitUntil: 'commit' })
-  await expect(answer(page)).toBeVisible({ timeout: 2500 })
+  await expect(answer(page)).toBeVisible()
   expect(await isStyled(page)).toBe(false)
 })
 
 test('a page waits three seconds for its stylesheet, is drawn then, and takes it when it comes', async ({ page }) => {
-  await holdBack(page, 8000)
-  await page.goto(PAGE, { waitUntil: 'commit' })
-  await expect(answer(page)).toBeVisible({ timeout: 6500 })
+  await timeStands(page)
+  let comes = () => {}
+  const isHere = new Promise<void>((resolve) => (comes = resolve))
+  await page.route(SHEET, async (route) => {
+    await isHere
+    await route.continue()
+  })
+  await page.goto(PAGE, { waitUntil: 'domcontentloaded' })
+  await timePasses(page, WAITS_FOR_THE_SHEET_MS - 1)
+  await expect(answer(page)).toHaveCount(0)
+  await timePasses(page, 1)
+  await expect(answer(page)).toBeVisible()
   expect(await isStyled(page)).toBe(false)
-  await expect.poll(() => isStyled(page), { timeout: 15_000 }).toBe(true)
+  comes()
+  await expect.poll(() => isStyled(page)).toBe(true)
 })

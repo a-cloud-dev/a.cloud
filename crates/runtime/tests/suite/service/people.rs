@@ -4,7 +4,7 @@ use acloud_runtime::*;
 
 use super::house::House;
 
-const SOON: Duration = Duration::from_secs(5);
+const SOON: Duration = Duration::from_secs(20);
 
 #[tokio::test]
 async fn a_step_runs_in_the_name_of_the_person_on_the_connection() {

@@ -1,9 +1,13 @@
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
 import { crowd } from './support/crowd'
+import { timePasses } from './support/moments'
 
 const STARRED = '/files/starred'
 const LONGER_THAN_OTHER_MESSAGES_MS = 9000
+const HALF_A_MINUTE_MS = 30_000
+
+test.beforeEach(({ page }) => page.clock.install())
 
 test('a page without room says so, asks the same address again when told to, and not by itself', async ({ page }) => {
   await signIn(page)
@@ -14,11 +18,11 @@ test('a page without room says so, asks the same address again when told to, and
   await again.click()
   await expect.poll(() => asked.length).toBe(2)
   await expect(page.getByRole('link', { name: 'Go to my files' })).toBeVisible()
-  await page.waitForTimeout(1500)
-  expect(asked).toEqual(['GET', 'GET'])
+  await timePasses(page, HALF_A_MINUTE_MS)
   leaves()
   await again.click()
   await expect(page.getByRole('heading', { name: 'Starred', level: 1 })).toBeVisible()
+  expect(asked).toEqual(['GET', 'GET', 'GET'])
 })
 
 test('a click that finds no room keeps the page and offers to try again until it opens', async ({ page }) => {
@@ -30,7 +34,7 @@ test('a click that finds no room keeps the page and offers to try again until it
   await page.getByRole('link', { name: 'Starred' }).first().click()
   await expect(again).toHaveCount(1)
   await expect(page).toHaveURL(/\/files$/)
-  await page.waitForTimeout(LONGER_THAN_OTHER_MESSAGES_MS)
+  await timePasses(page, LONGER_THAN_OTHER_MESSAGES_MS)
   const before = asked.length
   await again.click()
   await expect.poll(() => asked.length).toBe(before + 1)

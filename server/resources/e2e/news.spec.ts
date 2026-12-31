@@ -49,14 +49,14 @@ test('7 windows of one browser share one news stream and all load', async ({ con
 
     const before = await Promise.all(pages.map(heard))
     served.push()
-    for (const [index, tab] of pages.entries()) await expect.poll(() => heard(tab), { timeout: 1_000 }).toBeGreaterThan(before[index] ?? 0)
+    for (const [index, tab] of pages.entries()) await expect.poll(() => heard(tab)).toBeGreaterThan(before[index] ?? 0)
 
     await page.close()
     await expect.poll(served.open).toBe(1)
     const rest = pages.slice(1)
     const after = await Promise.all(rest.map(heard))
     served.push()
-    for (const [index, tab] of rest.entries()) await expect.poll(() => heard(tab), { timeout: 2_000 }).toBeGreaterThan(after[index] ?? 0)
+    for (const [index, tab] of rest.entries()) await expect.poll(() => heard(tab)).toBeGreaterThan(after[index] ?? 0)
   } finally {
     served.close()
   }

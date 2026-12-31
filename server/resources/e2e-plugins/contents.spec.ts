@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const boxOf = async (part: Locator) => {
@@ -51,7 +52,7 @@ test('a list longer than the window follows its marked entry, and the page stays
   await expect(marked).toHaveText('Quay 30')
   await expect(marked).toBeInViewport({ ratio: 1 })
   const before = (await boxOf(heading)).y
-  await page.waitForTimeout(300)
+  await painted(page)
   expect((await boxOf(heading)).y).toBe(before)
 })
 
