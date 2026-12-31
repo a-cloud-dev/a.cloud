@@ -28,6 +28,7 @@ mod placing;
 mod reach;
 pub mod registries;
 mod resolve;
+mod runs;
 mod schema;
 mod served_table;
 mod serving;
@@ -47,7 +48,7 @@ mod widens;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
-pub use brought::{Brought, bring_in, take_back};
+pub use brought::{Brought, bring_in};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
@@ -76,6 +77,7 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub use runs::{Unfinished, begin_run, end_run, give_up_runs, undo_run, unfinished};
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};

@@ -9,7 +9,8 @@ use crate::component_http::managed::{EVERYTHING, harbour};
 use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
 
-const MILL: &str = "mill";
+pub const MILL: &str = "mill";
+const MIDDLE: &str = "chain-middle";
 const WHEEL: &str = "wheel";
 const FIRST: &str = "first.example.org";
 const SECOND: &str = "second.example.org";
@@ -18,7 +19,7 @@ const SECTIONS: &str = "[servers.requests]\nmany = true\nwhy = { en = \"Sends yo
     [secrets]\ntoken = \"Token of the first server\"\nother = \"Token of the second server\"\n\
     [config.instance.days]\ntype = \"integer\"\ndefault = \"7\"\n";
 
-fn grinding(id: &'static str) -> Release {
+pub fn grinding(id: &'static str) -> Release {
     Release {
         scopes: r#""acloud:platform/config", "acloud:platform/servers""#,
         sections: SECTIONS,
@@ -34,18 +35,18 @@ fn secret(host: &str) -> Value {
     json!({ "value": VALUE, "host": host })
 }
 
-fn app() -> Value {
+pub fn app() -> Value {
     json!({ "version": "1.0.0", "permissions": ["config", "servers"] })
 }
 
-struct Bench {
-    world: World,
-    shelf: Shelf,
-    key: String,
+pub struct Bench {
+    pub world: World,
+    pub shelf: Shelf,
+    pub key: String,
 }
 
 impl Bench {
-    async fn open(releases: &[Release]) -> Self {
+    pub async fn open(releases: &[Release]) -> Self {
         let world = World::new().await;
         let shelf = Shelf::open().await;
         shelf.publish(releases);
@@ -53,7 +54,7 @@ impl Bench {
         Self { world, shelf, key }
     }
 
-    fn file(&self, apps: &Value) -> Value {
+    pub fn file(&self, apps: &Value) -> Value {
         json!({
             "set": "home",
             "sources": { REGISTRY: {
@@ -70,7 +71,7 @@ impl Bench {
         state
     }
 
-    async fn sources(&self) -> (Vec<String>, Vec<String>) {
+    pub async fn sources(&self) -> (Vec<String>, Vec<String>) {
         let cloud = self.world.app.resolve::<Cloud>().await;
         let mut c = cloud.connection().await.expect("a connection");
         let known = acloud_apps::registries::list(&mut c)
@@ -110,6 +111,28 @@ async fn a_limited_key_learns_nothing_about_an_app_beyond_it() {
     let own = json!({ "wanted": { "set": "home", "apps": {} } });
     let (status, plan) = bench.world.tell(&limited, "/manage/v1/plan", own).await;
     assert_eq!((status, &plan["notes"]), (200, &json!([])), "{plan}");
+}
+
+#[tokio::test]
+async fn a_limited_key_connects_to_no_app_it_cannot_see() {
+    let bench = Bench::open(&[grinding(MILL), release(MIDDLE, "1.0.0", Fixture::Middle)]).await;
+    let file = bench.file(&json!({ MILL: app() }));
+    bench.world.applied(&bench.key, &file).await;
+    let reach = json!({ "apps": [MIDDLE] });
+    let abilities = ["apps:read", "apps:write", "apps:approve"];
+    let limited = bench.world.manager_key("home", &abilities, reach).await;
+
+    let mut answers = Vec::new();
+    for named in [MILL, "never-there"] {
+        let consumer =
+            json!({ "version": "1.0.0", "permissions": ["config"], "connections": [named] });
+        let wanted = json!({ "wanted": { "set": "home", "apps": { MIDDLE: consumer } } });
+        let (status, answer) = bench.world.tell(&limited, "/manage/v1/plan", wanted).await;
+        answers.push((status, answer.to_string().replace(named, "NAMED")));
+    }
+
+    assert_eq!(answers[0].0, 422, "{answers:?}");
+    assert_eq!(answers[0], answers[1]);
 }
 
 #[tokio::test]

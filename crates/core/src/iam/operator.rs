@@ -38,6 +38,13 @@ impl Operator {
         }
     }
 
+    pub const fn key(&self) -> Option<&ManagerKey> {
+        match &self.who {
+            Who::Person(_) => None,
+            Who::Key(key) => Some(key),
+        }
+    }
+
     pub fn by<'a>(&self, cloud: &'a Cloud) -> By<'a> {
         let client = self.client.clone();
         match &self.who {

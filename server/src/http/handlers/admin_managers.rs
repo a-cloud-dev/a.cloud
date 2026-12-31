@@ -68,7 +68,7 @@ pub(crate) async fn show(cloud: Inject<Cloud>, headers: HeaderMap) -> Page {
     let load = managers_page(Cloud::clone(&cloud), headers);
     inertia::render(
         "admin/Managers",
-        lazy_page(&["managers", "apps", "stops"], load),
+        lazy_page(&["managers", "apps", "stops", "ended"], load),
     )
 }
 

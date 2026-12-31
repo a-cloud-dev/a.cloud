@@ -63,4 +63,9 @@ export const enAdminManagers = {
   'admin.managers.handBack': 'Hand back',
   'admin.managers.handBackTitle': 'Hand {app} back?',
   'admin.managers.handBackBody': 'Programs with a key may install and set it up again.',
+  'admin.managers.ended': 'No longer set up by a program',
+  'admin.managers.endedLead': 'Somebody here ended this. The program cannot take these back until you allow it.',
+  'admin.managers.endedSource': 'App source {name}',
+  'admin.managers.endedOn': 'Set up by {manager} until {day}',
+  'admin.managers.allowAgain': 'Allow again',
 } as const

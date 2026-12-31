@@ -22,10 +22,21 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 13] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 16] = [
     (
         APPS,
-        "take_back",
+        "begin_run",
+        "it only notes that a set is being applied",
+    ),
+    (APPS, "end_run", "it only notes that a set was applied"),
+    (
+        APPS,
+        "give_up_runs",
+        "it undoes only what an apply of a server that is gone brought",
+    ),
+    (
+        APPS,
+        "undo_run",
         "it undoes only what a failed change of the manager itself brought, also when its key has ended",
     ),
     (APPS, "plan_switch", "it only looks and rolls back"),

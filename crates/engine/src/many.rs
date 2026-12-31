@@ -4,8 +4,8 @@ use std::sync::Arc;
 use acloud_apps::settings::SettingChange;
 use acloud_apps::{
     Brought, ComponentInstall, ComponentSet, Cutover, DEFAULT_COMPONENT_SCOPE, Install,
-    PackageFile, PluginArtwork, PluginRegistry, RequestedCapability, Switched, bring_in,
-    switch_set, take_back,
+    PackageFile, PluginArtwork, PluginRegistry, RequestedCapability, Switched, begin_run, bring_in,
+    end_run, switch_set, undo_run,
 };
 use acloud_base::Tx;
 use acloud_core::iam::{By, Operator};
@@ -166,34 +166,39 @@ impl Core {
         operator: &Operator,
     ) -> Result<(), Failure> {
         let change = &self.packed(change).await?;
-        let mut tx = self.cloud.base.begin();
         let by = operator.by(&self.cloud);
+        let key = operator.key().ok_or(acloud_base::Error::Forbidden)?;
+        let at = (&*key.manager, &*key.set, &*self.cloud.servers.name());
+        let mut tx = self.cloud.base.begin();
         let brought = change.add_sources(&mut tx, &by).await?;
+        let run = begin_run(&mut tx, at, &brought, &by).await?;
         tx.commit().await?;
-        let Err(error) = self.carried_through(change, operator).await else {
+        let Err(error) = self.carried_through((change, run), operator).await else {
             return Ok(());
         };
-        if brought.is_empty() {
+        let sources = self.undone(run).await.unwrap_or_else(|why| {
+            tracing::error!(%why, "the sources of a failed change stay");
+            brought.names()
+        });
+        if sources.is_empty() {
             return Err(error);
         }
-        let mut tx = self.cloud.base.begin();
-        let undone = match take_back(&mut tx, &brought, &By::System(UNDOING)).await {
-            Ok(()) => tx.commit().await.map_err(Failure::from),
-            Err(refused) => Err(refused.into()),
-        };
-        let Err(why) = undone else {
-            return Err(error);
-        };
-        tracing::error!(%why, "the sources of a failed change stay");
         Err(Failure::SourcesStay {
             error: Box::new(error),
-            sources: brought.names(),
+            sources,
         })
+    }
+
+    async fn undone(&self, run: i64) -> Result<Vec<String>, Failure> {
+        let mut tx = self.cloud.base.begin();
+        let stays = undo_run(&mut tx, run, &By::System(UNDOING)).await?;
+        tx.commit().await?;
+        Ok(stays)
     }
 
     async fn carried_through(
         &self,
-        change: &SetChange,
+        (change, run): (&SetChange, i64),
         operator: &Operator,
     ) -> Result<(), Failure> {
         let by = operator.by(&self.cloud);
@@ -205,6 +210,7 @@ impl Core {
         let Some(graph) = self.graph_after(change, &installs, &by).await? else {
             let mut tx = self.cloud.base.begin();
             change.carry_out(self, (&mut tx, &installs), &by).await?;
+            end_run(&mut tx, run, &by).await?;
             return Ok(tx.commit().await?);
         };
         let number = self.next_number().await?;
@@ -212,7 +218,7 @@ impl Core {
         let prepared = self.prepare(number, &graph, &unstored).await?;
         let _switching = self.switching.lock().await;
         let outcome = self
-            .switched((change, &installs), (&graph, &prepared), operator)
+            .switched((change, &installs, run), (&graph, &prepared), operator)
             .await;
         match outcome {
             Ok(()) => {
@@ -247,7 +253,7 @@ impl Core {
 
     async fn switched(
         &self,
-        (change, installs): (&SetChange, &[ComponentInstall<'_>]),
+        (change, installs, run): (&SetChange, &[ComponentInstall<'_>], i64),
         (graph, prepared): (&acloud_apps::Graph, &Serving),
         operator: &Operator,
     ) -> Result<(), Failure> {
@@ -276,6 +282,7 @@ impl Core {
             .is_some_and(|now| now.graph == *graph && now.generation == prepared.number);
         self.require_unchanged(prepared.number, is_planned, change.revision)
             .await?;
+        end_run(&mut tx, run, &by).await?;
         Ok(tx.commit().await?)
     }
 }

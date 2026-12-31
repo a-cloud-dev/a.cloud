@@ -1,9 +1,9 @@
 use acloud_api::{
     ManagePlanView, OfferedSetting, PlannedAction, WantedSecret, WantedServer, WantedState,
 };
-use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_apps::management::{Owned, adopt};
 use acloud_apps::registries::without_secrets;
+use acloud_apps::{DEFAULT_COMPONENT_SCOPE, unfinished};
 use acloud_catalog::{Planned, manifest_of_version, offered_settings, plan_set, present};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
@@ -75,6 +75,7 @@ impl Desk<'_> {
             apps: planned.apps,
             notes: planned.notes,
         };
+        view.notes.extend(self.half_way().await?);
         let mut change = SetChange {
             revision: planned.revision,
             named: wanted.apps.keys().cloned().collect(),
@@ -112,6 +113,15 @@ impl Desk<'_> {
         }
         let view = sealed(view, &change);
         Ok(Prepared { view, change })
+    }
+
+    async fn half_way(&self) -> Result<Vec<String>, Problem> {
+        let Some(key) = self.operator.key() else {
+            return Ok(Vec::new());
+        };
+        let mut c = self.cloud.connection().await?;
+        let last = unfinished(&mut c, (&key.manager, &key.set)).await?;
+        Ok(last.map(parts::half_way).unwrap_or_default())
     }
 
     pub(crate) async fn plan(&self, wanted: &WantedState) -> Result<ManagePlanView, Problem> {

@@ -1,8 +1,8 @@
 use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
     Brought, Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet,
-    ComponentSubscription, Cutover, Expected, Schema, To, bring_in, switch, switch_set, take_back,
-    turn, uninstall,
+    ComponentSubscription, Cutover, Expected, Schema, To, begin_run, bring_in, end_run,
+    give_up_runs, switch, switch_set, turn, undo_run, uninstall,
 };
 use acloud_base::{Ctx, Error};
 use acloud_core::iam::By;
@@ -282,9 +282,21 @@ async fn trying_brought(world: &World, by: &By<'_>) -> Tried {
     let mut tx = world.cloud.base.begin();
     let brought = bring_in(&mut tx, (&sources, &[]), by).await;
     drop(tx);
+    let at = ("terraform-prod", "main", "server-one");
     let mut tx = world.cloud.base.begin();
-    let taken_back = take_back(&mut tx, &Brought::default(), by).await;
-    vec![("take_back", taken_back), ("bring_in", brought.map(drop))]
+    let begun = begin_run(&mut tx, at, &Brought::default(), by).await;
+    drop(tx);
+    let mut tx = world.cloud.base.begin();
+    let ended = end_run(&mut tx, 0, by).await;
+    let undone = undo_run(&mut tx, 0, by).await;
+    let given_up = give_up_runs(&world.cloud.base, &[], by).await;
+    vec![
+        ("bring_in", brought.map(drop)),
+        ("begin_run", begun.map(drop)),
+        ("end_run", ended),
+        ("undo_run", undone.map(drop)),
+        ("give_up_runs", given_up.map(drop)),
+    ]
 }
 
 async fn trying_management(world: &World, by: &By<'_>) -> Tried {
@@ -382,10 +394,4 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
         ["stop", "hand_back", "allow_again", "end"]
     );
     Ok(())
-}
-
-pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    turn(&mut tx, "base", is_on, by).await?;
-    Ok(tx.commit().await?)
 }

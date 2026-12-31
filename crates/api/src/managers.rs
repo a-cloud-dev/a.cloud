@@ -201,3 +201,15 @@ pub struct StopLeftBehind {
     pub name: String,
     pub stop: ManagementStopView,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct EndedManagement {
+    pub id: String,
+    pub name: String,
+    pub is_source: bool,
+    pub manager: String,
+    #[ts(type = "number")]
+    pub at: i64,
+}

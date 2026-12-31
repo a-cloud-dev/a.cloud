@@ -1,6 +1,9 @@
+use std::collections::BTreeSet;
+
 use acloud_base::Tx;
 use acloud_people::{Administrator, By};
 use acloud_rights::audit::record_by;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -33,21 +36,21 @@ const MOVE_BACK: &str = "UPDATE plugin_registries
     SET url = $3, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
     WHERE id = $1 AND url = $2";
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Source {
     id: String,
     url: String,
     before: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Trusted {
     source: String,
     authority: String,
     generation: i64,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[must_use = "a change that fails later takes back what it brought"]
 pub struct Brought {
     sources: Vec<Source>,
@@ -62,7 +65,7 @@ impl Brought {
     pub fn names(&self) -> Vec<String> {
         let sources = self.sources.iter().map(|one| &one.id);
         let all = sources.chain(self.trusted.iter().map(|one| &one.source));
-        let all: std::collections::BTreeSet<&String> = all.collect();
+        let all: BTreeSet<&String> = all.collect();
         all.into_iter().cloned().collect()
     }
 }
@@ -113,7 +116,12 @@ async fn trusted_at(
         .await?)
 }
 
-pub async fn take_back(tx: &mut Tx, brought: &Brought, by: &By<'_>) -> Result<(), ComponentError> {
+pub(super) async fn take_back(
+    tx: &mut Tx,
+    brought: &Brought,
+    by: &By<'_>,
+) -> Result<Vec<String>, ComponentError> {
+    let mut stays = BTreeSet::new();
     let c = tx.conn().await?;
     let by = overrule(c, by).await?.by;
     for one in &brought.trusted {
@@ -124,22 +132,26 @@ pub async fn take_back(tx: &mut Tx, brought: &Brought, by: &By<'_>) -> Result<()
             .await?;
         if done.rows_affected() > 0 {
             record_by(c, by, "component.distrust", &one.authority, json!({})).await?;
+        } else if trusted_at(c, &one.source).await?.is_some() {
+            stays.insert(one.source.clone());
         }
     }
     for source in &brought.sources {
-        source_back(c, source, by).await?;
+        if !source_back(c, source, by).await? {
+            stays.insert(source.id.clone());
+        }
     }
-    Ok(())
+    Ok(stays.into_iter().collect())
 }
 
 async fn source_back(
     c: &mut PgConnection,
     source: &Source,
     by: Administrator<'_>,
-) -> Result<(), ComponentError> {
+) -> Result<bool, ComponentError> {
     let statement = match &source.before {
         None => sqlx::query(REMOVE).bind(&source.id).bind(&source.url),
-        Some(before) if *before == source.url => return Ok(()),
+        Some(before) if *before == source.url => return Ok(true),
         Some(before) => sqlx::query(MOVE_BACK)
             .bind(&source.id)
             .bind(&source.url)
@@ -147,6 +159,11 @@ async fn source_back(
     };
     if statement.execute(&mut *c).await?.rows_affected() > 0 {
         record_by(c, by, "registry.take_back", &source.id, json!({})).await?;
+        return Ok(true);
     }
-    Ok(())
+    let address: Option<String> = sqlx::query_scalar(ADDRESS)
+        .bind(&source.id)
+        .fetch_optional(c)
+        .await?;
+    Ok(address.as_ref() != Some(&source.url))
 }

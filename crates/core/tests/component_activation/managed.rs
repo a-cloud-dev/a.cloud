@@ -8,11 +8,11 @@ use acloud_core::testing::committed;
 use acloud_people::managers::{Ability, ManagerKey, NewKey, end_key, make_key, open_key};
 use sqlx::PgPool;
 
-use crate::samples::{client, permitted, source};
+use crate::samples::{client, permitted, source, turned};
 use crate::support::{Chain, QUERY, SCOPE, TestResult, World, chain, spec, world};
-use crate::who_may::{administrator, everything, turned};
+use crate::who_may::{administrator, everything};
 
-const LEFT_OPEN: [(&str, &str); 12] = [
+const LEFT_OPEN: [(&str, &str); 15] = [
     ("plan_switch", "it only looks"),
     ("switch to releases", "the same releases change nothing"),
     ("switch to a generation", "the same releases change nothing"),
@@ -23,7 +23,13 @@ const LEFT_OPEN: [(&str, &str); 12] = [
     ("still_current", "reading a source changes no app"),
     ("keep_index", "reading a source changes no app"),
     ("replace", "pictures of a source, not of an app"),
-    ("take_back", "it undoes only what a failed change brought"),
+    ("begin_run", "it changes no app"),
+    ("end_run", "it changes no app"),
+    ("undo_run", "it undoes only what a failed change brought"),
+    (
+        "give_up_runs",
+        "it undoes only what a failed change brought",
+    ),
     ("require_stored", "it only looks, for the manager"),
 ];
 

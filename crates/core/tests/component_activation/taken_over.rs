@@ -11,8 +11,8 @@ use sqlx::PgPool;
 
 use crate::managed::{OF_APPS, by_key, key, started, taken, wanted};
 use crate::samples::source;
+use crate::samples::turned;
 use crate::support::{TestResult, World, authority_of, spec};
-use crate::who_may::turned;
 
 #[sqlx::test]
 async fn an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may(db: PgPool) -> TestResult {

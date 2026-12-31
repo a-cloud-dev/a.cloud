@@ -53,6 +53,10 @@ pub enum ComponentError {
     Stopped(Box<Stopped>),
     #[error("This key may not allow anything new. An administrator has to allow: {what}")]
     NeedsApproval { what: String },
+    #[error(
+        "An apply of this set is still running, or its server has just gone. Try again in a minute."
+    )]
+    SetIsBusy,
     #[error(transparent)]
     Core(#[from] acloud_base::Error),
 }

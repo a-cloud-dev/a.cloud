@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use acloud_apps::{
-    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentStaging, PluginRegistry,
+    ArtifactRef, Change, ComponentArtifact, ComponentError, ComponentStaging, PluginRegistry, turn,
 };
 use acloud_core::iam::{By, Client};
 use serde_json::json;
@@ -57,4 +57,10 @@ pub fn client() -> Client {
         address: "192.0.2.7".to_owned(),
         agent: "test".to_owned(),
     }
+}
+
+pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
+    let mut tx = world.cloud.base.begin();
+    turn(&mut tx, "base", is_on, by).await?;
+    Ok(tx.commit().await?)
 }

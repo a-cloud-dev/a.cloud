@@ -8,6 +8,7 @@ use sqlx::PgConnection;
 use super::door::{Named, enter_source};
 use super::error::ComponentError;
 use super::model::is_registry_key;
+use super::runs::leave_alone;
 
 const DISTRUST: &str = "INSERT INTO plugin_distrusted (authority, decided_at, decided_by)
     VALUES ($1, $2, $3) ON CONFLICT (authority) DO NOTHING";
@@ -51,6 +52,11 @@ pub async fn trust(
         }
     } else {
         decide(c, authority, trusted, entered.by).await?;
+        let decided = Named {
+            key: authority,
+            ..named
+        };
+        leave_alone(c, decided).await?;
     }
     Ok(change_trust(c, authority, trusted, entered.by).await?)
 }

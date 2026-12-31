@@ -63,4 +63,9 @@ export const deAdminManagers = {
   'admin.managers.handBack': 'Zurückgeben',
   'admin.managers.handBackTitle': '{app} zurückgeben?',
   'admin.managers.handBackBody': 'Programme mit einem Schlüssel dürfen sie wieder installieren und einrichten.',
+  'admin.managers.ended': 'Nicht mehr von einem Programm eingerichtet',
+  'admin.managers.endedLead': 'Das hat hier jemand beendet. Das Programm kann sie erst zurückholen, wenn du es erlaubst.',
+  'admin.managers.endedSource': 'App-Quelle {name}',
+  'admin.managers.endedOn': 'Bis {day} von {manager} eingerichtet',
+  'admin.managers.allowAgain': 'Wieder erlauben',
 } as const

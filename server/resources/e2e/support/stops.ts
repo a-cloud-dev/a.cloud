@@ -1,5 +1,14 @@
 import { sql } from '../../../scripts/real-server'
 
+export const endedManagement = (databaseUrl: string, app: { id: string; name: string }, manager: string): string =>
+  sql(
+    databaseUrl,
+    `INSERT INTO plugin_data_owners (plugin_id, authority, name, removed_at)
+     VALUES ('${app.id}', 'a maker', '${app.name}', extract(epoch FROM now())::bigint);
+     INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
+     VALUES ('${app.id}', '${manager}', extract(epoch FROM now())::bigint)`,
+  )
+
 export const stopOfARemovedApp = (databaseUrl: string, app: { id: string; name: string }, why: string): string =>
   sql(
     databaseUrl,

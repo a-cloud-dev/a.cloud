@@ -309,3 +309,39 @@ async fn the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps() {
     assert!(status < 400, "{status}");
     assert_eq!(world.page_of_keys().await["stops"], json!([]));
 }
+
+#[tokio::test]
+async fn what_an_administrator_took_from_a_program_is_listed_until_it_is_allowed_again() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[harbour("1.0.0")]);
+    world.subscribe(&shelf).await;
+    world.take_offer(HARBOUR).await;
+    let key = world
+        .manager_key("terraform-prod", &EVERYTHING, json!({}))
+        .await;
+    let taken = json!({ "set": "main", "sources": [], "apps": [HARBOUR] });
+    let (status, answer) = world.tell(&key, "/manage/v1/adopt", taken).await;
+    assert_eq!(status, 204, "{answer}");
+    let management = format!("/admin/apps/{HARBOUR}/management");
+    world.admin_send("DELETE", &management, json!({})).await;
+    let emergency = format!("/admin/apps/{HARBOUR}/emergency");
+    let stop = json!({"reason": "it wrote too much", "withdraw": {"kind": "app"}});
+    world.admin_send("POST", &emergency, stop).await;
+    let removal = format!("/admin/apps/{HARBOUR}");
+    let (status, body) = world.admin_send("DELETE", &removal, json!({})).await;
+    assert!(status < 400, "{status} {body}");
+
+    let page = world.page_of_keys().await;
+
+    assert_eq!(page["apps"], json!([]));
+    let ended = &page["ended"][0];
+    assert_eq!(ended["name"], page["stops"][0]["name"]);
+    assert_eq!(ended["id"], HARBOUR, "{page}");
+    assert_eq!(ended["manager"], "terraform-prod");
+    assert_eq!(ended["isSource"], false);
+    let manager = json!({ "manager": "terraform-prod" });
+    let (status, _) = world.admin_send("PUT", &management, manager).await;
+    assert!(status < 400, "{status}");
+    assert_eq!(world.page_of_keys().await["ended"], json!([]));
+}

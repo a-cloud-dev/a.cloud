@@ -23,6 +23,7 @@ apps = [
     "plugin_management",
     "plugin_management_ended",
     "plugin_registries",
+    "plugin_set_runs",
     "plugin_source_management",
     "plugin_source_management_ended",
     "plugin_stops",

@@ -260,6 +260,8 @@ export type EmergencyReasonRequest = { reason: string, };
 
 export type EmergencyRequest = { reason: string, withdraw: WithdrawnThing, };
 
+export type EndedManagement = { id: string, name: string, isSource: boolean, manager: string, at: number, };
+
 export type EnrolledUser = { id: number, username: string, };
 
 export type EntryPage = { data: Array<FileEntry>, total: number, };

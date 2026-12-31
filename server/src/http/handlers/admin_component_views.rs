@@ -95,6 +95,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::LeftData { .. }
+        | ComponentError::SetIsBusy
         | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
         }

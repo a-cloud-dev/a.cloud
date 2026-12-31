@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use acloud_api::{ManagePlanView, PlannedAction, PlannedApp, WantedApp, WantedState};
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
+use acloud_apps::Unfinished;
 use acloud_core::Cloud;
 use acloud_platform::secrets::hosts_of;
 use acloud_platform::servers::{ServerChange, approved};
@@ -69,6 +70,33 @@ pub(super) fn consequences(
         }
     }
     wrong
+}
+
+pub(super) fn half_way(last: Unfinished) -> Vec<String> {
+    let (taken_back, stays) = match last {
+        Unfinished::Running => {
+            let said = "An apply of this set is running, or its server has just gone. \
+                 How it ended is known within a minute.";
+            return vec![said.to_owned()];
+        }
+        Unfinished::Stopped { taken_back, stays } => (taken_back, stays),
+    };
+    let said = "The last apply of this set stopped half way, because its server went away. \
+         It changed no app.";
+    let mut told = vec![said.to_owned()];
+    if !taken_back.is_empty() {
+        let names = taken_back.join(", ");
+        told.push(format!(
+            "What it changed about these sources was undone: {names}."
+        ));
+    }
+    if !stays.is_empty() {
+        let names = stays.join(", ");
+        told.push(format!(
+            "These sources and the trust in them stay: {names}."
+        ));
+    }
+    told
 }
 
 fn stays(secret: &str) -> String {

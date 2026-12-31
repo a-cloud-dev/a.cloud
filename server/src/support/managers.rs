@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView,
-    StopLeftBehind,
+    EndedManagement, ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState,
+    ManagerKeyView, ManagerView, StopLeftBehind,
 };
-use acloud_apps::management::{managed, managed_sources};
+use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
 use acloud_apps::stopped::{LeftBehind, WHOLE_APP, stops_left_behind};
 use acloud_apps::{installed, registries, shown_name_in};
 use acloud_core::Cloud;
@@ -75,6 +75,17 @@ fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     }
 }
 
+fn ended_view(one: Ended, apps: &BTreeMap<String, String>) -> EndedManagement {
+    let installed = apps.get(&one.id).filter(|_| !one.is_source);
+    EndedManagement {
+        name: installed.cloned().unwrap_or(one.name),
+        id: one.id,
+        is_source: one.is_source,
+        manager: one.manager,
+        at: one.at,
+    }
+}
+
 pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Value> {
     let own = cloud.instance.read().await?.language;
     let language = language::preferred(&headers, &own);
@@ -107,5 +118,7 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
     let choices: Vec<ManagedThing> = apps.keys().map(|id| thing(id, &apps)).collect();
     let stops = stops_left_behind(&mut c).await?;
     let stops: Vec<StopLeftBehind> = stops.into_iter().map(left_behind).collect();
-    Ok(json!({ "managers": all, "apps": choices, "stops": stops }))
+    let ended = ended_managements(&mut c).await?.into_iter();
+    let ended: Vec<EndedManagement> = ended.map(|one| ended_view(one, &apps)).collect();
+    Ok(json!({ "managers": all, "apps": choices, "stops": stops, "ended": ended }))
 }

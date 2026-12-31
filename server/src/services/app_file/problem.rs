@@ -121,6 +121,7 @@ impl From<ComponentError> for Problem {
         match error {
             ComponentError::Core(error) => error.into(),
             ComponentError::Conflict { .. } => Self::changed(),
+            busy @ ComponentError::SetIsBusy => Self::told(409, "busy", busy.to_string()),
             other => Self::told(422, "wrong", other.to_string()),
         }
     }

@@ -54,7 +54,7 @@ pub(super) fn used(
             .collect();
         let named: Vec<_> = offering
             .iter()
-            .filter(|one| wanted.iter().any(|name| name == one.id))
+            .filter(|one| sees(one.id) && wanted.iter().any(|name| name == one.id))
             .collect();
         let seen: Vec<&str> = offering.iter().map(|one| one.id).collect();
         let seen: Vec<&str> = seen.into_iter().filter(|id| sees(id)).collect();
@@ -106,7 +106,7 @@ pub(super) fn used(
 fn none_offers((app, version): (&str, &str), interface: &str, now: &Now) -> String {
     let needs = format!("{app} {version} needs an app that offers {interface}.");
     if now.reach.is_limited() {
-        format!("{needs} This key may set up none. Name one in connections.")
+        format!("{needs} This key reaches none, so an administrator has to connect one first.")
     } else {
         format!("{needs} None is installed or in the file.")
     }

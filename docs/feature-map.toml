@@ -3466,6 +3466,7 @@ tests = [
   "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
   "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
   "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
+  "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
   "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
   "server/tests/component_http/file_limits.rs::a_secret_whose_server_goes_is_named_before_it_is_forgotten",
   "server/tests/component_http/file_limits.rs::a_plan_never_says_less_than_applying_it_does",
@@ -3473,6 +3474,9 @@ tests = [
   "server/tests/component_http/file_limits.rs::an_access_in_the_address_of_a_source_is_not_given_out",
   "server/src/services/app_file/form.rs::a_mistake_is_named_by_its_place_and_never_by_its_value",
   "server/src/services/app_file/form.rs::a_wrong_and_a_missing_word_are_named",
+  "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
+  "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
+  "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
 ]
 
 [[feature]]
@@ -3502,6 +3506,7 @@ tests = [
   "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
   "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
   "server/tests/component_http/managed.rs::the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps",
+  "server/tests/component_http/managed.rs::what_an_administrator_took_from_a_program_is_listed_until_it_is_allowed_again",
   "server/resources/js/features/admin/managers/NewKeyDialog.dom.test.tsx::a key gets exactly the ticked rights, and its secret is shown afterwards",
   "server/resources/e2e/app-keys.spec.ts::an administrator makes a key, sees it once, takes it away and hands a stopped app back",
 ]
