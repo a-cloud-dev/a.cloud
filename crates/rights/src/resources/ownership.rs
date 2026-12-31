@@ -1,13 +1,14 @@
 use super::Resources;
 use serde_json::json;
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::PgConnection;
 
 use super::delegation::require_manager_left;
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{
-    Grantee, Member, Resource, audited, check_reference, lock_resource, owned, require_named,
+    Asker, Grantee, Member, Noted, Resource, check_reference, lock_resource, noted, owned,
+    require_named,
 };
-use crate::identity::{Naming, met};
+use crate::identity::met;
 use crate::{Call, Error, Result};
 use acloud_base::secret::unix_now;
 
@@ -41,14 +42,34 @@ pub(super) async fn insert_resource(
 
 impl Resources {
     pub async fn register(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
-        check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        self.declared(invocation, kind).await?;
-        let resource = owned(invocation, kind, id);
+        let asker = self.asker(invocation).await?;
         let mut tx = self.db.begin().await?;
-        insert_resource(&mut tx, &invocation.tenant, &resource, Some(user)).await?;
+        let done = self
+            .register_on(&mut tx, invocation, asker, (kind, id))
+            .await?;
+        noted(&mut tx, invocation, done).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn register_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        asker: Asker,
+        (kind, id): (&str, &str),
+    ) -> Result<Noted> {
+        check_reference(kind, id)?;
+        let user = asker.person;
+        self.declared(connection, invocation, kind).await?;
+        let resource = owned(invocation, kind, id);
+        insert_resource(connection, &invocation.tenant, &resource, Some(user)).await?;
         let details = json!({"kind": kind, "id": id});
-        audited(tx, invocation, user, "component.register", details).await
+        Ok(Noted {
+            user: Some(user),
+            action: "component.register",
+            details,
+        })
     }
 
     pub async fn register_shared(
@@ -58,9 +79,27 @@ impl Resources {
         id: &str,
         members: &[Member],
     ) -> Result<()> {
+        let asker = self.asker(invocation).await?;
+        let mut tx = self.db.begin().await?;
+        let done = self
+            .register_shared_on(&mut tx, invocation, asker, (kind, id), members)
+            .await?;
+        noted(&mut tx, invocation, done).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn register_shared_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        asker: Asker,
+        (kind, id): (&str, &str),
+        members: &[Member],
+    ) -> Result<Noted> {
         check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        let declared = self.declared(invocation, kind).await?;
+        let user = asker.person;
+        let declared = self.declared(connection, invocation, kind).await?;
         let limit = usize::try_from(MAX_SHARES_PER_RESOURCE).unwrap_or(usize::MAX);
         if members.len() > limit {
             return Err(Error::Limit("too many shares".into()));
@@ -69,16 +108,18 @@ impl Resources {
             declared.require(kind, &member.actions)?;
         }
         let resource = owned(invocation, kind, id);
-        let naming = Naming::of(&self.rights, invocation, user).await?;
-        let mut tx = self.db.begin().await?;
         for member in members {
-            require_named(&mut tx, (naming, invocation), member.grantee).await?;
+            require_named(connection, (asker, invocation), member.grantee).await?;
         }
-        insert_resource(&mut tx, &invocation.tenant, &resource, None).await?;
-        add_members(&mut tx, invocation, &resource, members, user).await?;
-        require_manager_left(&mut tx, invocation, &resource).await?;
+        insert_resource(connection, &invocation.tenant, &resource, None).await?;
+        add_members(connection, invocation, &resource, members, user).await?;
+        require_manager_left(connection, invocation, &resource).await?;
         let details = json!({"kind": kind, "id": id, "members": members.len()});
-        audited(tx, invocation, user, "component.register", details).await
+        Ok(Noted {
+            user: Some(user),
+            action: "component.register",
+            details,
+        })
     }
 
     pub async fn transfer(
@@ -88,41 +129,87 @@ impl Resources {
         id: &str,
         new_owner: i64,
     ) -> Result<()> {
-        check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
-        let naming = Naming::of(&self.rights, invocation, user).await?;
+        let asker = self.asker(invocation).await?;
         let mut tx = self.db.begin().await?;
-        lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        let held = standing.held(&mut tx, user).await?;
+        let done = self
+            .transfer_on(&mut tx, invocation, asker, (kind, id), new_owner)
+            .await?;
+        noted(&mut tx, invocation, done).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn transfer_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        asker: Asker,
+        (kind, id): (&str, &str),
+        new_owner: i64,
+    ) -> Result<Noted> {
+        check_reference(kind, id)?;
+        let user = asker.person;
+        let resource = owned(invocation, kind, id);
+        let standing = self
+            .standing(connection, invocation, &resource, user)
+            .await?;
+        lock_resource(connection, &invocation.tenant, &resource).await?;
+        let held = standing.held(connection, user).await?;
         if !(held.is_owner() && held.may_manage()) {
             return Err(Error::Denied);
         }
         let grantee = Grantee::User(new_owner);
-        if !naming.knows(&mut tx, invocation, grantee).await? {
+        if !asker.knows(connection, invocation, grantee).await? {
             return Err(Error::Invalid(UNKNOWN_OWNER.into()));
         }
-        move_owner(&mut tx, &invocation.tenant, &resource, new_owner).await?;
+        move_owner(connection, &invocation.tenant, &resource, new_owner).await?;
         let app = (invocation.tenant.as_str(), invocation.plugin.as_str());
-        met(&mut tx, app, grantee).await?;
+        met(connection, app, grantee).await?;
         let details = json!({"kind": kind, "id": id, "owner": new_owner});
-        audited(tx, invocation, user, "component.transfer", details).await
+        Ok(Noted {
+            user: Some(user),
+            action: "component.transfer",
+            details,
+        })
     }
 
     pub async fn unregister(&self, invocation: &Call, kind: &str, id: &str) -> Result<()> {
-        check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
+        let asker = self.asker(invocation).await?;
         let mut tx = self.db.begin().await?;
-        let shared = lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        let shared_out = shared_actions(&mut tx, &invocation.tenant, &resource).await?;
-        let held = standing.held(&mut tx, user).await?;
+        let done = self
+            .unregister_on(&mut tx, invocation, asker, (kind, id))
+            .await?;
+        noted(&mut tx, invocation, done).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn unregister_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        asker: Asker,
+        (kind, id): (&str, &str),
+    ) -> Result<Noted> {
+        check_reference(kind, id)?;
+        let user = asker.person;
+        let resource = owned(invocation, kind, id);
+        let standing = self
+            .standing(connection, invocation, &resource, user)
+            .await?;
+        let shared = lock_resource(connection, &invocation.tenant, &resource).await?;
+        let shared_out = shared_actions(connection, &invocation.tenant, &resource).await?;
+        let held = standing.held(connection, user).await?;
         if !((shared || held.is_owner()) && held.may_manage() && held.may_all(&shared_out)) {
             return Err(Error::Denied);
         }
-        remove(tx, invocation, &resource, user).await
+        delete(connection, &invocation.tenant, &resource).await?;
+        let details = json!({"kind": resource.kind, "id": resource.id});
+        Ok(Noted {
+            user: Some(user),
+            action: "component.unregister",
+            details,
+        })
     }
 }
 
@@ -203,15 +290,4 @@ pub(super) async fn delete(
     .execute(connection)
     .await?;
     Ok(())
-}
-
-async fn remove(
-    mut tx: Transaction<'_, Postgres>,
-    invocation: &Call,
-    resource: &Resource,
-    user: i64,
-) -> Result<()> {
-    delete(&mut tx, &invocation.tenant, resource).await?;
-    let details = json!({"kind": resource.kind, "id": resource.id});
-    audited(tx, invocation, user, "component.unregister", details).await
 }

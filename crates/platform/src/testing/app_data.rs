@@ -55,6 +55,7 @@ fn deleted_from() -> impl Iterator<Item = &'static str> {
     let below = [
         resources::FORGET,
         acloud_rights::FORGET_MET,
+        acloud_rights::FORGET_PENDING,
         acloud_mail::FORGET,
         acloud_apps::FORGET,
         acloud_core::confirmations::FORGET,

@@ -63,6 +63,7 @@ mod position;
 mod real_nats;
 mod registry_upgrade;
 mod rights;
+mod rights_upgrade;
 mod seals;
 mod second_factor;
 mod second_factor_cache;

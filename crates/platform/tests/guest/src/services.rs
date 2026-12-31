@@ -107,6 +107,7 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
             .map_err(errors!(live)),
         ["tell", name, text] => live::tell(name, text).map(done).map_err(errors!(live)),
         ["mine", owner, kind, id] => mine(owner, kind, id),
+        ["guard", list, page] => guard(list, page),
         ["seek", query, limit] => find(query, None, limit),
         ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),
         ["newest", query, after, limit] => newest(query, None, after, limit),
@@ -274,6 +275,16 @@ pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
+fn guard(list: &str, page: &str) -> Result<String, String> {
+    let needed = live::Right {
+        about: subject("page", page),
+        action: "read".to_owned(),
+    };
+    live::guard(&subject("list", list), &[vec![needed]], &[])
+        .map(|()| String::new())
+        .map_err(errors!(live))
+}
+
 fn find(query: &str, about: Option<types::Subject>, limit: &str) -> Result<String, String> {
     let shown =
         |hit: search::Hit| format!("{} {} [{}] {}", hit.id, hit.title, hit.snippet, hit.path);
@@ -296,7 +307,11 @@ fn newest(
         format!("{} {} [{}] {second}", hit.id, hit.title, hit.snippet)
     };
     let hits: Vec<_> = page.hits.into_iter().map(shown).collect();
-    Ok(format!("{}|{}", hits.join(";"), page.next.unwrap_or_default()))
+    Ok(format!(
+        "{}|{}",
+        hits.join(";"),
+        page.next.unwrap_or_default()
+    ))
 }
 
 fn sift(query: &str, ids: &[&str]) -> Result<String, String> {

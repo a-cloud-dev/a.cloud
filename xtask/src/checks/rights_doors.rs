@@ -17,7 +17,11 @@ const APPS_ONLY: [&str; 7] = [
 ];
 const MAY_NAME_THEM: [&str; 2] = ["crates/apps/", "crates/rights/"];
 const ASKS_WHO: [&str; 4] = ["Administrator", "By", "Ctx", "Call"];
-const WITHOUT_BY: [(&str, &str); 8] = [
+const WITHOUT_BY: [(&str, &str); 9] = [
+    (
+        "sweep_kept",
+        "the hourly clean-up of rights changes no app applied in time: they never took effect",
+    ),
     (
         "let_go",
         "the app that is told that a person is gone lets a thing of theirs go, `Left` holds its call",

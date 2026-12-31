@@ -1,9 +1,12 @@
+use acloud_rights::resources::Change;
+
 use crate::work::Effect;
 
 #[derive(Clone, Default)]
 pub(crate) struct Pending {
     pub(crate) effects: Vec<Effect>,
     pub(crate) bytes: usize,
+    pub(crate) rights: Change,
 }
 
 impl Pending {

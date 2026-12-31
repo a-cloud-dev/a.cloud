@@ -74,6 +74,7 @@ async fn walk(
 impl Finding {
     pub(crate) async fn newest(
         &self,
+        db: &mut PgConnection,
         by: &Invocation,
         query: &str,
         about: Option<(String, String)>,
@@ -102,12 +103,11 @@ impl Finding {
             wording,
             about: about.map(|one| subjects(&[one])),
         };
-        let mut db = self.db.acquire().await?;
-        let (found, next) = walk(&mut db, asked, after, limit.clamp(1, MAX_HITS)).await?;
+        let (found, next) = walk(&mut *db, asked, after, limit.clamp(1, MAX_HITS)).await?;
         let rows: Vec<Row> = sqlx::query_as(SHOWN)
             .bind(found)
             .bind(text)
-            .fetch_all(&mut *db)
+            .fetch_all(db)
             .await?;
         Ok(FoundPage {
             hits: rows.into_iter().map(FoundEntry::from).collect(),
