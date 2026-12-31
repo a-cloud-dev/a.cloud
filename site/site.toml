@@ -65,7 +65,7 @@ taken = { app = "projects", version = "3.9.0" }
 id = "versions"
 app = "wiki"
 title = "Write things down"
-says = "Pages for your team, with every version kept."
+says = "Pages for your team. You can go back to earlier versions."
 alt = "Two versions of a page in the Wiki, compared"
 taken = { app = "wiki", version = "0.3.4" }
 
