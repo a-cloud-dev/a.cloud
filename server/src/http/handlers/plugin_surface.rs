@@ -254,23 +254,6 @@ fn answer(body: Body, headers: &[(&'static str, &str)]) -> Result<Response> {
 mod tests {
     use super::*;
 
-    const RENEWAL: &str = include_str!("../../../resources/js/remote/host/renewal.ts");
-
-    #[test]
-    fn a_page_waits_shorter_for_an_update_than_the_files_of_its_edition_stay() {
-        let wait: i64 = RENEWAL
-            .lines()
-            .find_map(|line| line.strip_prefix("export const LONGEST_WAIT_MS = "))
-            .map(|product| {
-                let factors = product.split(" * ").map(|one| one.replace('_', ""));
-                factors.filter_map(|one| one.parse::<i64>().ok()).product()
-            })
-            .unwrap_or(i64::MAX);
-
-        assert!(wait >= 60_000);
-        assert!(wait + 60_000 < acloud_apps::EARLIER_EDITION_SECONDS * 1000);
-    }
-
     #[test]
     fn a_surface_reaches_only_its_own_assets() {
         let policy = policy("https://cloud.test/plugin-assets/a/b/sealed/");

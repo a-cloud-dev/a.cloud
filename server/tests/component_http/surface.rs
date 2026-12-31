@@ -58,7 +58,7 @@ pub(super) fn built_with(version: &str, scopes: &str) -> Vec<u8> {
 
 pub(super) struct Edition {
     bundle: String,
-    assets: String,
+    pub(super) assets: String,
     pub(super) digest: String,
 }
 
@@ -110,7 +110,7 @@ async fn seen(world: &World, path: &str) -> u16 {
     asked(world, path).await.status().as_u16()
 }
 
-fn document_of(edition: &Edition) -> String {
+pub(super) fn document_of(edition: &Edition) -> String {
     format!("/plugin-surface/{PLUGIN}/{}/editor", edition.assets)
 }
 
@@ -118,7 +118,7 @@ pub(super) fn bundle_of(edition: &Edition) -> String {
     format!("/apps/{PLUGIN}/bundle/{}.js", edition.bundle)
 }
 
-async fn folder_of(world: &World, edition: &Edition) -> String {
+pub(super) async fn folder_of(world: &World, edition: &Edition) -> String {
     let shown = asked(world, &document_of(edition)).await;
     shown.assert_ok();
     let text = shown.text();

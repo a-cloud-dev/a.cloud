@@ -8,14 +8,14 @@ One search over files and their content (text, PDF and Office documents), people
 2. **Permissions are not stored in the index rows.** They are resolved at query time.
 3. **Every hit is checked twice.** The index filters by place, then the owner of the data confirms the hit before a title or snippet is read. A stale index can miss results, never leak them.
 4. **The framework's `search` feature is not used.** It searches one model at a time, returns keys only, filters on single values, and its database engine has no German stemming.
-5. **Meaning search is off by default.** The administrator turns on the local `embed` service (`deploy/embed.md`) or an OpenAI-compatible endpoint. Sending text to an outside endpoint needs a confirmation. What apps store stays out unless listed. The default model is `granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions, German and English).
+5. **Meaning search is off by default.** The administrator turns on the local `embed` service (`deploy/embed.md`) or an OpenAI-compatible endpoint. Sending text to an outside endpoint needs a confirmation. What apps store does not go to an outside endpoint unless the administrator lists it. The default model is `granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions, German and English).
 6. **Meaning search needs pgvector 0.8 or later.** Older versions return too few rows when a filter is applied. Without it only words and titles are searched.
 7. **No extension beyond pgvector and those of PostgreSQL itself.** BM25 extensions are looked at only if quality is not enough.
 8. EmbeddingGemma is not offered, because its licence is not an open one. Models under non-commercial licences are excluded.
 
 ## Permissions
 
-- Title, path, snippet and sender are read only for confirmed hits. The path begins at what the person can see: the own home, the shared folder, the team folder, or the folder of an agent's key. `in:` looks at that part and nothing above it. The text given to the embedding model holds title and words, never the path.
+- Title, path, snippet and author are read only for confirmed hits. The path begins at what the person can see: the own home, the shared folder, the team folder, or the folder of an agent's key. `in:` looks at that part and nothing above it. The text given to the embedding model holds title and words, never the path.
 - Deleting, unsharing and removing a group member hide results at once: the check reads the live rights, and the index follows.
 - Counts and facets come only from confirmed hits. At most 50 hits of a kind are checked, so counts are approximate.
 - Each lane asks for candidates, drops those its source hides and, if places stayed empty, asks once more for ten times as many. A hit is missed when more than 1,100 hidden ones rank before it (550 for meaning). More words find it.
@@ -32,7 +32,7 @@ One search over files and their content (text, PDF and Office documents), people
 
 ## A query
 
-1. Operators are read: `von:`, `an:`, `typ:`, `in:`, `vor:`, `nach:`, `am:`, date words in German and English, `"phrase"`, `-word`. An operator only narrows the result.
+1. Operators are read: `von:`, `typ:`, `in:`, `vor:`, `nach:`, `am:` (or `from:`, `type:`, `before:`, `after:`, `on:`), date words in German and English, `"phrase"`, `-word`. An operator only narrows the result.
 2. Lanes run in parallel: titles (prefix and typos), words of the content, and meaning.
 3. The lanes are fused in Rust by reciprocal rank (k = 60; titles weigh 1.5, words and meaning 1).
 4. The hits are confirmed, then snippets are made.

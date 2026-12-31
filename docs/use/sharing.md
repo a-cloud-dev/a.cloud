@@ -11,7 +11,7 @@ What you put into a.cloud is seen by you alone until you share it. Folders of a 
 2. Type a name into **Add people or groups** and choose who you mean.
 3. Choose a role beside the name: a **Viewer** can view, an **Editor** can also edit.
 
-It counts at once, there is nothing to save. The other person gets a notification and finds the file under **Shared with me**. If you share a folder, everything in it is shared, also what you add later.
+It counts at once, there is nothing to save. The other person gets a notification and finds the file under **Shared with me**. The members of a group find it there too, but get no notification. If you share a folder, everything in it is shared, also what you add later.
 
 ![The share window: Priya is an editor, the group Workshop can view, and there is a link](../images/share.webp)
 

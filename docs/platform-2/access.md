@@ -1,7 +1,5 @@
 # Access to plugin resources
 
-Status: shared resources, the manager guard, deny rules, lists, questions about other people, `directory` and separate budgets for calls to apps and to the platform are implemented. The list is not measured yet.
-
 ## One place for membership
 
 Who may see or change a resource of a plugin is stored and decided by the core, never in a table of the plugin. A project, a wiki space and a calendar use the same grants. Administration, permission explorer, audit and revocation then cover every app, and a plugin cannot get it wrong on its own.
@@ -15,9 +13,8 @@ A plugin defines kinds, actions and roles in its manifest. A role is a named set
 | Kinds of resources | A resource is personal (one owner) or shared (no owner, initial grants). In a shared resource the creator is a member like any other and can be removed |
 | The last manager | A change that leaves a shared resource without anyone holding `share` is refused, also when two happen at once |
 | Deny rules of IAM | The same evaluation as for core resources: grants first, then rules, a deny wins. Explorer and simulator list the kinds and actions of plugins |
-| What a person may access | `accessible(kind, action, page)` returns ids and actions of the caller |
-| Other people | `allowed(resource, action, people)`, at most 100, and `people(resource)`, for own resources only. The caller must hold a right on the resource, or be the plugin's service identity |
-| Background work | A service identity per plugin and tenant. It has no rights of a person, cannot act as one, and every call is audited as the plugin |
+| What a person may access, and who else may | `accessible`, `allowed` and `people`, see [lists and questions](#lists-and-questions) |
+| Background work | A service identity per plugin and tenant. It has no rights of a person, cannot act as one, and the audit log names the plugin |
 
 A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
 
@@ -62,7 +59,7 @@ What an administrator decided reaches only the app that left the thing, as `thin
 
 A list joins thousands of rows with the caller's rights. The app passes the ids from `accessible` as one JSON parameter. They are valid for one request and are never kept longer.
 
-The list is not measured yet. A read-only view of the caller's rights inside the schema of the app would be a new trust boundary and needs its own review.
+A read-only view of the caller's rights inside the schema of the app would be a new trust boundary and needs its own review.
 
 ## People
 

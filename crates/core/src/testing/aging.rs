@@ -270,7 +270,12 @@ pub async fn known_places(db: &PgPool) -> Result<i64> {
 }
 
 pub async fn age_versions(db: &PgPool) -> Result<()> {
-    sqlx::query("UPDATE plugin_component_versions SET used_at = used_at - 2 * 86400")
+    age_versions_by(db, acloud_apps::EARLIER_EDITION_SECONDS + 2).await
+}
+
+pub async fn age_versions_by(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE plugin_component_versions SET used_at = used_at - $1")
+        .bind(seconds)
         .execute(db)
         .await?;
     Ok(())
@@ -279,6 +284,14 @@ pub async fn age_versions(db: &PgPool) -> Result<()> {
 pub async fn lose_versions(owner: &PgPool) -> Result<()> {
     sqlx::query("ALTER TABLE plugin_component_versions RENAME TO lost_versions")
         .execute(owner)
+        .await?;
+    Ok(())
+}
+
+pub async fn age_earlier_editions(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE plugin_component_earlier_editions SET replaced_at = replaced_at - $1")
+        .bind(seconds)
+        .execute(db)
         .await?;
     Ok(())
 }

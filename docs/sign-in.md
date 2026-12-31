@@ -31,13 +31,13 @@ The network is the address a.cloud sees. Behind a reverse proxy, set `TRUSTED_PR
 
 ## Wrong second-factor codes
 
-Networks the account is known from and all other networks have separate limits per quarter of an hour, so strangers cannot use up the owner's. Besides these, an account takes at most 100 wrong codes a day from networks it is not known from. A new password ends that pause. Then codes from new networks are paused, and a notice tells the owner that somebody knows the password. A known network and passkeys keep working.
+Networks the account is known from and all other networks have separate limits per quarter of an hour, so strangers cannot use up the owner's. Besides these, an account takes at most 100 wrong codes a day from networks it is not known from. Then codes from new networks are paused, and a notice tells the owner that somebody knows the password. A new password ends that pause. A known network and passkeys keep working.
 
 ## Confirmation
 
-What makes a way in or widens access asks the administrator for a confirmation no older than five minutes: accounts, invitations and imports, a changed or hand-confirmed mail address, passwords and second factors of others, letting an account back in, restoring, group members and team folder groups, access rules, sign-in providers, instance, network and mail settings, app sources, installation, versions, permissions and connections. The page asks and then sends what was typed. So does what cannot be taken back or leads data out: deleting an account in every way, deleting an account, a team folder or an app's data for good, which app opens which files, how long the audit trail is kept, and its export. Taking access away, signing out and moving a team folder to the bin do not ask.
+What makes a way in or widens access asks the administrator for a confirmation no older than five minutes: accounts, invitations and imports, a changed or hand-confirmed mail address, passwords and second factors of others, letting an account back in, restoring, group members and team folder groups, access rules, sign-in providers, instance, network, mail, search and AI settings, app sources, installation, versions, permissions and connections. The page asks and then sends what was typed. So does what cannot be taken back or leads data out: deleting an account in every way, deleting an account, a team folder or an app's data for good, which app opens which files, how long the audit trail is kept, and its export. Taking access away, signing out and moving a team folder to the bin do not ask.
 
-These routes are one group in `server/src/routes/guarded.rs`. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
+These routes are one group in `server/src/routes/guarded.rs`. Two ask in their handlers instead, because only some of their changes widen access: changing an account and its suspension. A test walks every changing route of the administration, so a new one fails until it is in the group or listed with its reason.
 
 The dialog offers the ways the account has, leaving out a password the single-sign-on policy refuses, and always a button that signs out and in again.
 

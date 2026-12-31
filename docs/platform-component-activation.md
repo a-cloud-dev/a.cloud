@@ -22,13 +22,13 @@ The host plans outside a transaction, type checks and prepares the workloads, th
 
 ## Old versions
 
-The hourly clean-up `sweep-storage` removes stored versions nobody needs: the artifact, the approvals of that version and the generations that contain it, and then its files. Of an app it keeps the live version and the one that was live before the last change that lasted, everything used within a day, and every version that was staged and never went live, however old. An app that is switched off keeps its last version and the one before. So the way back is to the version before, not to any of the last five, and the page of an app offers only what is still stored. The number and the digest of a removed version stay in `plugin_component_versions`: the same number with other content is refused as before, the same content may be staged again. Versions that were stored before a server knew this rule stay until the app is removed: only what was live at the update, and what goes live after it, is ever cleaned up.
+The hourly clean-up `sweep-storage` removes stored versions nobody needs: the artifact, the approvals of that version and the generations that contain it, and then its files. Of an app it keeps the live version and the one that was live before the last change that lasted, everything used within 7 days but no more than the last 20 versions it replaced, and every version that was staged and never went live, however old. An app that is switched off keeps its last version and the one before. So the way back is to the version before, not to any of the last five, and the page of an app offers only what is still stored. The number and the digest of a removed version stay in `plugin_component_versions`: the same number with other content is refused as before, the same content may be staged again. Versions that were stored before a server knew this rule stay until the app is removed: only what was live at the update, and what goes live after it, is ever cleaned up.
 
-A server that was away takes the live version from the database when it comes back and needs no older file. A restored backup brings its old versions together with their files, and the clean-up removes them again after a day. An app that was removed with its data kept starts without earlier versions when it is installed again.
+A server that was away takes the live version from the database when it comes back and needs no older file. A restored backup brings its old versions together with their files, and the clean-up removes them again after 7 days. An app that was removed with its data kept starts without earlier versions when it is installed again.
 
 ## Revocation
 
-Entries and hops are answered from a leased snapshot of the current state (`platform-2/fast-calls.md`). Disabling an app, removing an approval or distrusting an authority refuses the next hop of every generation. Undoing the change does not restore it: the generation remembers the epochs and the approval it was built from, so a new activation is needed.
+Entries and hops are answered from a leased snapshot of the current state ([fast calls](platform-2/fast-calls.md)). Disabling an app, removing an approval or distrusting an authority refuses the next hop of every generation. Undoing the change does not restore it: the generation remembers the epochs and the approval it was built from, so a new activation is needed.
 
 A switch with `Cutover::Drain` lets calls on earlier generations finish. `Cutover::Revoke` also refuses every edge of an earlier generation that the new one does not contain unchanged. A generation that was pruned answers nothing.
 
@@ -56,7 +56,7 @@ Every entry call and every hop asks the core again: live membership, approval, a
 
 ## Administration
 
-The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `?select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
+The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
 
 A change against an outdated revision comes back as `errors.revision`, a refused or unknown generation as `errors.generation`; nothing is applied. Revoking, switching an app off, distrusting a source, rolling back and an immediate cutover ask for confirmation first. Capabilities and interfaces the page does not know are shown by their raw name.
 
@@ -66,7 +66,7 @@ A change against an outdated revision comes back as `errors.revision`, a refused
 
 Only a fixed set of request headers and `x-plugin-*` reaches the app; cookies, authorization and CSRF headers never do. An app may set only content headers, `etag`, `last-modified`, `x-plugin-*` and a `location` inside its own path. Every answer carries a sandboxing content security policy, `nosniff` and `private, no-store`.
 
-What an app may call on the platform is in `crates/platform/wit` and `platform-2/capabilities.md`.
+What an app may call on the platform is in `crates/platform/wit` and [capabilities](platform-2/capabilities.md).
 
 ## Tests
 
