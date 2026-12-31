@@ -24,11 +24,12 @@ const GONE_OTHERWISE: [&str; 4] = [
     "plugin_component_generations",
     "plugin_component_members",
 ];
-const NOT_THE_APPS: [&str; 4] = [
+const NOT_THE_APPS: [&str; 5] = [
     "app_installations",
     "plugin_artwork",
     "plugin_management_ended",
     "plugin_stops",
+    "plugin_withdrawals",
 ];
 
 const TAKEN_WHILE_ABSENT: [&str; 3] = [
