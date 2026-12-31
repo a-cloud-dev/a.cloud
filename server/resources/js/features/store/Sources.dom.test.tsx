@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { StoreAppView, StoreCardView } from '@/types/api'
+import { Allows } from './Allows'
 import { AppTile } from './AppTile'
 import { Sources } from './Sources'
 
@@ -60,4 +61,12 @@ test('an app of one source shows no choice', async () => {
   await act(async () => root.render(<Sources app={{ ...app, sources: [] }} />))
 
   expect(document.body.textContent).toBe('')
+})
+
+test('what an app may do is said only once its source is chosen', async () => {
+  await act(async () => root.render(<Allows app={app} />))
+  expect(document.body.textContent).toBe('')
+
+  await act(async () => root.render(<Allows app={{ ...app, source: 'App Store' }} />))
+  expect(document.body.textContent).toContain('What this app may do')
 })

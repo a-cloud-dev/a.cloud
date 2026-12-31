@@ -1519,6 +1519,7 @@ tests = [
   "server/tests/component_http/store_sources.rs::a_source_with_several_versions_offers_the_newest_that_is_not_withdrawn",
   "crates/core/tests/component_activation/publisher.rs::an_app_is_only_updated_from_the_registry_it_came_from",
   "server/resources/js/features/store/Sources.dom.test.tsx::each source shows its name and address and installs from there",
+  "server/resources/js/features/store/Sources.dom.test.tsx::what an app may do is said only once its source is chosen",
 ]
 [feature.ui]
 route = "/store/apps/{id}"
@@ -1546,6 +1547,7 @@ tests = [
   "crates/plugins/tests/registry_token.rs::another_host_port_or_scheme_never_gets_the_token",
   "crates/plugins/tests/registry_token.rs::nobody_gets_the_token_after_a_redirect_not_even_the_registry",
   "crates/plugins/tests/registry_token.rs::a_refusal_says_what_is_wrong_and_never_the_token",
+  "server/resources/e2e/phone.spec.ts::on a phone every control of a registry is on the screen",
 ]
 [feature.ui]
 route = "/admin/store"

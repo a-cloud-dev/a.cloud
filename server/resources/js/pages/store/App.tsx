@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
-import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList, problemOf, Sources } from '@/features/store/light'
+import { Allows, AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, problemOf, Sources } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
@@ -118,9 +118,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           <div className="min-w-0 lg:col-span-3">
             <About app={app} />
           </div>
-          <Section title={t('store.allows')} className="lg:col-span-2">
-            <PermissionList entries={app.permissions} />
-          </Section>
+          <Allows app={app} />
         </div>
         <Facts app={app} />
       </div>

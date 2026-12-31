@@ -40,7 +40,7 @@ export function RegistriesPanel({ registries, syncingId, onSync }: Props) {
 
   return (
     <Card title={t('admin.store.registries')} description={t('admin.store.registriesBody')}>
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {troubled.map((found) => (
           <Callout key={found.id} tone="danger" title={t(found.syncedAt === null ? 'admin.store.registryUnreachable' : 'admin.store.registryTrouble', { name: found.name })}>
             <p className="break-words">{serverError(t, found.syncError)}</p>

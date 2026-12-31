@@ -1,3 +1,4 @@
+export { Allows } from './Allows'
 export { AppMark } from './AppMark'
 export { AppShelf } from './AppShelf'
 export { appHref, CardAction, problemOf } from './CardAction'

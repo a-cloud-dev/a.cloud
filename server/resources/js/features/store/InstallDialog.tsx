@@ -55,7 +55,6 @@ export function InstallDialog({ id, name, offer, source, isUpdate, onClose }: Pr
         </>
       }
     >
-      {source === null ? null : <p className="text-sm text-muted-foreground">{t('store.from', { source })}</p>}
       {refusal ? <RefusedInstall name={refusal.app === undefined || refusal.app === id ? name : refusal.app} refusal={refusal} /> : null}
       {offer.blocked !== null ? (
         <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
@@ -78,6 +77,7 @@ export function InstallDialog({ id, name, offer, source, isUpdate, onClose }: Pr
           ))}
         </div>
       )}
+      {source === null ? null : <p className="text-sm text-muted-foreground">{t('store.from', { source })}</p>}
     </Dialog>
   )
 }
