@@ -10,7 +10,7 @@ use crate::component_http::world::{self, World};
 
 const PAGE: &str = r#"{"name":"Today","icon":"folder","nav":[]}"#;
 const HOUR: i64 = 3_600_000_000;
-const SHORT: Duration = Duration::from_secs(8);
+const SHORT: Duration = Duration::from_secs(20);
 
 async fn installed(apps: &[(&'static str, Fixture)]) -> World {
     let world = World::new().await;

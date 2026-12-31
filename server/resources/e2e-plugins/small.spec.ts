@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const start = async (page: Page, width: number, address = '') => {
@@ -59,7 +60,7 @@ test('on a phone the round button goes while scrolling down and comes back with 
   const round = page.locator('[data-slot="round-action"]')
   await expect(round).toHaveCSS('opacity', '1')
   await scrollBy(page, 300)
-  await page.waitForTimeout(100)
+  await painted(page)
   await scrollBy(page, 100)
   await expect(round).toHaveCSS('opacity', '0')
   await scrollBy(page, -20)

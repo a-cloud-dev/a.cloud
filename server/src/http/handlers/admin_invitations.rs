@@ -1,6 +1,6 @@
 use crate::support::by;
 use acloud_api::{CreatedInvitation, InviteView};
-use acloud_base::passwords::hash_password;
+use acloud_base::passwords::hash_new_password;
 use acloud_core::Cloud;
 use acloud_people::groups::Which;
 use acloud_people::invitations::{self, NewInvitation};
@@ -114,7 +114,7 @@ pub async fn accept(
         return Err(Failure::invalid("username", "throttled"));
     }
     let arrival = Arrival::of(input.request());
-    let hashed = hash_password(input.password.as_str().to_owned()).await?;
+    let hashed = hash_new_password(&cloud.db, input.password.as_str().to_owned()).await?;
     let mut tx = cloud.base.begin();
     let user = invitations::accept(
         &mut tx,

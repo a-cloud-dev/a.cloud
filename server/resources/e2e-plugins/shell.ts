@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 
 export async function enter(page: Page, username = 'anna'): Promise<void> {
   await page.request.post('/__mock/reset')
@@ -11,17 +12,12 @@ export async function enter(page: Page, username = 'anna'): Promise<void> {
 
 export const requestLog = async (page: Page): Promise<string[]> => (await page.request.get('/__mock/plugins/log')).json()
 
-export const painted = (page: Page): Promise<unknown> => page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+export const update = (page: Page) => page.request.post('/__mock/plugins/update')
 
-export const watchGaps = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    let last = performance.now()
-    const seen = { max: 0 }
-    const tick = (now: number) => {
-      seen.max = Math.max(seen.max, now - last)
-      last = now
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-    Object.assign(window, { gaps: seen })
-  })
+export async function updateArrives(page: Page): Promise<void> {
+  const { pathname } = new URL(page.url())
+  const told = page.waitForResponse((answer) => new URL(answer.url()).pathname === pathname && answer.request().headers()['x-inertia'] === 'true')
+  await update(page)
+  await told
+  await painted(page)
+}

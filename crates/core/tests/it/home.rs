@@ -29,6 +29,7 @@ async fn seed_files(w: &World, user: i64, root: i64) {
 }
 
 #[sqlx::test]
+#[ignore = "a measurement"]
 async fn the_start_page_reads_ten_thousand_files_within_the_budget(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;

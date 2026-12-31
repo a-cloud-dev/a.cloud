@@ -10,7 +10,7 @@ pub use address::parse_address;
 pub use letter::{Draft, File, Letter, Person, compose};
 pub use queue::{
     Attempt, Due, FORGET, MAX_ATTEMPTS, Order, Owner, Reply, Submitted, cancel, claim,
-    fail_overdue, find, forget_app, forget_finished, put, settle, submissions,
+    fail_overdue, find, forget_app, forget_finished, put, release, settle, submissions,
 };
 pub use relay::Relay;
 pub use server::{Server, clear_server, server, set_server};

@@ -3,6 +3,7 @@ use acloud_api::{
     AiFault, AiImageAttachment, AiNotice, AiPendingAction, AiStreamEvent, AiTold, AiToolTrace,
 };
 use acloud_base::hidden::without_hidden;
+use acloud_core::confirmations::Unconfirmed;
 use acloud_tools::{Refused, untrusted};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -10,7 +11,6 @@ use crate::doing::{
     Env, ToolOutcome, allowed_specs, describe_pending, execute, is_target_zone_allowed,
     resolve_spec,
 };
-use crate::pending;
 use crate::providers::{LlmMessage, LlmToolCall, complete};
 use crate::settings::StoredAiSettings;
 
@@ -86,14 +86,14 @@ async fn apply_calls(
             continue;
         };
         if needs_confirmation(settings.confirmation, spec.write) {
-            queue_pending(env, &call, &spec.app, history, bag, sink);
+            queue_pending(env, &call, &spec.app, history, bag, sink).await;
             continue;
         }
         run_tool(env, &call, &spec.app, history, bag, sink).await;
     }
 }
 
-fn queue_pending(
+async fn queue_pending(
     env: &Env<'_>,
     call: &LlmToolCall,
     app: &str,
@@ -101,12 +101,20 @@ fn queue_pending(
     bag: &mut StepBag,
     sink: Option<&UnboundedSender<AiStreamEvent>>,
 ) {
-    let token = pending::insert(
-        env.person.id,
-        call.name.clone(),
-        app.to_owned(),
-        call.arguments.clone(),
-    );
+    let unconfirmed = Unconfirmed {
+        tool: call.name.clone(),
+        app: app.to_owned(),
+        arguments: call.arguments.clone(),
+    };
+    let kept = env.cloud.confirmations.keep(env.person.id, &unconfirmed);
+    let token = match kept.await {
+        Ok(token) => token,
+        Err(error) => {
+            tracing::error!(%error, "cannot keep what waits for a confirmation");
+            history.push(tool_result_msg(&call.id, &call.name, "Not possible now"));
+            return;
+        }
+    };
     let (title, summary, preview) = describe_pending(&token, &call.name, app, &call.arguments);
     let action = AiPendingAction {
         token,
@@ -351,7 +359,12 @@ pub async fn confirm(
     token: &str,
     approve: bool,
 ) -> Result<AiConfirmResponse, String> {
-    let Some(call) = pending::take(env.person.id, token) else {
+    let taken = env.cloud.confirmations.take(env.person.id, token).await;
+    let taken = taken.map_err(|error| {
+        tracing::error!(%error, "cannot read what waits for a confirmation");
+        "the confirmation cannot be read now".to_owned()
+    })?;
+    let Some(call) = taken else {
         return Err("confirmation expired or not found".to_owned());
     };
     if !approve {

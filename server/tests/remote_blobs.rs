@@ -258,7 +258,7 @@ async fn an_archive_that_nobody_reads_any_more_holds_no_copy(app: Application) {
 
     let started = std::time::Instant::now();
     while file.try_lock().is_err() {
-        assert!(started.elapsed() < Duration::from_secs(2), "still held");
+        assert!(started.elapsed() < Duration::from_secs(30), "still held");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }

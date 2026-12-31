@@ -5,7 +5,7 @@ use tokio::runtime::Runtime;
 
 use crate::component_http::part_client::{FIRST, Site};
 
-const PATIENCE: Duration = Duration::from_secs(5);
+const PATIENCE: Duration = Duration::from_secs(30);
 const LOOK: Duration = Duration::from_millis(50);
 
 #[test]

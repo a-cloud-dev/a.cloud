@@ -327,7 +327,7 @@ async fn a_running_backup_holds_the_blob_sweep_off_so_nothing_vanishes_under_it(
     drop(hold);
 
     let mut removed = 0;
-    for _ in 0..50 {
+    for _ in 0..200 {
         removed = w.cloud.blobs.sweep().await.unwrap();
         if removed == 1 {
             break;

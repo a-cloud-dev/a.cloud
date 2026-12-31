@@ -106,7 +106,7 @@ pub fn files_in(root: &Path) -> anyhow::Result<Vec<(String, u64)>> {
 }
 
 pub async fn soon(is_so: impl Fn() -> anyhow::Result<bool>) -> anyhow::Result<bool> {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
         if is_so()? {
             return Ok(true);

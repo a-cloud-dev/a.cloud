@@ -20,7 +20,7 @@ fn small_results() -> StoreLimits {
 }
 
 async fn settled(env: &Env) {
-    for _ in 0..100 {
+    for _ in 0..180 {
         if store::busy_plugin_connections(&env.cloud.db).await.unwrap() == 0 {
             return;
         }

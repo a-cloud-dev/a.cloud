@@ -1,4 +1,5 @@
 import { chromium, expect, test, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 import { clear, EMPTY, get, heldIn, keys, openVault, put, signInAnew, signInAs, signOut, steer } from './vault.ts'
 
@@ -55,7 +56,7 @@ test('a sign-out does not wait for a tab that hangs in the middle of a change', 
     for (;;) performance.now()
   }).catch(() => undefined)
 
-  const asked = page.waitForRequest(/\/logout$/, { timeout: 4000 })
+  const asked = page.waitForRequest(/\/logout$/)
   await signOut(page)
   await asked
   await expect(page.getByLabel('Username or email')).toBeVisible({ timeout: 15000 })
@@ -173,7 +174,8 @@ test('a late answer of one tab does not clear a store that another tab began mea
   const settled = late.waitForResponse('**/device-stores')
   release()
   await settled
-  await late.waitForTimeout(300)
+  await painted(late)
+  await heldIn(late)
   expect(await get(vault, ['a', 'b'])).toEqual({ value: [null, [2]] })
 })
 

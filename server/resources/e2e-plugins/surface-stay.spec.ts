@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
+import { timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const surface = (page: Page) => page.locator('iframe[title="Letter"]').contentFrame()
 const note = (page: Page) => surface(page).getByRole('note')
 
+const LONGER_THAN_LEAVING_MS = 1200
+
 test.beforeEach(async ({ page }) => {
+  await page.clock.install()
   await enter(page)
   await page.goto('/apps/easel/staying')
   await surface(page).getByRole('textbox', { name: 'Letter' }).fill('Pier 4')
@@ -17,7 +21,7 @@ test('whoever stays after the question of the browser is told to the surface onc
   expect(question.type()).toBe('beforeunload')
   await question.dismiss()
   await expect(note(page)).toHaveText('stayed 1')
-  await page.waitForTimeout(1200)
+  await timePasses(page, LONGER_THAN_LEAVING_MS)
   await expect(note(page)).toHaveText('stayed 1')
 
   const again = page.waitForEvent('dialog')

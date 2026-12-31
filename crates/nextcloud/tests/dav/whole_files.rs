@@ -80,7 +80,7 @@ async fn a_file_on_its_way_counts_against_the_quota_on_every_server(pool: PgPool
     let small = put(&second, "small.txt", 5).await;
     sending.abort();
     let mut after = beside;
-    for _ in 0..200 {
+    for _ in 0..800 {
         after = put(&second, "second.bin", 2 * MB).await;
         if after == StatusCode::CREATED {
             break;

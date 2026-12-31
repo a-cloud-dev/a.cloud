@@ -12,15 +12,15 @@ use crate::{
     world::{World, artifact, call},
 };
 
-const WAITS: Waits = Waits {
+pub const WAITS: Waits = Waits {
     attempt: Duration::from_secs(3),
     pause: Duration::from_millis(100),
     start: Duration::from_millis(300),
     rest: Duration::from_secs(600),
 };
-const SOON: Duration = Duration::from_secs(60);
+pub const SOON: Duration = Duration::from_secs(60);
 
-fn apps(around: &Path, script: &str) -> ReadyApps {
+pub fn apps(around: &Path, script: &str) -> ReadyApps {
     let compiler = program(around, &format!("#!/bin/sh\n{script}\n"));
     ReadyApps::new(around.join("apps"), "secret", compiler.into()).with_waits(WAITS)
 }
@@ -33,7 +33,7 @@ fn hanging_once(around: &Path) -> String {
     )
 }
 
-async fn started(world: &World, id: &str, plugins: &[(&str, &[u8])]) -> Vec<PreparedPlugin> {
+pub async fn started(world: &World, id: &str, plugins: &[(&str, &[u8])]) -> Vec<PreparedPlugin> {
     let spec = GenerationSpec {
         id: GenerationId::new(id),
         artifacts: plugins
@@ -146,12 +146,12 @@ async fn a_slow_app_whose_code_cannot_be_kept_still_starts() {
     assert_eq!(world.runtime.stats().compiled_in_server, 1);
 }
 
-fn runs(around: &Path) -> usize {
+pub fn runs(around: &Path) -> usize {
     let noted = fs::read_to_string(around.join("runs")).unwrap_or_default();
     noted.lines().count()
 }
 
-fn noting(around: &Path, then: &str) -> String {
+pub fn noting(around: &Path, then: &str) -> String {
     format!("echo $$ >> {}\n{then}", around.join("runs").display())
 }
 
@@ -163,7 +163,7 @@ fn is_running(process: &str) -> bool {
         .is_some_and(|rest| !rest.is_empty() && !rest.starts_with(" Z"))
 }
 
-async fn until(what: impl Fn() -> bool) {
+pub async fn until(what: impl Fn() -> bool) {
     tokio::time::timeout(SOON, async {
         while !what() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -258,69 +258,14 @@ async fn a_server_that_stays_busy_goes_on_trying_slowly_and_starts_the_app_in_th
     let first = started(&world, "g", &[("a", &app)]).await;
     until(|| runs(around.path()) > 7).await;
     let early = runs(around.path());
-    tokio::time::sleep(waits.rest * 5).await;
-    let later = runs(around.path());
+    let since = Instant::now();
+    until(|| runs(around.path()) >= early + 4).await;
 
     assert!(first[0].is_preparing());
-    assert!((1..=5).contains(&(later - early)), "{early} {later}");
+    assert!(since.elapsed() >= waits.rest * 3, "{:?}", since.elapsed());
     let before = world.runtime.preparations_ended();
     fs::remove_file(&busy).unwrap();
     preparation_ended(&world, before).await;
-    assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_refused_app_is_tried_three_times_with_longer_pauses_and_then_only_by_an_installation() {
-    let around = tempfile::tempdir().unwrap();
-    let waits = Waits {
-        rest: Duration::from_millis(300),
-        ..WAITS
-    };
-    let script = noting(around.path(), "kill -ABRT $$");
-    let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
-    let app = fixtures::plus("front", 2);
-    let mut pauses = Vec::new();
-
-    for (generation, tried) in [("g", 1), ("h", 2)] {
-        assert!(started(&world, generation, &[("a", &app)]).await[0].is_left_out());
-        assert_eq!(runs(around.path()), tried);
-        let refused = world.runtime.preparations_ended();
-        let since = Instant::now();
-        preparation_ended(&world, refused).await;
-        pauses.push(since.elapsed());
-    }
-    assert!(started(&world, "i", &[("a", &app)]).await[0].is_left_out());
-    let refused = world.runtime.preparations_ended();
-    tokio::time::sleep(waits.rest * 10).await;
-
-    assert!(pauses[1] > pauses[0] * 3, "{pauses:?}");
-    assert_eq!(world.runtime.preparations_ended(), refused);
-    assert!(started(&world, "j", &[("a", &app)]).await[0].is_left_out());
-    assert_eq!(runs(around.path()), 3);
-    let again = world.prepare("k", &[("a", &app)], &[]).await;
-    assert!(matches!(again, Err(Error::Incompatible(_))));
-    assert_eq!(runs(around.path()), 4);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_refused_app_is_reported_again_once_the_refusal_is_forgotten() {
-    let around = tempfile::tempdir().unwrap();
-    let once = around.path().join("once");
-    let script = format!(
-        "if mkdir {} 2>/dev/null; then kill -ABRT $$; fi; exec {COMPILER}",
-        once.display()
-    );
-    let waits = Waits {
-        rest: Duration::from_millis(500),
-        ..WAITS
-    };
-    let world = world_with(apps(around.path(), &script).with_waits(waits)).await;
-    let app = fixtures::plus("front", 2);
-
-    assert!(started(&world, "g", &[("a", &app)]).await[0].is_left_out());
-    let refused = world.runtime.preparations_ended();
-    preparation_ended(&world, refused).await;
-
     assert!(!started(&world, "h", &[("a", &app)]).await[0].is_left_out());
 }
 
@@ -340,27 +285,6 @@ async fn an_app_that_is_ended_three_times_for_its_memory_is_refused() {
     assert!(next[0].is_left_out() && !next[0].is_preparing());
     assert_eq!(runs(around.path()), 3);
     assert_eq!(world.runtime.stats().compiled_in_server, 0);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn an_app_another_server_has_prepared_starts_although_it_was_refused_here() {
-    let around = tempfile::tempdir().unwrap();
-    let refusing = around.path().join("refusing");
-    fs::write(&refusing, "").unwrap();
-    let script = format!(
-        "if [ -e {} ]; then kill -ABRT $$; fi; exec {COMPILER}",
-        refusing.display()
-    );
-    let here = world_with(apps(around.path(), &script)).await;
-    let app = fixtures::plus("front", 2);
-    assert!(started(&here, "g", &[("a", &app)]).await[0].is_left_out());
-    fs::remove_file(&refusing).unwrap();
-    let elsewhere = world_with(apps(around.path(), &script)).await;
-    elsewhere.prepare("g", &[("a", &app)], &[]).await.unwrap();
-
-    let next = started(&here, "h", &[("a", &app)]).await;
-
-    assert!(!next[0].is_left_out());
 }
 
 #[tokio::test(flavor = "multi_thread")]

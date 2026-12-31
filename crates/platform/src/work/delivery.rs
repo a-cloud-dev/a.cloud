@@ -32,22 +32,28 @@ const SET_SCHEDULE: &str =
     ON CONFLICT (scope, plugin_id, name)
     DO UPDATE SET schedule = excluded.schedule, next_at = excluded.next_at";
 const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
-const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
-const TOLD_OF_A_FAREWELL: &str = "DELETE FROM plugin_work WHERE id = $1
+const DONE: &str = "DELETE FROM plugin_work
+    WHERE id = $1 AND attempts = $2 AND claimed_until IS NOT NULL";
+const TOLD_OF_A_FAREWELL: &str = "DELETE FROM plugin_work
+    WHERE id = $1 AND attempts = $2 AND claimed_until IS NOT NULL
     RETURNING tenant, plugin_id, (payload -> 'subject' ->> 'id')::bigint AS person,
         coalesce((payload ->> 'full_at')::bigint, 0) >= $2 AS is_full";
-const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXISTS (
+const SUPERSEDED: &str = "DELETE FROM plugin_work old
+    WHERE old.id = $1 AND old.attempts = $2 AND old.claimed_until IS NOT NULL AND EXISTS (
     SELECT 1 FROM plugin_work newer
     WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.kind, newer.name, newer.job_key)
           = (old.scope, old.tenant, old.plugin_id, old.kind, old.name, old.job_key)
       AND (old.kind <> 'job' OR newer.agent_key IS NOT DISTINCT FROM old.agent_key)
       AND newer.id <> old.id AND newer.claimed_until IS NULL AND newer.failed_at IS NULL)";
+const RELEASE: &str = "UPDATE plugin_work SET claimed_until = 0, claimed_by = NULL
+    WHERE claimed_by = ANY($1) AND claimed_until IS NOT NULL AND failed_at IS NULL";
 const RETRY: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
+    SET claimed_until = NULL, claimed_by = NULL, run_at = $2, error = left($3, 500)
+    WHERE id = $1 AND attempts = $4 AND claimed_until IS NOT NULL";
 const GIVE_UP: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, failed_at = $2, error = left($3, 500),
+    SET claimed_until = NULL, claimed_by = NULL, failed_at = $2, error = left($3, 500),
         payload = CASE kind WHEN 'webhook' THEN '{}'::jsonb ELSE payload END
-    WHERE id = $1";
+    WHERE id = $1 AND attempts = $4 AND claimed_until IS NOT NULL";
 
 const MAX_ATTEMPTS: i32 = 10;
 const FIRST_PAUSE: i64 = 30;
@@ -78,6 +84,7 @@ pub enum Work {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Claim<'a> {
+    pub by: &'a str,
     pub now: i64,
     pub running: &'a BTreeMap<String, i64>,
     pub per_plugin: i64,
@@ -270,9 +277,15 @@ impl WorkQueue {
             .bind(&plugins)
             .bind(&running)
             .bind(claim.per_plugin)
+            .bind(claim.by)
             .fetch_all(&self.db)
             .await?;
         Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())
+    }
+
+    pub async fn release(&self, gone: &[String]) -> CapabilityResult<u64> {
+        let released = sqlx::query(RELEASE).bind(gone).execute(&self.db).await?;
+        Ok(released.rows_affected())
     }
 
     pub async fn done(&self, delivery: &Delivery) -> CapabilityResult<()> {
@@ -281,6 +294,7 @@ impl WorkQueue {
         }
         sqlx::query(DONE)
             .bind(delivery.id)
+            .bind(i64::from(delivery.attempt))
             .execute(&self.db)
             .await?;
         Ok(())
@@ -306,26 +320,31 @@ impl WorkQueue {
         now: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        let attempt = i64::from(delivery.attempt);
         let replaced = sqlx::query(SUPERSEDED)
             .bind(delivery.id)
+            .bind(attempt)
             .execute(&mut *tx)
             .await?
             .rows_affected();
         let is_over = delivery.attempt >= MAX_ATTEMPTS.unsigned_abs();
+        let mut is_given_up = false;
         if replaced == 0 {
             let (statement, at) = if is_over {
                 (GIVE_UP, now)
             } else {
                 (RETRY, now + pause(delivery.attempt) * MICROS)
             };
-            sqlx::query(statement)
+            let changed = sqlx::query(statement)
                 .bind(delivery.id)
                 .bind(at)
                 .bind(reason)
+                .bind(attempt)
                 .execute(&mut *tx)
                 .await?;
+            is_given_up = is_over && changed.rows_affected() > 0;
         }
-        if replaced == 0 && is_over {
+        if is_given_up {
             let details = json!({"name": delivery.name, "error": reason});
             audit::record(
                 &mut tx,

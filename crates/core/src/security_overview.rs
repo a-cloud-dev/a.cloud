@@ -1,5 +1,6 @@
-use acloud_base::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
-use acloud_base::{Db, set_settings, settings};
+use acloud_base::passwords::{MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH, MINIMUM_KEY, minimum_length};
+use acloud_base::rights::advance;
+use acloud_base::{Db, set_settings};
 use sqlx::PgPool;
 
 use crate::Result;
@@ -7,7 +8,6 @@ pub use acloud_people::sessions::end_everyone_except;
 pub use acloud_people::tokens::{EndedAccess, revoke_tokens_of};
 
 const TOP: i64 = 10;
-const LENGTH_KEY: &str = "password_min_length";
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct SessionUsage {
@@ -32,18 +32,6 @@ pub struct Overview {
     pub token_users: Vec<TokenUsage>,
 }
 
-pub async fn load_password_policy(db: &PgPool) -> Result<()> {
-    let mut conn = db.acquire().await?;
-    if let Some(length) = settings(&mut conn, &[LENGTH_KEY])
-        .await?
-        .get(LENGTH_KEY)
-        .and_then(|text| text.trim().parse().ok())
-    {
-        passwords::set_minimum_length(length);
-    }
-    Ok(())
-}
-
 pub async fn set_password_min_length(db: &PgPool, length: i64) -> Result<()> {
     let length = usize::try_from(length)
         .ok()
@@ -55,9 +43,9 @@ pub async fn set_password_min_length(db: &PgPool, length: i64) -> Result<()> {
             )
         })?;
     let mut tx = Db::new(db.clone()).begin();
-    set_settings(&mut tx, &[(LENGTH_KEY, Some(&length.to_string()))]).await?;
+    set_settings(&mut tx, &[(MINIMUM_KEY, Some(&length.to_string()))]).await?;
+    advance(tx.conn().await?).await?;
     tx.commit().await?;
-    passwords::set_minimum_length(length);
     Ok(())
 }
 
@@ -85,7 +73,7 @@ pub async fn overview(db: &PgPool) -> Result<Overview> {
     .fetch_all(db)
     .await?;
     Ok(Overview {
-        password_min_length: passwords::minimum_length(),
+        password_min_length: minimum_length(&mut *db.acquire().await?).await?,
         total_sessions,
         session_users,
         token_users,

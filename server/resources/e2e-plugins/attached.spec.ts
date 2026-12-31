@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { enter, painted } from './shell.ts'
+import { painted } from '../e2e/support/moments.ts'
+import { enter } from './shell.ts'
 
 const drawing = (colour: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${colour}"/><circle cx="400" cy="250" r="120" fill="white"/></svg>`
 

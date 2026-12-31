@@ -2,6 +2,7 @@ mod bench;
 mod checks;
 mod ci;
 mod cli;
+mod cluster;
 mod drift;
 mod error;
 mod git;

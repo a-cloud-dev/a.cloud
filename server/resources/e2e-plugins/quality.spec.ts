@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
+import { settled } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const shots = process.env.SHOTS_DIR ?? 'test-results/shots'
@@ -13,7 +14,6 @@ const VIEWS: [string, string, (page: Page) => Promise<void>][] = [
   ['dialog', '/apps/showcase/1', async (page) => {
     await page.getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await page.waitForTimeout(400)
   }],
   ['board', '/apps/showcase/board?cards=40', async (page) => {
     await page.getByRole('button', { name: /^Card 1:/ }).focus()
@@ -48,7 +48,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('h1, [data-slot=empty]').first()).toBeVisible()
         await prepare(page)
         await page.mouse.move(0, 0)
-        await page.waitForTimeout(200)
+        await settled(page)
         expect.soft(await violations(page), name).toEqual([])
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `${name} overflows`).toBeLessThanOrEqual(width)
         await page.screenshot({ path: `${shots}/${info.project.name}-${name}-${scheme}-${width}.png` })

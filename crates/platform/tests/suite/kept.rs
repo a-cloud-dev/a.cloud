@@ -1,12 +1,10 @@
-use std::collections::BTreeMap;
-
 use acloud_base::Ask;
 use acloud_base::Error;
 use acloud_base::audit::{Filter, search as audited};
 use acloud_core::iam::{By, Principal};
 use acloud_core::testing::plugin_store as store;
 use acloud_core::users::deletion::Fate;
-use acloud_platform::{Claim, Delivery, Work, purge_app};
+use acloud_platform::{Delivery, Work, purge_app};
 use acloud_rights::resources::{Decision, Unmanaged};
 
 use crate::farewells::Leaving;
@@ -16,7 +14,7 @@ use crate::notifications::bell;
 use crate::search::index;
 use crate::staging::stage;
 use crate::switching::{turn, uninstall};
-use crate::work::{claimed, now};
+use crate::work::{claimed, now, waiting};
 
 const SECOND: i64 = 1_000_000;
 const HALF_A_DAY: i64 = 12 * 3600;
@@ -339,14 +337,8 @@ async fn an_app_that_is_off_is_waited_for_and_one_removed_with_its_data_leaves_n
 
     let one = world.one("own").await;
     assert!(!one.is_on);
-    let claim = Claim {
-        now: now() + HALF_A_DAY * SECOND,
-        running: &BTreeMap::new(),
-        per_plugin: 100,
-        limit: 100,
-    };
-    let work = &env.capabilities.work;
-    assert!(work.claim(SCOPE, claim).await.unwrap().is_empty());
+    let later = now() + HALF_A_DAY * SECOND;
+    assert!(waiting(env, later).await.is_empty());
 
     uninstall(&env.cloud, NOTES).await.unwrap();
     assert_eq!(world.unmanaged().await, [""; 0]);

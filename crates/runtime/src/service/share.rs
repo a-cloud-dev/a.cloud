@@ -1,6 +1,6 @@
 use std::{
     net::IpAddr,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicUsize},
     time::Duration,
 };
 
@@ -10,7 +10,7 @@ use tokio::{
 };
 
 use super::{
-    limits::ServiceLimits,
+    limits::{ServiceLimits, share_of},
     paced::Budget,
     shared::{Counted, PerNetwork},
 };
@@ -51,6 +51,7 @@ pub(super) struct Share {
     outward: Arc<Semaphore>,
     outward_per_network: Arc<PerNetwork>,
     max_per_network: usize,
+    servers: Arc<AtomicUsize>,
     lookups: Arc<Semaphore>,
     connects_paced: Paced,
     lookups_paced: Paced,
@@ -63,6 +64,7 @@ impl Share {
             outward: Arc::new(Semaphore::new(limits.max_outward)),
             outward_per_network: Arc::default(),
             max_per_network: limits.max_outward_per_address,
+            servers: Arc::clone(&limits.servers),
             lookups: Arc::new(Semaphore::new(limits.max_lookups)),
             connects_paced: Paced::new(limits.connects),
             lookups_paced: Paced::new(limits.lookups),
@@ -76,8 +78,8 @@ impl Share {
     }
 
     pub(super) fn target(&self, address: IpAddr) -> Option<Counted> {
-        self.outward_per_network
-            .enter(address, self.max_per_network)
+        let most = share_of(&self.servers, self.max_per_network);
+        self.outward_per_network.enter(address, most)
     }
 
     pub(super) fn lookup(&self) -> Option<OwnedSemaphorePermit> {

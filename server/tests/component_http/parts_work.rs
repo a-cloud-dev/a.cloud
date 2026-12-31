@@ -9,6 +9,7 @@ use crate::component_http::clock::mute;
 use crate::component_http::part_client::{FIRST, SCANNER, Site, WITHDRAWN};
 
 const WORKERS: &str = "[[workers]]\nname = \"delivery\"\n";
+const LOOK: Duration = Duration::from_millis(50);
 const PAUSE: Duration = Duration::from_millis(600);
 
 #[tokio::test(flavor = "multi_thread")]
@@ -25,10 +26,15 @@ async fn a_part_with_work_runs_on_when_no_port_is_allowed_any_more() {
     assert!(client.is_closed_within(Duration::from_secs(5)).await);
     tokio::time::sleep(PAUSE).await;
     assert!(site.is_shut(FIRST).await);
-    assert_eq!(site.health().await["status"], "ok");
+    site.health_until("ok").await;
     site.switch(false).await;
-    tokio::time::sleep(PAUSE).await;
-    assert!(site.health().await["status"].is_null());
+    let is_gone = async {
+        while !site.health().await["status"].is_null() {
+            tokio::time::sleep(LOOK).await;
+        }
+    };
+    let in_time = tokio::time::timeout(WITHDRAWN, is_gone).await;
+    assert!(in_time.is_ok(), "the work goes on");
 }
 
 #[tokio::test(flavor = "multi_thread")]

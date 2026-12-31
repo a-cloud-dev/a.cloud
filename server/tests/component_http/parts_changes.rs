@@ -126,15 +126,26 @@ async fn a_version_that_only_breathes_is_refused_and_the_next_update_goes_throug
     next.expect("the next update in time");
 }
 
+async fn free_port(site: &Site) -> tokio::net::TcpListener {
+    let bound = async {
+        loop {
+            match tokio::net::TcpListener::bind((FIRST, site.port)).await {
+                Ok(listener) => break listener,
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+    };
+    tokio::time::timeout(WITHDRAWN, bound)
+        .await
+        .expect("the port is given back in time")
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_port_in_use_is_said_on_the_health_page_and_opens_later() {
     let site = Site::open("none").await;
     assert_eq!(site.health_until("ok").await["status"], "ok");
     site.switch(false).await;
-    tokio::time::sleep(WITHDRAWN).await;
-    let taken = tokio::net::TcpListener::bind((FIRST, site.port))
-        .await
-        .expect("bind");
+    let taken = free_port(&site).await;
 
     site.switch(true).await;
 
@@ -153,7 +164,7 @@ async fn a_stored_part_with_a_port_that_apps_no_longer_get_stays_shut_and_says_w
     let site = Site::open("none").await;
     assert_eq!(site.health_until("ok").await["status"], "ok");
     site.switch(false).await;
-    tokio::time::sleep(WITHDRAWN).await;
+    drop(free_port(&site).await);
     let cloud = site.world.app.resolve::<Cloud>().await;
     rewrite_stored_port(&cloud.db, SCANNER, 80)
         .await

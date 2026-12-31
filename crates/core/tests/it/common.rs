@@ -159,3 +159,14 @@ pub async fn one_connection_and_gate(pool: &PgPool) -> (Db, Iam) {
     let gate = gate_over(&single);
     (Db::new(single), gate)
 }
+
+pub async fn until(what: impl AsyncFn() -> bool) {
+    let waiting = async {
+        while !what().await {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), waiting)
+        .await
+        .expect("in time");
+}

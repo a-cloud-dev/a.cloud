@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_base::audit::Filter;
+use acloud_core::testing::clock::an_hour_behind_this_server;
 use acloud_core::users::UserUpdate;
-use acloud_platform::{Claim, Delivery, Work};
+use acloud_platform::{Claim, Delivery, Work, WorkQueue};
 use acloud_runtime::{Call, Identity, Val};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -20,7 +21,12 @@ pub fn now() -> i64 {
 
 pub async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
+    waiting(env, at).await
+}
+
+pub async fn waiting(env: &Env, at: i64) -> Vec<Delivery> {
     let claim = Claim {
+        by: "worker-test",
         now: at,
         running: &BTreeMap::new(),
         per_plugin: 100,
@@ -343,4 +349,49 @@ async fn a_handler_is_no_person_and_asks_only_about_its_own_resources() {
     let ada = env.ada;
     let expected = format!("ok:notes|notes ok:{ada} err:denied: err:denied:");
     assert_eq!(**said, Val::String(expected));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_lost_the_claim_on_work_settles_nothing() {
+    let env = Env::new().await;
+    env.notes(&[&["enqueue", "digest", "1", "", ""]]).await;
+    let work = &env.capabilities.work;
+    let lost = claimed(&env, now()).await.remove(0);
+    let holds = claimed(&env, now() + HOUR).await.remove(0);
+    assert_eq!((holds.id, holds.attempt), (lost.id, 2));
+
+    work.done(&lost).await.unwrap();
+    work.failed(&lost, "too late", now()).await.unwrap();
+
+    assert!(claimed(&env, now()).await.is_empty());
+    work.failed(&holds, "no luck", now()).await.unwrap();
+    let again = claimed(&env, now() + HOUR).await;
+    assert_eq!(again.first().map(|one| one.attempt), Some(3));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_time_of_the_work_is_the_time_of_the_database() {
+    let env = Env::new().await;
+    let late = an_hour_behind_this_server(&env.cloud.owner).await.unwrap();
+
+    let behind = now() - WorkQueue::new(late).now().await.unwrap();
+
+    assert!((behind - HOUR).abs() < 60 * SECOND, "{behind}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn work_of_a_server_that_is_gone_is_taken_over_at_once() {
+    let env = Env::new().await;
+    env.notes(&[&["enqueue", "digest", "1", "", ""]]).await;
+    let work = &env.capabilities.work;
+    let lost = claimed(&env, now()).await.remove(0);
+
+    assert_eq!(work.release(&["server-other".to_owned()]).await.unwrap(), 0);
+    assert!(claimed(&env, now()).await.is_empty());
+    assert_eq!(work.release(&["worker-test".to_owned()]).await.unwrap(), 1);
+
+    let holds = claimed(&env, now()).await.remove(0);
+    assert_eq!((holds.id, holds.attempt), (lost.id, 2));
+    work.done(&lost).await.unwrap();
+    assert_eq!(work.release(&["worker-test".to_owned()]).await.unwrap(), 1);
 }

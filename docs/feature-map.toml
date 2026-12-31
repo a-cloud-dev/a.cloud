@@ -785,7 +785,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
@@ -1274,10 +1274,10 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue and outgoing messages with plain explanations and a fix for each problem; search jobs that were given up are counted by reason and can be tried again"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue, outgoing messages and how many database connections the running servers open together, with plain explanations and a fix for each problem; search jobs that were given up are counted by reason and can be tried again"
 status = "done"
 endpoints = ["GET /admin/health", "POST /admin/search/retry"]
-tests = ["server/tests/admin_health.rs::given_up_search_jobs_are_told_by_reason_without_names", "server/tests/admin_health.rs::only_administrators_try_given_up_search_jobs_again_and_it_is_recorded", "crates/core/tests/search/outbox.rs::given_up_jobs_are_counted_by_reason_and_get_their_tries_again", "server/resources/js/features/admin/health/HealthView.dom.test.tsx::says why search gave up and tries again on a click", "server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
+tests = ["crates/core/src/connection_room.rs::a_server_that_no_longer_fits_says_what_to_change", "crates/core/tests/it/servers.rs::a_server_that_no_longer_fits_into_the_database_is_refused", "server/tests/admin_health.rs::given_up_search_jobs_are_told_by_reason_without_names", "server/tests/admin_health.rs::only_administrators_try_given_up_search_jobs_again_and_it_is_recorded", "crates/core/tests/search/outbox.rs::given_up_jobs_are_counted_by_reason_and_get_their_tries_again", "server/resources/js/features/admin/health/HealthView.dom.test.tsx::says why search gave up and tries again on a click", "server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"
@@ -2716,7 +2716,7 @@ tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
-  "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/e2e-plugins/surface-touch.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
   "server/resources/e2e-plugins/surface-again.spec.ts::asks again with the reason, however long the person took, as often as they confirm",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets one question for one confirmation",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets none once five seconds have passed",
@@ -4461,7 +4461,10 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a page with nothing to lose takes the update at once",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field, and comes when they have left it",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update comes after the field is left, also when the server answers right then",
-  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes when nobody has written for a minute and the app has heard every letter",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits until the field is left, however long nobody writes in it",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits for a field that has the keyboard before the first letter",
+  "server/resources/js/remote/host/updated.dom.test.tsx::a field that is taken out of the page holds nothing back",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever stops to think for ten minutes in a plain field loses no letter to an update",
   "server/resources/js/remote/host/updated.dom.test.tsx::words the app hears only when the field is left outlive any pause",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while the window of the browser is behind another one",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field of the kind %s",
@@ -4470,11 +4473,10 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for a minute after the last word in a surface",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for whoever wrote in a surface until they leave it, however long nobody writes",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when the surface says it was left, and the page is told",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when somebody goes from the surface to the page around it",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update in the end",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::whoever has written for long before the update came still gets the whole wait",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update once the keyboard is elsewhere",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface without the keyboard, one that floods and one that is gone hold nothing back",
   "server/resources/e2e-plugins/surface-writing.spec.ts::no letter is lost when an update comes while somebody types in a surface, run",
   "server/resources/e2e-plugins/surface-writing.spec.ts::two updates two seconds apart lose no letter either",
@@ -5244,7 +5246,8 @@ tests = [
   "server/tests/component_http/store_slow.rs::the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed",
   "server/tests/component_http/store_slow.rs::a_refusal_waits_for_the_admin_who_asked_until_it_was_shown",
   "server/tests/component_http/store_slow.rs::an_admin_who_loses_the_right_meanwhile_installs_nothing",
-  "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
+  "server/tests/component_http/store_slow.rs::two_servers_asked_for_the_same_installation_do_it_once",
+  "server/tests/component_http/store_slow.rs::another_server_shows_the_installation_and_how_it_ended",
   "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
   "server/tests/component_http/store_waiting.rs::a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself",
   "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
@@ -5341,7 +5344,7 @@ area = "shell"
 title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard", "server/tests/previous_page.rs::a_change_without_a_referer_leads_back_to_the_last_page_and_never_into_a_stream", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
 [feature.ui]
 route = "/home"
 control = "Notifications bell"
@@ -5388,7 +5391,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written outlives an update, and is told before the update comes",
   "server/resources/js/remote/host/words.dom.test.tsx::the update comes when the comment is given up",
-  "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened holds nothing",
+  "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened asks nothing when the page is left, and the update comes once it is left",
   "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written asks before the page is left",
   "server/resources/js/remote/host/words.dom.test.tsx::half a row in the line for a new one outlives an update",
   "server/resources/js/remote/host/words.dom.test.tsx::a letter written in a window outlives an update",

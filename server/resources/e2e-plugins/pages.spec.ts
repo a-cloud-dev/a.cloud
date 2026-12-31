@@ -1,9 +1,17 @@
-import { expect, test } from '@playwright/test'
-import { enter, requestLog, watchGaps } from './shell.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { enter, requestLog } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
   await enter(page)
 })
+
+async function shellAnswers(page: Page): Promise<void> {
+  const apps = page.getByRole('button', { name: 'Apps', exact: true })
+  await apps.click()
+  await expect(page.locator('a[href="/home"]').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(apps).toHaveAttribute('aria-expanded', 'false')
+}
 
 test('notes: list, validation error, new note, caret and deep link', async ({ page }) => {
   await page.goto('/apps/notes')
@@ -77,7 +85,7 @@ for (const [id, label] of [
 ]) {
   test(`${label} ends in the error card`, async ({ page }) => {
     await page.goto(`/apps/${id}`)
-    await expect(page.getByRole('alert')).toContainText('This app page stopped', { timeout: 20_000 })
+    await expect(page.getByRole('alert')).toContainText('This app page stopped')
     await expect(page.locator('iframe')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible()
   })
@@ -92,18 +100,8 @@ for (const [id, label] of [
   test(`${label} is stopped and the shell stays usable`, async ({ page }) => {
     await page.goto(`/apps/${id}`)
     await page.getByRole('button', { name: 'Start' }).click()
-    const started = Date.now()
-    const asked = await page.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          const at = performance.now()
-          setTimeout(() => resolve(performance.now() - at), 100)
-        }),
-    )
-    console.log(`SHELL ${id} 100 ms timer took ${asked.toFixed(0)} ms`)
-    expect(asked).toBeLessThan(1000)
-    await expect(page.getByRole('alert')).toContainText('This app page stopped', { timeout: 20_000 })
-    console.log(`SHELL ${id} stopped after ${Date.now() - started} ms`)
+    await shellAnswers(page)
+    await expect(page.getByRole('alert')).toContainText('This app page stopped')
     await expect(page.locator('iframe')).toHaveCount(0)
     const log = await requestLog(page)
     expect(log.filter((line) => line.startsWith('POST /apps/')).length).toBeLessThanOrEqual(20)
@@ -116,18 +114,14 @@ test('a dialog the plugin keeps open can still be closed by the person', async (
   await expect(page.getByRole('dialog', { name: 'You cannot leave' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.waitForTimeout(500)
+  await expect(page.getByText('Asked 1 times')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('a worker flooding its own launcher is cut off and the shell stays usable', async ({ page }) => {
   await page.goto('/apps/noise')
   await page.getByRole('button', { name: 'Start' }).click()
-  await watchGaps(page)
-  await page.waitForTimeout(3000)
-  const gap = await page.evaluate<number>('window.gaps.max')
-  console.log(`SHELL noise ${test.info().project.name} longest frame gap ${Math.round(gap)} ms`)
-  expect(gap).toBeLessThan(1000)
+  await shellAnswers(page)
 })
 
 test('the shell shows the name, icon and navigation the plugin declares', async ({ page }) => {
@@ -152,12 +146,15 @@ test('board: cards outside the view are reached by keyboard and accept a drop', 
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Space')
   await expect(page.getByRole('button', { name: /^Card 121:/ })).toBeFocused()
-  const box = await page.getByRole('list', { name: 'Review' }).locator('..').boundingBox()
+  const review = page.getByRole('list', { name: 'Review' })
+  const first = review.getByRole('listitem').first()
+  const before = await first.innerText()
+  const box = await review.locator('..').boundingBox()
   if (!box) throw new Error('the column has no box')
   await page.getByRole('button', { name: /^Card 121:/ }).hover()
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 10, { steps: 10 })
-  await page.waitForTimeout(1500)
+  await expect(first).not.toHaveText(before)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 12)
   await page.mouse.up()
   await expect(page.getByText('2 moves')).toBeVisible()

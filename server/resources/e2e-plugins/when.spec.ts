@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enter, painted } from './shell.ts'
+import { painted } from '../e2e/support/moments.ts'
+import { enter } from './shell.ts'
 
 const start = async (page: Page, width: number) => {
   await page.setViewportSize({ width, height: 740 })

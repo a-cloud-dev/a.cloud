@@ -6,6 +6,7 @@ const executable = (path: string | undefined, args: string[] = []) => (path ? { 
 
 export default defineConfig({
   testDir: 'resources/e2e',
+  testMatch: process.env.MEASURE ? '*.measure.ts' : '*.spec.ts',
   fullyParallel: false,
   workers: 2,
   retries: process.env.CI ? 1 : 0,

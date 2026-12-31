@@ -10,6 +10,7 @@ const CODES: Record<string, MessageKey> = {
   name_invalid: 'error.code.name_invalid',
   username_invalid: 'error.code.username_invalid',
   password_too_short: 'error.code.password_too_short',
+  cloud_unreachable: 'error.code.cloud_unreachable',
   password_too_long: 'error.code.password_too_long',
   password_incorrect: 'error.code.password_incorrect',
   password_required: 'error.code.password_required',

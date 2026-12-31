@@ -7,7 +7,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::component_http::live::{Editing, Page, editing};
 
-const AT_ONCE: Duration = Duration::from_secs(5);
+const AT_ONCE: Duration = Duration::from_secs(20);
 const WITH_THE_NEXT_ROUND: Duration = Duration::from_secs(25);
 
 async fn sit_at(seats: &impl AsyncFn() -> usize, count: usize, within: Duration) -> bool {
@@ -134,7 +134,17 @@ async fn one_window_too_many_is_told_to_come_later_and_a_closed_one_makes_room()
     assert!(said.contains("event: later"), "{said}");
     assert!(said.contains("\"isBusy\":true"), "{said}");
     open.pop();
-    sleep(Duration::from_millis(500)).await;
-    let mut now = editing.open(&router).await;
+    let mut now = timeout(AT_ONCE, async {
+        loop {
+            let mut page = editing.open_unnamed(&router, &editing.watching).await;
+            if let Some(name) = page.welcomed().await {
+                page.name = name;
+                break page;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("room for one more");
     editing.join(&mut now).await;
 }

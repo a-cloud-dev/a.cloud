@@ -1,8 +1,9 @@
 use laravel::http::header::{HeaderName, HeaderValue};
-use laravel::http::{Next, Request, Response, middleware};
+use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use laravel::view;
 
 use super::page_media::PageMedia;
+use super::precompressed::Wanted;
 
 const NONCE_LENGTH: usize = 32;
 pub(super) const ASSET_PREFIX: &str = "/build/assets/";
@@ -71,7 +72,14 @@ pub async fn cache_build_assets(request: Request, next: Next) -> Response {
     if let Some(response) = super::precompressed::answer(&request).await {
         return response;
     }
+    let wanted = Wanted::by(&request);
     let mut response = next.run(request).await;
+    if response.status() == StatusCode::NOT_FOUND
+        && let Some(wanted) = wanted
+        && let Some(found) = wanted.of_another_version().await
+    {
+        return found;
+    }
     if is_immutable && response.status().is_success() {
         set_default(&mut response, "cache-control", IMMUTABLE);
     }

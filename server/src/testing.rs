@@ -57,6 +57,10 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
     })
 }
 
+pub async fn leave_the_others(cloud: &Cloud) {
+    crate::console::running::leave(cloud).await;
+}
+
 pub async fn keep_plugin_parts(app: &Application) {
     component_runtime::keep_parts(app).await;
 }

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use acloud_core::Cloud;
@@ -116,6 +116,13 @@ async fn a_person_with_many_slow_uploads_does_not_stop_another() -> anyhow::Resu
     Ok(())
 }
 
+fn staging_of(server: &crate::running::Running) -> anyhow::Result<PathBuf> {
+    let mut settings = server.environment.iter();
+    let data = settings.find(|(name, _)| *name == "DATA_DIR");
+    let (_, data) = data.context("no data directory")?;
+    Ok(Path::new(data).join("staging"))
+}
+
 async fn stalled(address: &crate::running::Running, login: &str) -> anyhow::Result<TcpStream> {
     use tokio::io::AsyncWriteExt;
 
@@ -134,7 +141,7 @@ async fn a_client_that_falls_silent_gives_its_place_back() -> anyhow::Result<()>
     ];
     let (server, login) = started_with(&bucket, &settings).await?;
     let mut silent = stalled(&server, &login).await?;
-    tokio::time::sleep(PATIENCE).await;
+    staged(&staging_of(&server)?, 1).await?;
 
     let mut put = Request::new("PUT", "/remote.php/dav/files/root/other.bin");
     put.body = patterned(2_000_000);

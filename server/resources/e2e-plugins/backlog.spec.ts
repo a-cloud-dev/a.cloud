@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { painted } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const open = async (page: Page, width: number) => {
@@ -59,7 +60,8 @@ test('a pull from a mark over its own menu chooses nothing, a press on an entry 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
   const entry = page.getByRole('menuitemcheckbox', { name: 'Done' })
-  const over = await entry.boundingBox({ timeout: 2000 }).catch(() => null)
+  await painted(page)
+  const over = (await entry.isVisible()) ? await entry.boundingBox() : null
   await page.mouse.move(over ? over.x + over.width / 2 : box.x, over ? over.y + over.height / 2 : box.y + 120, { steps: 12 })
   await page.mouse.up()
   await expect(page.getByText('Nothing yet')).toBeVisible()

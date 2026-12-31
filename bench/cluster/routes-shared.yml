@@ -1,0 +1,27 @@
+http:
+  routers:
+    everything:
+      rule: PathPrefix(`/`)
+      entryPoints: [web]
+      middlewares: [another-server]
+      service: all
+  middlewares:
+    another-server:
+      retry:
+        attempts: 3
+        initialInterval: 50ms
+  services:
+    all:
+      loadBalancer:
+        strategy: p2c
+        healthCheck:
+          path: /up
+          hostname: localhost
+          interval: 2s
+          timeout: 2s
+        servers:
+          - url: http://server-1:8080
+          - url: http://server-2:8080
+          - url: http://server-3:8080
+          - url: http://server-4:8080
+          - url: http://server-5:8080

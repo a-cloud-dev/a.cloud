@@ -17,6 +17,11 @@ describe('serverError', () => {
     expect(serverError(de, 'required')).toBe('Dieses Feld ist erforderlich')
   })
 
+  test('a new password that could not be checked is not called wrong', () => {
+    expect(serverError(en, 'cloud_unreachable')).toBe('The cloud cannot be reached just now. Nothing was changed. Try again in a moment.')
+    expect(serverError(de, 'cloud_unreachable')).toBe('Die Cloud ist gerade nicht erreichbar. Es wurde nichts geändert. Versuche es gleich noch einmal.')
+  })
+
   test('a number after the colon fills the message', () => {
     expect(serverError(de, 'password_too_short:10')).toBe('Verwende mindestens 10 Zeichen')
     expect(serverError(en, 'login_throttled:12')).toBe('Too many attempts. Try again in 12 seconds.')

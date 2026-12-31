@@ -1,4 +1,3 @@
-use acloud_base::secret::unix_now;
 use acloud_base::{Result, Tx};
 use sqlx::{FromRow, PgConnection};
 
@@ -14,27 +13,28 @@ const TOUCH: &str = "SELECT search_touch(u.kind, u.id, $3::smallint, $4::smallin
     FROM unnest($1::smallint[], $2::bigint[]) AS u(kind, id)";
 const CLAIM: &str = "WITH picked AS (
         SELECT id FROM search_outbox
-        WHERE claimed_by IS NULL AND lane = $2 AND run_after <= $3 AND attempts < $5
-        ORDER BY run_after, id LIMIT $4 FOR UPDATE SKIP LOCKED
+        WHERE claimed_by IS NULL AND lane = $2 AND run_after <= extract(epoch FROM now()) AND attempts < $4
+        ORDER BY run_after, id LIMIT $3 FOR UPDATE SKIP LOCKED
     )
-    UPDATE search_outbox o SET claimed_by = $1, claimed_at = $3
+    UPDATE search_outbox o SET claimed_by = $1, claimed_at = extract(epoch FROM now())::bigint
     FROM picked WHERE o.id = picked.id
-    RETURNING o.id, o.kind, o.ref_id, o.op, o.lane";
-const COMPLETE: &str = "DELETE FROM search_outbox WHERE id = $1";
+    RETURNING o.id, o.kind, o.ref_id, o.op, o.lane, o.claimed_by";
+const COMPLETE: &str = "DELETE FROM search_outbox WHERE id = $1 AND claimed_by = $2";
 const HAS_TWIN: &str = "SELECT EXISTS (SELECT 1 FROM search_outbox t JOIN search_outbox o
         ON o.kind = t.kind AND o.ref_id = t.ref_id AND o.lane = t.lane
-        WHERE o.id = $1 AND t.claimed_by IS NULL)";
+        WHERE o.id = $1 AND o.claimed_by = $2 AND t.claimed_by IS NULL)";
 const RETRY: &str = "UPDATE search_outbox SET claimed_by = NULL, claimed_at = NULL,
         attempts = attempts + 1, last_error = left($2, 500),
-        run_after = $3 + $4 * (attempts + 1) * (attempts + 1)
-    WHERE id = $1";
+        run_after = extract(epoch FROM now())::bigint + $3 * (attempts + 1) * (attempts + 1)
+    WHERE id = $1 AND claimed_by = $4";
 const DROP_STALE_TWINS: &str = "DELETE FROM search_outbox o
-    WHERE o.claimed_by IS NOT NULL AND o.claimed_at < $1
+    WHERE o.claimed_by IS NOT NULL AND o.claimed_at < extract(epoch FROM now()) - $1
       AND EXISTS (SELECT 1 FROM search_outbox t WHERE t.kind = o.kind AND t.ref_id = o.ref_id
                   AND t.lane = o.lane AND t.claimed_by IS NULL)";
 const RELEASE_STALE: &str = "UPDATE search_outbox
     SET claimed_by = NULL, claimed_at = NULL, attempts = attempts + 1
-    WHERE claimed_by IS NOT NULL AND claimed_at < $1";
+    WHERE claimed_by IS NOT NULL AND claimed_at < extract(epoch FROM now()) - $1";
+const RELEASE: &str = "UPDATE search_outbox SET claimed_at = 0 WHERE claimed_by = ANY($1)";
 const BACKLOG: &str =
     "SELECT count(*) FILTER (WHERE claimed_by IS NULL AND attempts < $1) AS pending,
         count(*) FILTER (WHERE claimed_by IS NOT NULL) AS claimed,
@@ -77,6 +77,7 @@ pub struct Job {
     pub ref_id: i64,
     pub op: i16,
     pub lane: i16,
+    pub claimed_by: String,
 }
 
 impl Job {
@@ -102,6 +103,11 @@ pub struct Backlog {
     pub pending: i64,
     pub claimed: i64,
     pub dead: i64,
+}
+
+pub async fn release(c: &mut PgConnection, gone: &[String]) -> Result<u64> {
+    let released = sqlx::query(RELEASE).bind(gone).execute(c).await?;
+    Ok(released.rows_affected())
 }
 
 pub async fn touch(tx: &mut Tx, refs: &[Ref], op: Op) -> Result<()> {
@@ -151,17 +157,15 @@ pub async fn try_again(c: &mut PgConnection) -> Result<u64> {
 }
 
 pub async fn claim(c: &mut PgConnection, worker: &str, lane: Lane, limit: i64) -> Result<Vec<Job>> {
-    let now = unix_now();
     for statement in [DROP_STALE_TWINS, RELEASE_STALE] {
         sqlx::query(statement)
-            .bind(now - STALE_CLAIM_SECONDS)
+            .bind(STALE_CLAIM_SECONDS)
             .execute(&mut *c)
             .await?;
     }
     Ok(sqlx::query_as(CLAIM)
         .bind(worker)
         .bind(lane as i16)
-        .bind(now)
         .bind(limit)
         .bind(MAX_ATTEMPTS)
         .fetch_all(c)
@@ -169,7 +173,11 @@ pub async fn claim(c: &mut PgConnection, worker: &str, lane: Lane, limit: i64) -
 }
 
 pub async fn complete(c: &mut PgConnection, job: &Job) -> Result<()> {
-    sqlx::query(COMPLETE).bind(job.id).execute(c).await?;
+    sqlx::query(COMPLETE)
+        .bind(job.id)
+        .bind(&job.claimed_by)
+        .execute(c)
+        .await?;
     Ok(())
 }
 
@@ -177,6 +185,7 @@ pub async fn fail(tx: &mut Tx, job: &Job, error: &str) -> Result<()> {
     let c = tx.conn().await?;
     let has_twin: bool = sqlx::query_scalar(HAS_TWIN)
         .bind(job.id)
+        .bind(&job.claimed_by)
         .fetch_one(&mut *c)
         .await?;
     if has_twin {
@@ -185,8 +194,8 @@ pub async fn fail(tx: &mut Tx, job: &Job, error: &str) -> Result<()> {
     sqlx::query(RETRY)
         .bind(job.id)
         .bind(error)
-        .bind(unix_now())
         .bind(BACKOFF_SECONDS)
+        .bind(&job.claimed_by)
         .execute(c)
         .await?;
     Ok(())
