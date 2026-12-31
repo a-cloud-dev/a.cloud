@@ -8,11 +8,10 @@ use acloud_rights::audit::record_by;
 
 use super::artifacts::ComponentArtifact;
 use super::door::enter;
+use super::earlier::{EARLIER_EDITIONS, oldest};
 use super::error::ComponentError;
 use super::generations::{Generation, lock_scope};
 use super::resolve::ArtifactRef;
-
-const KEPT_FOR: i64 = 24 * 60 * 60;
 
 const REMEMBER: &str = "INSERT INTO plugin_component_versions (plugin_id, digest, version, used_at)
     VALUES ($1, $2, $3, $4)
@@ -81,7 +80,8 @@ pub async fn remove_outdated(db: &Db, by: &By<'_>) -> Result<usize> {
     let by = by.administering(c).await?;
     sqlx::query(LOCK_SCOPES).execute(&mut *c).await?;
     let found: Vec<(String, String, String)> = sqlx::query_as(OUTDATED)
-        .bind(unix_now() - KEPT_FOR)
+        .bind(oldest())
+        .bind(EARLIER_EDITIONS)
         .fetch_all(&mut *c)
         .await?;
     if found.is_empty() {

@@ -1,9 +1,9 @@
 use acloud_apps::{
-    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, Cutover, Expected, To,
-    remove_outdated, require_stored,
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, Cutover,
+    EARLIER_EDITION_SECONDS, EARLIER_EDITIONS, Expected, To, remove_outdated, require_stored,
 };
 use acloud_core::iam::By;
-use acloud_core::testing::aging::age_versions;
+use acloud_core::testing::aging::{age_versions, age_versions_by};
 use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
@@ -53,7 +53,7 @@ async fn files_of(world: &World) -> TestResult<Vec<String>> {
 }
 
 #[sqlx::test]
-async fn the_live_version_and_the_one_before_stay_and_the_rest_goes_after_a_day(
+async fn the_live_version_and_the_one_before_stay_and_the_rest_goes_after_seven_days(
     db: PgPool,
 ) -> TestResult {
     let world = world(db)?;
@@ -79,6 +79,43 @@ async fn the_live_version_and_the_one_before_stay_and_the_rest_goes_after_a_day(
         Err(ComponentError::UnknownGeneration { generation: 1 })
     ));
     roll_back(&world, 2).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_version_stays_as_long_as_its_open_pages_are_served(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    went_live(&world, &["1.0.0", "1.1.0", "1.2.0"]).await?;
+    age_versions_by(&world.db, EARLIER_EDITION_SECONDS - 60).await?;
+
+    assert_eq!(clean_up(&world).await?, 0);
+
+    assert_eq!(stored(&world).await?, ["1.0.0", "1.1.0", "1.2.0"]);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_app_that_a_machine_updates_every_few_minutes_does_not_fill_the_disk(
+    db: PgPool,
+) -> TestResult {
+    let world = world(db)?;
+    let kept = usize::try_from(EARLIER_EDITIONS)?;
+    let mut live = Vec::new();
+    for number in 0..kept + 6 {
+        let version: &'static str = format!("1.{number}.0").leak();
+        age_versions_by(&world.db, 5 * 60).await?;
+        went_live(&world, &[version]).await?;
+        live.push(version.to_owned());
+    }
+
+    assert_eq!(clean_up(&world).await?, 4);
+
+    let mut expected = live.split_off(4);
+    expected.sort();
+    assert_eq!(expected.len(), kept + 2);
+    let mut left = stored(&world).await?;
+    left.sort();
+    assert_eq!(left, expected);
     Ok(())
 }
 

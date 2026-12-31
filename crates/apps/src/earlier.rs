@@ -6,8 +6,8 @@ use acloud_base::secret::unix_now;
 
 use super::generations::Generation;
 
-pub const EARLIER_EDITIONS: i64 = 5;
-pub const EARLIER_EDITION_SECONDS: i64 = 15 * 60;
+pub const EARLIER_EDITIONS: i64 = 20;
+pub const EARLIER_EDITION_SECONDS: i64 = 7 * 24 * 60 * 60;
 
 const REPLACED: &str = include_str!("../sql/replaced_editions.sql");
 const KEEP: &str = include_str!("../sql/keep_editions.sql");
