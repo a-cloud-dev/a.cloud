@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { dePermissions } from '@/i18n/de/permissions'
-import { enPermissions } from '@/i18n/en/permissions'
+import { de as dePermissions } from '@/i18n/de/permissions'
+import { en as enPermissions } from '@/i18n/en/permissions'
 import { ACTION_SUMMARIES, ROLE_SUMMARIES } from './catalogueText'
 
 const CATALOGUE = resolve(import.meta.dirname, '../../../../../../crates/people/src/rules/catalogue')

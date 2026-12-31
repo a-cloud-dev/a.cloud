@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde_json::json;
@@ -6,12 +6,15 @@ use sqlx::PgConnection;
 
 use super::signing::long_enough;
 use super::{Secrets, checked_value, of_another};
+use acloud_apps::door::enter;
 use acloud_people::By;
 use acloud_rights::audit::record_by;
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = ANY($3)";
+const KEPT_FOR: &str = "SELECT plugin_id AS app, name, host FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = ANY($2)";
 const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false)
       AND NOT coalesce(manifest_json -> 'signing' -> $2 ? 'kind', false))";
@@ -41,6 +44,26 @@ impl fmt::Debug for NewSecret {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, sqlx::FromRow)]
+pub struct KeptSecret {
+    pub app: String,
+    pub name: String,
+    pub host: String,
+}
+
+pub async fn kept_for(
+    c: &mut PgConnection,
+    tenant: &str,
+    apps: &[&str],
+) -> acloud_base::Result<BTreeSet<KeptSecret>> {
+    let rows: Vec<KeptSecret> = sqlx::query_as(KEPT_FOR)
+        .bind(tenant)
+        .bind(apps)
+        .fetch_all(c)
+        .await?;
+    Ok(rows.into_iter().collect())
+}
+
 pub async fn hosts_of(
     c: &mut PgConnection,
     (tenant, plugin): (&str, &str),
@@ -58,37 +81,34 @@ pub async fn hosts_of(
 impl Secrets {
     pub async fn administer(
         &self,
+        at: (&str, &str, &str),
+        new: Option<&NewSecret>,
+        by: &By<'_>,
+    ) -> CapabilityResult<()> {
+        let mut tx = self.db.begin().await?;
+        self.administer_on(&mut tx, at, new, by).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn administer_on(
+        &self,
+        tx: &mut PgConnection,
         (tenant, plugin, name): (&str, &str, &str),
         new: Option<&NewSecret>,
         by: &By<'_>,
     ) -> CapabilityResult<()> {
-        let sealed = match new {
-            Some(new) if new.host.is_empty() => {
-                long_enough(&new.value)?;
-                Some((self.vault.seal(checked_value(&new.value)?)?, ""))
-            }
-            Some(new) => Some((
-                self.vault.seal(checked_value(&new.value)?)?,
-                new.host.as_str(),
-            )),
-            None => None,
-        };
-        let mut tx = self.db.begin().await?;
-        let by = by.administering(&mut tx).await?;
+        let sealed = new.map(|new| self.sealed_new(new)).transpose()?;
+        let entered = enter(tx, plugin, by).await?;
+        let by = entered.by();
         let (action, host) = match sealed {
             Some((sealed, host)) => {
-                require_declared(&mut tx, (tenant, plugin, name), host).await?;
-                let kept = sqlx::query(KEEP)
-                    .bind(tenant)
-                    .bind(plugin)
-                    .bind(name)
-                    .bind(sealed)
-                    .bind(host)
-                    .execute(&mut *tx)
-                    .await?;
-                if kept.rows_affected() == 0 {
-                    return Err(of_another());
+                require_declared(tx, (tenant, plugin, name), host).await?;
+                let sent_to = hosts_of(tx, (tenant, plugin), &[name]).await?;
+                if sent_to.get(name).map(String::as_str) != Some(host) {
+                    entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
                 }
+                keep(tx, (tenant, plugin, name), (sealed, host)).await?;
                 ("component.secret.set", Some(host))
             }
             None => {
@@ -102,10 +122,36 @@ impl Secrets {
             }
         };
         let details = json!({ "scope": tenant, "name": name, "host": host });
-        record_by(&mut tx, by, action, plugin, details).await?;
-        tx.commit().await?;
+        record_by(tx, by, action, plugin, details).await?;
         Ok(())
     }
+
+    fn sealed_new<'a>(&self, new: &'a NewSecret) -> CapabilityResult<(String, &'a str)> {
+        if new.host.is_empty() {
+            long_enough(&new.value)?;
+        }
+        let sealed = self.vault.seal(checked_value(&new.value)?)?;
+        Ok((sealed, new.host.as_str()))
+    }
+}
+
+async fn keep(
+    tx: &mut PgConnection,
+    (tenant, plugin, name): (&str, &str, &str),
+    (sealed, host): (String, &str),
+) -> CapabilityResult<()> {
+    let kept = sqlx::query(KEEP)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(name)
+        .bind(sealed)
+        .bind(host)
+        .execute(tx)
+        .await?;
+    if kept.rows_affected() == 0 {
+        return Err(of_another());
+    }
+    Ok(())
 }
 
 async fn require_declared(

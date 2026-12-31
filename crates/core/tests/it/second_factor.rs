@@ -186,7 +186,7 @@ async fn two_factor_turns_the_account_password_off_for_webdav_but_not_app_passwo
 
     enrolled(&w, id).await;
 
-    for _ in 0..30 {
+    for _ in 0..40 {
         if w.cloud
             .tokens
             .authenticate("ann", password, "c")
@@ -213,7 +213,7 @@ async fn two_factor_turns_the_account_password_off_for_webdav_but_not_app_passwo
         .reset_all(&acloud_core::iam::By::System("test"), id)
         .await
         .unwrap();
-    for _ in 0..30 {
+    for _ in 0..200 {
         if w.cloud
             .tokens
             .authenticate("ann", password, "d")

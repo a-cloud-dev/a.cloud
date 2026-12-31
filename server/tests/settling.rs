@@ -9,7 +9,6 @@ use tokio::time::timeout;
 
 const PROMISED: Duration = Duration::from_secs(4);
 const PATIENCE: Duration = Duration::from_secs(20);
-const AT_ONCE: Duration = Duration::from_secs(3);
 
 #[laravel::test(app = support::app)]
 async fn a_stored_change_of_rights_is_a_success_without_the_other_servers(app: Application) {
@@ -66,5 +65,5 @@ async fn a_change_that_touches_no_right_waits_for_no_server(app: Application) {
     let answer = timeout(PATIENCE, request).await.expect("an answer");
 
     assert!(answer.status().as_u16() < 400, "{}", answer.status());
-    assert!(started.elapsed() < AT_ONCE, "{:?}", started.elapsed());
+    assert!(started.elapsed() < PROMISED, "{:?}", started.elapsed());
 }

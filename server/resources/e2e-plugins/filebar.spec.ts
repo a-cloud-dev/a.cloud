@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { painted, timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 test.beforeEach(({ page }) => enter(page))
 
 const LETTER = '/apps/easel/letter'
+const A_MOMENT_MS = 1200
 const bar = (page: Page) => page.getByRole('banner')
 const letter = (page: Page) => page.frameLocator('iframe[title="Letter"]').getByRole('textbox', { name: 'Letter' })
 const note = (page: Page) => page.frameLocator('iframe[title="Letter"]').getByRole('note')
@@ -68,12 +70,13 @@ const lateSurface = (page: Page) =>
   })
 
 test('a letter that loads late leaves an open menu open', async ({ page }) => {
+  await page.clock.install()
   await lateSurface(page)
   await page.goto(LETTER)
   await bar(page).getByRole('button', { name: 'More for this letter' }).press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()
   await expect(letter(page)).toBeVisible()
-  await page.waitForTimeout(1000)
+  await timePasses(page, A_MOMENT_MS)
   await expect(page.getByRole('menu')).toBeVisible()
   await expect(letter(page)).not.toBeFocused()
 })
@@ -123,6 +126,7 @@ test('the one search finds in the file and runs its commands', async ({ page }) 
 test('a search opened again at once keeps what is typed, also when the answers arrive', async ({ page }) => {
   const faults: string[] = []
   page.on('pageerror', (fault) => faults.push(fault.message))
+  await page.clock.install()
   await page.goto(LETTER)
   await expect(letter(page)).toBeFocused()
   await openSearch(page)
@@ -131,7 +135,8 @@ test('a search opened again at once keeps what is typed, also when the answers a
   const answered = page.waitForResponse(/\/search\?q=date/)
   await page.keyboard.type('date')
   await answered
-  await page.waitForTimeout(1200)
+  await painted(page)
+  await timePasses(page, A_MOMENT_MS)
   await expect(page.getByRole('combobox')).toBeFocused()
   await expect(page.getByRole('combobox')).toHaveValue('date')
   await expect(letter(page)).toHaveText('')
@@ -231,7 +236,7 @@ test('a count stays inside the bar, and the main button has its word where there
   const word = bar(page).getByText('Share', { exact: true })
   for (let width = 1400; width > 800 && (await word.count()) > 0; width -= 20) {
     await page.setViewportSize({ width, height: 800 })
-    await page.waitForTimeout(100)
+    await painted(page)
   }
   await expect(word).toHaveCount(0)
   await expect(bar(page).getByRole('button', { name: 'Share' })).toBeVisible()

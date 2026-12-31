@@ -30,4 +30,9 @@ pub enum Failure {
     Malformed,
     #[error("{0}")]
     Lifecycle(String),
+    #[error("{error}")]
+    SourcesStay {
+        error: Box<Failure>,
+        sources: Vec<String>,
+    },
 }

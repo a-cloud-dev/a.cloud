@@ -25,7 +25,7 @@ pub(super) const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\nto_see = \"edit\"\n\
     [[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nto_see = \"share\"\nlive = \"guarded\"\n";
-pub(super) const PROMISED: Duration = Duration::from_secs(2);
+pub(super) const PROMISED: Duration = acloud_base::rights::WITHDRAWN_WITHIN;
 
 pub(super) struct Editing {
     pub(super) zone: &'static str,

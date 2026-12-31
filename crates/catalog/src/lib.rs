@@ -26,6 +26,7 @@ mod stored;
 mod sync;
 mod turned_off;
 mod views;
+mod wanted;
 
 pub use admission::PackageError;
 pub use agreed::{Answer, agreed};
@@ -48,6 +49,10 @@ pub use stored::Intact;
 pub use sync::SourceError;
 pub use turned_off::turned_off;
 pub use views::Filter;
+pub use wanted::{
+    PlanError, Planned, changed_settings, manifest_of_version, offered_settings, plan_set, present,
+    wanted_settings,
+};
 
 #[derive(Default)]
 pub struct HostSide {
@@ -63,4 +68,17 @@ pub struct At<'a> {
     pub client: &'a RegistryClient,
     pub host: &'a HostSide,
     pub kept_ports: [u16; 2],
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn every_field_of_a_package_says_whether_it_lets_an_app_do_more() {
+        let decided = acloud_apps::WIDENS.map(|(field, _)| field);
+        let known = acloud_plugins::manifest::KEYS;
+
+        assert_eq!(BTreeSet::from(decided), BTreeSet::from(known));
+    }
 }

@@ -62,6 +62,7 @@ page = [
   { path = "permissions", from = "core:docs/permissions.md" },
   { path = "search", from = "core:docs/search-settings.md" },
   { path = "app-registry", from = "core:docs/plugin-registry.md" },
+  { path = "apps-from-a-file", from = "core:docs/apps-from-a-file.md", title = "Apps from a file" },
 ]
 
 [[part.group]]
@@ -183,5 +184,6 @@ page = [
   { path = "ready-apps", from = "core:docs/platform-2/ready-apps.md" },
   { path = "repositories", from = "core:docs/platform-2/repositories.md" },
   { path = "home", from = "core:docs/home.md", title = "Start page" },
+  { path = "several-servers", from = "core:docs/cluster-proof.md", title = "The proof with several servers" },
   { path = "ci", from = "core:docs/ci.md" },
 ]

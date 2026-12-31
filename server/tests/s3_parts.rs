@@ -10,7 +10,6 @@ use bytes::Bytes;
 
 use crate::s3_copies::{PART, Shelf, soon};
 
-const PATIENCE: Duration = Duration::from_millis(500);
 pub const HOLIDAY: Upload<'static> = Upload {
     person: 1,
     name: "holiday",
@@ -150,10 +149,11 @@ async fn an_upload_the_person_left_leaves_nothing_behind() -> anyhow::Result<()>
     let cloud = cloud(&shelf, PART).await?;
     let content = patterned(130_000);
 
-    let left = tokio::time::timeout(PATIENCE, store(&cloud.blobs, &content)).await;
+    tokio::select! {
+        _ = store(&cloud.blobs, &content) => anyhow::bail!("an upload that hangs ended"),
+        has_begun = soon(|| Ok(shelf.bucket.parts() == 1)) => assert!(has_begun?),
+    }
 
-    assert!(left.is_err());
-    assert_eq!(shelf.bucket.parts(), 1);
     assert!(soon(|| Ok(shelf.bucket.unfinished().is_empty())).await?);
     assert!(shelf.files()?.is_empty());
     Ok(())
@@ -171,7 +171,10 @@ async fn the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload() -> any
     let endless =
         futures_util::StreamExt::chain(of(&patterned(2_000)), futures_util::stream::pending());
     let left = uploads.put_chunk(HOLIDAY, "2", endless, Space::default());
-    assert!(tokio::time::timeout(PATIENCE, left).await.is_err());
+    tokio::select! {
+        _ = left => anyhow::bail!("an endless piece ended"),
+        noted = until_loose(&cloud, 1) => noted?,
+    }
     let [lost] = aging::loose_pieces(&cloud.db)
         .await?
         .try_into()
@@ -197,16 +200,30 @@ async fn the_sweep_removes_a_lost_piece_and_keeps_one_of_an_open_upload() -> any
     Ok(())
 }
 
+async fn until_loose(cloud: &Cloud, count: usize) -> anyhow::Result<()> {
+    let noted = async {
+        while aging::loose_pieces(&cloud.db).await?.len() < count {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        Ok(())
+    };
+    tokio::time::timeout(Duration::from_secs(20), noted).await?
+}
+
 async fn lost_pieces(shelf: &Shelf, cloud: &Cloud, count: usize) -> anyhow::Result<Vec<String>> {
     cloud.uploads.begin(HOLIDAY).await?;
     for chunk in 0..count {
+        let pieces = chunk + 1;
         let endless =
             futures_util::StreamExt::chain(of(&patterned(2_000)), futures_util::stream::pending());
         let chunk = chunk.to_string();
         let left = cloud
             .uploads
             .put_chunk(HOLIDAY, &chunk, endless, Space::default());
-        assert!(tokio::time::timeout(PATIENCE, left).await.is_err());
+        tokio::select! {
+            _ = left => anyhow::bail!("an endless piece ended"),
+            noted = until_loose(cloud, pieces) => noted?,
+        }
     }
     aging::age_loose_pieces(&cloud.db).await?;
     let lost = aging::loose_pieces(&cloud.db).await?;

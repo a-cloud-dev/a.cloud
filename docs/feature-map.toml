@@ -317,8 +317,8 @@ id = "links.public"
 area = "links"
 title = "Public share links with password and expiry"
 status = "done"
-endpoints = ["GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
-tests = ["server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_that_waits_for_memory_holds_no_place", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
+endpoints = ["GET /share-rules", "GET /s/{token}", "GET /s/{token}/folders/{id}", "POST /s/{token}/unlock", "GET /s/{token}/files/{id}/content", "GET /s/{token}/files/{id}/thumbnail"]
+tests = ["server/resources/e2e/share-links.spec.ts::a link is made where the server demands a password and an end", "server/resources/e2e/share-links.spec.ts::a link offers no role that visitors do not get", "server/resources/js/ui/AccessDialog.test.tsx::says what the server demands of a link", "server/tests/sharing.rs::password_protected_links_open_only_after_unlocking", "server/tests/sharing.rs::a_link_stops_working_when_the_expiry_set_later_has_passed", "crates/core/tests/it/sharing_2.rs::links_are_confined_to_their_subtree_and_respect_expiry_and_sharer", "crates/core/tests/it/link_tree.rs::a_link_finds_only_what_it_shows", "crates/core/tests/it/link_tree.rs::a_guest_finds_a_file_of_a_link_without_a_walk_through_the_tree", "server/tests/sharing.rs::thumbnails_of_a_link_do_not_wait_for_transfers", "crates/render/src/thumbnails.rs::a_picture_that_waits_for_memory_holds_no_place", "server/tests/file_zone.rs::files_stay_in_their_zone_on_every_way_to_them"]
 [feature.ui]
 route = "/s/{token}"
 control = "Public share page, Unlock form"
@@ -362,7 +362,7 @@ area = "admin"
 title = "One page per person: profile, groups, second factors with an administrator reset, sessions that can be ended, and the latest audit events"
 status = "done"
 endpoints = ["GET /admin/users/{id}", "PUT /admin/users/{id}/groups", "DELETE /admin/users/{id}/sessions", "DELETE /admin/users/{id}/sessions/{session}", "DELETE /admin/users/{id}/second-factor"]
-tests = ["server/tests/admin_users.rs::only_administrators_reach_the_user_management_routes", "server/tests/admin_users.rs::the_detail_page_edits_groups", "server/tests/admin_users.rs::the_detail_page_ends_sessions", "crates/core/tests/it/admin_users.rs::a_person_moves_between_groups_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::the person page shows profile, groups, second factors and sessions with their actions"]
+tests = ["server/resources/js/features/admin/users/UserActivity.dom.test.tsx::the activity of a person never shows the name of a text while the texts are on their way", "server/tests/admin_users.rs::only_administrators_reach_the_user_management_routes", "server/tests/admin_users.rs::the_detail_page_edits_groups", "server/tests/admin_users.rs::the_detail_page_ends_sessions", "crates/core/tests/it/admin_users.rs::a_person_moves_between_groups_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::the person page shows profile, groups, second factors and sessions with their actions"]
 [feature.ui]
 route = "/admin/users/{id}"
 control = "Person page: Profile, Groups, Sign-in security, Sessions, Recent activity"
@@ -472,7 +472,7 @@ area = "sync clients"
 title = "Share files from a Nextcloud client"
 status = "done"
 endpoints = ["DELETE /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v1.php/cloud/users/{login}", "GET /index.php/ocs/v1.php/core/autocomplete/get", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /index.php/ocs/v2.php/cloud/users/{login}", "GET /index.php/ocs/v2.php/core/autocomplete/get", "GET /ocs/v1.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares", "GET /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v1.php/cloud/users/{login}", "GET /ocs/v1.php/core/autocomplete/get", "GET /ocs/v2.php/apps/files_sharing/api/v1/sharees", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares", "GET /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "GET /ocs/v2.php/cloud/users/{login}", "GET /ocs/v2.php/core/autocomplete/get", "POST /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares", "POST /ocs/v1.php/apps/files_sharing/api/v1/shares", "POST /ocs/v2.php/apps/files_sharing/api/v1/shares", "PUT /index.php/ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /index.php/ocs/v2.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v1.php/apps/files_sharing/api/v1/shares/{id}", "PUT /ocs/v2.php/apps/files_sharing/api/v1/shares/{id}"]
-tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud_sharees.rs::who_is_typed_exactly_is_found_however_many_come_before", "server/tests/nextcloud_resharing.rs::nobody_passes_on_more_than_they_have", "server/tests/nextcloud_resharing.rs::what_was_passed_on_ends_with_the_first_share", "server/tests/nextcloud_resharing.rs::who_names_no_permissions_gives_what_they_have", "server/tests/nextcloud_resharing.rs::a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended", "server/tests/nextcloud_shares.rs::a_refusal_says_that_links_are_turned_off", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
+tests = ["server/tests/nextcloud.rs::link_shares_can_be_created_listed_and_deleted_over_ocs", "server/tests/nextcloud_shares.rs::what_others_share_with_a_person_is_listed_as_shared_with_them", "server/tests/nextcloud_shares.rs::a_link_with_a_date_that_is_none_is_not_made", "server/tests/nextcloud_shares.rs::a_link_keeps_its_password_when_a_phone_sends_the_shown_one_back", "server/tests/nextcloud_shares.rs::the_password_of_a_link_is_changed_and_an_empty_one_takes_it_away", "server/tests/nextcloud_shares.rs::a_date_that_is_none_changes_nothing_and_an_empty_one_ends_the_limit", "server/tests/nextcloud.rs::sharee_search_and_autocomplete_find_users_and_groups", "server/tests/nextcloud_sharees.rs::who_is_typed_exactly_is_found_however_many_come_before", "server/tests/nextcloud_resharing.rs::nobody_passes_on_more_than_they_have", "server/tests/nextcloud_resharing.rs::what_was_passed_on_ends_with_the_first_share", "server/tests/nextcloud_resharing.rs::who_names_no_permissions_gives_what_they_have", "server/tests/nextcloud_resharing.rs::a_share_of_a_file_one_can_no_longer_read_is_listed_and_can_be_ended", "server/tests/nextcloud_shares.rs::a_refusal_says_that_links_are_turned_off", "server/tests/nextcloud.rs::cloud_user_answers_in_json_and_xml_on_both_versions"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -604,7 +604,7 @@ area = "files"
 title = "Work in a team folder with the role of your group, its own quota and trash"
 status = "done"
 endpoints = ["GET /files", "GET /files/trash", "POST /files/actions"]
-tests = ["crates/core/tests/it/teams.rs::roles_decide_what_a_member_may_do", "crates/core/tests/it/teams.rs::a_removed_group_member_loses_access_and_their_links_stop_working", "crates/core/tests/it/teams.rs::quota_belongs_to_the_folder_and_not_to_the_uploader", "crates/core/tests/it/teams_lifecycle.rs::the_team_has_its_own_trash_that_editors_share"]
+tests = ["server/tests/file_actions.rs::a_delete_says_whether_it_can_be_undone_and_else_whose_trash_it_went_to", "server/resources/e2e/shared-trash.spec.ts::a delete in a folder of someone else offers no undo and names whose trash it is", "crates/core/tests/it/teams.rs::roles_decide_what_a_member_may_do", "crates/core/tests/it/teams.rs::a_removed_group_member_loses_access_and_their_links_stop_working", "crates/core/tests/it/teams.rs::quota_belongs_to_the_folder_and_not_to_the_uploader", "crates/core/tests/it/teams_lifecycle.rs::the_team_has_its_own_trash_that_editors_share"]
 [feature.ui]
 route = "/files"
 control = "Team folder at the root of the file list"
@@ -785,7 +785,7 @@ area = "files"
 title = "Large folders arrive in pages with sorting, filters, totals and a stable cursor, and Select all works on the whole folder"
 status = "done"
 endpoints = ["GET /files/folders/{id}", "POST /files/select"]
-tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::the_first_page_of_a_folder_with_eight_thousand_entries_beats_loading_everything", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
+tests = ["server/tests/paging.rs::a_folder_page_carries_totals_and_a_cursor_for_the_rest", "crates/core/tests/it/paging.rs::walking_the_cursor_visits_every_entry_once_even_while_files_arrive", "crates/core/tests/it/plans.rs::a_large_folder_works_out_rights_as_often_as_a_small_one", "crates/core/tests/it/plans.rs::a_full_team_trash_works_out_rights_as_often_as_an_almost_empty_one", "server/tests/component_http/statements/plans.rs::no_page_does_clearly_more_with_a_kept_plan_or_in_a_large_folder"]
 [feature.ui]
 route = "/files"
 control = "File list while scrolling"
@@ -1274,10 +1274,10 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue and outgoing messages with plain explanations and a fix for each problem; search jobs that were given up are counted by reason and can be tried again"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, the storage of apps, preparation of apps, search queue, outgoing messages and how many database connections the running servers open together, with plain explanations and a fix for each problem; search jobs that were given up are counted by reason and can be tried again"
 status = "done"
 endpoints = ["GET /admin/health", "POST /admin/search/retry"]
-tests = ["server/tests/admin_health.rs::given_up_search_jobs_are_told_by_reason_without_names", "server/tests/admin_health.rs::only_administrators_try_given_up_search_jobs_again_and_it_is_recorded", "crates/core/tests/search/outbox.rs::given_up_jobs_are_counted_by_reason_and_get_their_tries_again", "server/resources/js/features/admin/health/HealthView.dom.test.tsx::says why search gave up and tries again on a click", "server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
+tests = ["crates/core/src/connection_room.rs::a_server_that_no_longer_fits_says_what_to_change", "crates/core/tests/it/servers.rs::a_server_that_no_longer_fits_into_the_database_is_refused", "server/tests/admin_health.rs::given_up_search_jobs_are_told_by_reason_without_names", "server/tests/admin_health.rs::only_administrators_try_given_up_search_jobs_again_and_it_is_recorded", "crates/core/tests/search/outbox.rs::given_up_jobs_are_counted_by_reason_and_get_their_tries_again", "server/resources/js/features/admin/health/HealthView.dom.test.tsx::says why search gave up and tries again on a click", "server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/tests/component_http/parts_changes.rs::a_certificate_that_is_also_for_the_cloud_is_said_on_the_health_page", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/src/support/health.rs::an_older_kernel_is_a_warning_and_one_without_protection_an_error", "crates/sandbox/tests/confinement.rs::a_child_opens_no_socket_and_no_file_on_any_kernel", "crates/core/tests/platform_sql/server_login.rs::one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention", "server/resources/js/features/admin/health/HealthView.test.tsx::says that apps work when they cannot be prepared once", "crates/runtime/tests/suite/ready.rs::without_a_usable_folder_or_compiler_apps_run_and_the_reason_is_known"]
 [feature.ui]
 route = "/admin/health"
 control = "Health checks list"
@@ -2716,7 +2716,7 @@ tests = [
   "server/resources/e2e-plugins/surface-asking.spec.ts::nothing opens while a dialog of the cloud is open",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a surface asks with the dialog of the cloud and gets typed values",
   "server/resources/e2e-plugins/surface-asking.spec.ts::a dialog with tabs takes lengths, mixed values, a suggestion and a colour, by the keyboard too",
-  "server/resources/e2e-plugins/surface-asking.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
+  "server/resources/e2e-plugins/surface-touch.spec.ts::a long press opens the menu once the finger is lifted, and nothing else does",
   "server/resources/e2e-plugins/surface-again.spec.ts::asks again with the reason, however long the person took, as often as they confirm",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets one question for one confirmation",
   "server/resources/e2e-plugins/surface-again.spec.ts::gets none once five seconds have passed",
@@ -3426,6 +3426,92 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "plugins.managed"
+area = "plugins"
+title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
+status = "planned"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
+  "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
+  "crates/core/tests/component_activation/managed.rs::a_change_of_others_reaches_a_managed_app_only_through_the_same_connections",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_the_manager_until_it_is_handed_back",
+  "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_no_change_of_other_apps",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_management_and_every_manager",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_removal_of_the_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_narrower_emergency_leaves_the_stop_of_the_whole_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_source_whose_management_ended_comes_back_only_after_an_allowance",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
+  "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",
+  "crates/core/tests/component_activation/taken_over.rs::a_source_names_the_managed_apps_that_come_from_it",
+  "server/resources/js/features/store/managed.test.ts::a refusal of a managed app is said in the language of the person",
+  "server/tests/component_http/managed.rs::a_managed_app_answers_an_administrator_with_a_code_and_its_names",
+]
+
+[[feature]]
+id = "plugins.managers.file"
+area = "plugins"
+title = "A program with a key plans what a file wants, sees every mistake in plain sentences, and applies exactly the plan it saw: all apps of the file switch together or not at all"
+status = "done"
+ui = { route = "/admin/managers", control = "A program with a key plans and applies the file" }
+endpoints = ["GET /manage/v1/state", "GET /manage/v1/apps/{id}/settings", "POST /manage/v1/plan", "POST /manage/v1/apply", "POST /manage/v1/adopt"]
+tests = [
+  "server/tests/component_http/apps_from_file.rs::a_file_installs_changes_and_removes_an_app",
+  "server/tests/component_http/apps_from_file.rs::a_plan_names_everything_that_is_wrong_in_plain_sentences",
+  "server/tests/component_http/apps_from_file.rs::only_the_plan_that_was_seen_is_applied",
+  "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
+  "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
+  "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+  "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
+  "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
+  "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
+  "server/tests/component_http/file_limits.rs::a_secret_whose_server_goes_is_named_before_it_is_forgotten",
+  "server/tests/component_http/file_limits.rs::a_plan_never_says_less_than_applying_it_does",
+  "server/tests/component_http/file_limits.rs::a_failed_run_takes_back_the_source_and_the_trust_it_brought",
+  "server/tests/component_http/file_limits.rs::an_access_in_the_address_of_a_source_is_not_given_out",
+  "server/src/services/app_file/form.rs::a_mistake_is_named_by_its_place_and_never_by_its_value",
+  "server/src/services/app_file/form.rs::a_wrong_and_a_missing_word_are_named",
+  "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
+  "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
+  "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
+]
+
+[[feature]]
+id = "plugins.managers.keys"
+area = "plugins"
+title = "An administrator makes keys for a manager of apps: shown once, for at most a year, with chosen abilities, networks and apps; a key ends when it is revoked or its maker is no longer an administrator, and no agent makes or uses one"
+status = "done"
+ui = { route = "/admin/managers", control = "New key, Revoke, Hand back" }
+endpoints = ["GET /admin/managers", "POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "GET /manage/v1/key"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may",
+  "crates/core/tests/component_activation/managed.rs::a_manager_is_no_administrator_and_no_agent_makes_a_key",
+  "crates/core/tests/component_activation/taken_over.rs::the_database_keeps_sources_from_a_key_for_named_apps",
+  "crates/core/tests/component_activation/backup.rs::a_restore_ends_every_key_of_a_manager",
+  "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
+  "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
+  "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
+  "crates/platform/tests/suite/switched_back.rs::an_earlier_version_that_may_more_needs_an_approval",
+  "crates/platform/tests/suite/switched_back.rs::after_a_switch_back_a_new_version_is_measured_by_the_active_one",
+  "crates/platform/tests/suite/switched_back.rs::an_event_withdrawn_in_an_emergency_stays_withdrawn_in_every_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_key_brings_no_connection_back_by_switching_to_an_earlier_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::the_distrust_of_a_person_is_lifted_only_by_a_person",
+  "crates/core/tests/it/distrust_upgrade.rs::a_distrust_made_before_the_update_is_lifted_only_by_a_person",
+  "crates/catalog/src/lib.rs::every_field_of_a_package_says_whether_it_lets_an_app_do_more",
+  "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
+  "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",
+  "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
+  "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
+  "server/tests/component_http/managed.rs::the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps",
+  "server/tests/component_http/managed.rs::what_an_administrator_took_from_a_program_is_listed_until_it_is_allowed_again",
+  "server/resources/js/features/admin/managers/NewKeyDialog.dom.test.tsx::a key gets exactly the ticked rights, and its secret is shown afterwards",
+  "server/resources/e2e/app-keys.spec.ts::an administrator makes a key, sees it once, takes it away and hands a stopped app back",
+]
+
+[[feature]]
 id = "plugins.settings.admin"
 area = "plugins"
 title = "An administrator enters the settings an app declares, with name, hint and example in the own language; an app names what it still needs after its installation and in the list of apps"
@@ -3612,7 +3698,7 @@ tests = [
   "server/tests/component_http/live_sessions.rs::a_server_that_hears_nothing_ends_a_stream_outside_the_network",
   "server/tests/component_http/live_sessions.rs::a_page_that_reads_nothing_leaves_a_room_that_was_withdrawn",
   "crates/platform/tests/waiting/live_seats.rs::a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once",
-  "server/resources/js/http/liveRooms.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
+  "server/resources/js/http/liveRoomsRefusals.test.ts::a room without a free seat is tried once more when lost seats are free again, then the app is told",
   "server/resources/js/http/comingBack.dom.test.tsx::a page that is asked to come later does so at the address it was given and loads nothing",
   "server/resources/js/http/comingBack.dom.test.tsx::one window too many waits a minute and loads nothing",
   "server/resources/js/http/changes.dom.test.tsx::a hundred pages whose streams end at once come back spread over seconds",
@@ -4461,7 +4547,10 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a page with nothing to lose takes the update at once",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field, and comes when they have left it",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update comes after the field is left, also when the server answers right then",
-  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes when nobody has written for a minute and the app has heard every letter",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits until the field is left, however long nobody writes in it",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits for a field that has the keyboard before the first letter",
+  "server/resources/js/remote/host/updated.dom.test.tsx::a field that is taken out of the page holds nothing back",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever stops to think for ten minutes in a plain field loses no letter to an update",
   "server/resources/js/remote/host/updated.dom.test.tsx::words the app hears only when the field is left outlive any pause",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while the window of the browser is behind another one",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field of the kind %s",
@@ -4470,11 +4559,10 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for a minute after the last word in a surface",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for whoever wrote in a surface until they leave it, however long nobody writes",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when the surface says it was left, and the page is told",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when somebody goes from the surface to the page around it",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update in the end",
-  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::whoever has written for long before the update came still gets the whole wait",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update once the keyboard is elsewhere",
   "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface without the keyboard, one that floods and one that is gone hold nothing back",
   "server/resources/e2e-plugins/surface-writing.spec.ts::no letter is lost when an update comes while somebody types in a surface, run",
   "server/resources/e2e-plugins/surface-writing.spec.ts::two updates two seconds apart lose no letter either",
@@ -4557,6 +4645,11 @@ tests = [
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way when the app is updated are in the text",
   "server/resources/e2e-plugins/updates.spec.ts::letters still on their way are in the text when somebody reloads before the page hears of the update",
   "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::words that were not sent yet when the page is loaded again are in the text afterwards, once",
+  "server/resources/js/http/liveRoomsRefusals.test.ts::a page that comes back after its app was updated hears it and does not try again",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever wrote offline while the app was updated keeps every word and can go on",
+  "server/resources/js/http/liveRoomsRefusals.test.ts::no answer to coming back ends in silence: %i is told to the app or tried again",
+  "server/resources/js/http/liveRoomsRefusals.test.ts::a page whose form token ran out fetches a new one and enters, and the app hears no refusal",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever comes back with a form token that ran out writes on, and is not told that access was withdrawn",
   "server/resources/e2e-plugins/updates.spec.ts::a text that cannot be opened again after an update says so",
   "server/resources/js/remote/host/collabRenewal.dom.test.tsx::a page whose shared texts are closed by an update loads itself again, once",
 ]
@@ -5239,7 +5332,8 @@ tests = [
   "server/tests/component_http/store_slow.rs::the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed",
   "server/tests/component_http/store_slow.rs::a_refusal_waits_for_the_admin_who_asked_until_it_was_shown",
   "server/tests/component_http/store_slow.rs::an_admin_who_loses_the_right_meanwhile_installs_nothing",
-  "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
+  "server/tests/component_http/store_slow.rs::two_servers_asked_for_the_same_installation_do_it_once",
+  "server/tests/component_http/store_slow.rs::another_server_shows_the_installation_and_how_it_ended",
   "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
   "server/tests/component_http/store_waiting.rs::a_busy_start_shows_apps_as_being_prepared_and_takes_them_in_by_itself",
   "server/tests/component_http/store_waiting.rs::an_app_that_could_not_be_started_says_so_and_can_be_tried_again_in_the_store",
@@ -5336,7 +5430,7 @@ area = "shell"
 title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard", "server/tests/previous_page.rs::a_change_without_a_referer_leads_back_to_the_last_page_and_never_into_a_stream", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
 [feature.ui]
 route = "/home"
 control = "Notifications bell"
@@ -5383,7 +5477,7 @@ endpoints = []
 tests = [
   "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written outlives an update, and is told before the update comes",
   "server/resources/js/remote/host/words.dom.test.tsx::the update comes when the comment is given up",
-  "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened holds nothing",
+  "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened asks nothing when the page is left, and the update comes once it is left",
   "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written asks before the page is left",
   "server/resources/js/remote/host/words.dom.test.tsx::half a row in the line for a new one outlives an update",
   "server/resources/js/remote/host/words.dom.test.tsx::a letter written in a window outlives an update",

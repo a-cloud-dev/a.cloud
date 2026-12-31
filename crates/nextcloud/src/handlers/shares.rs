@@ -66,19 +66,26 @@ pub async fn index(
     cloud: Inject<Cloud>,
     previews: Inject<dyn Previews>,
 ) -> laravel::Result<Response> {
-    if listing.shared_with_me == Some(true) {
-        return Ok(ocs.ok(Vec::<Value>::new()));
-    }
     let user_id = client.user.id;
-    let shares = match listing.path.as_deref() {
+    let entry = match listing.path.as_deref() {
         Some(path) => match at_path(&cloud, user_id, path).await {
-            Ok(entry) => listed(&cloud, user_id, Of::Nodes(&[entry.node.id])).await?,
+            Ok(entry) => Some(entry),
             Err(Error::NotFound) => {
                 return Ok(ocs.failure(404, "Wrong path, file/folder does not exist"));
             }
             Err(error) => return Err(error.into()),
         },
-        None => listed(&cloud, user_id, Of::Given).await?,
+        None => None,
+    };
+    let node = entry.map(|entry| entry.node.id);
+    let shares = if listing.shared_with_me == Some(true) {
+        let mut received = listed(&cloud, user_id, Of::Received).await?;
+        received.retain(|share| node.is_none_or(|node| node == share.node_id));
+        received
+    } else if let Some(node) = node {
+        listed(&cloud, user_id, Of::Nodes(&[node])).await?
+    } else {
+        listed(&cloud, user_id, Of::Given).await?
     };
 
     Ok(ocs.ok(Teller::new(&cloud, &*previews, user_id)

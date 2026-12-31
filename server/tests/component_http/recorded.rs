@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{ROUTES, Trail};
+use acloud_apps::management::Owned;
 use acloud_base::Ask;
 use acloud_base::audit::{Filter, Recorded, search};
 use acloud_core::Cloud;
@@ -8,7 +9,8 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::managed::EVERYTHING;
+use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
 
 const PLUGIN: &str = "gallery";
@@ -206,6 +208,80 @@ async fn calls_of_invitations(world: &World) -> BTreeSet<String> {
     BTreeSet::from([first, recorded_on(world, revoked).await.1])
 }
 
+async fn calls_of_managers(world: &World) -> BTreeSet<String> {
+    let manager = "terraform-prod";
+    let key = world.manager_key(manager, &EVERYTHING, json!({})).await;
+    world.taken_by(&key, Owned::App(PLUGIN)).await;
+    world.taken_by(&key, Owned::Source(REGISTRY)).await;
+    let off = json!({ "reason": "leaks", "withdraw": { "kind": "app" } });
+    let back = json!({ "manager": manager });
+    let of_source = |route: &'static str, body: &Value| on(route, REGISTRY, body);
+    let first = vec![
+        call("POST /admin/apps/{id}/emergency", &off),
+        call("DELETE /admin/apps/{id}/emergency", &Value::Null),
+        call("DELETE /admin/apps/{id}/management", &Value::Null),
+        call("PUT /admin/apps/{id}/management", &back),
+        of_source(
+            "DELETE /admin/store/registries/{id}/management",
+            &Value::Null,
+        ),
+        of_source("PUT /admin/store/registries/{id}/management", &back),
+    ];
+    let mut called = BTreeSet::new();
+    for one in first {
+        called.insert(is_recorded(world, one).await.1);
+    }
+    called.extend(calls_with_a_key(world, &key).await);
+    let end = "DELETE /admin/managers/{id}/management";
+    called.insert(is_recorded(world, on(end, manager, &Value::Null)).await.1);
+    let another = json!({ "manager": manager, "name": "second", "abilities": ["apps:read"],
+        "days": 30 });
+    let (made, route) = is_recorded(world, call("POST /admin/managers/keys", &another)).await;
+    called.insert(route);
+    let end = "PUT /admin/managers/keys/{id}/end";
+    let why = json!({ "reason": "lost" });
+    called.insert(
+        is_recorded(world, on(end, &made.details["id"], &why))
+            .await
+            .1,
+    );
+    called
+}
+
+async fn calls_with_a_key(world: &World, key: &str) -> BTreeSet<String> {
+    let adopt = "POST /manage/v1/adopt";
+    let taken = json!({ "set": "main", "sources": [], "apps": [PLUGIN] });
+    is_recorded_for_a_key(world, key, call(adopt, &taken)).await;
+    let (_, mut wanted) = world.ask(key, "/manage/v1/state").await;
+    assert_eq!(wanted["apps"][PLUGIN]["enabled"], false, "{wanted}");
+    wanted["apps"][PLUGIN]["enabled"] = json!(true);
+    let (status, plan) = world
+        .tell(key, "/manage/v1/plan", json!({ "wanted": wanted }))
+        .await;
+    assert_eq!(status, 200, "{plan}");
+    let apply = "POST /manage/v1/apply";
+    let body = json!({ "wanted": wanted, "seen": plan["seen"] });
+    is_recorded_for_a_key(world, key, call(apply, &body)).await;
+    BTreeSet::from([adopt.to_owned(), apply.to_owned()])
+}
+
+async fn is_recorded_for_a_key(world: &World, key: &str, call: Call) {
+    let expected = written_by_the_core()[call.route];
+    let before = newest(world, 1).await[0].id;
+    let body = serde_json::from_slice(&call.body).expect("a body");
+    let (status, answer) = world.tell(key, &call.path, body).await;
+    assert!(status < 400, "{} {status} {answer}", call.route);
+    let written = newest(world, 20).await.into_iter();
+    let written: Vec<_> = written.filter(|row| row.id > before).collect();
+    assert!(
+        written.iter().any(|row| row.action == expected),
+        "{} left no {expected}: {written:?}",
+        call.route
+    );
+    let by_the_key = |row: &Recorded| format!("{row:?}").contains("terraform-prod");
+    assert!(written.iter().all(by_the_key), "{written:?}");
+}
+
 pub async fn newest(world: &World, count: u16) -> Vec<Recorded> {
     let cloud = world.app.resolve::<Cloud>().await;
     let filter = Filter::default();
@@ -285,6 +361,10 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     }
     called.extend(calls_of_groups(&world).await);
     called.extend(calls_of_invitations(&world).await);
+    let off = json!({ "enabled": false });
+    let path = format!("/admin/apps/{PLUGIN}/enabled");
+    assert_eq!(world.admin_send("PUT", &path, off).await.0, 302);
+    called.extend(calls_of_managers(&world).await);
 
     let excused: BTreeSet<String> = written_by_the_core().into_keys().collect();
     assert_eq!(called, excused, "an excused route was not called");

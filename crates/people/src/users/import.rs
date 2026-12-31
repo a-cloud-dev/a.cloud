@@ -177,6 +177,7 @@ impl Users {
         .await?
         .into_iter()
         .collect();
+        let minimum = minimum_length(&mut *self.db.acquire().await?).await?;
         let mut seen = HashSet::new();
         for row in rows.iter_mut() {
             if validate_username(&row.username).is_err() {
@@ -202,7 +203,7 @@ impl Users {
             if row
                 .password
                 .as_deref()
-                .is_some_and(|p| p.chars().count() < minimum_length() || p.len() > 72)
+                .is_some_and(|p| p.chars().count() < minimum || p.len() > 72)
             {
                 row.problems
                     .push(problem("password", "invalid_password", String::new()));

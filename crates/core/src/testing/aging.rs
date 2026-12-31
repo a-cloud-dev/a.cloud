@@ -10,6 +10,71 @@ pub async fn expire_share(db: &PgPool, share_id: i64) -> Result<()> {
     Ok(())
 }
 
+pub async fn age_confirmations(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE assistant_confirmations SET created_at = created_at - $1")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn kept_confirmations(db: &PgPool) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM assistant_confirmations")
+            .fetch_one(db)
+            .await?,
+    )
+}
+
+pub async fn steady_for(db: &PgPool, server: &str, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE cloud_servers SET steady_since = steady_since - $2 WHERE name = $1")
+        .bind(server)
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn a_server_gone_for(db: &PgPool, server: &str, seconds: i64) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO cloud_servers (name, version, store, connections, seen_at, steady_since)
+         VALUES ($1, '0.8.5', 's3:all/', 1, extract(epoch FROM now()) - $2, 0)",
+    )
+    .bind(server)
+    .bind(seconds)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn hide_installations(db: &PgPool, is_hidden: bool) -> Result<()> {
+    let statement = if is_hidden {
+        "ALTER TABLE app_installations RENAME TO app_installations_away"
+    } else {
+        "ALTER TABLE app_installations_away RENAME TO app_installations"
+    };
+    sqlx::query(statement).execute(db).await?;
+    Ok(())
+}
+
+pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query(
+        "UPDATE cloud_servers SET seen_at = seen_at - $1, steady_since = steady_since - $1",
+    )
+    .bind(seconds)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn age_page_files(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE page_files SET seen_at = seen_at - $1")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn queue_message(db: &PgPool, user_id: i64, recipients: &[&str]) -> Result<i64> {
     sqlx::query(
         "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)

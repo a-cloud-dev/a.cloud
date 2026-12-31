@@ -1,9 +1,12 @@
-use acloud_apps::{Code, Install};
+use acloud_apps::{Code, Install, InstalledComponent};
+use acloud_base::{Error, Result as Checked};
+use acloud_files::blobs::Blobs;
 
 use super::admission::PackageError;
 use super::agreed::Agreed;
 use super::catalog::Offered;
 use super::package::Package;
+use super::stored::examined;
 use super::sync;
 
 pub fn order(offered: &Offered, package: Package, agreed: Agreed) -> Result<Install, PackageError> {
@@ -41,5 +44,41 @@ pub fn order(offered: &Offered, package: Package, agreed: Agreed) -> Result<Inst
         page_files: component.page_files,
         package_files: component.package_files,
         code: Code::New(component.code),
+    })
+}
+
+pub(crate) async fn again(
+    blobs: &Blobs,
+    row: InstalledComponent,
+    source: Option<String>,
+    agreed: Agreed,
+) -> Checked<Install> {
+    if let Some(fault) = examined(blobs, &row.blob_hash).await? {
+        return Err(Error::invalid("plugin", fault.reason()));
+    }
+    Ok(Install {
+        plugin: row.plugin,
+        version: row.version,
+        is_in_development: false,
+        digest: row.digest,
+        authority: row.authority,
+        manifest: row.manifest,
+        imports: row.imports,
+        exports: row.exports,
+        source,
+        permissions: agreed
+            .permissions
+            .into_iter()
+            .map(|wanted| (wanted.capability, wanted.resource))
+            .collect(),
+        connections: agreed.connections,
+        subscriptions: Some(agreed.subscriptions),
+        revision: agreed.revision,
+        migrations: Vec::new(),
+        artwork: None,
+        page: None,
+        page_files: Vec::new(),
+        package_files: Vec::new(),
+        code: Code::Stored(row.blob_hash),
     })
 }

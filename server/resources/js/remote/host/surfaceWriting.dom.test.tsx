@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { watchFrameWriting } from '@/ui/dom/frameWriting'
-import { LONGEST_WAIT_MS, staysOpen, subscribeRenewal } from './renewal.ts'
+import { staysOpen, subscribeRenewal } from './renewal.ts'
 import { createSession, type PluginRef } from './session.ts'
 
 const older: PluginRef = { id: 'chat', name: 'Chat', icon: 'note', nav: [], bundle: '/apps/chat/bundle/x.js', digest: 'older' }
 const newer: PluginRef = { ...older, digest: 'newer' }
 const SECOND = 1000
-const MINUTE = 60 * SECOND
+const HOUR = 60 * 60 * SECOND
 
 beforeEach(() => void vi.useFakeTimers())
 
@@ -20,20 +20,21 @@ function opened() {
   const frame = document.body.appendChild(document.createElement('iframe'))
   frame.tabIndex = 0
   frame.focus()
-  const field = document.body.appendChild(document.createElement('input'))
+  const button = document.body.appendChild(document.createElement('button'))
   const writing = watchFrameWriting(session, frame)
-  return { session, frame, field, writing, waits: () => staysOpen(session, newer) }
+  return { session, frame, button, writing, waits: () => staysOpen(session, newer) }
 }
 
-test('an update waits for a minute after the last word in a surface', () => {
-  const { writing, waits } = opened()
+test('an update waits for whoever wrote in a surface until they leave it, however long nobody writes', () => {
+  const { button, writing, waits } = opened()
   expect(waits()).toBe(false)
 
   writing.wrote()
-  vi.advanceTimersByTime(MINUTE - SECOND)
+  vi.advanceTimersByTime(HOUR)
   expect(waits()).toBe(true)
 
-  vi.advanceTimersByTime(2 * SECOND)
+  button.focus()
+  vi.advanceTimersByTime(400)
   expect(waits()).toBe(false)
 })
 
@@ -52,48 +53,34 @@ test('an update comes when the surface says it was left, and the page is told', 
 })
 
 test('an update comes when somebody goes from the surface to the page around it', () => {
-  const { field, writing, waits } = opened()
+  const { button, writing, waits } = opened()
   writing.wrote()
 
-  field.focus()
+  button.focus()
   vi.advanceTimersByTime(400)
 
   expect(waits()).toBe(false)
 })
 
-test('a surface that says without end that somebody writes gets the update in the end', () => {
-  const { session, writing, waits } = opened()
+test('a surface that says without end that somebody writes gets the update once the keyboard is elsewhere', () => {
+  const { session, button, writing, waits } = opened()
   const over = vi.fn(() => waits())
   const stop = subscribeRenewal(session, over)
-  waits()
-  for (let passed = 0; passed < LONGEST_WAIT_MS - SECOND; passed += SECOND) {
+  writing.wrote()
+  button.focus()
+
+  for (let passed = 0; passed < 3 * SECOND; passed += SECOND) {
     writing.wrote()
     vi.advanceTimersByTime(SECOND)
   }
-  expect(waits()).toBe(true)
-
-  writing.wrote()
-  vi.advanceTimersByTime(2 * SECOND)
 
   expect(over).toHaveLastReturnedWith(false)
-  writing.wrote()
-  expect(waits()).toBe(false)
   stop()
 })
 
-test('whoever has written for long before the update came still gets the whole wait', () => {
-  const { writing, waits } = opened()
-  for (let passed = 0; passed < 2 * LONGEST_WAIT_MS; passed += 30 * SECOND) {
-    writing.wrote()
-    vi.advanceTimersByTime(30 * SECOND)
-  }
-
-  expect(waits()).toBe(true)
-})
-
 test('a surface without the keyboard, one that floods and one that is gone hold nothing back', () => {
-  const { frame, field, writing, waits } = opened()
-  field.focus()
+  const { frame, button, writing, waits } = opened()
+  button.focus()
   writing.wrote()
   expect(waits()).toBe(false)
 

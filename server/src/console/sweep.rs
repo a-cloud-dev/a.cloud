@@ -6,12 +6,15 @@ use acloud_core::jobs::Job;
 use acloud_files::locks;
 use laravel::prelude::Inject;
 
+use crate::services::page_files;
+
 use super::unreachable::{Failed, purge_unreachable};
 
 const AGENT_CALL_DAYS: i64 = 90;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
+    page_files::share_or_warn(&cloud.page_files).await;
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
@@ -39,7 +42,8 @@ async fn sweep_storage(cloud: &Cloud) -> Failed {
     let blobs = failed.check("stored files", cloud.blobs.sweep().await);
     let uploads = failed.check("uploads", cloud.uploads.sweep().await);
     let locks = failed.check("locks", sweep_locks(cloud).await);
-    tracing::info!(versions, blobs, uploads, locks, "storage swept");
+    let page_files = failed.check("page files", cloud.page_files.forget_unused().await);
+    tracing::info!(versions, blobs, uploads, locks, page_files, "storage swept");
     purge_unreachable(cloud, &mut failed).await;
     failed
 }
@@ -63,7 +67,19 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         "places of sign-ins",
         cloud.identity.guesses.prune_places().await,
     );
+    let questions = failed.check(
+        "questions of the assistant",
+        cloud.confirmations.forget_expired().await,
+    );
     let cutoff = unix_now() - AGENT_CALL_DAYS * SECONDS_PER_DAY;
     let calls = failed.check("agent calls", cloud.agents.prune_calls(cutoff).await);
-    tracing::info!(purged, idle, ended, places, calls, "records pruned");
+    tracing::info!(
+        purged,
+        idle,
+        ended,
+        places,
+        questions,
+        calls,
+        "records pruned"
+    );
 }

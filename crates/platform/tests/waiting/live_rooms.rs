@@ -1,11 +1,12 @@
 use acloud_core::iam::By;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::testing::plans::{Work, work_so_far};
 use acloud_core::testing::plugin_fill::installed_stub;
 use acloud_platform::{Appended, LiveFeeds, LiveRooms, Room, RoomEvent};
 use acloud_rights::zones::{ExposurePolicy, OutsideUi, TargetKind};
-use sqlx::PgPool;
+use sqlx::{ConnectOptions, PgPool};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -154,19 +155,23 @@ async fn a_return_after_clearing_gets_the_whole_state(db: PgPool) -> TestResult 
     Ok(())
 }
 
-async fn median_append(rooms: &LiveRooms, at: &Room) -> Result<Duration, acloud_base::Error> {
-    let mut waits = Vec::new();
+async fn blocks_of_typing(
+    db: &PgPool,
+    rooms: &LiveRooms,
+    at: &Room,
+) -> Result<i64, Box<dyn std::error::Error>> {
+    let url = db.connect_options().to_url_lossy().to_string();
+    let before = work_so_far(&url).await?;
     for turn in 0..40 {
         let version = rooms.read(at).await?.version;
-        let started = Instant::now();
         let batch = format!("turn{turn}");
         rooms
             .append(at, 1, &batch, version, &ops(&["typed"]))
             .await?;
-        waits.push(started.elapsed());
     }
-    waits.sort();
-    Ok(waits[waits.len() / 2])
+    let after = work_so_far(&url).await?;
+    let blocks = |work: &Work| work.blocks.values().sum::<i64>();
+    Ok(blocks(&after) - blocks(&before))
 }
 
 const FILL_OPS: &str = "INSERT INTO plugin_live_ops
@@ -182,7 +187,7 @@ const FILL_BLOBS: &str = "INSERT INTO plugin_blobs
 async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
     let dir = tempfile::tempdir()?;
     let rooms = rooms(&db, &dir).await?;
-    let empty = median_append(&rooms, &room("empty")).await?;
+    let empty = blocks_of_typing(&db, &rooms, &room("empty")).await?;
     sqlx::query(
         "INSERT INTO plugin_live_documents
          (tenant, plugin_id, kind, resource_id, version, snapshot_version, op_bytes, bytes)
@@ -197,13 +202,9 @@ async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
         .execute(&db)
         .await?;
 
-    let full = median_append(&rooms, &room("full")).await?;
+    let full = blocks_of_typing(&db, &rooms, &room("full")).await?;
 
-    println!("append, median of 40: empty {empty:?}, full {full:?}");
-    assert!(
-        full < empty * 3 + Duration::from_millis(3),
-        "{empty:?} {full:?}"
-    );
+    assert!(empty > 0 && full < empty * 3, "{empty} {full} blocks");
     Ok(())
 }
 

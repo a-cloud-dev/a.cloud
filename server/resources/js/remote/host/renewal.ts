@@ -1,6 +1,6 @@
 import type { Tree } from '@a-cloud/ui/check'
-import { isWriting, watchWriting } from '@/ui/dom/writing'
-import { frameWrittenUntil, subscribeFrameWriting } from '@/ui/dom/frameWriting'
+import { isInField, isWriting, watchWriting } from '@/ui/dom/writing'
+import { frameHeldUntil, frameWrittenUntil, subscribeFrameWriting } from '@/ui/dom/frameWriting'
 import { later } from '@/ui/timers'
 import type { PluginRef, Session } from './session.ts'
 import { holdsWords, subscribeWords } from './words.ts'
@@ -9,30 +9,25 @@ const saysUnsaved = (tree: Tree): boolean => [...tree.nodes.values()].some((node
 
 const isTelling = (session: Session): boolean => session.state().failure === null && (session.sequence() > session.state().ack || session.isBusy())
 
-export const LONGEST_WAIT_MS = 10 * 60_000
+const isWritingInSurface = (session: Session): boolean => performance.now() < frameWrittenUntil(session)
 
-const newerSince = new WeakMap<Session, number>()
-
-const surfaceHeldUntil = (session: Session): number => Math.min(frameWrittenUntil(session), (newerSince.get(session) ?? performance.now()) + LONGEST_WAIT_MS)
-
-const isWritingInSurface = (session: Session): boolean => performance.now() < surfaceHeldUntil(session)
+const holdsKeyboard = (session: Session): boolean => isInField() || performance.now() < frameHeldUntil(session)
 
 export const holdsWork = (session: Session): boolean => saysUnsaved(session.state().tree) || holdsWords(session) || isTelling(session) || isWriting() || isWritingInSurface(session)
 
 export const isSameEdition = (one: PluginRef, other: PluginRef): boolean => one.digest === other.digest && one.assets === other.assets && one.development === other.development
 
 export function staysOpen(session: Session, plugin: PluginRef): boolean {
-  if (isSameEdition(session.plugin, plugin)) {
-    newerSince.delete(session)
-    return true
-  }
-  if (!newerSince.has(session)) newerSince.set(session, performance.now())
-  return plugin.development ? isTelling(session) : holdsWork(session)
+  if (isSameEdition(session.plugin, plugin)) return true
+  return plugin.development ? isTelling(session) : holdsKeyboard(session) || holdsWork(session)
 }
 
 function watchSurfaces(session: Session, over: () => void): () => void {
-  const wake = () => later(over, Math.max(0, surfaceHeldUntil(session) - performance.now()) + 1)
-  let cancel = isWritingInSurface(session) ? wake() : () => {}
+  const wake = () => {
+    const left = frameHeldUntil(session) - performance.now()
+    return left > 0 && Number.isFinite(left) ? later(over, left + 1) : () => {}
+  }
+  let cancel = wake()
   const stop = subscribeFrameWriting(() => {
     cancel()
     cancel = wake()

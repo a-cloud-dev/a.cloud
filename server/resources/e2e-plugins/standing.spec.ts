@@ -1,8 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
+import { painted, timePasses } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 test.use({ viewport: { width: 1280, height: 420 } })
-test.beforeEach(({ page }) => enter(page))
+test.beforeEach(async ({ page }) => {
+  await page.clock.install()
+  await enter(page)
+})
+
+const A_MOMENT_MS = 1000
+
+async function placeIsKept(page: Page): Promise<void> {
+  await timePasses(page, A_MOMENT_MS)
+  await painted(page)
+}
 
 const develop = (page: Page) => page.request.post('/__mock/plugins/update?development')
 
@@ -43,7 +54,7 @@ test('a surface in development stands where it was after an edition', async ({ p
   const place = () => letter.evaluate(() => document.scrollingElement?.scrollTop)
   await letter.evaluate(() => document.scrollingElement?.scrollTo(0, 130))
   await expect.poll(place).toBe(130)
-  await page.waitForTimeout(400)
+  await placeIsKept(page)
   const old = await frame.elementHandle()
 
   await develop(page)
@@ -59,7 +70,7 @@ test('a surface opened again without an edition starts at its beginning', async 
   const place = () => letter.evaluate(() => document.scrollingElement?.scrollTop)
   await letter.evaluate(() => document.scrollingElement?.scrollTo(0, 130))
   await expect.poll(place).toBe(130)
-  await page.waitForTimeout(400)
+  await placeIsKept(page)
 
   await page.getByRole('button', { name: 'Apps', exact: true }).click()
   await page.locator('a[href="/home"]').first().click()
@@ -68,6 +79,6 @@ test('a surface opened again without an edition starts at its beginning', async 
   await page.goBack()
 
   await expect(letter).toBeVisible()
-  await page.waitForTimeout(1000)
+  await timePasses(page, A_MOMENT_MS)
   expect(await place()).toBe(0)
 })

@@ -48,7 +48,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let password_min_length = acloud_base::passwords::minimum_length();
+        let password_min_length = cloud.instance.password_minimum().await?;
         let me = me_prop(&cloud, account);
 
         let mut shared = props! { product, access => access, passwordMinLength => password_min_length, me => me };

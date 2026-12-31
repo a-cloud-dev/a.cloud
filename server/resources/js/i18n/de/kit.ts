@@ -22,4 +22,8 @@ export const deKit: Record<keyof typeof enKit, string> = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: weniger',
   'ribbon.increase': '{label}: mehr',
+  'rt.picker.document': 'Farben im Dokument',
+  'rt.picker.custom': 'Eigene Farbe (Hex)',
+  'rt.picker.add': 'Diese Farbe verwenden',
+  'rt.picker.none': 'Keine',
 }

@@ -12,12 +12,15 @@ use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
     csp_headers, ensure_zone_access, reload_when_media_changes,
 };
-use crate::identity::guard::{every_sign_in_is_listed, refusals_keep_the_cookies};
+use crate::identity::guard::{
+    every_sign_in_is_listed, only_pages_are_led_back_to, refusals_keep_the_cookies,
+};
 use crate::{app_key, routes, services};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
+const SEEN_EVERY_SECONDS: u64 = 5;
 const STORE_TICK_SECONDS: u64 = 300;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
@@ -38,6 +41,7 @@ pub fn configure() -> ApplicationBuilder {
             routing
                 .web(routes::web::routes)
                 .routes(routes::hooks::routes)
+                .routes(routes::manage::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
                 .health("/up");
@@ -57,6 +61,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
                 web.prepend(refusals_keep_the_cookies);
+                web.prepend(only_pages_are_led_back_to);
                 web.append(every_sign_in_is_listed);
                 web.append(ensure_zone_access);
                 web.append(reload_when_media_changes);
@@ -79,6 +84,14 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
     ticks
         .every(seconds(1), crate::console::app_reading)
         .name("app-reading")
+        .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(SEEN_EVERY_SECONDS), crate::console::stay)
+        .name("stay")
+        .when(|host| matches!(host, Host::Command(_)));
+    ticks
+        .every(seconds(SEEN_EVERY_SECONDS), crate::console::take_over)
+        .name("take-over")
         .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     ticks

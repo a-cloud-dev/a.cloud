@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::installations::State;
+use acloud_core::testing::aging;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -48,8 +50,11 @@ async fn post(
 }
 
 async fn seen(world: &World, who: &Account) -> Value {
-    let response = world
-        .app
+    seen_on(&world.app, who).await
+}
+
+async fn seen_on(server: &Application, who: &Account) -> Value {
+    let response = server
         .get("/store")
         .acting_as(who)
         .header("x-acloud-zone", "admin")
@@ -125,7 +130,7 @@ async fn the_same_installation_asked_for_again_joins_the_running_one() {
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&world.app, &world.admin, body, &[]),
         async {
-            tokio::time::sleep(Duration::from_millis(800)).await;
+            begun(&world).await;
             shelf.hold_packages(false);
         }
     );
@@ -208,28 +213,71 @@ async fn an_admin_who_loses_the_right_meanwhile_installs_nothing() {
 }
 
 #[tokio::test]
-async fn two_nodes_end_in_one_generation_and_the_other_admin_is_told() {
+async fn two_servers_asked_for_the_same_installation_do_it_once() {
     let (world, shelf) = stocked().await;
     let second = world.database.process().await;
     let body = held(&world, &shelf).await;
     let revision = world.revision().await;
+    let before = shelf.downloads();
 
-    let (a, b, ()) = tokio::join!(
+    let at_once = [("prefer", "wait=0")];
+    let joined = tokio::join!(
+        post(&world.app, &world.admin, body.clone(), &at_once),
+        post(&second, &world.admin, body.clone(), &at_once),
+    );
+    assert_eq!((joined.0.0, joined.1.0), (503, 503), "{joined:?}");
+    shelf.hold_packages(false);
+    let (first, other) = tokio::join!(
         post(&world.app, &world.admin, body.clone(), &[]),
         post(&second, &world.admin, body, &[]),
-        async {
-            tokio::time::sleep(Duration::from_millis(800)).await;
-            shelf.hold_packages(false);
-        }
     );
 
-    let (won, lost) = if a.0 == 302 { (a, b) } else { (b, a) };
-    assert_eq!(won.0, 302, "{won:?}");
-    assert!(
-        lost.0 == 409 || lost.1.contains("changed at the same time"),
-        "{lost:?}"
-    );
+    assert_eq!((first.0, other.0), (302, 302), "{first:?} {other:?}");
+    assert_eq!(shelf.downloads() - before, 1);
     assert_eq!(world.revision().await, revision + 1);
+}
+
+#[tokio::test]
+async fn another_server_shows_the_installation_and_how_it_ended() {
+    let (world, shelf) = stocked().await;
+    let second = world.database.process().await;
+    let body = held(&world, &shelf).await;
+
+    post(&world.app, &world.admin, body, &[("x-inertia", "true")]).await;
+    let running = seen_on(&second, &world.admin).await;
+    assert_eq!(running[0]["state"], "preparing", "{running}");
+    shelf.put(PACKAGE, b"not the package".to_vec());
+    shelf.hold_packages(false);
+
+    let mut shown = Value::Null;
+    eventually(async || {
+        shown = seen_on(&second, &world.admin).await;
+        shown[0]["state"] != "preparing"
+    })
+    .await;
+    assert_eq!(shown[0]["state"], "refused", "{shown}");
+    assert!(shown[0]["reason"].is_string(), "{shown}");
+    assert_eq!(seen(&world, &world.admin).await, json!([]));
+}
+
+#[tokio::test]
+async fn how_an_installation_ended_is_kept_once_the_database_is_back() {
+    let (world, shelf) = stocked().await;
+    let body = held(&world, &shelf).await;
+    post(&world.app, &world.admin, body, &[("x-inertia", "true")]).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    aging::hide_installations(&cloud.owner, true)
+        .await
+        .expect("away");
+    shelf.hold_packages(false);
+    tokio::time::sleep(Duration::from_secs(25)).await;
+
+    aging::hide_installations(&cloud.owner, false)
+        .await
+        .expect("back");
+
+    let running = async || cloud.installations.state(TAIL).await.expect("state");
+    eventually(async || running().await != Some(State::Running)).await;
 }
 
 #[tokio::test]

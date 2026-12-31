@@ -4,19 +4,21 @@ use sqlx::{Connection, PgPool};
 
 use crate::Result;
 
-const NAMESPACE: i32 = 0x6163_6c64;
+pub(crate) const NAMESPACE: i32 = 0x6163_6c64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Job {
     Migrations,
     StorageSweep,
+    JoiningServers,
 }
 
 impl Job {
-    const fn key(self) -> i32 {
+    pub(crate) const fn key(self) -> i32 {
         match self {
             Self::Migrations => 1,
             Self::StorageSweep => 2,
+            Self::JoiningServers => 3,
         }
     }
 }

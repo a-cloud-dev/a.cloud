@@ -7,12 +7,8 @@ use laravel::prelude::Inject;
 
 const IDLE_POLL: Duration = Duration::from_secs(1);
 
-fn worker_name() -> String {
-    format!("search-{}", std::process::id())
-}
-
 pub async fn search_work(cloud: Inject<Cloud>) -> laravel::Result<()> {
-    let report = cloud.search.work_if_waiting(&worker_name()).await?;
+    let report = cloud.search.work_if_waiting(&cloud.servers.name()).await?;
     if !report.is_idle() {
         tracing::info!(
             done = report.done,
@@ -36,7 +32,7 @@ impl SearchWork {
     async fn handle(self, _app: &Application, console: &mut Console) -> laravel::Result<u8> {
         let cloud = laravel::resolve::<Cloud>().await?;
         let shutdown = console.trap_shutdown()?;
-        let worker = worker_name();
+        let worker = cloud.servers.name();
         console.info(format!("Search worker {worker} running"));
         let stopped = async {
             shutdown.wait().await;

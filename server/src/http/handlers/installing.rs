@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use acloud_api::{InstallationState, InstallationView, StorePreparingView};
 use acloud_catalog::Catalog;
+use acloud_core::Cloud;
 use acloud_runtime::Absence;
 use axum::http::{HeaderMap, StatusCode, header};
 use laravel::http::{IntoResponse, Response};
@@ -11,7 +12,7 @@ use laravel::validation::InvalidInput;
 
 use crate::http::Result;
 use crate::services::component_runtime::{
-    Asked, Installation, Installations, Outcome, Verdict, within,
+    Asked, Installation, Installations, Outcome, Verdict, delivered, shown_to, within,
 };
 
 const BROWSER_WAIT: Duration = Duration::from_secs(2);
@@ -24,16 +25,18 @@ pub(crate) async fn prepared(
     work: impl Future<Output = Verdict> + Send + 'static,
 ) -> Result<Response> {
     let installations = laravel::resolve::<Installations>().await?;
-    let running = installations.join_or_start(asked.clone(), work)?;
+    let cloud = laravel::resolve::<Cloud>().await?;
+    let here = installations.join_or_start(&cloud, &asked, work).await?;
     let is_browser = headers.contains_key("x-inertia");
-    let Some(verdict) = within(running, patience(headers, is_browser)).await else {
+    let wait = patience(headers, is_browser);
+    let Some(verdict) = within(&cloud, &asked.app, here, wait).await? else {
         return Ok(if is_browser {
             Redirect::back().into_response()
         } else {
             still_preparing()
         });
     };
-    installations.delivered(&asked);
+    delivered(&cloud, &asked).await?;
     Ok(match verdict? {
         Outcome::Installed => Redirect::back().into_response(),
         Outcome::Confirm(offer) => (StatusCode::CONFLICT, Json((*offer).clone())).into_response(),
@@ -41,7 +44,7 @@ pub(crate) async fn prepared(
 }
 
 pub(crate) async fn shown(actor: i64, found: &Catalog) -> Result<Vec<InstallationView>> {
-    let asked = laravel::resolve::<Installations>().await?.show_to(actor);
+    let asked = shown_to(&*laravel::resolve::<Cloud>().await?, actor).await?;
     let started = found
         .apps
         .iter()

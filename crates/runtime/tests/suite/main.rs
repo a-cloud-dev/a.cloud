@@ -49,6 +49,9 @@ mod program;
 #[cfg(target_os = "linux")]
 mod ready;
 #[cfg(test)]
+#[cfg(target_os = "linux")]
+mod refusals;
+#[cfg(test)]
 mod reuse;
 #[cfg(test)]
 mod service;

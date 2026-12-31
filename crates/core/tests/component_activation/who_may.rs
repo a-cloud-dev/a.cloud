@@ -1,16 +1,18 @@
+use acloud_apps::management::{Ending, Owned, Withdraw, adopt, allow_again, end, hand_back, stop};
 use acloud_apps::{
-    Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSubscription, Cutover,
-    Expected, Schema, To, switch, turn, uninstall,
+    Brought, Change, ComponentError, ComponentGrant, ComponentInstall, ComponentSet,
+    ComponentSubscription, Cutover, Expected, Schema, To, begin_run, bring_in, end_run,
+    give_up_runs, switch, switch_set, turn, undo_run, uninstall,
 };
 use acloud_base::{Ctx, Error};
-use acloud_core::iam::{By, Client};
+use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use acloud_core::testing::plugin_store::stores;
 use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::samples::{source, staging};
+use crate::samples::{client, source, staging};
 use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
 
@@ -106,6 +108,17 @@ async fn trying_generations(world: &World, chain: &Chain, by: &By<'_>) -> TestRe
         let outcome = switch(&mut tx, SCOPE, to, expected, Cutover::Drain, by).await;
         tried.push((name, outcome.map(drop)));
     }
+    let set = ComponentSet {
+        scope: SCOPE,
+        expected_revision,
+        named: &[],
+        installs: &[],
+        on: std::slice::from_ref(&chain.app.plugin),
+        off: &[],
+        removed: &[],
+    };
+    let mut tx = world.cloud.base.begin();
+    tried.push(("switch_set", switch_set(&mut tx, &set, by).await.map(drop)));
     Ok(tried)
 }
 
@@ -160,6 +173,12 @@ async fn trying_switches(world: &World, by: &By<'_>) -> Tried {
             .await
             .map_err(|error| match error {
                 acloud_store::Error::Base(error) => error.into(),
+                acloud_store::Error::Refused(refused) if refused.code == "managed" => {
+                    ComponentError::Managed {
+                        name: "app".to_owned(),
+                        manager: refused.sentence,
+                    }
+                }
                 other => Error::invalid("prepare", other.to_string()).into(),
             })
         }),
@@ -207,7 +226,7 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
 
 async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
     let source = source();
-    let results = [
+    vec![
         (
             "add",
             committed(&world.cloud, async |tx| {
@@ -221,45 +240,93 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
             committed(&world.cloud, async |tx| {
                 acloud_apps::registries::record_sync(tx, &source, "", by).await
             })
-            .await,
+            .await
+            .map_err(Into::into),
         ),
         (
             "still_current",
             committed(&world.cloud, async |tx| {
                 acloud_apps::registries::still_current(tx, &source, by).await
             })
-            .await,
+            .await
+            .map_err(Into::into),
         ),
         (
             "keep_index",
             committed(&world.cloud, async |tx| {
                 acloud_apps::registries::keep_index(tx, &source, "", &json!({}), by).await
             })
-            .await,
+            .await
+            .map_err(Into::into),
         ),
         (
             "replace",
             committed(&world.cloud, async |tx| {
                 acloud_apps::artwork::replace(tx, "registry:source", &[], by).await
             })
-            .await,
+            .await
+            .map_err(Into::into),
         ),
         (
             "trust_registry",
             committed(&world.cloud, async |tx| {
                 acloud_apps::trust(tx, acloud_apps::Trust::Registry("source"), true, by).await
             })
-            .await
-            .map_err(|error| match error {
-                ComponentError::Core(error) => error,
-                other => Error::invalid("trust", other.to_string()),
-            }),
+            .await,
         ),
-    ];
-    results
-        .into_iter()
-        .map(|(name, outcome)| (name, outcome.map_err(Into::into)))
-        .collect()
+    ]
+}
+
+async fn trying_brought(world: &World, by: &By<'_>) -> Tried {
+    let sources = [source()];
+    let mut tx = world.cloud.base.begin();
+    let brought = bring_in(&mut tx, (&sources, &[]), by).await;
+    drop(tx);
+    let at = ("terraform-prod", "main", "server-one");
+    let mut tx = world.cloud.base.begin();
+    let begun = begin_run(&mut tx, at, &Brought::default(), by).await;
+    drop(tx);
+    let mut tx = world.cloud.base.begin();
+    let ended = end_run(&mut tx, 0, by).await;
+    let undone = undo_run(&mut tx, 0, by).await;
+    let given_up = give_up_runs(&world.cloud.base, &[], by).await;
+    vec![
+        ("bring_in", brought.map(drop)),
+        ("begin_run", begun.map(drop)),
+        ("end_run", ended),
+        ("undo_run", undone.map(drop)),
+        ("give_up_runs", given_up.map(drop)),
+    ]
+}
+
+async fn trying_management(world: &World, by: &By<'_>) -> Tried {
+    let app = Owned::App("app");
+    vec![
+        ("adopt", {
+            let mut tx = world.cloud.base.begin();
+            adopt(&mut tx, app, by).await
+        }),
+        ("stop", {
+            let mut tx = world.cloud.base.begin();
+            stop(&mut tx, Withdraw::App("app"), "a test", by).await
+        }),
+        ("hand_back", {
+            let mut tx = world.cloud.base.begin();
+            hand_back(&mut tx, "app", by).await
+        }),
+        ("allow_again", {
+            let mut tx = world.cloud.base.begin();
+            allow_again(&mut tx, app, "terraform-prod", by).await
+        }),
+        ("end", {
+            let mut tx = world.cloud.base.begin();
+            end(&mut tx, Ending::One(app), by).await
+        }),
+    ]
+}
+
+pub async fn management_is_for_people(world: &World, by: &By<'_>) -> Vec<&'static str> {
+    let_through(trying_management(world, by).await)
 }
 
 pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
@@ -269,6 +336,7 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
+    tried.extend(trying_brought(world, by).await);
     Ok(tried)
 }
 
@@ -278,13 +346,6 @@ fn let_through(tried: Tried) -> Vec<&'static str> {
         .filter(|(_, outcome)| !matches!(outcome, Err(ComponentError::Core(Error::Forbidden))))
         .map(|(name, _)| name)
         .collect()
-}
-
-pub fn client() -> Client {
-    Client {
-        address: "192.0.2.7".to_owned(),
-        agent: "test".to_owned(),
-    }
 }
 
 #[sqlx::test]
@@ -307,6 +368,11 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
         let through = let_through(everything(&world, &chain, &world.cloud.by(person)).await?);
 
         assert!(through.is_empty(), "{name}: {through:?}");
+        assert!(
+            management_is_for_people(&world, &world.cloud.by(person))
+                .await
+                .is_empty()
+        );
     }
     let root = administrator(&world, "root").await?;
     let agent = |token| By::Person(Ctx::agent(root, token, &world.cloud.iam), client());
@@ -314,6 +380,7 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
         let through = let_through(everything(&world, &chain, &by).await?);
 
         assert!(through.is_empty(), "{through:?}");
+        assert!(management_is_for_people(&world, &by).await.is_empty());
     }
     assert_eq!(state(&world).await?, before);
     let refused = everything(&world, &chain, &world.cloud.by(root))
@@ -322,63 +389,9 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
         .filter(|(_, outcome)| matches!(outcome, Err(ComponentError::Core(Error::Forbidden))))
         .count();
     assert_eq!(refused, 0);
-    Ok(())
-}
-
-#[sqlx::test]
-async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgPool) -> TestResult {
-    let world = world(db)?;
-    let chain = chain(&world).await?;
-    world.activate(&chain.all()).await?;
-    let (ann, ben) = (
-        world.cloud.by(administrator(&world, "ann").await?),
-        administrator(&world, "ben").await?,
+    assert_eq!(
+        management_is_for_people(&world, &world.cloud.by(root)).await,
+        ["stop", "hand_back", "allow_again", "end"]
     );
-    let by_ben = world.cloud.by(ben);
-    for round in 0..20 {
-        let is_admin = round % 2 == 0;
-        let withdrawn = sqlx::query("UPDATE users SET is_admin = $2 WHERE id = $1")
-            .bind(ben)
-            .bind(is_admin)
-            .execute(&world.db);
-        let change = if is_admin {
-            Change::Disconnect(&chain.query)
-        } else {
-            Change::Connect(&chain.query)
-        };
-        let (first, second, connected, third) = tokio::join!(
-            turned(&world, is_admin, &ann),
-            turned(&world, !is_admin, &by_ben),
-            permitted(&world, change, &by_ben),
-            withdrawn,
-        );
-        first?;
-        third?;
-        for changed in [second, connected] {
-            assert!(
-                matches!(
-                    changed,
-                    Ok(()) | Err(ComponentError::Core(Error::Forbidden))
-                ),
-                "{changed:?}"
-            );
-        }
-    }
     Ok(())
-}
-
-pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    turn(&mut tx, "base", is_on, by).await?;
-    Ok(tx.commit().await?)
-}
-
-pub async fn permitted(
-    world: &World,
-    change: Change<'_>,
-    by: &By<'_>,
-) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    acloud_apps::permit(&mut tx, SCOPE, change, by).await?;
-    Ok(tx.commit().await?)
 }

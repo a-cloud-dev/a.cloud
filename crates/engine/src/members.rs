@@ -57,16 +57,16 @@ impl Core {
     pub(super) async fn artifacts(
         &self,
         order: &[ArtifactRef],
-        unstored: Option<(&ArtifactRef, &Bytes)>,
+        unstored: &[(ArtifactRef, Bytes)],
     ) -> Result<Vec<Artifact>, Failure> {
         let stored: Vec<_> = order
             .iter()
-            .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
+            .filter(|member| unstored.iter().all(|(new, _)| new != *member))
             .cloned()
             .collect();
         let blobs = acloud_apps::blobs(&mut *self.cloud.connection().await?, &stored).await?;
         let mut artifacts = Vec::with_capacity(order.len());
-        if let Some((new, bytes)) = unstored {
+        for (new, bytes) in unstored {
             artifacts.push(Artifact {
                 plugin: PluginId::new(new.plugin.as_str()),
                 digest: Digest::new(new.digest.as_str()),

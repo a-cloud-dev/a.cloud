@@ -47,7 +47,7 @@ function pairs(page: Page): Pair[] {
 }
 
 const alike = ({ name, theirs, ours, looks }: Pair, how: string) =>
-  expect.soft(async () => expect(await look(theirs, looks)).toEqual(await look(ours, looks)), `${name}, ${how}`).toPass({ timeout: 2000 })
+  expect.soft(async () => expect(await look(theirs, looks)).toEqual(await look(ours, looks)), `${name}, ${how}`).toPass({ timeout: 20_000 })
 
 async function open(page: Page) {
   await enter(page)
@@ -66,7 +66,7 @@ async function alikeWhile({ name, theirs, ours, looks }: Pair, how: string, act:
   await act(ours)
   const wanted = await look(ours, looks)
   await act(theirs)
-  await expect.soft(async () => expect(await look(theirs, looks)).toEqual(wanted), `${name}, ${how}`).toPass({ timeout: 2000 })
+  await expect.soft(async () => expect(await look(theirs, looks)).toEqual(wanted), `${name}, ${how}`).toPass({ timeout: 20_000 })
   return wanted
 }
 

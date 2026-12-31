@@ -150,13 +150,16 @@ describe('words the app has not heard yet', () => {
     expect(digest()).toBe('newer')
   })
 
-  test('an editor that was only opened holds nothing', async () => {
+  test('an editor that was only opened asks nothing when the page is left, and the update comes once it is left', async () => {
     const show = await opened()
     await press('Add a comment')
 
     expect(await leaves()).toBe(false)
     await show(newer)
-    expect(digest()).toBe('newer')
+    expect(digest()).toBe('older')
+
+    await act(async () => document.querySelector<HTMLElement>(':focus')?.blur())
+    await vi.waitFor(() => expect(digest()).toBe('newer'))
   })
 
   test('a comment that is being written asks before the page is left', async () => {

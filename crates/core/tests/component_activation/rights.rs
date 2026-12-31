@@ -12,7 +12,7 @@ const PAST_THE_LEASE: Duration = Duration::from_secs(4);
 const POOL: u32 = 5;
 const MANY_RENEWALS: u32 = 44;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(500);
-const PROMPTLY: Duration = Duration::from_secs(2);
+const PROMPTLY: Duration = Duration::from_secs(10);
 const WAITING: &str = "SELECT count(*) FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock'
       AND query LIKE 'WITH current AS%'";

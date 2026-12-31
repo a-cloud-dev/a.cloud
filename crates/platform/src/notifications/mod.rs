@@ -1,5 +1,7 @@
 pub(crate) mod wire;
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 
 use acloud_base::is_own_path;
 use serde_json::{Value, json};
@@ -86,11 +88,11 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub(crate) fn new(files: FileAccess, rights: Rights) -> Self {
+    pub(crate) fn new(files: FileAccess, rights: Rights, servers: Arc<AtomicUsize>) -> Self {
         Self {
             db: rights.db().clone(),
             resources: Resources::new(rights),
-            allowance: Allowance::default(),
+            allowance: Allowance::among(servers),
             files,
         }
     }

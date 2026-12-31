@@ -1,25 +1,15 @@
-import { deAdminHealth } from './adminHealth'
 import { deAdminUsers } from './adminUsers'
 import { deAdminSending } from './adminSending'
 import { deAdminStorage } from './adminStorage'
 import { deAdminSecurity } from './adminSecurity'
-import { deAdminSearch } from './adminSearch'
 import { deAdminSettings } from './adminSettings'
-import { deAudit } from './audit'
-import { deAuditApps } from './auditApps'
-import { dePermissions } from './permissions'
 
 export const deAdmin = {
-  ...deAdminHealth,
   ...deAdminSending,
   ...deAdminUsers,
-  ...deAdminSearch,
   ...deAdminSecurity,
   ...deAdminStorage,
   ...deAdminSettings,
-  ...deAudit,
-  ...deAuditApps,
-  ...dePermissions,
   'admin.nav.home': 'Übersicht',
   'admin.nav.ai': 'KI & MCP',
   'admin.home.aiBody': 'Ollama (lokal & Cloud) oder externe KI-Anbieter anbinden, App-Freigaben steuern und externen MCP-Zugriff regeln.',
@@ -234,6 +224,7 @@ export const deAdmin = {
   'admin.twofactor.title': 'Zwei-Faktor-Authentifizierung',
   'admin.twofactor.nobody': 'Noch niemand hat einen zweiten Faktor eingerichtet.',
   'admin.nav.permissions': 'Berechtigungen',
+  'admin.nav.managers': 'Aus einer Datei verwaltet',
   'admin.nav.sending': 'E-Mail-Versand',
   'admin.nav.storage': 'Speicher',
   'admin.nav.security': 'Sicherheit',
@@ -243,6 +234,7 @@ export const deAdmin = {
   'admin.home.activity': 'Letzte 24 Stunden',
   'admin.home.overviewBody': 'Systemstatistik und Abkürzungen.',
   'admin.home.permissionsBody': 'Rollen, Regeln und ein Erklärer dafür, wer in jeder App was darf.',
+  'admin.home.managersBody': 'Programme, die Apps aus einer Datei installieren und einrichten, und ihre Schlüssel.',
   'admin.home.sendingBody': 'Der Mailserver, über den Apps Einladungen und Nachrichten verschicken.',
   'admin.home.storageBody': 'Teamordner der Organisation mit eigenem Speicherlimit und Papierkorb.',
   'admin.home.securityBody': 'Single-Sign-on-Anbieter, Zwei-Faktor-Richtlinie und wer einen zweiten Faktor hat.',
@@ -273,4 +265,8 @@ export const deAdmin = {
   'admin.groups.count.one': '{n} Gruppe',
   'admin.groups.count.other': '{n} Gruppen',
   'admin.teams.count': '{n} Teamordner',
+  'admin.nav.health': 'Zustand',
+  'admin.home.healthBody': 'Ob Datenbank, Dateispeicher, Hilfsprogramme und Warteschlangen funktionieren, mit einer Lösung für jedes Problem.',
+  'admin.nav.search': 'Suche',
+  'admin.home.searchBody': 'Suche nach Bedeutung: ob sie an ist, wo sie läuft und wie es um die Indexwarteschlange steht.',
 } as const

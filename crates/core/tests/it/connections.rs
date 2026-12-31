@@ -31,9 +31,10 @@ async fn single() -> Single {
     };
     let cloud = Cloud::open(&config).await.expect("cloud");
     let mut others = Vec::new();
-    while let Ok(connection) =
-        tokio::time::timeout(Duration::from_secs(1), cloud.db.acquire()).await
-    {
+    while others.len() < cloud.db.options().get_max_connections() as usize {
+        let connection = tokio::time::timeout(Duration::from_secs(20), cloud.db.acquire())
+            .await
+            .expect("a connection in time");
         others.push(connection.expect("a connection"));
     }
     others.pop();
@@ -49,7 +50,7 @@ async fn single() -> Single {
 impl Single {
     async fn assert_none_waits_in_a_transaction(&self) {
         let mut open = 1;
-        for _ in 0..100 {
+        for _ in 0..1000 {
             open = waiting_in_a_transaction(&self.database.url)
                 .await
                 .expect("the activity");
@@ -88,11 +89,17 @@ impl Single {
             .execute(&self.cloud.db)
             .await
             .expect("a write");
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        sqlx::query("SELECT one FROM written")
-            .fetch_one(&mut outside)
-            .await
-            .expect("the write is committed");
+        let is_committed = async {
+            while !sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT one FROM written)")
+                .fetch_one(&mut outside)
+                .await
+                .expect("an answer")
+            {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let in_time = tokio::time::timeout(Duration::from_secs(20), is_committed).await;
+        assert!(in_time.is_ok(), "the write is not committed");
     }
 }
 

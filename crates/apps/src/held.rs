@@ -12,18 +12,21 @@ pub(super) struct Held {
 }
 
 impl Held {
-    fn of(graph: Graph) -> Self {
+    pub(super) fn of(graph: Option<&Graph>) -> Self {
+        let Some(graph) = graph else {
+            return Self::default();
+        };
+        let members = graph.order.iter().map(|member| member.plugin.clone());
+        let connections = graph.edges.iter().map(|edge| {
+            (
+                edge.consumer.clone(),
+                edge.interface.clone(),
+                edge.provider.clone(),
+            )
+        });
         Self {
-            members: graph
-                .order
-                .into_iter()
-                .map(|member| member.plugin)
-                .collect(),
-            connections: graph
-                .edges
-                .into_iter()
-                .map(|edge| (edge.consumer, edge.interface, edge.provider))
-                .collect(),
+            members: members.collect(),
+            connections: connections.collect(),
         }
     }
 
@@ -33,7 +36,7 @@ impl Held {
         active: i64,
     ) -> acloud_base::Result<Self> {
         let graph = load_graph(tx, scope, active).await?;
-        Ok(graph.map_or_else(Self::default, |(_, graph)| Self::of(graph)))
+        Ok(Self::of(graph.as_ref().map(|(_, graph)| graph)))
     }
 
     pub(super) fn has_member(&self, plugin: &str) -> bool {

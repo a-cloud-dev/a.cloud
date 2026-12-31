@@ -135,6 +135,14 @@ pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
     Ok(())
 }
 
+pub async fn may_restore(c: &mut PgConnection, ctx: &Ctx<'_>, owner: i64) -> Result<bool> {
+    match require_bin(c, ctx, owner, Permissions::UPDATE).await {
+        Ok(()) => Ok(true),
+        Err(Error::NotFound | Error::Forbidden) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 async fn require_bin(
     c: &mut PgConnection,
     ctx: &Ctx<'_>,

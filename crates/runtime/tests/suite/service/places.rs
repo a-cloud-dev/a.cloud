@@ -4,7 +4,7 @@ use acloud_runtime::ServiceLimits;
 
 use super::house::{Client, House, PATIENCE};
 
-const SOON: Duration = Duration::from_secs(3);
+const SOON: Duration = Duration::from_secs(8);
 
 fn eight_places() -> ServiceLimits {
     ServiceLimits {

@@ -1,25 +1,15 @@
-import { enAdminHealth } from './adminHealth'
 import { enAdminUsers } from './adminUsers'
 import { enAdminSending } from './adminSending'
 import { enAdminStorage } from './adminStorage'
 import { enAdminSecurity } from './adminSecurity'
-import { enAdminSearch } from './adminSearch'
 import { enAdminSettings } from './adminSettings'
-import { enAudit } from './audit'
-import { enAuditApps } from './auditApps'
-import { enPermissions } from './permissions'
 
 export const enAdmin = {
-  ...enAdminHealth,
   ...enAdminSending,
   ...enAdminUsers,
-  ...enAdminSearch,
   ...enAdminSecurity,
   ...enAdminStorage,
   ...enAdminSettings,
-  ...enAudit,
-  ...enAuditApps,
-  ...enPermissions,
   'admin.nav.home': 'Overview',
   'admin.nav.ai': 'AI & MCP',
   'admin.home.aiBody': 'Configure local Ollama, Ollama Cloud or external LLM providers, tool permissions and external MCP access.',
@@ -234,6 +224,7 @@ export const enAdmin = {
   'admin.twofactor.title': 'Two-factor authentication',
   'admin.twofactor.nobody': 'Nobody has set up a second factor yet.',
   'admin.nav.permissions': 'Permissions',
+  'admin.nav.managers': 'Managed from a file',
   'admin.nav.sending': 'Outgoing mail',
   'admin.nav.storage': 'Storage',
   'admin.nav.security': 'Security',
@@ -243,6 +234,7 @@ export const enAdmin = {
   'admin.home.activity': 'Last 24 hours',
   'admin.home.overviewBody': 'System statistics and shortcuts.',
   'admin.home.permissionsBody': 'Roles, rules and an explainer for who may do what in every app.',
+  'admin.home.managersBody': 'Programs that install and set up apps from a file, and their keys.',
   'admin.home.sendingBody': 'The mail server that apps send invitations and messages through.',
   'admin.home.storageBody': 'Team folders owned by the organisation, with their own quota and trash.',
   'admin.home.securityBody': 'Single sign-on providers, two-factor policy and who has a second factor.',
@@ -273,4 +265,8 @@ export const enAdmin = {
   'admin.groups.count.one': '{n} group',
   'admin.groups.count.other': '{n} groups',
   'admin.teams.count': '{n} team folders',
+  'admin.nav.health': 'Health',
+  'admin.home.healthBody': 'Whether the database, file storage, helper programs and queues work, with a fix for each problem.',
+  'admin.nav.search': 'Search',
+  'admin.home.searchBody': 'Search by meaning: whether it is on, where it runs, and the state of the index queue.',
 } as const

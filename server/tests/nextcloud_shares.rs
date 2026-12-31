@@ -1,4 +1,7 @@
+#![expect(clippy::expect_used)]
+
 use acloud_core::Cloud;
+use acloud_core::testing::groups;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use tower::ServiceExt;
@@ -256,4 +259,79 @@ async fn a_foreign_origin_cannot_write_without_saying_which_site_it_is(app: Appl
 
     assert_eq!(share(Some("http://localhost")).await, 200);
     assert_eq!(share(None).await, 200);
+}
+
+async fn received(app: &Application, authorization: &str, query: &str) -> serde_json::Value {
+    let listed = app
+        .get(format!("{SHARES}?format=json&shared_with_me=true{query}"))
+        .header("authorization", authorization)
+        .await;
+    listed.assert_ok();
+    listed.json()["ocs"]["data"].clone()
+}
+
+async fn shared_with_bob(app: &Application, alice: &Owner<'_>) -> String {
+    let bob = support::member(app, "bob", false).await;
+    let secret = support::app_password(app, &bob).await;
+    let bobs = support::basic("bob", &secret);
+    let cloud = app.resolve::<Cloud>().await;
+    let crew = groups::create(&cloud, "crew").await.expect("a group").id;
+    groups::set_members(&cloud, crew, &[bob.user.id])
+        .await
+        .expect("a member");
+    let files = cloud.files();
+    let owner = cloud.users.find_by_username("alice").await.expect("alice");
+    let root = files.root(owner.id).await.expect("root").node.id;
+    files
+        .create_dir(owner.id, root, "Plans")
+        .await
+        .expect("plans");
+    alice.link(&[]).await.assert_ok();
+    for (path, share_type, with) in [("/Docs", "0", "bob"), ("/Plans", "1", "crew")] {
+        let form = [
+            ("path", path),
+            ("shareType", share_type),
+            ("shareWith", with),
+        ];
+        app.post(format!("{SHARES}?format=json"))
+            .header("authorization", &alice.authorization)
+            .form(form)
+            .await
+            .assert_ok();
+    }
+
+    bobs
+}
+
+#[laravel::test(app = support::app)]
+async fn what_others_share_with_a_person_is_listed_as_shared_with_them(app: Application) {
+    let alice = Owner::with_docs(&app).await.expect("a folder");
+    let bobs = shared_with_bob(&app, &alice).await;
+
+    let all = received(&app, &bobs, "").await;
+    let of_docs = received(&app, &bobs, "&path=%2FDocs").await;
+    let of_alice = received(&app, &alice.authorization, "").await;
+
+    let told: Vec<_> = all
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|share| {
+            (
+                text(share, "path"),
+                share["share_type"].as_i64(),
+                text(share, "uid_owner"),
+                share["can_delete"].as_bool(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("/Docs", Some(0), "alice", Some(false)),
+            ("/Plans", Some(1), "alice", Some(false)),
+        ]
+    );
+    assert_eq!(of_docs.as_array().map(Vec::len), Some(1), "{of_docs}");
+    assert_eq!(of_alice, json!([]));
 }

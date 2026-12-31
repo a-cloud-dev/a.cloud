@@ -1,9 +1,10 @@
 use acloud_base::Tx;
-use acloud_people::By;
+use acloud_people::{Administrator, By};
 use acloud_rights::{Connected, Given, Grant, connect, disconnect, give, refusals, take_back};
 use sqlx::PgConnection;
 
 use super::check_scope;
+use super::door::enter;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ComponentEdge;
@@ -18,6 +19,15 @@ pub struct ComponentGrant<'a> {
     pub resource: Option<&'a str>,
 }
 
+impl Change<'_> {
+    const fn app(&self) -> &str {
+        match self {
+            Self::Grant(grant, _) | Self::Revoke(grant) => grant.plugin,
+            Self::Connect(edge) | Self::Disconnect(edge) => edge.consumer.as_str(),
+        }
+    }
+}
+
 impl ComponentGrant<'_> {
     fn stored_resource(&self) -> acloud_base::Result<&str> {
         match self.resource {
@@ -29,7 +39,7 @@ impl ComponentGrant<'_> {
         }
     }
 
-    fn stored<'a>(&'a self, scope: &'a str) -> acloud_base::Result<Grant<'a>> {
+    pub(super) fn stored<'a>(&'a self, scope: &'a str) -> acloud_base::Result<Grant<'a>> {
         Ok(Grant {
             scope,
             app: self.plugin,
@@ -55,7 +65,19 @@ pub async fn permit(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    let entered = enter(c, change.app(), by).await?;
+    if matches!(change, Change::Grant(..) | Change::Connect(_)) {
+        entered.require_approval(|| change.app().to_owned())?;
+    }
+    permit_on(c, scope, change, entered.by).await
+}
+
+pub(super) async fn permit_on(
+    c: &mut PgConnection,
+    scope: &str,
+    change: Change<'_>,
+    by: Administrator<'_>,
+) -> Result<(), ComponentError> {
     lock_scope(c, scope).await?;
     let refused = refusals(c, scope).await?;
     let is_rewired = match change {
@@ -80,7 +102,7 @@ pub(super) async fn connect_on(
     tx: &mut PgConnection,
     scope: &str,
     edge: &ComponentEdge,
-    by: &By<'_>,
+    by: Administrator<'_>,
 ) -> Result<bool, ComponentError> {
     match connect(tx, &edge.connection(scope), by).await? {
         Connected::New => {
@@ -96,7 +118,7 @@ pub(super) async fn grant_on(
     tx: &mut PgConnection,
     scope: &str,
     (grant, digest): (&ComponentGrant<'_>, &str),
-    by: &By<'_>,
+    by: Administrator<'_>,
 ) -> Result<(), ComponentError> {
     let stored = grant.stored(scope)?;
     match give(tx, &stored, digest, by).await? {

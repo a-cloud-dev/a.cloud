@@ -41,6 +41,7 @@ async fn forget_capabilities(tx: &mut Tx, app: &str, by: &By<'_>) -> CapabilityR
     }
     acloud_mail::forget_app(c, app).await?;
     forget_app(c, app).await?;
+    acloud_core::confirmations::forget_app(c, app).await?;
     acloud_rights::forget_app(c, app, by).await?;
     Ok(())
 }

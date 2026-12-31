@@ -61,6 +61,8 @@ pub struct ConfigFieldSpec {
     pub example: Texts,
     #[serde(default)]
     pub required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formerly: Option<String>,
     #[serde(default)]
     pub default: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -279,7 +281,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 46] = [
+pub const KEYS: [&str; 46] = [
     "apps",
     "begins",
     "dav",

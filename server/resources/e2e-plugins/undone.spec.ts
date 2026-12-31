@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { settled } from '../e2e/support/moments.ts'
 import { enter } from './shell.ts'
 
 const undo = (page: Page) => page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo' })
@@ -6,11 +7,7 @@ const kept = (page: Page, count: number) => expect(page.getByText(`Kept: ${count
 
 async function tapInTheMiddle(page: Page, isFinger: boolean) {
   await expect(undo(page)).toBeVisible()
-  await expect.poll(async () => {
-    const before = await undo(page).boundingBox()
-    await page.waitForTimeout(100)
-    return JSON.stringify(before) === JSON.stringify(await undo(page).boundingBox())
-  }).toBe(true)
+  await settled(page)
   const box = await undo(page).boundingBox()
   if (!box) throw new Error('no undo in sight')
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]

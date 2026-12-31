@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { settled } from '../e2e/support/moments.ts'
 import { enter, requestLog } from './shell.ts'
 
 const shots = process.env.SHOTS_DIR ?? 'test-results/shots'
@@ -54,7 +55,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('img', { name: 'Picture dot.png' })).toBeVisible()
       await page.getByRole('button', { name: 'Details' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
-      await page.waitForTimeout(300)
+      await settled(page)
       const found = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
       expect(found.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`)).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

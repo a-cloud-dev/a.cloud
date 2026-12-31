@@ -236,7 +236,7 @@ mod tests {
             .count()
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_few_people_are_told_at_once_and_a_crowd_over_two_seconds() {
         let (listeners, few) = listening(1..10);
         spread((1..10).map(Signal::News).collect(), &listeners);

@@ -1,24 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
+import { clickIsOver, nextAnswer, tellsWithoutLooking } from './activation.ts'
 import { enter } from './shell.ts'
 
-const CLICK_IS_OVER_MS = 6500
 const REFUSED = 'only right after a click or key press in the surface'
 
 const inside = (page: Page, title = 'Drawing') => page.frameLocator(`iframe[title="${title}"]`)
 const press = (page: Page, name: string) => inside(page).getByRole('button', { name, exact: true })
 const answered = (page: Page, title?: string) => inside(page, title).locator('output')
 const pier = (page: Page) => page.getByRole('dialog', { name: 'Name of the pier' })
-const longAfterTheClick = (page: Page) => page.waitForTimeout(CLICK_IS_OVER_MS)
-const withoutLooking = (page: Page) => page.waitForTimeout(CLICK_IS_OVER_MS + 1000)
+
+async function answerWithoutLooking(page: Page, act: () => Promise<unknown>) {
+  const answer = nextAnswer(page)
+  await act()
+  expect(await answer).toBe(JSON.stringify(REFUSED))
+}
 
 async function confirm(page: Page, name: string) {
   await pier(page).getByRole('textbox', { name: 'Name' }).fill(name)
-  await longAfterTheClick(page)
+  await clickIsOver(page)
   await pier(page).getByRole('button', { name: 'Save' }).click()
 }
 
 test.describe('a drawing that asks', () => {
   test.beforeEach(async ({ page }) => {
+    await tellsWithoutLooking(page)
     await enter(page)
     await page.goto('/apps/easel/asking')
     await expect(answered(page)).toHaveText(`"${REFUSED}"`)
@@ -40,10 +45,8 @@ test.describe('a drawing that asks', () => {
     test(`asks nothing more after ${way}`, async ({ page }) => {
       await press(page, 'Insists').click()
       await expect(pier(page)).toBeVisible()
-      await longAfterTheClick(page)
-      if (way === 'Escape') await page.keyboard.press('Escape')
-      else await pier(page).getByRole('button', { name: 'Cancel' }).click()
-      await withoutLooking(page)
+      await clickIsOver(page)
+      await answerWithoutLooking(page, () => (way === 'Escape' ? page.keyboard.press('Escape') : pier(page).getByRole('button', { name: 'Cancel' }).click()))
       await expect(pier(page)).toBeHidden()
       await expect(answered(page)).toHaveText(`"${REFUSED}"`)
     })
@@ -52,7 +55,7 @@ test.describe('a drawing that asks', () => {
     await press(page, 'Greedy').click()
     const edit = page.getByRole('menuitem', { name: /^Edit/ })
     await expect(edit).toBeVisible()
-    await longAfterTheClick(page)
+    await clickIsOver(page)
     await edit.click()
     await expect(edit).toBeVisible()
     await edit.click()
@@ -62,8 +65,7 @@ test.describe('a drawing that asks', () => {
 
   test('gets none once five seconds have passed', async ({ page }) => {
     await press(page, 'Late').click()
-    await confirm(page, 'Pier 8')
-    await withoutLooking(page)
+    await answerWithoutLooking(page, () => confirm(page, 'Pier 8'))
     await expect(answered(page)).toHaveText(`"${REFUSED}"`)
     await expect(pier(page)).toBeHidden()
   })
@@ -85,14 +87,13 @@ test.describe('a drawing that asks', () => {
   })
 
   test('a button of the page may ask in the drawing, the page by itself may not', async ({ page }) => {
-    await longAfterTheClick(page)
+    await clickIsOver(page)
     await page.getByRole('button', { name: 'Ask in the drawing' }).click()
     await expect(pier(page)).toBeVisible()
     await pier(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(answered(page)).toHaveText('null')
 
-    await press(page, 'By itself').click()
-    await withoutLooking(page)
+    await answerWithoutLooking(page, () => press(page, 'By itself').click())
     await expect(answered(page)).toHaveText(`"${REFUSED}"`)
     await expect(pier(page)).toBeHidden()
   })
@@ -102,6 +103,7 @@ test.describe('an open letter', () => {
   const letter = (page: Page) => inside(page, 'Letter').getByRole('textbox', { name: 'Letter' })
 
   test.beforeEach(async ({ page }) => {
+    await tellsWithoutLooking(page)
     await enter(page)
     await page.goto('/apps/easel/letter')
     await letter(page).click()
@@ -109,7 +111,7 @@ test.describe('an open letter', () => {
 
   test('a command chosen in the search asks', async ({ page }) => {
     await page.keyboard.type('Dear ')
-    await longAfterTheClick(page)
+    await clickIsOver(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('Insert a name')
     await page.getByRole('option', { name: 'Insert a name', exact: true }).click()
@@ -121,13 +123,13 @@ test.describe('an open letter', () => {
 
   test('the way back asks before unsaved words are lost', async ({ page }) => {
     await page.keyboard.type('Dear Lea, torn')
-    await longAfterTheClick(page)
+    await clickIsOver(page)
     await page.getByRole('banner').getByRole('button', { name: 'All drawings' }).click()
     const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(letter(page)).toHaveText('Dear Lea, torn')
 
-    await longAfterTheClick(page)
+    await clickIsOver(page)
     await page.getByRole('banner').getByRole('button', { name: 'All drawings' }).click()
     await dialog.getByRole('button', { name: 'Leave' }).click()
     await expect(page.getByRole('heading', { name: 'Easel' })).toBeVisible()

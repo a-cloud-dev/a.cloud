@@ -1,10 +1,10 @@
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::{bench, ci, drift, licences, search_bench, smoke, verify};
+use crate::{bench, ci, cluster, drift, licences, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--only <step>,<step>] [--shard <n>/<count>] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask licences\n  cargo xtask site [--sdk <folder>] [--plugins <folder>] [--offline] | --record <folder>\n  cargo xtask pr-title <title>\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+pub const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--only <step>,<step>] [--shard <n>/<count>] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask licences\n  cargo xtask site [--sdk <folder>] [--plugins <folder>] [--offline] | --record <folder>\n  cargo xtask pr-title <title>\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask cluster up [--servers 2] [--version <old> --next <new>] | load [--people 400] [--seconds 60] [--work chat|mail|files] | measure growth|limits|quiet|cost|edge | check <name>|all|update | down\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
 const SWITCHES: [&str; 4] = ["create-admin", "linux", "release", "strict"];
 
@@ -58,6 +58,18 @@ fn ci_options(args: &Args) -> ci::Options {
         linux: args.has("linux"),
         only: owned("only"),
         shard: owned("shard"),
+    }
+}
+
+fn cluster_options(args: &Args) -> cluster::Options {
+    let owned = |name| args.value(name).map(str::to_owned);
+    cluster::Options {
+        servers: owned("servers"),
+        version: owned("version"),
+        next: owned("next"),
+        people: owned("people"),
+        seconds: owned("seconds"),
+        work: owned("work"),
     }
 }
 
@@ -164,6 +176,12 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
             "title",
             "jobs",
             "shard",
+            "servers",
+            "version",
+            "next",
+            "people",
+            "seconds",
+            "work",
         ],
     )?;
     let root = args.value("root").map_or_else(default_root, PathBuf::from);
@@ -185,6 +203,7 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
         "licences" => licences::write(&Repo::new(root), out),
         "smoke" => smoke_command(&args, out),
         "bench" => bench_command(&args, out),
+        "cluster" => cluster::run(&root, &args.positional, &cluster_options(&args), out),
         "search-bench" => search_bench::run(&root, args.value("chunks"), out),
         "nextcloud-drift" => drift::run(&root, args.value("ref"), args.has("release"), out),
         other => Err(Error::new(format!("unknown command `{other}`\n{USAGE}"))),

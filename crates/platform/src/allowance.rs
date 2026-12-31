@@ -1,7 +1,9 @@
 use std::collections::HashMap;
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acloud_base::secret::unix_now;
+use acloud_core::servers::share_of;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const SIGNATURES_A_MINUTE: u32 = 600;
@@ -45,9 +47,19 @@ impl Spent {
 type Counted = HashMap<(String, Spent), (i64, u32)>;
 
 #[derive(Clone, Default)]
-pub(crate) struct Allowance(Arc<Mutex<Counted>>);
+pub(crate) struct Allowance {
+    counted: Arc<Mutex<Counted>>,
+    servers: Arc<AtomicUsize>,
+}
 
 impl Allowance {
+    pub fn among(servers: Arc<AtomicUsize>) -> Self {
+        Self {
+            servers,
+            ..Self::default()
+        }
+    }
+
     pub fn spend(&self, by: &Invocation, spent: Spent) -> CapabilityResult<()> {
         self.spend_many(by, spent, 1)
     }
@@ -62,7 +74,7 @@ impl Allowance {
 
     fn take(&self, plugin: &str, (spent, amount): (Spent, u32), now: i64) -> bool {
         let window = now / spent.window();
-        let mut counted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut counted = self.counted.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = counted
             .entry((plugin.to_owned(), spent))
             .or_insert((window, 0));
@@ -70,7 +82,7 @@ impl Allowance {
             *entry = (window, 0);
         }
         let wanted = entry.1.saturating_add(amount);
-        if wanted > spent.most() {
+        if wanted as usize > share_of(&self.servers, spent.most() as usize) {
             return false;
         }
         entry.1 = wanted;
@@ -94,6 +106,17 @@ mod tests {
         assert!(allowance.take("notes", (Spent::Signature, 1), 60));
         assert!(allowance.take("mail", (Spent::Key, 1), 60));
         assert!(allowance.take("mail", (Spent::Signature, 1), 120));
+    }
+
+    #[test]
+    fn two_servers_share_what_an_app_may_sign() {
+        let allowance = Allowance::among(Arc::new(AtomicUsize::new(2)));
+
+        let signed = (0..601)
+            .filter(|_| allowance.take("mail", (Spent::Signature, 1), 60))
+            .count();
+
+        assert_eq!(signed, 300);
     }
 
     #[test]

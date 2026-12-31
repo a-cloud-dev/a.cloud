@@ -1,3 +1,4 @@
+pub mod clock;
 pub mod filing;
 pub mod haste;
 pub mod history;
@@ -21,6 +22,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 pub mod aging;
 pub mod assets;
+pub mod chain;
 pub mod counted;
 pub mod groups;
 pub mod holds;

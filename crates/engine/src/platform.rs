@@ -3,6 +3,7 @@ use std::sync::Arc;
 use acloud_apps::{ArtifactRef, Schema, planned, prepare};
 use acloud_base::Db;
 use acloud_core::Cloud;
+use acloud_core::servers::Servers;
 use acloud_people::By;
 use acloud_platform::{Border, Host, Platform};
 use acloud_store::{Limits, Stores};
@@ -13,6 +14,7 @@ pub(super) struct Services {
     pub(super) capabilities: Host,
     pub(super) sql: Stores,
     db: Db,
+    pub(super) servers: Servers,
     pub(super) platform: Arc<Platform>,
 }
 
@@ -49,6 +51,7 @@ impl Services {
             capabilities,
             sql,
             db: cloud.base.clone(),
+            servers: cloud.servers.clone(),
             platform,
         })
     }

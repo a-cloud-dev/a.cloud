@@ -76,6 +76,7 @@ test('while an app is developed a new version starts at once, also beside half a
   const developed = (development: string): PluginRef => ({ ...slides, development })
   const { session, call } = started(slides)
   const field = document.body.appendChild(document.createElement('textarea'))
+  field.focus()
   field.dispatchEvent(new Event('input', { bubbles: true }))
   const stop = subscribeRenewal(session, () => {})
   field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -100,6 +101,7 @@ test('for everybody else the edition after one in development waits for a half-w
   const own: PluginRef = { ...plugin, id: 'sheets', development: '1.0.0-dev.1' }
   const { session } = started(own)
   const field = document.body.appendChild(document.createElement('textarea'))
+  field.focus()
   const stop = subscribeRenewal(session, () => {})
   field.dispatchEvent(new Event('input', { bubbles: true }))
   await pause(20)

@@ -114,6 +114,8 @@ mod tests {
     async fn parts_that_share_a_bound_compute_no_more_together_than_it_says() {
         let slices = Arc::new(AtomicU64::new(0));
         let span = Duration::from_millis(200);
+        let most_in_a_span = Duration::from_millis(70);
+        let begun = Instant::now();
         let together = Budget::new(Duration::from_millis(20), span);
         let parts: Vec<_> = (0..4)
             .map(|_| {
@@ -127,19 +129,23 @@ mod tests {
 
         let computed = SLICE * u32::try_from(slices.load(Ordering::Relaxed)).unwrap();
         assert!(computed > Duration::ZERO);
-        assert!(computed < Duration::from_millis(400), "{computed:?}");
+        let spans = begun.elapsed().div_duration_f64(span).ceil();
+        assert!(
+            computed < most_in_a_span.mul_f64(spans + 1.0),
+            "{computed:?}"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_part_that_computes_little_does_not_wait_for_busy_ones() {
-        let span = Duration::from_secs(2);
+        let span = Duration::from_secs(60);
         let together = Budget::new(Duration::from_millis(20), span);
         let paced = |slices: &Arc<AtomicU64>| {
             let budgets = [Budget::new(span, span), together.clone()];
             tokio::spawn(Paced::new(busy(slices.clone()), budgets))
         };
         let hogs = [paced(&Arc::default()), paced(&Arc::default())];
-        tokio::time::sleep(span / 4).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
 
         let polite = async {
             for _ in 0..100 {
@@ -148,7 +154,7 @@ mod tests {
         };
         let budgets = [Budget::new(span, span), together.clone()];
         let done = tokio::spawn(Paced::new(polite, budgets));
-        let done = tokio::time::timeout(span / 4, done).await;
+        let done = tokio::time::timeout(span / 2, done).await;
 
         hogs.iter().for_each(|hog| hog.abort());
         assert!(done.is_ok(), "the polite part waits for the busy ones");

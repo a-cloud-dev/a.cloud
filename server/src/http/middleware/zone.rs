@@ -12,12 +12,13 @@ use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};
 
 use crate::config::ClusterConfig;
 
-const PATH_APPS: [(&str, &str); 5] = [
+const PATH_APPS: [(&str, &str); 6] = [
     ("/files", "files"),
     ("/versions", "files"),
     ("/ai", "ai"),
     ("/admin", "admin"),
     ("/store", "admin"),
+    ("/manage", "admin"),
 ];
 
 pub fn app_of_path(path: &str) -> Option<&'static str> {

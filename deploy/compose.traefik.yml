@@ -18,8 +18,8 @@ services:
       traefik.http.services.acloud.loadbalancer.server.scheme: ${ACLOUD_BACKEND_SCHEME:-http}
       traefik.http.services.acloud.loadbalancer.healthcheck.path: /up
       traefik.http.services.acloud.loadbalancer.healthcheck.hostname: ${ACLOUD_HOST:?set ACLOUD_HOST in deploy/.env}
-      traefik.http.services.acloud.loadbalancer.healthcheck.interval: 10s
-      traefik.http.services.acloud.loadbalancer.healthcheck.timeout: 3s
+      traefik.http.services.acloud.loadbalancer.healthcheck.interval: 2s
+      traefik.http.services.acloud.loadbalancer.healthcheck.timeout: 2s
       traefik.http.middlewares.acloud-security.headers.stsSeconds: "31536000"
       traefik.http.middlewares.acloud-security.headers.stsIncludeSubdomains: "true"
       traefik.http.middlewares.acloud-security.headers.forceSTSHeader: "true"

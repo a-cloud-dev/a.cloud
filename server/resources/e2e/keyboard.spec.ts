@@ -89,9 +89,10 @@ test('letters typed right after the first Ctrl+K are in the search, also on a sl
     await new Promise((resolve) => setTimeout(resolve, 1000))
     await route.continue()
   })
+  const fetchedAhead = page.waitForResponse('**/assets/Palette-*.js')
   await page.goto('/home')
   await expect(page.getByRole('button', { name: /Account of/ })).toBeVisible()
-  await page.waitForTimeout(5000)
+  await fetchedAhead
 
   await page.keyboard.press('Control+k')
   await page.keyboard.type('pier', { delay: 60 })

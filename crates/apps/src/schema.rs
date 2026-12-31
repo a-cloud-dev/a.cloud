@@ -6,6 +6,8 @@ use acloud_store::{Migration, Plan, Result, Stores};
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use super::door::enter;
+
 const INTERFACE: &str = "acloud:platform/sql";
 
 #[derive(Clone, Copy)]
@@ -69,14 +71,20 @@ pub async fn prepare(
     (app, schema): (&str, Schema<'_>),
     by: &By<'_>,
 ) -> Result<()> {
-    by.administering(&mut *db.connection().await?).await?;
+    permitted(db, app, by).await?;
     let release = Release::of(db, app, schema).await?;
     if !release.needs_store && !stores.exists(app).await? {
         return Ok(());
     }
     let plan = release.plan()?;
-    by.administering(&mut *db.connection().await?).await?;
+    permitted(db, app, by).await?;
     stores.migrate(app, &plan).await
+}
+
+async fn permitted(db: &Db, app: &str, by: &By<'_>) -> Result<()> {
+    let mut tx = db.begin();
+    enter(tx.conn().await?, app, by).await?;
+    Ok(())
 }
 
 fn declares_sql(manifest: &Value) -> bool {

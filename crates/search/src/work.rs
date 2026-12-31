@@ -1,7 +1,6 @@
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 
-use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
 use crate::index::{put, write, write_text};
@@ -15,8 +14,8 @@ const SLOW_BATCH: i64 = 20;
 const EMBED_BATCH: i64 = 64;
 const LONGEST_REST: Duration = Duration::from_secs(30);
 const IS_ANYTHING_WAITING: &str = r#"SELECT
-    EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NULL AND run_after <= $1 AND attempts < $2)
-    OR EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NOT NULL AND claimed_at < $3)
+    EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NULL AND run_after <= extract(epoch FROM now()) AND attempts < $1)
+    OR EXISTS (SELECT 1 FROM search_outbox WHERE claimed_by IS NOT NULL AND claimed_at < extract(epoch FROM now()) - $2)
     OR EXISTS (SELECT 1 FROM settings WHERE key = 'search.backfill' AND value LIKE '%"running":true%')"#;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,11 +100,9 @@ impl Search {
     }
 
     async fn is_anything_waiting(&self) -> Result<bool> {
-        let now = unix_now();
         Ok(sqlx::query_scalar(IS_ANYTHING_WAITING)
-            .bind(now)
             .bind(MAX_ATTEMPTS)
-            .bind(now - STALE_CLAIM_SECONDS)
+            .bind(STALE_CLAIM_SECONDS)
             .fetch_one(&mut *self.db.connection().await?)
             .await?)
     }

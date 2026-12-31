@@ -4,10 +4,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_network,
-    admin_search, admin_security, admin_sending, admin_settings, admin_sso, admin_store,
-    admin_store_registry, admin_users, groups, iam, store, team_folder_groups, team_folders,
-    user_deletions, users,
+    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_managers,
+    admin_network, admin_search, admin_security, admin_sending, admin_settings, admin_sso,
+    admin_store, admin_store_registry, admin_users, groups, iam, store, team_folder_groups,
+    team_folders, user_deletions, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::{enrolled, guests_only_visit_pages};
@@ -82,6 +82,7 @@ fn administration(route: &mut Router) {
 }
 
 fn administration_sending(route: &mut Router) {
+    route.get("/managers", admin_managers::show);
     route.get("/sending", admin_sending::show);
     route.delete("/sending", admin_sending::destroy);
     route.post("/sending/test", admin_sending::test);

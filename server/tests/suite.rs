@@ -24,6 +24,7 @@ mod client;
 mod component_http;
 mod compression;
 mod csp;
+mod dead_servers;
 mod deploy;
 mod device_stores;
 mod file_actions;
@@ -57,10 +58,12 @@ mod nextcloud_sharees;
 mod nextcloud_shares;
 #[path = "overlap/main.rs"]
 mod overlap;
+mod page_files;
 mod pages;
 mod paging;
 mod places;
 mod position;
+mod previous_page;
 #[cfg(test)]
 #[path = "../../crates/runtime/tests/suite/program.rs"]
 mod program;

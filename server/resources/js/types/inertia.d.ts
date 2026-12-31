@@ -1,5 +1,5 @@
 import '@inertiajs/core'
-import type { AccessContextView, AiTestResult, Begins, InstalledApp, InstanceInfo, Me, NotificationFeed, Openers, OutgoingTestView, Preferences } from './api'
+import type { AccessContextView, AiTestResult, Begins, InstalledApp, InstanceInfo, Me, NotificationFeed, Openers, OutgoingTestView, TrashNotice, Preferences } from './api'
 
 declare module '@inertiajs/core' {
   export interface InertiaConfig {
@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
       toast?: string
       aiTest?: AiTestResult
       sendingTest?: OutgoingTestView
+      trashed?: TrashNotice
     }
   }
 }

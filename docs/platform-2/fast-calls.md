@@ -147,7 +147,7 @@ Without such a test, because the promise does not hold there:
 | A request that has begun, also a download or an answer of an app | To its end | What it was allowed when it began |
 | An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
 | Database logins of an app (`crates/store/src/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
-| An action the assistant waits to have confirmed (`crates/assistant/src/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
+| An action the assistant waits to have confirmed (`crates/core/src/confirmations.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
 | Keys and addresses of a sign-in provider (`crates/sso`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
 | Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
 

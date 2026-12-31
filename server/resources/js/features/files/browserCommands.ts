@@ -2,7 +2,6 @@ import type { KeyboardEvent } from 'react'
 import { router } from '@inertiajs/react'
 import type { FileEntry, Openers } from '@/types/api'
 import { openByApp, openWith } from '@/features/opening/light'
-import { downloadArchive } from '@/http/archive'
 import { triggerDownload } from '@/http/download'
 import { tNow } from '@/i18n'
 import { notifyError } from '@/ui/dom/snackbar'
@@ -26,9 +25,12 @@ export type CommandContext = {
 }
 
 function downloadTogether(entries: readonly FileEntry[]): void {
-  void downloadArchive(entries.map((entry) => entry.id)).then((problem) => {
-    if (problem) notifyError(tNow(problem))
-  })
+  void import('@/http/archive')
+    .then(({ downloadArchive }) => downloadArchive(entries.map((entry) => entry.id)))
+    .catch(() => 'error.network' as const)
+    .then((problem) => {
+      if (problem) notifyError(tNow(problem))
+    })
 }
 
 export function perform(context: CommandContext, action: ActionId, entries: readonly FileEntry[]): void {

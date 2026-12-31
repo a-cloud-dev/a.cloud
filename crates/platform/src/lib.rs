@@ -52,7 +52,7 @@ pub use search::entry_page;
 pub use blobs::{
     AppBlobs, BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob, PluginFile, Uploader, Uploads,
 };
-pub use config::{Settings, declared_settings};
+pub use config::{Settings, declared_settings, write_on as configure_on};
 pub use directory::{Directory, Party, PartyRef, Position};
 pub use farewells::clear_farewells;
 pub use files::{
@@ -269,6 +269,7 @@ fn fault(error: CapabilityError) -> Fault {
         CapabilityError::NotFound => Fault::new(FaultKind::NotFound, ""),
         CapabilityError::Invalid(message) => Fault::new(FaultKind::Invalid, message),
         CapabilityError::Conflict(message) => Fault::new(FaultKind::Conflict, message),
+        CapabilityError::Refused(refused) => Fault::new(FaultKind::Conflict, refused.sentence),
         CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),
         CapabilityError::Unavailable => Fault::new(FaultKind::Unavailable, ""),
     }

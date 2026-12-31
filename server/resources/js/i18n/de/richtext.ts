@@ -1,6 +1,6 @@
-import type { enRichtext } from '../en/richtext'
+import type { en } from '../en/richtext'
 
-export const deRichtext: Record<keyof typeof enRichtext, string> = {
+export const de: Record<keyof typeof en, string> = {
   'rt.bold': 'Fett',
   'rt.italic': 'Kursiv',
   'rt.underline': 'Unterstrichen',
@@ -122,10 +122,6 @@ export const deRichtext: Record<keyof typeof enRichtext, string> = {
   'rt.link.remove': 'Link entfernen',
   'rt.link.invalid': 'Nur http-, https-, mailto- und tel-Adressen sind erlaubt.',
   'rt.apply': 'Übernehmen',
-  'rt.picker.document': 'Farben im Dokument',
-  'rt.picker.custom': 'Eigene Farbe (Hex)',
-  'rt.picker.add': 'Diese Farbe verwenden',
-  'rt.picker.none': 'Keine',
   'rt.attach.failed': 'Die Datei konnte nicht hochgeladen werden',
   'rt.editor': 'Text',
   'rt.invalid': 'Dieser Text kann nicht angezeigt werden.',

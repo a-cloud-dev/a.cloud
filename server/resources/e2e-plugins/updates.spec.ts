@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
-import { enter, requestLog } from './shell.ts'
+import { expect, test, type Page, type Request } from '@playwright/test'
+import { painted, timePasses } from '../e2e/support/moments.ts'
+import { enter, requestLog, update } from './shell.ts'
 
 test.beforeEach(async ({ page }) => {
   await enter(page)
@@ -7,9 +8,22 @@ test.beforeEach(async ({ page }) => {
 
 const editor = (page: Page) => page.locator('.ProseMirror')
 
-const update = (page: Page) => page.request.post('/__mock/plugins/update')
+const kept = (page: Page, words: string) => expect(page.getByText(`"text":"${words}"`)).toBeVisible()
 
 const editions = async (page: Page) => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
+
+const editionOf = (request: Request): string | undefined => request.headers()['x-plugin-edition']
+
+async function hearsOfTheUpdateWhileWriting(page: Page, words: string): Promise<void> {
+  const firstLetter = page.waitForRequest((request) => editionOf(request) !== undefined)
+  await page.keyboard.type(words.slice(0, 5), { delay: 40 })
+  const before = editionOf(await firstLetter)
+
+  const knowsOfTheUpdate = page.waitForRequest((request) => ![undefined, before].includes(editionOf(request)))
+  await update(page)
+  await page.keyboard.type(words.slice(5), { delay: 40 })
+  await knowsOfTheUpdate
+}
 
 async function reloadAgainIfTheQuestionWasWithdrawn(page: Page, words: string): Promise<void> {
   await page.evaluate(() => Object.assign(window, { isBefore: true }))
@@ -45,7 +59,7 @@ test('whoever writes goes on at the same place without a click when the app is u
 test('letters still on their way when the app is updated are in the text', async ({ page }) => {
   await writeAround(page)
   const before = await editor(page).elementHandle()
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens at noon')
   await page.request.post('/__mock/rooms/slow?line=700')
   await page.keyboard.type(' again', { delay: 30 })
 
@@ -60,7 +74,7 @@ test('letters still on their way when the app is updated are in the text', async
 
 test('letters still on their way are in the text when somebody reloads before the page hears of the update', async ({ page }) => {
   await writeAround(page)
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens at noon')
   await page.request.post('/__mock/rooms/slow?line=700')
   await page.keyboard.type(' again', { delay: 30 })
 
@@ -71,9 +85,41 @@ test('letters still on their way are in the text when somebody reloads before th
   await page.request.post('/__mock/rooms/slow?')
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
   expect(await editions(page)).toBe(2)
-  await page.waitForTimeout(500)
+  await kept(page, 'Pier 4 opens again at noon')
   await page.reload()
   await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+})
+
+test('whoever wrote offline while the app was updated keeps every word and can go on', async ({ page, context, request }) => {
+  await writeAround(page)
+  await kept(page, 'Pier 4 opens at noon')
+  const refused = page.waitForResponse((response) => response.url().endsWith('/live/draft/1/join') && response.status() === 409)
+  await context.setOffline(true)
+  await page.keyboard.type(' again', { delay: 30 })
+  await request.post('/__mock/plugins/update?unheard')
+
+  await context.setOffline(false)
+  await refused
+
+  await expect.poll(() => editions(page)).toBe(2)
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+  await page.keyboard.type(' today', { delay: 30 })
+  await expect(page.getByText(/"text":"Pier 4 opens again today at noon"/)).toBeVisible({ timeout: 15_000 })
+})
+
+test('whoever comes back with a form token that ran out writes on, and is not told that access was withdrawn', async ({ page, context }) => {
+  await writeAround(page)
+  await kept(page, 'Pier 4 opens at noon')
+  await context.addCookies([{ name: 'XSRF-TOKEN', value: 'ran-out', url: new URL('/', page.url()).href }])
+  const refused = page.waitForResponse((response) => response.url().endsWith('/live/draft/1/ops') && response.status() === 403)
+
+  await page.keyboard.type(' again', { delay: 30 })
+  await refused
+
+  await expect(page.getByText(/"text":"Pier 4 opens again at noon"/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('You can no longer write here')).toHaveCount(0)
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
 })
 
 test('a text that cannot be opened again after an update says so', async ({ page }) => {
@@ -102,16 +148,32 @@ test('a page takes the update as soon as nothing on it is unsaved any more', asy
   await expect(page.getByText('Sent Yes, at eight, And bring the oars')).toBeVisible()
 })
 
-test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
-  const words = 'Pier 4 is'
+test('whoever stops to think for ten minutes in a plain field loses no letter to an update', async ({ page }) => {
+  await page.clock.install()
   await page.goto('/apps/showcase/echo')
   const note = page.getByLabel('Note', { exact: true })
   await note.click()
-  await page.keyboard.type(words.slice(0, 5), { delay: 40 })
+  await hearsOfTheUpdateWhileWriting(page, 'Pier 4 is')
 
-  await update(page)
-  await page.keyboard.type(words.slice(5), { delay: 40 })
-  await page.waitForTimeout(1500)
+  await page.clock.fastForward('10:00')
+  await page.keyboard.type(' open', { delay: 40 })
+
+  await expect(note).toBeFocused()
+  await expect(note).toHaveValue('Pier 4 is open')
+  expect(await editions(page)).toBe(1)
+  await note.blur()
+  await timePasses(page, 1000)
+  await expect.poll(() => editions(page)).toBe(2)
+  await expect(note).toHaveValue('Pier 4 is open')
+})
+
+test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
+  const words = 'Pier 4 is still'
+  await page.goto('/apps/showcase/echo')
+  const note = page.getByLabel('Note', { exact: true })
+  await note.click()
+  await hearsOfTheUpdateWhileWriting(page, words)
+  await painted(page)
   await expect(note).toBeFocused()
   await page.keyboard.type(' open', { delay: 40 })
   await expect(note).toHaveValue(`${words} open`)

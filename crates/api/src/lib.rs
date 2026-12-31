@@ -17,6 +17,8 @@ mod identity;
 mod installing;
 mod instance;
 mod live;
+mod manage;
+mod managers;
 mod notifications;
 mod opening;
 mod outgoing;
@@ -83,7 +85,7 @@ pub use error::ApiError;
 pub use files::{
     CreateFolderRequest, Crumb, EntryPage, FileActivity, FileComment, FileEntry, FileList,
     FileLocation, FilePlace, FileVersion, FilesAction, FilesActionRequest, FolderView, LocationTop,
-    NewFileComment, PlaceKind, RelocateRequest, SelectedIds,
+    NewFileComment, PlaceKind, RelocateRequest, SelectedIds, TrashNotice,
 };
 pub use health::{HealthCheckView, HealthFact, HealthStatus, StorageSummaryView, StorageUserView};
 pub use home::{FilesHome, Suggestion, SuggestionReason};
@@ -110,6 +112,17 @@ pub use live::{
     LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,
     LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
     LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest,
+};
+pub use manage::{
+    ManageAdoptRequest, ManageApplyRequest, ManagePlanRequest, ManagePlanView, ManageProblem,
+    OfferedSetting, OfferedSettings, PlannedAction, PlannedApp, WantedApp, WantedPool,
+    WantedSecret, WantedServer, WantedSource, WantedState,
+};
+pub use managers::{
+    AllowManagementRequest, CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest,
+    EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing, ManagementRefusalCode,
+    ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView,
+    ManagerView, StopLeftBehind, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
@@ -138,8 +151,8 @@ pub use security::{
     AdminSecurityOverview, PasswordPolicyRequest, SessionUsageView, TokenUsageView,
 };
 pub use sharing::{
-    CreateShareRequest, NewShareGrantee, PasswordUpdate, PublicPasswordRequest, PublicShare, Role,
-    ShareGrantee, SharePerson, ShareTargets, ShareView, UpdateShareRequest,
+    CreateShareRequest, LinkRules, NewShareGrantee, PasswordUpdate, PublicPasswordRequest,
+    PublicShare, Role, ShareGrantee, SharePerson, ShareTargets, ShareView, UpdateShareRequest,
 };
 pub use start::{AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem};
 pub use store::{

@@ -5,6 +5,7 @@ use acloud_api::{
 use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
+use acloud_base::Refused;
 use acloud_plugins::listing::localized;
 use acloud_rights::PROVIDER_OFF;
 use acloud_store::Error as StoreError;
@@ -94,6 +95,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::LeftData { .. }
+        | ComponentError::SetIsBusy
         | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
@@ -106,7 +108,27 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::UnsupportedCapability { .. }
         | ComponentError::PortTaken { .. }) => Failure::invalid("capability", refused.to_string()),
         ComponentError::Core(error) => error.into(),
+        managed @ (ComponentError::Managed { .. }
+        | ComponentError::InSet { .. }
+        | ComponentError::NotTaken { .. }
+        | ComponentError::NeedsTakeover { .. }
+        | ComponentError::NeedsAllowance { .. }
+        | ComponentError::Distrusted { .. }
+        | ComponentError::Stopped(_)
+        | ComponentError::NeedsApproval { .. }) => {
+            let refused = managed.refused().map(management_refusal);
+            refused.unwrap_or_else(|| Failure::from(laravel::abort(409)))
+        }
     }
+}
+
+pub(crate) fn management_refusal(refused: Refused) -> Failure {
+    let input = InvalidInput::new().with("management", refused.code);
+    let input = refused
+        .parts
+        .into_iter()
+        .fold(input, |input, (part, value)| input.with(part, value));
+    Failure::from(laravel::Error::from(input))
 }
 
 fn needs_update(plugin: String, reason: &str) -> Failure {
@@ -120,12 +142,13 @@ fn needs_update(plugin: String, reason: &str) -> Failure {
     Failure::from(laravel::Error::from(input))
 }
 
-pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
+pub(crate) fn runtime_failure(error: RuntimeFailure) -> Failure {
     use acloud_runtime::Error as Engine;
 
     let status = match error {
         RuntimeFailure::Component(error) => return component_failure(error),
         RuntimeFailure::Core(error) => return error.into(),
+        RuntimeFailure::SourcesStay { error, .. } => return runtime_failure(*error),
         RuntimeFailure::Schema(failure) => return schema_failure(failure),
         RuntimeFailure::Prepare(Engine::Incompatible(reason)) => {
             return Failure::invalid("generation", format!("cannot be prepared: {reason}"));
@@ -185,6 +208,7 @@ fn schema_failure(failure: SchemaFailure) -> Failure {
         StoreError::Denied | StoreError::Base(acloud_base::Error::Forbidden) => {
             Failure::from(laravel::abort(403))
         }
+        StoreError::Refused(refused) => management_refusal(*refused),
         StoreError::NotFound => Failure::from(laravel::abort(404)),
         StoreError::Unavailable | StoreError::Base(_) => {
             tracing::error!(%failure, "a plugin database is unavailable");

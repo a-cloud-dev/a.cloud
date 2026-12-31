@@ -231,12 +231,14 @@ docker compose -f deploy/compose.yml ps
 
 With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in all three.
 
+**With several servers** the proxy in front has to ask each one for `/up` every 2 seconds, and a server needs up to 40 seconds to stop. With a proxy configuration of your own, enter both before the update: [Updating several servers](services.md#updating-several-servers) has an example. One server alone needs nothing new.
+
 > [!WARNING]
 > A database from before 0.7 cannot be updated: a.cloud does not start on it and changes nothing in it. The [notes for 0.7](releases/0.7.md) say what to do.
 
 ## Restore
 
-A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`.
+A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`. Keys of managers, with which apps are kept from a file, end with the restore, so that a revoked key does not come back: make new ones afterwards.
 
 1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`.
 2. Copy the backup to `/srv/acloud-backups`, readable for the user 65532: `sudo chown -R 65532:65532 /srv/acloud-backups`.

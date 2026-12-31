@@ -46,6 +46,19 @@ impl Page {
         }
     }
 
+    pub(super) async fn welcomed(&mut self) -> Option<String> {
+        loop {
+            let block = self.block().await;
+            let is = |name: &str| block.lines().any(|line| line == format!("event: {name}"));
+            if is("later") {
+                return None;
+            }
+            if is("hello") {
+                return Some(data_of(&block));
+            }
+        }
+    }
+
     pub(super) async fn message(&mut self, kind: &str) -> Value {
         self.any(&[kind]).await
     }

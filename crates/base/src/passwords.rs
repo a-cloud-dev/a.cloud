@@ -1,8 +1,7 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use bcrypt::Version;
+use sqlx::{PgConnection, PgPool};
 
-use crate::{Error, Result};
+use crate::{Error, Result, settings};
 
 const BCRYPT_COST: u32 = 12;
 const FRAMEWORK_VERSION: Version = Version::TwoY;
@@ -10,17 +9,31 @@ pub const MIN_PASSWORD_LENGTH: usize = 10;
 pub const MIN_FLOOR_LENGTH: usize = 8;
 pub const MAX_MINIMUM_LENGTH: usize = 64;
 const MAX_BCRYPT_BYTES: usize = 72;
-static MINIMUM: AtomicUsize = AtomicUsize::new(MIN_PASSWORD_LENGTH);
+pub const MINIMUM_KEY: &str = "password_min_length";
+pub const RULE_UNREAD: &str = "the cloud cannot be reached just now, nothing was changed";
 
-pub fn minimum_length() -> usize {
-    MINIMUM.load(Ordering::Relaxed)
+pub async fn minimum_length(c: &mut PgConnection) -> Result<usize> {
+    let stored = settings(c, &[MINIMUM_KEY]).await?;
+    let length = stored
+        .get(MINIMUM_KEY)
+        .and_then(|text| text.trim().parse::<usize>().ok());
+    Ok(length.map_or(MIN_PASSWORD_LENGTH, |length| {
+        length.clamp(MIN_FLOOR_LENGTH, MAX_MINIMUM_LENGTH)
+    }))
 }
 
-pub fn set_minimum_length(length: usize) {
-    MINIMUM.store(
-        length.clamp(MIN_FLOOR_LENGTH, MAX_MINIMUM_LENGTH),
-        Ordering::Relaxed,
-    );
+pub fn unread_rule(error: Error) -> Error {
+    tracing::warn!(%error, "the password rule cannot be read, so no new password is taken");
+    Error::invalid("password", RULE_UNREAD)
+}
+
+async fn rule(db: &PgPool) -> Result<usize> {
+    minimum_length(&mut *db.acquire().await?).await
+}
+
+pub async fn hash_new_password(db: &PgPool, password: String) -> Result<String> {
+    let minimum = rule(db).await.map_err(unread_rule)?;
+    hash_password(minimum, password).await
 }
 
 pub async fn verify_hash(password: String, hash: String) -> Result<bool> {
@@ -34,8 +47,7 @@ pub async fn verify_hash(password: String, hash: String) -> Result<bool> {
     )
 }
 
-pub async fn hash_password(password: String) -> Result<String> {
-    let minimum = minimum_length();
+pub async fn hash_password(minimum: usize, password: String) -> Result<String> {
     if password.chars().count() < minimum {
         return Err(Error::invalid(
             "password",
