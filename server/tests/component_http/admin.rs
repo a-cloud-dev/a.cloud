@@ -59,10 +59,7 @@ async fn the_page_lists_versions_sources_and_requests_by_their_raw_names() {
             {"capability": "http", "resource": "api.example.test", "supported": true},
         ])
     );
-    assert!(source_is_trusted(
-        &engine,
-        &format!("{TAIL}-registry")
-    ));
+    assert!(source_is_trusted(&engine, &format!("{TAIL}-registry")));
     assert!(engine["review"].is_null());
     assert!(engine["runtime"]["active"].is_null());
 }
@@ -299,10 +296,7 @@ async fn only_administrators_reach_the_page_and_every_action() {
     let engine = world.engine(&world.app, "").await;
     assert_eq!(engine["approvals"], json!([]));
     assert_eq!(of(&engine["versions"], TAIL)["enabled"], true);
-    assert!(source_is_trusted(
-        &engine,
-        &format!("{TAIL}-registry")
-    ));
+    assert!(source_is_trusted(&engine, &format!("{TAIL}-registry")));
     let cloud = world.app.resolve::<Cloud>().await;
     let active = acloud_apps::standing(&mut cloud.connection().await.expect("active"), "default")
         .await

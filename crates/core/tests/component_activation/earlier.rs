@@ -9,7 +9,7 @@ use crate::support::{SCOPE, TestResult, World, authority_of, spec, world};
 const APP: &str = "app";
 const VERSIONS: [&str; 3] = ["1.0.0", "1.1.0", "1.2.0"];
 
-async fn edition(world: &World, version: &'static str) -> TestResult<ArtifactRef> {
+pub(super) async fn edition(world: &World, version: &'static str) -> TestResult<ArtifactRef> {
     let staged = world.stage(spec(APP).version(version)).await?;
     sqlx::query(
         "INSERT INTO plugin_component_pages
@@ -34,7 +34,7 @@ async fn updated(world: &World, versions: &[&'static str]) -> TestResult<Vec<Art
     Ok(editions)
 }
 
-async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
+pub(super) async fn is_reachable(world: &World, edition: &ArtifactRef) -> TestResult<bool> {
     let other = ArtifactRef::new(APP, "of-no-release");
     let found = acloud_apps::pages::bundle(
         &mut *world.cloud.connection().await?,

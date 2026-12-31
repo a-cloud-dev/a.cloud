@@ -1478,6 +1478,9 @@ tests = [
   "crates/core/tests/component_activation/withdrawn.rs::a_withdrawal_that_is_lifted_asks_no_more_and_counts_again_when_it_returns",
   "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_an_update_at_the_same_moment_never_leave_the_version_running",
   "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_switching_on_at_the_same_moment_leave_the_app_off",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_ends_the_pages_of_the_earlier_version_it_names_and_a_warning_ends_none",
+  "crates/core/tests/component_activation/withdrawn.rs::an_overruled_version_keeps_its_pages_after_the_next_update",
+  "server/tests/component_http/surface_late.rs::a_days_old_edition_ends_when_its_registry_stops_that_version",
   "server/resources/js/features/store/Withdrawn.dom.test.tsx::a stopped app says why and asks before it is turned on again",
 ]
 [feature.ui]

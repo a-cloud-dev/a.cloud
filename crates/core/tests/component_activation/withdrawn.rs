@@ -7,14 +7,16 @@ use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use sqlx::PgPool;
 
+use crate::earlier::{edition, is_reachable};
 use crate::samples::{index, source};
-use crate::support::{SCOPE, TestResult, World, spec, world};
+use crate::support::{SCOPE, TestResult, World, world};
 use crate::who_may::administrator;
 
 struct Shop {
     world: World,
     first: ArtifactRef,
     second: ArtifactRef,
+    third: ArtifactRef,
     root: i64,
 }
 
@@ -35,8 +37,9 @@ async fn shop(db: PgPool) -> TestResult<Shop> {
         id.clone_into(&mut registry.id);
         committed(&world.cloud, async |tx| add(tx, &registry, &by).await).await?;
     }
-    let first = world.stage(spec("app")).await?;
-    let second = world.stage(spec("app").version("2.0.0")).await?;
+    let first = edition(&world, "1.0.0").await?;
+    let second = edition(&world, "2.0.0").await?;
+    let third = edition(&world, "3.0.0").await?;
     sqlx::query("UPDATE plugins SET source_registry_id = 'source' WHERE id = 'app'")
         .execute(&world.db)
         .await?;
@@ -45,6 +48,7 @@ async fn shop(db: PgPool) -> TestResult<Shop> {
         world,
         first,
         second,
+        third,
         root,
     })
 }
@@ -256,5 +260,42 @@ async fn a_stop_and_switching_on_at_the_same_moment_leave_the_app_off(db: PgPool
         assert!(on.is_ok() || is_withdrawn(&on));
         assert!(!shop.is_on().await?, "round {round}");
     }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_stop_ends_the_pages_of_the_earlier_version_it_names_and_a_warning_ends_none(
+    db: PgPool,
+) -> TestResult {
+    let shop = shop(db).await?;
+    for version in [&shop.first, &shop.second, &shop.third] {
+        shop.world.activate(&[version]).await?;
+    }
+    for (stops, expected) in [(false, [true, true]), (true, [false, true])] {
+        shop.read("source", &[withdrawal(Some("1.0.0"), stops)])
+            .await?;
+
+        let first = is_reachable(&shop.world, &shop.first).await?;
+        let second = is_reachable(&shop.world, &shop.second).await?;
+        assert_eq!([first, second], expected, "stops: {stops}");
+        assert!(shop.is_on().await?, "the newest version runs");
+    }
+    shop.read("source", &[]).await?;
+    assert!(is_reachable(&shop.world, &shop.first).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_overruled_version_keeps_its_pages_after_the_next_update(db: PgPool) -> TestResult {
+    let shop = shop(db).await?;
+    shop.world.activate(&[&shop.first]).await?;
+    shop.read("source", &[withdrawal(Some("1.0.0"), true)])
+        .await?;
+    shop.overrule("1.0.0").await?;
+    shop.world.turn("app", true).await?;
+
+    shop.world.activate(&[&shop.second]).await?;
+
+    assert!(is_reachable(&shop.world, &shop.first).await?);
     Ok(())
 }
