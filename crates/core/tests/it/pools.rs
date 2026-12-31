@@ -177,3 +177,52 @@ async fn limits_follow_the_servers_that_work_for_an_app(db: PgPool) {
     assert_eq!([own.logins("chat"), general.logins("chat")], [8, 4]);
     assert_eq!(own.logins("mail"), 4);
 }
+
+fn opens(cloud: &Cloud, parts: &[&str]) {
+    let parts = parts.iter().map(ToString::to_string);
+    cloud.servers.has_open(parts.collect());
+}
+
+#[sqlx::test]
+async fn a_general_server_holds_a_port_until_the_pool_has_it_open(db: PgPool) {
+    let (general, own) = (world(db.clone()), world(db.clone()));
+    let (general, own) = (&general.cloud, &own.cloud);
+    in_a_pool(general, "chat", "talk").await;
+    general.servers.join(line("", &ALL)).await.unwrap();
+    own.servers.join(line("talk", &ALL)).await.unwrap();
+    assert!(duty(general).await.holds_ports_of("chat"), "not open yet");
+    assert!(own.servers.duty().holds_ports_of("chat"));
+    assert!(!own.servers.duty().holds_ports_of("mail"));
+
+    opens(own, &["chat", "mail", "gone"]);
+    duty(own).await;
+    assert!(!duty(general).await.holds_ports_of("chat"));
+    assert!(duty(general).await.holds_ports_of("mail"));
+
+    opens(own, &[]);
+    passes(&db, 25).await;
+    duty(own).await;
+    assert!(!duty(general).await.holds_ports_of("chat"));
+    passes(&db, 10).await;
+    duty(own).await;
+    assert!(duty(general).await.holds_ports_of("chat"));
+}
+
+#[sqlx::test]
+async fn connections_are_divided_by_the_servers_that_hold_the_port(db: PgPool) {
+    let worlds: Vec<_> = (0..4).map(|_| world(db.clone())).collect();
+    let [own, general @ ..] = worlds.as_slice() else {
+        panic!("four servers");
+    };
+    in_a_pool(&own.cloud, "chat", "talk").await;
+    for one in general {
+        one.cloud.servers.join(line("", &ALL)).await.unwrap();
+    }
+    own.cloud.servers.join(line("talk", &ALL)).await.unwrap();
+
+    let (own, general) = (duty(&own.cloud).await, duty(&general[0].cloud).await);
+
+    assert_eq!(own.holders_of_ports("chat"), 1);
+    assert_eq!(general.holders_of_ports("chat"), 4);
+    assert_eq!(general.holders_of_ports("mail"), 3);
+}

@@ -19,6 +19,8 @@ const LIVING: &str = "SELECT pool, count(*) FROM cloud_servers
     WHERE abs(seen_at - extract(epoch FROM now())) < $1 GROUP BY pool";
 const SIGNS: &str = "SELECT pool, work FROM pool_signs
     WHERE abs(seen_at - extract(epoch FROM now())) < $1";
+const OPEN_PARTS: &str = "SELECT plugin_id FROM part_signs
+    WHERE abs(seen_at - extract(epoch FROM now())) < $1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Work {
@@ -52,6 +54,7 @@ pub struct Seen {
     pub servers: BTreeMap<String, usize>,
     pub signs: BTreeSet<(String, String)>,
     pub pools: BTreeMap<String, BTreeSet<String>>,
+    pub open_parts: BTreeSet<String>,
 }
 
 impl Seen {
@@ -61,6 +64,10 @@ impl Seen {
             .fetch_all(&mut *c)
             .await?;
         let signs: Vec<(String, String)> = sqlx::query_as(SIGNS)
+            .bind(SIGN_SECONDS)
+            .fetch_all(&mut *c)
+            .await?;
+        let open_parts: Vec<String> = sqlx::query_scalar(OPEN_PARTS)
             .bind(SIGN_SECONDS)
             .fetch_all(&mut *c)
             .await?;
@@ -75,6 +82,7 @@ impl Seen {
                 .into_iter()
                 .map(|pool| (pool.name, pool.apps.into_iter().collect()))
                 .collect(),
+            open_parts: open_parts.into_iter().collect(),
         })
     }
 
@@ -145,6 +153,22 @@ impl Duty {
             Some(_) if self.is_general() => Part::Helps,
             Some(_) => Part::Leaves,
             None => self.of_other_apps(),
+        }
+    }
+
+    pub fn holds_ports_of(&self, app: &str) -> bool {
+        match self.of(app) {
+            Part::Whole { .. } | Part::Shared { .. } => true,
+            Part::Helps => !self.seen.open_parts.contains(app),
+            Part::Leaves => false,
+        }
+    }
+
+    pub fn holders_of_ports(&self, app: &str) -> usize {
+        match self.of(app) {
+            Part::Whole { .. } => self.seen.of(&self.pool),
+            Part::Shared { servers } => servers,
+            Part::Helps | Part::Leaves => self.seen.living(),
         }
     }
 

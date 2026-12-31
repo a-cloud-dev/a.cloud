@@ -3484,7 +3484,7 @@ tests = [
 [[feature]]
 id = "plugins.pools.work"
 area = "plugins"
-title = "A trial: a server that names a pool does the work of the apps in it, the other servers do the rest and take over when the pool is gone or stuck"
+title = "A trial: a server that names a pool does the work of the apps in it and holds their ports, the other servers do the rest and take over when the pool is gone or stuck"
 status = "planned"
 ui = { route = "/admin/health", control = "No page yet: ACLOUD_POOL of a server, and its log" }
 endpoints = []
@@ -3495,6 +3495,12 @@ tests = [
   "crates/core/tests/it/pools.rs::a_server_of_an_unknown_pool_leaves_all_work_and_learns_of_its_pool",
   "crates/core/tests/it/pools.rs::a_clock_that_was_set_back_keeps_no_dead_pool_alive",
   "crates/core/tests/it/pools.rs::limits_follow_the_servers_that_work_for_an_app",
+  "crates/core/tests/it/pools.rs::a_general_server_holds_a_port_until_the_pool_has_it_open",
+  "crates/core/tests/it/pools.rs::connections_are_divided_by_the_servers_that_hold_the_port",
+  "server/tests/component_http/parts_pool.rs::only_the_pool_holds_the_port_until_it_is_gone_and_again_when_it_is_back",
+  "server/tests/component_http/parts_pool.rs::a_port_that_the_pool_cannot_open_is_held_by_the_general_servers",
+  "server/tests/component_http/parts_pool.rs::whoever_loses_the_right_is_cut_off_also_while_the_port_moves",
+  "server/tests/component_http/parts_pool.rs::a_server_of_a_pool_opens_the_ports_of_others_when_it_is_the_only_one",
   "server/tests/component_http/pool_work.rs::the_jobs_of_an_app_run_in_its_pool_and_elsewhere_only_when_the_pool_is_gone",
   "server/tests/component_http/pool_work.rs::a_server_of_an_unknown_pool_takes_no_jobs_and_answers_pages",
   "server/tests/component_http/pool_work.rs::a_server_of_a_pool_does_the_work_of_all_when_it_is_the_only_one",

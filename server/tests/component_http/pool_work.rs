@@ -20,7 +20,7 @@ const NOTES: &str = "notes";
 const JOBS: usize = 100;
 const LOOKS: usize = 40;
 
-async fn joined(app: &Application, pool: &str) {
+pub(super) async fn joined(app: &Application, pool: &str) {
     let line = Line {
         version: "0.8.5".to_owned(),
         zone: None,
@@ -33,7 +33,7 @@ async fn joined(app: &Application, pool: &str) {
     cloud.servers.join(line).await.expect("join");
 }
 
-async fn stays(app: &Application) {
+pub(super) async fn stays(app: &Application) {
     app.resolve::<Cloud>()
         .await
         .servers
@@ -42,7 +42,7 @@ async fn stays(app: &Application) {
         .expect("stay");
 }
 
-async fn in_the_pool(cloud: &Cloud, app: &str) {
+pub(super) async fn in_the_pool(cloud: &Cloud, app: &str) {
     committed(cloud, async |tx| {
         let by = By::System("test");
         set_pool(tx, "talk", 1, &by).await?;

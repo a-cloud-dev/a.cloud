@@ -76,10 +76,12 @@ pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
 }
 
 pub async fn age_signs(db: &PgPool, seconds: i64) -> Result<()> {
-    sqlx::query("UPDATE pool_signs SET seen_at = seen_at - $1")
-        .bind(seconds)
-        .execute(db)
-        .await?;
+    for statement in [
+        "UPDATE pool_signs SET seen_at = seen_at - $1",
+        "UPDATE part_signs SET seen_at = seen_at - $1",
+    ] {
+        sqlx::query(statement).bind(seconds).execute(db).await?;
+    }
     Ok(())
 }
 

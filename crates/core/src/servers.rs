@@ -5,7 +5,7 @@ pub use duty::{Duty, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
@@ -35,6 +35,10 @@ const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, conne
 const SIGN: &str = "INSERT INTO pool_signs (pool, work, seen_at)
     SELECT $1, work, extract(epoch FROM now())::bigint FROM unnest($2::text[]) AS work
     ON CONFLICT (pool, work) DO UPDATE SET seen_at = excluded.seen_at";
+const SIGN_PARTS: &str = "INSERT INTO part_signs (plugin_id, seen_at)
+    SELECT plugin_id, extract(epoch FROM now())::bigint FROM app_places
+    WHERE pool = $1 AND plugin_id = ANY($2) ORDER BY plugin_id
+    ON CONFLICT (plugin_id) DO UPDATE SET seen_at = excluded.seen_at";
 const HAS_TABLE: &str = "SELECT to_regclass('public.cloud_servers') IS NOT NULL";
 const GONE: &str = "SELECT name FROM cloud_servers
     WHERE abs(seen_at - extract(epoch FROM now())) > $1 AND EXISTS (
@@ -76,6 +80,7 @@ struct Own {
     is_leaving: AtomicBool,
     living: Arc<AtomicUsize>,
     duties: Duties,
+    open_parts: RwLock<BTreeSet<String>>,
     heart: Mutex<Option<PgConnection>>,
 }
 
@@ -117,6 +122,7 @@ impl Servers {
                 is_leaving: AtomicBool::new(false),
                 living: Arc::new(AtomicUsize::new(1)),
                 duties: Duties::default(),
+                open_parts: RwLock::default(),
                 heart: Mutex::new(None),
             }),
         }
@@ -145,6 +151,17 @@ impl Servers {
 
     pub fn duty(&self) -> Arc<Duty> {
         self.own.duties.now()
+    }
+
+    pub fn has_open(&self, parts: BTreeSet<String>) {
+        let open = &self.own.open_parts;
+        *open.write().unwrap_or_else(PoisonError::into_inner) = parts;
+    }
+
+    fn open_parts(&self) -> Vec<String> {
+        let open = &self.own.open_parts;
+        let open = open.read().unwrap_or_else(PoisonError::into_inner);
+        open.iter().cloned().collect()
     }
 
     fn follow(&self, line: &Line, seen: Seen) -> usize {
@@ -186,7 +203,7 @@ impl Servers {
         if let Some(reason) = too_many(together) {
             return Err(Error::invalid("DB_MAX_CONNECTIONS", reason));
         }
-        let seen = seen(&mut tx, &name, &line).await?;
+        let seen = seen(&mut tx, &name, (&line, &[])).await?;
         tx.commit().await?;
         self.follow(&line, seen);
         let _ = self.own.line.set(line);
@@ -207,14 +224,15 @@ impl Servers {
 
     async fn beat(&self, heart: &mut Option<PgConnection>, line: &Line) -> Result<Seen> {
         let name = self.name();
+        let open = self.open_parts();
         if let Some(mut c) = heart.take()
-            && let Ok(seen) = seen(&mut c, &name, line).await
+            && let Ok(seen) = seen(&mut c, &name, (line, &open)).await
         {
             *heart = Some(c);
             return Ok(seen);
         }
         let mut c = self.db.connect_options().connect().await?;
-        let seen = seen(&mut c, &name, line).await?;
+        let seen = seen(&mut c, &name, (line, &open)).await?;
         *heart = Some(c);
         Ok(seen)
     }
@@ -253,8 +271,12 @@ impl Servers {
     }
 }
 
-async fn seen(c: &mut PgConnection, name: &str, line: &Line) -> Result<Seen> {
+async fn seen(c: &mut PgConnection, name: &str, (line, open): (&Line, &[String])) -> Result<Seen> {
     write(c, name, line).await?;
+    if !open.is_empty() {
+        let signing = sqlx::query(SIGN_PARTS).bind(&line.pool).bind(open);
+        signing.execute(&mut *c).await?;
+    }
     Seen::now(c).await
 }
 
