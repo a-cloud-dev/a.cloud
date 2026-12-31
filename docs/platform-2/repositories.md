@@ -13,8 +13,8 @@ Each repository has one audience and one reason to change. All are in the organi
 
 `a.cloud` -> `sdk` <- `plugins`. The core never depends on `plugins`, not at build time and not in tests. Tests of the core use small fixture apps of its own.
 
-The contracts in `crates/platform/wit` and `crates/api/wit` belong to the core, which implements them. The components an app page draws with live in `sdk`; the core depends on them as `server/vendor/a-cloud-ui-<version>.tgz`, so every app changes its look together with the core.
+The contracts belong to the core, which implements them; [interfaces](interfaces/README.md) says where each one is. The components an app page draws with live in `sdk`; the core depends on them as `server/vendor/a-cloud-ui-<version>.tgz`, so every app changes its look together with the core.
 
 ## Why the official apps share one repository
 
-They are changed together often, and one developer can run all of them. Each still has its own version, WIT and package, builds alone, and imports nothing from a neighbour's source, only its published WIT. An app can therefore move out later without changes. Third-party apps live where their authors want.
+They are changed together often, and one developer can run all of them. Each still has its own version, WIT and package, builds alone, and imports nothing from a neighbour's source, only its published WIT. Code that Office and PDF share lies in `kit`. Third-party apps live where their authors want.

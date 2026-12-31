@@ -6,11 +6,11 @@ Du brauchst: ein Handy mit der unveränderten Nextcloud-App (Android: Play Store
 
 ## 1. Server starten (3 Minuten)
 
-Im Ordner des Projekts, genau wie in der README:
+Im Ordner des Projekts, wie in der README, dazu gleich ein Konto:
 
 ```sh
 deploy/setup.sh http://localhost:8080
-docker compose -f deploy/compose.yml up -d --build
+docker compose -f deploy/compose.yml up -d
 docker compose -f deploy/compose.yml exec acloud /app/acloud user:create handy --admin
 ```
 
@@ -39,7 +39,7 @@ Achtung: Solange der Tunnel läuft, ist dein Server unter dieser Adresse für je
 
 Prüfen: Öffne die Adresse im Browser des Handys. Du musst eine Seite von a.cloud sehen.
 
-Das Protokoll mitlesen (lass es in einem Fenster offen):
+Das Protokoll mitlesen (lass es in einem Fenster offen). Es zeigt Warnungen und Fehler, nicht jede einzelne Anfrage:
 
 ```sh
 docker compose -f deploy/compose.yml logs -f acloud
@@ -49,8 +49,8 @@ docker compose -f deploy/compose.yml logs -f acloud
 
 | # | Was du tust | Es ist gut, wenn |
 |---|-------------|------------------|
-| 1 | App öffnen, Adresse eintragen, "Anmelden" | Keine Meldung wie "kein Nextcloud-Server", "Server zu alt" oder "unbekannte Anmeldung". Im Protokoll: `GET /status.php` |
-| 2 | Der Browser öffnet sich. Als `handy` anmelden, "Zugriff gewähren" | Der Browser springt von selbst zurück in die App |
+| 1 | App öffnen, Adresse eintragen, "Anmelden" | Keine Meldung wie "kein Nextcloud-Server", "Server zu alt" oder "unbekannte Anmeldung" |
+| 2 | Der Browser öffnet sich. Als `handy` anmelden, "Zugriff erlauben" | Der Browser springt von selbst zurück in die App |
 | 3 | Dateiliste abwarten | Ordner und Dateien erscheinen, dein Name und der Speicherplatz stehen oben/in den Einstellungen |
 | 4 | Eine Datei im Browser des Rechners hochladen, in der App nach unten ziehen | Die Datei erscheint, lässt sich öffnen, die Vorschau zeigt sich |
 | 5 | Mit dem Plus eine Datei vom Handy hochladen, danach ein Video über 100 MB | Beides kommt auf dem Server an. Das große Video läuft bis zum Ende durch |
@@ -66,7 +66,7 @@ docker compose -f deploy/compose.yml logs -f acloud
 
 | # | Was du tust | Es ist gut, wenn |
 |---|-------------|------------------|
-| 1 | Konto hinzufügen, Adresse eintragen, Anmelden, im Browser "Zugriff gewähren" | Die App kommt von selbst zurück. Im Protokoll: `POST /index.php/login/v2`, dann mehrere `.../login/v2/poll` |
+| 1 | Konto hinzufügen, Adresse eintragen, Anmelden, im Browser "Zugriff erlauben" | Die App kommt von selbst zurück |
 | 2 | Dateiliste abwarten | Dateien und dein Name erscheinen |
 | 3 | Foto hochladen, danach ein Video über 100 MB | Beides kommt an |
 | 4 | Favorit setzen, suchen, umbenennen, verschieben, löschen, aus "Gelöschte Dateien" zurückholen | Jedes klappt |
@@ -85,4 +85,4 @@ Schreib auf:
 - die letzten 20 Zeilen aus dem Protokoll (`docker compose -f deploy/compose.yml logs --tail 20 acloud`),
 - Version der App und des Handy-Systems.
 
-Alles Weitere dazu steht in `conformance/CLIENT_ENDPOINTS.toml`: Suche dort den Pfad aus dem Protokoll, dann siehst du, was die App an dieser Stelle von der Antwort erwartet.
+Alles Weitere dazu steht in `conformance/CLIENT_ENDPOINTS.toml`: Suche dort die Stelle, an der es hakt (etwa Anmeldung, Hochladen oder Suche), dann siehst du, was die App von der Antwort erwartet.

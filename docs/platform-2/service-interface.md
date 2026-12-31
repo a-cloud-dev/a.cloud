@@ -1,8 +1,8 @@
 # A new field without a change to the core
 
-Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `crates/engine/src/parts` (which part runs, with which rights). The SDK has it. Connections to other servers and lookups of names exist too (below). Work without a visitor exists as `#[worker]`. Not built yet: other numbers for the limits.
+The permanently running part is in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `crates/engine/src/parts` (which part runs, with which rights). What is not built is named where it belongs.
 
-A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
+A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin.
 
 ## Running permanently
 
@@ -91,7 +91,7 @@ mod scanners {
 }
 ```
 
-**Working without a visitor.** `#[worker]` marks a function of the permanent part that runs without a connection, for example one that sends what waits; `#[worker(8)]` runs eight at once (**exists**).
+**Working without a visitor.** `#[worker]` marks a function of the permanent part that runs without a connection, for example one that sends what waits; `#[worker(8)]` runs eight at once.
 
 - A worker hears `tell` like a connection does: `news.listen("outbox")`, then `news.next(MINUTE).await?` waits for news, but a minute at most. News is a hint, so the worker asks the database with a step each time.
 - One that ends with an error or panics starts again after 1, 2, 4 seconds and so on up to 5 minutes. What failed stands on the health page, at the connections of the app, and goes away once the worker has run for a minute.
@@ -99,7 +99,7 @@ mod scanners {
 - Workers run on every node. Which one takes a piece of work is decided by a step that claims it with a time limit, so the work of a node that died is taken again. **A letter can then go out twice**: when the node dies between sending and recording. The guide of the SDK shows the claim and how to keep this rare.
 - `[[workers]]` with a `name` in the manifest comes from the code. An app with workers needs no port and no permission for them: what a worker does goes through steps and connections, which have their own. At most 64 workers per app and node.
 
-**Telling connections.** A connection says what it listens to, up to 100 names. `tell` names one of them, leaves after the changes are saved, carries at most 4 KiB and reaches the connections on every node. It is a hint, not a store: a protocol that must lose nothing listens first, then reads the state with a step. If a node may have missed something, its connections hear `Missed` and read again. In the interface it is `tell` of `acloud:platform/live`, so an app needs that permission (**exists**).
+**Telling connections.** A connection says what it listens to, up to 100 names. `tell` names one of them, leaves after the changes are saved, carries at most 4 KiB and reaches the connections on every node. It is a hint, not a store: a protocol that must lose nothing listens first, then reads the state with a step. If a node may have missed something, its connections hear `Missed` and read again. In the interface it is `tell` of `acloud:platform/live`, so an app needs that permission.
 
 **Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
 
@@ -109,7 +109,7 @@ mod scanners {
 
 **Fair shares.** Strangers get at most three quarters of an app's places; the rest is for signed-in people and the addresses they signed in from. The permanent part computes at most half of each second, and all parts of all apps together at most half of the cores, at least one; beyond that they are slowed, not ended. A part that computed less than a twentieth of a second in the current second does not wait for the shared bound.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports or workers and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, does not open, and the health page says so. The ports of the server itself are refused in the install dialog (**exists**).
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports or workers and a permanent part belong together, one without the other is refused. A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption. A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself. Choosing another outside port is not built. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, does not open, and the health page says so. The ports of the server itself are refused in the install dialog.
 
 **Behind a proxy.** A proxy or load balancer that passes TCP on hides the address of the client: all clients then look like one, share the 20 places of one address and lie in the zone of the proxy. Publish the ports of plugins directly. The PROXY protocol is not supported; if it comes, then only from addresses an administrator entered as proxies.
 
@@ -134,7 +134,7 @@ mod scanners {
 | Memory of the part | 64 MiB | The part ends and starts again |
 | Memory really used by all parts together | Half of what all plugins may use, so 256 MiB of 512 MiB on a server with 1 GiB | The next part does not start, a part that needs more ends; both wait until there is room, and the health page says so |
 
-A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. After a sign in it no longer counts as a stranger. After `identified()` alone it stays open past the 5 minutes, and it stops counting only if somebody has signed in with an account of the cloud from the same address since the part started, so an office behind one address is not locked out while a plugin cannot free strangers itself. The connections of an app's own accounts, which the server cannot check, therefore count as strangers of their address, 20 at most. A plugin that forgets the call stays at the stricter limits: its connections end after 5 minutes. A mail server that takes letters from strangers calls it as soon as a recipient is accepted. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
+A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. After a sign in it no longer counts as a stranger. After `identified()` alone it stays open past the 5 minutes, and it stops counting only if somebody has signed in with an account of the cloud from the same address since the part started, so an office behind one address is not locked out while a plugin cannot free strangers itself. The connections of an app's own accounts, which the server cannot check, therefore count as strangers of their address, 20 at most. A plugin that forgets the call stays at the stricter limits: its connections end after 5 minutes. A mail server that takes letters from strangers calls it as soon as a recipient is accepted. The numbers are fixed in `crates/runtime/src/service/limits.rs`; no setting changes them.
 
 ### Whose rights
 
@@ -182,13 +182,13 @@ mod notes {
 ```
 
 - A step has no person, like a job. It may use the plugin's own tables and blobs, events, jobs, notifications, secrets and `fetch`, as far as granted. `me()` answers the plugin itself with `is_service`; an error is everything that belongs to a person: files, calendars, address books, `allowed_to`.
-- `let person = connection.sign_in(name, password).await?` accepts only an app password the person made for this app, never the account password and never a password made for syncing or for another app (**exists**). All of them get the same plain answer. If somebody uses a real password of theirs that was made for something else, their security page says "Mail needs its own password" with a button to make one (**exists**). The server counts failed attempts per name and address. The plugin gets a handle, not a token.
-- A connection itself has no data: a call of the platform outside a step answers with an error that says to write a step, and the part goes on (**exists**).
+- `let person = connection.sign_in(name, password).await?` accepts only an app password the person made for this app, never the account password and never a password made for syncing or for another app. All of them get the same plain answer. If somebody uses a real password of theirs that was made for something else, their security page says "Mail needs its own password" with a button to make one. The server counts failed attempts per name and address. The plugin gets a handle, not a token.
+- A connection itself has no data: a call of the platform outside a step answers with an error that says to write a step, and the part goes on.
 - `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
 - When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
 - What remains: one part holds the connections of many people, and the password typed into a connection passes through the plugin. One made for the app opens nothing else, but a person can still type in another one by mistake, and the plugin sees it before the server refuses it. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
 
-### Connections to other servers and names (**exists**)
+### Connections to other servers and names
 
 A permanent part opens connections as well, for example to deliver letters. The part never resolves a name and never holds a socket.
 
@@ -215,22 +215,22 @@ why = { en = "Finds the server of a recipient", de = "Findet den Server eines Em
 
 ### Update, switching off, several nodes
 
-- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are asked to end one after the other in the first 5 s and have until 10 s to finish, then they are cut; clients connect again (**exists**). A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
-- **Stopping the server.** Nobody new comes in, every connection is asked to end at once, and steps still run, for at most 10 s (**exists**). With the SDK, `line()` answers `None` when nothing was begun, so quiet connections end immediately.
+- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are asked to end one after the other in the first 5 s and have until 10 s to finish, then they are cut; clients connect again. A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
+- **Stopping the server.** Nobody new comes in, every connection is asked to end at once, and steps still run, for at most 10 s. With the SDK, `line()` answers `None` when nothing was begun, so quiet connections end immediately.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
-- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Waiting because too many parts are running is no failure: the part begins as soon as another ends (**exists**). Switching the app off and on starts it again. Ten minutes without a failure start the count again.
+- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Waiting because too many parts are running is no failure: the part begins as soon as another ends. Switching the app off and on starts it again. Ten minutes without a failure start the count again.
 
 ### How a second node hears of a switch
 
 A node checks the active version before every call. A part that gets no call would never find out, so it has a notice of its own.
 
-Every node follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts is woken when that revision changes. Then it compares what runs with what should run and asks about every open connection again (**exists**).
+Every node follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts is woken when that revision changes. Then it compares what runs with what should run and asks about every open connection again.
 
 | What the node hears | What it does |
 | --- | --- |
 | Another version is active | Loads it, starts the new part, closes the old one as in an update |
-| It cannot load the new version | Ends the old part, opens no port, shows the reason, tries again after 30 s like today |
+| It cannot load the new version | Ends the old part, opens no port, shows the reason, tries again after 30 s |
 | Plugin off, port or right taken away, access of a person withdrawn, account disabled | Closes the connections concerned at once |
 | App password deleted, zone changed | The same |
 | Lease lost | Asks the database directly instead. If no answer has come 4 s after the last good one, every connection closes and the ports shut until it answers again |
@@ -239,9 +239,9 @@ Two versions side by side:
 
 - After the switch is saved, a node that has not confirmed it may run steps of the old version for at most 3 s, normally under half a second. The administrator's request waits for the confirmation.
 - The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
-- Both are true for every function of a plugin, not only for the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
+- Both are true for every function of a plugin, not only for the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused ([capabilities](capabilities.md)).
 
-Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 4 s, without a call (**exists**).
+Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 4 s, without a call.
 
 ### Where the sandbox does not carry it
 
@@ -249,9 +249,9 @@ Tested with two nodes on one database and quiet connections on both: a switched-
 - A Rust server built on tokio does not run as it is. Its author keeps the protocol code and writes the connections with the SDK.
 - Lookup of DNS records is missing in the sandbox; the server does it for the part.
 
-The server holds the connections, not the sandbox: in a trial this was faster, and the other way broke off under 200 busy connections. A native program beside the sandbox is not built.
+The server holds the connections, not the sandbox: in a trial the other way was slower and broke off under 200 busy connections. A native program beside the sandbox is not built.
 
-## What the core learns from the manifest (**exists**)
+## What the core learns from the manifest
 
 ```toml
 [[provides]]
@@ -269,19 +269,19 @@ subject = "person"
 text = { en = "Learn when mail changes", de = "..." }
 ```
 
-- Admission compares the lists with the component. An exported field interface without `[[provides]]` is refused, and so is a function in neither list or in a list without being exported. Interfaces of the engine (`wasi:`, `acloud:platform/`, `acloud:broker/`, `acloud:http/`, `acloud:page/`) need no entry, `plugin:<id>/…` may have one.
+- Admission compares the lists with the component. An exported field interface without `[[provides]]` is refused, and so is a function in neither list or in a list without being exported. Interfaces of the server (`wasi:` and `platform`, `broker`, `http`, `page`, `serve`, `service` and `shell` of `acloud:`) need no entry, `plugin:<id>/…` may have one.
 - The text of an event is a table of languages, also for events without an interface. English is required.
 - The consent for a consumer shows these texts with the name of the provider, and "Only reads" when `changes` is empty. It describes the whole interface, not only the functions the consumer imports. `personal` feeds the warning about personal data together with internet access.
 - An approval holds for both digests. An update that turns a reading function into a changing one, adds one or starts to show personal data is asked again. The audit entry of an approval names the functions, `personal` and the provider that was replaced.
 
 ## Versions and several providers
 
-- A consumer imports `acloud:mail/mailbox@1.2.0`. This accepts every 1.x from 1.2 on; below 1.0 the minor version must match (**exists**). That is the version range, there is no second syntax. A provider may export two major versions at once.
-- Choosing a provider for an app replaces the earlier approval (**exists**), so the resolver's "ambiguous" does not reach a person. Until the next generation is active the app gets `unavailable`. A page to choose one default provider per interface is not built. Changing the provider does not move data.
-- A subscription names the interface as its `source`, not the provider: `source = "acloud:mail/mailbox"`. The app must import the interface. The event follows the chosen connection and stops when it is revoked; the app sees the interface as the source (**exists**).
-- `peers.optional` takes an extension or an interface (**exists**).
+- A consumer imports `acloud:mail/mailbox@1.2.0`. This accepts every 1.x from 1.2 on; below 1.0 the minor version must match. That is the version range, there is no second syntax. A provider may export two major versions at once.
+- Choosing a provider for an app replaces the earlier approval, so the resolver's "ambiguous" does not reach a person. Until the next generation is active the app gets `unavailable`. A page to choose one default provider per interface is not built. Changing the provider does not move data.
+- A subscription names the interface as its `source`, not the provider: `source = "acloud:mail/mailbox"`. The app must import the interface. The event follows the chosen connection and stops when it is revoked; the app sees the interface as the source.
+- `peers.optional` takes an extension or an interface.
 - `[[needs]]` in an app may name a provider; the store offers to install it in the same step (not built).
-- An optional import without a provider leaves the app running. If the function returns the platform's `error` type, the app gets `unavailable` when the provider is missing, starting, off or failed, and `denied` when refused (**exists**). A function without this type still ends the request, and so do a spent budget, a deadline, a cancelled request, an open transaction and a call that enters the caller again.
+- An optional import without a provider leaves the app running. If the function returns the platform's `error` type, the app gets `unavailable` when the provider is missing, starting, off or failed, and `denied` when refused. A function without this type still ends the request, and so do a spent budget, a deadline, a cancelled request, an open transaction and a call that enters the caller again.
 
 ## Transactions
 

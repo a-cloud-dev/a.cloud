@@ -42,14 +42,3 @@ chunks_in_benchmark = 1000000
 real_desktop_client_scenarios_passed_percent = 100
 lost_or_corrupted_files = 0
 known_high_security_findings = 0
-
-[measured_files_page_transfer]
-measured_on = "2026-12-16"
-method = "body bytes of the 36 files that the Files page loads first (the app entry, its static imports and the Folder page chunk, from server/public/build/manifest.json), as identity, as the .gz file and as the .br file; headers not counted"
-before_served_kb = 1259.5
-before_note = "the .br and .gz files were built but never served, so every browser received the identity bytes"
-after_served_brotli_kb = 333.0
-after_served_gzip_kb = 393.7
-javascript_only_gzip_kb = 389.3
-javascript_target_gzip_kb = 230
-javascript_target_met = false

@@ -1,6 +1,6 @@
 # Fast calls between plugins
 
-A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy are made cheap. The goals are below; the state table says what was measured.
+A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy are made cheap.
 
 ## Goals
 
@@ -11,6 +11,8 @@ A call from one plugin to another should cost so little that nobody designs arou
 | Moving 1 MiB of bytes | At most twice the time of two plain memory copies |
 | SQL queries for the right to call, per hop | 0 |
 | Time until a revocation is effective everywhere | Before the request that revoked it returns, 4 s at most |
+
+The last two hold. The times are goals: a repeated hop with small values and the first megabyte in a request are slower than that.
 
 ## Rights in memory, never stale
 
@@ -36,8 +38,6 @@ Within one request the same provider, digest, caller and tenant may keep its ins
 - The path for a function is prepared at activation, from the types of both components: no name lookup and no type inspection per call.
 - Limits on size, fuel, time and depth stay.
 
-Linking components directly inside one store is the comparison to beat. It is used only if a prototype keeps the check on every call, separate limits per plugin and contained traps. Otherwise the broker stays the only path.
-
 ## Interface rules
 
 - One interface per purpose, versioned, small. No interface that takes a name of an operation and JSON.
@@ -61,10 +61,6 @@ A plugin never reads or writes the tables of another plugin. Writing there would
 A change in two plugins is therefore not one transaction: the second follows shortly after the first.
 
 A shared read-only view, joined inside the database and filtered by the rights of the reader, is not planned. It is considered only if a measurement with Projects or Calendar shows that batches and events are not enough.
-
-## Proof
-
-A benchmark compares a hop with a native function call, a direct component link and the broker, idle and under load, with p50 and p99. Tests revoke a right between two calls of one request, on another node, with a cut notification channel and with an expired lease. A regression of more than 20 % fails the local check.
 
 ## Which rights come from where
 
@@ -112,22 +108,11 @@ Everything hangs on one proof, which the lease below renews every 500 ms: "the s
 - A seat ends when the page leaves the room, on every server. When its line breaks because the page is closed, the others see it go at once, and what was typed last is still taken from it for 10 s, nothing else. A lost notice or a seat that ran out is found with the next round, 10 s later at most. The page is then asked whether it is still there and takes a new seat if it is.
 - A page that reads nothing cannot hold on: the end of its session or of a room does not wait for what is still being sent.
 - Seats are limited: 32 rooms in one stream, 256 for one person over all servers, 100 seats in one room of which one person has 8 at most, 8,000 rooms on one server. One person has 64 open streams on one server at most, which is 64 visible windows. A seat whose server died stops counting after 45 s.
-- All the connections of one server cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected (17 ms for 8,000 connections at load average 25), the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
+- All the connections of one server cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected, the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
 
-Measured on 2026-12-25 on a shared Mac, load average 28 to 37, unoptimised build, PostgreSQL on the same machine. Each room has another person with an own session and stream, a third each are shared things, guarded things and files in a folder shared with a group. Medians of 20.
+A part has to be answered 3.75 s after its last good question began, and the next question begins when the last one is answered, one second after its start at the earliest. So **a round may take about 1.8 s**, not 3.75 s, if every part is to be in time again and again. Waiting for a turn counts. A server with 8,000 rooms therefore needs a database that is not overloaded: on a machine under heavy load the slowest round of ten parts took 5 s, too late for the parts that come last. Their pages would lose the connection and come back.
 
-| Rooms asked about | Statements | Time |
-| --- | --- | --- |
-| 1 | 15 | 6 ms |
-| 3 | 18 | 9 ms |
-| 100 | 18 | 27 ms |
-| 1,000, one part | 18 | 162 ms |
-| 8,000 in eight even parts | 8 times 18 | 875 ms, slowest 1.05 s, the longest single part 365 ms |
-| 8,000 as a full server asks, 1,000 pages with eight rooms each in ten parts, load average 40 to 47 | 10 times 18 | 1.8 s, slowest 5.0 s, the longest single part 1.5 s |
-
-A part has to be answered 3.75 s after its last good question began, and the next question begins when the last one is answered, one second after its start at the earliest. So **a round may take about 1.8 s**, not 3.75 s, if every part is to be in time again and again. Waiting for a turn counts. Both ways of dividing the rooms take equally long side by side (2.4 and 2.5 s median at load average 39 to 49), so the difference in the table is the busy machine. There even the median reached the 1.8 s and the slowest round took 5.0 s: parts that come last would be too late, their pages would lose the connection and come back. A full server is therefore not proven on such a machine. At load average 70 to 120 a single part took up to 5.2 s. A full server therefore needs a database that is not overloaded like this. An optimised build and more rooms than 8,000 were not measured; more are refused.
-
-A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28.
+A kept sign-in costs one statement with an app password and two with the password of the account.
 
 ### Every kept thing and the test that shows it gone
 
@@ -162,7 +147,7 @@ Without such a test, because the promise does not hold there:
 | A request that has begun, also a download or an answer of an app | To its end | What it was allowed when it began |
 | An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
 | Database logins of an app (`crates/store/src/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
-| An action the assistant waits to have confirmed (`crates/assistant/src/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
+| An action the assistant waits to have confirmed (`crates/core/src/confirmations.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
 | Keys and addresses of a sign-in provider (`crates/sso`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |
 | Own network addresses (`outward/surroundings.rs`) | 60 s | A new own address counts as foreign until then |
 
@@ -231,7 +216,7 @@ Records, variants and lists of records still travel as one value per field. Copy
 
 ## Budgets
 
-Calls to other plugins and calls to the platform are counted apart, each per chain: 256 hops and 10,000 platform calls. Neither can be spent for the other. A platform call costs the broker under 13 µs (10,000 calls of an empty provider finished within 0.13 s at load average 22) and a statement at least one database round trip of 61 to 73 µs, so 10,000 of them take about a second: the deadline and the fuel stay the real bound, and the count stops a runaway loop.
+Calls to other plugins and calls to the platform are counted apart, each per chain: 256 hops and 10,000 platform calls. Neither can be spent for the other. The deadline and the fuel stay the real bound, the count stops a runaway loop.
 
 ## Direct linking
 
@@ -256,24 +241,4 @@ A provider pays for start-up on the first call of each request: the store, the i
 | 100 records, repeated hop | A repeated call over a direct link |
 | 1 MiB, repeated hop | Two plain copies of 1 MiB |
 
-A ratio more than 20 % above its recorded reference fails, after three attempts. The references are constants in `crates/runtime/tests/suite/hop_regression.rs`. They are estimates: calibrate them on a machine with a load average below 6. At load 22 the check measured 0.45, 0.15, 18.2 and 0.94 against references of 0.75, 0.22, 18 and 1.1. A change that makes a case faster on purpose lowers its reference.
-
-## State
-
-Release build, 10 cores, load average 16 to 29 from other work, so single values are noisy. Medians of three runs.
-
-| Case | Goal | Measured | Verdict |
-| --- | --- | --- | --- |
-| Small value, first hop in a request | 15 µs | 10 to 17 µs | Met in two of three runs |
-| Small value, provider already used | 2 µs | 3.6 to 5.4 µs | **Missed** |
-| 100 records, repeated | none | 46 to 66 µs | One value per field |
-| 1 MiB of bytes, repeated | 2 × two plain copies (50 to 125 µs) | 55 to 67 µs | Met |
-| 1 MiB of bytes, first | the same | 263 to 319 µs | **Missed** |
-| SQL queries for the right to call | 0 | 0 | Met for entry and hop |
-| Rights check, against PostgreSQL | none | 0.6 µs | Measured in `acloud-core`, not through the broker |
-| Revocation effective everywhere | before the request returns | 7 to 8 ms, 4 s with a silent node | Met for HTTP requests |
-| Regression of more than 20 % fails the local check | yes | check runs and passes | **Open: references not calibrated** |
-
-For comparison, a direct component link takes 0.04 µs for a small repeated call.
-
-Blocks are copied for bytes and text only. `platform_call_benchmark` is faulty: it times the setup with the calls and prints 0.
+A ratio more than 20 % above its recorded reference fails, after three attempts. The references are constants in `crates/runtime/tests/suite/hop_regression.rs`. They are estimates: calibrate them on a machine with a load average below 6. A change that makes a case faster on purpose lowers its reference.

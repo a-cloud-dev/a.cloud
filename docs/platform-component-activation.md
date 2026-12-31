@@ -28,7 +28,7 @@ A server that was away takes the live version from the database when it comes ba
 
 ## Revocation
 
-Entries and hops are answered from a leased snapshot of the current state (`platform-2/fast-calls.md`). Disabling an app, removing an approval or distrusting an authority refuses the next hop of every generation. Undoing the change does not restore it: the generation remembers the epochs and the approval it was built from, so a new activation is needed.
+Entries and hops are answered from a leased snapshot of the current state ([fast calls](platform-2/fast-calls.md)). Disabling an app, removing an approval or distrusting an authority refuses the next hop of every generation. Undoing the change does not restore it: the generation remembers the epochs and the approval it was built from, so a new activation is needed.
 
 A switch with `Cutover::Drain` lets calls on earlier generations finish. `Cutover::Revoke` also refuses every edge of an earlier generation that the new one does not contain unchanged. A generation that was pruned answers nothing.
 
@@ -56,7 +56,7 @@ Every entry call and every hop asks the core again: live membership, approval, a
 
 ## Administration
 
-The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `?select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
+The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its data are the Inertia prop `engine`, its actions Inertia visits that redirect back. Choosing versions puts `select=plugin:digest,...` in the address, and the server answers with the review: the bindings that are compatible, the plan and why it cannot be activated. Permissions and bindings are allowed one at a time before activation.
 
 A change against an outdated revision comes back as `errors.revision`, a refused or unknown generation as `errors.generation`; nothing is applied. Revoking, switching an app off, distrusting a source, rolling back and an immediate cutover ask for confirmation first. Capabilities and interfaces the page does not know are shown by their raw name.
 
@@ -66,7 +66,7 @@ A change against an outdated revision comes back as `errors.revision`, a refused
 
 Only a fixed set of request headers and `x-plugin-*` reaches the app; cookies, authorization and CSRF headers never do. An app may set only content headers, `etag`, `last-modified`, `x-plugin-*` and a `location` inside its own path. Every answer carries a sandboxing content security policy, `nosniff` and `private, no-store`.
 
-What an app may call on the platform is in `crates/platform/wit` and `platform-2/capabilities.md`.
+What an app may call on the platform is in `crates/platform/wit` and [capabilities](platform-2/capabilities.md).
 
 ## Tests
 

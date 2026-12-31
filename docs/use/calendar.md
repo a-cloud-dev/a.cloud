@@ -22,7 +22,7 @@ Open the menu of a calendar at the left and share it with people or groups. You 
 
 ## Bring your calendar along
 
-- Import an `.ics` or `.csv` file, for example from Google or Outlook. You can export it the same way.
+- Import an `.ics` or `.csv` file, for example from Google or Outlook. You can export a calendar as an `.ics` file.
 - Subscribe to a calendar on another server by its web address.
 - Add the holidays of your country.
 - [Connect your phone](devices.md#contacts-and-calendars).

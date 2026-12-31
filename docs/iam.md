@@ -12,8 +12,7 @@ are data people edit. `Iam` turns a grant into a role, a role into actions, and 
 
 ## 1. Inventory of decisions
 
-Status: **iam** goes through `Iam`. **mapped** is described in section 3 and keeps its own check.
-**open** is not decided by `Iam`.
+Status: **iam** goes through `Iam`. **open** is not decided by `Iam`.
 
 | App | Decision | Where | Status |
 | --- | --- | --- | --- |
@@ -21,11 +20,11 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | site | First administrator only while no user exists | `crates/people/src/users.rs` `create_first_admin` | open, bootstrap, not a permission |
 | site | OCS admin only | `crates/nextcloud/src/handlers/groupfolders.rs`, `crates/nextcloud/src/handlers/user.rs` | open |
 | files | Permission bits READ, UPDATE, CREATE, DELETE, SHARE on a node, effective rights from ownership, shares and team folders | `crates/files/src/entry.rs` | iam for every locked write path (`held::load` in `crates/files`), and in every read of `crates/files` that returns entries (`seen::lensed`): the entry's permission bits are what the rules leave, so buttons the rules forbid do not show |
-| files | Move, copy and trash need rights on both sides | `crates/files/src/write/relocate.rs`, `crates/files/src/trash.rs` | mapped |
+| files | Move, copy and trash need rights on both sides | `crates/files/src/write/relocate.rs`, `crates/files/src/trash.rs` | iam (`held::load`, then `Held::require` on each side) |
 | files | A share cannot exceed the permissions its creator holds | `crates/files/src/shares/write.rs`, `shares/ending.rs` | iam: the ceiling is what the grant holds and the rules leave, and sharing needs READ |
 | files | Create a public link, and open one | `crates/files/src/shares/policy.rs` `require_link`, `shares/link.rs` `open` | iam (`files.share.link`). Opening evaluates the link's creator, so a rule that turns external sharing off, or bars a guest group, also closes the links that already exist (they answer not found) |
 | files | Share with another server (OCS share types 6 and 9) | `crates/nextcloud/src/handlers/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
-| files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/files/src/teams.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
+| files | Team folders: access is shares to groups, so it is the file bits above; purge needs the team folder to be deleted first | `crates/files/src/teams.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/files/src/locks.rs` | open, not a permission |
 | plugins | Resources of a plugin: owner, shares, rules | `crates/rights/src/` | iam, see `docs/platform-2/access.md` |
 
@@ -68,10 +67,10 @@ change it.
 | actions | One to 32 actions of one app |
 | principal | Everyone, or one user, or one group |
 | scope | Everything of that app, or one resource of a plugin |
-| condition | `always`, or `role_below(role)`: the person's role on the resource is lower than `role` (deny rules only) |
+| condition | `always`, or `role_below(role)`: the person's role on the resource is lower than `role` (deny rules on actions of the core only, not on those of a plugin) |
 | enabled | Switch off without deleting |
 
-Built-in rules cannot be deleted or rewritten, only switched on or off. Examples of rules:
+A built-in rule cannot be deleted or rewritten, only switched on or off. None ships with a.cloud. Examples of rules:
 
 * external sharing off: deny `files.share.link`, everyone, always
 * guests may not share outside: deny `files.share.link`, group "guests", always
@@ -109,7 +108,7 @@ Without that proof every check reads the rules from the database. A decision its
 the grant lookups are single indexed queries that the app made anyway. Group membership is read only when
 a matching rule names a group.
 
-**Listings.** `Iam::file_lens(user)` reads the rules snapshot and, only if a rule names a group, the person's groups: at most two lookups per listing. `FileLens::effective(bits)` then applies the same `resolve` as a check to each entry in memory, so a rule shows in listing flags with no query per entry. File rules cannot be scoped to a node, so the lens needs no node lookups.
+**Listings.** `Gate::lenses` reads the rules snapshot and, as soon as any rule about files is switched on, the person's groups: at most two lookups per listing, and one more for the key of an agent. `FileLens::effective(bits)` then applies the same `resolve` as a check to each entry in memory, so a rule shows in listing flags with no query per entry. File rules cannot be scoped to a node, so the lens needs no node lookups.
 
 **Cost.** A check on a hot path costs the lookup of the role, which the app usually has already, plus nothing for rules (the snapshot is in memory) and one indexed query for group membership only when a matching rule names a group. A listing never asks IAM per entry: file listings read the effective bits from the same SQL as before. Tests count checks and lookups with `Iam::checks_made` and `Iam::lookups_made` (feature `testing`): a 2000 entry listing makes none, and one check costs one lookup of the held role however many rules exist.
 

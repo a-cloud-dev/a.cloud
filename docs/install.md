@@ -6,7 +6,7 @@ Everything runs in two containers: a.cloud and its PostgreSQL. All commands belo
 
 - A Linux server with Git and Docker with Compose 2.24.4 or newer, for amd64 or arm64.
 - 2 GB of memory and two processors for the default settings. With one processor write `ACLOUD_CPUS=1` and `DB_CPUS=1` into `deploy/.env`, Docker refuses to start otherwise.
-- For previews and for search inside PDF and Office files: a kernel with Landlock, 5.13 or newer. **Recommended is 6.12 or newer**, for example Debian 13. On older ones a harmful file that takes over the program for previews could end the server (before 6.12) or empty stored files (before 6.2, for example Debian 12 and Ubuntu 22.04). The page System health says what your kernel lacks. `ACLOUD_ALLOW_UNCONFINED=1` makes previews without Landlock and gives up the protection of the server: such a file could then delete stored files and take over the server. More under [previews](../README.md#previews-of-pdf-and-text-files).
+- For previews and for search inside PDF and Office files: a kernel with Landlock, 5.13 or newer. **Recommended is 6.12 or newer**, for example Debian 13. On older ones a harmful file that takes over the program for previews could end the server (before 6.12) or empty stored files (before 6.2, for example Debian 12 and Ubuntu 22.04). The page System health says what your kernel lacks. `ACLOUD_ALLOW_UNCONFINED=1` makes previews without Landlock and gives up the protection of the server: such a file could then delete stored files and take over the server. More under [previews and harmful files](previews.md).
 
 ## Install
 
@@ -92,7 +92,18 @@ If your Traefik uses other names, set these in `deploy/.env` before the first st
 
 **From a first look to a public address:** change both `APP_URL` and `ACLOUD_HOST` in `deploy/.env` by hand, `setup.sh` does not change them, and start with both files as above. Sync apps connected before have to sign in again.
 
-**Another reverse proxy:** use `deploy/compose.yml` alone. It listens on `127.0.0.1:8080` only (`HTTP_PORT` changes the port). Set `TRUSTED_PROXIES` to the address a.cloud sees your proxy come from, never to a whole private range, and pass on the host name and `X-Forwarded-For`. A header that names a network zone (`ACLOUD_TRUST_ZONE_HEADER`, `x-acloud-zone`) counts only when it comes from `TRUSTED_PROXIES`, and your proxy has to set or remove it itself.
+**Another reverse proxy:** use `deploy/compose.yml` alone. It listens on `127.0.0.1:8080` only (`HTTP_PORT` changes the port). Set `TRUSTED_PROXIES` to the address a.cloud sees your proxy come from, never to a whole private range, and pass on the host name and `X-Forwarded-For`. A header that names a network zone (`x-acloud-zone`) counts only with `ACLOUD_TRUST_ZONE_HEADER=true` and when it comes from `TRUSTED_PROXIES`, and your proxy has to set or remove it itself.
+
+### Try the installation behind Traefik on one machine
+
+`deploy/compose.demo.yml` brings a Traefik of its own with a self-signed certificate. It is not for production:
+
+```sh
+docker compose -p acloud-demo --env-file deploy/.env --env-file deploy/demo.env \
+  -f deploy/compose.yml -f deploy/compose.traefik.yml -f deploy/compose.demo.yml up -d
+```
+
+Then open `https://acloud.localhost:8443` and accept the warning about the certificate.
 
 ### If it does not start
 
@@ -110,7 +121,7 @@ Running apps together get half of `ACLOUD_MEMORY`, at least 256 MB and at most 1
 
 ## The two database logins
 
-a.cloud uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of apps. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `deploy/compose.yml`. With a plain login a.cloud starts, says once that the second login is missing, and apps cannot store data.
+a.cloud uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of apps. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `deploy/compose.yml`. With a plain login a.cloud starts, says once that the second login is missing, and apps cannot store data. All processes on one database need the same `APP_KEY`: one with another key is refused while a.cloud runs.
 
 ## Settings
 
@@ -129,9 +140,8 @@ All of them go into `deploy/.env`; run the `up -d` command again afterwards.
 | `READ_APP_STORE` | `true` | the server reads the App Store at the start and every hour; `false` for a server without internet, an administrator can still read it by hand |
 | `DB_MAX_CONNECTIONS` | `12` | database connections of a.cloud for requests and jobs ([all of them](services.md#connections-to-the-database)) |
 | `TRUSTED_PROXIES` | nobody | see above; the Traefik file sets it |
+| `TRANSFERS_PER_ACCOUNT`, `TRANSFERS_PER_ADDRESS` | `32`, `64` | how many uploads and downloads of one person, or of one address without a login, run at once |
 | `SOURCE_URL` | this repository | if you run a changed version, the address of its source code, as the AGPL asks |
-
-a.cloud uses the login in `DATABASE_URL` to install, update, save and restore. For everything else it creates a second login, which can only read and change rows of its own tables. Its password comes from `APP_KEY`, so there is nothing to set. This needs an administrator of PostgreSQL, as `deploy/compose.yml` has it. With a plain login a.cloud starts, but apps cannot store data. All processes on one database need the same `APP_KEY`: one with another key is refused while a.cloud runs.
 
 ## Change the main key
 
@@ -162,6 +172,10 @@ Without `setup.sh`, or with a database of your own that `deploy/compose.yml` doe
 - They also know `POSTGRES_PASSWORD`. Set a new one with `docker compose -f deploy/compose.yml exec db psql -U acloud -c '\password acloud'`, write the same into `deploy/.env` and run `up -d` again. Use only letters and digits, for example from `openssl rand -hex 24`.
 - They may have a copy of the database. Then change the stored passwords themselves too, at the services they belong to.
 - Changing the key signs nobody out. End the sessions of people in the administration under Users.
+
+## Send mail
+
+The server sends no mail on its own. Under **Admin**, **Outgoing mail** an administrator enters an existing mail server, for example Amazon SES, Brevo or the one of the organisation. Apps send invitations and messages through it.
 
 ## Network zones
 
@@ -220,13 +234,13 @@ With Traefik add `-f deploy/compose.traefik.yml` after `deploy/compose.yml` in a
 **With several servers** the proxy in front has to ask each one for `/up` every 2 seconds, and a server needs up to 40 seconds to stop. With a proxy configuration of your own, enter both before the update: [Updating several servers](services.md#updating-several-servers) has an example. One server alone needs nothing new.
 
 > [!WARNING]
-> There is no update from 0.6 or older: 0.7 starts with an empty database and does not start on an older one. Read the [notes for 0.7](releases/0.7.md) first.
+> A database from before 0.7 cannot be updated: a.cloud does not start on it and changes nothing in it. The [notes for 0.7](releases/0.7.md) say what to do.
 
 ## Restore
 
 A backup can only be restored into an empty a.cloud **of the version that made it**, with the old `APP_KEY`. Keys of managers, with which apps are kept from a file, end with the restore, so that a revoked key does not come back: make new ones afterwards.
 
-1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`. For 0.6 see [going back to 0.6](#going-back-to-06).
+1. On the new machine clone that version as under Install, but put the saved `deploy/.env` in its place instead of running `setup.sh`.
 2. Copy the backup to `/srv/acloud-backups`, readable for the user 65532: `sudo chown -R 65532:65532 /srv/acloud-backups`.
 3. Restore before a.cloud starts for the first time:
 
@@ -247,7 +261,3 @@ docker compose -f deploy/compose.yml down --volumes
 ```
 
 Then check out the old version, delete a line `ACLOUD_VERSION` in `deploy/.env` and go on with step 3.
-
-### Going back to 0.6
-
-Check out `v0.6.0` and write `ACLOUD_VERSION=0.6.0` into `deploy/.env`: its Compose file takes the newest images otherwise, which are not 0.6. If the database image `a.cloud-db:0.6.0` cannot be found, add `ACLOUD_DB_IMAGE=ghcr.io/a-cloud-dev/a.cloud-db:17-pgvector0.8.1`. Delete both lines again when you move on to 0.7.
