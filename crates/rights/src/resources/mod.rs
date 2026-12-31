@@ -36,7 +36,7 @@ pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
 pub use left::{Left, Settled, Thing, ThingPage, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
-pub use pending::{Change, Touched, sweep_kept};
+pub use pending::{Change, Touched, Write, sweep_kept};
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use unmanaged::Unmanaged;
 pub use visible::{Audience, Declarations, Entry, entries_seen};

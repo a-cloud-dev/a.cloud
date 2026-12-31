@@ -41,6 +41,7 @@ async fn shared_with_bob(env: &Env) -> String {
         id: PAGE.1.to_owned(),
         before,
         after,
+        ..Touched::default()
     });
     ways.keep(&by, &change).await.unwrap()
 }

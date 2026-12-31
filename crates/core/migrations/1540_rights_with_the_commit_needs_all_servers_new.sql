@@ -104,17 +104,18 @@ BEGIN
         FROM jsonb_array_elements(later -> 'shares') kept
         WHERE NOT EXISTS (SELECT 1 FROM public.plugin_resource_shares s
             WHERE s.id = (kept ->> 'id')::bigint);
-        INSERT INTO public.plugin_people (tenant, plugin_id, person_id)
-        SELECT of_tenant, of_plugin, person FROM (
-            SELECT (kept ->> 'user_id')::bigint AS person
-                FROM jsonb_array_elements(later -> 'shares') kept
-            UNION
-            SELECT (later ->> 'owner_id')::bigint
-                WHERE earlier IS NOT NULL AND earlier -> 'owner_id' IS DISTINCT FROM later -> 'owner_id'
-        ) named
-        WHERE person IS NOT NULL
-        ON CONFLICT DO NOTHING;
+        IF jsonb_typeof(one -> 'guard') = 'object' THEN
+            INSERT INTO public.plugin_live_guards (tenant, plugin_id, kind, resource_id, needs)
+            VALUES (of_tenant, of_plugin, of_kind, of_id, one -> 'guard')
+            ON CONFLICT (tenant, plugin_id, kind, resource_id)
+            DO UPDATE SET needs = excluded.needs
+            WHERE plugin_live_guards.needs IS DISTINCT FROM excluded.needs;
+        END IF;
     END LOOP;
+    INSERT INTO public.plugin_people (tenant, plugin_id, person_id)
+    SELECT of_tenant, of_plugin, person::bigint
+    FROM jsonb_array_elements_text(coalesce(change -> 'met', '[]'::jsonb)) AS named(person)
+    ON CONFLICT DO NOTHING;
     INSERT INTO public.audit_events
         (at, actor_id, actor_name, action, outcome, object_type, object_id, object_label, ip,
          user_agent, details)

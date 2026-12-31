@@ -185,7 +185,7 @@ struct FoundShare {
     everyone: bool,
 }
 
-async fn find_share(
+pub(super) async fn find_share(
     connection: &mut PgConnection,
     invocation: &Call,
     share: i64,

@@ -127,6 +127,8 @@ mod removal;
 #[cfg(test)]
 mod rights_requests;
 #[cfg(test)]
+mod rights_commit;
+#[cfg(test)]
 mod rights_held;
 #[cfg(test)]
 mod rights_kept;

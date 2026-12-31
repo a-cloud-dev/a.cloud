@@ -136,7 +136,7 @@ pub(crate) async fn speakable(
 #[derive(Clone, Copy)]
 pub struct Naming {
     pub(crate) person: i64,
-    has_directory: bool,
+    pub(crate) has_directory: bool,
 }
 
 impl Naming {

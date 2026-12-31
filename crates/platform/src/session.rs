@@ -148,7 +148,8 @@ impl PlatformSession for Session {
         }
         match interface {
             "authorization" => {
-                access::authorization(capabilities, invocation, function, args).await
+                let transaction = &mut ready.transaction;
+                access::authorization(capabilities, transaction, invocation, function, args).await
             }
             "files" => {
                 let call = files::wire::Call {

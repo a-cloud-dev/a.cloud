@@ -1,7 +1,7 @@
-use crate::Host;
+use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
 use acloud_rights::resources::{
-    AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare,
+    AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare, Write,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -50,19 +50,90 @@ pub(crate) fn entry(share: ResourceShare) -> Val {
 
 pub(crate) async fn authorization(
     capabilities: &Host,
+    transaction: &mut PlatformTransaction,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
+    if let Some(write) = written(function, args)? {
+        let share = if transaction.is_open() {
+            transaction.pend(write).await.map_err(fault)?
+        } else {
+            at_once(capabilities, invocation, write).await?
+        };
+        return Ok(share.map(entry));
+    }
     match function {
-        "register" | "register-shared" | "transfer" | "unregister" => {
-            ownership(capabilities, invocation, function, args).await
-        }
         "accessible" | "allowed" | "people" => {
             listing(capabilities, invocation, function, args).await
         }
-        _ => sharing(capabilities, invocation, function, args).await,
+        _ => asking(capabilities, invocation, function, args).await,
     }
+}
+
+fn written(function: &str, args: &[Val]) -> Result<Option<Write>, Fault> {
+    let owned = |value: &Val| text(value).map(str::to_owned);
+    Ok(Some(match (function, args) {
+        ("register", [kind, id]) => Write::Register {
+            kind: owned(kind)?,
+            id: owned(id)?,
+        },
+        ("register-shared", [kind, id, members]) => Write::RegisterShared {
+            kind: owned(kind)?,
+            id: owned(id)?,
+            members: list(members)?
+                .iter()
+                .map(member)
+                .collect::<Result<Vec<_>, Fault>>()?,
+        },
+        ("transfer", [kind, id, owner]) => Write::Transfer {
+            kind: owned(kind)?,
+            id: owned(id)?,
+            owner: text(owner)?.parse().map_err(|_| malformed())?,
+        },
+        ("unregister", [kind, id]) => Write::Unregister {
+            kind: owned(kind)?,
+            id: owned(id)?,
+        },
+        ("grant", [kind, id, recipient, actions]) => Write::Share {
+            kind: owned(kind)?,
+            id: owned(id)?,
+            grantee: grantee(recipient)?,
+            actions: texts(actions)?,
+        },
+        ("revoke", [Val::S64(share)]) => Write::Revoke { share: *share },
+        _ => return Ok(None),
+    }))
+}
+
+async fn at_once(
+    capabilities: &Host,
+    invocation: &Invocation,
+    write: Write,
+) -> Result<Option<ResourceShare>, Fault> {
+    let ways = &capabilities.resources;
+    let done = match write {
+        Write::Register { kind, id } => ways.register(invocation, &kind, &id).await,
+        Write::RegisterShared { kind, id, members } => {
+            ways.register_shared(invocation, &kind, &id, &members).await
+        }
+        Write::Transfer { kind, id, owner } => ways.transfer(invocation, &kind, &id, owner).await,
+        Write::Unregister { kind, id } => ways.unregister(invocation, &kind, &id).await,
+        Write::Revoke { share } => ways.revoke_share(invocation, share).await,
+        Write::Share {
+            kind,
+            id,
+            grantee,
+            actions,
+        } => {
+            let shared = ways.share(invocation, &kind, &id, grantee, &actions).await;
+            return shared.map(Some).map_err(fault);
+        }
+        Write::Guard { kind, id, guard } => {
+            ways.guard_live_room(invocation, &kind, &id, &guard).await
+        }
+    };
+    done.map(|()| None).map_err(fault)
 }
 
 fn resource(target: &Val) -> Result<Resource, Fault> {
@@ -73,49 +144,7 @@ fn resource(target: &Val) -> Result<Resource, Fault> {
     })
 }
 
-async fn ownership(
-    capabilities: &Host,
-    invocation: &Invocation,
-    function: &str,
-    args: &[Val],
-) -> Result<Option<Val>, Fault> {
-    let outcome = match (function, args) {
-        ("register", [kind, id]) => {
-            capabilities
-                .resources
-                .register(invocation, text(kind)?, text(id)?)
-                .await
-        }
-        ("register-shared", [kind, id, members]) => {
-            let members = list(members)?
-                .iter()
-                .map(member)
-                .collect::<Result<Vec<_>, Fault>>()?;
-            capabilities
-                .resources
-                .register_shared(invocation, text(kind)?, text(id)?, &members)
-                .await
-        }
-        ("transfer", [kind, id, owner]) => {
-            let owner = text(owner)?.parse().map_err(|_| malformed())?;
-            capabilities
-                .resources
-                .transfer(invocation, text(kind)?, text(id)?, owner)
-                .await
-        }
-        ("unregister", [kind, id]) => {
-            capabilities
-                .resources
-                .unregister(invocation, text(kind)?, text(id)?)
-                .await
-        }
-        _ => return Err(malformed()),
-    };
-    outcome.map_err(fault)?;
-    Ok(None)
-}
-
-async fn sharing(
+async fn asking(
     capabilities: &Host,
     invocation: &Invocation,
     function: &str,
@@ -137,15 +166,6 @@ async fn sharing(
                 .map_err(fault)?;
             Ok(Some(Val::Bool(holds)))
         }
-        ("grant", [kind, id, recipient, actions]) => {
-            let (kind, id, to) = (text(kind)?, text(id)?, grantee(recipient)?);
-            let share = capabilities
-                .resources
-                .share(invocation, kind, id, to, &texts(actions)?)
-                .await
-                .map_err(fault)?;
-            Ok(Some(entry(share)))
-        }
         ("grants", [kind, id]) => {
             let shares = capabilities
                 .resources
@@ -153,14 +173,6 @@ async fn sharing(
                 .await
                 .map_err(fault)?;
             Ok(Some(Val::List(shares.into_iter().map(entry).collect())))
-        }
-        ("revoke", [Val::S64(share)]) => {
-            capabilities
-                .resources
-                .revoke_share(invocation, *share)
-                .await
-                .map_err(fault)?;
-            Ok(None)
         }
         _ => Err(malformed()),
     }

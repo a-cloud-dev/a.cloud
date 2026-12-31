@@ -1,4 +1,5 @@
 mod pending;
+mod rights;
 mod secrets;
 pub(crate) mod wire;
 use acloud_store::{Rows, Session, Value};
@@ -13,7 +14,7 @@ use crate::transactions::pending::Pending;
 use crate::work::{self, Effect, NewJob, require_queue_room};
 use crate::{FoundEntry, FoundPage, Sifted};
 use crate::{Notice, SearchEntry};
-use acloud_rights::resources::RoomGuard;
+use acloud_rights::resources::{RoomGuard, Write};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const MAX_EFFECTS: usize = 1000;
@@ -67,20 +68,21 @@ impl PlatformTransaction {
     }
 
     pub async fn commit(&mut self) -> CapabilityResult<()> {
-        let effects = std::mem::take(&mut self.pending).effects;
+        let held = std::mem::take(&mut self.pending);
         self.forget();
-        if std::mem::take(&mut self.is_open_without_store) {
-            return self
-                .capabilities
-                .work
-                .apply(&self.invocation, &effects)
-                .await;
+        let without_store = std::mem::take(&mut self.is_open_without_store);
+        if !held.rights.is_empty() {
+            return self.commit_rights(held, without_store).await;
         }
-        if effects.is_empty() {
+        if without_store {
+            let work = &self.capabilities.work;
+            return work.apply(&self.invocation, &held.effects).await;
+        }
+        if held.effects.is_empty() {
             return Ok(self.sql.commit().await?);
         }
         let scope = &self.invocation.scope;
-        Ok(self.sql.commit_emitting(scope, &effects).await?)
+        Ok(self.sql.commit_emitting(scope, &held.effects).await?)
     }
 
     fn forget(&mut self) {
@@ -293,11 +295,19 @@ impl PlatformTransaction {
     }
 
     pub async fn guard_live_room(
-        &self,
+        &mut self,
         kind: &str,
         id: &str,
         guard: &RoomGuard,
     ) -> CapabilityResult<()> {
+        if self.is_open() {
+            let write = Write::Guard {
+                kind: kind.to_owned(),
+                id: id.to_owned(),
+                guard: guard.clone(),
+            };
+            return self.pend(write).await.map(drop);
+        }
         self.capabilities
             .resources
             .guard_live_room(&self.invocation, kind, id, guard)
