@@ -109,7 +109,7 @@ async fn a_key_that_only_reads_is_told_what_it_lacks() {
     assert!(said.contains("apps:write"), "{said}");
 }
 
-fn with_token(value: &str) -> Value {
+pub fn with_token(value: &str) -> Value {
     let mut wanted = app();
     wanted["permissions"] = json!(["config", "servers"]);
     wanted["servers"] = json!([{ "need": "requests", "host": HOST, "port": 443 }]);

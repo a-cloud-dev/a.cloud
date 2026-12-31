@@ -221,6 +221,8 @@ export const enAudit = {
   'audit.sentence.component.reading.take_back': '{actor} took back that an app reads all files of a kind',
   'audit.sentence.component.reading.leave_agents': '{actor} took an app out of an agent key',
   'audit.sentence.component.server.approve': '{actor} allowed the app “{object}” to reach a server',
+  'audit.action.component.secret.guessed': 'Tried values for a secret of an app',
+  'audit.sentence.component.secret.guessed': '{actor} sent ten wrong values for a secret of the app “{object}” and is refused there for up to an hour',
   'audit.action.component.server.remove': 'Took a server from an app',
   'audit.sentence.component.server.remove': '{actor} took a server from the app “{object}”',
   'audit.action.admin.sending.set': 'Changed the mail server',

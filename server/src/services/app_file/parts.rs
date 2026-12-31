@@ -7,6 +7,7 @@ use acloud_api::{
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_apps::Unfinished;
 use acloud_core::Cloud;
+use acloud_people::By;
 use acloud_platform::secrets::{Secrets, hosts_of};
 use acloud_platform::servers::{ServerChange, approved};
 use acloud_platform::{ApprovedServer, NewSecret};
@@ -223,7 +224,7 @@ impl Part<'_> {
 
     pub(super) async fn secrets(
         &self,
-        (cloud, kept): (&Cloud, &Secrets),
+        (cloud, kept, by): (&Cloud, &Secrets, &By<'_>),
         (plan, change): (&mut PlannedApp, &mut SetChange),
     ) -> acloud_base::Result<Vec<String>> {
         let manifest = self.manifest;
@@ -234,8 +235,7 @@ impl Part<'_> {
             .collect();
         let asked: Vec<&str> = names.iter().map(|name| name.as_str()).collect();
         let at = (DEFAULT_COMPONENT_SCOPE, self.id);
-        let mut c = cloud.connection().await?;
-        let before = hosts_of(&mut c, at, &asked).await?;
+        let before = hosts_of(&mut *cloud.connection().await?, at, &asked).await?;
         let mut wrong = Vec::new();
         for (name, secret) in &self.wanted.secrets {
             if !asked.contains(&name.as_str()) {
@@ -254,7 +254,7 @@ impl Part<'_> {
                 value: value.clone(),
                 host: secret.host.clone(),
             };
-            if kept.holds(&mut c, (at.0, at.1, name), &new).await? {
+            if is_there && kept.is_stored((at.0, at.1, name), &new, by).await? {
                 continue;
             }
             let line = match host {

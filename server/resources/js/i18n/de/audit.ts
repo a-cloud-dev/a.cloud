@@ -221,6 +221,8 @@ export const deAudit = {
   'audit.sentence.component.reading.take_back': '{actor} hat einer App das Lesen aller Dateien einer Art entzogen',
   'audit.sentence.component.reading.leave_agents': '{actor} hat eine App aus einem Agentenschlüssel genommen',
   'audit.sentence.component.server.approve': '{actor} hat der App „{object}“ erlaubt, einen Server zu erreichen',
+  'audit.action.component.secret.guessed': 'Werte für ein Geheimnis einer App ausprobiert',
+  'audit.sentence.component.secret.guessed': '{actor} hat für ein Geheimnis der App „{object}“ zehn falsche Werte geschickt und wird dafür bis zu eine Stunde lang abgewiesen',
   'audit.action.component.server.remove': 'Einer App einen Server entzogen',
   'audit.sentence.component.server.remove': '{actor} hat der App „{object}“ einen Server entzogen',
   'audit.action.admin.sending.set': 'Mailserver geändert',

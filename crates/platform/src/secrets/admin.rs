@@ -82,7 +82,7 @@ pub async fn hosts_of(
 }
 
 impl Secrets {
-    pub async fn holds(
+    pub(super) async fn holds(
         &self,
         c: &mut PgConnection,
         (tenant, plugin, name): (&str, &str, &str),
@@ -125,10 +125,10 @@ impl Secrets {
             Some((new, sealed)) => {
                 let host = new.host.as_str();
                 require_declared(tx, (tenant, plugin, name), host).await?;
+                entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
                 if self.holds(tx, (tenant, plugin, name), new).await? {
                     return Ok(());
                 }
-                entered.require_approval(|| format!("{name} {host}").trim().to_owned())?;
                 keep(tx, (tenant, plugin, name), (sealed, host)).await?;
                 ("component.secret.set", Some(host))
             }

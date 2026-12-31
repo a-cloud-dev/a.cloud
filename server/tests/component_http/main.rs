@@ -19,6 +19,7 @@ mod command_line;
 mod export;
 mod file_limits;
 mod generations;
+mod guesses;
 mod half_way;
 mod hook_limits;
 mod hooks;

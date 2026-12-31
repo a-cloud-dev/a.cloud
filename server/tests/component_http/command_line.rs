@@ -234,8 +234,9 @@ async fn a_file_cannot_send_the_key_of_the_command_line_to_a_server() {
     for command in [vec!["plan"], vec!["apply", "--yes"]] {
         let said = desk.run(&command).await;
         assert_eq!(said.code, REFUSED, "{}", said.text);
-        let why = "ACLOUD_KEY is not for apps";
+        let why = "must name a variable that begins with ACLOUD_SECRET_";
         assert!(said.text.contains(why), "{}", said.text);
+        assert!(!said.text.contains("ACLOUD_KEY"), "{}", said.text);
     }
 }
 

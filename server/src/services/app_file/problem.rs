@@ -12,6 +12,8 @@ use crate::http::Failure;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::RuntimeFailure;
 
+const TOO_MANY_VALUES: &str = "Ten values for a secret were not the stored one. For up to an hour \
+     none is compared, not even the right one. A key with apps:approve can go on.";
 const NEEDS_APPROVAL: &str = "needs_approval";
 
 pub(crate) enum Problem {
@@ -133,6 +135,7 @@ impl From<acloud_base::Error> for Problem {
                 Self::told(422, "wrong", format!("{field}: {reason}"))
             }
             acloud_base::Error::NotFound => Self::told(404, "unknown", "There is no such thing."),
+            acloud_base::Error::Throttled => Self::told(429, "throttled", TOO_MANY_VALUES),
             other => Self::Other(other.into()),
         }
     }

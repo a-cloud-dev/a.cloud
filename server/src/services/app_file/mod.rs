@@ -111,7 +111,7 @@ impl Desk<'_> {
                 manifest,
             };
             problems.extend(part.servers(self.cloud, (plan, &mut change)).await?);
-            let kept = (self.cloud, &host.secrets);
+            let kept = (self.cloud, &host.secrets, &by);
             problems.extend(part.secrets(kept, (plan, &mut change)).await?);
         }
         if !problems.is_empty() {

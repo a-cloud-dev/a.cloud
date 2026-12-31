@@ -214,14 +214,45 @@ async fn a_secret_gets_no_new_value_and_no_new_server_without_an_approval() {
     let approves = key(&env, &[Ability::WriteApps, Ability::ApproveApps]).await;
     let approving = by_key(&env.cloud, &approves);
     assert_eq!(set("api.example.test", &approving).await, "let through");
-    assert_eq!(set("api.example.test", &by).await, "let through");
+    assert_eq!(set("api.example.test", &by).await, "needs_approval");
     assert_eq!(set("other.example.test", &by).await, "needs_approval");
     let other = format!("{VALUE}-other");
     let host = "api.example.test";
     assert_eq!(write(&other, host, &by).await, "needs_approval");
     assert_eq!(write(&other, host, &approving).await, "let through");
-    assert_eq!(write(&other, host, &by).await, "let through");
+    assert_eq!(write(&other, host, &by).await, "needs_approval");
     assert_eq!(set(host, &by).await, "needs_approval");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_stored_value_is_compared_as_often_as_one_likes_and_wrong_ones_ten_times() {
+    let (env, writes) = started().await;
+    let approves = key(&env, &[Ability::WriteApps, Ability::ApproveApps]).await;
+    let (by, approving) = (by_key(&env.cloud, &writes), by_key(&env.cloud, &approves));
+    let secrets = &env.capabilities.secrets;
+    let new = |value: &str| NewSecret {
+        value: value.to_owned(),
+        host: "api.example.test".to_owned(),
+    };
+    let (right, wrong) = (new(VALUE), new("test-only-wrong"));
+    let kept = secrets.administer((MAIN, NOTES, "key"), Some(&right), &approving);
+    kept.await.unwrap();
+    let is_stored = async |name: &str, value: &NewSecret, by: &By<'_>| {
+        secrets.is_stored((MAIN, NOTES, name), value, by).await
+    };
+
+    for _ in 0..100 {
+        assert!(is_stored("key", &right, &by).await.unwrap());
+    }
+    for _ in 0..10 {
+        assert!(!is_stored("key", &wrong, &by).await.unwrap());
+    }
+    for value in [&right, &wrong] {
+        let refused = is_stored("key", value, &by).await;
+        assert!(matches!(refused, Err(acloud_base::Error::Throttled)));
+    }
+    assert!(!is_stored("another", &wrong, &by).await.unwrap());
+    assert!(is_stored("key", &right, &approving).await.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread")]

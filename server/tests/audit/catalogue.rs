@@ -31,11 +31,12 @@ fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-const MANAGING: [(&str, &[&str]); 2] = [
+const MANAGING: [(&str, &[&str]); 3] = [
     (
         "crates/apps/src",
         &["admin.", "component.", "manager.", "registry."],
     ),
+    ("crates/platform/src/secrets/guesses.rs", &["component."]),
     (
         "crates/people/src",
         &["admin.", "auth.", "iam.rule.", "manager.", "person."],
@@ -96,7 +97,12 @@ fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
     }
     for (directory, families) in MANAGING {
         let mut files = Vec::new();
-        sources(&root().join(directory), &mut files);
+        let place = root().join(directory);
+        if place.is_file() {
+            files.push(place);
+        } else {
+            sources(&place, &mut files);
+        }
         for file in files {
             let text = std::fs::read_to_string(&file).expect("source");
             recorded.extend(literals(&text, families));
@@ -104,6 +110,7 @@ fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
     }
     for one in [
         "component.distrust",
+        "component.secret.guessed",
         "manager.key.revoke",
         "admin.group.create",
     ] {

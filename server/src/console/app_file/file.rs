@@ -37,17 +37,14 @@ fn is_for_apps(name: &str) -> bool {
 }
 
 fn checked_variable(named: &Value, (app, name): (&str, &str)) -> Result<String, String> {
-    let such = variable_for(app, name);
-    match named.as_str().filter(|named| is_variable(named)) {
-        Some(named) if is_for_apps(named) => Ok(named.to_owned()),
-        Some(named) => Err(format!(
-            "{named} is not for apps, so the secret {name} of {app} cannot come from it. Only \
-             variables that begin with {FOR_APPS} can be sent to an app, such as {such}."
-        )),
-        None => Err(format!(
-            "env at the secret {name} of {app} must name a variable, such as {such}."
-        )),
-    }
+    let named = named.as_str().filter(|named| is_for_apps(named));
+    named.map(str::to_owned).ok_or_else(|| {
+        let such = variable_for(app, name);
+        format!(
+            "env at the secret {name} of {app} must name a variable that begins with {FOR_APPS}, \
+             such as {such}. No other one is sent to an app."
+        )
+    })
 }
 
 fn misplaced(text: &str, error: &toml::de::Error) -> String {
@@ -241,11 +238,11 @@ port = 993
             let text = FILE.replace("ACLOUD_SECRET_MAIL_TOKEN", name);
             let read = read(&text, |_| Some("test-only-9d2f".to_owned()));
             let wrong = read.err().expect(name).concat();
-            assert!(
-                wrong.starts_with(&format!("{name} is not for apps")),
-                "{wrong}"
+            assert_eq!(
+                wrong,
+                "env at the secret token of mail must name a variable that begins with \
+                 ACLOUD_SECRET_, such as ACLOUD_SECRET_MAIL_TOKEN. No other one is sent to an app."
             );
-            assert!(wrong.contains("ACLOUD_SECRET_MAIL_TOKEN"), "{wrong}");
             assert!(!wrong.contains("test-only-9d2f"), "{wrong}");
         }
     }
@@ -268,6 +265,10 @@ port = 993
     fn no_mistake_shows_a_secret() {
         for (secret, said) in [
             (
+                "secrets.token = { env = \"HUNTER2\" }",
+                "env at the secret token of mail",
+            ),
+            (
                 "secrets.token = \"hunter2",
                 "Line 3 of the file is not valid TOML.",
             ),
@@ -283,7 +284,7 @@ port = 993
             let text = format!("[apps.mail]\nversion = \"1.0.0\"\n{secret}\n");
             let wrong = read(&text, environment).err().expect("refused").concat();
             assert!(wrong.starts_with(said), "{wrong}");
-            assert!(!wrong.contains("hunter2"), "{wrong}");
+            assert!(!wrong.to_lowercase().contains("hunter2"), "{wrong}");
         }
     }
 
