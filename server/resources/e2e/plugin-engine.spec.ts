@@ -56,7 +56,7 @@ const confirm = (page: Page, button: string) => page.getByRole('alertdialog').or
 
 async function syncRegistry(page: Page): Promise<void> {
   await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Check now' }).click()
-  await expect(page.getByText('Catalog synced', { exact: true })).toBeVisible()
+  await expect(page.getByText('List of apps checked', { exact: true })).toBeVisible()
 }
 
 async function answer(page: Page): Promise<{ status: number; body: string }> {
