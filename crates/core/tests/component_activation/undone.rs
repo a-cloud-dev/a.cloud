@@ -15,6 +15,8 @@ use crate::samples::source;
 use crate::support::{TestResult, World};
 
 const DEAD: &str = "server-dead";
+const SOMEBODY_WAITS: &str = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock')";
 
 async fn begun(world: &World, by: &By<'_>, server: &str) -> TestResult<i64> {
     let (sources, trusted) = ([source()], [source().id]);
@@ -22,6 +24,21 @@ async fn begun(world: &World, by: &By<'_>, server: &str) -> TestResult<i64> {
     let run = committed(&world.cloud, async |tx| {
         let brought = bring_in(tx, (&sources, &trusted), by).await?;
         begin_run(tx, at, &brought, by).await
+    });
+    Ok(run.await?)
+}
+
+fn elsewhere() -> PluginRegistry {
+    PluginRegistry {
+        url: "https://elsewhere.example/index.json".to_owned(),
+        ..source()
+    }
+}
+
+async fn moved_away(world: &World, by: &By<'_>) -> TestResult<i64> {
+    let run = committed(&world.cloud, async |tx| {
+        let brought = bring_in(tx, (&[elsewhere()], &[]), by).await?;
+        begin_run(tx, ("terraform-prod", "office", DEAD), &brought, by).await
     });
     Ok(run.await?)
 }
@@ -184,16 +201,9 @@ async fn an_address_that_is_taken_back_leaves_no_token_of_the_other_place(
     let (by, anna) = (by_key(&world, &first), world.cloud.by(root));
     let run = begun(&world, &by, DEAD).await?;
     committed(&world.cloud, async |tx| end_run(tx, run, &by).await).await?;
-    let elsewhere = [PluginRegistry {
-        url: "https://elsewhere.example/index.json".to_owned(),
-        ..source()
-    }];
-    let run = committed(&world.cloud, async |tx| {
-        let brought = bring_in(tx, (&elsewhere, &[]), &by).await?;
-        begin_run(tx, ("terraform-prod", "office", DEAD), &brought, &by).await
-    })
-    .await?;
-    let at = (elsewhere[0].id.as_str(), elsewhere[0].url.as_str());
+    let run = moved_away(&world, &by).await?;
+    let at = (source().id, elsewhere().url);
+    let at = (at.0.as_str(), at.1.as_str());
     committed(&world.cloud, async |tx| {
         set_token(tx, at, "sealed", &anna).await
     })
@@ -205,5 +215,60 @@ async fn an_address_that_is_taken_back_leaves_no_token_of_the_other_place(
     let known = registries::list(&mut c).await?;
     assert!(known.iter().any(|one| one.url == source().url));
     assert!(token_marks(&mut c).await?.is_empty());
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_address_that_is_taken_back_is_silent_only_from_then_on(db: PgPool) -> TestResult {
+    let (world, _, _, first) = started(db.clone()).await?;
+    let by = by_key(&world, &first);
+    let run = begun(&world, &by, DEAD).await?;
+    committed(&world.cloud, async |tx| end_run(tx, run, &by).await).await?;
+    let run = moved_away(&world, &by).await?;
+    sqlx::query("UPDATE plugin_registries SET placed_at = 0, silence_told_at = 1")
+        .execute(&db)
+        .await?;
+
+    undone(&world, run).await?;
+
+    let (is_placed_now, was_told): (bool, bool) = sqlx::query_as(
+        "SELECT placed_at >= extract(epoch FROM now())::bigint - 600, silence_told_at IS NOT NULL
+         FROM plugin_registries WHERE id = 'source'",
+    )
+    .fetch_one(&db)
+    .await?;
+    assert_eq!((is_placed_now, was_told), (true, false));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn whoever_brings_a_source_waits_for_the_apps_before_it_holds_the_source(
+    db: PgPool,
+) -> TestResult {
+    let (world, _, _, first) = started(db.clone()).await?;
+    let by = by_key(&world, &first);
+    let run = begun(&world, &by, DEAD).await?;
+    committed(&world.cloud, async |tx| end_run(tx, run, &by).await).await?;
+    let mut apps = db.begin().await?;
+    sqlx::query("SELECT scope FROM plugin_component_scopes FOR UPDATE")
+        .fetch_all(&mut *apps)
+        .await?;
+
+    let looking = async {
+        while !sqlx::query_scalar::<_, bool>(SOMEBODY_WAITS)
+            .fetch_one(&db)
+            .await?
+        {
+            tokio::task::yield_now().await;
+        }
+        let source = "SELECT id FROM plugin_registries WHERE id = 'source' FOR UPDATE NOWAIT";
+        let free = sqlx::query(source).fetch_one(&db).await.is_ok();
+        apps.commit().await?;
+        Ok::<bool, sqlx::Error>(free)
+    };
+    let (moved, is_free) = tokio::join!(moved_away(&world, &by), looking);
+
+    moved?;
+    assert!(is_free?);
     Ok(())
 }
