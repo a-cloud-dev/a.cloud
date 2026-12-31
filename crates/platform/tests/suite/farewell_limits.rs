@@ -12,8 +12,9 @@ use crate::switching::turn;
 const HOLD: &str = "SELECT id FROM users WHERE id = $1 FOR UPDATE";
 const GIVEN: &str = "SELECT resource_id FROM plugin_resources WHERE owner_id = $1
     UNION SELECT resource_id FROM plugin_resource_shares WHERE user_id = $1 ORDER BY 1";
-const CANCEL: &str = "SELECT coalesce(bool_or(pg_cancel_backend(pid)), false)
-    FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'";
+const OWN_PID: &str = "SELECT pg_backend_pid()";
+const CANCEL_WHO_WAITS_FOR: &str = "SELECT coalesce(bool_or(pg_cancel_backend(pid)), false)
+    FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid))";
 
 impl Leaving {
     async fn as_carol(&self, steps: &[&[&str]]) {
@@ -29,11 +30,16 @@ impl Leaving {
             .execute(&mut *other)
             .await
             .unwrap();
+        let holder: i32 = sqlx::query_scalar(OWN_PID)
+            .fetch_one(&mut *other)
+            .await
+            .unwrap();
         let base = cloud.base.clone();
         let clearing = tokio::spawn(async move { clear_farewells(&base).await.is_ok() });
         let mut is_cancelled = false;
         while !is_cancelled {
-            is_cancelled = sqlx::query_scalar(CANCEL)
+            is_cancelled = sqlx::query_scalar(CANCEL_WHO_WAITS_FOR)
+                .bind(holder)
                 .fetch_one(&cloud.db)
                 .await
                 .unwrap();
