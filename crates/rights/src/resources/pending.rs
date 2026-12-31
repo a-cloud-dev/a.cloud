@@ -117,7 +117,7 @@ impl Resources {
     ) -> Result<Transaction<'static, Postgres>> {
         let mut tx = self.db.begin().await?;
         sqlx::query(PATIENCE).execute(&mut *tx).await?;
-        if !change.is_empty() {
+        if !change.is_empty() || !change.met.is_empty() {
             self.write_on(&mut tx, invocation, change).await?;
         }
         Ok(tx)

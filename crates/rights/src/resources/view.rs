@@ -19,6 +19,7 @@ pub enum About<'a> {
         kind: &'a str,
         id: &'a str,
     },
+    Noticed(&'a [(String, String)]),
 }
 
 pub enum Reading {
@@ -57,6 +58,9 @@ impl Change {
             About::Anything => true,
             About::One { owner, kind, id } => owner == invocation.plugin && touches(kind, id),
             About::PeopleOf { kind, id } => !self.met.is_empty() || touches(kind, id),
+            About::Noticed(things) => {
+                !self.met.is_empty() || things.iter().any(|(kind, id)| touches(kind, id))
+            }
         }
     }
 }
@@ -83,6 +87,13 @@ impl Resources {
             About::Anything => change.all()?,
             About::One { kind, id, .. } | About::PeopleOf { kind, id } => {
                 change.only(&[(kind, id)])
+            }
+            About::Noticed(things) => {
+                let named: Vec<(&str, &str)> = things
+                    .iter()
+                    .map(|(kind, id)| (kind.as_str(), id.as_str()))
+                    .collect();
+                change.only(&named)
             }
         };
         Ok(Reading::Pending(self.holding(invocation, &needed).await?))

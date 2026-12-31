@@ -124,3 +124,30 @@ pub async fn add_exposure_policy(c: &mut PgConnection, plugin: &str, zone: &str)
     .await?;
     Ok(())
 }
+
+pub async fn lock_thing(c: &mut PgConnection, id: &str) -> Result<()> {
+    sqlx::query("SELECT 1 FROM plugin_resources WHERE resource_id = $1 FOR UPDATE")
+        .bind(id)
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+pub async fn waiting_for_a_lock<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let count = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(count)
+}
+
+pub async fn is_met(c: &mut PgConnection, person: i64) -> Result<bool> {
+    let met =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM plugin_people WHERE person_id = $1)")
+            .bind(person)
+            .fetch_one(c)
+            .await?;
+    Ok(met)
+}

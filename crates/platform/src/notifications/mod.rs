@@ -168,7 +168,7 @@ impl Notices {
             digest: Some(&by.digest),
         };
         seen.require_seen(by, about).await?;
-        let mut reading = seen.reading(by, About::Anything).await?;
+        let mut reading = seen.reading(by, About::Noticed(about)).await?;
         let seeing = audience
             .who_sees(
                 &mut reading,
@@ -212,7 +212,8 @@ impl Notices {
         let people = self.audience((seen, by), &notice.about, recipients).await?;
         let reached = u32::try_from(people.len()).unwrap_or(u32::MAX);
         self.allowance.spend_many(by, Spent::Notice, reached)?;
-        let told = seen.speakable_count(by, &people).await?;
+        let named = About::Noticed(&notice.about);
+        let told = seen.speakable_count(by, &people, named).await?;
         let count = u32::try_from(told).unwrap_or(u32::MAX);
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,

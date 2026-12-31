@@ -166,9 +166,14 @@ fn require_a_right(
 }
 
 impl Resources {
-    pub async fn speakable_count(&self, invocation: &Call, people: &[i64]) -> Result<usize> {
+    pub async fn speakable_count(
+        &self,
+        invocation: &Call,
+        people: &[i64],
+        about: About<'_>,
+    ) -> Result<usize> {
         let caller = self.rights.asking(invocation).await?;
-        let mut connection = self.reading(invocation, About::Anything).await?;
+        let mut connection = self.reading(invocation, about).await?;
         let asked = people.to_vec();
         let told = speakable(&self.rights, &mut connection, invocation, caller, asked).await?;
         Ok(told.len())

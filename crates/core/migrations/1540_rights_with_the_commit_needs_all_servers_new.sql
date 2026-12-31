@@ -297,6 +297,11 @@ BEGIN
         '', '', event.details
     FROM jsonb_to_recordset(change -> 'audit') AS event(actor_id bigint, action text,
         outcome text, object_type text, object_id text, object_label text, details jsonb);
+    IF change ->> 'replay' IS NULL
+        AND change ->> 'rules' <> acloud_plugin_host.rules_now((change ->> 'asker')::bigint) THEN
+        RAISE EXCEPTION 'what decides about access changed meanwhile'
+            USING ERRCODE = 'serialization_failure';
+    END IF;
 END $$;
 
 CREATE FUNCTION acloud_plugin_host.apply(of_token text) RETURNS void
