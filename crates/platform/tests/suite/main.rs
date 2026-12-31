@@ -125,9 +125,11 @@ mod recovery;
 #[cfg(test)]
 mod removal;
 #[cfg(test)]
-mod rights_requests;
-#[cfg(test)]
 mod rights_asked;
+#[cfg(test)]
+mod rights_capped;
+#[cfg(test)]
+mod rights_checked;
 #[cfg(test)]
 mod rights_commit;
 #[cfg(test)]
@@ -138,6 +140,8 @@ mod rights_held;
 mod rights_kept;
 #[cfg(test)]
 mod rights_many;
+#[cfg(test)]
+mod rights_requests;
 #[cfg(test)]
 mod rights_rules;
 #[cfg(test)]

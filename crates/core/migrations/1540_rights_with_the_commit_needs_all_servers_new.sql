@@ -21,23 +21,31 @@ CREATE FUNCTION acloud_plugin_host.resource_state(of_plugin text, of_tenant text
                     'created_by', s.created_by, 'created_at', s.created_at) ORDER BY s.id)
                 FROM public.plugin_resource_shares s
                 WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
-                  AND s.resource_id = r.resource_id), '[]'::jsonb))
+                  AND s.resource_id = r.resource_id), '[]'::jsonb),
+            'guard', (SELECT g.needs FROM public.plugin_live_guards g
+                WHERE g.tenant = r.tenant AND g.plugin_id = r.plugin_id AND g.kind = r.kind
+                  AND g.resource_id = r.resource_id))
         FROM public.plugin_resources r
         WHERE r.tenant = of_tenant AND r.plugin_id = of_plugin AND r.kind = of_kind
           AND r.resource_id = of_id
     $$;
 
-CREATE FUNCTION acloud_plugin_host.write_rights(of_plugin text, of_tenant text, change jsonb)
+CREATE FUNCTION acloud_plugin_host.rules_now() RETURNS text
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+        SELECT md5(coalesce(string_agg(r::text, '|' ORDER BY r.id), '')) FROM public.iam_rules r
+    $$;
+
+CREATE FUNCTION acloud_plugin_host.require_as_before(of_plugin text, of_tenant text, change jsonb)
     RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE
-    one jsonb;
-    earlier jsonb;
-    later jsonb;
-    of_kind text;
-    of_id text;
+    asker bigint := (change ->> 'asker')::bigint;
+    of_group bigint;
+    capability_needed text;
 BEGIN
     IF jsonb_typeof(change -> 'told') = 'object' THEN
         PERFORM 1 FROM public.plugin_work
@@ -52,6 +60,109 @@ BEGIN
                 USING ERRCODE = 'serialization_failure';
         END IF;
     END IF;
+    IF change ->> 'rules' <> acloud_plugin_host.rules_now() THEN
+        RAISE EXCEPTION 'the access rules changed meanwhile'
+            USING ERRCODE = 'serialization_failure';
+    END IF;
+    IF asker IS NULL THEN
+        RETURN;
+    END IF;
+    PERFORM 1 FROM public.users WHERE id = asker AND NOT is_disabled FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'the account is disabled' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    FOR capability_needed IN
+        SELECT 'acloud:platform/authorization'
+        UNION ALL
+        SELECT 'acloud:platform/directory' WHERE (change ->> 'directory')::boolean
+    LOOP
+        PERFORM 1 FROM public.plugin_component_grants
+            WHERE scope = change ->> 'scope' AND plugin_id = of_plugin
+              AND capability = capability_needed AND resource = ''
+            FOR SHARE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'the app no longer holds %', capability_needed
+                USING ERRCODE = 'insufficient_privilege';
+        END IF;
+    END LOOP;
+    FOR of_group IN SELECT value::bigint
+        FROM jsonb_array_elements_text(coalesce(change -> 'groups', '[]'::jsonb))
+    LOOP
+        PERFORM 1 FROM public.group_members
+            WHERE group_id = of_group AND user_id = asker
+            FOR SHARE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'the groups of the person changed meanwhile'
+                USING ERRCODE = 'serialization_failure';
+        END IF;
+    END LOOP;
+END $$;
+
+CREATE FUNCTION acloud_plugin_host.require_receiver(person bigint, is_farewell boolean)
+    RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+    PERFORM 1 FROM public.users
+        WHERE id = person AND NOT is_disabled AND NOT (is_farewell AND is_team)
+        FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'they can no longer receive it'
+            USING ERRCODE = 'serialization_failure';
+    END IF;
+END $$;
+
+CREATE FUNCTION acloud_plugin_host.require_manager(
+    of_plugin text, of_tenant text, of_kind text, of_id text)
+    RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+    PERFORM 1 FROM public.plugin_resource_shares s
+        WHERE s.tenant = of_tenant AND s.plugin_id = of_plugin AND s.kind = of_kind
+          AND s.resource_id = of_id AND 'share' = ANY (s.actions)
+          AND (s.everyone
+               OR EXISTS (SELECT 1 FROM public.users u
+                   WHERE u.id = s.user_id AND NOT u.is_disabled AND u.deleted_at IS NULL)
+               OR EXISTS (SELECT 1 FROM public.group_members m
+                   JOIN public.users u ON u.id = m.user_id
+                   WHERE m.group_id = s.group_id AND NOT u.is_disabled
+                     AND u.deleted_at IS NULL));
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'a shared resource keeps at least one person who may share it'
+            USING ERRCODE = 'serialization_failure';
+    END IF;
+END $$;
+
+CREATE FUNCTION acloud_plugin_host.forget_entries_about(
+    of_plugin text, of_tenant text, of_kind text, of_id text)
+    RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+        WITH gone AS (
+            DELETE FROM public.plugin_search_entries
+                WHERE tenant = of_tenant AND plugin_id = of_plugin
+                  AND about @> jsonb_build_array(jsonb_build_object('kind', of_kind, 'id', of_id))
+                RETURNING id)
+        DELETE FROM public.search_doc d USING gone WHERE d.kind = 9 AND d.ref_id = gone.id
+    $$;
+
+CREATE FUNCTION acloud_plugin_host.write_rights(of_plugin text, of_tenant text, change jsonb)
+    RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+    one jsonb;
+    earlier jsonb;
+    later jsonb;
+    of_kind text;
+    of_id text;
+BEGIN
+    PERFORM acloud_plugin_host.require_as_before(of_plugin, of_tenant, change);
     FOR one IN SELECT value FROM jsonb_array_elements(change -> 'resources')
         ORDER BY (value ->> 'kind') COLLATE "C", (value ->> 'id') COLLATE "C"
     LOOP
@@ -86,7 +197,22 @@ BEGIN
                   AND resource_id = of_id;
             earlier := NULL;
         END IF;
-        CONTINUE WHEN later IS NULL;
+        IF later IS NULL THEN
+            IF one ->> 'left' IS NOT NULL THEN
+                PERFORM acloud_plugin_host.forget_entries_about(of_plugin, of_tenant, of_kind, of_id);
+            END IF;
+            CONTINUE;
+        END IF;
+        IF later ->> 'owner_id' IS NOT NULL
+            AND later -> 'owner_id' IS DISTINCT FROM earlier -> 'owner_id' THEN
+            PERFORM acloud_plugin_host.require_receiver(
+                (later ->> 'owner_id')::bigint, one ->> 'left' IS NOT NULL);
+        END IF;
+        PERFORM acloud_plugin_host.require_receiver(
+                (kept ->> 'user_id')::bigint, one ->> 'left' IS NOT NULL)
+            FROM jsonb_array_elements(later -> 'shares') kept
+            WHERE kept ->> 'user_id' IS NOT NULL
+              AND NOT coalesce(earlier -> 'shares', '[]'::jsonb) @> jsonb_build_array(kept);
         IF earlier IS NULL THEN
             INSERT INTO public.plugin_resources
                 (number, tenant, plugin_id, kind, resource_id, owner_id, shared, created_at)
@@ -125,9 +251,14 @@ BEGIN
         FROM jsonb_array_elements(later -> 'shares') kept
         WHERE NOT EXISTS (SELECT 1 FROM public.plugin_resource_shares s
             WHERE s.id = (kept ->> 'id')::bigint);
-        IF jsonb_typeof(one -> 'guard') = 'object' THEN
+        IF one ->> 'left' IS NULL AND (later ->> 'shared')::boolean
+            AND later -> 'shares' IS DISTINCT FROM earlier -> 'shares' THEN
+            PERFORM acloud_plugin_host.require_manager(of_plugin, of_tenant, of_kind, of_id);
+        END IF;
+        IF jsonb_typeof(later -> 'guard') = 'object'
+            AND later -> 'guard' IS DISTINCT FROM earlier -> 'guard' THEN
             INSERT INTO public.plugin_live_guards (tenant, plugin_id, kind, resource_id, needs)
-            VALUES (of_tenant, of_plugin, of_kind, of_id, one -> 'guard')
+            VALUES (of_tenant, of_plugin, of_kind, of_id, later -> 'guard')
             ON CONFLICT (tenant, plugin_id, kind, resource_id)
             DO UPDATE SET needs = excluded.needs
             WHERE plugin_live_guards.needs IS DISTINCT FROM excluded.needs;
@@ -181,6 +312,11 @@ END $$;
 REVOKE ALL ON FUNCTION acloud_plugin_host.resource_state(text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.write_rights(text, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.apply(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.rules_now() FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.require_as_before(text, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.require_receiver(bigint, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.require_manager(text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.forget_entries_about(text, text, text, text) FROM PUBLIC;
 
 DO $$
 DECLARE

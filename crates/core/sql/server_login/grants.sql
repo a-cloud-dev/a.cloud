@@ -18,6 +18,15 @@ FROM (
     UNION ALL
     SELECT 'GRANT EXECUTE ON FUNCTION acloud_plugin_host.write_rights(text, text, jsonb) TO %1$I'
     UNION ALL
+    SELECT format('GRANT EXECUTE ON FUNCTION acloud_plugin_host.%s TO %%1$I', f)
+    FROM unnest(ARRAY[
+        'rules_now()',
+        'require_as_before(text, text, jsonb)',
+        'require_receiver(bigint, boolean)',
+        'require_manager(text, text, text, text)',
+        'forget_entries_about(text, text, text, text)'
+    ]) AS f
+    UNION ALL
     SELECT format('GRANT EXECUTE ON FUNCTION %s TO %%1$I', p.oid::regprocedure)
     FROM pg_proc p
     WHERE current_setting('is_superuser') = 'on'

@@ -8,20 +8,20 @@ use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES};
 use crate::lists::acting;
 
-fn transaction(env: &Env, user: i64) -> PlatformTransaction {
+pub(crate) fn transaction(env: &Env, user: i64) -> PlatformTransaction {
     let by = acting(env, user, "main");
     let sql = env.sql.session(&by.plugin, &by.tenant, Mode::Write);
     PlatformTransaction::new(env.capabilities.clone(), by, sql)
 }
 
-fn register(id: &str) -> Write {
+pub(crate) fn register(id: &str) -> Write {
     Write::Register {
         kind: "page".into(),
         id: id.into(),
     }
 }
 
-fn share(id: &str, user: i64, actions: &[&str]) -> Write {
+pub(crate) fn share(id: &str, user: i64, actions: &[&str]) -> Write {
     Write::Share {
         kind: "page".into(),
         id: id.into(),
@@ -30,7 +30,7 @@ fn share(id: &str, user: i64, actions: &[&str]) -> Write {
     }
 }
 
-async fn reads(env: &Env, user: i64, id: &str) -> bool {
+pub(crate) async fn reads(env: &Env, user: i64, id: &str) -> bool {
     let page = Resource {
         owner: NOTES.to_owned(),
         kind: "page".to_owned(),

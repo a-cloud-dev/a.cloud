@@ -57,12 +57,11 @@ async fn one_transaction_changes_at_most_500_rows_of_rights() {
     let held = |n: usize| Touched {
         kind: "page".into(),
         id: format!("held-{n}"),
+        after: serde_json::json!({"shares": []}),
         ..Touched::default()
     };
-    let mut change = Change {
-        resources: (0..500).map(held).collect(),
-        ..Change::default()
-    };
+    let mut change = Change::default();
+    change.resources = (0..500).map(held).collect();
     let one_more = Write::Register {
         kind: "page".into(),
         id: "more".into(),

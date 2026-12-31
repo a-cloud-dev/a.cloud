@@ -161,6 +161,20 @@ async fn leave_in_event(
     }
 }
 
+fn admit(turn: &Turn<'_>, call: &FarewellCall) -> CapabilityResult<()> {
+    turn.refuse_guests()?;
+    let commits_at_once = matches!(
+        call,
+        FarewellCall::Leave { .. } | FarewellCall::LeaveLater { .. } | FarewellCall::Settled { .. }
+    );
+    if commits_at_once && turn.transaction.holds_rights() {
+        return Err(Error::Invalid(
+            "rights wait for the commit: save first".into(),
+        ));
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl Capability for Farewells {
     const ABOUT: About = About {
@@ -171,7 +185,7 @@ impl Capability for Farewells {
 
     async fn call(&self, turn: &mut Turn<'_>, call: FarewellCall) -> Answer {
         let by = turn.call;
-        turn.refuse_guests()?;
+        admit(turn, &call)?;
         let mut tx = self.host.begin();
         let answer = match call {
             FarewellCall::GivenTo { event } => {

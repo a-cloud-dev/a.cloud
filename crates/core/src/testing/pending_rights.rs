@@ -37,3 +37,57 @@ pub async fn guarded_rooms<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
         .await?;
     Ok(count)
 }
+
+pub async fn withdraw_grant<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    capability: &str,
+) -> Result<u64> {
+    let gone =
+        sqlx::query("DELETE FROM plugin_component_grants WHERE plugin_id = $1 AND capability = $2")
+            .bind(plugin)
+            .bind(capability)
+            .execute(db)
+            .await?;
+    Ok(gone.rows_affected())
+}
+
+pub async fn process_of(c: &mut PgConnection) -> Result<i32> {
+    let id = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(c)
+        .await?;
+    Ok(id)
+}
+
+pub async fn end_process(c: &mut PgConnection, id: i32) -> Result<()> {
+    sqlx::query("SELECT pg_terminate_backend($1, 5000)")
+        .bind(id)
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+pub async fn search_entries_about<'e>(db: impl PgExecutor<'e>, id: &str) -> Result<i64> {
+    let count = sqlx::query_scalar(
+        "SELECT count(*) FROM plugin_search_entries e, jsonb_array_elements(e.about) a
+         WHERE a ->> 'id' = $1",
+    )
+    .bind(id)
+    .fetch_one(db)
+    .await?;
+    Ok(count)
+}
+
+pub async fn crowd<'e>(db: impl PgExecutor<'e>, like: i64, count: i32) -> Result<Vec<i64>> {
+    let people = sqlx::query_scalar(
+        "INSERT INTO users (username, display_name, password, created_at)
+         SELECT 'crowd' || n, 'crowd' || n, u.password, u.created_at
+         FROM users u, generate_series(1, $2) n WHERE u.id = $1
+         RETURNING id",
+    )
+    .bind(like)
+    .bind(count)
+    .fetch_all(db)
+    .await?;
+    Ok(people)
+}

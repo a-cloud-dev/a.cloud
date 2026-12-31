@@ -13,13 +13,20 @@ use crate::{Call, Error, Result};
 const CHANGED: &str = "the rights changed meanwhile, try again";
 const PATIENCE: &str = "SET LOCAL lock_timeout = '2s'";
 
+const GROUPS_OF: &str =
+    "SELECT group_id FROM group_members WHERE user_id = $1 AND group_id = ANY($2)";
+
 async fn about_of(
     connection: &mut PgConnection,
     invocation: &Call,
+    change: &Change,
     write: &Write,
 ) -> Result<Resource> {
     match write {
-        Write::Revoke { share } => Ok(find_share(connection, invocation, *share).await?.0),
+        Write::Revoke { share } => match change.holding_share(*share) {
+            Some((kind, id)) => Ok(owned(invocation, kind, id)),
+            None => Ok(find_share(connection, invocation, *share).await?.0),
+        },
         Write::Register { kind, id }
         | Write::RegisterShared { kind, id, .. }
         | Write::Transfer { kind, id, .. }
@@ -33,11 +40,60 @@ async fn about_of(
     }
 }
 
+fn needed<'a>(resource: &'a Resource, write: &'a Write) -> Vec<(&'a str, &'a str)> {
+    let mut needed = vec![(resource.kind.as_str(), resource.id.as_str())];
+    if let Write::Guard { guard, .. } = write {
+        let named = guard
+            .rights()
+            .map(|one| (one.kind.as_str(), one.id.as_str()));
+        needed.extend(named);
+    }
+    needed
+}
+
+async fn groups_of(
+    connection: &mut PgConnection,
+    person: i64,
+    touched: &Touched,
+) -> Result<Vec<i64>> {
+    let states = [&touched.before, &touched.after];
+    let named: Vec<i64> = states
+        .iter()
+        .filter_map(|state| state["shares"].as_array())
+        .flatten()
+        .filter_map(|share| share["group_id"].as_i64())
+        .collect();
+    Ok(sqlx::query_scalar(GROUPS_OF)
+        .bind(person)
+        .bind(named)
+        .fetch_all(connection)
+        .await?)
+}
+
+async fn rules_now(connection: &mut PgConnection) -> Result<String> {
+    Ok(sqlx::query_scalar("SELECT acloud_plugin_host.rules_now()")
+        .fetch_one(connection)
+        .await?)
+}
+
 fn lost(error: sqlx::Error) -> Error {
     let state = error.as_database_error().and_then(|found| found.code());
     match state.as_deref() {
         Some("40001" | "40P01" | "23503" | "23505") => Error::Conflict(CHANGED.into()),
+        Some("42501") => Error::Denied,
         _ => error.into(),
+    }
+}
+
+impl Change {
+    fn said_by(&mut self, invocation: &Call, asker: Asker, rules: String, groups: Vec<i64>) {
+        self.asker = Some(asker.person);
+        self.scope.clone_from(&invocation.scope);
+        self.rules = Some(rules);
+        self.directory |= asker.has_directory;
+        self.groups.extend(groups);
+        self.groups.sort_unstable();
+        self.groups.dedup();
     }
 }
 
@@ -83,8 +139,7 @@ impl Resources {
         let mut tx = self.db.begin().await?;
         sqlx::query(PATIENCE).execute(&mut *tx).await?;
         if !change.is_empty() {
-            self.write_on(&mut tx, invocation, &change.without_trail())
-                .await?;
+            self.write_on(&mut tx, invocation, change).await?;
         }
         Ok(tx)
     }
@@ -100,23 +155,27 @@ impl Resources {
             check_reference(kind, id)?;
             self.check_guard(invocation, kind, guard).await?;
         }
-        let mut tx = self.holding(invocation, change).await?;
-        let resource = about_of(&mut tx, invocation, &write).await?;
-        let about = (resource.kind.as_str(), resource.id.as_str());
+        change.take(&write)?;
+        let resource = self.concerned(invocation, change, &write).await?;
+        let needed = needed(&resource, &write);
+        let mut tx = self.holding(invocation, &change.only(&needed)).await?;
+        let rules = match &change.rules {
+            Some(rules) => rules.clone(),
+            None => rules_now(&mut tx).await?,
+        };
         let mut touched = match change.find(&resource) {
             Some(seen) => seen.clone(),
-            None => {
-                self.first_seen(&mut tx, invocation, asker, &resource)
-                    .await?
-            }
+            None => self.first_seen(&mut tx, invocation, &resource).await?,
         };
+        let about = (resource.kind.clone(), resource.id.clone());
         let named = write.named();
-        touched.note_guard(&write);
         let (shared, done) = self.run_on(&mut tx, invocation, asker, write).await?;
+        let about = (about.0.as_str(), about.1.as_str());
         touched.after = self.state_on(&mut tx, invocation, about).await?;
+        let groups = groups_of(&mut tx, asker.person, &touched).await?;
         tx.rollback().await?;
         let mut next = change.with(touched)?;
-        next.directory |= asker.has_directory;
+        next.said_by(invocation, asker, rules, groups);
         next.name(named);
         for one in done {
             next.note(invocation, one);
@@ -125,28 +184,29 @@ impl Resources {
         Ok(shared)
     }
 
+    async fn concerned(
+        &self,
+        invocation: &Call,
+        change: &Change,
+        write: &Write,
+    ) -> Result<Resource> {
+        let mut lookup = self.db.acquire().await?;
+        about_of(&mut lookup, invocation, change, write).await
+    }
+
     async fn first_seen(
         &self,
         connection: &mut PgConnection,
         invocation: &Call,
-        asker: Asker,
         resource: &Resource,
     ) -> Result<Touched> {
         let about = (resource.kind.as_str(), resource.id.as_str());
         let before = self.state_on(connection, invocation, about).await?;
-        let mine = if before.is_null() {
-            Vec::new()
-        } else {
-            self.mine_on(connection, invocation, asker, resource)
-                .await?
-        };
         Ok(Touched {
             kind: resource.kind.clone(),
             id: resource.id.clone(),
             after: before.clone(),
             before,
-            guard: None,
-            mine,
             left: None,
         })
     }
@@ -203,11 +263,15 @@ impl Resources {
         (resource, what): (Resource, Gone),
     ) -> Result<()> {
         let invocation = left.by;
-        let mut held = change.clone();
-        held.told = Some(claim);
-        let mut tx = self.holding(invocation, &held).await?;
         let about = (resource.kind.as_str(), resource.id.as_str());
-        let mut touched = match held.find(&resource) {
+        let mut held = change.only(&[about]);
+        held.told = Some(claim.clone());
+        let mut tx = self.holding(invocation, &held).await?;
+        let rules = match &change.rules {
+            Some(rules) => rules.clone(),
+            None => rules_now(&mut tx).await?,
+        };
+        let mut touched = match change.find(&resource) {
             Some(seen) => seen.clone(),
             None => {
                 let before = self.state_on(&mut tx, invocation, about).await?;
@@ -227,7 +291,9 @@ impl Resources {
         touched.left = Some(left.person);
         touched.after = self.state_on(&mut tx, invocation, about).await?;
         tx.rollback().await?;
-        let mut next = held.with(touched)?;
+        let mut next = change.with(touched)?;
+        next.told = Some(claim);
+        next.rules = Some(rules);
         next.note(invocation, done);
         *change = next;
         Ok(())

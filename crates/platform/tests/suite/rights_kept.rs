@@ -151,13 +151,11 @@ async fn rights_nobody_applied_in_time_are_refused_and_swept() {
 async fn a_farewell_whose_claim_is_gone_applies_nothing() {
     let env = env().await;
     let by = acting(&env, env.ada, "main");
-    let change = Change {
-        told: Some(ClaimedEvent {
-            scope: "default".into(),
-            event: "never".into(),
-        }),
-        ..Change::default()
-    };
+    let mut change = Change::default();
+    change.told = Some(ClaimedEvent {
+        scope: "default".into(),
+        event: "never".into(),
+    });
     let ways = &env.capabilities.resources;
     let token = ways.keep(&by, &change).await.unwrap();
     let mut login = login_as(&env, NOTES, "main").await;
@@ -165,4 +163,23 @@ async fn a_farewell_whose_claim_is_gone_applies_nothing() {
     let lost = apply(&mut login, &token).await;
 
     assert_eq!(lost.as_deref(), Some(CHANGED_MEANWHILE));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_that_dies_before_the_commit_applies_nothing_and_keeps_the_token() {
+    let env = env().await;
+    let token = shared_with_bob(&env).await;
+    let mut login = login_as(&env, NOTES, "main").await;
+    let process = pending::process_of(&mut login).await.unwrap();
+    let mut tx = login.begin().await.unwrap();
+    assert_eq!(apply(&mut tx, &token).await, None);
+
+    let mut other = login_as(&env, NOTES, "main").await;
+    pending::end_process(&mut other, process).await.unwrap();
+
+    assert!(tx.commit().await.is_err());
+    assert!(!bob_reads(&env).await);
+    let mut again = login_as(&env, NOTES, "main").await;
+    assert_eq!(apply(&mut again, &token).await, None);
+    assert!(bob_reads(&env).await);
 }

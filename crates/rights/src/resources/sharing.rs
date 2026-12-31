@@ -4,8 +4,8 @@ use sqlx::PgConnection;
 use super::delegation::{Change, require_manager_left, require_may_change};
 use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{
-    About, Asker, Grantee, Member, Noted, Resource, ResourceShare,
-    Resources, check_reference, noted, owned, require_named,
+    About, Asker, Grantee, Member, Noted, Resource, ResourceShare, Resources, check_reference,
+    noted, owned, require_named,
 };
 use crate::{Call, Error, Result};
 

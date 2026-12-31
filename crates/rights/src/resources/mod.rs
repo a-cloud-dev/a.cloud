@@ -16,7 +16,6 @@ mod people;
 mod recovery;
 mod sharing;
 mod standing;
-mod still;
 mod thing;
 mod unmanaged;
 mod view;

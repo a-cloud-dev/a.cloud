@@ -76,9 +76,15 @@ impl Resources {
             .pending
             .as_deref()
             .filter(|change| change.concerns(invocation, about));
-        Ok(match concerned {
-            Some(change) => Reading::Pending(self.holding(invocation, change).await?),
-            None => Reading::Committed(self.db.acquire().await?),
-        })
+        let Some(change) = concerned else {
+            return Ok(Reading::Committed(self.db.acquire().await?));
+        };
+        let needed = match about {
+            About::Anything => change.all()?,
+            About::One { kind, id, .. } | About::PeopleOf { kind, id } => {
+                change.only(&[(kind, id)])
+            }
+        };
+        Ok(Reading::Pending(self.holding(invocation, &needed).await?))
     }
 }
