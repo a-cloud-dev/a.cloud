@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
+import { shoot as shootWide } from './support/pictures'
 import { managedByAProgram } from './support/stops'
 import { install, openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 
@@ -132,4 +133,38 @@ test('a managed app can only be looked at, and an administrator has two ways out
   await expect(main.getByRole('switch', { name: 'App harbour turned on' })).toBeVisible()
   await main.getByRole('button', { name: 'Allow again' }).click()
   await expect(main.getByText('terraform-prod no longer sets up this app.')).toHaveCount(0)
+})
+
+test.describe('in German', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('a managed app and both ways out speak German', async ({ page, cloud }) => {
+    managedByAProgram(cloud.databaseUrl, 'harbour', 'terraform-prod')
+    await page.goto('/admin/apps/harbour')
+    const main = page.getByRole('main')
+    await expect(main.getByText('Verwaltet von terraform-prod')).toBeVisible()
+    await shootWide(page, 'verwaltet-rechte')
+    await page.goto('/admin/apps/harbour?tab=settings')
+    await expect(main.getByText('Bremen')).toBeVisible()
+    await shootWide(page, 'verwaltet-einstellungen')
+
+    await main.getByRole('button', { name: 'Im Notfall abschalten' }).click()
+    const stop = page.getByRole('dialog')
+    await stop.getByLabel('Grund').fill('Verschickt an die falschen Leute')
+    await shootWide(page, 'notfall')
+    await stop.getByRole('button', { name: 'Im Notfall abschalten' }).click()
+    await expect(main.getByText('Im Notfall abgeschaltet')).toBeVisible()
+    await shootWide(page, 'abgeschaltet')
+    await main.getByRole('button', { name: 'Zurückgeben' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Zurückgeben' }).click()
+
+    await page.goto('/admin/apps/harbour')
+    const withdrawn = main.getByRole('button', { name: /^Entziehen: / }).first()
+    await withdrawn.click()
+    await page.getByRole('dialog').getByLabel('Grund').fill('Liest zu viel')
+    await shootWide(page, 'entziehen')
+    await page.getByRole('dialog').getByRole('button', { name: 'Entziehen' }).click()
+    await expect(main.getByText('Ein Recht wurde entzogen')).toBeVisible()
+    await shootWide(page, 'entzogen')
+  })
 })

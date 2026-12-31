@@ -1,26 +1,6 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { shoot } from './support/pictures'
 import { endedManagement, stopOfARemovedApp, unfinishedRun } from './support/stops'
-
-const SHOTS = process.env.SHOTS
-const SIZES = [
-  { width: 1280, height: 900 },
-  { width: 375, height: 812 },
-]
-
-async function shoot(page: Page, name: string): Promise<void> {
-  for (const size of SIZES) {
-    await page.setViewportSize(size)
-    await expect(page.locator('body')).toHaveJSProperty('scrollWidth', size.width)
-    if (!SHOTS) continue
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
-      await page.screenshot({ path: `${SHOTS}/${name}-${size.width}-${colorScheme}.png`, animations: 'disabled' })
-    }
-  }
-  await page.emulateMedia({ colorScheme: 'light' })
-  await page.setViewportSize({ width: 1280, height: 900 })
-}
 
 test('an administrator makes a key, sees it once, takes it away and hands a stopped app back', async ({ page, cloud }) => {
   await page.goto('/admin/managers')
@@ -78,9 +58,17 @@ test('an administrator makes a key, sees it once, takes it away and hands a stop
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' })
 
-  test('the page of the keys speaks German', async ({ page }) => {
+  test('the page of the keys speaks German', async ({ page, cloud }) => {
+    unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'office')
     await page.goto('/admin/managers')
     await expect(page.getByRole('heading', { name: 'Aus einer Datei verwaltet', level: 1 })).toBeVisible()
+    const runs = page.getByRole('list', { name: 'Was terraform-prod gerade einrichtet' })
+    await expect(runs.getByText('office')).toBeVisible()
+    await shoot(page, 'haengt')
+    await runs.getByRole('button', { name: 'Beenden' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await shoot(page, 'haengt-beenden')
+    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
     await page.getByRole('button', { name: 'Neuer Schlüssel' }).first().click()
     await expect(page.getByRole('dialog', { name: 'Neuer Schlüssel' }).getByLabel('Name des Programms')).toBeVisible()
     await shoot(page, 'neu')
