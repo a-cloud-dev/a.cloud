@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { WithdrawnThing } from '@/types/api'
 import { useT } from '@/i18n'
-import { EmergencyDialog } from './EmergencyDialog'
+import { EmergencyDialog } from './onPress'
 import { PermissionList, type PermissionListProps } from './PermissionList'
 
 type Asked = { title: string; thing: WithdrawnThing }

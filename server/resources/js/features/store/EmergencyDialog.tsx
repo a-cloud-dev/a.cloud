@@ -2,10 +2,9 @@ import type { WithdrawnThing } from '@/types/api'
 import { useT } from '@/i18n'
 import { TextField } from '@/ui/Fields'
 import { FormDialog } from '@/ui/FormDialog'
+import { managedPath } from './managed'
 
 type Props = { id: string; title: string; thing: WithdrawnThing; submit: string; onClose: () => void }
-
-export const managedPath = (id: string, what: 'emergency' | 'management'): string => `/admin/apps/${encodeURIComponent(id)}/${what}`
 
 export function EmergencyDialog({ id, title, thing, submit, onClose }: Props) {
   const t = useT()

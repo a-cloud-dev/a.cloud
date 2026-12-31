@@ -1,4 +1,4 @@
-export const enAdminManagers = {
+export const en = {
   'admin.managers.title': 'Managed from a file',
   'admin.managers.lead': 'A program such as Terraform or the a.cloud command line can install and set up apps from a file. It signs in with a key that you make here.',
   'admin.managers.none': 'No keys yet',
@@ -74,4 +74,4 @@ export const enAdminManagers = {
   'admin.managers.endedSource': 'App source {name}',
   'admin.managers.endedOn': 'Set up by {manager} until {day}',
   'admin.managers.allowAgain': 'Allow again',
-} as const
+}

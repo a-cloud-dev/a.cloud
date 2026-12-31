@@ -25,3 +25,5 @@ export function managedSentence(t: Translator, format: Formatter, errors: Errors
   const by = errors.by === undefined || errors.by === '' ? t('store.managed.anAdministrator') : errors.by
   return t(SENTENCES[code], { ...errors, by, day: format.date(Number(errors.at ?? 0)) })
 }
+
+export const managedPath = (id: string, what: 'emergency' | 'management'): string => `/admin/apps/${encodeURIComponent(id)}/${what}`

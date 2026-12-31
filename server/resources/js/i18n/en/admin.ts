@@ -1,6 +1,5 @@
 import { enAdminHealth } from './adminHealth'
 import { enAdminUsers } from './adminUsers'
-import { enAdminManagers } from './adminManagers'
 import { enAdminSending } from './adminSending'
 import { enAdminStorage } from './adminStorage'
 import { enAdminSecurity } from './adminSecurity'
@@ -12,7 +11,6 @@ import { enPermissions } from './permissions'
 
 export const enAdmin = {
   ...enAdminHealth,
-  ...enAdminManagers,
   ...enAdminSending,
   ...enAdminUsers,
   ...enAdminSearch,

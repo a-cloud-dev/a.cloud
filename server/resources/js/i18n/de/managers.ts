@@ -1,4 +1,6 @@
-export const deAdminManagers = {
+import type { en as english } from '../en/managers'
+
+export const de: Record<keyof typeof english, string> = {
   'admin.managers.title': 'Aus einer Datei verwaltet',
   'admin.managers.lead': 'Ein Programm wie Terraform oder die Befehlszeile von a.cloud kann Apps aus einer Datei installieren und einrichten. Es meldet sich mit einem Schlüssel an, den du hier erstellst.',
   'admin.managers.none': 'Noch keine Schlüssel',
@@ -74,4 +76,4 @@ export const deAdminManagers = {
   'admin.managers.endedSource': 'App-Quelle {name}',
   'admin.managers.endedOn': 'Bis {day} von {manager} eingerichtet',
   'admin.managers.allowAgain': 'Wieder erlauben',
-} as const
+}

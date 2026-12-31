@@ -5,7 +5,8 @@ import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { EmergencyDialog, managedPath } from './EmergencyDialog'
+import { managedPath } from './managed'
+import { EmergencyDialog } from './onPress'
 
 type App = { id: string; name: string; turnedOff: readonly StoreTurnedOff[] }
 

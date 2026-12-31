@@ -11,13 +11,14 @@ export { toApiTime, toDate } from './format'
 
 type Params = Record<string, string | number>
 type Catalogue = Partial<Record<MessageKey, string>>
-export type Part = 'base' | 'account' | 'administration' | 'store' | 'trouble'
+export type Part = 'base' | 'account' | 'administration' | 'managers' | 'store' | 'trouble'
 
 const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
   en: {
     base: () => import('./en/base').then((m) => m.en),
     account: () => import('./en/account').then((m) => m.en),
     administration: () => import('./en/administration').then((m) => m.en),
+    managers: () => import('./en/managers').then((m) => m.en),
     store: () => import('./en/store').then((m) => m.en),
     trouble: () => import('./en/trouble').then((m) => m.en),
   },
@@ -25,6 +26,7 @@ const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
     base: () => import('./de/base').then((m) => m.de),
     account: () => import('./de/account').then((m) => m.de),
     administration: () => import('./de/administration').then((m) => m.de),
+    managers: () => import('./de/managers').then((m) => m.de),
     store: () => import('./de/store').then((m) => m.de),
     trouble: () => import('./de/trouble').then((m) => m.de),
   },

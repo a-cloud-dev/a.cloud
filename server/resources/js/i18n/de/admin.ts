@@ -1,6 +1,5 @@
 import { deAdminHealth } from './adminHealth'
 import { deAdminUsers } from './adminUsers'
-import { deAdminManagers } from './adminManagers'
 import { deAdminSending } from './adminSending'
 import { deAdminStorage } from './adminStorage'
 import { deAdminSecurity } from './adminSecurity'
@@ -12,7 +11,6 @@ import { dePermissions } from './permissions'
 
 export const deAdmin = {
   ...deAdminHealth,
-  ...deAdminManagers,
   ...deAdminSending,
   ...deAdminUsers,
   ...deAdminSearch,
