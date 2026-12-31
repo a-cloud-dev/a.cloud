@@ -7,9 +7,9 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Switch } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
 
-type Props = { id: string; app: string; reading: AdminReadingView }
+type Props = { id: string; app: string; reading: AdminReadingView; readOnly?: boolean }
 
-export function ReadingSwitch({ id, app, reading }: Props) {
+export function ReadingSwitch({ id, app, reading, readOnly = false }: Props) {
   const t = useT()
   const [isAsking, setAsking] = useState(false)
   const title = t('store.reading.title', { kinds: kindWords(t, reading.kinds) })
@@ -17,7 +17,7 @@ export function ReadingSwitch({ id, app, reading }: Props) {
   return (
     <>
       <SettingRow title={title} description={t('store.reading.people', { count: reading.people })}>
-        <Switch label={title} checked={reading.isAllowed} onChange={(allowed) => (allowed ? set(true) : setAsking(true))} />
+        {readOnly ? <p className="text-sm">{t(reading.isAllowed ? 'store.managed.yes' : 'store.managed.no')}</p> : <Switch label={title} checked={reading.isAllowed} onChange={(allowed) => (allowed ? set(true) : setAsking(true))} />}
       </SettingRow>
       {isAsking ? (
         <ConfirmDialog

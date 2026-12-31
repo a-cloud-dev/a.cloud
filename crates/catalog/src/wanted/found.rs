@@ -1,28 +1,20 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use acloud_api::{WantedApp, WantedSource, WantedState};
-use acloud_apps::index_age::refuse_outdated;
+use acloud_api::{WantedSource, WantedState};
 use acloud_apps::registries::without_secrets;
-use acloud_apps::withdrawals::in_effect;
-use acloud_apps::{
-    ComponentError, ComponentImport, InstalledComponent, PluginRegistry, registries,
-};
-use acloud_people::By;
-use acloud_people::managers::Ability;
+use acloud_apps::{ComponentImport, InstalledComponent, PluginRegistry};
 use acloud_plugins::offers::is_beyond;
-use acloud_plugins::{FetchIndexResult, PluginManifest, RegistryIndex, require_public_key};
+use acloud_plugins::{PluginManifest, require_public_key};
 use serde_json::json;
 
 use super::PlanError;
-use crate::At;
 use crate::choice::Offered;
-use crate::package::{Package, fetch};
-use crate::standing::Standing;
-use crate::token::client_for;
+use crate::package::Package;
 
 pub(super) struct Candidate {
     pub(super) id: String,
     pub(super) manifest: PluginManifest,
+    pub(super) source: Option<String>,
     pub(super) digest: String,
     pub(super) imports: Vec<ComponentImport>,
     pub(super) exports: Vec<String>,
@@ -34,14 +26,8 @@ pub(super) enum Found {
     New(Box<Offered>, Box<Package>),
 }
 
-fn wrong(sentence: String) -> PlanError {
+pub(super) fn wrong(sentence: String) -> PlanError {
     PlanError::Wrong(vec![sentence])
-}
-
-fn withdrawn_by<'a>(all: &'a [(String, String)], version: &str) -> Option<&'a String> {
-    all.iter()
-        .find(|(one, _)| version.is_empty() || one == version)
-        .map(|(_, source)| source)
 }
 
 fn new_source(id: &str, wanted: &WantedSource) -> PluginRegistry {
@@ -58,10 +44,50 @@ fn new_source(id: &str, wanted: &WantedSource) -> PluginRegistry {
     }
 }
 
+pub(super) fn is_trusted(trusted: &[String], key: &str) -> bool {
+    trusted.contains(&key.trim().to_ascii_lowercase())
+}
+
+pub(super) fn require_held(
+    known: &[PluginRegistry],
+    trusted: &[String],
+    wanted: &WantedState,
+) -> Result<(), PlanError> {
+    let is_held = |id: &String, one: &WantedSource| {
+        let mut usable = known
+            .iter()
+            .filter(|known| known.enabled && !known.needs_key());
+        usable.any(|known| {
+            let key = one.public_key.trim();
+            known.id == *id
+                && known.public_key_ed25519.trim().eq_ignore_ascii_case(key)
+                && without_secrets(&known.url) == one.url.trim()
+                && is_trusted(trusted, key)
+        })
+    };
+    let described = &wanted.sources;
+    let other = described.iter().filter(|(id, one)| !is_held(id, one));
+    let used = wanted.apps.values().filter_map(|app| app.source.as_ref());
+    let unknown = used.filter(|id| !described.contains_key(*id));
+    let other: BTreeSet<&str> = other
+        .map(|(id, _)| id)
+        .chain(unknown)
+        .map(String::as_str)
+        .collect();
+    if other.is_empty() {
+        return Ok(());
+    }
+    let other: Vec<&str> = other.into_iter().collect();
+    Err(super::not_allowed(&format!(
+        "This key may not add, move or trust sources of apps (it lacks sources:write), and these \
+         are not set up exactly as the file says: {}.",
+        other.join(", ")
+    )))
+}
+
 pub(super) struct Sources {
     pub(super) all: BTreeMap<String, PluginRegistry>,
     pub(super) changed: Vec<PluginRegistry>,
-    pub(super) held: Vec<String>,
     pub(super) notes: Vec<String>,
 }
 
@@ -74,8 +100,7 @@ pub(super) fn sources(
         .filter(|one| one.enabled && !one.needs_key());
     let mut all: BTreeMap<String, PluginRegistry> =
         known.map(|one| (one.id.clone(), one)).collect();
-    let (mut changed, mut held, mut problems) = (Vec::new(), Vec::new(), Vec::new());
-    let mut notes = Vec::new();
+    let (mut changed, mut notes, mut problems) = (Vec::new(), Vec::new(), Vec::new());
     for (id, one) in wanted {
         let key = one.public_key.trim();
         if require_public_key(key).is_err() {
@@ -90,9 +115,8 @@ pub(super) fn sources(
                     "The source {id} already exists with another key. Give yours another name."
                 ));
             }
-            Some(before) if before.url == one.url.trim() => held.push(id.clone()),
+            Some(before) if before.url == one.url.trim() => {}
             Some(before) if without_secrets(&before.url) == one.url.trim() => {
-                held.push(id.clone());
                 notes.push(format!(
                     "The address of the source {id} holds an access that is not in the file. It stays."
                 ));
@@ -109,7 +133,6 @@ pub(super) fn sources(
         Ok(Sources {
             all,
             changed,
-            held,
             notes,
         })
     } else {
@@ -117,173 +140,12 @@ pub(super) fn sources(
     }
 }
 
-pub(super) struct Shelves<'a> {
-    at: &'a At<'a>,
-    sources: &'a BTreeMap<String, PluginRegistry>,
-    read: BTreeMap<String, RegistryIndex>,
-}
-
-impl<'a> Shelves<'a> {
-    pub(super) const fn new(at: &'a At<'a>, sources: &'a BTreeMap<String, PluginRegistry>) -> Self {
-        Self {
-            at,
-            sources,
-            read: BTreeMap::new(),
-        }
-    }
-
-    async fn index(&mut self, source: &PluginRegistry) -> Result<&RegistryIndex, PlanError> {
-        if !self.read.contains_key(&source.id) {
-            let unread = |error: &dyn std::fmt::Display| {
-                wrong(format!("The source {} cannot be read: {error}.", source.id))
-            };
-            let client = client_for(self.at, (&source.id, &source.url))
-                .await
-                .map_err(|error| unread(&error))?;
-            let answer = client
-                .fetch_index_if_changed(&source.url, &source.public_key_ed25519, None)
-                .await
-                .map_err(|error| unread(&error))?;
-            let index = match answer {
-                FetchIndexResult::Updated { index, .. } => index,
-                FetchIndexResult::NotModified => RegistryIndex::default(),
-            };
-            let mut connection = self.at.db.connection().await?;
-            match refuse_outdated(&mut connection, &source.id, index.generated_at).await {
-                Err(ComponentError::Core(error)) => return Err(error.into()),
-                judged => judged.map_err(|error| unread(&error))?,
-            }
-            let (sound, _) = index.with_sound_names();
-            self.read.insert(source.id.clone(), sound);
-        }
-        Ok(&self.read[&source.id])
-    }
-
-    async fn offered(
-        &mut self,
-        (id, version): (&str, Option<&str>),
-        named: Option<&str>,
-    ) -> Result<Offered, PlanError> {
-        let sources = self.sources;
-        if let Some(missing) = named.filter(|name| !sources.contains_key(*name)) {
-            return Err(wrong(format!("There is no source {missing} for {id}.")));
-        }
-        let asked = sources
-            .values()
-            .filter(|one| named.is_none_or(|name| name == one.id));
-        let (mut found, mut versions, mut withdrawn) = (Vec::new(), Vec::new(), Vec::new());
-        for source in asked {
-            let index = self.index(source).await?;
-            for entry in index.packages.iter().rev().filter(|entry| entry.id == id) {
-                if index
-                    .withdrawn
-                    .iter()
-                    .any(|one| one.covers(id, &entry.version))
-                {
-                    withdrawn.push((entry.version.clone(), source.id.clone()));
-                    continue;
-                }
-                versions.push(entry.version.clone());
-                if version.is_none_or(|version| entry.version == version) {
-                    found.push(Offered {
-                        registry: source.clone(),
-                        entry: entry.clone(),
-                    });
-                }
-            }
-        }
-        if version.is_none() {
-            found.sort_by_key(|one| semver::Version::parse(&one.entry.version).ok());
-            found.drain(..found.len().saturating_sub(1));
-        }
-        let version = version.unwrap_or_default();
-        match (found.pop(), found.is_empty()) {
-            (Some(only), true) => Ok(only),
-            (Some(_), false) => Err(wrong(format!(
-                "Several sources have {id} {version}. Name one with source."
-            ))),
-            (None, _) if let Some(source) = withdrawn_by(&withdrawn, version) => Err(wrong(
-                format!("The source {source} withdrew {id} {version}. Take another version."),
-            )),
-            (None, _) if versions.is_empty() => Err(wrong(format!("No source has an app {id}."))),
-            (None, _) => Err(wrong(format!(
-                "{id} {version} is in no source. There is: {}.",
-                versions.join(", ")
-            ))),
-        }
-    }
-
-    async fn require_startable(&self, id: &str) -> Result<(), PlanError> {
-        let mut connection = self.at.db.connection().await?;
-        match in_effect(&mut connection, id).await? {
-            Some(found) if found.stops && !found.is_overruled => Err(wrong(format!(
-                "The source of {id} withdrew version {}. Take another version.",
-                found.version
-            ))),
-            _ => Ok(()),
-        }
-    }
-
-    pub(super) async fn candidate(
-        &mut self,
-        standing: &Standing,
-        (id, wanted): (&str, &WantedApp),
-    ) -> Result<Candidate, PlanError> {
-        let record = standing.app(id);
-        let own = record.and_then(|found| found.source_registry_id.as_deref());
-        let source = wanted.source.as_deref().or(own);
-        if let Some(own) = own.filter(|own| source != Some(own)) {
-            return Err(wrong(format!(
-                "{id} came from the source {own} and only gets versions from there. \
-                 Name {own} as its source or leave source out."
-            )));
-        }
-        let active = standing.active().find(|row| row.plugin == id);
-        if let Some(row) = active.filter(|row| row.version == wanted.version) {
-            let is_off = record.is_none_or(|record| !record.enabled);
-            if wanted.enabled && is_off {
-                self.require_startable(id).await?;
-            }
-            return stored(row);
-        }
-        let offered = self.offered((id, Some(&wanted.version)), source).await?;
-        let package = fetch(self.at, &offered).await?;
-        unpacked(offered, package)
-    }
-}
-
-pub async fn manifest_of(
-    at: &At<'_>,
-    by: &By<'_>,
-    (id, version): (&str, Option<&str>),
-) -> Result<PluginManifest, PlanError> {
-    let mut tx = at.db.begin();
-    let c = tx.conn().await?;
-    let reach = by.managing(c, Ability::ReadApps).await?.reach;
-    if reach.is_some_and(|reach| !reach.reaches(id)) {
-        return Err(acloud_base::Error::Forbidden.into());
-    }
-    let known = registries::list(c).await?;
-    let standing = Standing::read(&mut tx).await?;
-    drop(tx);
-    let active = standing.active().find(|row| row.plugin == id);
-    if let Some(row) = active.filter(|row| version.is_none_or(|version| row.version == version)) {
-        return Ok(stored(row)?.manifest);
-    }
-    let found = sources(known, &BTreeMap::new()).map_err(PlanError::Wrong)?;
-    let mut shelves = Shelves::new(at, &found.all);
-    let source = standing
-        .app(id)
-        .and_then(|found| found.source_registry_id.as_deref());
-    let offered = shelves.offered((id, version), source).await?;
-    Ok(fetch(at, &offered).await?.manifest)
-}
-
-fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
+pub(super) fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
     let manifest = serde_json::from_value(row.manifest.clone());
     let unreadable = |_| wrong(format!("The stored package of {} is damaged.", row.plugin));
     Ok(Candidate {
         id: row.plugin.clone(),
+        source: None,
         manifest: manifest.map_err(unreadable)?,
         digest: row.digest.clone(),
         imports: row.imports.clone(),
@@ -292,7 +154,7 @@ fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
     })
 }
 
-fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> {
+pub(super) fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> {
     let manifest = package.manifest.clone();
     let named = format!("{} {}", manifest.name, manifest.version);
     if is_beyond(&manifest.min_acloud) {
@@ -307,6 +169,7 @@ fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> 
     };
     Ok(Candidate {
         id: manifest.id.clone(),
+        source: Some(offered.registry.id.clone()),
         digest: package.component.digest.clone(),
         manifest,
         imports,
@@ -333,4 +196,42 @@ pub(super) fn not_yet(wanted: &WantedState) -> Vec<String> {
         }
     }
     problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_source_is_held_only_with_its_address_its_key_and_the_trust() {
+        let key = "ab".repeat(32);
+        let wanted = |url: &str, key: &str| WantedSource {
+            name: "Own".to_owned(),
+            url: url.to_owned(),
+            public_key: key.to_owned(),
+        };
+        let address = "https://apps.example.org/index.json";
+        let with_access = "https://me:secret@apps.example.org/index.json";
+        let known = new_source("own", &wanted(with_access, &key));
+        let held = |known: &PluginRegistry, trusted: &[String], one: WantedSource| {
+            let all = WantedState {
+                sources: BTreeMap::from([("own".to_owned(), one)]),
+                ..WantedState::default()
+            };
+            require_held(std::slice::from_ref(known), trusted, &all)
+        };
+        let trusted = [key.clone()];
+
+        assert!(held(&known, &trusted, wanted(address, &key.to_uppercase())).is_ok());
+        assert!(held(&known, &[], wanted(address, &key)).is_err());
+        assert!(held(&known, &trusted, wanted("https://other.example.org", &key)).is_err());
+        assert!(held(&known, &trusted, wanted(address, &"cd".repeat(32))).is_err());
+        let off = PluginRegistry {
+            enabled: false,
+            ..known.clone()
+        };
+        let refused = held(&off, &trusted, wanted(address, &key));
+        let refused = refused.expect_err("a source that is off").to_string();
+        assert!(!refused.contains("secret"), "{refused}");
+    }
 }

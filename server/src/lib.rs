@@ -10,4 +10,5 @@ pub mod support;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use app::{configure, create};
+pub use app::{configure, configure_without_a_server, create};
+pub use console::needs_no_server;

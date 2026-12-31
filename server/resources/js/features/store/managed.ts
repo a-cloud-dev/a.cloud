@@ -1,5 +1,5 @@
 import type { Formatter, MessageKey, Translator } from '@/i18n'
-import type { ManagementRefusalCode } from '@/types/api'
+import type { ManagementRefusalCode, ManagementStopView, StoreTurnedOff } from '@/types/api'
 
 type Errors = Readonly<Record<string, string>>
 
@@ -25,3 +25,11 @@ export function managedSentence(t: Translator, format: Formatter, errors: Errors
   const by = errors.by === undefined || errors.by === '' ? t('store.managed.anAdministrator') : errors.by
   return t(SENTENCES[code], { ...errors, by, day: format.date(Number(errors.at ?? 0)) })
 }
+
+const isNamed = (what: string, { refusal }: StoreTurnedOff): boolean => [refusal.subject, refusal.object, `${refusal.subject} ${refusal.object}`].includes(what)
+
+export const nameOf = (what: string, entries: readonly StoreTurnedOff[]): string => entries.find((entry) => isNamed(what, entry))?.name ?? what
+
+export const toldBeside = (stop: ManagementStopView | null, entries: readonly StoreTurnedOff[]): readonly StoreTurnedOff[] => (stop === null || stop.isWholeApp ? entries : entries.filter((entry) => !isNamed(stop.what, entry)))
+
+export const managedPath = (id: string, what: 'emergency' | 'management'): string => `/admin/apps/${encodeURIComponent(id)}/${what}`

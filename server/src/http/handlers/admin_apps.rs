@@ -1,5 +1,5 @@
 use acloud_api::{AdminAppView, AppWithdrawalView};
-use acloud_apps::withdrawals::{InEffect, in_effect, overrule};
+use acloud_apps::withdrawals::{in_effect, overrule};
 use acloud_apps::{ComponentError, turn, uninstall};
 use acloud_catalog::{
     Catalog, Standing, earlier, installed_permissions, subscriptions, turned_off, versions,
@@ -28,6 +28,7 @@ use crate::services::catalog::{HOST, load_for};
 use crate::services::component_runtime::{Asked, Engine, Outcome};
 use crate::support::Account;
 use crate::support::by;
+use crate::support::managers::app_management;
 use crate::support::props::lazy_page;
 
 #[laravel::input]
@@ -108,9 +109,10 @@ async fn app_data(
     let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let reading = admin_app_reading::listed(&cloud, &id).await?;
-    let withdrawn = in_effect(&mut *cloud.connection().await?, &id).await?;
+    let withdrawn = withdrawal(&cloud, &id, &found.language).await?;
+    let management = app_management(&cloud, &id).await?;
     let app = AdminAppView {
-        withdrawn: withdrawn.map(|one| withdrawal(one, &found.language)),
+        withdrawn,
         works_without,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
@@ -127,20 +129,24 @@ async fn app_data(
         opens,
         begins,
         reading,
+        management,
         revision: standing.revision,
     };
     let installations = installing::shown(user_id, &found).await?;
     Ok(json!({ "app": app, "installations": installations }))
 }
 
-fn withdrawal(found: InEffect, language: &str) -> AppWithdrawalView {
-    let reason = localized(&found.reasons, language, "").to_owned();
-    AppWithdrawalView {
-        version: found.version,
-        reason: (!reason.is_empty()).then_some(reason),
-        is_stopped: found.stops,
-        is_overruled: found.is_overruled,
-    }
+async fn withdrawal(cloud: &Cloud, id: &str, language: &str) -> Result<Option<AppWithdrawalView>> {
+    let found = in_effect(&mut *cloud.connection().await?, id).await?;
+    Ok(found.map(|found| {
+        let reason = localized(&found.reasons, language, "").to_owned();
+        AppWithdrawalView {
+            version: found.version,
+            reason: (!reason.is_empty()).then_some(reason),
+            is_stopped: found.stops,
+            is_overruled: found.is_overruled,
+        }
+    }))
 }
 
 async fn works_without(runtime: &Engine, found: &Catalog, id: &str) -> Vec<String> {

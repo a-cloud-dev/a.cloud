@@ -8,7 +8,7 @@ import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Section } from '@/ui/Section'
 import { StatusChip } from '@/ui/kit/StatusChip'
 
-type Props = { id: string; secrets: readonly AdminSecretView[]; hosts: readonly string[] }
+type Props = { id: string; secrets: readonly AdminSecretView[]; hosts: readonly string[]; readOnly?: boolean }
 
 type KeyProps = { id: string; secret: AdminSecretView; hosts: readonly string[] }
 
@@ -58,11 +58,18 @@ function KeyRemoval({ id, secret }: { id: string; secret: AdminSecretView }) {
   )
 }
 
-function Key({ id, secret, hosts }: KeyProps) {
+function Key({ id, secret, hosts, readOnly }: KeyProps & { readOnly: boolean }) {
   const t = useT()
   const set = secret.isSigning ? secret.sentTo === '' : Boolean(secret.sentTo)
+  const state = <StatusChip label={t(set ? 'store.keys.set' : 'store.keys.unset')} tone={set ? 'success' : 'neutral'} />
+  if (readOnly)
+    return (
+      <Section framed title={secret.label} actions={state}>
+        {null}
+      </Section>
+    )
   return (
-    <Section framed title={secret.label} actions={<StatusChip label={t(set ? 'store.keys.set' : 'store.keys.unset')} tone={set ? 'success' : 'neutral'} />}>
+    <Section framed title={secret.label} actions={state}>
       {secret.isSigning || hosts.length > 0 ? <KeyForm id={id} secret={secret} hosts={hosts} /> : <p className="text-sm text-muted-foreground">{t('store.keys.noAddress')}</p>}
       {set ? (
         <div>
@@ -73,13 +80,13 @@ function Key({ id, secret, hosts }: KeyProps) {
   )
 }
 
-export function AppKeys({ id, secrets, hosts }: Props) {
+export function AppKeys({ id, secrets, hosts, readOnly = false }: Props) {
   const t = useT()
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">{t('store.keys.intro')}</p>
       {secrets.map((secret) => (
-        <Key key={secret.name} id={id} secret={secret} hosts={hosts} />
+        <Key key={secret.name} id={id} secret={secret} hosts={hosts} readOnly={readOnly} />
       ))}
     </div>
   )

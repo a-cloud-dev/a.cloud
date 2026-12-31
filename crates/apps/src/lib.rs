@@ -21,6 +21,7 @@ mod live;
 pub mod management;
 mod many;
 mod model;
+pub mod one_managed;
 mod order;
 pub mod pages;
 mod permanent;
@@ -77,12 +78,16 @@ pub use pages::{
 };
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};
+pub use reach::more_by_itself;
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
-pub use runs::{Unfinished, begin_run, end_run, give_up_runs, undo_run, unfinished};
+pub use runs::{
+    GivenUp, Running, Unfinished, begin_run, end_run, give_up_runs, give_up_set, running_sets,
+    undo_run, unfinished,
+};
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};

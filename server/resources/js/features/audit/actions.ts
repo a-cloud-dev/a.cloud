@@ -113,11 +113,23 @@ export const AUDIT_ACTIONS = [
   'component.reading.refuse',
   'component.reading.take_back',
   'component.reading.leave_agents',
+  'component.secret.guessed',
   'component.server.approve',
   'component.server.remove',
   'agent.access.create',
   'agent.access.revoke',
   'component.activate',
+  'component.stage',
+  'component.enable',
+  'component.disable',
+  'component.rollback',
+  'component.uninstall',
+  'component.remove_version',
+  'component.trust',
+  'component.distrust',
+  'component.approve_subscription',
+  'component.revoke_subscription',
+  'component.revoke_edge',
   'component.manage',
   'component.emergency',
   'component.hand_back',
@@ -130,6 +142,7 @@ export const AUDIT_ACTIONS = [
   'manager.create',
   'manager.key.create',
   'manager.key.revoke',
+  'manager.run.give_up',
 ] as const
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]
@@ -138,7 +151,7 @@ export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.,file.,component.reading.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.,component.activate,component.manage,component.emergency,component.hand_back,component.end_management,component.allow_management,registry.,manager.' },
+  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.secret.guessed,component.server.,component.activate,component.stage,component.enable,component.disable,component.rollback,component.uninstall,component.remove_version,component.trust,component.distrust,component.approve_subscription,component.revoke_subscription,component.revoke_edge,component.manage,component.emergency,component.hand_back,component.end_management,component.allow_management,registry.,manager.' },
 ] as const
 
 export const PERIODS = [

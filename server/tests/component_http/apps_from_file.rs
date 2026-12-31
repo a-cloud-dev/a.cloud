@@ -52,7 +52,9 @@ pub fn file(shelf: &Shelf, version: &str) -> Value {
             "name": "Fixtures", "url": format!("{}/index.json", shelf.url),
             "public_key": shelf.key(),
         }},
-        "apps": { HARBOUR: { "version": version, "permissions": ["config"] } },
+        "apps": { HARBOUR: {
+            "version": version, "permissions": ["config"], "source": REGISTRY,
+        } },
     })
 }
 
@@ -83,7 +85,11 @@ async fn a_file_installs_changes_and_removes_an_app() {
 
     wanted["apps"][HARBOUR]["settings"] = json!({ "days": 30 });
     let changed = world.applied(&key, &wanted).await;
-    assert_eq!(changed["apps"][0]["changes"], json!(["+ setting days: 30"]));
+    assert_eq!(
+        changed["apps"][0]["changes"],
+        json!([{ "mark": "add", "part": "setting", "name": "days",
+            "says": "setting days: 7 (default) -> 30", "widens": false }])
+    );
 
     wanted["apps"][HARBOUR]["version"] = json!("1.1.0");
     let updated = world.applied(&key, &wanted).await;
@@ -97,7 +103,8 @@ async fn a_file_installs_changes_and_removes_an_app() {
 
     wanted["apps"][HARBOUR]["enabled"] = json!(false);
     let off = world.applied(&key, &wanted).await;
-    assert_eq!(off["apps"][0]["changes"], json!(["switched off"]));
+    assert_eq!(off["apps"][0]["changes"][0]["says"], "switched off");
+    assert_eq!(off["version"], 1);
 
     wanted["apps"] = json!({});
     let left = world.planned(&key, &wanted).await;
@@ -242,4 +249,28 @@ async fn the_settings_of_a_version_are_listed_from_its_package() {
         json!({"name": "days", "kind": "a whole number", "default": 7,
             "required": false, "meaning": "", "isSecret": false})
     );
+}
+
+#[tokio::test]
+async fn a_source_that_does_not_answer_asks_for_the_name_of_the_right_one() {
+    let (world, shelf, key) = opened().await;
+    let mut wanted = file(&shelf, "1.0.0");
+    wanted["sources"]["closed"] = json!({
+        "name": "Closed", "url": "http://127.0.0.1:1/index.json", "public_key": shelf.key(),
+    });
+    let named = json!({ "wanted": wanted.clone() });
+    let app = wanted["apps"][HARBOUR].as_object_mut().expect("an app");
+    app.remove("source");
+
+    let (found, plan) = world.tell(&key, "/manage/v1/plan", named).await;
+    let body = json!({ "wanted": wanted });
+    let (status, answer) = world.tell(&key, "/manage/v1/plan", body).await;
+
+    assert_eq!((found, status), (200, 422), "{plan} {answer}");
+    let problems = answer["problems"].to_string();
+    assert!(
+        problems.contains("The source closed cannot be read"),
+        "{problems}"
+    );
+    assert!(problems.contains("name that one with source"), "{problems}");
 }

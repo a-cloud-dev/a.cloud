@@ -12,7 +12,7 @@ const SENTENCES: Readonly<Record<StoreTurnedOff['refusal']['kind'], MessageKey>>
   event: 'store.off.event',
 }
 
-export function TurnedOff({ id, app, entries }: { id: string; app: string; entries: readonly StoreTurnedOff[] }) {
+export function TurnedOff({ id, app, entries, readOnly = false }: { id: string; app: string; entries: readonly StoreTurnedOff[]; readOnly?: boolean }) {
   const t = useT()
   if (entries.length === 0) return null
   return (
@@ -23,11 +23,11 @@ export function TurnedOff({ id, app, entries }: { id: string; app: string; entri
           <Item
             key={`${refusal.kind} ${refusal.subject} ${refusal.object}`}
             title={sentence}
-            trailing={
+            trailing={readOnly ? undefined : (
               <Button variant="outlined" aria-label={`${t('store.allow')}: ${name}`} onClick={() => router.post(`/admin/apps/${encodeURIComponent(id)}/allow`, { ...refusal }, { preserveScroll: true })}>
                 {t('store.allow')}
               </Button>
-            }
+            )}
           />
         )
       })}

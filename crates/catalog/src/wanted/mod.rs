@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acloud_api::{PlannedAction, PlannedApp, StorePermission, WantedState};
+use acloud_api::{
+    PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, StorePermission,
+    WantedState,
+};
 use acloud_apps::settings::{self, SettingChange};
 use acloud_apps::{
     ComponentEdge, ComponentGrantRecord, DEFAULT_COMPONENT_SCOPE, Install, PluginRegistry,
@@ -16,14 +19,16 @@ mod names;
 mod offers;
 mod one;
 mod settings_of;
+mod shelves;
 mod state;
 mod wires;
 
-pub use found::manifest_of as manifest_of_version;
-use found::{Candidate, Found, Shelves, not_yet, sources};
+use found::{Candidate, Found, is_trusted, not_yet, require_held, sources};
 pub use offers::offered_settings;
 use one::{Checked, needs_install, note, one};
 pub use settings_of::{changed_settings, wanted_settings};
+use shelves::Shelves;
+pub use shelves::manifest_of as manifest_of_version;
 pub use state::present;
 
 use super::At;
@@ -36,6 +41,8 @@ use super::standing::Standing;
 pub enum PlanError {
     #[error("{}", .0.join(" "))]
     Wrong(Vec<String>),
+    #[error("{0}")]
+    NotAllowed(String),
     #[error(transparent)]
     Package(#[from] PackageError),
     #[error(transparent)]
@@ -45,8 +52,8 @@ pub enum PlanError {
 pub struct Planned {
     pub revision: i64,
     pub sources: Vec<PluginRegistry>,
+    pub added: Vec<String>,
     pub trusted: Vec<String>,
-    pub held_sources: Vec<String>,
     pub installs: Vec<Install>,
     pub on: Vec<String>,
     pub off: Vec<String>,
@@ -72,13 +79,23 @@ impl Now {
     async fn read(at: &At<'_>, by: &By<'_>, wanted: &WantedState) -> Result<Self, PlanError> {
         let mut tx = at.db.begin();
         let c = tx.conn().await?;
-        let reach = by.managing(c, Ability::WriteApps).await?.reach;
-        if !wanted.sources.is_empty() {
-            by.managing(c, Ability::WriteSources).await?;
-        }
+        let reach = match by.managing(c, Ability::WriteApps).await {
+            Ok(managing) => managing.reach,
+            Err(acloud_base::Error::Forbidden) => {
+                return Err(not_allowed(
+                    "This key may not change apps (it lacks apps:write).",
+                ));
+            }
+            Err(other) => return Err(other.into()),
+        };
         let reach = reach.ok_or(acloud_base::Error::Forbidden)?;
-        if wanted.apps.keys().any(|app| !reach.reaches(app)) {
-            return Err(acloud_base::Error::Forbidden.into());
+        let beyond = wanted.apps.keys().filter(|app| !reach.reaches(app));
+        let beyond: Vec<&str> = beyond.map(String::as_str).collect();
+        if !beyond.is_empty() {
+            return Err(not_allowed(&format!(
+                "This key does not reach these apps of the file: {}.",
+                beyond.join(", ")
+            )));
         }
         let managed = management::managed(c).await?.into_values();
         let in_set = managed
@@ -117,6 +134,10 @@ impl Now {
     }
 }
 
+fn not_allowed(sentence: &str) -> PlanError {
+    PlanError::NotAllowed(format!("{sentence} An administrator has to do this."))
+}
+
 pub async fn plan_set(
     at: &At<'_>,
     by: &By<'_>,
@@ -127,14 +148,21 @@ pub async fn plan_set(
         return Err(PlanError::Wrong(problems));
     }
     let now = Now::read(at, by, wanted).await?;
-    let found = sources(now.registries.clone(), &wanted.sources).map_err(PlanError::Wrong)?;
-    let named = wanted.sources.keys().filter_map(|id| found.all.get(id));
-    let trusted = named.filter(|one| {
-        let key = one.public_key_ed25519.trim().to_ascii_lowercase();
-        !now.trusted.contains(&key)
-    });
-    let trusted = trusted.map(|one| one.id.clone()).collect();
-    let mut shelves = Shelves::new(at, &found.all);
+    let may_change_sources = now.reach.may(Ability::WriteSources);
+    if !may_change_sources {
+        require_held(&now.registries, &now.trusted, wanted)?;
+    }
+    let mut found = sources(now.registries.clone(), &wanted.sources).map_err(PlanError::Wrong)?;
+    if !may_change_sources {
+        found.notes.clear();
+    }
+    let trusted = wanted.sources.iter();
+    let trusted = trusted.filter(|(_, one)| !is_trusted(&now.trusted, &one.public_key));
+    let trusted = trusted.map(|(id, _)| id.clone()).collect();
+    let is_known = |one: &PluginRegistry| now.registries.iter().any(|known| known.id == one.id);
+    let added = found.changed.iter().filter(|one| !is_known(one));
+    let added = added.map(|one| one.id.clone()).collect();
+    let mut shelves = Shelves::new(at, &found.all, may_change_sources);
     let (mut candidates, mut problems) = (Vec::new(), Vec::new());
     for (id, app) in &wanted.apps {
         match shelves.candidate(&now.standing, (id, app)).await {
@@ -153,9 +181,9 @@ pub async fn plan_set(
     let left: BTreeSet<String> = left.cloned().collect();
     let planned = Planned {
         revision: now.standing.revision,
+        added,
         sources: found.changed,
         trusted,
-        held_sources: found.held,
         installs: Vec::new(),
         on: Vec::new(),
         off: Vec::new(),
@@ -226,14 +254,20 @@ async fn with_apps(
 
 fn removal(now: &Now, app: &str) -> PlannedApp {
     let row = now.standing.active().find(|row| row.plugin == app);
+    let record = now.standing.app(app);
     PlannedApp {
         app: app.to_owned(),
         name: now.standing.name_of(app, None, "en"),
+        source: record.and_then(|record| record.source_registry_id.clone()),
         action: PlannedAction::Remove,
         from: row.map(|row| row.version.clone()),
         to: None,
         digest: None,
-        changes: vec!["Switched off and removed. Its data stays.".to_owned()],
+        changes: vec![PlannedChange::new(
+            (PlannedMark::Remove, PlannedPart::Switch),
+            "enabled",
+            "switched off and removed, its data stays",
+        )],
         notes: Vec::new(),
     }
 }

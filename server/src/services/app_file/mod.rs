@@ -1,5 +1,6 @@
 use acloud_api::{
-    ManagePlanView, OfferedSetting, PlannedAction, WantedSecret, WantedServer, WantedState,
+    ManagePlanView, OfferedSetting, PlannedAction, PlannedMark, PlannedSource, WantedSecret,
+    WantedServer, WantedState,
 };
 use acloud_apps::management::{Owned, adopt};
 use acloud_apps::registries::without_secrets;
@@ -7,6 +8,7 @@ use acloud_apps::{DEFAULT_COMPONENT_SCOPE, unfinished};
 use acloud_catalog::{Planned, manifest_of_version, offered_settings, plan_set, present};
 use acloud_core::Cloud;
 use acloud_core::iam::Operator;
+use acloud_platform::Host;
 use acloud_platform::secrets::hosts_of;
 use acloud_platform::servers::approved;
 use acloud_plugins::RegistryClient;
@@ -14,7 +16,7 @@ use acloud_plugins::RegistryClient;
 use super::catalog::at;
 use super::component_runtime::{Engine, SetChange};
 
-mod form;
+pub(crate) mod form;
 mod parts;
 mod problem;
 
@@ -23,6 +25,7 @@ use parts::Part;
 pub(crate) use problem::Problem;
 
 const LANGUAGE: &str = "en";
+const PLAN_VERSION: u8 = 1;
 
 pub(crate) struct Desk<'a> {
     pub(crate) cloud: &'a Cloud,
@@ -36,31 +39,36 @@ struct Prepared {
     change: SetChange,
 }
 
-fn sealed(mut view: ManagePlanView, change: &SetChange) -> ManagePlanView {
+fn sealed(mut view: ManagePlanView) -> ManagePlanView {
     view.is_changing = !(view.sources.is_empty()
         && view
             .apps
             .iter()
             .all(|app| app.action == PlannedAction::Nothing));
-    let written = change.secrets.iter().map(|one| (&one.app, &one.name));
-    let written: Vec<_> = written.collect();
-    let text = serde_json::json!([&view, written]).to_string();
+    let text = serde_json::json!(view).to_string();
     view.seen = blake3::hash(text.as_bytes()).to_hex().to_string();
     view
 }
 
-fn source_lines(planned: &Planned) -> Vec<String> {
-    let changed = planned.sources.iter();
-    let changed = changed.map(|one| {
-        let (id, key) = (&one.id, one.public_key_ed25519.trim().to_ascii_lowercase());
-        format!(
-            "+ source {id} {}, signed with the key {key}",
-            without_secrets(&one.url)
-        )
+fn sources(planned: &Planned, wanted: &WantedState) -> Vec<PlannedSource> {
+    let all = wanted.sources.iter();
+    let all = all.filter_map(|(id, source)| {
+        let moved = planned.sources.iter().any(|one| one.id == *id);
+        let is_newly_trusted = planned.trusted.contains(id);
+        let mark = match moved {
+            true if planned.added.contains(id) => PlannedMark::Add,
+            false if !is_newly_trusted => return None,
+            _ => PlannedMark::Change,
+        };
+        Some(PlannedSource {
+            id: id.clone(),
+            mark,
+            url: without_secrets(&source.url),
+            public_key: source.public_key.trim().to_ascii_lowercase(),
+            is_newly_trusted,
+        })
     });
-    let trusted = planned.trusted.iter();
-    let trusted = trusted.map(|id| format!("+ trust in the source {id}: its apps may run here"));
-    changed.chain(trusted).collect()
+    all.collect()
 }
 
 impl Desk<'_> {
@@ -68,10 +76,11 @@ impl Desk<'_> {
         let by = self.operator.by(self.cloud);
         let planned = plan_set(&at(self.cloud, self.client), &by, wanted).await?;
         let mut view = ManagePlanView {
+            version: PLAN_VERSION,
             seen: String::new(),
             revision: planned.revision,
             is_changing: false,
-            sources: source_lines(&planned),
+            sources: sources(&planned, wanted),
             apps: planned.apps,
             notes: planned.notes,
         };
@@ -88,6 +97,8 @@ impl Desk<'_> {
             settings: planned.settings,
             ..SetChange::default()
         };
+        let host = laravel::resolve::<Host>().await;
+        let host = host.map_err(|error| Problem::Other(error.into()))?;
         let mut problems = Vec::new();
         for plan in &mut view.apps {
             let Some((id, wanted)) = wanted.apps.get_key_value(&plan.app) else {
@@ -100,18 +111,20 @@ impl Desk<'_> {
                 manifest,
             };
             problems.extend(part.servers(self.cloud, (plan, &mut change)).await?);
-            problems.extend(part.secrets(self.cloud, (plan, &mut change)).await?);
+            let kept = (self.cloud, &host.secrets, &by);
+            problems.extend(part.secrets(kept, (plan, &mut change)).await?);
         }
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
         }
         let changes = self.runtime.changes(self.operator.clone()).await?;
-        let (change, tried) = changes.try_set(change).await?;
+        let tried = changes.try_set(change).await.map_err(Problem::from);
+        let (change, tried) = tried.map_err(|problem| problem.with_everything_new(&view))?;
         let problems = parts::consequences(&mut view, (wanted, &planned.manifests), tried);
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
         }
-        let view = sealed(view, &change);
+        let view = sealed(view);
         Ok(Prepared { view, change })
     }
 

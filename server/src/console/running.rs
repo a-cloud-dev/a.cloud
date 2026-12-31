@@ -55,10 +55,13 @@ pub async fn take_over(cloud: Inject<Cloud>) -> laravel::Result<()> {
 
 async fn undo_half_done(cloud: &Cloud, gone: &[String]) -> laravel::Result<()> {
     let by = By::System(TAKING_OVER);
-    let undone = give_up_runs(&cloud.base, gone, &by).await;
-    undone
-        .map(drop)
-        .map_err(|error| laravel::Error::msg(error.to_string()))
+    let given_up = give_up_runs(&cloud.base, gone, &by)
+        .await
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
+    for (attempt, error) in &given_up.failed {
+        tracing::error!(attempt, %error, "a half done change of apps was not undone");
+    }
+    Ok(())
 }
 
 async fn give_back(cloud: &Cloud, gone: &[String]) -> laravel::Result<()> {

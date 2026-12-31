@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_api::ManageProblem;
+use acloud_api::{ManagePlanView, ManageProblem};
 use acloud_apps::ComponentError;
 use acloud_base::Refused;
 use acloud_catalog::{PackageError, PlanError};
@@ -11,6 +11,10 @@ use laravel::prelude::*;
 use crate::http::Failure;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::services::component_runtime::RuntimeFailure;
+
+const TOO_MANY_VALUES: &str = "Ten values for a secret were not the stored one. For up to an hour \
+     none is compared, not even the right one. A key with apps:approve can go on.";
+const NEEDS_APPROVAL: &str = "needs_approval";
 
 pub(crate) enum Problem {
     Told(u16, Box<ManageProblem>),
@@ -48,6 +52,29 @@ impl Problem {
             "changed",
             "Something changed since the plan. Look at a new plan first.",
         )
+    }
+
+    pub(super) fn with_everything_new(self, view: &ManagePlanView) -> Self {
+        let Self::Told(status, mut problem) = self else {
+            return self;
+        };
+        if problem.code != NEEDS_APPROVAL {
+            return Self::Told(status, problem);
+        }
+        let sources = view.sources.iter().filter(|one| one.is_newly_trusted);
+        let sources = sources.map(|one| format!("{}: its apps may run here", one.id));
+        let new = view.apps.iter().flat_map(|app| {
+            let new = app.changes.iter().filter(|change| change.widens);
+            new.map(|change| format!("{}: {}", app.name, change.says))
+        });
+        let new: Vec<String> = sources.chain(new).collect();
+        if !new.is_empty() {
+            "This key may not give apps more rights (it lacks apps:approve). \
+             An administrator has to allow this first:"
+                .clone_into(&mut problem.sentence);
+            problem.problems = new;
+        }
+        Self::Told(status, problem)
     }
 
     fn with_sources_left(self, sources: &[String]) -> Self {
@@ -108,6 +135,7 @@ impl From<acloud_base::Error> for Problem {
                 Self::told(422, "wrong", format!("{field}: {reason}"))
             }
             acloud_base::Error::NotFound => Self::told(404, "unknown", "There is no such thing."),
+            acloud_base::Error::Throttled => Self::told(429, "throttled", TOO_MANY_VALUES),
             other => Self::Other(other.into()),
         }
     }
@@ -122,6 +150,7 @@ impl From<ComponentError> for Problem {
             ComponentError::Core(error) => error.into(),
             ComponentError::Conflict { .. } => Self::changed(),
             busy @ ComponentError::SetIsBusy => Self::told(409, "busy", busy.to_string()),
+            ended @ ComponentError::RunGivenUp => Self::told(409, "ended", ended.to_string()),
             other => Self::told(422, "wrong", other.to_string()),
         }
     }
@@ -163,6 +192,7 @@ impl From<PlanError> for Problem {
     fn from(error: PlanError) -> Self {
         match error {
             PlanError::Wrong(problems) => Self::wrong(problems),
+            PlanError::NotAllowed(sentence) => Self::told(403, "forbidden", sentence),
             PlanError::Core(error)
             | PlanError::Package(PackageError::Component(ComponentError::Core(error))) => {
                 error.into()

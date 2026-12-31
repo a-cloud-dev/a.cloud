@@ -64,6 +64,7 @@
 "PUT /admin/store/registries/{id}/management" = { input = "AllowManagementRequest", returns = "redirect back after an administrator allowed a manager to take in a source again whose management was ended", access = "admin", trail = { action = "registry.allow_management", by = "core" } }
 "DELETE /admin/store/registries/{id}/management" = { returns = "redirect back after an administrator ended the management of one source; the source stays as it is", access = "admin", trail = { action = "registry.end_management", by = "core" } }
 "DELETE /admin/managers/{id}/management" = { returns = "redirect back after an administrator ended the management of all apps and sources of one manager; they stay as they are", access = "admin", trail = { action = "component.end_management", by = "core" } }
+"DELETE /admin/managers/{id}/runs/{set}" = { returns = "redirect back after an administrator ended an apply that does not finish; the sources it added are taken back, and no app changes", access = "admin", trail = { action = "manager.run.give_up", by = "core" } }
 "PUT /admin/managers/keys/{id}/end" = { input = "EmergencyReasonRequest", returns = "redirect back after revoking one key of a manager with a reason", access = "admin", trail = { action = "manager.key.revoke", by = "core" } }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin", trail = { action = "admin.plugin.activate", object = "plugin" } }
 "POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin", trail = { action = "admin.plugin.rollback", object = "plugin" } }
@@ -94,7 +95,7 @@
 "GET /admin/users/{id}" = { page = "admin/User", props = "detail: UserDetailView, groups: GroupView[], users: AdminUser[], teams: TeamFolderView[]", access = "admin" }
 "GET /admin/sso" = { page = "admin/Sso", props = "providers: ProviderView[], settings: SsoSettings, enrolled: EnrolledUser[], security: AdminSecurityOverview", access = "admin" }
 "GET /admin/settings" = { page = "admin/Settings", props = "settings: InstanceSettingsView", access = "admin" }
-"GET /admin/managers" = { page = "admin/Managers", props = "managers: ManagerView[], apps: ManagedThing[], stops: StopLeftBehind[]", access = "admin" }
+"GET /admin/managers" = { page = "admin/Managers", props = "managers: ManagerView[], apps: ManagedThing[], stops: StopLeftBehind[], ended: EndedManagement[]", access = "admin" }
 "GET /admin/sending" = { page = "admin/Sending", props = "server: OutgoingServerView | null", access = "admin" }
 "GET /admin/permissions" = { page = "admin/Permissions", props = "catalogue: IamCatalogueView, rules: IamRuleView[], resources: IamResourceOption[], people: Person[], groups: GroupView[]", access = "admin" }
 "GET /admin/search" = { page = "admin/Search", props = "settings: SearchSettings", access = "admin" }

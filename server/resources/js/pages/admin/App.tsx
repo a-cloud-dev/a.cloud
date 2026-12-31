@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, OnSwitch, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, TurnedOff, Withdrawn } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, ManagedApp, ManagedPermissions, ManagedSettings, mayKeepOnDevices, OnSwitch, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, toldBeside, TurnedOff, Withdrawn } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -16,6 +16,8 @@ import { StatusChip } from '@/ui/kit/StatusChip'
 import { TabLinks } from '@/ui/kit/TabLinks'
 
 const used = (app: AdminAppView) => app.versions.find((version) => version.isCurrent)?.connections.filter((view) => view.edge.consumer === app.card.id)
+
+const isManaged = (app: AdminAppView) => app.management.managed !== null
 
 type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
 
@@ -53,8 +55,8 @@ function DefaultBegins({ app }: { app: AdminAppView }) {
 function KeysTab({ app }: { app: AdminAppView }) {
   return (
     <div className="grid gap-4">
-      {app.secrets.length > 0 ? <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} /> : null}
-      {app.keys.length > 0 ? <OwnKeys id={app.card.id} keys={app.keys} /> : null}
+      {app.secrets.length > 0 ? <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} readOnly={isManaged(app)} /> : null}
+      {app.keys.length > 0 ? <OwnKeys id={app.card.id} keys={app.keys} readOnly={isManaged(app)} /> : null}
     </div>
   )
 }
@@ -62,8 +64,8 @@ function KeysTab({ app }: { app: AdminAppView }) {
 function Permissions({ app }: { app: AdminAppView }) {
   return (
     <>
-      {app.reading ? <ReadingSwitch id={app.card.id} app={app.card.name} reading={app.reading} /> : null}
-      <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} />
+      {app.reading ? <ReadingSwitch id={app.card.id} app={app.card.name} reading={app.reading} readOnly={isManaged(app)} /> : null}
+      {isManaged(app) ? <ManagedPermissions id={app.card.id} app={app.card.name} entries={app.permissions} connections={used(app)} events={app.subscriptions} /> : <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} />}
     </>
   )
 }
@@ -71,12 +73,12 @@ function Permissions({ app }: { app: AdminAppView }) {
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
     { id: 'permissions', label: 'store.permissions', shown: true, body: () => <Permissions app={app} /> },
-    { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => <AppSettings key={app.card.id} id={app.card.id} settings={app.settings} /> },
-    { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} /> },
+    { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => (isManaged(app) ? <ManagedSettings settings={app.settings} /> : <AppSettings key={app.card.id} id={app.card.id} settings={app.settings} />) },
+    { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} readOnly={isManaged(app)} /> },
     { id: 'keys', label: 'store.keys', shown: app.secrets.length + app.keys.length > 0, body: () => <KeysTab app={app} /> },
     { id: 'opens', label: 'store.opens', shown: app.opens.length > 0, body: () => <DefaultFor app={app} /> },
     { id: 'begins', label: 'store.begins', shown: app.begins.length > 0, body: () => <DefaultBegins app={app} /> },
-    { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
+    { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} readOnly={isManaged(app)} /> },
   ]
   return all.filter((tab) => tab.shown)
 }
@@ -85,6 +87,7 @@ function Header({ app }: { app: AdminAppView }) {
   const t = useT()
   const [removing, setRemoving] = useState(false)
   const { card } = app
+  const isFree = !isManaged(app)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-4">
       <AppMark card={card} />
@@ -101,13 +104,13 @@ function Header({ app }: { app: AdminAppView }) {
             {t('store.open')}
           </Button>
         ) : null}
-        {!app.isEnabled ? (
+        {isFree && !app.isEnabled ? (
           <Button variant="outlined" onClick={() => setRemoving(true)}>
             {t('store.uninstall')}
           </Button>
         ) : null}
         {removing ? <RemoveAppDialog id={card.id} name={card.name} keepsOnDevices={mayKeepOnDevices(app)} onClose={() => setRemoving(false)} /> : null}
-        <OnSwitch app={app} />
+        {isFree ? <OnSwitch app={app} /> : null}
       </div>
     </div>
   )
@@ -130,6 +133,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
+        <ManagedApp app={{ id, name: app.card.name, turnedOff: app.turnedOff }} management={app.management} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
         <Withdrawn app={app} />
@@ -137,8 +141,8 @@ export default function App({ app, installations }: { app: AdminAppView; install
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}
-        <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} />
-        {app.card.state === 'update' ? (
+        <TurnedOff id={id} app={app.card.name} entries={toldBeside(app.management.stop, app.turnedOff)} readOnly={isManaged(app)} />
+        {app.card.state === 'update' && !isManaged(app) ? (
           <Callout title={t('store.available', { version: app.card.version })}>
             <Button variant="filled" href={`${appHref(id)}?install=true`}>
               {t('store.update')}

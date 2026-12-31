@@ -41,6 +41,7 @@ const app = (changes: Partial<AdminAppView>): AdminAppView => ({
   opens: [],
   begins: [],
   reading: null,
+  management: { managed: null, stop: null, ended: [] },
   revision: 1,
   ...changes,
 })

@@ -140,6 +140,59 @@ async fn a_file_updates_an_app_only_from_the_source_it_came_from() {
 }
 
 #[tokio::test]
+async fn an_app_that_several_sources_list_needs_the_name_of_one() {
+    let (world, shelf, key) = opened().await;
+    let mut wanted = file(&shelf, "1.2.0");
+    shelf.publish(&[harbour("1.0.0"), harbour("1.2.0")]);
+    let other = Shelf::open().await;
+    other.publish(&[harbour("1.2.0")]);
+    wanted["sources"]["another-shop"] = json!({
+        "name": "Another shop", "url": format!("{}/index.json", other.url),
+        "public_key": other.key(),
+    });
+    wanted["apps"][HARBOUR]["source"] = Value::Null;
+    let every = json!([{ "id": HARBOUR, "versions": "all", "action": "stop" }]);
+
+    let both = "Several sources list harbour: another-shop, fixtures. Name one with source.";
+    assert_eq!(refused_twice(&world, &key, &wanted).await, both);
+    withdraw(&shelf, "1.2.0", "stop");
+    assert_eq!(refused_twice(&world, &key, &wanted).await, both);
+    shelf.publish(&[harbour("1.0.0")]);
+    assert_eq!(refused_twice(&world, &key, &wanted).await, both);
+    shelf.publish(&[]);
+    shelf.announce(&[("withdrawn", every)]);
+    assert_eq!(refused_twice(&world, &key, &wanted).await, both);
+
+    wanted["apps"][HARBOUR]["source"] = json!("another-shop");
+    let plan = world.planned(&key, &wanted).await;
+    assert_eq!(plan["apps"][0]["source"], "another-shop", "{plan}");
+}
+
+#[tokio::test]
+async fn the_settings_of_an_app_that_several_sources_list_are_read_from_none() {
+    let (world, shelf, key) = opened().await;
+    world.subscribe(&shelf).await;
+    let other = Shelf::open().await;
+    other.publish(&[harbour("9.0.0")]);
+    let entry = json!({
+        "name": "Another shop", "url": format!("{}/index.json", other.url),
+        "publicKeyEd25519": other.key(),
+    });
+    let (status, body) = world
+        .admin_send("POST", "/admin/store/registries", entry)
+        .await;
+    assert_eq!(status, 302, "{body}");
+
+    let (status, answer) = world
+        .ask(&key, &format!("/manage/v1/apps/{HARBOUR}/settings"))
+        .await;
+
+    assert_eq!(status, 422, "{answer}");
+    let told = answer["sentence"].as_str().unwrap_or_default();
+    assert!(told.starts_with("Several sources list harbour"), "{told}");
+}
+
+#[tokio::test]
 async fn a_file_installs_no_withdrawn_version_and_reads_no_older_list() {
     let (world, shelf, key) = opened().await;
     shelf.announce(&[("generated_at", json!(unix_now()))]);

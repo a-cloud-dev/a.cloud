@@ -1006,6 +1006,15 @@ route = "/home"
 control = "Search button in the header or Cmd/Ctrl+K"
 
 [[feature]]
+id = "shell.side-menu"
+area = "shell"
+title = "The side menu of an area stands as soon as its page, also on a slow connection"
+status = "done"
+ui = { route = "/admin/managers", control = "Side menu" }
+endpoints = []
+tests = ["server/resources/e2e/side-menu.spec.ts::the side menu of ${address} stands as soon as its page, also when its script is slow"]
+
+[[feature]]
 id = "shell.new-menu"
 area = "shell"
 title = "One New menu in the header with the entries of the open page and its apps"
@@ -1451,6 +1460,8 @@ tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_what_the_assistant_asked_and_nobody_answered",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_a_finished_installation_after_a_day",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
   "crates/core/tests/it/user_expiry.rs::an_account_restored_after_it_was_selected_is_not_erased",
   "crates/core/tests/it/user_expiry.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
@@ -3531,7 +3542,7 @@ area = "plugins"
 title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
 status = "planned"
 ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
-endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management", "DELETE /admin/managers/{id}/runs/{set}"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
   "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
@@ -3567,8 +3578,11 @@ tests = [
   "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
   "server/tests/component_http/file_sources.rs::a_file_reads_a_private_source_with_the_token_of_the_administrator",
   "server/tests/component_http/file_sources.rs::a_file_updates_an_app_only_from_the_source_it_came_from",
+  "server/tests/component_http/file_sources.rs::an_app_that_several_sources_list_needs_the_name_of_one",
+  "server/tests/component_http/file_sources.rs::the_settings_of_an_app_that_several_sources_list_are_read_from_none",
   "server/tests/component_http/file_sources.rs::a_file_installs_no_withdrawn_version_and_reads_no_older_list",
   "server/tests/component_http/file_sources.rs::a_key_never_starts_a_version_its_source_stopped_not_even_after_an_emergency",
+  "server/tests/component_http/apps_from_file.rs::a_source_that_does_not_answer_asks_for_the_name_of_the_right_one",
   "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
   "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
   "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
@@ -3581,6 +3595,59 @@ tests = [
   "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
   "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
   "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
+  "crates/core/tests/component_activation/undone.rs::a_run_that_cannot_be_undone_stops_no_other",
+  "crates/core/tests/component_activation/undone.rs::a_server_that_wakes_late_tells_what_was_really_left",
+  "crates/core/tests/component_activation/undone.rs::an_administrator_ends_a_set_that_stays_busy",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_uses_the_ones_that_stand_as_the_file_says",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_learns_nothing_about_one_that_stands_differently",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_approval_is_told_everything_that_is_new_at_once",
+  "server/tests/component_http/lesser_keys.rs::a_key_that_only_reads_is_told_what_it_lacks",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_approval_puts_no_new_value_into_a_secret",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_is_told_only_the_name_of_a_source_that_fails",
+  "server/tests/component_http/unchanged.rs::an_update_with_the_same_sections_needs_no_approval",
+  "crates/catalog/src/wanted/found.rs::a_source_is_held_only_with_its_address_its_key_and_the_trust",
+]
+
+[[feature]]
+id = "plugins.managers.app-page"
+area = "plugins"
+title = "The page of a managed app names its manager, shows everything as text, and offers an administrator both ways out: the emergency with a reason, and setting it up by hand again"
+status = "done"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Withdraw, Switch off in an emergency, Hand back, Set up by hand again, Allow again" }
+endpoints = ["GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/managed_page.rs::the_page_of_an_app_says_who_manages_it_and_both_ways_out",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::the settings of a managed app are words and no fields",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::servers, keys and what was turned off offer nothing to change",
+  "server/resources/e2e/app-settings.spec.ts::a managed app can only be looked at, and an administrator has two ways out",
+]
+
+[[feature]]
+id = "plugins.managers.command-line"
+area = "plugins"
+title = "From any machine, the command line lists the settings of an app, writes the present apps as a file, takes apps in, shows what a file would change with more rights first, and applies it; it never shows a secret"
+status = "done"
+ui = { route = "/admin/managers", control = "acloud settings, export, adopt, plan and apply with a key from this page" }
+endpoints = ["GET /manage/v1/key"]
+tests = [
+  "server/tests/component_http/command_line.rs::the_command_line_plans_applies_and_writes_the_file_of_an_instance",
+  "server/tests/component_http/command_line.rs::a_plan_for_programs_has_a_version_and_an_old_mark_changes_nothing",
+  "server/tests/component_http/command_line.rs::no_command_shows_a_secret_or_the_key",
+  "server/tests/component_http/command_line.rs::a_file_cannot_send_the_key_of_the_command_line_to_a_server",
+  "server/tests/component_http/command_line.rs::a_mark_that_is_none_is_neither_taken_nor_shown",
+  "server/src/console/app_file/shown.rs::a_mark_has_one_form",
+  "server/src/console/app_file/door.rs::what_an_administrator_ended_is_not_tried_again_by_itself",
+  "server/src/console/app_file/file.rs::a_file_reaches_only_variables_that_are_meant_for_apps",
+  "server/tests/component_http/command_line.rs::the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong",
+  "server/src/console/app_file/shown.rs::a_plan_begins_with_the_rights_and_ends_with_the_numbers",
+  "server/src/console/app_file/shown.rs::text_of_an_app_cannot_forge_a_line_or_reach_the_terminal",
+  "server/src/console/app_file/shown.rs::a_refusal_names_each_reason_on_its_own_line",
+  "server/src/console/app_file/door.rs::a_key_travels_only_over_https_or_inside_this_machine",
+  "server/src/console/app_file/file.rs::a_file_is_read_with_its_secrets_from_the_environment",
+  "server/src/console/app_file/file.rs::a_missing_variable_and_a_secret_in_the_file_are_refused_without_the_value",
+  "server/src/console/app_file/file.rs::a_written_file_reads_as_the_same_state_and_holds_no_secret",
+  "server/src/console/app_file/file.rs::no_mistake_shows_a_secret",
+  "server/src/console/app_file/file.rs::an_unknown_word_is_named",
 ]
 
 [[feature]]
@@ -3596,7 +3663,12 @@ tests = [
   "crates/core/tests/component_activation/taken_over.rs::the_database_keeps_sources_from_a_key_for_named_apps",
   "crates/core/tests/component_activation/backup.rs::a_restore_ends_every_key_of_a_manager",
   "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
-  "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
+  "crates/platform/tests/suite/widening.rs::a_secret_gets_no_new_value_and_no_new_server_without_an_approval",
+  "crates/platform/tests/suite/widening.rs::the_stored_value_is_compared_as_often_as_one_likes_and_wrong_ones_ten_times",
+  "server/tests/component_http/guesses.rs::after_ten_wrong_values_also_the_right_one_is_not_compared",
+  "server/tests/component_http/guesses.rs::a_key_that_approves_is_not_counted",
+  "server/tests/component_http/guesses.rs::an_unchanged_file_is_planned_as_often_as_one_likes",
+  "server/tests/component_http/guesses.rs::guesses_at_the_same_time_are_counted_one_by_one",
   "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
   "crates/platform/tests/suite/switched_back.rs::an_earlier_version_that_may_more_needs_an_approval",
   "crates/platform/tests/suite/switched_back.rs::after_a_switch_back_a_new_version_is_measured_by_the_active_one",

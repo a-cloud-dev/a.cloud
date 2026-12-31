@@ -244,6 +244,11 @@ async fn calls_of_managers(world: &World) -> BTreeSet<String> {
         called.insert(is_recorded(world, one).await.1);
     }
     called.extend(calls_with_a_key(world, &key).await);
+    world.stuck(manager, "stuck").await;
+    let end = "DELETE /admin/managers/{id}/runs/{set}";
+    let mut stuck = on(end, manager, &Value::Null);
+    stuck.path = stuck.path.replace("{set}", "stuck");
+    called.insert(is_recorded(world, stuck).await.1);
     let end = "DELETE /admin/managers/{id}/management";
     called.insert(is_recorded(world, on(end, manager, &Value::Null)).await.1);
     let another = json!({ "manager": manager, "name": "second", "abilities": ["apps:read"],

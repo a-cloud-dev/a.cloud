@@ -1,5 +1,6 @@
 mod admin;
 mod connecting;
+mod guesses;
 mod keys;
 mod signing;
 mod vault;

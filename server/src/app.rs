@@ -1,5 +1,6 @@
 use acloud_nextcloud::NextcloudServiceProvider;
 use laravel::Application;
+use laravel::config::Env;
 use laravel::cookie::EncryptCookies;
 use laravel::crypt::{Encrypter, KeyError};
 use laravel::foundation::ApplicationBuilder;
@@ -23,6 +24,11 @@ const SEARCH_TICK_SECONDS: u64 = 2;
 const SEEN_EVERY_SECONDS: u64 = 5;
 const STORE_TICK_SECONDS: u64 = 300;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
+const NO_SERVER: [(&str, &str); 3] = [
+    ("APP_ENV", "production"),
+    ("DATABASE_URL", "postgres://no-server.invalid/none"),
+    ("DATA_DIR", "/nonexistent"),
+];
 const HOST_SESSION_COOKIE: &str = "__Host-acloud_session";
 
 pub fn configure() -> ApplicationBuilder {
@@ -74,6 +80,12 @@ pub fn configure() -> ApplicationBuilder {
         .with_ticks(register_ticks)
         .booted(|container| async move { validate(&container).await });
     services::component_runtime::register(builder)
+}
+
+pub fn configure_without_a_server() -> ApplicationBuilder {
+    Application::configure()
+        .replace_env(Env::from_iter(NO_SERVER))
+        .with_commands(|commands, _| crate::console::register_without_a_server(commands))
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {

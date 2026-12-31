@@ -23,7 +23,7 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 20] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 21] = [
     (
         APPS,
         "begin_run",
@@ -34,6 +34,11 @@ const PAST_THE_DOOR: [(&str, &str, &str); 20] = [
         APPS,
         "give_up_runs",
         "it undoes only what an apply of a server that is gone brought",
+    ),
+    (
+        APPS,
+        "give_up_set",
+        "it undoes only what an apply brought that an administrator ends, and only people may",
     ),
     (
         APPS,
