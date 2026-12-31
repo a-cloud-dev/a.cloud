@@ -221,6 +221,15 @@ impl Shelf {
         self.sign(index.to_string());
     }
 
+    pub fn announce(&self, fields: &[(&str, Value)]) {
+        let written = self.files.read().expect("files")["/index.json"].clone();
+        let mut index: Value = serde_json::from_slice(&written).expect("an index");
+        for (field, value) in fields {
+            index[*field] = value.clone();
+        }
+        self.sign(index.to_string());
+    }
+
     pub fn redirect(&self, path: &str, target: &str) {
         self.put(path, [MOVED_TO, target.as_bytes()].concat());
     }

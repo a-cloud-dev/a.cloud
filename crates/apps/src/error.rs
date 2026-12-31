@@ -1,3 +1,4 @@
+use super::index_age::IndexFault;
 use super::resolve::ResolveError;
 
 #[derive(Debug, thiserror::Error)]
@@ -18,6 +19,10 @@ pub enum ComponentError {
     LeftData { plugin: String },
     #[error("{plugin} is only updated from the registry it came from")]
     OtherSource { plugin: String },
+    #[error("The registry withdrew this version of {plugin}.")]
+    Withdrawn { plugin: String },
+    #[error(transparent)]
+    Index(#[from] IndexFault),
     #[error("component admission is no longer authorized")]
     AdmissionRefused,
     #[error("{plugin} already answers {claim}")]

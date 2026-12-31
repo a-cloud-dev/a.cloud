@@ -4,11 +4,13 @@ use sqlx::PgConnection;
 
 use acloud_base::Tx;
 
+use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::set_desired_on;
 use super::error::ComponentError;
 use super::generations::{ScopeState, load_graph, lock_scope};
 use super::resolve::{ArtifactRef, Graph};
 use super::switch::{Cutover, Switch, apply};
+use super::withdrawals::refuse_start;
 use acloud_rights::audit::record_by;
 
 const SERVING: &str = include_str!("../sql/component_serving_scopes.sql");
@@ -31,6 +33,8 @@ pub async fn turn(
         set_desired_on(connection, plugin, false, by).await?;
         return Ok(());
     }
+    lock_scope(connection, DEFAULT_COMPONENT_SCOPE).await?;
+    refuse_start(connection, plugin).await?;
     let served = serving(connection, plugin).await?;
     if !set_desired_on(connection, plugin, true, by).await? {
         return Ok(());

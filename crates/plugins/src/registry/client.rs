@@ -2,6 +2,7 @@ use reqwest::{Response, StatusCode};
 use serde::Deserialize;
 
 use super::transport::{Transport, failed, read_limited, require_success};
+use super::withdrawn::is_too_much;
 use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
@@ -117,10 +118,13 @@ fn parsed(bytes: &[u8]) -> Result<RegistryIndex> {
     let payload: IndexPayload = serde_json::from_slice(bytes)
         .map_err(|_| PluginError::InvalidPackage("the registry index is not readable".into()))?;
     Ok(match payload {
+        IndexPayload::Envelope(index) if is_too_much(&index.withdrawn) => {
+            return Err(failed("the registry index withdraws too much at once"));
+        }
         IndexPayload::Envelope(index) => index,
         IndexPayload::List(packages) => RegistryIndex {
             packages,
-            highlighted: None,
+            ..RegistryIndex::default()
         },
     })
 }

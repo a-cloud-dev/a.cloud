@@ -94,9 +94,13 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::OtherSource { .. }
+        | ComponentError::Index(_)
         | ComponentError::LeftData { .. }
         | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
+        }
+        withdrawn @ ComponentError::Withdrawn { .. } => {
+            Failure::invalid("plugin", withdrawn.to_string())
         }
         unknown @ (ComponentError::UnknownArtifact { .. }
         | ComponentError::UnknownGeneration { .. }) => {

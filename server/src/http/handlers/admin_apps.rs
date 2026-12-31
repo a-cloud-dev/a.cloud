@@ -1,9 +1,11 @@
-use acloud_api::AdminAppView;
+use acloud_api::{AdminAppView, AppWithdrawalView};
+use acloud_apps::withdrawals::{InEffect, in_effect, overrule};
 use acloud_apps::{ComponentError, turn, uninstall};
 use acloud_catalog::{
     Catalog, Standing, earlier, installed_permissions, subscriptions, turned_off, versions,
 };
 use acloud_core::Cloud;
+use acloud_plugins::listing::localized;
 use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::inertia::{self, Page};
@@ -33,6 +35,8 @@ use crate::support::props::lazy_page;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EnabledInput {
     enabled: bool,
+    #[serde(default)]
+    despite_withdrawal: Option<String>,
 }
 
 #[laravel::input]
@@ -104,7 +108,9 @@ async fn app_data(
     let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let reading = admin_app_reading::listed(&cloud, &id).await?;
+    let withdrawn = in_effect(&mut *cloud.connection().await?, &id).await?;
     let app = AdminAppView {
+        withdrawn: withdrawn.map(|one| withdrawal(one, &found.language)),
         works_without,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
@@ -125,6 +131,16 @@ async fn app_data(
     };
     let installations = installing::shown(user_id, &found).await?;
     Ok(json!({ "app": app, "installations": installations }))
+}
+
+fn withdrawal(found: InEffect, language: &str) -> AppWithdrawalView {
+    let reason = localized(&found.reasons, language, "").to_owned();
+    AppWithdrawalView {
+        version: found.version,
+        reason: (!reason.is_empty()).then_some(reason),
+        is_stopped: found.stops,
+        is_overruled: found.is_overruled,
+    }
 }
 
 async fn works_without(runtime: &Engine, found: &Catalog, id: &str) -> Vec<String> {
@@ -148,7 +164,11 @@ pub async fn set_enabled(
     let (input, arrived) = input.into_parts();
     let operator = by::operator(&account, &arrived);
     let mut tx = cloud.base.begin();
-    turn(&mut tx, &id, input.enabled, &operator.by(&cloud))
+    let by = operator.by(&cloud);
+    if let Some(version) = input.despite_withdrawal.filter(|_| input.enabled) {
+        overrule(&mut tx, (&id, &version), &by).await?;
+    }
+    turn(&mut tx, &id, input.enabled, &by)
         .await
         .map_err(|error| component_views::runtime_failure(error.into()))?;
     tx.commit().await?;

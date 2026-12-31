@@ -120,6 +120,7 @@ fn refused(error: SourceError) -> Failure {
     match error {
         SourceError::Key => Failure::invalid("publicKeyEd25519", "invalid"),
         SourceError::Index(error) => map_error(error),
+        SourceError::Date(fault) => Failure::invalid("registry", fault.code()),
         SourceError::Core(error) => error.into(),
         other => Failure::invalid("registry", other.to_string()),
     }

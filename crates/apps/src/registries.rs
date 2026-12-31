@@ -9,8 +9,13 @@ use sqlx::PgConnection;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
+use super::DEFAULT_COMPONENT_SCOPE;
+use super::error::ComponentError;
+use super::generations::lock_scope;
+use super::index_age::judge;
 use super::model::{PluginRegistry, is_registry_key};
 use super::registry_token::{forget, is_same_place};
+use super::withdrawals::{Withdrawal, take_over};
 
 const MOVE: &str = "UPDATE plugin_registries r
     SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
@@ -106,41 +111,60 @@ pub async fn record_sync(
     Ok(())
 }
 
+pub struct ReadIndex<'a> {
+    pub etag: &'a str,
+    pub content: &'a Value,
+    pub made_at: Option<i64>,
+    pub withdrawn: &'a [Withdrawal],
+}
+
+#[derive(sqlx::FromRow)]
+struct Kept {
+    public_key_ed25519: String,
+    index_made_at: Option<i64>,
+    now: i64,
+}
+
 pub async fn keep_index(
     tx: &mut Tx,
     source: &PluginRegistry,
-    etag: &str,
-    index_json: &Value,
+    index: &ReadIndex<'_>,
     by: &By<'_>,
-) -> Result<()> {
+) -> std::result::Result<(), ComponentError> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
-    let key: Option<String> = sqlx::query_scalar(
-        "SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1 AND url = $2 FOR UPDATE",
+    let operator = by.administering(c).await?;
+    lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
+    let kept: Option<Kept> = sqlx::query_as(
+        "SELECT public_key_ed25519, index_made_at, extract(epoch FROM now())::bigint AS now
+         FROM plugin_registries WHERE id = $1 AND url = $2 FOR UPDATE",
     )
     .bind(&source.id)
     .bind(&source.url)
     .fetch_optional(&mut *c)
     .await?;
-    require_key(&key.ok_or(Error::NotFound)?)?;
+    let kept = kept.ok_or(Error::NotFound)?;
+    require_key(&kept.public_key_ed25519)?;
+    judge(index.made_at, kept.index_made_at, kept.now)?;
     sqlx::query(
-        "UPDATE plugin_registries \
-         SET etag = $2, cached_index_json = $3, synced_at = $4 \
+        "UPDATE plugin_registries
+         SET etag = $2, cached_index_json = $3, synced_at = $4, index_made_at = $5,
+             silence_told_at = NULL
          WHERE id = $1",
     )
     .bind(&source.id)
-    .bind(etag)
-    .bind(index_json)
+    .bind(index.etag)
+    .bind(index.content)
     .bind(unix_now())
+    .bind(index.made_at)
     .execute(&mut *c)
     .await?;
-    Ok(())
+    Ok(take_over(tx, &source.id, index.withdrawn, operator).await?)
 }
 
 pub async fn still_current(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
     by.administering(c).await?;
-    sqlx::query("UPDATE plugin_registries SET synced_at = $3 WHERE id = $1 AND url = $2")
+    sqlx::query("UPDATE plugin_registries SET synced_at = $3, silence_told_at = NULL WHERE id = $1 AND url = $2")
         .bind(&source.id)
         .bind(&source.url)
         .bind(unix_now())

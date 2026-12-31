@@ -1,4 +1,5 @@
 use acloud_api::{PluginRegistryView, RegistryTokenView};
+use acloud_apps::index_age::tell_silence;
 use acloud_apps::registry_token::{self, TokenMark, token_marks};
 use acloud_apps::{PluginRegistry, registries};
 use acloud_base::secret::unix_now;
@@ -82,6 +83,9 @@ pub async fn read_due_sources(
     let mut failed = Vec::new();
     for source in all.into_iter().filter(|row| is_due(row, unix_now())) {
         if let Err(error) = read_again(at, &source, by).await {
+            let mut tx = at.db.begin();
+            tell_silence(&mut tx, &source, by).await?;
+            tx.commit().await?;
             failed.push((source.id, error));
         }
     }

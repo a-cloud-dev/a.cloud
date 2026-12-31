@@ -70,6 +70,9 @@ export const deAdminPlatform = {
   'admin.store.tokenSetOn': 'Lese-Token gesetzt am {date}',
   'admin.store.tokenRemoveAsk': 'Lese-Token von {name} entfernen?',
   'admin.store.tokenRemoveBody': 'Eine private Registry kann dann nicht mehr gelesen werden. Installierte Apps laufen weiter, bekommen aber keine Updates.',
+  'notices.appStopped': '{name} {version} wurde ausgeschaltet: Die Registry hat diese Version zurückgezogen. {reason}',
+  'notices.appWithdrawn': 'Die Registry hat {name} {version} zurückgezogen. {reason}',
+  'notices.registrySilent': 'Die Registry {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
   'error.code.registry_token_needed': 'Die Registry verlangt einen Lese-Token. Gib einen ein, um sie zu lesen.',
   'error.code.registry_token_refused': 'Die Registry akzeptiert den Token nicht.',
   'error.code.registry_token_forbidden': 'Der Token darf diese Registry nicht lesen.',
@@ -77,4 +80,8 @@ export const deAdminPlatform = {
   'error.code.registry_token_invalid': 'Das ist kein Token: Es ist zu lang oder enthält Leer- oder Sonderzeichen.',
   'error.code.registry_token_unencrypted': 'Ein Token wird nur über https gesendet. Diese Adresse beginnt mit http.',
   'error.code.registry_token_unreadable': 'Der gespeicherte Token lässt sich nicht mehr öffnen. Gib ihn erneut ein.',
+  'error.code.registry_index_older': 'Die Registry hat eine ältere App-Liste geliefert als zuvor. Der Server hat die Liste nicht übernommen.',
+  'error.code.registry_index_future': 'Die App-Liste dieser Registry trägt ein Datum in der Zukunft. Der Server hat die Liste nicht übernommen. Prüfe die Uhr dieses Servers.',
+  'error.code.registry_index_undated': 'Die App-Liste dieser Registry hat ihr Datum verloren. Der Server hat die Liste nicht übernommen.',
+  'error.code.registry_restored': 'Aus einer Sicherung wiederhergestellt. Die App-Liste wird gleich neu gelesen.',
 } as const

@@ -1463,6 +1463,47 @@ route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
+id = "store.withdrawn"
+area = "admin"
+title = "An app its registry withdrew says so with the reason, is turned off when the registry asks for it, and an administrator decides about turning it on again"
+status = "done"
+endpoints = ["PUT /admin/apps/{id}/enabled"]
+tests = [
+  "server/tests/component_http/store_withdrawn.rs::a_stopped_app_goes_off_says_why_and_starts_only_after_a_clear_yes",
+  "server/tests/component_http/store_withdrawn.rs::a_withdrawn_version_is_not_offered_and_nobody_goes_back_to_it",
+  "server/tests/component_http/store_withdrawn.rs::a_stop_that_arrives_during_an_installation_or_an_update_wins",
+  "crates/core/tests/component_activation/withdrawn.rs::a_warning_tells_the_administrators_and_stops_nothing",
+  "crates/core/tests/component_activation/withdrawn.rs::an_app_that_was_off_already_stays_off_and_asks",
+  "crates/core/tests/component_activation/withdrawn.rs::only_the_registry_an_app_came_from_withdraws_it",
+  "crates/core/tests/component_activation/withdrawn.rs::a_withdrawal_that_is_lifted_asks_no_more_and_counts_again_when_it_returns",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_an_update_at_the_same_moment_never_leave_the_version_running",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_switching_on_at_the_same_moment_leave_the_app_off",
+  "server/resources/js/features/store/Withdrawn.dom.test.tsx::a stopped app says why and asks before it is turned on again",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "The registry withdrew version, Turn on anyway"
+
+[[feature]]
+id = "store.list-dates"
+area = "admin"
+title = "The list of apps of a registry only moves forward, and administrators hear when a registry could not be read for a week"
+status = "done"
+endpoints = ["POST /admin/store/registries/{id}/sync"]
+tests = [
+  "server/tests/component_http/store_withdrawn.rs::a_list_that_is_older_or_cannot_be_understood_changes_nothing_and_says_so",
+  "crates/core/tests/component_activation/index_age.rs::an_older_list_is_refused_and_changes_nothing",
+  "crates/core/tests/component_activation/index_age.rs::a_list_from_the_future_blocks_no_registry",
+  "crates/core/tests/component_activation/index_age.rs::two_servers_that_read_at_once_keep_the_newer_list",
+  "crates/core/tests/component_activation/index_age.rs::administrators_are_told_once_that_a_registry_stays_silent",
+  "crates/core/tests/component_activation/index_age_restored.rs::a_backup_brings_no_older_list_back_and_locks_no_registry_out",
+  "crates/core/tests/component_activation/index_age_restored.rs::a_backup_keeps_what_was_withdrawn_and_what_a_person_decided",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Registries, Sync"
+
+[[feature]]
 id = "store.sources"
 area = "admin"
 title = "Choose the source of an app that several registries offer, by name and address; its updates then come from there"

@@ -84,6 +84,8 @@ export const AUDIT_ACTIONS = [
   'admin.app.delete_data',
   'admin.app.allow',
   'admin.app.version',
+  'admin.app.withdrawn',
+  'admin.app.overrule',
   'admin.plugin.switch',
   'admin.plugin.settings',
   'admin.plugin.secret',

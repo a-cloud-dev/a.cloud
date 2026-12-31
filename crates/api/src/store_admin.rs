@@ -27,6 +27,7 @@ pub enum AppVersionFault {
     NeedsApp,
     SeveralApps,
     StillNeeded,
+    Withdrawn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -120,10 +121,21 @@ pub struct AdminSettingView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AppWithdrawalView {
+    pub version: String,
+    pub reason: Option<String>,
+    pub is_stopped: bool,
+    pub is_overruled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
     pub installed_version: String,
     pub is_enabled: bool,
+    pub withdrawn: Option<AppWithdrawalView>,
     pub permissions: Vec<StorePermissionView>,
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub turned_off: Vec<StoreTurnedOff>,

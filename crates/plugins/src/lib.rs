@@ -25,4 +25,6 @@ pub use package::{
     verify_component_package, verify_signature,
 };
 pub use registry::{FetchIndexResult, RegistryClient};
-pub use registry::{RegistryIndex, RegistryPackageEntry, RegistryToken, TokenFault};
+pub use registry::{
+    RegistryIndex, RegistryPackageEntry, RegistryToken, TokenFault, WithdrawnEntry,
+};

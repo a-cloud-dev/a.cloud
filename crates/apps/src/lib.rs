@@ -7,6 +7,7 @@ mod error;
 mod files;
 mod generations;
 mod held;
+pub mod index_age;
 mod install;
 mod installed;
 mod interface;
@@ -34,6 +35,7 @@ mod to_install;
 mod tools;
 mod turn;
 mod versions;
+pub mod withdrawals;
 
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
@@ -43,6 +45,7 @@ pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use files::PackageFile;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
+pub use index_age::IndexFault;
 pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
 pub use installed::{
     DeviceStoreRight, device_store, installed, installed_app, shown_name, shown_name_in,

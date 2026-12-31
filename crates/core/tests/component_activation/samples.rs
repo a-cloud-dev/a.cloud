@@ -1,5 +1,11 @@
+use std::sync::LazyLock;
+
+use acloud_apps::registries::ReadIndex;
+use acloud_apps::withdrawals::Withdrawal;
 use acloud_apps::{ArtifactRef, ComponentArtifact, ComponentStaging, PluginRegistry};
-use serde_json::json;
+use serde_json::{Value, json};
+
+static NOTHING: LazyLock<Value> = LazyLock::new(|| json!({}));
 
 pub fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> ComponentStaging<'a> {
     ComponentStaging {
@@ -30,5 +36,14 @@ pub fn source() -> PluginRegistry {
         cached_index_json: json!({}),
         synced_at: None,
         sync_error: String::new(),
+    }
+}
+
+pub fn index(made_at: Option<i64>, withdrawn: &[Withdrawal]) -> ReadIndex<'_> {
+    ReadIndex {
+        etag: "",
+        content: &NOTHING,
+        made_at,
+        withdrawn,
     }
 }

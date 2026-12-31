@@ -56,6 +56,10 @@ pub struct RegistryIndex {
     pub packages: Vec<RegistryPackageEntry>,
     #[serde(default)]
     pub highlighted: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub withdrawn: Vec<WithdrawnEntry>,
 }
 
 impl RegistryIndex {
@@ -73,7 +77,20 @@ impl RegistryIndex {
                 problems.push(format!("{}: the registry lists it twice", entry.id));
             }
         }
-        (Self { packages, ..self }, problems)
+        let mut withdrawn = Vec::new();
+        for entry in self.withdrawn {
+            if is_free_id(&entry.id) {
+                withdrawn.push(entry);
+            } else {
+                problems.push(format!("{}: this cannot be the name of an app", entry.id));
+            }
+        }
+        let sound = Self {
+            packages,
+            withdrawn,
+            ..self
+        };
+        (sound, problems)
     }
 }
 
@@ -92,6 +109,8 @@ fn default_zone() -> String {
 mod client;
 mod token;
 mod transport;
+mod withdrawn;
 
 pub use client::{FetchIndexResult, RegistryClient};
 pub use token::{RegistryToken, TokenFault};
+pub use withdrawn::WithdrawnEntry;

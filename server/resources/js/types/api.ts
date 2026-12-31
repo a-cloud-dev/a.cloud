@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, withdrawn: AppWithdrawalView | null, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, revision: number, };
 
 export type AdminBeginRequest = { what: string, isDefault: boolean, };
 
@@ -126,9 +126,11 @@ export type AppPasswordTarget = { id: string, name: string, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
-export type AppVersionFault = "damaged" | "missing" | "needsApp" | "severalApps" | "stillNeeded";
+export type AppVersionFault = "damaged" | "missing" | "needsApp" | "severalApps" | "stillNeeded" | "withdrawn";
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
+
+export type AppWithdrawalView = { version: string, reason: string | null, isStopped: boolean, isOverruled: boolean, };
 
 export type AuditEventView = { id: number, at: number, actor: string, action: string, outcome: string, objectType: string, objectId: string, objectLabel: string, ip: string, userAgent: string, details: { [key in string]: string }, };
 

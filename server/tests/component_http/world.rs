@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use acloud_apps::PluginRegistry;
+use acloud_apps::registries::{ReadIndex, keep_index};
 use acloud_core::Cloud;
 use acloud_plugins::{RegistryPackageEntry, sha256_hex, sign_bytes};
 use app::support::Account;
@@ -281,12 +282,18 @@ impl World {
             let by = By::System("test");
             let known = acloud_apps::registries::list(tx.conn().await?).await?;
             if known.iter().any(|one| one.id == registry.id) {
-                let index = &registry.cached_index_json;
-                acloud_apps::registries::keep_index(tx, &registry, "", index, &by).await
+                let index = ReadIndex {
+                    etag: "",
+                    content: &registry.cached_index_json,
+                    made_at: None,
+                    withdrawn: &[],
+                };
+                keep_index(tx, &registry, &index, &by).await
             } else {
                 acloud_apps::registries::add(tx, &registry, &by)
                     .await
                     .map(drop)
+                    .map_err(Into::into)
             }
         })
         .await

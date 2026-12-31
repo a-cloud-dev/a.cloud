@@ -20,5 +20,7 @@ apps = [
     "plugin_component_versions",
     "plugin_data_owners",
     "plugin_registries",
+    "plugin_withdrawals",
+    "plugin_withdrawals_met",
     "plugins",
 ]

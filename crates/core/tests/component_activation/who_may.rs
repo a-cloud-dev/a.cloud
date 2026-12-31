@@ -10,7 +10,7 @@ use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::samples::{source, staging};
+use crate::samples::{index, source, staging};
 use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
 
@@ -231,13 +231,6 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
             .await,
         ),
         (
-            "keep_index",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::registries::keep_index(tx, &source, "", &json!({}), by).await
-            })
-            .await,
-        ),
-        (
             "replace",
             committed(&world.cloud, async |tx| {
                 acloud_apps::artwork::replace(tx, "registry:source", &[], by).await
@@ -279,6 +272,27 @@ async fn trying_tokens(world: &World, by: &By<'_>) -> Tried {
     ]
 }
 
+async fn trying_withdrawals(world: &World, by: &By<'_>) -> Tried {
+    let source = source();
+    let kept = committed(&world.cloud, async |tx| {
+        acloud_apps::registries::keep_index(tx, &source, &index(None, &[]), by).await
+    });
+    let kept = kept.await;
+    let overruled = committed(&world.cloud, async |tx| {
+        acloud_apps::withdrawals::overrule(tx, ("app", "1.0.0"), by).await
+    });
+    let overruled = overruled.await;
+    let told = committed(&world.cloud, async |tx| {
+        acloud_apps::index_age::tell_silence(tx, &source, by).await
+    });
+    let told = told.await;
+    vec![
+        ("keep_index", kept),
+        ("overrule", overruled.map_err(Into::into)),
+        ("tell_silence", told.map_err(Into::into)),
+    ]
+}
+
 pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
     let mut tried = trying_installs(world, chain, by).await?;
     tried.extend(trying_generations(world, chain, by).await?);
@@ -287,6 +301,7 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
     tried.extend(trying_tokens(world, by).await);
+    tried.extend(trying_withdrawals(world, by).await);
     Ok(tried)
 }
 

@@ -1,11 +1,14 @@
 use std::time::Duration;
 
-use acloud_apps::{PluginArtwork, PluginRegistry};
+use acloud_apps::registries::ReadIndex;
+use acloud_apps::withdrawals::Withdrawal;
+use acloud_apps::{ComponentError, IndexFault, PluginArtwork, PluginRegistry};
 use acloud_files::blobs::Blobs;
 use acloud_people::By;
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
     FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry, TokenFault,
+    WithdrawnEntry,
 };
 use bytes::Bytes;
 use futures_util::stream;
@@ -24,6 +27,8 @@ pub enum SourceError {
     Key,
     #[error(transparent)]
     Index(#[from] PluginError),
+    #[error(transparent)]
+    Date(IndexFault),
     #[error("the token cannot be sealed")]
     Unsealed,
     #[error("the registry did not answer in time")]
@@ -32,6 +37,16 @@ pub enum SourceError {
     Core(#[from] acloud_base::Error),
     #[error("the registry index cannot be stored: {0}")]
     Json(#[from] serde_json::Error),
+}
+
+impl From<ComponentError> for SourceError {
+    fn from(error: ComponentError) -> Self {
+        match error {
+            ComponentError::Index(fault) => Self::Date(fault),
+            ComponentError::Core(error) => Self::Core(error),
+            other => Self::Core(acloud_base::Error::invalid("registry", other.to_string())),
+        }
+    }
 }
 
 impl SourceError {
@@ -43,8 +58,11 @@ impl SourceError {
     }
 
     pub(crate) fn report(&self) -> String {
-        self.token_fault()
-            .map_or_else(|| self.to_string(), |fault| fault.code().to_owned())
+        match self {
+            Self::Index(PluginError::Token(fault)) => fault.code().to_owned(),
+            Self::Date(fault) => fault.code().to_owned(),
+            other => other.to_string(),
+        }
     }
 }
 
@@ -105,12 +123,33 @@ async fn refresh(
     let (files, missing) = fetch_artwork(at, registry, &index, &mut reading).await?;
     problems.extend(missing);
     let etag = if problems.is_empty() { &etag } else { "" };
-    let index = serde_json::to_value(&index)?;
+    let content = serde_json::to_value(&index)?;
+    let read = ReadIndex {
+        etag,
+        content: &content,
+        made_at: index.generated_at,
+        withdrawn: &withdrawals(index.withdrawn),
+    };
     let mut tx = at.db.begin();
+    acloud_apps::registries::keep_index(&mut tx, registry, &read, by).await?;
     acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
-    acloud_apps::registries::keep_index(&mut tx, registry, etag, &index, by).await?;
     tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
+}
+
+fn withdrawals(entries: Vec<WithdrawnEntry>) -> Vec<Withdrawal> {
+    let each = entries.into_iter().flat_map(|entry| {
+        let versions = entry
+            .versions
+            .map_or_else(|| vec![None], |all| all.into_iter().map(Some).collect());
+        versions.into_iter().map(move |version| Withdrawal {
+            app: entry.id.clone(),
+            version,
+            stops: entry.stops,
+            reasons: entry.reasons.clone(),
+        })
+    });
+    each.collect()
 }
 
 async fn fetch_artwork(

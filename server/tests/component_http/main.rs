@@ -89,6 +89,7 @@ mod store_too_new;
 mod store_unfit;
 mod store_versions;
 mod store_waiting;
+mod store_withdrawn;
 mod store_world;
 mod surface;
 mod surface_store;

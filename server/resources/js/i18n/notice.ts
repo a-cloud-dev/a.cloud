@@ -5,6 +5,8 @@ type Details = { [key in string]?: string }
 
 export const OWN_PASSWORD = 'app_password_needed'
 
+const withdrawal = (locale: Locale, details: Details) => ({ name: details.name ?? '', version: details.version ?? '', reason: details[locale] ?? details.en ?? '' })
+
 export function noticeText(t: Translator, locale: Locale, kind: string, details: Details): string | null {
   switch (kind) {
     case 'new_device':
@@ -13,6 +15,12 @@ export function noticeText(t: Translator, locale: Locale, kind: string, details:
       return t('notices.codesGuessed')
     case OWN_PASSWORD:
       return t('notices.ownPassword', { app: details[locale] ?? details.app ?? '' })
+    case 'app_stopped':
+      return t('notices.appStopped', withdrawal(locale, details)).trim()
+    case 'app_withdrawn':
+      return t('notices.appWithdrawn', withdrawal(locale, details)).trim()
+    case 'registry_silent':
+      return t('notices.registrySilent', { name: details.name ?? '' })
     default:
       return null
   }

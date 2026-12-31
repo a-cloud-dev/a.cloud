@@ -16,6 +16,7 @@ use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
 use super::subscriptions::{ComponentSubscription, subscriptions};
 use super::versions::went_live;
+use super::withdrawals::refuse_new;
 use acloud_rights::audit::record_by;
 use acloud_rights::refusals;
 
@@ -158,6 +159,7 @@ pub(super) async fn apply(
     } = switch;
     let held = Held::load(tx, scope, state.active_generation).await?;
     lock_artifacts(tx, artifacts).await?;
+    refuse_new(tx, scope, artifacts).await?;
     let found = load_candidates(tx, scope, artifacts).await?;
     let approved: Vec<_> = found
         .approvals

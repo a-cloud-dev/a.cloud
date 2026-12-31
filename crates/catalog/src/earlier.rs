@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{AdminAppVersionView, StorePermission};
+use acloud_api::{AdminAppVersionView, AppVersionFault, StorePermission};
 use acloud_apps::{Code, ComponentEdge, Install, InstalledComponent};
 use acloud_base::{Error, Result};
 use acloud_files::blobs::Blobs;
@@ -35,6 +35,8 @@ pub async fn versions(
             is_current,
             unusable: package
                 .map(PackageFault::code)
+                .or((!is_current && standing.is_withdrawn(row))
+                    .then_some(AppVersionFault::Withdrawn))
                 .or(gap.as_ref().map(|gap| gap.fault)),
             blocked_by: gap.map(|gap| gap.apps).unwrap_or_default(),
             permissions: described(permissions.unwrap_or_default(), language),

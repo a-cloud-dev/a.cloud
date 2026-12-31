@@ -18,6 +18,7 @@ use super::resolve::{
 };
 use super::subscriptions::{ComponentSubscription, replace_on, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
+use super::withdrawals::refuse_offered;
 use acloud_rights::{Refusals, clear_connections, clear_grants, is_known_capability, refusals};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -230,6 +231,7 @@ async fn admit(
 ) -> Result<Returned, ComponentError> {
     let artifact = staging.artifact;
     require_same_source(tx, staging).await?;
+    refuse_offered(tx, staging).await?;
     let staged_by: Option<String> = sqlx::query_scalar(
         "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
     )

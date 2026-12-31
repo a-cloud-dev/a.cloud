@@ -60,7 +60,7 @@ async fn what_a_new_app_would_get_stays_within_its_statements() {
         .await;
 
     offer.within(&bounds(&[
-        ("other", 44),
+        ("other", 47),
         ("person", 6),
         ("ping", 12),
         ("session", 2),
@@ -73,7 +73,7 @@ async fn one_app_under_administration_stays_within_its_statements() {
     let app = opened(&format!("/admin/apps/{PLUGIN}")).await;
 
     app.within(&bounds(&[
-        ("other", 24),
+        ("other", 27),
         ("person", 3),
         ("ping", 15),
         ("session", 2),

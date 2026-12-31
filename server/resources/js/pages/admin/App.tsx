@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, mayKeepOnDevices, OnSwitch, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, TurnedOff, Withdrawn } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -107,7 +107,7 @@ function Header({ app }: { app: AdminAppView }) {
           </Button>
         ) : null}
         {removing ? <RemoveAppDialog id={card.id} name={card.name} keepsOnDevices={mayKeepOnDevices(app)} onClose={() => setRemoving(false)} /> : null}
-        <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />
+        <OnSwitch app={app} />
       </div>
     </div>
   )
@@ -132,6 +132,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Header app={app} />
         <Installations list={installations} about={id} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
+        <Withdrawn app={app} />
         {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{problem}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>

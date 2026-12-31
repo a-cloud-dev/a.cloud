@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
+use acloud_apps::withdrawals::Withdrawn;
 use acloud_apps::{
-    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, artwork, pages,
-    settings,
+    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
+    artwork, pages, settings, withdrawals,
 };
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
@@ -59,6 +60,7 @@ impl Catalog {
     pub async fn load(c: &mut PgConnection, seen: Seen) -> acloud_base::Result<Self> {
         let records = acloud_apps::installed(c).await?;
         let mut registries = acloud_apps::registries::list(c).await?;
+        let withdrawn = withdrawals::withdrawn(c).await?;
         let mut pictures = artwork::by_owner(c).await?;
         let pages = pages::list(c, DEFAULT_COMPONENT_SCOPE).await?;
         let mut entered = settings::entered(c, DEFAULT_COMPONENT_SCOPE).await?;
@@ -75,20 +77,7 @@ impl Catalog {
             .filter(|record| record.runtime != "builtin")
             .map(|record| (record.id.clone(), installed_app(record, &kept)))
             .collect();
-        let mut listed: BTreeMap<String, Vec<Listed>> = BTreeMap::new();
-        let mut highlighted = None;
-        for registry in registries.iter().filter(|r| r.enabled && !r.needs_key()) {
-            let index: RegistryIndex =
-                serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
-            highlighted = highlighted.or_else(|| index.highlighted.clone());
-            let stored = pictures.remove(&owner(&registry.id)).unwrap_or_default();
-            let (index, _) = index.with_sound_names();
-            for entry in index.packages.into_iter().filter(runs_here) {
-                let id = entry.id.clone();
-                let found = Listed::new(registry, entry, &stored);
-                listed.entry(id).or_default().push(found);
-            }
-        }
+        let (listed, highlighted) = listings(&registries, &mut pictures, &withdrawn);
         for (id, found) in listed {
             let installed = apps.get(&id).and_then(|app| app.installed.as_ref());
             let sources = of_the_app(installed, found);
@@ -117,6 +106,32 @@ impl Catalog {
     pub fn app(&self, id: &str) -> Option<&App> {
         self.apps.iter().find(|app| app.id == id)
     }
+}
+
+fn listings(
+    registries: &[PluginRegistry],
+    pictures: &mut BTreeMap<String, Vec<PluginArtwork>>,
+    withdrawn: &[Withdrawn],
+) -> (BTreeMap<String, Vec<Listed>>, Option<String>) {
+    let mut listed: BTreeMap<String, Vec<Listed>> = BTreeMap::new();
+    let mut highlighted = None;
+    for registry in registries.iter().filter(|r| r.enabled && !r.needs_key()) {
+        let index: RegistryIndex =
+            serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
+        highlighted = highlighted.or_else(|| index.highlighted.clone());
+        let stored = pictures.remove(&owner(&registry.id)).unwrap_or_default();
+        let (index, _) = index.with_sound_names();
+        let is_offered = |entry: &RegistryPackageEntry| {
+            let gone = |one: &Withdrawn| one.covers(&registry.id, &entry.id, &entry.version);
+            runs_here(entry) && !withdrawn.iter().any(gone)
+        };
+        for entry in index.packages.into_iter().filter(is_offered) {
+            let id = entry.id.clone();
+            let found = Listed::new(registry, entry, &stored);
+            listed.entry(id).or_default().push(found);
+        }
+    }
+    (listed, highlighted)
 }
 
 fn runs_here(entry: &RegistryPackageEntry) -> bool {

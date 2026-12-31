@@ -5,6 +5,8 @@ mod concurrency;
 mod doors;
 mod earlier;
 mod grants;
+mod index_age;
+mod index_age_restored;
 mod install;
 mod outdated;
 mod platform_rights;
@@ -27,5 +29,6 @@ mod updated;
 mod who_did;
 mod who_may;
 mod who_may_race;
+mod withdrawn;
 
 use acloud_core::testing::{counted as statements, releases as support};

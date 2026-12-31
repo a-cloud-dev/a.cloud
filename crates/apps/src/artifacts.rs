@@ -18,6 +18,7 @@ use super::model::is_registry_key;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
 use super::versions::remember;
+use super::withdrawals::refuse_offered;
 use acloud_rights::audit::record_by;
 
 #[derive(Clone, Copy)]
@@ -102,6 +103,7 @@ pub async fn stage(
     let by = by.administering(c).await?;
     lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
     require_same_source(c, staging).await?;
+    refuse_offered(c, staging).await?;
     stage_on(c, staging, by)
         .await?
         .ok_or(ComponentError::AdmissionRefused)
@@ -112,12 +114,11 @@ pub(super) async fn require_same_source(
     staging: &ComponentStaging<'_>,
 ) -> std::result::Result<(), ComponentError> {
     let plugin = staging.artifact.plugin_id;
-    let source: Option<Option<String>> = sqlx::query_scalar(
-        "SELECT source_registry_id FROM plugins WHERE id = $1",
-    )
-    .bind(plugin)
-    .fetch_optional(tx)
-    .await?;
+    let source: Option<Option<String>> =
+        sqlx::query_scalar("SELECT source_registry_id FROM plugins WHERE id = $1")
+            .bind(plugin)
+            .fetch_optional(tx)
+            .await?;
     match source.flatten() {
         Some(source) if staging.registry_id != Some(source.as_str()) => {
             Err(ComponentError::OtherSource {

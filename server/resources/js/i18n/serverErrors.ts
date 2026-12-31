@@ -61,6 +61,10 @@ const CODES: Record<string, MessageKey> = {
   registry_token_invalid: 'error.code.registry_token_invalid',
   registry_token_unencrypted: 'error.code.registry_token_unencrypted',
   registry_token_unreadable: 'error.code.registry_token_unreadable',
+  registry_index_older: 'error.code.registry_index_older',
+  registry_index_future: 'error.code.registry_index_future',
+  registry_index_undated: 'error.code.registry_index_undated',
+  registry_restored: 'error.code.registry_restored',
 }
 
 const CODE_SHAPE = /^([a-z]+(?:_[a-z]+)*)(?::(\d+))?$/
