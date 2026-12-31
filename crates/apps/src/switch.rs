@@ -5,12 +5,14 @@ use sqlx::PgConnection;
 use acloud_base::{Db, Tx};
 
 use super::check_scope;
+use super::door::{Entered, enter_everything, look};
 use super::earlier::keep_replaced;
 use super::error::ComponentError;
 use super::generations::{
     Generation, KEPT_EARLIER_GENERATIONS, ScopeState, insert_generation, is_same, load_candidates,
     load_graph, lock_artifacts, lock_scope,
 };
+use super::going_back::require_known_switch;
 use super::held::Held;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::serving::{Standing, standing};
@@ -53,7 +55,7 @@ pub(super) struct Switch<'a> {
     pub(super) artifacts: &'a [ArtifactRef],
     pub(super) restored: Option<(i64, &'a Graph)>,
     pub(super) cutover: Cutover,
-    pub(super) by: Administrator<'a>,
+    pub(super) entered: &'a Entered<'a>,
 }
 
 pub async fn plan_switch(
@@ -65,7 +67,7 @@ pub async fn plan_switch(
     check_scope(scope)?;
     let mut tx = db.begin();
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    look(c, by).await?;
     let Standing { revision, active } = standing(c, scope).await?;
     let active = active.unwrap_or(0);
     let held = Held::load(c, scope, active).await?;
@@ -91,7 +93,7 @@ pub async fn switch(
 ) -> Result<Generation, ComponentError> {
     check_scope(scope)?;
     let connection = tx.conn().await?;
-    let by = by.administering(connection).await?;
+    let entered = &enter_everything(connection, by).await?;
     let state = lock_expected(connection, scope, expected).await?;
     let (artifacts, earlier);
     let restored = match to {
@@ -111,7 +113,7 @@ pub async fn switch(
         artifacts,
         restored,
         cutover,
-        by,
+        entered,
     };
     apply(connection, switch).await
 }
@@ -154,9 +156,11 @@ pub(super) async fn apply(
         artifacts,
         restored,
         cutover,
-        by,
+        entered,
     } = switch;
-    let held = Held::load(tx, scope, state.active_generation).await?;
+    let before = load_graph(tx, scope, state.active_generation).await?;
+    let before = before.map(|(_, graph)| graph);
+    let held = Held::of(before.as_ref());
     lock_artifacts(tx, artifacts).await?;
     let found = load_candidates(tx, scope, artifacts).await?;
     let approved: Vec<_> = found
@@ -173,6 +177,10 @@ pub(super) async fn apply(
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }
+    entered
+        .require_others_unchanged(tx, before.as_ref(), &graph, &refused)
+        .await?;
+    require_known_switch(tx, scope, (before.as_ref(), &graph), &refused, entered).await?;
     let generation = Generation {
         scope: scope.to_owned(),
         generation: state.active_generation + 1,
@@ -180,8 +188,8 @@ pub(super) async fn apply(
         rollback_of: restored.map(|(number, _)| number),
         graph,
     };
-    insert_generation(tx, &generation, &found, by).await?;
-    point_at(tx, &generation, cutover, by).await?;
+    insert_generation(tx, &generation, &found, entered.by).await?;
+    point_at(tx, &generation, cutover, entered.by).await?;
     Ok(generation)
 }
 

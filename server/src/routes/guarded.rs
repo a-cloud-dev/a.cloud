@@ -6,7 +6,7 @@ use crate::http::middleware::confirmed;
 use crate::http::handlers::{
     admin_ai, admin_allow, admin_app_begins, admin_app_data, admin_app_keys, admin_app_opens,
     admin_app_reading, admin_apps, admin_audit, admin_component_servers, admin_component_settings,
-    admin_components as components, admin_invitations, admin_network, admin_search,
+    admin_components as components, admin_invitations, admin_managers, admin_network, admin_search,
     admin_second_factors, admin_security, admin_sending, admin_settings, admin_sso,
     admin_store_registry, admin_users, group_members, groups, iam, store_install,
     team_folder_groups, team_folders, user_deletions, user_passwords, users,
@@ -25,6 +25,7 @@ pub fn routes(route: &mut Router) {
     route.prefix("/admin").middleware(confirmed).group(instance);
     route.prefix("/admin").middleware(confirmed).group(apps);
     route.prefix("/admin").middleware(confirmed).group(for_good);
+    route.prefix("/admin").middleware(confirmed).group(managers);
     route.middleware(confirmed).group(store);
 }
 
@@ -153,6 +154,24 @@ fn apps(route: &mut Router) {
         .post("/plugins/components/rollback", components::rollback)
         .middleware(LimitBody::bytes(4 * 1024))
         .middleware(takes_long());
+}
+
+fn managers(route: &mut Router) {
+    route.post("/managers/keys", admin_managers::make_key);
+    route.put("/managers/keys/{id}/end", admin_managers::end_key);
+    route.delete("/managers/{id}/management", admin_managers::end_all);
+    route.post("/apps/{id}/emergency", admin_managers::stop);
+    route.delete("/apps/{id}/emergency", admin_managers::hand_back);
+    route.put("/apps/{id}/management", admin_managers::allow_again);
+    route.delete("/apps/{id}/management", admin_managers::end);
+    route.put(
+        "/store/registries/{id}/management",
+        admin_managers::allow_source_again,
+    );
+    route.delete(
+        "/store/registries/{id}/management",
+        admin_managers::end_source,
+    );
 }
 
 fn store(route: &mut Router) {

@@ -1,5 +1,5 @@
 use acloud_base::Result;
-use acloud_people::By;
+use acloud_people::Administrator;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -114,9 +114,8 @@ impl Connection<'_> {
 pub async fn connect(
     tx: &mut PgConnection,
     wanted: &Connection<'_>,
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<Connected> {
-    let administrator = by.administering(tx).await?;
     wanted.lock(tx).await?;
     let is_new = wanted.run(tx, INSERT).await? != 0;
     if !is_new && !wanted.exists(tx).await? {
@@ -151,9 +150,8 @@ pub async fn connect(
 pub async fn disconnect(
     tx: &mut PgConnection,
     unwanted: &Connection<'_>,
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<bool> {
-    let administrator = by.administering(tx).await?;
     unwanted.lock(tx).await?;
     let is_newly_refused = remember(tx, unwanted.scope, &unwanted.refusal(), false).await?;
     let is_removed = unwanted.run(tx, DELETE).await? != 0;
@@ -170,9 +168,8 @@ pub async fn clear_connections(
     tx: &mut PgConnection,
     scope: &str,
     (app, digest): (&str, &str),
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<()> {
-    let administrator = by.administering(tx).await?;
     lock_scope(tx, scope).await?;
     let removed: Vec<String> = sqlx::query_scalar(CLEAR)
         .bind(scope)

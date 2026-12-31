@@ -1,5 +1,6 @@
 import { deAdminHealth } from './adminHealth'
 import { deAdminUsers } from './adminUsers'
+import { deAdminManagers } from './adminManagers'
 import { deAdminSending } from './adminSending'
 import { deAdminStorage } from './adminStorage'
 import { deAdminSecurity } from './adminSecurity'
@@ -11,6 +12,7 @@ import { dePermissions } from './permissions'
 
 export const deAdmin = {
   ...deAdminHealth,
+  ...deAdminManagers,
   ...deAdminSending,
   ...deAdminUsers,
   ...deAdminSearch,
@@ -234,6 +236,7 @@ export const deAdmin = {
   'admin.twofactor.title': 'Zwei-Faktor-Authentifizierung',
   'admin.twofactor.nobody': 'Noch niemand hat einen zweiten Faktor eingerichtet.',
   'admin.nav.permissions': 'Berechtigungen',
+  'admin.nav.managers': 'Aus einer Datei verwaltet',
   'admin.nav.sending': 'E-Mail-Versand',
   'admin.nav.storage': 'Speicher',
   'admin.nav.security': 'Sicherheit',
@@ -243,6 +246,7 @@ export const deAdmin = {
   'admin.home.activity': 'Letzte 24 Stunden',
   'admin.home.overviewBody': 'Systemstatistik und Abkürzungen.',
   'admin.home.permissionsBody': 'Rollen, Regeln und ein Erklärer dafür, wer in jeder App was darf.',
+  'admin.home.managersBody': 'Programme, die Apps aus einer Datei installieren und einrichten, und ihre Schlüssel.',
   'admin.home.sendingBody': 'Der Mailserver, über den Apps Einladungen und Nachrichten verschicken.',
   'admin.home.storageBody': 'Teamordner der Organisation mit eigenem Speicherlimit und Papierkorb.',
   'admin.home.securityBody': 'Single-Sign-on-Anbieter, Zwei-Faktor-Richtlinie und wer einen zweiten Faktor hat.',

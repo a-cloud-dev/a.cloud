@@ -1,5 +1,6 @@
 import { enAdminHealth } from './adminHealth'
 import { enAdminUsers } from './adminUsers'
+import { enAdminManagers } from './adminManagers'
 import { enAdminSending } from './adminSending'
 import { enAdminStorage } from './adminStorage'
 import { enAdminSecurity } from './adminSecurity'
@@ -11,6 +12,7 @@ import { enPermissions } from './permissions'
 
 export const enAdmin = {
   ...enAdminHealth,
+  ...enAdminManagers,
   ...enAdminSending,
   ...enAdminUsers,
   ...enAdminSearch,
@@ -234,6 +236,7 @@ export const enAdmin = {
   'admin.twofactor.title': 'Two-factor authentication',
   'admin.twofactor.nobody': 'Nobody has set up a second factor yet.',
   'admin.nav.permissions': 'Permissions',
+  'admin.nav.managers': 'Managed from a file',
   'admin.nav.sending': 'Outgoing mail',
   'admin.nav.storage': 'Storage',
   'admin.nav.security': 'Security',
@@ -243,6 +246,7 @@ export const enAdmin = {
   'admin.home.activity': 'Last 24 hours',
   'admin.home.overviewBody': 'System statistics and shortcuts.',
   'admin.home.permissionsBody': 'Roles, rules and an explainer for who may do what in every app.',
+  'admin.home.managersBody': 'Programs that install and set up apps from a file, and their keys.',
   'admin.home.sendingBody': 'The mail server that apps send invitations and messages through.',
   'admin.home.storageBody': 'Team folders owned by the organisation, with their own quota and trash.',
   'admin.home.securityBody': 'Single sign-on providers, two-factor policy and who has a second factor.',

@@ -9,6 +9,8 @@ pub enum Error {
     #[error("{0}")]
     Conflict(String),
     #[error("{0}")]
+    Refused(Box<acloud_base::Refused>),
+    #[error("{0}")]
     Limit(String),
     #[error("unavailable")]
     Unavailable,

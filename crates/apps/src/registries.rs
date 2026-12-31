@@ -9,6 +9,8 @@ use sqlx::PgConnection;
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
+use super::door::{Named, enter_source, read_source};
+use super::error::ComponentError;
 use super::model::{PluginRegistry, is_registry_key};
 
 const MOVE: &str = "UPDATE plugin_registries r
@@ -25,10 +27,18 @@ struct Moved {
     source: PluginRegistry,
 }
 
-pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<PluginRegistry> {
+pub async fn add(
+    tx: &mut Tx,
+    registry: &PluginRegistry,
+    by: &By<'_>,
+) -> std::result::Result<PluginRegistry, ComponentError> {
     require_key(&registry.public_key_ed25519)?;
     let c = tx.conn().await?;
-    let operator = by.administering(c).await?;
+    let named = Named {
+        source: &registry.id,
+        key: &registry.public_key_ed25519,
+    };
+    let entered = enter_source(c, named, by).await?;
     let row = sqlx::query_as::<_, PluginRegistry>(
         "INSERT INTO plugin_registries \
          (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
@@ -47,10 +57,12 @@ pub async fn add(tx: &mut Tx, registry: &PluginRegistry, by: &By<'_>) -> Result<
     .bind(registry.synced_at)
     .fetch_optional(&mut *c)
     .await?;
-    match row {
-        Some(added) => Ok(added),
-        None => relocate(c, registry, operator).await,
-    }
+    let source = match row {
+        Some(added) => added,
+        None => relocate(c, registry, entered.by).await?,
+    };
+    entered.hold_source(c, &source.id).await?;
+    Ok(source)
 }
 
 async fn relocate(
@@ -77,10 +89,13 @@ async fn relocate(
     Ok(source)
 }
 
-fn without_secrets(address: &str) -> String {
+pub fn without_secrets(address: &str) -> String {
     let place = address.split(['?', '#']).next().unwrap_or_default();
     let (scheme, rest) = place.split_once("://").unwrap_or(("", place));
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    if place == address && !authority.contains('@') {
+        return address.to_owned();
+    }
     let host = authority.rsplit('@').next().unwrap_or_default();
     format!("{scheme}://{host}/{path}")
 }
@@ -92,7 +107,7 @@ pub async fn record_sync(
     by: &By<'_>,
 ) -> Result<()> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    read_source(c, by).await?;
     sqlx::query("UPDATE plugin_registries SET sync_error = $3 WHERE id = $1 AND url = $2")
         .bind(&source.id)
         .bind(&source.url)
@@ -110,7 +125,7 @@ pub async fn keep_index(
     by: &By<'_>,
 ) -> Result<()> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    read_source(c, by).await?;
     let key: Option<String> = sqlx::query_scalar(
         "SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1 AND url = $2 FOR UPDATE",
     )
@@ -135,7 +150,7 @@ pub async fn keep_index(
 
 pub async fn still_current(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    read_source(c, by).await?;
     sqlx::query("UPDATE plugin_registries SET synced_at = $3 WHERE id = $1 AND url = $2")
         .bind(&source.id)
         .bind(&source.url)

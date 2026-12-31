@@ -293,7 +293,7 @@ fn depends_on(connected: &Connected, plugin: &str, edges: &[BoundEdge], other: &
     false
 }
 
-fn offering<'a>(exports: &'a [String], interface: &str) -> Option<&'a String> {
+pub(crate) fn offering<'a>(exports: &'a [String], interface: &str) -> Option<&'a String> {
     exports
         .iter()
         .find(|export| component_interface_offers(interface, export))

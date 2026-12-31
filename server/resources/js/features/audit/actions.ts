@@ -113,6 +113,19 @@ export const AUDIT_ACTIONS = [
   'component.server.remove',
   'agent.access.create',
   'agent.access.revoke',
+  'component.activate',
+  'component.manage',
+  'component.emergency',
+  'component.hand_back',
+  'component.end_management',
+  'component.allow_management',
+  'registry.manage',
+  'registry.end_management',
+  'registry.allow_management',
+  'registry.take_back',
+  'manager.create',
+  'manager.key.create',
+  'manager.key.revoke',
 ] as const
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]
@@ -121,7 +134,7 @@ export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.,file.,component.reading.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.' },
+  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.server.,component.activate,component.manage,component.emergency,component.hand_back,component.end_management,component.allow_management,registry.,manager.' },
 ] as const
 
 export const PERIODS = [

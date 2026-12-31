@@ -7,6 +7,7 @@ use acloud_people::By;
 use acloud_rights::audit::record_by;
 
 use super::artifacts::ComponentArtifact;
+use super::door::enter;
 use super::error::ComponentError;
 use super::generations::{Generation, lock_scope};
 use super::resolve::ArtifactRef;
@@ -57,7 +58,7 @@ pub async fn require_stored(
     by: &By<'_>,
 ) -> std::result::Result<(), ComponentError> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    enter(c, &wanted.plugin, by).await?;
     lock_scope(c, scope).await?;
     let is_stored: bool = sqlx::query_scalar(IS_STORED)
         .bind(&wanted.plugin)

@@ -1,11 +1,14 @@
 mod artifacts;
 pub mod artwork;
 mod assets;
+mod brought;
 mod claims;
+pub mod door;
 mod earlier;
 mod error;
 mod files;
 mod generations;
+mod going_back;
 mod held;
 mod install;
 mod installed;
@@ -14,29 +17,39 @@ mod inventory;
 mod kept_encodings;
 mod left;
 mod live;
+pub mod management;
+mod many;
 mod model;
 mod order;
 pub mod pages;
 mod permanent;
 mod permit;
+mod placing;
+mod reach;
 pub mod registries;
 mod resolve;
+mod runs;
 mod schema;
 mod served_table;
 mod serving;
 pub mod settings;
 mod smaller;
 mod staging_checks;
+pub mod stopped;
 mod subscriptions;
 mod switch;
 mod to_install;
 mod tools;
+mod trust;
 mod turn;
 mod versions;
+mod widens;
+mod wired;
 
-pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, Trust, stage, trust, trusts};
+pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
+pub use brought::{Brought, bring_in};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
@@ -53,6 +66,7 @@ pub use inventory::{
 pub use kept_encodings::{KeptEncoding, kept_encodings};
 pub use left::{FORGET, LeftData, forget, left_behind};
 pub use live::digest_of;
+pub use many::{ComponentSet, Switched, switch_set};
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use pages::{
     Bundle, Coding, ComponentPage, ComponentPageRef, LivePage, Opened, SentBundle, page_versions,
@@ -64,13 +78,16 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub use runs::{Unfinished, begin_run, end_run, give_up_runs, undo_run, unfinished};
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};
 pub use to_install::{Code, Install};
 pub use tools::{OfferingApp, offering_apps};
+pub use trust::{Trust, trust, trusts};
 pub use turn::{turn, uninstall};
 pub use versions::{remove_outdated, require_stored};
+pub use widens::{WIDENS, Widens};
 
 pub use serving::{
     ComponentBlob, KeptGeneration, Standing, Which, blobs, current, generation, kept, standing,

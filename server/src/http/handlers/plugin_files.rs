@@ -251,6 +251,7 @@ fn refused(error: CapabilityError) -> Failure {
         CapabilityError::Invalid(reason) | CapabilityError::Conflict(reason) => {
             Failure::invalid("files", &reason)
         }
+        CapabilityError::Refused(refused) => Failure::invalid("files", &refused.sentence),
         CapabilityError::Limit(reason) => Failure::from(laravel::abort_with(413, reason)),
         CapabilityError::Unavailable => Failure::from(laravel::abort(503)),
     }

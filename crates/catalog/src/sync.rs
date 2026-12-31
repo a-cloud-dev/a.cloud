@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_apps::{PluginArtwork, PluginRegistry};
+use acloud_apps::{ComponentError, PluginArtwork, PluginRegistry};
 use acloud_files::blobs::Blobs;
 use acloud_people::By;
 use acloud_plugins::artwork::{self, Artwork, Role};
@@ -24,9 +24,20 @@ pub enum SourceError {
     #[error("the registry did not answer in time")]
     TooSlow,
     #[error(transparent)]
+    Managed(ComponentError),
+    #[error(transparent)]
     Core(#[from] acloud_base::Error),
     #[error("the registry index cannot be stored: {0}")]
     Json(#[from] serde_json::Error),
+}
+
+impl From<ComponentError> for SourceError {
+    fn from(error: ComponentError) -> Self {
+        match error {
+            ComponentError::Core(error) => Self::Core(error),
+            other => Self::Managed(other),
+        }
+    }
 }
 
 struct Budget {

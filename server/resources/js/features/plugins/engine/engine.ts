@@ -1,4 +1,5 @@
 import type { MessageKey } from '@/i18n'
+import { isOfManagement } from '@/features/store/light'
 import type { ComponentArtifactView, ComponentEngineView, ComponentGrantView, ComponentRequestView, ComponentVersionView } from '@/types/api'
 
 export type Selection = Readonly<Record<string, string>>
@@ -11,7 +12,7 @@ export type Change = { kind: 'added' | 'removed' | 'replaced'; plugin: string }
 
 export type Requirement = ComponentRequestView & { plugin: string; digest: string; granted: boolean }
 
-export type Failure = { kind: 'conflict' | 'refused' | 'other'; reason: string | null }
+export type Failure = { kind: 'conflict' | 'refused' | 'other'; reason: string | null } | { kind: 'managed'; errors: Readonly<Record<string, string>> }
 
 const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['http', 'admin.engine.cap.http'],
@@ -116,6 +117,7 @@ export function requirements(engine: ComponentEngineView): Requirement[] {
 
 export function failureOf(errors: Readonly<Record<string, string>>): Failure | null {
   if (errors.confirmation !== undefined) return null
+  if (isOfManagement(errors)) return { kind: 'managed', errors }
   if (errors.revision !== undefined) return { kind: 'conflict', reason: null }
   if (errors.generation !== undefined) return { kind: 'refused', reason: errors.generation }
   const reason = Object.values(errors)[0]

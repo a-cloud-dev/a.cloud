@@ -17,6 +17,7 @@ export const enAdminEngine = {
   'admin.engine.sources.trust': 'Trust components from {name}',
   'admin.engine.sources.distrustTitle': 'Stop trusting {name}?',
   'admin.engine.sources.distrustBody': 'Its components stop answering at once, including running calls at their next step.',
+  'admin.engine.sources.distrustManaged': 'Apps kept from a file also come from here and stop too: {apps}.',
   'admin.engine.sources.distrust': 'Stop trusting',
   'admin.engine.plugins.title': 'Installed components',
   'admin.engine.plugins.body': 'Choose one version per plugin for the next generation.',

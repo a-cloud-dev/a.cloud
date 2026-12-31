@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use sqlx::PgConnection;
 
 use acloud_base::Result;
-use acloud_people::By;
+use acloud_people::Administrator;
 use serde_json::json;
 
 use crate::audit::record_by;
@@ -68,6 +68,12 @@ impl Refusals {
         self.0.iter().filter(move |found| found.plugin_id == plugin)
     }
 
+    #[must_use]
+    pub fn without(self, plugin: &str) -> Self {
+        let others = self.0.into_iter().filter(|found| found.plugin_id != plugin);
+        Self(others.collect())
+    }
+
     pub fn permission(&self, plugin: &str, capability: &str, resource: Option<&str>) -> bool {
         self.0
             .contains(&Refusal::permission(plugin, capability, resource))
@@ -119,9 +125,8 @@ pub async fn decide_event(
     scope: &str,
     choice: &EventChoice<'_>,
     has_subscription_changed: bool,
-    by: &By<'_>,
+    administrator: Administrator<'_>,
 ) -> Result<()> {
-    let administrator = by.administering(tx).await?;
     lock_scope(tx, scope).await?;
     let refusal = Refusal::event(choice.consumer, choice.source, choice.name);
     let has_refusal_changed = remember(tx, scope, &refusal, choice.is_allowed).await?;

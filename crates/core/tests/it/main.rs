@@ -20,6 +20,7 @@ mod confirmed_address;
 mod connections;
 mod copied_properties;
 mod credentials;
+mod distrust_upgrade;
 mod drafts;
 mod ended_sign_ins;
 mod factor_limits;

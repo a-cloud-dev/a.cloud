@@ -181,6 +181,8 @@ mod steps;
 mod store;
 #[cfg(test)]
 mod store_names;
+#[cfg(test)]
+mod switched_back;
 mod switching;
 #[cfg(test)]
 mod unmanaged;
@@ -196,6 +198,10 @@ mod walls;
 mod watch;
 #[cfg(test)]
 mod web;
+#[cfg(test)]
+mod widening;
+#[cfg(test)]
+mod widening_versions;
 #[cfg(test)]
 mod withdrawal;
 #[cfg(test)]

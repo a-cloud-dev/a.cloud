@@ -61,6 +61,7 @@ page = [
   { path = "permissions", from = "core:docs/permissions.md" },
   { path = "search", from = "core:docs/search-settings.md" },
   { path = "app-registry", from = "core:docs/plugin-registry.md" },
+  { path = "apps-from-a-file", from = "core:docs/apps-from-a-file.md", title = "Apps from a file" },
 ]
 
 [[part.group]]

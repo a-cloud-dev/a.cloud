@@ -3426,6 +3426,92 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "plugins.managed"
+area = "plugins"
+title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
+status = "planned"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
+  "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
+  "crates/core/tests/component_activation/managed.rs::a_change_of_others_reaches_a_managed_app_only_through_the_same_connections",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_the_manager_until_it_is_handed_back",
+  "crates/core/tests/component_activation/managed.rs::the_end_of_the_management_frees_the_app_and_changes_nothing_else",
+  "crates/core/tests/component_activation/managed.rs::an_emergency_stops_no_change_of_other_apps",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_management_and_every_manager",
+  "crates/core/tests/component_activation/taken_over.rs::an_emergency_outlives_the_removal_of_the_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_narrower_emergency_leaves_the_stop_of_the_whole_app",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_source_whose_management_ended_comes_back_only_after_an_allowance",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_set_up_by_hand_is_taken_over_only_by_a_key_that_may",
+  "crates/core/tests/component_activation/taken_over.rs::after_the_end_only_an_administrator_lets_the_same_manager_back",
+  "crates/core/tests/component_activation/taken_over.rs::an_app_removed_after_the_end_is_not_installed_again_by_the_same_manager",
+  "crates/core/tests/component_activation/taken_over.rs::a_source_names_the_managed_apps_that_come_from_it",
+  "server/resources/js/features/store/managed.test.ts::a refusal of a managed app is said in the language of the person",
+  "server/tests/component_http/managed.rs::a_managed_app_answers_an_administrator_with_a_code_and_its_names",
+]
+
+[[feature]]
+id = "plugins.managers.file"
+area = "plugins"
+title = "A program with a key plans what a file wants, sees every mistake in plain sentences, and applies exactly the plan it saw: all apps of the file switch together or not at all"
+status = "done"
+ui = { route = "/admin/managers", control = "A program with a key plans and applies the file" }
+endpoints = ["GET /manage/v1/state", "GET /manage/v1/apps/{id}/settings", "POST /manage/v1/plan", "POST /manage/v1/apply", "POST /manage/v1/adopt"]
+tests = [
+  "server/tests/component_http/apps_from_file.rs::a_file_installs_changes_and_removes_an_app",
+  "server/tests/component_http/apps_from_file.rs::a_plan_names_everything_that_is_wrong_in_plain_sentences",
+  "server/tests/component_http/apps_from_file.rs::only_the_plan_that_was_seen_is_applied",
+  "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
+  "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
+  "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+  "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
+  "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
+  "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
+  "server/tests/component_http/file_limits.rs::a_secret_whose_server_goes_is_named_before_it_is_forgotten",
+  "server/tests/component_http/file_limits.rs::a_plan_never_says_less_than_applying_it_does",
+  "server/tests/component_http/file_limits.rs::a_failed_run_takes_back_the_source_and_the_trust_it_brought",
+  "server/tests/component_http/file_limits.rs::an_access_in_the_address_of_a_source_is_not_given_out",
+  "server/src/services/app_file/form.rs::a_mistake_is_named_by_its_place_and_never_by_its_value",
+  "server/src/services/app_file/form.rs::a_wrong_and_a_missing_word_are_named",
+  "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
+  "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
+  "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
+]
+
+[[feature]]
+id = "plugins.managers.keys"
+area = "plugins"
+title = "An administrator makes keys for a manager of apps: shown once, for at most a year, with chosen abilities, networks and apps; a key ends when it is revoked or its maker is no longer an administrator, and no agent makes or uses one"
+status = "done"
+ui = { route = "/admin/managers", control = "New key, Revoke, Hand back" }
+endpoints = ["GET /admin/managers", "POST /admin/managers/keys", "PUT /admin/managers/keys/{id}/end", "GET /manage/v1/key"]
+tests = [
+  "crates/core/tests/component_activation/managed.rs::a_key_does_only_what_it_may_and_only_as_long_as_its_maker_may",
+  "crates/core/tests/component_activation/managed.rs::a_manager_is_no_administrator_and_no_agent_makes_a_key",
+  "crates/core/tests/component_activation/taken_over.rs::the_database_keeps_sources_from_a_key_for_named_apps",
+  "crates/core/tests/component_activation/backup.rs::a_restore_ends_every_key_of_a_manager",
+  "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
+  "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
+  "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
+  "crates/platform/tests/suite/switched_back.rs::an_earlier_version_that_may_more_needs_an_approval",
+  "crates/platform/tests/suite/switched_back.rs::after_a_switch_back_a_new_version_is_measured_by_the_active_one",
+  "crates/platform/tests/suite/switched_back.rs::an_event_withdrawn_in_an_emergency_stays_withdrawn_in_every_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::a_key_brings_no_connection_back_by_switching_to_an_earlier_version",
+  "crates/core/tests/component_activation/switched_by_a_key.rs::the_distrust_of_a_person_is_lifted_only_by_a_person",
+  "crates/core/tests/it/distrust_upgrade.rs::a_distrust_made_before_the_update_is_lifted_only_by_a_person",
+  "crates/catalog/src/lib.rs::every_field_of_a_package_says_whether_it_lets_an_app_do_more",
+  "server/tests/component_http/managed.rs::a_key_is_shown_once_and_opens_only_the_door_for_machines",
+  "server/tests/component_http/managed.rs::wrong_keys_are_slowed_down_and_never_lock_out_the_right_one",
+  "server/tests/component_http/managed.rs::only_an_administrator_who_confirmed_makes_a_key",
+  "server/tests/component_http/managed.rs::an_administration_closed_to_the_outside_is_closed_to_keys_too",
+  "server/tests/component_http/managed.rs::the_page_of_the_keys_lists_them_and_the_stops_of_removed_apps",
+  "server/tests/component_http/managed.rs::what_an_administrator_took_from_a_program_is_listed_until_it_is_allowed_again",
+  "server/resources/js/features/admin/managers/NewKeyDialog.dom.test.tsx::a key gets exactly the ticked rights, and its secret is shown afterwards",
+  "server/resources/e2e/app-keys.spec.ts::an administrator makes a key, sees it once, takes it away and hands a stopped app back",
+]
+
+[[feature]]
 id = "plugins.settings.admin"
 area = "plugins"
 title = "An administrator enters the settings an app declares, with name, hint and example in the own language; an app names what it still needs after its installation and in the list of apps"
