@@ -1,3 +1,4 @@
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, LazyLock};
 
 use aws_lc_rs::encoding::{AsDer, Pkcs8V1Der, PublicKeyX509Der};
@@ -14,7 +15,6 @@ use super::signing::declared_key;
 use super::{Vault, checked};
 use crate::allowance::{Allowance, Spent};
 use acloud_apps::door::destroy;
-use acloud_core::servers::Duties;
 use acloud_people::By;
 use acloud_rights::audit::{record, record_by};
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
@@ -111,11 +111,11 @@ pub async fn made_by(c: &mut PgConnection, plugin: &str) -> acloud_base::Result<
 }
 
 impl OwnKeys {
-    pub(crate) fn new(db: PgPool, vault: Vault, duties: Duties) -> Self {
+    pub(crate) fn new(db: PgPool, vault: Vault, servers: Arc<AtomicUsize>) -> Self {
         Self {
             db,
             vault,
-            allowance: Allowance::among(duties),
+            allowance: Allowance::among(servers),
         }
     }
 

@@ -278,6 +278,27 @@ async fn a_pool_made_by_hand_is_taken_over_only_by_a_key_that_may(db: PgPool) ->
 }
 
 #[sqlx::test]
+async fn whoever_may_change_an_app_takes_it_out_of_a_managed_pool(db: PgPool) -> TestResult {
+    let (world, _, root, first) = started(db).await?;
+    let anna = world.cloud.by(root);
+    set(&world, "chat", 1, &anna).await?;
+    placed(&world, "base", Some("chat"), &anna).await?;
+    adopted(&world, "chat", &by_key(&world, &first)).await?;
+
+    placed(&world, "base", None, &anna).await?;
+
+    let empty = [pool("chat", 1, Some("terraform-prod"), &[])];
+    assert_eq!(all(&world).await?, empty);
+    let refused = placed(&world, "base", Some("chat"), &anna).await;
+    assert!(
+        matches!(refused, Err(ComponentError::Managed { ref name, .. }) if name == "chat"),
+        "{refused:?}"
+    );
+    assert_eq!(all(&world).await?, empty);
+    Ok(())
+}
+
+#[sqlx::test]
 async fn pools_and_places_come_back_from_a_backup(db: PgPool) -> TestResult {
     let (world, _, _, first) = started(db).await?;
     let by = by_key(&world, &first);

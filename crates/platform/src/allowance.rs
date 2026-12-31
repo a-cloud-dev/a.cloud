@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acloud_base::secret::unix_now;
-use acloud_core::servers::Duties;
+use acloud_core::servers::share_of;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 
 const SIGNATURES_A_MINUTE: u32 = 600;
@@ -48,13 +49,13 @@ type Counted = HashMap<(String, Spent), (i64, u32)>;
 #[derive(Clone, Default)]
 pub(crate) struct Allowance {
     counted: Arc<Mutex<Counted>>,
-    duties: Duties,
+    servers: Arc<AtomicUsize>,
 }
 
 impl Allowance {
-    pub fn among(duties: Duties) -> Self {
+    pub fn among(servers: Arc<AtomicUsize>) -> Self {
         Self {
-            duties,
+            servers,
             ..Self::default()
         }
     }
@@ -81,8 +82,7 @@ impl Allowance {
             *entry = (window, 0);
         }
         let wanted = entry.1.saturating_add(amount);
-        let most = self.duties.now().portion(plugin, spent.most() as usize);
-        if wanted as usize > most {
+        if wanted as usize > share_of(&self.servers, spent.most() as usize) {
             return false;
         }
         entry.1 = wanted;
@@ -93,21 +93,6 @@ impl Allowance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acloud_core::servers::{Duty, Seen};
-
-    fn of_servers(pool: &str, servers: &[(&str, usize)]) -> Duty {
-        let servers = servers
-            .iter()
-            .map(|(pool, count)| ((*pool).to_owned(), *count))
-            .collect();
-        Duty {
-            pool: pool.to_owned(),
-            seen: Seen {
-                servers,
-                ..Seen::default()
-            },
-        }
-    }
 
     #[test]
     fn a_plugin_signs_600_times_a_minute_and_again_in_the_next_one() {
@@ -125,30 +110,13 @@ mod tests {
 
     #[test]
     fn two_servers_share_what_an_app_may_sign() {
-        let allowance = Allowance::among(Duties::of(of_servers("", &[("", 2)])));
+        let allowance = Allowance::among(Arc::new(AtomicUsize::new(2)));
 
         let signed = (0..601)
             .filter(|_| allowance.take("mail", (Spent::Signature, 1), 60))
             .count();
 
         assert_eq!(signed, 300);
-    }
-
-    #[test]
-    fn an_app_with_servers_of_its_own_signs_mostly_there() {
-        let servers = [("", 2), ("mails", 1)];
-        let signs = |pool, app| {
-            let mut duty = of_servers(pool, &servers);
-            duty.seen.signs = [("mails".to_owned(), "apps".to_owned())].into();
-            duty.seen.pools = [("mails".to_owned(), ["mail".to_owned()].into())].into();
-            let allowance = Allowance::among(Duties::of(duty));
-            (0..601)
-                .filter(|_| allowance.take(app, (Spent::Signature, 1), 60))
-                .count()
-        };
-
-        assert_eq!([signs("mails", "mail"), signs("", "mail")], [540, 30]);
-        assert_eq!([signs("mails", "notes"), signs("", "notes")], [200, 200]);
     }
 
     #[test]

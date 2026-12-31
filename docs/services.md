@@ -121,14 +121,15 @@ A server opens its port only when its apps run. When it is told to stop while ot
 
 **A trial, like several servers at all:** it was tried with two servers in one test process, never with containers.
 
-A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. Which apps belong to the pool is kept in the database; there is no page and no word in the file for it yet. A server without the setting is a general one.
+A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. A server without the setting is a general one. **Nobody can make a pool in a running instance yet:** the database keeps pools and their apps, but the page and the word in the file for them are still to come. Until then the setting only makes a server that belongs to no pool.
 
 - **Work** means jobs, events, webhooks and schedules. The servers of a pool do that of its apps and nothing else: the general servers do the rest, and the search index, letters and the clearing of files too.
-- **Pages, calls and ports** are answered by every server. Only what stands in front decides where a visitor goes.
+- **Pages, calls and ports** are answered by every server, for all apps. Only what stands in front decides where a visitor goes. So send the paths of the app to its pool and those of all other apps elsewhere: the apps of a pool may fill its servers, and then the page of another app can be refused there.
 - **A pool that is silent for 30 seconds** loses its work to the general servers until it is back. A shorter restart moves nothing, so its new jobs wait that long. If no general server lives, the servers of pools do everything.
-- **A pool that lives but does not work** is helped: from work that has waited for 60 seconds each general server takes one piece at a time.
+- **Work that has waited for 60 seconds** is helped with: each general server takes one piece of it at a time, whether the pool is stuck or healthy and only full. Work asked for again under the same key keeps its age. A job that is put off to a later time counts from that time.
 - **A name that does not exist, or a pool without apps,** gets no work as long as another server does it. The server says so in its log and answers pages.
-- **On its own server** an app may use all of it: all calls and their memory, 16 jobs at once instead of 4 (shared if the pool has several apps), and more connections to the database. Nine tenths of what an app may sign and tell in an hour belong to its pool, one tenth to the others.
+- **On its own server** an app may use all of it: all calls and their memory, 16 jobs at once on each server of the pool (shared if the pool has several apps) instead of 4 over all servers together, and more connections to the database. What an app may sign and tell is divided evenly among all running servers, as without pools, because pages are answered everywhere.
+- **Taking an app out of a pool** is open to whoever may change the app, also when the pool belongs to a file. That protects the pool itself and what comes in.
 
 A pool is about load, not about safety. Each server holds the same keys and the same password of the database, and can run every app.
 

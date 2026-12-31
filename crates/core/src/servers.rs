@@ -1,6 +1,7 @@
 mod duty;
 
-pub use duty::{Duties, Duty, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
+use duty::Duties;
+pub use duty::{Duty, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -140,10 +141,6 @@ impl Servers {
 
     pub fn counter(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.own.living)
-    }
-
-    pub fn duties(&self) -> Duties {
-        self.own.duties.clone()
     }
 
     pub fn duty(&self) -> Arc<Duty> {

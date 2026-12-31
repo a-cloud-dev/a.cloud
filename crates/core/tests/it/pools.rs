@@ -166,18 +166,14 @@ async fn limits_follow_the_servers_that_work_for_an_app(db: PgPool) {
         one.cloud.servers.join(line("", &ALL)).await.unwrap();
     }
     own.cloud.servers.join(line("talk", &ALL)).await.unwrap();
-    let (own, general) = (duty(&own.cloud).await, duty(&general[0].cloud).await);
+    let (own, general) = (&own.cloud, &general[0].cloud);
+    let duties = (duty(own).await, duty(general).await);
+    let signed = [own, general].map(|one| one.servers.share_of(600));
+    assert_eq!(signed, [150, 150]);
+    let (own, general) = duties;
 
     assert_eq!([own.of("chat").jobs(), general.of("chat").jobs()], [16, 1]);
     assert_eq!([own.of("mail").jobs(), general.of("mail").jobs()], [0, 2]);
-    assert_eq!(
-        [own.portion("chat", 600), general.portion("chat", 600)],
-        [540, 20]
-    );
-    assert_eq!(
-        [own.portion("mail", 600), general.portion("mail", 600)],
-        [150, 150]
-    );
     assert_eq!([own.logins("chat"), general.logins("chat")], [8, 4]);
     assert_eq!(own.logins("mail"), 4);
 }

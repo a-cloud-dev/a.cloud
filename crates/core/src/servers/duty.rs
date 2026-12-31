@@ -9,7 +9,6 @@ pub const GENERAL: &str = "";
 pub const SIGN_SECONDS: i64 = 30;
 pub const HELP_AFTER_SECONDS: i64 = 60;
 pub(super) const COUNTED_SECONDS: i64 = 15;
-const TENTHS_FOR_OTHERS: usize = 1;
 pub const JOBS_OF_A_SERVER: usize = 16;
 const JOBS_OF_AN_APP: usize = 4;
 const LOGINS_OF_AN_APP: usize = 32;
@@ -154,19 +153,6 @@ impl Duty {
         apps.map(|app| (app.as_str(), self.of(app)))
     }
 
-    pub fn portion(&self, app: &str, limit: usize) -> usize {
-        let Some(pool) = self.seen.works_in(app) else {
-            return limit.div_ceil(self.seen.living()).max(1);
-        };
-        let workers = self.seen.of(pool);
-        let of_others = limit * TENTHS_FOR_OTHERS / 10;
-        if self.pool == pool {
-            return (limit - of_others).div_ceil(workers).max(1);
-        }
-        let others = self.seen.living().saturating_sub(workers).max(1);
-        of_others.div_ceil(others).max(1)
-    }
-
     pub fn logins(&self, app: &str) -> usize {
         if !matches!(self.of(app), Part::Whole { .. }) {
             return LOGINS_A_SERVER;
@@ -189,15 +175,11 @@ impl Part {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Duties(Arc<RwLock<Arc<Duty>>>);
+#[derive(Debug, Default)]
+pub(super) struct Duties(RwLock<Arc<Duty>>);
 
 impl Duties {
-    pub fn of(duty: Duty) -> Self {
-        Self(Arc::new(RwLock::new(Arc::new(duty))))
-    }
-
-    pub fn now(&self) -> Arc<Duty> {
+    pub(super) fn now(&self) -> Arc<Duty> {
         Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
     }
 

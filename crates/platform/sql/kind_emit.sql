@@ -12,4 +12,4 @@ JOIN plugin_component_subscriptions a
 ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key,
     (CASE WHEN kind = 'job' THEN coalesce(agent_key, 0) ELSE 0 END))
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
-    DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0
+    DO UPDATE SET payload = excluded.payload, run_at = least(plugin_work.run_at, excluded.run_at), attempts = 0

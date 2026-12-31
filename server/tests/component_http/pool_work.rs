@@ -13,7 +13,7 @@ use laravel::testing::prelude::*;
 
 use super::fixtures::Fixture;
 use super::platform::{SCHEMA, get, release, served};
-use super::work::{BUSY, ONE_JOB, activate, enqueue, install};
+use super::work::{BUSY, ONE_JOB, activate, enqueue, enqueue_keyed, install};
 use super::world::World;
 
 const NOTES: &str = "notes";
@@ -210,6 +210,26 @@ async fn a_pool_that_lives_but_does_nothing_is_helped_with_what_waits_too_long()
 
     assert_eq!(servers.waiting().await, 3, "only what waited too long");
     assert_eq!(servers.done().await, 6);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_repeated_under_one_key_is_helped_when_its_pool_does_nothing() {
+    let servers = Servers::started("talk").await;
+    let general = &servers.world.app;
+    let cloud = general.resolve::<Cloud>().await;
+    let notes = (NOTES, servers.digest.as_str());
+    let again = async || enqueue_keyed(&servers.world, notes, "\"lamp\"", &[Some("week")]).await;
+    again().await;
+    age_work(&cloud.db, 40).await.expect("older");
+    again().await;
+    looks(general).await;
+    assert_eq!(servers.waiting().await, 1, "too early");
+
+    age_work(&cloud.db, 21).await.expect("older");
+    looks(general).await;
+
+    assert_eq!(servers.waiting().await, 0, "nobody helped");
+    assert_eq!(servers.done().await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
