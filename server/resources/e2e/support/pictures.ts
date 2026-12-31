@@ -6,6 +6,10 @@ const SIZES = [
   { width: 375, height: 812 },
 ]
 
+export async function speakGerman(page: Page, address: string): Promise<void> {
+  await page.context().addCookies([{ name: 'acloud.locale', value: 'de', url: address }])
+}
+
 export async function shoot(page: Page, name: string): Promise<void> {
   for (const size of SIZES) {
     await page.setViewportSize(size)

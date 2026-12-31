@@ -5,18 +5,16 @@ import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { managedPath } from './managed'
+import { managedPath, nameOf } from './managed'
 import { EmergencyDialog } from './onPress'
 
 type App = { id: string; name: string; turnedOff: readonly StoreTurnedOff[] }
-
-const named = (what: string, entries: readonly StoreTurnedOff[]): string => entries.find(({ refusal }) => [refusal.subject, refusal.object, `${refusal.subject} ${refusal.object}`].includes(what))?.name ?? what
 
 function Stopped({ app, stop, isManaged }: { app: App; stop: ManagementStopView; isManaged: boolean }) {
   const t = useT()
   const format = useFormat()
   const [asking, setAsking] = useState(false)
-  const said = { app: app.name, what: named(stop.what, app.turnedOff), by: stop.by ?? t('store.managed.anAdministrator'), day: format.date(stop.at), why: stop.why }
+  const said = { app: app.name, what: nameOf(stop.what, app.turnedOff), by: stop.by ?? t('store.managed.anAdministrator'), day: format.date(stop.at), why: stop.why }
   const back = () => router.delete(managedPath(app.id, 'emergency'), { preserveScroll: true, onFinish: () => setAsking(false) })
   return (
     <Callout tone="warning" title={t(stop.isWholeApp ? 'store.managed.stoppedTitle' : 'store.managed.withdrawnTitle')}>

@@ -18,6 +18,7 @@ export const en = {
   'store.updateTitle': 'Update {name}?',
   'store.installLead': 'The app will then be able to:',
   'store.asksNothing': 'This app needs no permissions.',
+  'store.allTurnedOff': 'All permissions of this app are turned off.',
   'store.allows': 'What this app may do',
   'store.connects': 'Works together with',
   'store.onlyReads': 'Only reads',

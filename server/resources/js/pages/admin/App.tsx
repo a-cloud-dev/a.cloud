@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, ManagedApp, ManagedPermissions, ManagedSettings, mayKeepOnDevices, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, ManagedApp, ManagedPermissions, ManagedSettings, mayKeepOnDevices, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, toldBeside, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -140,7 +140,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}
-        <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} readOnly={isManaged(app)} />
+        <TurnedOff id={id} app={app.card.name} entries={toldBeside(app.management.stop, app.turnedOff)} readOnly={isManaged(app)} />
         {app.card.state === 'update' && !isManaged(app) ? (
           <Callout title={t('store.available', { version: app.card.version })}>
             <Button variant="filled" href={`${appHref(id)}?install=true`}>

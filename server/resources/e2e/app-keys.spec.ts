@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { shoot } from './support/pictures'
+import { shoot, speakGerman } from './support/pictures'
 import { endedManagement, stopOfARemovedApp, unfinishedRun } from './support/stops'
 
 test('an administrator makes a key, sees it once, takes it away and hands a stopped app back', async ({ page, cloud }) => {
@@ -59,11 +59,12 @@ test.describe('in German', () => {
   test.use({ locale: 'de-DE' })
 
   test('the page of the keys speaks German', async ({ page, cloud }) => {
-    unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'office')
+    unfinishedRun(cloud.databaseUrl, 'terraform-prod', 'intranet')
+    await speakGerman(page, cloud.url)
     await page.goto('/admin/managers')
     await expect(page.getByRole('heading', { name: 'Aus einer Datei verwaltet', level: 1 })).toBeVisible()
     const runs = page.getByRole('list', { name: 'Was terraform-prod gerade einrichtet' })
-    await expect(runs.getByText('office')).toBeVisible()
+    await expect(runs.getByText('intranet')).toBeVisible()
     await shoot(page, 'haengt')
     await runs.getByRole('button', { name: 'Beenden' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()

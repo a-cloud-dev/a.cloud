@@ -33,7 +33,10 @@ export function PermissionList(props: PermissionListProps) {
   const entries = props.entries.filter(isOn)
   const connections = (props.connections ?? []).filter(isOn)
   const events = (props.events ?? []).filter(isOn)
-  if (entries.length + connections.length + events.length === 0) return <p className="text-sm text-muted-foreground">{t('store.asksNothing')}</p>
+  if (entries.length + connections.length + events.length === 0) {
+    const asked = props.entries.length + (props.connections?.length ?? 0) + (props.events?.length ?? 0)
+    return <p className="text-sm text-muted-foreground">{t(asked === 0 ? 'store.asksNothing' : 'store.allTurnedOff')}</p>
+  }
   const added = <StatusChip label={t('store.new')} tone="warning" />
   const { onWithdraw } = props
   const withdraw = (title: string, thing: WithdrawnThing) =>

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
-import { shoot as shootWide } from './support/pictures'
+import { shoot as shootWide, speakGerman } from './support/pictures'
 import { managedByAProgram } from './support/stops'
 import { install, openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 
@@ -139,9 +139,16 @@ test.describe('in German', () => {
   test.use({ locale: 'de-DE' })
 
   test('a managed app and both ways out speak German', async ({ page, cloud }) => {
-    managedByAProgram(cloud.databaseUrl, 'harbour', 'terraform-prod')
+    await speakGerman(page, cloud.url)
     await page.goto('/admin/apps/harbour')
     const main = page.getByRole('main')
+    await main.getByRole('button', { name: /^Erlauben: / }).click()
+    await expect(main.getByRole('button', { name: /^Erlauben: / })).toHaveCount(0)
+    const isOn = main.getByRole('switch', { name: 'Programm harbour eingeschaltet' })
+    await isOn.click()
+    await expect(isOn).toBeChecked()
+    managedByAProgram(cloud.databaseUrl, 'harbour', 'terraform-prod')
+    await page.reload()
     await expect(main.getByText('Verwaltet von terraform-prod')).toBeVisible()
     await shootWide(page, 'verwaltet-rechte')
     await page.goto('/admin/apps/harbour?tab=settings')
@@ -164,7 +171,8 @@ test.describe('in German', () => {
     await page.getByRole('dialog').getByLabel('Grund').fill('Liest zu viel')
     await shootWide(page, 'entziehen')
     await page.getByRole('dialog').getByRole('button', { name: 'Entziehen' }).click()
-    await expect(main.getByText('Ein Recht wurde entzogen')).toBeVisible()
+    await expect(main.getByText('Eine Berechtigung wurde entzogen')).toBeVisible()
+    await expect(main.getByText('Alle Berechtigungen dieser App sind abgeschaltet.')).toBeVisible()
     await shootWide(page, 'entzogen')
   })
 })
