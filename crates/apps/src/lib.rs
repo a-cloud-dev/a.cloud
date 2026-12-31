@@ -27,6 +27,7 @@ pub mod pages;
 mod permanent;
 mod permit;
 mod placing;
+pub mod pools;
 mod reach;
 pub mod registries;
 pub mod registry_token;

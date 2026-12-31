@@ -15,7 +15,7 @@ use crate::samples::source;
 use crate::support::{TestResult, World};
 
 const DEAD: &str = "server-dead";
-const SOMEBODY_WAITS: &str = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+pub const SOMEBODY_WAITS: &str = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock')";
 
 async fn begun(world: &World, by: &By<'_>, server: &str) -> TestResult<i64> {

@@ -58,6 +58,7 @@ mod people_import;
 mod pipeline_fairness;
 mod places;
 mod plans;
+mod pools;
 #[cfg(test)]
 mod position;
 mod real_nats;

@@ -1,9 +1,17 @@
+mod duty;
+
+use duty::Duties;
+pub use duty::{Duty, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
+
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 use tokio::sync::Mutex;
+
+use duty::COUNTED_SECONDS;
 
 use crate::connection_room::{accepted, too_many};
 use crate::jobs::{Job, NAMESPACE};
@@ -13,18 +21,20 @@ use crate::{Error, Result};
 const JOINED: &str = "server-";
 const APART: &str = "worker-";
 const NAME_LENGTH: usize = 16;
-const COUNTED_SECONDS: i64 = 15;
 const GONE_SECONDS: i64 = 40;
 const BEAT_PATIENCE: Duration = Duration::from_secs(4);
 
 const LOCK: &str = "SELECT pg_advisory_xact_lock($1, $2)";
 const OTHERS: &str = "SELECT store, connections FROM cloud_servers
     WHERE name <> $1 AND abs(seen_at - extract(epoch FROM now())) < $2";
-const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, connections, steady_since, seen_at)
-    VALUES ($1, $2, $3, $4, $5, extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint)
+const SEEN: &str = "INSERT INTO cloud_servers (name, version, zone, store, connections, pool, steady_since, seen_at)
+    VALUES ($1, $2, $3, $4, $5, $7, extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint)
     ON CONFLICT (name) DO UPDATE SET seen_at = excluded.seen_at,
         steady_since = CASE WHEN abs(cloud_servers.seen_at - excluded.seen_at) < $6
             THEN cloud_servers.steady_since ELSE excluded.steady_since END";
+const SIGN: &str = "INSERT INTO pool_signs (pool, work, seen_at)
+    SELECT $1, work, extract(epoch FROM now())::bigint FROM unnest($2::text[]) AS work
+    ON CONFLICT (pool, work) DO UPDATE SET seen_at = excluded.seen_at";
 const HAS_TABLE: &str = "SELECT to_regclass('public.cloud_servers') IS NOT NULL";
 const GONE: &str = "SELECT name FROM cloud_servers
     WHERE abs(seen_at - extract(epoch FROM now())) > $1 AND EXISTS (
@@ -42,6 +52,8 @@ pub struct Line {
     pub zone: Option<String>,
     pub store: String,
     pub connections: usize,
+    pub pool: String,
+    pub work: BTreeSet<Work>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,6 +75,7 @@ struct Own {
     is_joined: AtomicBool,
     is_leaving: AtomicBool,
     living: Arc<AtomicUsize>,
+    duties: Duties,
     heart: Mutex<Option<PgConnection>>,
 }
 
@@ -103,6 +116,7 @@ impl Servers {
                 is_joined: AtomicBool::new(false),
                 is_leaving: AtomicBool::new(false),
                 living: Arc::new(AtomicUsize::new(1)),
+                duties: Duties::default(),
                 heart: Mutex::new(None),
             }),
         }
@@ -127,6 +141,20 @@ impl Servers {
 
     pub fn counter(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.own.living)
+    }
+
+    pub fn duty(&self) -> Arc<Duty> {
+        self.own.duties.now()
+    }
+
+    fn follow(&self, line: &Line, seen: Seen) -> usize {
+        let living = seen.living();
+        self.own.living.store(living, Ordering::Relaxed);
+        self.own.duties.set(Duty {
+            pool: line.pool.clone(),
+            seen,
+        });
+        living
     }
 
     pub fn share_of(&self, limit: usize) -> usize {
@@ -158,9 +186,9 @@ impl Servers {
         if let Some(reason) = too_many(together) {
             return Err(Error::invalid("DB_MAX_CONNECTIONS", reason));
         }
-        write(&mut tx, &name, &line).await?;
+        let seen = seen(&mut tx, &name, &line).await?;
         tx.commit().await?;
-        self.own.living.store(together.servers, Ordering::Relaxed);
+        self.follow(&line, seen);
         let _ = self.own.line.set(line);
         self.own.is_joined.store(true, Ordering::SeqCst);
         Ok(together)
@@ -173,23 +201,22 @@ impl Servers {
             return Ok(self.living());
         };
         let beat = tokio::time::timeout(BEAT_PATIENCE, self.beat(&mut heart, line));
-        let living = beat.await.map_err(|_| Error::Busy)??;
-        self.own.living.store(living, Ordering::Relaxed);
-        Ok(living)
+        let seen = beat.await.map_err(|_| Error::Busy)??;
+        Ok(self.follow(line, seen))
     }
 
-    async fn beat(&self, heart: &mut Option<PgConnection>, line: &Line) -> Result<usize> {
+    async fn beat(&self, heart: &mut Option<PgConnection>, line: &Line) -> Result<Seen> {
         let name = self.name();
         if let Some(mut c) = heart.take()
-            && let Ok(living) = seen(&mut c, &name, line).await
+            && let Ok(seen) = seen(&mut c, &name, line).await
         {
             *heart = Some(c);
-            return Ok(living);
+            return Ok(seen);
         }
         let mut c = self.db.connect_options().connect().await?;
-        let living = seen(&mut c, &name, line).await?;
+        let seen = seen(&mut c, &name, line).await?;
         *heart = Some(c);
-        Ok(living)
+        Ok(seen)
     }
 
     pub async fn together(&self) -> Result<Together> {
@@ -226,9 +253,9 @@ impl Servers {
     }
 }
 
-async fn seen(c: &mut PgConnection, name: &str, line: &Line) -> Result<usize> {
+async fn seen(c: &mut PgConnection, name: &str, line: &Line) -> Result<Seen> {
     write(c, name, line).await?;
-    Ok(others(c, name).await?.len() + 1)
+    Seen::now(c).await
 }
 
 async fn write(c: &mut PgConnection, name: &str, line: &Line) -> Result<()> {
@@ -239,6 +266,13 @@ async fn write(c: &mut PgConnection, name: &str, line: &Line) -> Result<()> {
         .bind(&line.store)
         .bind(i32::try_from(line.connections).unwrap_or(i32::MAX))
         .bind(COUNTED_SECONDS)
+        .bind(&line.pool)
+        .execute(&mut *c)
+        .await?;
+    let work: Vec<&str> = line.work.iter().map(|work| work.as_str()).collect();
+    sqlx::query(SIGN)
+        .bind(&line.pool)
+        .bind(&work)
         .execute(c)
         .await?;
     Ok(())

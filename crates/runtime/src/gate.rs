@@ -8,6 +8,7 @@ use tokio::sync::Notify;
 use crate::{
     error::{Error, Limit, Result},
     limits::Limits,
+    roomy::Roomy,
     types::{PluginId, TenantId},
 };
 
@@ -41,17 +42,23 @@ fn count<K: std::hash::Hash + Eq>(map: &HashMap<K, usize>, key: &K) -> usize {
 
 pub(crate) struct Gate {
     limits: Limits,
+    roomy: Roomy,
     counts: Mutex<Counts>,
     released: Notify,
 }
 
 impl Gate {
-    pub(crate) fn new(limits: Limits) -> Arc<Self> {
+    pub(crate) fn new(limits: Limits, roomy: Roomy) -> Arc<Self> {
         Arc::new(Self {
             limits,
+            roomy,
             counts: Mutex::default(),
             released: Notify::new(),
         })
+    }
+
+    pub(crate) fn look_again(&self) {
+        self.released.notify_waiters();
     }
 
     pub(crate) fn running(&self) -> usize {
@@ -120,12 +127,20 @@ impl Gate {
             Some(Limit::Global)
         } else if count(&counts.tenants, tenant) >= self.limits.max_concurrent_per_tenant {
             Some(Limit::Tenant)
-        } else if count(&counts.places, plugin) >= self.limits.max_places_per_plugin
+        } else if count(&counts.places, plugin) >= self.places_of(plugin)
             || count(&counts.plugins, plugin) >= self.limits.max_concurrent_per_plugin
         {
             Some(Limit::Plugin)
         } else {
             None
+        }
+    }
+
+    fn places_of(&self, plugin: &PluginId) -> usize {
+        if self.roomy.has(plugin) {
+            self.limits.max_concurrent_per_plugin
+        } else {
+            self.limits.max_places_per_plugin
         }
     }
 

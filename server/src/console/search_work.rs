@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::servers::Work;
 use laravel::Application;
 use laravel::console::{Console, clap, command};
 use laravel::prelude::Inject;
@@ -8,6 +9,9 @@ use laravel::prelude::Inject;
 const IDLE_POLL: Duration = Duration::from_secs(1);
 
 pub async fn search_work(cloud: Inject<Cloud>) -> laravel::Result<()> {
+    if !cloud.servers.duty().does(Work::Search) {
+        return Ok(());
+    }
     let report = cloud.search.work_if_waiting(&cloud.servers.name()).await?;
     if !report.is_idle() {
         tracing::info!(

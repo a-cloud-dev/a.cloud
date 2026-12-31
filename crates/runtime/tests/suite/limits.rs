@@ -297,3 +297,23 @@ async fn an_app_at_its_share_of_the_memory_leaves_the_rest_to_others() {
     assert_eq!(holder.await.unwrap(), Ok(2));
     assert_eq!(world.number(call("g", "a", "front", 1)).await, Ok(2));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_with_a_server_of_its_own_may_use_the_memory_of_all() {
+    let world = World::new(Limits {
+        max_total_memory_bytes: 16 * 1024 * 1024,
+        max_plugin_memory_bytes: 4 * 1024 * 1024,
+        ..shared_memory()
+    })
+    .await;
+    let c = fixtures::grow("front");
+    world.prepare("h", &[("c", &c)], &[]).await.unwrap();
+    let large = call("h", "c", "front", 5 * PAGES_PER_MIB);
+
+    let refused = world.number(large.clone()).await;
+    world.runtime.give_whole_server(&["c".to_owned()].into());
+    let given = world.number(large).await;
+
+    assert_eq!(refused, Err(Error::Overloaded(Limit::PluginMemory)));
+    assert_eq!(given, Ok(5 * PAGES_PER_MIB));
+}

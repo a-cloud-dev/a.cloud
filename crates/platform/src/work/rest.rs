@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use sqlx::postgres::PgListener;
 
-use super::WorkQueue;
+use super::{Fetches, WorkQueue};
 use crate::FileGifts;
 use acloud_rights::Error as CapabilityError;
 
@@ -82,7 +82,7 @@ impl WorkRest {
     pub async fn turn<E: From<CapabilityError>>(
         &self,
         (work, gifts): (&WorkQueue, &FileGifts),
-        (scope, now): (&str, i64),
+        (scope, now, fetches): (&str, i64, &Fetches),
         look: impl Future<Output = Result<(), E>>,
     ) -> Result<(), E> {
         if self.is_resting(now) && !self.has_changed_files(gifts, scope, now).await {
@@ -91,7 +91,7 @@ impl WorkRest {
         self.set(None);
         self.is_woken.store(false, Ordering::SeqCst);
         look.await?;
-        let next = work.next(scope, now).await?;
+        let next = work.next(scope, now, fetches).await?;
         self.set(Some(Rest {
             since: Instant::now(),
             next,

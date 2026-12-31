@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use super::Runtime;
@@ -16,6 +17,12 @@ use crate::{
 };
 
 impl Runtime {
+    pub fn give_whole_server(&self, apps: &BTreeSet<String>) {
+        let changed = self.core.roomy.set(apps);
+        self.core.shares.begin_anew(&changed);
+        self.core.gate.look_again();
+    }
+
     pub async fn start(
         limits: Limits,
         authorizer: Arc<dyn Authorizer>,

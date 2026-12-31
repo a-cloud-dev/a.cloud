@@ -26,7 +26,7 @@ pub use roles::lock_app;
 pub use session::{Mode, Session};
 pub use values::{Column, ColumnType, Rows, Value};
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -94,6 +94,7 @@ struct Inner {
     active: turns::Queue,
     opening: tokio::sync::Mutex<()>,
     sizes: Mutex<HashMap<String, (Instant, i64)>>,
+    roomy: Mutex<BTreeMap<String, usize>>,
 }
 
 #[derive(Clone)]
@@ -132,6 +133,7 @@ impl Stores {
                 limits,
                 pools: Mutex::default(),
                 sizes: Mutex::default(),
+                roomy: Mutex::default(),
             }),
             names: Kept::under(Proof::default()),
         }
@@ -143,6 +145,20 @@ impl Stores {
             inner: Arc::clone(&self.inner),
             names: Kept::under(proof),
         }
+    }
+
+    pub fn give_places(&self, roomy: BTreeMap<String, usize>) {
+        let usual = self.inner.limits.connections_per_login as usize;
+        let pools = locked(&self.inner.pools);
+        for ((app, _), login) in &*pools {
+            login.turns.resize(*roomy.get(app).unwrap_or(&usual));
+        }
+        *locked(&self.inner.roomy) = roomy;
+    }
+
+    fn places_of(&self, app: &str) -> usize {
+        let usual = self.inner.limits.connections_per_login as usize;
+        *locked(&self.inner.roomy).get(app).unwrap_or(&usual)
     }
 
     #[cfg(feature = "testing")]

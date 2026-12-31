@@ -135,6 +135,13 @@ export const AUDIT_ACTIONS = [
   'component.hand_back',
   'component.end_management',
   'component.allow_management',
+  'component.place',
+  'pool.create',
+  'pool.change',
+  'pool.delete',
+  'pool.manage',
+  'pool.end_management',
+  'pool.allow_management',
   'registry.manage',
   'registry.end_management',
   'registry.allow_management',
@@ -151,7 +158,7 @@ export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,invitation.,plugin.connection.' },
   { id: 'files', prefixes: 'share.,file.,component.reading.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
-  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.secret.guessed,component.server.,component.activate,component.stage,component.enable,component.disable,component.rollback,component.uninstall,component.remove_version,component.trust,component.distrust,component.approve_subscription,component.revoke_subscription,component.revoke_edge,component.manage,component.emergency,component.hand_back,component.end_management,component.allow_management,registry.,manager.' },
+  { id: 'admin', prefixes: 'admin.,person.,audit.,sso.,iam.,instance.,search.,component.open_default,component.secret.guessed,component.server.,component.activate,component.stage,component.enable,component.disable,component.rollback,component.uninstall,component.remove_version,component.trust,component.distrust,component.approve_subscription,component.revoke_subscription,component.revoke_edge,component.manage,component.emergency,component.hand_back,component.end_management,component.allow_management,component.place,pool.,registry.,manager.' },
 ] as const
 
 export const PERIODS = [

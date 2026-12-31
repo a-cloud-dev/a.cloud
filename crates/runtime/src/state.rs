@@ -15,6 +15,7 @@ use crate::{
     limits::Limits,
     memory::Shares,
     platform::{Fault, FaultKind, PlatformProvider},
+    roomy::Roomy,
     service::Room,
     service::Shared,
 };
@@ -32,6 +33,7 @@ pub(crate) struct Core {
     live_stores: AtomicUsize,
     pub(crate) shared: Arc<Shared>,
     pub(crate) shares: Shares,
+    pub(crate) roomy: Roomy,
 }
 
 impl Core {
@@ -41,10 +43,12 @@ impl Core {
         audit: Arc<dyn AuditSink>,
         platform: Option<Arc<dyn PlatformProvider>>,
     ) -> Self {
+        let roomy = Roomy::default();
         Self {
-            gate: Gate::new(limits.clone()),
+            gate: Gate::new(limits.clone(), roomy.clone()),
             shared: Arc::new(Shared::new(&limits)),
-            shares: Shares::new(limits.max_plugin_memory_bytes),
+            shares: Shares::new(&limits, roomy.clone()),
+            roomy,
             limits,
             authorizer,
             audit,

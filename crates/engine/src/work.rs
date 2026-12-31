@@ -3,7 +3,8 @@ use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, PoisonError};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
-use acloud_platform::{Claim, Delivery, MAX_REPORT_BYTES, Work};
+use acloud_core::servers::{Duty, JOBS_OF_A_SERVER, Part};
+use acloud_platform::{Claim, Delivery, Fetches, MAX_REPORT_BYTES, Work};
 use acloud_runtime::{
     Budget, Call, Caller, Identity, LeftOut, Limits, PluginId, Scope, TenantId, Val, Zone,
 };
@@ -21,8 +22,6 @@ const WEBHOOK_HANDLER: &str = "acloud:platform/webhook-handler@1.0.0";
 const SEARCH_SOURCE: &str = "acloud:platform/search-source@1.0.0";
 const SOURCE_PAGE: u32 = 100;
 const BACKGROUND_ZONE: &str = "internal";
-const AT_ONCE: i64 = 16;
-const AT_ONCE_PER_PLUGIN: i64 = 4;
 const REPORT_VALUE_BYTES: usize = MAX_REPORT_BYTES + 64 * 1024;
 const HANDLER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
@@ -98,7 +97,25 @@ pub(super) async fn contained<T>(work: impl Future<Output = T>) -> Result<T, Str
         .map_err(|_| "the work panicked".to_owned())
 }
 
+fn jobs(part: Part) -> i64 {
+    i64::try_from(part.jobs()).unwrap_or(i64::MAX)
+}
+
 impl Core {
+    fn follow_duty(&self) -> Arc<Duty> {
+        let duty = self.services.servers.duty();
+        let mut followed = self.followed.lock().unwrap_or_else(PoisonError::into_inner);
+        if !Arc::ptr_eq(&followed, &duty) {
+            let own = duty.own_apps().cloned().unwrap_or_default();
+            let places = own.iter().map(|app| (app.clone(), duty.logins(app)));
+            self.services.sql.give_places(places.collect());
+            self.runtime.give_whole_server(&own);
+            self.rest.wake();
+            *followed = Arc::clone(&duty);
+        }
+        duty
+    }
+
     async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<Option<Val>, String> {
         let (interface, function, args) = argument(delivery);
         let call = Call {
@@ -196,31 +213,43 @@ impl Core {
         Ok(())
     }
 
-    fn not_to_disturb(&self, running: &BTreeMap<String, i64>) -> BTreeMap<String, i64> {
+    fn counted_against(
+        &self,
+        running: &BTreeMap<String, i64>,
+        (duty, most): (&Duty, i64),
+    ) -> BTreeMap<String, i64> {
         let serving = self.serving.read().unwrap_or_else(PoisonError::into_inner);
         let left_out = serving.iter().flat_map(|serving| &serving.left_out);
         let preparing = left_out.filter(|(_, why)| matches!(why, LeftOut::Preparing(_)));
-        let mut busy = running.clone();
-        busy.extend(preparing.map(|(app, _)| (app.clone(), AT_ONCE_PER_PLUGIN)));
-        busy
+        let mut counted = running.clone();
+        for (app, part) in duty.placed() {
+            *counted.entry(app.to_owned()).or_default() += most - jobs(part);
+        }
+        counted.extend(preparing.map(|(app, _)| (app.clone(), most)));
+        counted
     }
 
     async fn claim_one(&self) -> Result<Option<Delivery>, Failure> {
         let mut running = self.running.lock().await;
         let total: i64 = running.values().sum();
-        if total >= AT_ONCE || self.retiring.is_closed() {
+        if usize::try_from(total).is_ok_and(|total| total >= JOBS_OF_A_SERVER)
+            || self.retiring.is_closed()
+        {
             return Ok(None);
         }
-        let busy = self.not_to_disturb(&running);
         let servers = &self.services.servers;
-        let share = servers.share_of(AT_ONCE_PER_PLUGIN.unsigned_abs() as usize);
+        let duty = servers.duty();
+        let most = jobs(duty.of_other_apps());
+        let counted = self.counted_against(&running, (&duty, most));
+        let fetches = Fetches::of(&duty);
         let by = servers.name();
         let claim = Claim {
             by: &by,
             now: self.services.capabilities.work.now().await?,
-            running: &busy,
-            per_plugin: i64::try_from(share).unwrap_or(AT_ONCE_PER_PLUGIN),
+            running: &counted,
+            per_plugin: most,
             limit: 1,
+            helped: fetches.helped(),
         };
         let found = self
             .services
@@ -286,11 +315,12 @@ impl Flight {
     pub(super) async fn deliver_work(&self) -> Result<(), Failure> {
         let host = &self.core.services.capabilities;
         let now = host.work.now().await?;
+        let fetches = Fetches::of(&self.core.follow_duty());
         self.core
             .rest
             .turn(
                 (&host.work, &host.gifts),
-                (DEFAULT_COMPONENT_SCOPE, now),
+                (DEFAULT_COMPONENT_SCOPE, now, &fetches),
                 self.look_for_work(now),
             )
             .await

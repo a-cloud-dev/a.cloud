@@ -34,7 +34,7 @@ const TABLES: [&str; 15] = [
     "plugin_component_files",
 ];
 
-async fn restored(source: &World) -> TestResult<World> {
+pub async fn restored(source: &World) -> TestResult<World> {
     let backup = tempfile::tempdir()?;
     source.cloud.backups.create(backup.path(), KEY).await?;
     let target = empty_world(&source.db).await?;

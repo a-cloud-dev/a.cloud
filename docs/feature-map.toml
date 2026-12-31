@@ -3577,6 +3577,58 @@ tests = [
 ]
 
 [[feature]]
+id = "plugins.pools"
+area = "plugins"
+title = "A trial: apps are put into a pool of servers, by an administrator or by the program that keeps the pool, and whoever may change an app takes it out again"
+status = "planned"
+ui = { route = "/admin/health", control = "No page yet: pools are made in the core only" }
+endpoints = []
+tests = [
+  "crates/core/tests/component_activation/pools.rs::an_administrator_makes_a_pool_and_puts_apps_into_it",
+  "crates/core/tests/component_activation/pools.rs::a_removed_pool_frees_its_apps_and_a_removed_app_leaves_its_place",
+  "crates/core/tests/component_activation/pools.rs::a_key_needs_the_ability_for_pools_and_for_an_app_both",
+  "crates/core/tests/component_activation/pools.rs::a_pool_from_a_file_is_changed_only_by_its_manager",
+  "crates/core/tests/component_activation/pools.rs::a_pool_with_the_app_of_somebody_else_is_not_removed",
+  "crates/core/tests/component_activation/pools.rs::whoever_may_change_an_app_takes_it_out_of_a_managed_pool",
+  "crates/core/tests/component_activation/pools.rs::after_the_end_a_pool_comes_back_to_its_manager_only_when_allowed",
+  "crates/core/tests/component_activation/pools.rs::a_pool_made_by_hand_is_taken_over_only_by_a_key_that_may",
+  "crates/core/tests/component_activation/pools.rs::pools_and_places_come_back_from_a_backup",
+  "crates/core/tests/component_activation/pools.rs::whoever_changes_a_pool_waits_for_the_apps_before_it_holds_the_pool",
+]
+
+[[feature]]
+id = "plugins.pools.work"
+area = "plugins"
+title = "A trial: a server that names a pool does the work of the apps in it, the other servers do the rest and take over when the pool is gone or stuck"
+status = "planned"
+ui = { route = "/admin/health", control = "No page yet: ACLOUD_POOL of a server, and its log" }
+endpoints = []
+tests = [
+  "crates/core/tests/it/pools.rs::a_pool_does_its_own_work_until_it_is_silent_and_again_when_it_returns",
+  "crates/core/tests/it/pools.rs::servers_of_pools_do_everything_only_when_no_general_server_lives",
+  "crates/core/tests/it/pools.rs::work_that_no_general_server_does_stays_with_the_pool",
+  "crates/core/tests/it/pools.rs::a_server_of_an_unknown_pool_leaves_all_work_and_learns_of_its_pool",
+  "crates/core/tests/it/pools.rs::a_clock_that_was_set_back_keeps_no_dead_pool_alive",
+  "crates/core/tests/it/pools.rs::limits_follow_the_servers_that_work_for_an_app",
+  "server/tests/component_http/pool_work.rs::the_jobs_of_an_app_run_in_its_pool_and_elsewhere_only_when_the_pool_is_gone",
+  "server/tests/component_http/pool_work.rs::a_server_of_an_unknown_pool_takes_no_jobs_and_answers_pages",
+  "server/tests/component_http/pool_work.rs::a_server_of_a_pool_does_the_work_of_all_when_it_is_the_only_one",
+  "server/tests/component_http/pool_work.rs::a_pool_that_lives_but_does_nothing_is_helped_with_what_waits_too_long",
+  "server/tests/component_http/pool_work.rs::a_job_repeated_under_one_key_is_helped_when_its_pool_does_nothing",
+  "crates/platform/tests/suite/work_ages.rs::a_group_that_changes_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_file_that_changes_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_right_to_read_that_ends_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_job_that_is_put_off_waits_for_its_new_time",
+  "server/tests/component_http/pool_work.rs::a_pool_fills_its_server_and_a_helper_takes_one_job_at_a_time",
+  "crates/platform/tests/waiting/at_rest.rs::a_general_server_rests_until_the_work_of_a_pool_waits_too_long",
+  "crates/platform/tests/waiting/at_rest.rs::a_server_of_a_pool_wakes_for_its_apps_and_not_for_others",
+  "crates/runtime/tests/suite/concurrency.rs::an_app_with_a_server_of_its_own_may_fill_it_and_no_longer_when_it_is_taken_away",
+  "crates/runtime/tests/suite/limits.rs::an_app_with_a_server_of_its_own_may_use_the_memory_of_all",
+  "crates/store/src/turns.rs::a_queue_grows_and_shrinks_also_while_its_places_are_taken",
+  "server/tests/binary.rs::a_server_says_that_its_pool_does_not_exist_and_serves_on",
+]
+
+[[feature]]
 id = "plugins.managers.file"
 area = "plugins"
 title = "A program with a key plans what a file wants, sees every mistake in plain sentences, and applies exactly the plan it saw: all apps of the file switch together or not at all"

@@ -11,6 +11,7 @@ mod install;
 mod managed;
 mod outdated;
 mod platform_rights;
+mod pools;
 mod publisher;
 mod raised;
 mod raises;

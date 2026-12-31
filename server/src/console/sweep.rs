@@ -3,6 +3,7 @@ use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::jobs::Job;
+use acloud_core::servers::Work;
 use acloud_files::locks;
 use acloud_rights::resources::sweep_kept;
 use laravel::prelude::Inject;
@@ -16,6 +17,9 @@ const SECONDS_PER_DAY: i64 = 86_400;
 
 pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     page_files::share_or_warn(&cloud.page_files).await;
+    if !cloud.servers.duty().does(Work::Storage) {
+        return Ok(());
+    }
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {

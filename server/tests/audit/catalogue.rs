@@ -34,7 +34,7 @@ fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
 const MANAGING: [(&str, &[&str]); 3] = [
     (
         "crates/apps/src",
-        &["admin.", "component.", "manager.", "registry."],
+        &["admin.", "component.", "manager.", "pool.", "registry."],
     ),
     ("crates/platform/src/secrets/guesses.rs", &["component."]),
     (

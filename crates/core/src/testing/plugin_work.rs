@@ -12,6 +12,17 @@ pub async fn waiting_work<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<i
     )
 }
 
+pub async fn taken_work<'e>(db: impl PgExecutor<'e>, plugin: &str, by: &str) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM plugin_work
+        WHERE plugin_id = $1 AND claimed_until > 0 AND claimed_by = $2",
+    )
+    .bind(plugin)
+    .bind(by)
+    .fetch_one(db)
+    .await?)
+}
+
 pub async fn work_errors<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<Vec<String>> {
     Ok(sqlx::query_scalar(
         "SELECT error FROM plugin_work WHERE plugin_id = $1 AND error IS NOT NULL ORDER BY id",

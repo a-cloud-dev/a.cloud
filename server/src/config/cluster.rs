@@ -1,8 +1,17 @@
+use std::collections::BTreeSet;
 use std::sync::RwLock;
 
+use acloud_core::servers::Work;
+use acloud_people::managers::is_short_name;
 use acloud_s3::S3Config;
 use laravel::config::Section;
 
+const WORK: [(Work, &[&str]); 4] = [
+    (Work::Apps, &[]),
+    (Work::Letters, &["plugins"]),
+    (Work::Search, &["worker-search"]),
+    (Work::Storage, &["worker-storage", "files"]),
+];
 const SMALLEST_PART: u64 = 5 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default)]
@@ -31,6 +40,8 @@ pub fn set_runtime_override(roles: Option<String>, zone: Option<String>) {
 pub struct ClusterConfig {
     #[env("ACLOUD_ROLES", default = "all")]
     pub roles: String,
+    #[env("ACLOUD_POOL", default = "")]
+    pub pool: String,
     #[env("ACLOUD_ZONE")]
     pub zone: Option<String>,
     #[env("ACLOUD_ZONE_HEADER", default = "x-acloud-zone")]
@@ -94,6 +105,21 @@ impl ClusterConfig {
         }
     }
 
+    pub fn pool_name(&self) -> &str {
+        self.pool.trim()
+    }
+
+    pub fn works_on(&self, work: Work) -> bool {
+        let mut known = WORK.iter();
+        let roles = known.find_map(|(one, roles)| (*one == work).then_some(*roles));
+        roles.is_some_and(|roles| roles.is_empty() || self.has_any_role(roles))
+    }
+
+    pub fn work(&self) -> BTreeSet<Work> {
+        let all = WORK.iter().map(|(work, _)| *work);
+        all.filter(|work| self.works_on(*work)).collect()
+    }
+
     pub fn has_role(&self, role: &str) -> bool {
         let list = self.role_list();
         list.iter().any(|entry| entry == "all" || entry == role)
@@ -120,6 +146,9 @@ impl ClusterConfig {
 
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
+        if !self.pool_name().is_empty() && !is_short_name(self.pool_name()) {
+            problems.push("ACLOUD_POOL must be 1 to 48 lowercase letters, digits and -".to_owned());
+        }
         let backend = self.blob_backend.to_ascii_lowercase();
         if !matches!(backend.as_str(), "local" | "local_fs" | "s3") {
             problems.push("BLOB_BACKEND must be `local` or `s3`".to_owned());

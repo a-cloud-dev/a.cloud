@@ -1,6 +1,7 @@
 #![expect(clippy::expect_used)]
 
 use crate::support;
+use std::collections::BTreeSet;
 
 use acloud_core::Cloud;
 use acloud_core::servers::Line;
@@ -28,6 +29,8 @@ async fn joined(cloud: &Cloud) {
         zone: None,
         store: "s3:all/".to_owned(),
         connections: 1,
+        pool: String::new(),
+        work: BTreeSet::new(),
     };
     cloud.servers.join(line).await.expect("join");
 }

@@ -23,6 +23,7 @@ mod platform;
 mod pool;
 mod ready;
 mod recording;
+mod roomy;
 mod runtime;
 mod service;
 mod shape;

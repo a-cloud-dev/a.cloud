@@ -6,6 +6,10 @@ use acloud_people::{Administrator, By};
 use acloud_rights::Refusals;
 use sqlx::PgConnection;
 
+mod of_pools;
+
+pub(super) use of_pools::{enter_pool, found_pool};
+
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
 use super::generations::{ScopeState, lock_scope};
