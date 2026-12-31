@@ -8,8 +8,9 @@ use crate::report::Findings;
 use super::tables::writes;
 
 const SOURCES: &str = "crates/apps/src";
-const CASES: [&str; 2] = [
+const CASES: [&str; 3] = [
     "crates/core/tests/component_activation/who_may.rs",
+    "crates/core/tests/component_activation/who_may_sources.rs",
     "crates/core/tests/component_activation/who_may/from_a_file.rs",
 ];
 const ONLY_LOOKS: &str = "planned";

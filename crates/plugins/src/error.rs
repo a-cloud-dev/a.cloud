@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::registry::TokenFault;
+
 #[derive(Debug, Error)]
 pub enum PluginError {
     #[error("invalid plugin manifest: {0}")]
@@ -14,6 +16,8 @@ pub enum PluginError {
     NotFound(String),
     #[error("plugin runtime error: {0}")]
     Runtime(String),
+    #[error(transparent)]
+    Token(#[from] TokenFault),
     #[error(transparent)]
     Core(#[from] acloud_base::Error),
 }

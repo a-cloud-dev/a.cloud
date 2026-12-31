@@ -5,7 +5,7 @@ use acloud_core::Cloud;
 use acloud_plugins::RegistryClient;
 use axum::http::HeaderMap;
 
-use super::component_runtime::Engine;
+use super::component_runtime::{AppKeyVault, Engine};
 use crate::config::kept_ports;
 use crate::support::language;
 
@@ -23,6 +23,7 @@ pub(crate) fn at<'a>(cloud: &'a Cloud, client: &'a RegistryClient) -> At<'a> {
         db: &cloud.base,
         blobs: &cloud.blobs,
         client,
+        vault: &AppKeyVault,
         host: &HOST,
         kept_ports: kept_ports(),
     }

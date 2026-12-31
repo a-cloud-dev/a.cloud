@@ -47,7 +47,7 @@ async fn the_page_lists_versions_sources_and_requests_by_their_raw_names() {
     let version = of(&engine["versions"], TAIL);
     assert_eq!(version["digest"], digest);
     assert_eq!(version["version"], "1.0.0");
-    assert_eq!(version["source"], format!("{TAIL}-1.0.0-registry"));
+    assert_eq!(version["source"], format!("{TAIL}-registry"));
     assert_eq!(version["trusted"], true);
     assert_eq!(version["enabled"], true);
     assert_eq!(version["exports"], json!([TAIL_INTERFACE]));
@@ -59,10 +59,7 @@ async fn the_page_lists_versions_sources_and_requests_by_their_raw_names() {
             {"capability": "http", "resource": "api.example.test", "supported": true},
         ])
     );
-    assert!(source_is_trusted(
-        &engine,
-        &format!("{TAIL}-1.0.0-registry")
-    ));
+    assert!(source_is_trusted(&engine, &format!("{TAIL}-registry")));
     assert!(engine["review"].is_null());
     assert!(engine["runtime"]["active"].is_null());
 }
@@ -226,7 +223,7 @@ async fn an_immediate_cutover_is_accepted_and_an_unknown_one_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn distrusting_a_source_is_shown_and_takes_effect() {
     let (world, _) = World::serving().await;
-    let registry = format!("{TAIL}-1.0.0-registry");
+    let registry = format!("{TAIL}-registry");
 
     let (status, body) = world
         .admin_send(
@@ -243,7 +240,7 @@ async fn distrusting_a_source_is_shown_and_takes_effect() {
 }
 
 fn every_action(digests: &Digests) -> [(&'static str, String, Value); 6] {
-    let registry = format!("/admin/store/registries/{TAIL}-1.0.0-registry/component-trust");
+    let registry = format!("/admin/store/registries/{TAIL}-registry/component-trust");
     let desired = format!("/admin/plugins/{TAIL}/component-desired");
     [
         ("PUT", registry, json!({"trusted": false})),
@@ -299,10 +296,7 @@ async fn only_administrators_reach_the_page_and_every_action() {
     let engine = world.engine(&world.app, "").await;
     assert_eq!(engine["approvals"], json!([]));
     assert_eq!(of(&engine["versions"], TAIL)["enabled"], true);
-    assert!(source_is_trusted(
-        &engine,
-        &format!("{TAIL}-1.0.0-registry")
-    ));
+    assert!(source_is_trusted(&engine, &format!("{TAIL}-registry")));
     let cloud = world.app.resolve::<Cloud>().await;
     let active = acloud_apps::standing(&mut cloud.connection().await.expect("active"), "default")
         .await

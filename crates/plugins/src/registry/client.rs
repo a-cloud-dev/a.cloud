@@ -2,10 +2,11 @@ use reqwest::{Response, StatusCode};
 use serde::Deserialize;
 
 use super::transport::{Transport, failed, read_limited, require_success};
-use super::{RegistryIndex, RegistryPackageEntry};
+use super::withdrawn::is_too_much;
+use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
-use crate::manifest::valid_plugin_id;
+use crate::ids::is_free_id;
 use crate::package::{require_public_key, sanitize_entry_path, verify_signature};
 
 const MAX_INDEX_BYTES: u64 = 2 * 1024 * 1024;
@@ -33,7 +34,21 @@ pub struct RegistryClient {
 impl RegistryClient {
     pub fn new(origin: acloud_outbound::Client, public: acloud_outbound::Client) -> Self {
         Self {
-            transport: Transport { origin, public },
+            transport: Transport {
+                origin,
+                public,
+                token: None,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn carrying(&self, token: Option<RegistryToken>) -> Self {
+        Self {
+            transport: Transport {
+                token,
+                ..self.transport.clone()
+            },
         }
     }
 
@@ -48,7 +63,9 @@ impl RegistryClient {
         let etag = previous_etag.filter(|value| !value.trim().is_empty());
         let response = self.transport.get(url, url, etag).await?;
         if response.status() == StatusCode::NOT_MODIFIED {
-            return Ok(FetchIndexResult::NotModified);
+            return etag
+                .map(|_| FetchIndexResult::NotModified)
+                .ok_or_else(|| failed("the registry sent no list of apps"));
         }
         require_success(&response)?;
         let etag = header(&response, "etag").unwrap_or_default();
@@ -103,17 +120,20 @@ fn parsed(bytes: &[u8]) -> Result<RegistryIndex> {
     let payload: IndexPayload = serde_json::from_slice(bytes)
         .map_err(|_| PluginError::InvalidPackage("the registry index is not readable".into()))?;
     Ok(match payload {
+        IndexPayload::Envelope(index) if is_too_much(&index.withdrawn) => {
+            return Err(failed("the registry index withdraws too much at once"));
+        }
         IndexPayload::Envelope(index) => index,
         IndexPayload::List(packages) => RegistryIndex {
             packages,
-            highlighted: None,
+            ..RegistryIndex::default()
         },
     })
 }
 
 fn artwork_url(index_url: &str, entry: &RegistryPackageEntry, path: &str) -> Result<url::Url> {
     let plain = |part: &str| !part.contains(['?', '#', '%', '\\']);
-    let is_safe = valid_plugin_id(&entry.id)
+    let is_safe = is_free_id(&entry.id)
         && plain(&entry.version)
         && !entry.version.contains('/')
         && entry.version != ".."

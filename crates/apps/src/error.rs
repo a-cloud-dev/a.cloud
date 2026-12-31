@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use acloud_base::Refused;
 
+use super::index_age::IndexFault;
 use super::resolve::ResolveError;
 use super::stopped::{Stopped, WHOLE_APP};
 
@@ -21,6 +22,12 @@ pub enum ComponentError {
         "Another publisher's app named {plugin} left its data here. Delete that data in the App Store first."
     )]
     LeftData { plugin: String },
+    #[error("{plugin} is only updated from the registry it came from")]
+    OtherSource { plugin: String },
+    #[error("The registry withdrew this version of {plugin}.")]
+    Withdrawn { plugin: String },
+    #[error(transparent)]
+    Index(#[from] IndexFault),
     #[error("component admission is no longer authorized")]
     AdmissionRefused,
     #[error("{plugin} already answers {claim}")]

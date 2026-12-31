@@ -128,7 +128,7 @@ async fn the_command_line_plans_applies_and_writes_the_file_of_an_instance() {
     assert_eq!(plan.code, CHANGES, "{}", plan.text);
     for said in [
         "More rights",
-        "  + harbour 1.0.0: install",
+        "  + harbour 1.0.0: install, source fixtures",
         "      + Read its settings (config)",
         "      + Connect to first.example.org:443 (server requests)",
         "      + secret token from ACLOUD_SECRET_MILL_TOKEN, sent only to first.example.org",
@@ -270,7 +270,7 @@ async fn the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong() {
     let desk = Desk::open().await;
     desk.world.subscribe(&desk.shelf).await;
     desk.world.take_offer("harbour").await;
-    desk.write("1.0.0", "");
+    desk.write("1.1.0", "");
 
     let early = desk.run(&["plan"]).await;
     assert_eq!(early.code, REFUSED, "{}", early.text);
@@ -281,7 +281,7 @@ async fn the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong() {
     let plan = desk.run(&["plan"]).await;
     assert!(plan.text.contains("Nothing to change."), "{}", plan.text);
 
-    desk.write("1.0.0", "settings = { weeks = 3 }");
+    desk.write("1.1.0", "settings = { weeks = 3 }");
     let wrong = desk.run(&["plan"]).await;
     assert_eq!(wrong.code, REFUSED);
     let said = "has no setting weeks";

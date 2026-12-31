@@ -8,11 +8,11 @@ use acloud_core::testing::committed;
 use acloud_people::managers::{Ability, ManagerKey, NewKey, end_key, make_key, open_key};
 use sqlx::PgPool;
 
-use crate::samples::{client, permitted, source, turned};
+use crate::samples::{client, is_forbidden, permitted, source, turned};
 use crate::support::{Chain, QUERY, SCOPE, TestResult, World, chain, spec, world};
 use crate::who_may::{administrator, everything};
 
-const LEFT_OPEN: [(&str, &str); 15] = [
+const LEFT_OPEN: [(&str, &str); 19] = [
     ("plan_switch", "it only looks"),
     ("switch to releases", "the same releases change nothing"),
     ("switch to a generation", "the same releases change nothing"),
@@ -21,7 +21,17 @@ const LEFT_OPEN: [(&str, &str); 15] = [
     ("trust_authority", "the key belongs to no managed source"),
     ("record_sync", "reading a source changes no app"),
     ("still_current", "reading a source changes no app"),
-    ("keep_index", "reading a source changes no app"),
+    ("keep_index", "a source may withdraw its apps"),
+    ("tell_silence", "it only tells the administrators"),
+    ("tell_future_date", "it only tells the administrators"),
+    (
+        "set_token",
+        "a token is never in a file, a person enters it",
+    ),
+    (
+        "forget_token",
+        "a token is never in a file, a person enters it",
+    ),
     ("replace", "pictures of a source, not of an app"),
     ("begin_run", "it changes no app"),
     ("end_run", "it changes no app"),
@@ -32,6 +42,8 @@ const LEFT_OPEN: [(&str, &str); 15] = [
     ),
     ("require_stored", "it only looks, for the manager"),
 ];
+
+const ONLY_FOR_PEOPLE: [&str; 1] = ["overrule"];
 
 pub fn wanted(manager: &str, abilities: &[Ability], apps: &[&str]) -> NewKey {
     NewKey {
@@ -104,6 +116,7 @@ async fn nobody_but_its_manager_changes_a_managed_app(db: PgPool) -> TestResult 
             .into_iter()
             .filter(|(_, outcome)| !matches!(outcome, Err(ComponentError::Managed { .. })))
             .filter(|(name, _)| !LEFT_OPEN.iter().any(|(open, _)| open == name))
+            .filter(|(name, outcome)| !(ONLY_FOR_PEOPLE.contains(name) && is_forbidden(outcome)))
             .collect();
         assert!(through.is_empty(), "{through:?}");
     }

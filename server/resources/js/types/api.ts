@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, management: AppManagementView, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, withdrawn: AppWithdrawalView | null, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, management: AppManagementView, revision: number, };
 
 export type AdminBeginRequest = { what: string, isDefault: boolean, };
 
@@ -130,9 +130,11 @@ export type AppPasswordTarget = { id: string, name: string, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
-export type AppVersionFault = "damaged" | "missing" | "needsApp" | "severalApps" | "stillNeeded";
+export type AppVersionFault = "damaged" | "missing" | "needsApp" | "severalApps" | "stillNeeded" | "withdrawn";
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
+
+export type AppWithdrawalView = { version: string, reason: string | null, isStopped: boolean, isOverruled: boolean, };
 
 export type AuditEventView = { id: number, at: number, actor: string, action: string, outcome: string, objectType: string, objectId: string, objectLabel: string, ip: string, userAgent: string, details: { [key in string]: string }, };
 
@@ -220,7 +222,7 @@ export type CreateInvitationRequest = { email: string, displayName: string, grou
 
 export type CreateManagerKeyRequest = { manager: string, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, days: number, };
 
-export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
+export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, token: string | null, };
 
 export type CreateShareRequest = { grantee: NewShareGrantee, role: Role, expiresAt: number | null, password: string | null, };
 
@@ -510,7 +512,7 @@ export type PlaceKind = "root" | "folder" | "team" | "shared";
 
 export type PlannedAction = "install" | "update" | "change" | "remove" | "nothing";
 
-export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<PlannedChange>, notes: Array<string>, };
+export type PlannedApp = { app: string, name: string, source: string | null, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<PlannedChange>, notes: Array<string>, };
 
 export type PlannedChange = { mark: PlannedMark, part: PlannedPart, name: string, says: string, widens: boolean, };
 
@@ -520,7 +522,7 @@ export type PlannedPart = "permission" | "connection" | "event" | "server" | "se
 
 export type PlannedSource = { id: string, mark: PlannedMark, url: string, publicKey: string, isNewlyTrusted: boolean, };
 
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, listMadeAt: number | null, isListOld: boolean, pluginCount: number, syncError: string | null, needsKey: boolean, token: RegistryTokenView | null, };
 
 export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
@@ -547,6 +549,10 @@ export type ReadingStateView = "notAsked" | "refused" | "given" | "switchedOff";
 export type ReadingView = { state: ReadingStateView, kinds: Array<string>, asks: Array<string>, withShared: boolean, why: string | null, inAgentKeys: boolean, };
 
 export type RecoveryCodes = { codes: Array<string>, };
+
+export type RegistryTokenRequest = { token: string, };
+
+export type RegistryTokenView = { setAt: number, setBy: string | null, };
 
 export type RelocateRequest = { parentId: number, name: string, };
 
@@ -630,9 +636,9 @@ export type StorageUserView = { id: number, username: string, displayName: strin
 
 export type StoreAppState = "available" | "installed" | "update";
 
-export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
+export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, source: string | null, sources: Array<StoreSourceView>, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, mustChooseSource: boolean, };
 
 export type StoreChoice = { interface: string, provider: string, };
 
@@ -661,6 +667,8 @@ export type StoreRefusalKind = "permission" | "connection" | "event";
 export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
 
 export type StoreSection = "discover" | "installed" | "updates";
+
+export type StoreSourceView = { registryId: string, name: string, url: string, publisher: string, version: string, };
 
 export type StoreSubscription = { consumer: string, consumerDigest: string, source: string, name: string, };
 

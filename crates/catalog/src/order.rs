@@ -4,7 +4,7 @@ use acloud_files::blobs::Blobs;
 
 use super::admission::PackageError;
 use super::agreed::Agreed;
-use super::catalog::Offered;
+use super::choice::Offered;
 use super::package::Package;
 use super::stored::examined;
 use super::sync;

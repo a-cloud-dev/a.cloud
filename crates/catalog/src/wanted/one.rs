@@ -4,7 +4,7 @@ use acloud_api::{
     PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, StorePermission, WantedApp,
 };
 use acloud_apps::settings::SettingChange;
-use acloud_apps::{ComponentEdge, ComponentSubscription, more_by_itself};
+use acloud_apps::{ComponentEdge, ComponentSubscription, InstalledComponent, more_by_itself};
 use acloud_plugins::{PluginManifest, unversioned};
 
 use super::found::Candidate;
@@ -27,6 +27,11 @@ pub(super) struct Checked {
 pub(super) fn note<T: Default>(problems: &mut Vec<String>, wrong: Vec<String>) -> T {
     problems.extend(wrong);
     T::default()
+}
+
+fn told_withdrawn(now: &Now, row: &InstalledComponent, wanted: &str) -> Option<String> {
+    let stays = row.version == wanted && now.standing.is_withdrawn(row);
+    stays.then(|| format!("Its source withdrew version {wanted}. Take another version."))
 }
 
 pub(super) fn one(
@@ -59,12 +64,14 @@ pub(super) fn one(
     let (settings, mut changes) = changes(manifest, entered, &kept);
     let renamed = earlier.map(|earlier| changed_settings(&earlier, manifest));
     let mut notes: Vec<String> = renamed.into_iter().flatten().collect();
+    notes.extend(active.and_then(|row| told_withdrawn(now, row, &manifest.version)));
     notes.extend(left_open("It could also use", &used.open));
     notes.extend(left_open("It could also listen to", &heard.open));
     let checked = Checked {
         plan: PlannedApp {
             app: candidate.id.clone(),
             name: manifest.name.clone(),
+            source: candidate.source.clone(),
             action: PlannedAction::Nothing,
             from: before.map(str::to_owned),
             to: Some(manifest.version.clone()),

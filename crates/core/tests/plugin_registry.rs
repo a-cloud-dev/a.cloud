@@ -1,12 +1,22 @@
+use acloud_apps::registries::{ReadIndex, keep_index};
 use acloud_apps::{ComponentError, INSTALLED_ARTWORK, PluginArtwork, PluginRegistry};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::testing::committed;
 use acloud_core::testing::holds::audit_details;
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn read<'a>(etag: &'a str, content: &'a Value) -> ReadIndex<'a> {
+    ReadIndex {
+        etag,
+        content,
+        made_at: None,
+        withdrawn: &[],
+    }
+}
 
 fn registry(key: &str) -> PluginRegistry {
     PluginRegistry {
@@ -47,8 +57,7 @@ async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> Test
         .execute(&db)
         .await?;
     let synced = committed(&cloud, async |tx| {
-        acloud_apps::registries::keep_index(tx, &added, "etag", &json!({}), &By::System("test"))
-            .await
+        keep_index(tx, &added, &read("etag", &json!({})), &By::System("test")).await
     })
     .await;
     assert!(synced.is_err());
@@ -265,7 +274,7 @@ async fn what_the_old_address_answers_after_the_move_is_not_kept(db: PgPool) -> 
 
     let late = committed(&cloud, async |tx| {
         let old = json!({ "packages": ["old"] });
-        acloud_apps::registries::keep_index(tx, &before, "old", &old, &By::System("test")).await
+        keep_index(tx, &before, &read("old", &old), &By::System("test")).await
     })
     .await;
     committed(&cloud, async |tx| {
@@ -273,7 +282,10 @@ async fn what_the_old_address_answers_after_the_move_is_not_kept(db: PgPool) -> 
     })
     .await?;
 
-    assert!(matches!(late, Err(acloud_base::Error::NotFound)));
+    assert!(matches!(
+        late,
+        Err(ComponentError::Core(acloud_base::Error::NotFound))
+    ));
     let now = kept(&cloud).await?;
     assert_eq!((now.etag.as_str(), now.sync_error.as_str()), ("", ""));
     assert_eq!(now.cached_index_json, json!({}));

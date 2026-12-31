@@ -62,6 +62,7 @@ mod pools;
 #[cfg(test)]
 mod position;
 mod real_nats;
+mod registry_upgrade;
 mod rights;
 mod rights_upgrade;
 mod seals;

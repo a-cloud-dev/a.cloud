@@ -2,16 +2,19 @@ use acloud_base::Db;
 use acloud_files::blobs::Blobs;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::HostInterfaces;
+use acloud_store::SecretVault;
 
 mod admission;
 mod agreed;
 mod arrival;
 mod catalog;
+mod choice;
 mod connections;
 mod earlier;
 mod events;
 mod examined;
 mod meaning;
+mod newest;
 mod offer;
 mod order;
 mod outgoing;
@@ -24,6 +27,7 @@ mod sources;
 mod standing;
 mod stored;
 mod sync;
+mod token;
 mod turned_off;
 mod views;
 mod wanted;
@@ -31,7 +35,8 @@ mod wanted;
 pub use admission::PackageError;
 pub use agreed::{Answer, agreed};
 pub use arrival::Arrival;
-pub use catalog::{App, Catalog, Offered, Seen, manifest_of};
+pub use catalog::{App, Catalog, Seen, manifest_of};
+pub use choice::Offered;
 pub use earlier::{earlier, versions};
 pub use events::{name_of, subscriptions};
 pub use examined::Examined;
@@ -47,6 +52,7 @@ pub use sources::{NewSource, add_source, read_due_sources, sources, sync_source}
 pub use standing::Standing;
 pub use stored::Intact;
 pub use sync::SourceError;
+pub use token::{forget_token, set_token};
 pub use turned_off::turned_off;
 pub use views::Filter;
 pub use wanted::{
@@ -66,6 +72,7 @@ pub struct At<'a> {
     pub db: &'a Db,
     pub blobs: &'a Blobs,
     pub client: &'a RegistryClient,
+    pub vault: &'a dyn SecretVault,
     pub host: &'a HostSide,
     pub kept_ports: [u16; 2],
 }

@@ -93,13 +93,15 @@ fn heading(app: &PlannedApp) -> String {
     let from = app.from.as_deref().unwrap_or_default();
     let to = app.to.as_deref().unwrap_or_default();
     let name = &app.name;
-    match app.action {
+    let what = match app.action {
         PlannedAction::Install => format!("  + {name} {to}: install"),
         PlannedAction::Update => format!("  ~ {name} {from} -> {to}"),
         PlannedAction::Change => format!("  ~ {name} {to}: change"),
         PlannedAction::Remove => format!("  - {name} {from}: remove"),
         PlannedAction::Nothing => format!("    {name} {to}: nothing to do"),
-    }
+    };
+    let source = app.source.as_deref().unwrap_or("not recorded");
+    format!("{what}, source {source}")
 }
 
 fn widening(app: &PlannedApp) -> impl Iterator<Item = &PlannedChange> {
@@ -233,7 +235,7 @@ mod tests {
 
     fn view(says: &str) -> ManagePlanView {
         let change = |mark: &str, part: &str, says: &str, widens: bool| json!({ "mark": mark, "part": part, "name": "x", "says": says, "widens": widens });
-        let app = |name: &str, action: &str, changes: Value| json!({ "app": name, "name": name, "action": action, "from": "1.0.0", "to": "1.1.0", "digest": null, "changes": changes, "notes": [] });
+        let app = |name: &str, action: &str, changes: Value| json!({ "app": name, "name": name, "source": (name != "maps").then_some("own"), "action": action, "from": "1.0.0", "to": "1.1.0", "digest": null, "changes": changes, "notes": [] });
         serde_json::from_value(json!({
             "version": 1, "seen": "ab", "revision": 1, "isChanging": true, "notes": [],
             "sources": [{ "id": "own", "mark": "add", "url": "https://apps.example.org", "publicKey": "cd".repeat(32), "isNewlyTrusted": true }],
@@ -254,9 +256,10 @@ mod tests {
         assert_eq!(lines[3], "cd".repeat(32));
         assert_eq!(lines[5], "      + Read its settings (config)");
         assert!(
-            lines.contains(&"  ~ mail 1.0.0 -> 1.1.0".to_owned()),
+            lines.contains(&"  ~ mail 1.0.0 -> 1.1.0, source own".to_owned()),
             "{lines:?}"
         );
+        assert!(lines.contains(&"  - maps 1.0.0: remove, source not recorded".to_owned()));
         assert!(lines.contains(&"      ~ setting days: 30 -> 14".to_owned()));
         let last =
             "1 source to set up. 1 app to install, 1 to change, 1 to remove. 1 needs more rights.";

@@ -45,7 +45,7 @@ impl World {
     }
 }
 
-fn file(shelf: &Shelf, version: &str) -> Value {
+pub fn file(shelf: &Shelf, version: &str) -> Value {
     json!({
         "set": "office",
         "sources": { REGISTRY: {
@@ -58,7 +58,7 @@ fn file(shelf: &Shelf, version: &str) -> Value {
     })
 }
 
-async fn opened() -> (World, Shelf, String) {
+pub async fn opened() -> (World, Shelf, String) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[harbour("1.0.0"), harbour("1.1.0")]);
@@ -204,7 +204,7 @@ async fn an_app_set_up_by_hand_is_taken_in_first() {
     let (world, shelf, key) = opened().await;
     world.subscribe(&shelf).await;
     world.take_offer(HARBOUR).await;
-    let mut wanted = file(&shelf, "1.0.0");
+    let mut wanted = file(&shelf, "1.1.0");
     wanted["set"] = json!("main");
 
     let body = json!({ "wanted": wanted });

@@ -10,6 +10,7 @@ use sqlx::PgPool;
 use crate::backup::restored;
 use crate::managed::{OF_APPS, by_key, key, started, taken, wanted};
 use crate::support::{TestResult, World};
+use crate::undone::SOMEBODY_WAITS;
 
 type Outcome = Result<(), ComponentError>;
 
@@ -311,5 +312,46 @@ async fn pools_and_places_come_back_from_a_backup(db: PgPool) -> TestResult {
     let target = restored(&world).await?;
 
     assert_eq!(all(&target).await?, before);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn whoever_changes_a_pool_waits_for_the_apps_before_it_holds_the_pool(
+    db: PgPool,
+) -> TestResult {
+    let (world, _, _, _) = started(db.clone()).await?;
+    let by = By::System("test");
+    set(&world, "chat", 1, &by).await?;
+
+    for step in 0..3 {
+        let mut apps = db.begin().await?;
+        sqlx::query("SELECT scope FROM plugin_component_scopes FOR UPDATE")
+            .fetch_all(&mut *apps)
+            .await?;
+        let looking = async {
+            while !sqlx::query_scalar::<_, bool>(SOMEBODY_WAITS)
+                .fetch_one(&db)
+                .await?
+            {
+                tokio::task::yield_now().await;
+            }
+            let pool = "SELECT name FROM app_pools WHERE name = 'chat' FOR UPDATE NOWAIT";
+            let free = sqlx::query(pool).fetch_one(&db).await.is_ok();
+            apps.commit().await?;
+            Ok::<bool, sqlx::Error>(free)
+        };
+        let changing = async {
+            match step {
+                0 => set(&world, "chat", 2, &by).await,
+                1 => placed(&world, "app", Some("chat"), &by).await,
+                _ => removed(&world, "chat", &by).await,
+            }
+        };
+
+        let (changed, is_free) = tokio::join!(changing, looking);
+
+        changed?;
+        assert!(is_free?, "{step}");
+    }
     Ok(())
 }

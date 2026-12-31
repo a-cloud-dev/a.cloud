@@ -91,6 +91,14 @@ fn instance(route: &mut Router) {
     route.put("/ai", admin_ai::update);
     route.put("/sending", admin_sending::update);
     route.post("/store/registries", admin_store_registry::add_registry);
+    route.put(
+        "/store/registries/{id}/token",
+        admin_store_registry::set_registry_token,
+    );
+    route.delete(
+        "/store/registries/{id}/token",
+        admin_store_registry::forget_registry_token,
+    );
 }
 
 fn apps(route: &mut Router) {

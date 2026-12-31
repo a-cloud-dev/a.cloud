@@ -9,7 +9,8 @@ use acloud_plugins::{BeginsSection, PluginManifest, Taken};
 use acloud_rights::{is_known_capability, is_port_capability};
 
 use super::At;
-use super::catalog::{Offered, manifest_of};
+use super::catalog::manifest_of;
+use super::choice::Offered;
 use super::connections::{Connected, Wiring, connect};
 use super::events;
 use super::package::Package;

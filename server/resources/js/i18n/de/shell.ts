@@ -48,4 +48,12 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.ai.failed': 'Anfrage fehlgeschlagen. Prüfe die KI-Anbieter-Einstellungen.',
   'shell.hotkeys.ai': 'KI-Assistent öffnen',
   'zone.onlyVia': 'Nur über {zone} verfügbar',
+  'sessions.unknownDevice': 'Unbekanntes Gerät',
+  'notices.newDevice': 'Neue Anmeldung von {device} · {ip}',
+  'notices.codesGuessed': 'Für dein Konto wurden viele falsche Codes ausprobiert. Codes aus neuen Netzwerken sind deshalb für bis zu einen Tag angehalten. Wenn du das nicht warst, kennt jemand dein Passwort: Ändere es jetzt.',
+  'notices.ownPassword': '{app} braucht ein eigenes Passwort',
+  'notices.appStopped': '{name} {version} wurde ausgeschaltet: Die Quelle hat diese Version zurückgezogen. {reason}',
+  'notices.appWithdrawn': 'Die Quelle von {name} hat Version {version} zurückgezogen. {reason}',
+  'notices.registrySilent': 'Die App-Quelle {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
+  'notices.registryDate': 'Die letzte Liste der App-Quelle {name} trägt ein Datum in der Zukunft. Bis dahin lassen sich ältere Listen nicht ablehnen. Prüfe die Uhr dieses Servers.',
 }

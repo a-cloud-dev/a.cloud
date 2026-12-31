@@ -1,26 +1,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acloud_api::{WantedApp, WantedSource, WantedState};
+use acloud_api::{WantedSource, WantedState};
 use acloud_apps::registries::without_secrets;
-use acloud_apps::{ComponentImport, InstalledComponent, PluginRegistry, registries};
-use acloud_people::By;
-use acloud_people::managers::Ability;
+use acloud_apps::{ComponentImport, InstalledComponent, PluginRegistry};
 use acloud_plugins::offers::is_beyond;
-use acloud_plugins::{
-    FetchIndexResult, PluginError, PluginManifest, RegistryIndex, require_public_key,
-};
+use acloud_plugins::{PluginManifest, require_public_key};
 use serde_json::json;
 
 use super::PlanError;
-use crate::At;
-use crate::admission::PackageError;
-use crate::catalog::Offered;
-use crate::package::{Package, fetch};
-use crate::standing::Standing;
+use crate::choice::Offered;
+use crate::package::Package;
 
 pub(super) struct Candidate {
     pub(super) id: String,
     pub(super) manifest: PluginManifest,
+    pub(super) source: Option<String>,
     pub(super) digest: String,
     pub(super) imports: Vec<ComponentImport>,
     pub(super) exports: Vec<String>,
@@ -32,7 +26,7 @@ pub(super) enum Found {
     New(Box<Offered>, Box<Package>),
 }
 
-fn wrong(sentence: String) -> PlanError {
+pub(super) fn wrong(sentence: String) -> PlanError {
     PlanError::Wrong(vec![sentence])
 }
 
@@ -146,166 +140,12 @@ pub(super) fn sources(
     }
 }
 
-pub(super) struct Shelves<'a> {
-    at: &'a At<'a>,
-    sources: &'a BTreeMap<String, PluginRegistry>,
-    tells_why: bool,
-    read: BTreeMap<String, RegistryIndex>,
-}
-
-impl<'a> Shelves<'a> {
-    pub(super) const fn new(
-        at: &'a At<'a>,
-        sources: &'a BTreeMap<String, PluginRegistry>,
-        tells_why: bool,
-    ) -> Self {
-        Self {
-            at,
-            sources,
-            tells_why,
-            read: BTreeMap::new(),
-        }
-    }
-
-    fn unread(&self, what: &str, why: &PluginError) -> PlanError {
-        wrong(if self.tells_why {
-            format!("{what} cannot be read: {why}")
-        } else {
-            format!("{what} cannot be read.")
-        })
-    }
-
-    async fn package(&self, offered: &Offered) -> Result<Package, PlanError> {
-        fetch(self.at, offered).await.map_err(|error| match error {
-            PackageError::Package(why) => {
-                let (app, source) = (&offered.entry.id, &offered.registry.id);
-                self.unread(
-                    &format!("The package of {app} from the source {source}"),
-                    &why,
-                )
-            }
-            other => other.into(),
-        })
-    }
-
-    async fn index(&mut self, source: &PluginRegistry) -> Result<&RegistryIndex, PlanError> {
-        if !self.read.contains_key(&source.id) {
-            let client = self.at.client;
-            let answer = client
-                .fetch_index_if_changed(&source.url, &source.public_key_ed25519, None)
-                .await
-                .map_err(|why| self.unread(&format!("The source {}", source.id), &why))?;
-            let index = match answer {
-                FetchIndexResult::Updated { index, .. } => index,
-                FetchIndexResult::NotModified => RegistryIndex::default(),
-            };
-            self.read.insert(source.id.clone(), index);
-        }
-        Ok(&self.read[&source.id])
-    }
-
-    async fn offered(
-        &mut self,
-        (id, version): (&str, Option<&str>),
-        named: Option<&str>,
-    ) -> Result<Offered, PlanError> {
-        let sources = self.sources;
-        if let Some(missing) = named.filter(|name| !sources.contains_key(*name)) {
-            return Err(wrong(format!("There is no source {missing} for {id}.")));
-        }
-        let asked = sources
-            .values()
-            .filter(|one| named.is_none_or(|name| name == one.id));
-        let (mut found, mut versions) = (Vec::new(), Vec::new());
-        for source in asked {
-            let index = match self.index(source).await {
-                Err(PlanError::Wrong(mut told)) if named.is_none() => {
-                    told.push(format!(
-                        "If {id} comes from another source, name that one with source."
-                    ));
-                    return Err(PlanError::Wrong(told));
-                }
-                read => read?,
-            };
-            for entry in index.packages.iter().filter(|entry| entry.id == id) {
-                versions.push(entry.version.clone());
-                if version.is_none_or(|version| entry.version == version) {
-                    found.push(Offered {
-                        registry: source.clone(),
-                        entry: entry.clone(),
-                    });
-                }
-            }
-        }
-        if version.is_none() {
-            found.sort_by_key(|one| semver::Version::parse(&one.entry.version).ok());
-            found.drain(..found.len().saturating_sub(1));
-        }
-        let version = version.unwrap_or_default();
-        match (found.pop(), found.is_empty()) {
-            (Some(only), true) => Ok(only),
-            (Some(_), false) => Err(wrong(format!(
-                "Several sources have {id} {version}. Name one with source."
-            ))),
-            (None, _) if versions.is_empty() => Err(wrong(format!("No source has an app {id}."))),
-            (None, _) => Err(wrong(format!(
-                "{id} {version} is in no source. There is: {}.",
-                versions.join(", ")
-            ))),
-        }
-    }
-
-    pub(super) async fn candidate(
-        &mut self,
-        standing: &Standing,
-        (id, wanted): (&str, &WantedApp),
-    ) -> Result<Candidate, PlanError> {
-        let active = standing.active().find(|row| row.plugin == id);
-        if let Some(row) = active.filter(|row| row.version == wanted.version) {
-            return stored(row);
-        }
-        let record = standing.app(id);
-        let source = record.and_then(|found| found.source_registry_id.as_deref());
-        let source = wanted.source.as_deref().or(source);
-        let offered = self.offered((id, Some(&wanted.version)), source).await?;
-        let package = self.package(&offered).await?;
-        unpacked(offered, package)
-    }
-}
-
-pub async fn manifest_of(
-    at: &At<'_>,
-    by: &By<'_>,
-    (id, version): (&str, Option<&str>),
-) -> Result<PluginManifest, PlanError> {
-    let mut tx = at.db.begin();
-    let c = tx.conn().await?;
-    let reach = by.managing(c, Ability::ReadApps).await?.reach;
-    if reach.as_ref().is_some_and(|reach| !reach.reaches(id)) {
-        return Err(acloud_base::Error::Forbidden.into());
-    }
-    let tells_why = reach.is_none_or(|reach| reach.may(Ability::WriteSources));
-    let known = registries::list(c).await?;
-    let standing = Standing::read(&mut tx).await?;
-    drop(tx);
-    let active = standing.active().find(|row| row.plugin == id);
-    if let Some(row) = active.filter(|row| version.is_none_or(|version| row.version == version)) {
-        return Ok(stored(row)?.manifest);
-    }
-    let found = sources(known, &BTreeMap::new()).map_err(PlanError::Wrong)?;
-    let mut shelves = Shelves::new(at, &found.all, tells_why);
-    let source = standing
-        .app(id)
-        .and_then(|found| found.source_registry_id.as_deref());
-    let offered = shelves.offered((id, version), source).await?;
-    Ok(shelves.package(&offered).await?.manifest)
-}
-
-fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
+pub(super) fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
     let manifest = serde_json::from_value(row.manifest.clone());
     let unreadable = |_| wrong(format!("The stored package of {} is damaged.", row.plugin));
     Ok(Candidate {
         id: row.plugin.clone(),
+        source: None,
         manifest: manifest.map_err(unreadable)?,
         digest: row.digest.clone(),
         imports: row.imports.clone(),
@@ -314,7 +154,7 @@ fn stored(row: &InstalledComponent) -> Result<Candidate, PlanError> {
     })
 }
 
-fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> {
+pub(super) fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> {
     let manifest = package.manifest.clone();
     let named = format!("{} {}", manifest.name, manifest.version);
     if is_beyond(&manifest.min_acloud) {
@@ -329,6 +169,7 @@ fn unpacked(offered: Offered, package: Package) -> Result<Candidate, PlanError> 
     };
     Ok(Candidate {
         id: manifest.id.clone(),
+        source: Some(offered.registry.id.clone()),
         digest: package.component.digest.clone(),
         manifest,
         imports,

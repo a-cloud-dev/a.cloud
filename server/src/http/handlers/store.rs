@@ -41,6 +41,7 @@ pub(crate) struct StoreQuery {
 #[laravel::query]
 pub(crate) struct AppQuery {
     install: Option<String>,
+    source: Option<String>,
 }
 
 pub(crate) async fn index(
@@ -136,7 +137,10 @@ async fn app_data(
     (operator, id, query): (Operator, String, AppQuery),
     headers: HeaderMap,
 ) -> Result<Value> {
-    let found = load_for(&cloud, &runtime, &headers).await?;
+    let mut found = load_for(&cloud, &runtime, &headers).await?;
+    if let Some(source) = &query.source {
+        found.choose(&id, source);
+    }
     let app = found
         .app(&id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;

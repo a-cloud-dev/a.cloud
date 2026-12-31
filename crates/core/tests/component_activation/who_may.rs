@@ -13,11 +13,12 @@ use acloud_core::users::NewUser;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::samples::{client, source, staging};
+use crate::samples::{client, staging};
 use crate::standing_state::state;
 use crate::support::{Chain, SCOPE, TestResult, World, chain, world};
+use crate::who_may_sources::{trying_sources, trying_tokens, trying_withdrawals};
 
-type Tried = Vec<(&'static str, Result<(), ComponentError>)>;
+pub type Tried = Vec<(&'static str, Result<(), ComponentError>)>;
 
 const CONFIG: &str = "acloud:platform/config";
 
@@ -225,59 +226,6 @@ async fn trying_permissions(world: &World, chain: &Chain, by: &By<'_>) -> Tried 
     tried
 }
 
-async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
-    let source = source();
-    vec![
-        (
-            "add",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::registries::add(tx, &source, by).await
-            })
-            .await
-            .map(drop),
-        ),
-        (
-            "record_sync",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::registries::record_sync(tx, &source, "", by).await
-            })
-            .await
-            .map_err(Into::into),
-        ),
-        (
-            "still_current",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::registries::still_current(tx, &source, by).await
-            })
-            .await
-            .map_err(Into::into),
-        ),
-        (
-            "keep_index",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::registries::keep_index(tx, &source, "", &json!({}), by).await
-            })
-            .await
-            .map_err(Into::into),
-        ),
-        (
-            "replace",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::artwork::replace(tx, "registry:source", &[], by).await
-            })
-            .await
-            .map_err(Into::into),
-        ),
-        (
-            "trust_registry",
-            committed(&world.cloud, async |tx| {
-                acloud_apps::trust(tx, acloud_apps::Trust::Registry("source"), true, by).await
-            })
-            .await,
-        ),
-    ]
-}
-
 async fn trying_management(world: &World, by: &By<'_>) -> Tried {
     let app = Owned::App("app");
     vec![
@@ -319,6 +267,8 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
+    tried.extend(trying_tokens(world, by).await);
+    tried.extend(trying_withdrawals(world, by).await);
     tried.extend(from_a_file::trying_brought(world, by).await);
     tried.extend(from_a_file::trying_pools(world, by).await);
     Ok(tried)

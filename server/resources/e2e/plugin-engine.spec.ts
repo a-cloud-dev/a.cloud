@@ -55,8 +55,8 @@ const card = (page: Page, name: string) => page.getByRole('region', { name, exac
 const confirm = (page: Page, button: string) => page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: button, exact: true }).click()
 
 async function syncRegistry(page: Page): Promise<void> {
-  await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Sync' }).click()
-  await expect(page.getByText('Catalog synced', { exact: true })).toBeVisible()
+  await page.locator('[data-slot="frame"]', { has: page.getByText(REGISTRY, { exact: true }) }).getByRole('button', { name: 'Check now' }).click()
+  await expect(page.getByText('List of apps checked', { exact: true })).toBeVisible()
 }
 
 async function answer(page: Page): Promise<{ status: number; body: string }> {
@@ -82,7 +82,7 @@ async function press(page: Page, target: Locator): Promise<void> {
 }
 
 async function chooseByKeyboard(page: Page, plugin: string, version: string): Promise<void> {
-  const label = `Version of ${plugin} in the next generation`
+  const label = `Version of ${plugin}`
   await press(page, page.getByRole('button', { name: label }))
   const menu = page.getByRole('menu', { name: label })
   await expect(menu.locator(':focus')).toBeVisible()
@@ -120,8 +120,13 @@ async function syncFromIndex(page: Page, name: string): Promise<void> {
   await syncRegistry(page)
 }
 
+async function openDetails(page: Page): Promise<void> {
+  await press(page, page.getByRole('button', { name: 'Technical details' }))
+}
+
 async function openEngine(page: Page): Promise<void> {
   await page.goto('/admin/store?tab=engine')
+  await openDetails(page)
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -132,9 +137,9 @@ async function shoot(page: Page, name: string): Promise<void> {
 }
 
 async function expectActive(page: Page, generation: number): Promise<void> {
-  const status = card(page, 'Engine status')
-  await expect(status.locator('dt:has-text("Active generation") + dd')).toHaveText(String(generation))
-  await expect(status.locator('dt:has-text("Serving here") + dd')).toHaveText(String(generation))
+  const status = card(page, 'Status of this server')
+  await expect(status.locator('dt:has-text("Activated state") + dd')).toHaveText(String(generation))
+  await expect(status.locator('dt:has-text("Running here") + dd')).toHaveText(String(generation))
 }
 
 test('an administrator installs, approves, activates, revokes and rolls back components', async ({ page }) => {
@@ -143,15 +148,15 @@ test('an administrator installs, approves, activates, revokes and rolls back com
   await page.goto('/admin/store')
 
   await test.step('add the registry and trust its key', async () => {
-    await tab(page, /^Registries/)
+    await tab(page, /^Sources/)
     const key = readFileSync(join(directory, 'public.key'), 'utf8')
     await addRegistry(page, `Gone ${REGISTRY}`, `${base}/missing.json`, key)
-    await expect(page.getByText(`Gone ${REGISTRY} was added, but its catalog could not be loaded. Sync to try again.`)).toBeVisible()
+    await expect(page.getByText('The source was added, but its list of apps could not be read. Try again with Check now.')).toBeVisible()
     await expect(page.getByText('the registry answered with HTTP 404', { exact: false })).toBeVisible()
     await addRegistry(page, REGISTRY, `${base}/index.json`, key)
     await expect(page.getByText(REGISTRY, { exact: true })).toBeVisible()
-    await tab(page, /^Plugin engine/)
-    const trust = page.getByRole('switch', { name: `Trust components from ${REGISTRY}` })
+    await tab(page, /^Trust and permissions/)
+    const trust = page.getByRole('switch', { name: `Trust apps from ${REGISTRY}` })
     await trust.focus()
     await page.keyboard.press('Space')
     await expect(trust).toBeChecked()
@@ -182,23 +187,24 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('show the page in light, dark and narrow', async () => {
     await page.evaluate(() => window.scrollTo(0, 0))
-    await card(page, 'Engine status').scrollIntoViewIfNeeded()
+    await card(page, 'Status of this server').scrollIntoViewIfNeeded()
     await shoot(page, 'engine-light')
     await expectNoViolations(page)
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.reload()
+    await openDetails(page)
     await expectActive(page, 4)
     await shoot(page, 'engine-dark')
     await expectNoViolations(page)
     await page.setViewportSize({ width: 375, height: 812 })
-    await expect(card(page, 'Engine status')).toBeVisible()
+    await expect(card(page, 'Status of this server')).toBeVisible()
     await shoot(page, 'engine-narrow')
     await expect.poll(() => page.evaluate(() =>
       [...document.querySelectorAll('[data-slot="page"] *')]
         .filter((element) => !element.closest('[data-slot="tabs-list"]') && element.getBoundingClientRect().right > window.innerWidth + 1)
         .map((element) => `${element.tagName} ${element.getAttribute('class') ?? ''} ${element.textContent?.slice(0, 40) ?? ''}`),
     )).toEqual([])
-    await card(page, 'Installed components').scrollIntoViewIfNeeded()
+    await card(page, 'Installed apps').scrollIntoViewIfNeeded()
     await shoot(page, 'installed-narrow')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ colorScheme: 'light' })
@@ -206,7 +212,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
 
   await test.step('revoke the connections and a permission', async () => {
     const access = card(page, 'Current permissions and connections')
-    const connections = access.getByRole('button', { name: /^Revoke: chain-middle → chain-tail/ })
+    const connections = access.getByRole('button', { name: /^Revoke: chain-middle 1\.0\.0 uses chain-tail/ })
     await expect(connections).toHaveCount(2)
     for (let left = 2; left > 0; left -= 1) {
       await connections.first().click()
@@ -216,16 +222,16 @@ test('an administrator installs, approves, activates, revokes and rolls back com
       await expect(connections).toHaveCount(left - 1)
     }
     expect((await answer(page)).status).toBe(403)
-    const permission = access.getByRole('button', { name: 'Revoke: chain-tail, acloud:platform/config' })
+    const permission = access.getByRole('button', { name: 'Revoke: chain-tail: Read its settings' })
     await permission.click()
     await confirm(page, 'Revoke')
     await expect(permission).toHaveCount(0)
   })
 
   await test.step('a rollback without the connection is refused', async () => {
-    await card(page, 'Generations').getByRole('button', { name: 'Roll back to generation 3' }).click()
-    await confirm(page, 'Roll back')
-    await expect(page.getByText('The engine refused this. The earlier generation keeps running.')).toBeVisible()
+    await card(page, 'Earlier states').getByRole('button', { name: 'Go back to state 3' }).click()
+    await confirm(page, 'Go back')
+    await expect(page.getByText('This could not be applied. Everything runs on as before.')).toBeVisible()
     await expectActive(page, 4)
   })
 
@@ -243,7 +249,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await press(page, page.getByRole('button', { name: 'Review changes' }))
     await expect(review.getByText('New version: chain-tail')).toBeVisible()
     await expect(refused).toHaveCount(0)
-    const allow = review.getByRole('button', { name: 'Allow: chain-tail, acloud:platform/config' })
+    const allow = review.getByRole('button', { name: 'Allow: chain-tail: Read its settings' })
     await press(page, allow)
     await expect(allow).toHaveCount(0)
     const open = review.getByRole('button', { name: /^Approve:/ })
@@ -259,8 +265,8 @@ test('an administrator installs, approves, activates, revokes and rolls back com
   })
 
   await test.step('with the connection the rollback restores the earlier generation', async () => {
-    await card(page, 'Generations').getByRole('button', { name: 'Roll back to generation 3' }).click()
-    await confirm(page, 'Roll back')
+    await card(page, 'Earlier states').getByRole('button', { name: 'Go back to state 3' }).click()
+    await confirm(page, 'Go back')
     await expectActive(page, 6)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail:lamp' })
   })

@@ -51,6 +51,10 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
 
 export const capabilityMessage = (capability: string): MessageKey => CAPABILITIES.get(capability) ?? 'admin.engine.cap.unknown'
 
+export function unknownPermission({ capability, resource }: { capability: string; resource: string | null }): string | null {
+  return CAPABILITIES.has(capability) ? null : `${capability} ${resource ?? ''}`.trim()
+}
+
 export const shortDigest = (digest: string): string => digest.slice(0, 12)
 
 export function groupPlugins(versions: readonly ComponentVersionView[]): EnginePlugin[] {
@@ -61,6 +65,9 @@ export function groupPlugins(versions: readonly ComponentVersionView[]): EngineP
     return { id, name: latest?.name ?? id, enabled: latest?.enabled ?? false, versions: own }
   })
 }
+
+export const shownVersion = (plugin: EnginePlugin, active: readonly ComponentArtifactView[]): ComponentVersionView | undefined =>
+  plugin.versions.find((version) => active.some((member) => member.plugin === plugin.id && member.digest === version.digest)) ?? plugin.versions.at(-1)
 
 export function versionState(version: ComponentVersionView, active: readonly ComponentArtifactView[]): VersionState {
   if (!version.trusted) return 'untrusted'

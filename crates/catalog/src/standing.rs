@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use acloud_apps::withdrawals::{self, Withdrawn};
 use acloud_apps::{
     ArtifactRef, BoundEdge, ComponentSubscription, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     InstalledPlugin, shown_name_in,
@@ -19,6 +20,7 @@ pub struct Standing {
     pub(crate) edges: Vec<BoundEdge>,
     pub(crate) subscriptions: Vec<ComponentSubscription>,
     apps: Vec<InstalledPlugin>,
+    withdrawn: Vec<Withdrawn>,
 }
 
 impl Standing {
@@ -34,6 +36,7 @@ impl Standing {
             releases: acloud_apps::releases(c).await?,
             subscriptions: acloud_apps::subscriptions(c, DEFAULT_COMPONENT_SCOPE, &members).await?,
             apps: acloud_apps::installed(c).await?,
+            withdrawn: withdrawals::withdrawn(c).await?,
             members,
             edges,
         })
@@ -41,6 +44,15 @@ impl Standing {
 
     pub fn app(&self, id: &str) -> Option<&InstalledPlugin> {
         self.apps.iter().find(|app| app.id == id)
+    }
+
+    pub(crate) fn is_withdrawn(&self, release: &InstalledComponent) -> bool {
+        let app = self.app(&release.plugin);
+        let source = app.and_then(|app| app.source_registry_id.as_deref());
+        source.is_some_and(|source| {
+            let covers = |one: &Withdrawn| one.covers(source, &release.plugin, &release.version);
+            self.withdrawn.iter().any(covers)
+        })
     }
 
     pub(crate) fn active(&self) -> impl Iterator<Item = &InstalledComponent> {

@@ -83,7 +83,7 @@ An apply that an administrator ended is refused with 1 and not with 4, so that n
 | `seen` | The mark for `--seen` |
 | `isChanging` | Whether anything would change |
 | `sources` | Each new, moved or newly trusted source with `mark`, `url`, `publicKey` and `isNewlyTrusted` |
-| `apps` | Each app with `action` (`install`, `update`, `change`, `remove`, `nothing`), `from`, `to`, `changes` and `notes` |
+| `apps` | Each app with its `source` (empty when none is recorded), `action` (`install`, `update`, `change`, `remove`, `nothing`), `from`, `to`, `changes` and `notes` |
 | `changes` | `mark` (`add`, `change`, `remove`), `part` (`permission`, `connection`, `event`, `server`, `secret`, `setting`, `itself`, `switch`), `name`, the sentence `says`, and `widens` when the app may do more afterwards |
 
 ## Plan and apply
@@ -95,6 +95,7 @@ An apply that an administrator ended is refused with 1 and not with 4, so that n
 - All apps of the file switch together or none does. New sources are saved just before that, in a step of their own. When the change fails, the source and the trust this run brought are taken back; if that is not possible, the answer says so.
 - An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
 - An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
+- An installed app only gets versions from the source it came from. When an app has no recorded source and more than one source lists it, in whatever version, the file must name one with `source`. The plan shows the source of every app.
 - Only the permissions, connections and events named in the file are given.
 - A secret that belongs to a server is forgotten with this server. The plan names each one. A server that leaves the own network keeps its secret.
 - A key for some apps gets the same 403 for every other app, installed or not. It is not told which other apps offer something.

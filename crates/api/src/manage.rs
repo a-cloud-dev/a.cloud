@@ -182,6 +182,7 @@ pub struct PlannedSource {
 pub struct PlannedApp {
     pub app: String,
     pub name: String,
+    pub source: Option<String>,
     pub action: PlannedAction,
     pub from: Option<String>,
     pub to: Option<String>,

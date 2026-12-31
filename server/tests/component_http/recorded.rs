@@ -117,6 +117,18 @@ fn calls_of_settings() -> Vec<Call> {
     ]
 }
 
+fn calls_of_a_registry() -> [Call; 2] {
+    let token = json!({ "token": "read-me-7" });
+    [
+        call("PUT /admin/store/registries/{id}/token", &token),
+        call("DELETE /admin/store/registries/{id}/token", &Value::Null),
+    ]
+    .map(|call| Call {
+        path: call.path.replace(PLUGIN, REGISTRY),
+        ..call
+    })
+}
+
 async fn calls_of_rules(world: &World) -> Vec<Call> {
     let cloud = world.app.resolve::<Cloud>().await;
     let rules = cloud.iam.list_rules(&cloud.by(world.admin.user.id)).await;
@@ -357,6 +369,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     let mut first = calls_of_apps();
     first.extend(calls_of_settings());
     first.push(call("POST /admin/iam/rules", &rule("No links")));
+    first.extend(calls_of_a_registry());
 
     for one in first {
         called.insert(is_recorded(&world, one).await.1);
