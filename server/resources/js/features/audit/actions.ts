@@ -75,6 +75,8 @@ export const AUDIT_ACTIONS = [
   'admin.registry.add',
   'admin.registry.move',
   'admin.registry.sync',
+  'admin.registry.token_set',
+  'admin.registry.token_remove',
   'admin.registry.trust',
   'admin.app.install',
   'admin.app.switch',

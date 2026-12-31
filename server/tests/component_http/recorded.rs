@@ -8,7 +8,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
 
 const PLUGIN: &str = "gallery";
@@ -113,6 +113,18 @@ fn calls_of_settings() -> Vec<Call> {
         call("PUT /admin/sending", &mail),
         call("DELETE /admin/sending", &Value::Null),
     ]
+}
+
+fn calls_of_a_registry() -> [Call; 2] {
+    let token = json!({ "token": "read-me-7" });
+    [
+        call("PUT /admin/store/registries/{id}/token", &token),
+        call("DELETE /admin/store/registries/{id}/token", &Value::Null),
+    ]
+    .map(|call| Call {
+        path: call.path.replace(PLUGIN, REGISTRY),
+        ..call
+    })
 }
 
 async fn calls_of_rules(world: &World) -> Vec<Call> {
@@ -276,6 +288,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     let mut first = calls_of_apps();
     first.extend(calls_of_settings());
     first.push(call("POST /admin/iam/rules", &rule("No links")));
+    first.extend(calls_of_a_registry());
 
     for one in first {
         called.insert(is_recorded(&world, one).await.1);

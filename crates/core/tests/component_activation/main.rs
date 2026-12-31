@@ -26,5 +26,6 @@ mod switched_off;
 mod updated;
 mod who_did;
 mod who_may;
+mod who_may_race;
 
 use acloud_core::testing::{counted as statements, releases as support};

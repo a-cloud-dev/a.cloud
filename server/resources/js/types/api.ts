@@ -214,7 +214,7 @@ export type CreateGroupRequest = { name: string, };
 
 export type CreateInvitationRequest = { email: string, displayName: string, groupIds: Array<number>, quotaBytes: number | null, validDays: number, };
 
-export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
+export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, token: string | null, };
 
 export type CreateShareRequest = { grantee: NewShareGrantee, role: Role, expiresAt: number | null, password: string | null, };
 
@@ -462,7 +462,7 @@ export type Person = { id: number, username: string, displayName: string, };
 
 export type PlaceKind = "root" | "folder" | "team" | "shared";
 
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, token: RegistryTokenView | null, };
 
 export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
@@ -489,6 +489,10 @@ export type ReadingStateView = "notAsked" | "refused" | "given" | "switchedOff";
 export type ReadingView = { state: ReadingStateView, kinds: Array<string>, asks: Array<string>, withShared: boolean, why: string | null, inAgentKeys: boolean, };
 
 export type RecoveryCodes = { codes: Array<string>, };
+
+export type RegistryTokenRequest = { token: string, };
+
+export type RegistryTokenView = { setAt: number, setBy: string | null, };
 
 export type RelocateRequest = { parentId: number, name: string, };
 

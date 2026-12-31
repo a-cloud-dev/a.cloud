@@ -9,6 +9,7 @@ use super::admission::{PackageError, interfaces, migrations};
 use super::catalog::Offered;
 use super::examined::Signed;
 use super::page::{StoredPage, stored_page};
+use super::token::client_for;
 use super::{At, HostSide};
 
 pub const LICENCES: &str = "THIRD-PARTY-LICENCES.txt";
@@ -36,8 +37,8 @@ pub async fn fetch(
     at: &At<'_>,
     Offered { registry, entry }: &Offered,
 ) -> Result<Package, PackageError> {
-    let bytes = at
-        .client
+    let client = client_for(at, (&registry.id, &registry.url)).await?;
+    let bytes = client
         .download_package(&registry.url, &entry.download_url)
         .await?;
     let key = registry.public_key_ed25519.trim().to_ascii_lowercase();

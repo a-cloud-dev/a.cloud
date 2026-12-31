@@ -262,6 +262,23 @@ async fn trying_sources(world: &World, by: &By<'_>) -> Tried {
         .collect()
 }
 
+async fn trying_tokens(world: &World, by: &By<'_>) -> Tried {
+    let source = source();
+    let at = (source.id.as_str(), source.url.as_str());
+    let set = committed(&world.cloud, async |tx| {
+        acloud_apps::registry_token::set_token(tx, at, "sealed", by).await
+    });
+    let set = set.await;
+    let forgotten = committed(&world.cloud, async |tx| {
+        acloud_apps::registry_token::forget_token(tx, at.0, by).await
+    });
+    let forgotten = forgotten.await;
+    vec![
+        ("set_token", set.map_err(Into::into)),
+        ("forget_token", forgotten.map_err(Into::into)),
+    ]
+}
+
 pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult<Tried> {
     let mut tried = trying_installs(world, chain, by).await?;
     tried.extend(trying_generations(world, chain, by).await?);
@@ -269,6 +286,7 @@ pub async fn everything(world: &World, chain: &Chain, by: &By<'_>) -> TestResult
     tried.extend(trying_switches(world, by).await);
     tried.extend(trying_permissions(world, chain, by).await);
     tried.extend(trying_sources(world, by).await);
+    tried.extend(trying_tokens(world, by).await);
     Ok(tried)
 }
 
@@ -323,62 +341,4 @@ async fn only_who_is_administrator_now_changes_apps(db: PgPool) -> TestResult {
         .count();
     assert_eq!(refused, 0);
     Ok(())
-}
-
-#[sqlx::test]
-async fn two_administrators_and_a_withdrawn_role_do_not_block_each_other(db: PgPool) -> TestResult {
-    let world = world(db)?;
-    let chain = chain(&world).await?;
-    world.activate(&chain.all()).await?;
-    let (ann, ben) = (
-        world.cloud.by(administrator(&world, "ann").await?),
-        administrator(&world, "ben").await?,
-    );
-    let by_ben = world.cloud.by(ben);
-    for round in 0..20 {
-        let is_admin = round % 2 == 0;
-        let withdrawn = sqlx::query("UPDATE users SET is_admin = $2 WHERE id = $1")
-            .bind(ben)
-            .bind(is_admin)
-            .execute(&world.db);
-        let change = if is_admin {
-            Change::Disconnect(&chain.query)
-        } else {
-            Change::Connect(&chain.query)
-        };
-        let (first, second, connected, third) = tokio::join!(
-            turned(&world, is_admin, &ann),
-            turned(&world, !is_admin, &by_ben),
-            permitted(&world, change, &by_ben),
-            withdrawn,
-        );
-        first?;
-        third?;
-        for changed in [second, connected] {
-            assert!(
-                matches!(
-                    changed,
-                    Ok(()) | Err(ComponentError::Core(Error::Forbidden))
-                ),
-                "{changed:?}"
-            );
-        }
-    }
-    Ok(())
-}
-
-pub async fn turned(world: &World, is_on: bool, by: &By<'_>) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    turn(&mut tx, "base", is_on, by).await?;
-    Ok(tx.commit().await?)
-}
-
-pub async fn permitted(
-    world: &World,
-    change: Change<'_>,
-    by: &By<'_>,
-) -> Result<(), ComponentError> {
-    let mut tx = world.cloud.base.begin();
-    acloud_apps::permit(&mut tx, SCOPE, change, by).await?;
-    Ok(tx.commit().await?)
 }

@@ -20,6 +20,7 @@ pub mod pages;
 mod permanent;
 mod permit;
 pub mod registries;
+pub mod registry_token;
 mod resolve;
 mod schema;
 mod served_table;

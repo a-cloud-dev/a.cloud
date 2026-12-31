@@ -1463,6 +1463,33 @@ route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
+id = "admin.private-registries"
+area = "admin"
+title = "Read a private registry with a token: enter, replace and remove it, see who set it and when, and read in plain words why a registry does not answer"
+status = "done"
+endpoints = [
+  "PUT /admin/store/registries/{id}/token",
+  "DELETE /admin/store/registries/{id}/token",
+]
+tests = [
+  "server/tests/component_http/store_token.rs::an_app_of_a_private_source_is_installed_with_its_token",
+  "server/tests/component_http/store_token.rs::a_source_is_added_with_its_token_and_a_wrong_one_says_so",
+  "server/tests/component_http/store_token.rs::a_token_stays_out_of_logs_answers_the_trail_and_backups",
+  "server/tests/component_http/store_token.rs::a_token_ends_with_the_place_it_was_entered_for",
+  "server/tests/component_http/store_token.rs::a_token_needs_an_encrypted_way",
+  "server/tests/component_http/store_token.rs::a_token_that_cannot_be_opened_is_asked_for_again_and_nothing_is_sent",
+  "crates/core/tests/plugin_registry.rs::a_token_moves_with_the_path_and_not_to_another_host_port_or_scheme",
+  "crates/core/tests/plugin_registry.rs::a_token_for_an_address_that_moved_meanwhile_is_not_kept",
+  "crates/plugins/tests/registry_token.rs::the_registry_gets_the_token_for_its_index_its_signature_and_its_packages",
+  "crates/plugins/tests/registry_token.rs::another_host_port_or_scheme_never_gets_the_token",
+  "crates/plugins/tests/registry_token.rs::nobody_gets_the_token_after_a_redirect_not_even_the_registry",
+  "crates/plugins/tests/registry_token.rs::a_refusal_says_what_is_wrong_and_never_the_token",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Menu of a registry: Enter read token, Replace read token, Remove read token"
+
+[[feature]]
 id = "admin.component-plugins"
 area = "admin"
 title = "Component plugins: trust a registry, install signed components, review what they ask for and which database migrations wait, approve bindings and grants, activate, revoke and roll back a generation, write settings, and call a plugin that uses identity, sharing, its database, settings and log over HTTP"

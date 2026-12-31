@@ -70,6 +70,8 @@ fn default_zone() -> String {
 }
 
 mod client;
+mod token;
 mod transport;
 
 pub use client::{FetchIndexResult, RegistryClient};
+pub use token::{RegistryToken, TokenFault};

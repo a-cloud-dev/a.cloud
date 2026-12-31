@@ -273,6 +273,7 @@ fn package_failure(error: PluginError) -> Failure {
         | PluginError::InvalidSignature(msg)
         | PluginError::Runtime(msg) => Failure::invalid("plugin", msg),
         PluginError::CapabilityDenied(msg) => Failure::invalid("capability", msg),
+        PluginError::Token(fault) => Failure::invalid("token", fault.to_string()),
         PluginError::NotFound(_) => Failure::from(laravel::abort(404)),
         PluginError::Core(err) => Failure::from(err),
     }

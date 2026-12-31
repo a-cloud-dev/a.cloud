@@ -121,7 +121,7 @@ pub use opening::{
 pub use outgoing::*;
 pub use plugins::{
     ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
-    PluginRegistryView, PluginStoreView,
+    PluginRegistryView, PluginStoreView, RegistryTokenRequest, RegistryTokenView,
 };
 pub use preferences::{Preferences, ThemeRequest};
 pub use reading::{

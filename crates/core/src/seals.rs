@@ -5,10 +5,11 @@ use serde_json::Value;
 use crate::Cloud;
 use crate::iam::By;
 
-pub const SEALED_COLUMNS: [(&str, &str); 7] = [
+pub const SEALED_COLUMNS: [(&str, &str); 8] = [
     ("login_sessions", "id_token_sealed"),
     ("oidc_providers", "client_secret_sealed"),
     ("plugin_keys", "sealed"),
+    ("plugin_registries", "token_sealed"),
     ("plugin_secrets", "sealed"),
     ("plugin_sql_logins", "sealed_password"),
     ("plugin_webhooks", "sealed"),

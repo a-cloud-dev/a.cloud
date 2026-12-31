@@ -2,7 +2,7 @@ use reqwest::{Response, StatusCode};
 use serde::Deserialize;
 
 use super::transport::{Transport, failed, read_limited, require_success};
-use super::{RegistryIndex, RegistryPackageEntry};
+use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
 use crate::manifest::valid_plugin_id;
@@ -33,7 +33,21 @@ pub struct RegistryClient {
 impl RegistryClient {
     pub fn new(origin: acloud_outbound::Client, public: acloud_outbound::Client) -> Self {
         Self {
-            transport: Transport { origin, public },
+            transport: Transport {
+                origin,
+                public,
+                token: None,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn carrying(&self, token: Option<RegistryToken>) -> Self {
+        Self {
+            transport: Transport {
+                token,
+                ..self.transport.clone()
+            },
         }
     }
 

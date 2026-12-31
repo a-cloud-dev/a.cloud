@@ -10,6 +10,7 @@ use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
 use super::model::{PluginRegistry, is_registry_key};
+use super::registry_token::{forget, is_same_place};
 
 const MOVE: &str = "UPDATE plugin_registries r
     SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
@@ -74,6 +75,9 @@ async fn relocate(
             ("to".to_owned(), without_secrets(&source.url)),
         ]));
     append(c, &[event]).await?;
+    if !is_same_place(&moved_from, &source.url) {
+        forget(c, &source.id, by).await?;
+    }
     Ok(source)
 }
 

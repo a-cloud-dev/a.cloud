@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 use acloud_plugins::{build_acpkg, sign_bytes};
 use axum::Router;
 use axum::extract::State;
-use axum::http::{StatusCode, Uri};
+use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::{self, Fixture};
 use crate::component_http::registry_index::registry_index;
+use crate::component_http::store_door::Door;
 use crate::component_http::world::World;
 
 pub const REGISTRY: &str = "fixtures";
@@ -23,6 +24,7 @@ type Files = Arc<RwLock<HashMap<String, Vec<u8>>>>;
 
 #[derive(Clone)]
 struct Served {
+    door: Door,
     files: Files,
     held: tokio::sync::watch::Sender<bool>,
     downloads: Arc<AtomicUsize>,
@@ -105,6 +107,7 @@ impl Release {
 pub struct Shelf {
     pub url: String,
     pub files: Files,
+    pub door: Door,
     signer: SigningKey,
     held: tokio::sync::watch::Sender<bool>,
     downloads: Arc<AtomicUsize>,
@@ -119,7 +122,10 @@ impl Drop for Shelf {
 
 const MOVED_TO: &[u8] = b"moved-to:";
 
-async fn serve(State(served): State<Served>, uri: Uri) -> Response {
+async fn serve(State(served): State<Served>, uri: Uri, headers: HeaderMap) -> Response {
+    if !served.door.lets_in(uri.path(), &headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     if uri.path().ends_with(".acpkg") {
         served.downloads.fetch_add(1, Ordering::SeqCst);
         let _ = served.held.subscribe().wait_for(|held| !held).await;
@@ -142,7 +148,9 @@ impl Shelf {
         let files = Files::default();
         let held = tokio::sync::watch::Sender::new(false);
         let downloads = Arc::new(AtomicUsize::new(0));
+        let door = Door::default();
         let served = Served {
+            door: door.clone(),
             files: files.clone(),
             held: held.clone(),
             downloads: downloads.clone(),
@@ -154,6 +162,7 @@ impl Shelf {
         Self {
             url,
             files,
+            door,
             signer: SigningKey::from_bytes(&[42; 32]),
             held,
             downloads,

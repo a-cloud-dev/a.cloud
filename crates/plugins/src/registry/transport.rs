@@ -1,16 +1,20 @@
 use acloud_outbound::Client;
-use reqwest::header::{IF_NONE_MATCH, LOCATION};
-use reqwest::{Method, Response, StatusCode};
-use url::Url;
+use reqwest::header::{ACCEPT, AUTHORIZATION, IF_NONE_MATCH, LOCATION};
+use reqwest::{Method, RequestBuilder, Response, StatusCode};
+use url::{Origin, Url};
 
+use super::token::{RegistryToken, TokenFault};
 use crate::error::{PluginError, Result};
 
 const MAX_REDIRECTS: usize = 3;
+const GITHUB: &str = "https://api.github.com";
+const GITHUB_FILE: &str = "application/vnd.github.raw+json";
 
 #[derive(Clone, Debug)]
 pub(super) struct Transport {
     pub(super) origin: Client,
     pub(super) public: Client,
+    pub(super) token: Option<RegistryToken>,
 }
 
 impl Transport {
@@ -22,24 +26,28 @@ impl Transport {
     ) -> Result<Response> {
         let home = address(registry)?.origin();
         let mut next = address(url)?;
+        let token = self.token.as_ref().filter(|_| next.origin() == home);
+        let mut token = token.and_then(|token| token.header_for(&next));
         for _ in 0..=MAX_REDIRECTS {
-            let client = if next.origin() == home {
-                &self.origin
-            } else {
-                &self.public
-            };
-            let mut request = client
-                .request(Method::GET, next.as_str())
-                .map_err(|_| failed("an address points outside the registry and is not public"))?;
+            let mut request = self.request(&home, &next)?;
             if let Some(etag) = etag {
                 request = request.header(IF_NONE_MATCH, etag);
+            }
+            let sent = token.take();
+            let is_known = sent.is_some();
+            if let Some(token) = sent {
+                request = request.header(AUTHORIZATION, token);
             }
             let response = request
                 .send()
                 .await
                 .map_err(|_| failed("the registry could not be reached"))?;
             if !is_redirect(response.status()) {
-                return Ok(response);
+                let asks_for_one = self.token.is_none() && next.origin() == home;
+                return match refusal(response.status(), is_known, asks_for_one) {
+                    Some(fault) => Err(fault.into()),
+                    None => Ok(response),
+                };
             }
             next = response
                 .headers()
@@ -51,10 +59,36 @@ impl Transport {
         Err(failed("the registry redirected too often"))
     }
 
+    fn request(&self, home: &Origin, target: &Url) -> Result<RequestBuilder> {
+        let client = if target.origin() == *home {
+            &self.origin
+        } else {
+            &self.public
+        };
+        let request = client
+            .request(Method::GET, target.as_str())
+            .map_err(|_| failed("an address points outside the registry and is not public"))?;
+        Ok(if target.origin().ascii_serialization() == GITHUB {
+            request.header(ACCEPT, GITHUB_FILE)
+        } else {
+            request
+        })
+    }
+
     pub(super) async fn file(&self, registry: &str, url: &str) -> Result<Response> {
         let response = self.get(registry, url, None).await?;
         require_success(&response)?;
         Ok(response)
+    }
+}
+
+fn refusal(status: StatusCode, is_known: bool, asks_for_one: bool) -> Option<TokenFault> {
+    match (status.as_u16(), is_known) {
+        (401, true) => Some(TokenFault::Refused),
+        (401, false) if asks_for_one => Some(TokenFault::Needed),
+        (403, true) => Some(TokenFault::Forbidden),
+        (404, true) => Some(TokenFault::Unseen),
+        _ => None,
     }
 }
 

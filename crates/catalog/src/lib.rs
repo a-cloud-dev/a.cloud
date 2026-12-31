@@ -2,6 +2,7 @@ use acloud_base::Db;
 use acloud_files::blobs::Blobs;
 use acloud_plugins::RegistryClient;
 use acloud_runtime::HostInterfaces;
+use acloud_store::SecretVault;
 
 mod admission;
 mod agreed;
@@ -24,6 +25,7 @@ mod sources;
 mod standing;
 mod stored;
 mod sync;
+mod token;
 mod turned_off;
 mod views;
 
@@ -46,6 +48,7 @@ pub use sources::{NewSource, add_source, read_due_sources, sources, sync_source}
 pub use standing::Standing;
 pub use stored::Intact;
 pub use sync::SourceError;
+pub use token::{forget_token, set_token};
 pub use turned_off::turned_off;
 pub use views::Filter;
 
@@ -61,6 +64,7 @@ pub struct At<'a> {
     pub db: &'a Db,
     pub blobs: &'a Blobs,
     pub client: &'a RegistryClient,
+    pub vault: &'a dyn SecretVault,
     pub host: &'a HostSide,
     pub kept_ports: [u16; 2],
 }

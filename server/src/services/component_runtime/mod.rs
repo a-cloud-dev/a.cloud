@@ -9,6 +9,7 @@ mod around;
 mod headers;
 mod installations;
 
+pub(crate) use around::AppKeyVault;
 use around::Around;
 
 pub(crate) use acloud_engine::Failure as RuntimeFailure;

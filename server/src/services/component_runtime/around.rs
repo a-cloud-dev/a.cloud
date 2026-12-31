@@ -63,7 +63,7 @@ impl Surroundings for Around {
     }
 }
 
-struct AppKeyVault;
+pub(crate) struct AppKeyVault;
 
 impl SecretVault for AppKeyVault {
     fn seal(&self, plain: &str) -> Result<String, VaultError> {

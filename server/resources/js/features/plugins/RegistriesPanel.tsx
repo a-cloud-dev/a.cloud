@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { PlusIcon, RefreshCwIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import type { PluginRegistryView } from '@/types/api'
 import { useT } from '@/i18n'
-import { Frame } from '@/ui/Box'
+import { serverError } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/Fields'
 import { FormDialog } from '@/ui/FormDialog'
-import { StatusChip } from '@/ui/kit'
+import { RegistryRow } from './RegistryRow'
+import { TokenField } from './RegistryToken'
 
 type Props = {
   registries: PluginRegistryView[]
@@ -25,6 +26,7 @@ function AddRegistryDialog({ onClose }: { onClose: () => void }) {
           <TextField name="name" label={t('admin.store.registryName')} error={error('name')} required />
           <TextField name="url" label={t('admin.store.registryUrl')} error={error('url')} required />
           <TextField name="publicKeyEd25519" label={t('admin.store.registryKey')} helper={t('admin.store.registryKeyRequired')} error={error('publicKeyEd25519')} required />
+          <TokenField error={error('token')} />
         </>
       )}
     </FormDialog>
@@ -34,37 +36,18 @@ function AddRegistryDialog({ onClose }: { onClose: () => void }) {
 export function RegistriesPanel({ registries, syncingId, onSync }: Props) {
   const t = useT()
   const [adding, setAdding] = useState(false)
-  const unreachable = registries.filter((found) => found.syncError !== null && found.syncedAt === null)
+  const troubled = registries.filter((found) => found.syncError !== null)
 
   return (
     <Card title={t('admin.store.registries')} description={t('admin.store.registriesBody')}>
       <div className="flex flex-col gap-4">
-        {unreachable.map((found) => (
-          <Callout key={found.id} tone="danger" title={t('admin.store.registryUnreachable', { name: found.name })}>
-            <p className="break-words font-mono text-xs">{found.syncError}</p>
+        {troubled.map((found) => (
+          <Callout key={found.id} tone="danger" title={t(found.syncedAt === null ? 'admin.store.registryUnreachable' : 'admin.store.registryTrouble', { name: found.name })}>
+            <p className="break-words">{serverError(t, found.syncError)}</p>
           </Callout>
         ))}
-        {registries.map((reg) => (
-          <Frame key={reg.id} className="p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-foreground">{reg.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{reg.url}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusChip tone="neutral" label={`${reg.pluginCount}`} />
-                <Button
-                  variant="outlined"
-                  compact
-                  icon={RefreshCwIcon}
-                  disabled={syncingId === reg.id}
-                  onClick={() => onSync(reg.id)}
-                >
-                  {t('admin.store.sync')}
-                </Button>
-              </div>
-            </div>
-          </Frame>
+        {registries.map((found) => (
+          <RegistryRow key={found.id} registry={found} isSyncing={syncingId === found.id} onSync={() => onSync(found.id)} />
         ))}
         <div className="flex justify-end">
           <Button variant="filled" icon={PlusIcon} onClick={() => setAdding(true)}>

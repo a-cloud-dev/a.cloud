@@ -54,6 +54,13 @@ const CODES: Record<string, MessageKey> = {
   zones_lock_out: 'error.code.zones_lock_out',
   issuer_refused: 'error.code.issuer_refused',
   issuer_unreachable: 'error.code.issuer_unreachable',
+  registry_token_needed: 'error.code.registry_token_needed',
+  registry_token_refused: 'error.code.registry_token_refused',
+  registry_token_forbidden: 'error.code.registry_token_forbidden',
+  registry_token_unseen: 'error.code.registry_token_unseen',
+  registry_token_invalid: 'error.code.registry_token_invalid',
+  registry_token_unencrypted: 'error.code.registry_token_unencrypted',
+  registry_token_unreadable: 'error.code.registry_token_unreadable',
 }
 
 const CODE_SHAPE = /^([a-z]+(?:_[a-z]+)*)(?::(\d+))?$/
