@@ -63,7 +63,7 @@ test('servers, keys and what was turned off offer nothing to change', async () =
 })
 
 test('an app whose only permission was withdrawn is not said to need none', async () => {
-  const entry = { permission: { capability: 'config', resource: null }, title: 'Read its settings', hint: '', isNew: false, isTurnedOff: true } as StorePermissionView
+  const entry: StorePermissionView = { permission: { capability: 'config', resource: null }, title: 'Read its settings', hint: '', isNew: false, isTurnedOff: true }
   await show(<PermissionList entries={[entry]} />)
   expect(text()).toBe('All permissions of this app are turned off.')
 

@@ -65,6 +65,7 @@ test.describe('in German', () => {
     await expect(page.getByRole('heading', { name: 'Aus einer Datei verwaltet', level: 1 })).toBeVisible()
     const runs = page.getByRole('list', { name: 'Was terraform-prod gerade einrichtet' })
     await expect(runs.getByText('intranet')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Übersicht' })).toBeVisible()
     await shoot(page, 'haengt')
     await runs.getByRole('button', { name: 'Beenden' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()

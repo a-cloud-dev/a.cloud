@@ -23,7 +23,7 @@ export const de = {
   'admin.managers.ability.write': 'Apps installieren und einrichten',
   'admin.managers.ability.writeHint': 'Auch Änderungen planen, Apps aktualisieren und an- oder abschalten.',
   'admin.managers.ability.approve': 'Neue Berechtigungen erlauben',
-  'admin.managers.ability.approveHint': 'Apps bekommen die Berechtigungen aus der Datei, ohne dass jemand gefragt wird.',
+  'admin.managers.ability.approveHint': 'Apps bekommen die Berechtigungen und neuen Passwörter aus der Datei, ohne dass jemand gefragt wird.',
   'admin.managers.ability.approveWarning': 'Wer diesen Schlüssel hat, kann Apps mehr Berechtigungen geben, ohne dich zu fragen.',
   'admin.managers.ability.sources': 'App-Quellen ändern',
   'admin.managers.ability.sourcesHint': 'Woher Apps kommen dürfen. Gilt für die ganze a.cloud.',

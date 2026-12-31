@@ -23,7 +23,7 @@ export const en = {
   'admin.managers.ability.write': 'Install and set up apps',
   'admin.managers.ability.writeHint': 'Also plan changes, update apps and switch them on or off.',
   'admin.managers.ability.approve': 'Allow new permissions',
-  'admin.managers.ability.approveHint': 'Apps get the permissions the file names without anyone being asked.',
+  'admin.managers.ability.approveHint': 'Apps get the permissions and new passwords the file names without anyone being asked.',
   'admin.managers.ability.approveWarning': 'Whoever has this key can give apps more permissions without asking you.',
   'admin.managers.ability.sources': 'Change app sources',
   'admin.managers.ability.sourcesHint': 'Where apps may come from. Applies to the whole a.cloud.',
