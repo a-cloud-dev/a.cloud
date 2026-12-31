@@ -78,7 +78,7 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>, is_offline: bool)
         pages: &environment,
     };
     output.copy_folder(&root.join("site/assets"), "assets")?;
-    site.home(root, &apps)?;
+    let outdated = site.home(root, &apps)?;
     site.docs(&docs, &apps)?;
     site.store(&apps)?;
     site.write("404.html", "lost.html", Value::UNDEFINED)?;
@@ -93,7 +93,8 @@ pub fn build(root: &Path, instead: &BTreeMap<String, PathBuf>, is_offline: bool)
     });
     std::fs::write(root.join("target/handbook.json"), handbook.to_string())
         .map_err(|cause| Error::about("handbook.json", cause))?;
-    Ok(format!("{count} pages in {}", output.folder().display()))
+    let pages = format!("{count} pages in {}", output.folder().display());
+    Ok([outdated, vec![pages]].concat().join("\n"))
 }
 
 fn environment<'a>(root: &Path, config: &Config, parts: &[Part]) -> Result<Environment<'a>> {

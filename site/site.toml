@@ -4,50 +4,104 @@ language = "en"
 registry = "https://raw.githubusercontent.com/a-cloud-dev/registry/main/index.json"
 categories_from = 12
 highlight = "calendar"
-allowed_example = "calendar"
 
-[[strip]]
-app = "files"
-picture = "docs/images/files.webp"
-says = "Folders, sharing, versions and trash."
-own = { name = "Files", icon = "site/icons/files.svg" }
-
-[[strip]]
-app = "calendar"
-picture = "week.webp"
-says = "Drag, colour and share your week."
-
-[[strip]]
-app = "office"
-picture = "document.webp"
-says = "Documents, spreadsheets and slides."
-
-[[strip]]
-app = "pdf"
-picture = "edit.webp"
-says = "Read, mark, change and redact."
-
-[[strip]]
+[[day]]
+id = "invitation"
 app = "mail"
-picture = "list.png"
-says = "Your mailbox beside your files."
+title = "Answer invitations in Mail"
+says = "Accepted meetings appear in Calendar."
+alt = "An invitation in Mail with the answers Yes, Maybe and No"
+taken = { app = "mail", version = "0.8.12" }
 
-[[strip]]
+[[day]]
+id = "week"
+app = "calendar"
+title = "Plan your week"
+says = "Share calendars, invite people and sync with your phone."
+alt = "A week in Calendar"
+taken = { app = "calendar", version = "3.11.0" }
+
+[[day]]
+id = "files"
+title = "Save attachments to Files"
+says = "All attachments of a mail in one step."
+alt = "A mail with three attachments that were saved to Files"
+taken = { app = "mail", version = "next" }
+
+[[day]]
+id = "chat"
 app = "chat"
-picture = "chat.webp"
-says = "Chats, teams and polls."
+title = "Share files in Chat"
+says = "Chat links to the file. Only people with access can open it."
+alt = "A message in Chat with three files"
+beside = "The same message for a person without access: A file you cannot see"
+taken = { app = "chat", version = "0.3.9" }
 
-[[strip]]
+[[day]]
+id = "document"
+app = "office"
+title = "Edit Word, Excel and PowerPoint files"
+says = "In the browser, together with others."
+alt = "A Word document in Office that two people edit"
+taken = { app = "office", version = "0.5.6" }
+
+[[day]]
+id = "pdf"
+app = "pdf"
+title = "Comment on PDFs"
+says = "Comments are saved in the file, so other PDF programs show them too."
+alt = "A PDF with a highlighted sentence and comments"
+taken = { app = "pdf", version = "0.3.3" }
+
+[[day]]
+id = "board"
 app = "projects"
-picture = "board.webp"
-says = "Boards, backlog and planning."
+title = "Keep track of work"
+says = "Boards, sprints and due dates."
+alt = "A sprint board in Projects"
+taken = { app = "projects", version = "3.9.0" }
 
-[[strip]]
+[[evening]]
+id = "versions"
 app = "wiki"
-picture = "read.webp"
-says = "What your team knows, with comments."
+title = "Write things down"
+says = "Pages for your team, with every version kept."
+alt = "Two versions of a page in the Wiki, compared"
+taken = { app = "wiki", version = "0.3.4" }
 
-[[strip]]
-app = "contacts"
-picture = "list.webp"
-says = "Everyone you know, on every device."
+[[evening]]
+id = "rights"
+title = "See what an app can access"
+says = "Before you install it. You can switch it off at any time."
+alt = "The list of what Calendar may do, in the App Store"
+taken = { app = "calendar", version = "3.11.0" }
+
+[[coming]]
+app = "whiteboard"
+name = "Whiteboard"
+says = "Draw together"
+
+[[coming]]
+app = "latex"
+name = "LaTeX"
+says = "Write papers"
+
+[[coming]]
+app = "documents"
+name = "Documents"
+says = "Find scanned paper"
+
+[[coming]]
+app = "photos"
+name = "Photos"
+says = "Your photo library"
+
+[[coming]]
+app = "forms"
+name = "Forms"
+says = "Surveys and requests"
+
+[[coming]]
+app = "orgchart"
+name = "Org chart"
+says = "Teams and roles"

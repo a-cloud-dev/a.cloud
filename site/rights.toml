@@ -7,6 +7,7 @@ of = [
   "acloud:platform/search",
   "acloud:platform/live",
   "acloud:platform/config",
+  "acloud:device-store",
 ]
 
 [[group]]

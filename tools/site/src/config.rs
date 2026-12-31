@@ -14,24 +14,37 @@ pub struct Settings {
     pub registry: Option<String>,
     pub categories_from: usize,
     pub highlight: String,
-    pub allowed_example: String,
-    pub strip: Vec<Shown>,
+    pub day: Vec<Step>,
+    pub evening: Vec<Step>,
+    #[serde(default)]
+    pub coming: Vec<Next>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Shown {
-    pub app: String,
-    pub picture: String,
+pub struct Step {
+    pub id: String,
+    pub app: Option<String>,
+    pub title: String,
     pub says: String,
-    pub own: Option<Own>,
+    pub alt: String,
+    pub beside: Option<String>,
+    pub taken: Taken,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Own {
+pub struct Taken {
+    pub app: String,
+    pub version: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Next {
+    pub app: String,
     pub name: String,
-    pub icon: String,
+    pub says: String,
 }
 
 #[derive(Deserialize)]

@@ -36,11 +36,28 @@ address = "https://example.org"
 language = "en"
 categories_from = 1
 highlight = "notes"
-allowed_example = "notes"
-[[strip]]
+[[day]]
+id = "write"
 app = "notes"
-picture = "page.webp"
-says = "Write."
+title = "Write"
+says = "Lists."
+alt = "A list"
+beside = "One line"
+taken = { app = "notes", version = "0.9.0" }
+[[evening]]
+id = "rights"
+title = "Look"
+says = "Before."
+alt = "Rights"
+taken = { app = "notes", version = "1.0.0" }
+[[coming]]
+app = "notes"
+name = "Notes"
+says = "Already there"
+[[coming]]
+app = "boats"
+name = "Boats"
+says = "Sail"
 "#;
 const SOURCES: &str = r#"
 core = { repository = "https://example.org/core" }
@@ -121,6 +138,21 @@ impl Small {
         std::fs::copy(&picture, small.root().join("docs/page.webp")).unwrap();
         let shot = small.root().join(app).join("assets/page.webp");
         std::fs::copy(&picture, shot).unwrap();
+        for name in ["notes", "boats", "rights"] {
+            small.write(&format!("site/icons/{name}.svg"), "<svg/>");
+        }
+        for name in [
+            "write",
+            "write-dark",
+            "write-phone",
+            "write-beside",
+            "rights",
+            "rights-phone",
+        ] {
+            let name = format!("site/pictures/start/{name}.webp");
+            small.write(&name, "");
+            std::fs::copy(&picture, small.root().join(name)).unwrap();
+        }
         small
     }
 
@@ -145,10 +177,13 @@ impl Small {
     }
 
     fn built(&self, is_offline: bool) -> Result<(), String> {
+        self.said(is_offline).map(|_| ())
+    }
+
+    fn said(&self, is_offline: bool) -> Result<String, String> {
         let instead = ["sdk", "plugins"].map(|name| (name.to_owned(), self.root().join(name)));
         let instead: BTreeMap<String, PathBuf> = instead.into_iter().collect();
-        let built = build(self.root(), &instead, is_offline);
-        built.map(|_| ()).map_err(|cause| cause.to_string())
+        build(self.root(), &instead, is_offline).map_err(|cause| cause.to_string())
     }
 
     fn page(&self, path: &str) -> String {
@@ -296,7 +331,29 @@ fn the_store_opens_with_the_first_listed_app() {
     assert!(app.contains("How to install") && !app.contains("being prepared"));
     assert!(app.contains("The first one") && !app.contains("Not out yet"));
     assert!(!small.page("apps/index.html").contains("being prepared"));
-    assert!(small.page("index.html").contains("2.5.0"));
+    let home = small.page("index.html");
+    assert!(home.contains("2.5.0"));
+    assert!(home.contains("<b>Boats</b>Sail") && !home.contains("Already there"));
+}
+
+#[test]
+fn a_step_shows_its_picture_for_both_themes_and_sizes_and_an_old_picture_is_named() {
+    let small = Small::new();
+
+    let said = small.said(true).unwrap();
+
+    let home = small.page("index.html");
+    for file in [
+        "write.webp",
+        "write-dark.webp",
+        "write-phone.webp",
+        "write-beside.webp",
+        "rights-phone.webp",
+    ] {
+        assert!(home.contains(&format!("/a.cloud/pictures/start/{file}")));
+    }
+    assert!(said.contains("\"write\" shows Notes 0.9.0, the app is at 1.0.0"));
+    assert!(!said.contains("\"rights\""));
 }
 
 #[test]
