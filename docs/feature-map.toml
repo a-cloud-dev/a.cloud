@@ -1451,6 +1451,8 @@ tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_what_the_assistant_asked_and_nobody_answered",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_a_finished_installation_after_a_day",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
   "crates/core/tests/it/user_expiry.rs::an_account_restored_after_it_was_selected_is_not_erased",
   "crates/core/tests/it/user_expiry.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
