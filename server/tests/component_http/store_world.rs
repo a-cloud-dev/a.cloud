@@ -17,6 +17,8 @@ use crate::component_http::registry_index::registry_index;
 use crate::component_http::store_door::Door;
 use crate::component_http::world::World;
 
+pub use crate::component_http::store_answers::{confirming, edges, wanted};
+
 pub const REGISTRY: &str = "fixtures";
 pub const ICON: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#345"/></svg>"##;
 
@@ -141,6 +143,10 @@ async fn serve(State(served): State<Served>, uri: Uri, headers: HeaderMap) -> Re
 
 impl Shelf {
     pub async fn open() -> Self {
+        Self::signed_by(42).await
+    }
+
+    pub async fn signed_by(seed: u8) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind registry");
@@ -163,7 +169,7 @@ impl Shelf {
             url,
             files,
             door,
-            signer: SigningKey::from_bytes(&[42; 32]),
+            signer: SigningKey::from_bytes(&[seed; 32]),
             held,
             downloads,
             serving,
@@ -336,55 +342,6 @@ impl World {
         });
         (rows, count_files(&self.database.blob_directory()))
     }
-}
-
-pub fn edges(view: &Value) -> Value {
-    view["connections"]
-        .as_array()
-        .expect("connections")
-        .iter()
-        .map(|connection| connection["edge"].clone())
-        .collect()
-}
-
-pub fn wanted(version: &Value) -> Vec<Value> {
-    version["permissions"]
-        .as_array()
-        .expect("permissions")
-        .iter()
-        .map(|view| view["permission"].clone())
-        .collect()
-}
-
-pub fn confirming(offer: &Value) -> Value {
-    let each = |list: &str, part: &str| -> Vec<Value> {
-        offer[list]
-            .as_array()
-            .expect("a list")
-            .iter()
-            .map(|view| view[part].clone())
-            .collect()
-    };
-    json!({
-        "registryId": offer["registryId"],
-        "sha256": offer["sha256"],
-        "expectedRevision": offer["revision"],
-        "permissions": each("permissions", "permission"),
-        "connections": each("connections", "edge"),
-        "choices": [],
-        "subscriptions": heard(offer),
-        "turnOn": offer["turnsOn"],
-    })
-}
-
-pub fn heard(offer: &Value) -> Vec<Value> {
-    offer["subscriptions"]
-        .as_array()
-        .expect("subscriptions")
-        .iter()
-        .filter(|view| view["isAvailable"] == true)
-        .map(|view| view["subscription"].clone())
-        .collect()
 }
 
 fn count_files(folder: &std::path::Path) -> usize {

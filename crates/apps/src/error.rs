@@ -16,6 +16,8 @@ pub enum ComponentError {
         "Another publisher's app named {plugin} left its data here. Delete that data in the App Store first."
     )]
     LeftData { plugin: String },
+    #[error("{plugin} is only updated from the registry it came from")]
+    OtherSource { plugin: String },
     #[error("component admission is no longer authorized")]
     AdmissionRefused,
     #[error("{plugin} already answers {claim}")]

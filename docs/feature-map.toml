@@ -1463,6 +1463,23 @@ route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
+id = "store.sources"
+area = "admin"
+title = "Choose the source of an app that several registries offer, by name and address; its updates then come from there"
+status = "done"
+endpoints = ["GET /store/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_sources.rs::an_app_of_two_sources_waits_for_a_choice_between_them",
+  "server/tests/component_http/store_sources.rs::an_installed_app_is_updated_only_by_the_source_it_came_from",
+  "server/tests/component_http/store_sources.rs::an_entry_with_a_name_no_app_can_have_is_left_out_and_reported",
+  "crates/core/tests/component_activation/publisher.rs::an_app_is_only_updated_from_the_registry_it_came_from",
+  "server/resources/js/features/store/Sources.dom.test.tsx::each source shows its name and address and installs from there",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Several sources offer this app, Install"
+
+[[feature]]
 id = "admin.private-registries"
 area = "admin"
 title = "Read a private registry with a token: enter, replace and remove it, see who set it and when, and read in plain words why a registry does not answer"

@@ -1,8 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::Artwork;
+use crate::ids::is_free_id;
 use crate::listing::Listing;
 use crate::manifest_sections::{ConnectSection, LookupsSection, PortSection};
 
@@ -55,6 +56,25 @@ pub struct RegistryIndex {
     pub packages: Vec<RegistryPackageEntry>,
     #[serde(default)]
     pub highlighted: Option<String>,
+}
+
+impl RegistryIndex {
+    #[must_use]
+    pub fn with_sound_names(self) -> (Self, Vec<String>) {
+        let mut known = BTreeSet::new();
+        let mut problems = Vec::new();
+        let mut packages = Vec::new();
+        for entry in self.packages {
+            if !is_free_id(&entry.id) {
+                problems.push(format!("{}: this cannot be the name of an app", entry.id));
+            } else if known.insert(entry.id.clone()) {
+                packages.push(entry);
+            } else {
+                problems.push(format!("{}: the registry lists it twice", entry.id));
+            }
+        }
+        (Self { packages, ..self }, problems)
+    }
 }
 
 fn default_cat() -> String {

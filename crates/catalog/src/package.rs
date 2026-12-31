@@ -6,7 +6,7 @@ use acloud_store::Migration;
 use bytes::Bytes;
 
 use super::admission::{PackageError, interfaces, migrations};
-use super::catalog::Offered;
+use super::choice::Offered;
 use super::examined::Signed;
 use super::page::{StoredPage, stored_page};
 use super::token::client_for;

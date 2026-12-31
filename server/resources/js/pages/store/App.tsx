@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
-import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList, problemOf } from '@/features/store/light'
+import { AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList, problemOf, Sources } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
@@ -112,6 +112,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
         <Installations list={installations} about={card.id} />
         {problem ? <Callout>{problem}</Callout> : null}
         <AppNeeds id={card.id} name={card.name} needs={card.needs} />
+        <Sources app={app} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-3">
@@ -123,7 +124,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
         </div>
         <Facts app={app} />
       </div>
-      {app.offer && card.needsCloud === null ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}
+      {app.offer && card.needsCloud === null ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} source={app.source} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}
     </Page>
   )
 }

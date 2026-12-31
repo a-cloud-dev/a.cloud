@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::{PluginManifest, valid_plugin_id};
+use crate::ids::valid_name;
+use crate::manifest::PluginManifest;
 use crate::manifest_sections::{
     ConnectSection, Hosts, JobSection, PortSection, ServerSection, SigningSection,
     SubscriptionSection, WebhookSection,
@@ -174,7 +175,7 @@ fn are_subscriptions(found: &[SubscriptionSection]) -> bool {
 }
 
 fn is_party(name: &str) -> bool {
-    valid_plugin_id(name) || is_field_interface(name)
+    valid_name(name) || is_field_interface(name)
 }
 
 fn is_interval(text: &str) -> bool {

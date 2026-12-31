@@ -572,9 +572,9 @@ export type StorageUserView = { id: number, username: string, displayName: strin
 
 export type StoreAppState = "available" | "installed" | "update";
 
-export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
+export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, source: string | null, sources: Array<StoreSourceView>, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, mustChooseSource: boolean, };
 
 export type StoreChoice = { interface: string, provider: string, };
 
@@ -603,6 +603,8 @@ export type StoreRefusalKind = "permission" | "connection" | "event";
 export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
 
 export type StoreSection = "discover" | "installed" | "updates";
+
+export type StoreSourceView = { registryId: string, name: string, url: string, publisher: string, version: string, };
 
 export type StoreSubscription = { consumer: string, consumerDigest: string, source: string, name: string, };
 

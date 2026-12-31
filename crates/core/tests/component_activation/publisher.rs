@@ -4,6 +4,7 @@ use acloud_core::testing::committed;
 use serde_json::json;
 use sqlx::PgPool;
 
+use crate::samples::source;
 use crate::support::{SCOPE, TestResult, World, authority_of, spec, world};
 
 const BLOBS: &str = "acloud:platform/config";
@@ -14,6 +15,15 @@ async fn publish(
     plugin: &str,
     version: &str,
     authority: &str,
+) -> Result<(), ComponentError> {
+    publish_from(world, (plugin, version), authority, None).await
+}
+
+async fn publish_from(
+    world: &World,
+    (plugin, version): (&str, &str),
+    authority: &str,
+    source: Option<&str>,
 ) -> Result<(), ComponentError> {
     let digest = blake3::hash(format!("{plugin}@{version}@{authority}").as_bytes()).to_hex();
     let manifest = json!({"capabilities": {"scopes": [BLOBS]}});
@@ -33,7 +43,7 @@ async fn publish(
                 exports: &[],
                 migrations: &[],
                 files: &[],
-                registry_id: None,
+                registry_id: source,
             },
             &By::System("test"),
         )
@@ -82,6 +92,34 @@ async fn another_trusted_authority_cannot_take_over_a_plugin_and_its_grants(
     );
     assert_eq!(owners(&world, "app").await?, [authority_of("app")]);
     publish(&world, "app", "2.0.0", &authority_of("app")).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_app_is_only_updated_from_the_registry_it_came_from(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    world.trust("maker", true).await?;
+    for id in ["first", "second"] {
+        let source = acloud_apps::PluginRegistry {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            url: format!("https://{id}.example.test/index.json"),
+            ..source()
+        };
+        committed(&world.cloud, async |tx| {
+            acloud_apps::registries::add(tx, &source, &By::System("test")).await
+        })
+        .await?;
+    }
+    publish_from(&world, ("app", "1.0.0"), "maker", Some("first")).await?;
+    for other in [Some("second"), None] {
+        let outcome = publish_from(&world, ("app", "2.0.0"), "maker", other).await;
+        assert!(
+            matches!(outcome, Err(ComponentError::OtherSource { ref plugin }) if plugin == "app"),
+            "{outcome:?}"
+        );
+    }
+    publish_from(&world, ("app", "2.0.0"), "maker", Some("first")).await?;
     Ok(())
 }
 

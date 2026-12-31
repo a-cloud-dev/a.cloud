@@ -47,7 +47,7 @@ const offer = (changes: Partial<StoreOfferView>): StoreOfferView => ({
   ...changes,
 })
 
-const show = (shown: StoreOfferView) => act(async () => root.render(<InstallDialog id="shop" name="Shop" offer={shown} isUpdate={false} onClose={() => undefined} />))
+const show = (shown: StoreOfferView) => act(async () => root.render(<InstallDialog id="shop" name="Shop" offer={shown} source="Fixtures" isUpdate={false} onClose={() => undefined} />))
 const rights = () => document.querySelector('[role="dialog"] ul')?.textContent ?? ''
 
 describe('what an app may do in another app', () => {

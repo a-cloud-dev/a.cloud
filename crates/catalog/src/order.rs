@@ -2,7 +2,7 @@ use acloud_apps::{Code, Install};
 
 use super::admission::PackageError;
 use super::agreed::Agreed;
-use super::catalog::Offered;
+use super::choice::Offered;
 use super::package::Package;
 use super::sync;
 

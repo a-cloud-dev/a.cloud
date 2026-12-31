@@ -40,7 +40,7 @@
 "PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "redirect back after saving the networks apps never connect to; errors.refused when refused", access = "admin", trail = { action = "admin.network.refused", object = "settings" } }
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
-"GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }
+"GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm, source names the registry it comes from)", access = "admin" }
 "GET /admin/apps/{id}" = { page = "admin/App", props = "app: AdminAppView", access = "admin" }
 "POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "redirect back after adding a plugin registry; a refused value answers as a field error", access = "admin", trail = { action = "admin.registry.add", object = "registry" } }
 "POST /admin/store/registries/{id}/sync" = { returns = "redirect back after reading the registry again; what went wrong answers as a field error", access = "admin", trail = { action = "admin.registry.sync", object = "registry" } }

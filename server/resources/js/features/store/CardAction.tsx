@@ -21,6 +21,13 @@ export function CardAction({ card, primary = false }: { card: StoreCardView; pri
       </Button>
     ) : null
   }
+  if (card.mustChooseSource) {
+    return primary ? null : (
+      <Button variant="outlined" href={appHref(card.id)} aria-label={`${t('store.chooseSource')}: ${card.name}`}>
+        {t('store.chooseSource')}
+      </Button>
+    )
+  }
   if (card.needsCloud !== null) return null
   const label = t(card.state === 'installed' ? 'store.tryAgain' : card.state === 'update' ? 'store.update' : 'store.install')
   return (

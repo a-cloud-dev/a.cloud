@@ -101,7 +101,9 @@ async fn refresh(
     let FetchIndexResult::Updated { etag, index } = fetched else {
         return Ok(None);
     };
-    let (files, problems) = fetch_artwork(at, registry, &index, &mut reading).await?;
+    let (index, mut problems) = index.with_sound_names();
+    let (files, missing) = fetch_artwork(at, registry, &index, &mut reading).await?;
+    problems.extend(missing);
     let etag = if problems.is_empty() { &etag } else { "" };
     let index = serde_json::to_value(&index)?;
     let mut tx = at.db.begin();

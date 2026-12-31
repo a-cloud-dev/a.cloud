@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acloud_apps::{
-    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
-    artwork, pages, settings,
+    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, artwork, pages,
+    settings,
 };
 use acloud_plugins::listing::Listing;
 use acloud_plugins::manifest::require_component_runtime;
@@ -12,13 +12,9 @@ use acloud_runtime::Absence;
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use super::choice::{Listed, Offered, of_the_app};
 use super::permissions::permissions_of;
 use super::sync::owner;
-
-pub struct Offered {
-    pub registry: PluginRegistry,
-    pub entry: RegistryPackageEntry,
-}
 
 pub struct App {
     pub id: String,
@@ -31,6 +27,7 @@ pub struct App {
     pub(crate) pictures: BTreeMap<String, String>,
     pub installed: Option<InstalledPlugin>,
     pub offered: Option<Offered>,
+    pub(crate) sources: Vec<Listed>,
     pub(crate) has_page: bool,
     pub(crate) settings: BTreeMap<String, Value>,
     pub absence: Option<Absence>,
@@ -78,14 +75,26 @@ impl Catalog {
             .filter(|record| record.runtime != "builtin")
             .map(|record| (record.id.clone(), installed_app(record, &kept)))
             .collect();
+        let mut listed: BTreeMap<String, Vec<Listed>> = BTreeMap::new();
         let mut highlighted = None;
         for registry in registries.iter().filter(|r| r.enabled && !r.needs_key()) {
             let index: RegistryIndex =
                 serde_json::from_value(registry.cached_index_json.clone()).unwrap_or_default();
-            highlighted = highlighted.or(index.highlighted);
+            highlighted = highlighted.or_else(|| index.highlighted.clone());
             let stored = pictures.remove(&owner(&registry.id)).unwrap_or_default();
+            let (index, _) = index.with_sound_names();
             for entry in index.packages.into_iter().filter(runs_here) {
-                offer_entry(&mut apps, registry, entry, &stored);
+                let id = entry.id.clone();
+                let found = Listed::new(registry, entry, &stored);
+                listed.entry(id).or_default().push(found);
+            }
+        }
+        for (id, found) in listed {
+            let installed = apps.get(&id).and_then(|app| app.installed.as_ref());
+            let sources = of_the_app(installed, found);
+            if let Some(first) = sources.first() {
+                let app = apps.entry(id).or_insert_with(|| App::of(first));
+                app.listed_by(sources);
             }
         }
         for page in pages {
@@ -146,65 +155,14 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         pictures,
         installed: Some(record),
         offered: None,
+        sources: Vec::new(),
         has_page: false,
         settings: BTreeMap::new(),
         absence: None,
     }
 }
 
-fn offer_entry(
-    apps: &mut BTreeMap<String, App>,
-    registry: &PluginRegistry,
-    entry: RegistryPackageEntry,
-    stored: &[PluginArtwork],
-) {
-    let app = apps.entry(entry.id.clone()).or_insert_with(|| App {
-        id: entry.id.clone(),
-        name: entry.name.clone(),
-        description: entry.description.clone(),
-        category: entry.category.clone(),
-        publisher: entry.author.clone(),
-        version: entry.version.clone(),
-        listing: Listing::default(),
-        pictures: BTreeMap::new(),
-        installed: None,
-        offered: None,
-        has_page: false,
-        settings: BTreeMap::new(),
-        absence: None,
-    });
-    let source = app
-        .installed
-        .as_ref()
-        .and_then(|record| record.source_registry_id.as_deref());
-    let is_preferred = source == Some(registry.id.as_str());
-    if app.offered.is_some() && !is_preferred {
-        return;
-    }
-    app.name.clone_from(&entry.name);
-    app.description.clone_from(&entry.description);
-    app.category.clone_from(&entry.category);
-    app.publisher.clone_from(&entry.author);
-    app.version.clone_from(&entry.version);
-    if entry.listing != Listing::default() {
-        app.listing = entry.listing.clone();
-    }
-    for file in stored.iter().filter(|file| file.app == entry.id) {
-        let is_listed = entry
-            .artwork
-            .iter()
-            .any(|listed| listed.path == file.path && listed.sha256 == file.sha256);
-        if is_listed {
-            app.pictures.insert(file.path.clone(), artwork_url(file));
-        }
-    }
-    app.offered = Some(Offered {
-        registry: registry.clone(),
-        entry,
-    });
-}
-
-fn artwork_url(file: &PluginArtwork) -> String {
+pub(crate) fn artwork_url(file: &PluginArtwork) -> String {
     format!("/store/artwork/{}", file.sha256)
 }
 

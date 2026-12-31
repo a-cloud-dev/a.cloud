@@ -29,6 +29,7 @@ mod security;
 mod sharing;
 mod start;
 mod store;
+mod store_admin;
 mod teams;
 
 pub use access::{
@@ -143,13 +144,16 @@ pub use sharing::{
 };
 pub use start::{AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem};
 pub use store::{
-    AdminAppVersionView, AdminAppView, AdminKeyView, AdminRemovedAppView, AdminSecretView,
-    AdminServerNeedView, AdminServerReach, AdminServerView, AdminSettingChoiceView,
-    AdminSettingKind, AdminSettingView, AppVersionFault, AppVersionRequest, InstallAppRequest,
-    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
-    StoreOfferView, StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView,
-    StorePictureView, StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection,
+    AdminRemovedAppView, AppVersionRequest, InstallAppRequest, StoreAppState, StoreAppView,
+    StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
+    StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView, StorePictureView,
+    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSourceView,
     StoreSubscription, StoreSubscriptionView, StoreTurnedOff,
+};
+pub use store_admin::{
+    AdminAppVersionView, AdminAppView, AdminKeyView, AdminSecretView, AdminServerNeedView,
+    AdminServerReach, AdminServerView, AdminSettingChoiceView, AdminSettingKind, AdminSettingView,
+    AppVersionFault,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

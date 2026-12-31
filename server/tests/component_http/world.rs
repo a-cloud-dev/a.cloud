@@ -264,7 +264,7 @@ impl World {
         }))
         .expect("registry entry");
         list(&mut entry, package, &signer);
-        let name = format!("{id}-{version}-registry");
+        let name = format!("{id}-registry");
         let registry = PluginRegistry {
             id: name.clone(),
             name,
@@ -278,7 +278,16 @@ impl World {
         };
         let cloud = self.app.resolve::<Cloud>().await;
         committed(&cloud, async |tx| {
-            acloud_apps::registries::add(tx, &registry, &By::System("test")).await
+            let by = By::System("test");
+            let known = acloud_apps::registries::list(tx.conn().await?).await?;
+            if known.iter().any(|one| one.id == registry.id) {
+                let index = &registry.cached_index_json;
+                acloud_apps::registries::keep_index(tx, &registry, "", index, &by).await
+            } else {
+                acloud_apps::registries::add(tx, &registry, &by)
+                    .await
+                    .map(drop)
+            }
         })
         .await
         .expect("seed registry");

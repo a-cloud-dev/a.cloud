@@ -156,10 +156,7 @@ pub(crate) async fn install(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let name = app.card(&found.language).name;
     let offered = app
-        .offered
-        .filter(|offered| {
-            offered.registry.id == input.registry_id && offered.entry.sha256 == input.sha256
-        })
+        .offer_of(&input.registry_id, &input.sha256)
         .ok_or_else(|| Failure::from(laravel::abort_with(409, "the offer has changed")))?;
     let asked = Asked {
         app: id,
@@ -250,6 +247,7 @@ fn refused(error: RuntimeFailure) -> Failure {
         }
         RuntimeFailure::Component(
             foreign @ (ComponentError::ForeignPublisher { .. }
+            | ComponentError::OtherSource { .. }
             | ComponentError::LeftData { .. }
             | ComponentError::AdmissionRefused
             | ComponentError::Claimed { .. }),

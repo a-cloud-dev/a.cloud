@@ -29,7 +29,7 @@ afterEach(async () => {
 const version = (name: string, unusable: AppVersionFault | null, isCurrent = false, blockedBy: string[] = []): AdminAppVersionView => ({ digest: name, version: name, isCurrent, unusable, blockedBy, permissions: [], connections: [] })
 
 const app = (versions: AdminAppVersionView[]): AdminAppView => ({
-  card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null },
+  card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null, mustChooseSource: false },
   installedVersion: '3.0.0', isEnabled: true, permissions: [], subscriptions: [], turnedOff: [], worksWithout: [], versions, secrets: [], secretHosts: [], keys: [], servers: [], settings: [], opens: [], begins: [], reading: null, revision: 4,
 })
 

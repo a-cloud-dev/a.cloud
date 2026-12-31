@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
+use crate::ids::{require_own_id, valid_name};
 use crate::listing::Listing;
 use crate::manifest_sections::{
     AppSection, BeginsSection, ConnectSection, CreatesSection, DavSection, EventSection,
@@ -236,7 +237,7 @@ impl PluginManifest {
     pub fn component_action_path(&self, action: &str) -> Option<String> {
         let actions = &self.contributes.component_actions;
         (self.runtime == "component"
-            && valid_plugin_id(action)
+            && valid_name(action)
             && valid_component_actions(actions)
             && actions.iter().any(|declared| declared == action))
         .then(|| format!("/actions/{action}"))
@@ -347,33 +348,10 @@ pub fn require_component_runtime(runtime: Option<&str>) -> Result<()> {
     )))
 }
 
-const RESERVED_IDS: [&str; 10] = [
-    "platform", "acloud", "core", "system", "files", "people", "ai", "admin", "account", "home",
-];
-
-fn require_own_id(id: &str) -> Result<()> {
-    let refusal = if !valid_plugin_id(id) {
-        format!("invalid plugin id `{id}`")
-    } else if RESERVED_IDS.contains(&id) {
-        format!("the id `{id}` belongs to a.cloud itself: choose another one")
-    } else {
-        return Ok(());
-    };
-    Err(PluginError::InvalidManifest(refusal))
-}
-
 pub fn unversioned(interface: &str) -> &str {
     interface
         .split_once('@')
         .map_or(interface, |(name, _)| name)
-}
-
-pub fn valid_plugin_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && id.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
-        })
 }
 
 fn valid_component_actions(actions: &[String]) -> bool {
@@ -381,7 +359,7 @@ fn valid_component_actions(actions: &[String]) -> bool {
     actions.len() <= 64
         && actions
             .iter()
-            .all(|name| valid_plugin_id(name) && names.insert(name))
+            .all(|name| valid_name(name) && names.insert(name))
 }
 
 #[cfg(test)]

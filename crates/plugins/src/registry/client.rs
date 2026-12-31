@@ -5,7 +5,7 @@ use super::transport::{Transport, failed, read_limited, require_success};
 use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
-use crate::manifest::valid_plugin_id;
+use crate::ids::is_free_id;
 use crate::package::{require_public_key, sanitize_entry_path, verify_signature};
 
 const MAX_INDEX_BYTES: u64 = 2 * 1024 * 1024;
@@ -127,7 +127,7 @@ fn parsed(bytes: &[u8]) -> Result<RegistryIndex> {
 
 fn artwork_url(index_url: &str, entry: &RegistryPackageEntry, path: &str) -> Result<url::Url> {
     let plain = |part: &str| !part.contains(['?', '#', '%', '\\']);
-    let is_safe = valid_plugin_id(&entry.id)
+    let is_safe = is_free_id(&entry.id)
         && plain(&entry.version)
         && !entry.version.contains('/')
         && entry.version != ".."

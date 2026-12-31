@@ -30,9 +30,9 @@ function Choice({ choice, value, onChange }: { choice: StoreChoiceView; value: s
   )
 }
 
-type Props = { id: string; name: string; offer: StoreOfferView; isUpdate: boolean; onClose: () => void }
+type Props = { id: string; name: string; offer: StoreOfferView; source: string | null; isUpdate: boolean; onClose: () => void }
 
-export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
+export function InstallDialog({ id, name, offer, source, isUpdate, onClose }: Props) {
   const t = useT()
   const [{ changed, refusal }, setAnswer] = useState<{ changed: boolean; refusal: Refusal | null }>({ changed: false, refusal: null })
   const [picks, setPicks] = useState<Picks>({})
@@ -55,6 +55,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
         </>
       }
     >
+      {source === null ? null : <p className="text-sm text-muted-foreground">{t('store.from', { source })}</p>}
       {refusal ? <RefusedInstall name={refusal.app === undefined || refusal.app === id ? name : refusal.app} refusal={refusal} /> : null}
       {offer.blocked !== null ? (
         <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
