@@ -13,13 +13,76 @@ A **manager**, for example `terraform-prod`, keeps apps, their settings and thei
 | `apps:read` | Reading which apps are installed, how they are set up and which settings they offer |
 | `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off, the same secret for the same address |
 | `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, secrets for a new address, trust in a signing key |
-| `sources:write` | Adding and moving sources. Only for keys that are not limited to named apps, as a source reaches every app |
+| `sources:write` | Adding, moving and trusting sources. A key without it may use a source that the file describes exactly as it stands; for every other one, also one that does not exist, it gets the same answer. Only for keys that are not limited to named apps, as a source reaches every app |
 
 `apps:write` together with `apps:approve` is nearly an administrator. No key deletes the data of an app, makes keys, touches sign-in or the trail, or reads content.
 
 An app or a source that somebody set up by hand is taken over only by a key with the tick "may take over apps that are already set up".
 
 Keys are made and revoked under "Managed from a file" in the administration. The page also shows apps that were stopped and since removed, with the way to hand them back.
+
+## The command line
+
+The program `acloud` does this from any machine, also from a pipeline. It needs no database and no server beside it, only two variables:
+
+| Variable | Holds |
+| --- | --- |
+| `ACLOUD_URL` | The address, such as `https://cloud.example.org`. Without `https://` it is refused, except for this machine |
+| `ACLOUD_KEY` | The key. It is never shown and is no option, as options stay in the history of a shell |
+
+| Command | Does |
+| --- | --- |
+| `acloud export > acloud.toml` | Writes the present state as a file. Secrets are named, never written |
+| `acloud adopt chat --source official` | Takes in apps and sources that were set up by hand, without changing them |
+| `acloud settings chat@0.4.0` | Lists the settings a version offers |
+| `acloud plan` | Shows what would change, first everything that gives an app more rights, and changes nothing |
+| `acloud apply` | Shows the plan and asks. Without a terminal it needs `--yes` or `--seen` |
+
+```toml
+manager = "home"
+set = "main"
+
+[sources.official]
+name = "a.cloud"
+url = "https://apps.example.org/index.json"
+public_key = "the whole key, 64 characters"
+
+[apps.mail]
+version = "0.8.0"
+permissions = ["config", "secrets", "servers"]
+connections = ["contacts"]
+settings = { days = 30 }
+secrets.token = { env = "MAIL_TOKEN", host = "mail.example.org" }
+
+[[apps.mail.servers]]
+need = "incoming"
+host = "mail.example.org"
+port = 993
+```
+
+- `apply --yes` applies the plan it has just made. `apply --seen MARK` applies only the plan with this mark, for example the one somebody looked at in an earlier step. In both cases a change in between stops it, and the plan as it is now is shown with its new mark.
+- `plan` and `apply` take the name of the file as well, and `--remove` to take away apps that are missing in it.
+- A secret comes from the variable that `env` names. One written into the file is refused. A secret with only its `host` stays as it is.
+- Nothing is told by colour alone, and there is none without a terminal or with `NO_COLOR`.
+
+| Code at the end | Means |
+| --- | --- |
+| 0 | Done, or nothing to do |
+| 1 | Refused, or something in the file or the surroundings is wrong. The text says what |
+| 2 | The command is written wrongly |
+| 3 | Something would change. Only with `plan --check` |
+| 4 | Try again with a new plan: another apply is running, something changed since the plan, or a.cloud did not answer |
+
+`acloud plan --json` writes the plan for programs, alone on the standard output. What was refused stands on the error output, as always.
+
+| Field | Holds |
+| --- | --- |
+| `version` | The form of this answer, now 1. It rises when a field changes its meaning or goes; new fields may come without it |
+| `seen` | The mark for `--seen` |
+| `isChanging` | Whether anything would change |
+| `sources` | Each new, moved or newly trusted source with `mark`, `url`, `publicKey` and `isNewlyTrusted` |
+| `apps` | Each app with `action` (`install`, `update`, `change`, `remove`, `nothing`), `from`, `to`, `changes` and `notes` |
+| `changes` | `mark` (`add`, `change`, `remove`), `part` (`permission`, `connection`, `event`, `server`, `secret`, `setting`, `itself`, `switch`), `name`, the sentence `says`, and `widens` when the app may do more afterwards |
 
 ## Plan and apply
 

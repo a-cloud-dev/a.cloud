@@ -164,19 +164,7 @@ fn view(
     let sender = one.sender.as_deref().unwrap_or(&one.source);
     let sender = standing.name_of(sender, offering, language);
     let receiver = standing.name_of(&one.consumer, offering, language);
-    let sentence = match one.source.as_str() {
-        PLATFORM => platform_event_sentence(&one.name, language).map(str::to_owned),
-        _ => one
-            .text
-            .map(|text| localized(&text, language, "").to_owned()),
-    };
-    let title = sentence.unwrap_or_else(|| {
-        if is_german {
-            "Ein Ereignis, das diese App gern erfahren würde".to_owned()
-        } else {
-            "An event this app would like to hear about".to_owned()
-        }
-    });
+    let title = event_title(&one, language);
     let hint = if is_german {
         format!("{receiver} erfährt das von: {sender}")
     } else {
@@ -195,6 +183,19 @@ fn view(
         is_available: !one.undeclared,
         is_turned_off: false,
     }
+}
+
+pub(crate) fn event_title(one: &ComponentSubscription, language: &str) -> String {
+    let sentence = match one.source.as_str() {
+        PLATFORM => platform_event_sentence(&one.name, language),
+        _ => one.text.as_ref().map(|text| localized(text, language, "")),
+    };
+    let unknown = if language == "de" {
+        "Ein Ereignis, das diese App gern erfahren würde"
+    } else {
+        "An event this app would like to hear about"
+    };
+    sentence.unwrap_or(unknown).to_owned()
 }
 
 pub async fn name_of(

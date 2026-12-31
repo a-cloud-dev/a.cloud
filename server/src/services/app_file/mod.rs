@@ -1,5 +1,6 @@
 use acloud_api::{
-    ManagePlanView, OfferedSetting, PlannedAction, WantedSecret, WantedServer, WantedState,
+    ManagePlanView, OfferedSetting, PlannedAction, PlannedMark, PlannedSource, WantedSecret,
+    WantedServer, WantedState,
 };
 use acloud_apps::management::{Owned, adopt};
 use acloud_apps::registries::without_secrets;
@@ -14,7 +15,7 @@ use acloud_plugins::RegistryClient;
 use super::catalog::at;
 use super::component_runtime::{Engine, SetChange};
 
-mod form;
+pub(crate) mod form;
 mod parts;
 mod problem;
 
@@ -23,6 +24,7 @@ use parts::Part;
 pub(crate) use problem::Problem;
 
 const LANGUAGE: &str = "en";
+const PLAN_VERSION: u8 = 1;
 
 pub(crate) struct Desk<'a> {
     pub(crate) cloud: &'a Cloud,
@@ -49,18 +51,25 @@ fn sealed(mut view: ManagePlanView, change: &SetChange) -> ManagePlanView {
     view
 }
 
-fn source_lines(planned: &Planned) -> Vec<String> {
-    let changed = planned.sources.iter();
-    let changed = changed.map(|one| {
-        let (id, key) = (&one.id, one.public_key_ed25519.trim().to_ascii_lowercase());
-        format!(
-            "+ source {id} {}, signed with the key {key}",
-            without_secrets(&one.url)
-        )
+fn sources(planned: &Planned, wanted: &WantedState) -> Vec<PlannedSource> {
+    let all = wanted.sources.iter();
+    let all = all.filter_map(|(id, source)| {
+        let moved = planned.sources.iter().any(|one| one.id == *id);
+        let is_newly_trusted = planned.trusted.contains(id);
+        let mark = match moved {
+            true if planned.added.contains(id) => PlannedMark::Add,
+            false if !is_newly_trusted => return None,
+            _ => PlannedMark::Change,
+        };
+        Some(PlannedSource {
+            id: id.clone(),
+            mark,
+            url: without_secrets(&source.url),
+            public_key: source.public_key.trim().to_ascii_lowercase(),
+            is_newly_trusted,
+        })
     });
-    let trusted = planned.trusted.iter();
-    let trusted = trusted.map(|id| format!("+ trust in the source {id}: its apps may run here"));
-    changed.chain(trusted).collect()
+    all.collect()
 }
 
 impl Desk<'_> {
@@ -68,10 +77,11 @@ impl Desk<'_> {
         let by = self.operator.by(self.cloud);
         let planned = plan_set(&at(self.cloud, self.client), &by, wanted).await?;
         let mut view = ManagePlanView {
+            version: PLAN_VERSION,
             seen: String::new(),
             revision: planned.revision,
             is_changing: false,
-            sources: source_lines(&planned),
+            sources: sources(&planned, wanted),
             apps: planned.apps,
             notes: planned.notes,
         };
@@ -106,7 +116,8 @@ impl Desk<'_> {
             return Err(Problem::wrong(problems));
         }
         let changes = self.runtime.changes(self.operator.clone()).await?;
-        let (change, tried) = changes.try_set(change).await?;
+        let tried = changes.try_set(change).await.map_err(Problem::from);
+        let (change, tried) = tried.map_err(|problem| problem.with_everything_new(&view))?;
         let problems = parts::consequences(&mut view, (wanted, &planned.manifests), tried);
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));

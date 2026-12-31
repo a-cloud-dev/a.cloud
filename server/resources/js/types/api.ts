@@ -424,7 +424,7 @@ export type ManageKeyView = { manager: string, key: string, abilities: Array<Man
 
 export type ManagePlanRequest = { wanted: WantedState, };
 
-export type ManagePlanView = { seen: string, revision: number, isChanging: boolean, sources: Array<string>, apps: Array<PlannedApp>, notes: Array<string>, };
+export type ManagePlanView = { version: number, seen: string, revision: number, isChanging: boolean, sources: Array<PlannedSource>, apps: Array<PlannedApp>, notes: Array<string>, };
 
 export type ManageProblem = { code: string, sentence: string, parts: { [key in string]: string }, problems: Array<string>, };
 
@@ -508,7 +508,15 @@ export type PlaceKind = "root" | "folder" | "team" | "shared";
 
 export type PlannedAction = "install" | "update" | "change" | "remove" | "nothing";
 
-export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<string>, notes: Array<string>, };
+export type PlannedApp = { app: string, name: string, action: PlannedAction, from: string | null, to: string | null, digest: string | null, changes: Array<PlannedChange>, notes: Array<string>, };
+
+export type PlannedChange = { mark: PlannedMark, part: PlannedPart, name: string, says: string, widens: boolean, };
+
+export type PlannedMark = "add" | "change" | "remove";
+
+export type PlannedPart = "permission" | "connection" | "event" | "server" | "secret" | "setting" | "itself" | "switch";
+
+export type PlannedSource = { id: string, mark: PlannedMark, url: string, publicKey: string, isNewlyTrusted: boolean, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 

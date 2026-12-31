@@ -3467,6 +3467,7 @@ tests = [
   "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
   "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
   "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+  "server/tests/component_http/apps_from_file.rs::a_source_that_does_not_answer_asks_for_the_name_of_the_right_one",
   "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
   "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
   "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
@@ -3482,6 +3483,35 @@ tests = [
   "crates/core/tests/component_activation/undone.rs::a_run_that_cannot_be_undone_stops_no_other",
   "crates/core/tests/component_activation/undone.rs::a_server_that_wakes_late_tells_what_was_really_left",
   "crates/core/tests/component_activation/undone.rs::an_administrator_ends_a_set_that_stays_busy",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_uses_the_ones_that_stand_as_the_file_says",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_learns_nothing_about_one_that_stands_differently",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_approval_is_told_everything_that_is_new_at_once",
+  "server/tests/component_http/lesser_keys.rs::a_key_that_only_reads_is_told_what_it_lacks",
+  "server/tests/component_http/unchanged.rs::an_update_with_the_same_sections_needs_no_approval",
+  "crates/catalog/src/wanted/found.rs::a_source_is_held_only_with_its_address_its_key_and_the_trust",
+]
+
+[[feature]]
+id = "plugins.managers.command-line"
+area = "plugins"
+title = "From any machine, the command line lists the settings of an app, writes the present apps as a file, takes apps in, shows what a file would change with more rights first, and applies it; it never shows a secret"
+status = "done"
+ui = { route = "/admin/managers", control = "acloud settings, export, adopt, plan and apply with a key from this page" }
+endpoints = ["GET /manage/v1/key"]
+tests = [
+  "server/tests/component_http/command_line.rs::the_command_line_plans_applies_and_writes_the_file_of_an_instance",
+  "server/tests/component_http/command_line.rs::a_plan_for_programs_has_a_version_and_an_old_mark_changes_nothing",
+  "server/tests/component_http/command_line.rs::no_command_shows_a_secret_or_the_key",
+  "server/tests/component_http/command_line.rs::the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong",
+  "server/src/console/app_file/shown.rs::a_plan_begins_with_the_rights_and_ends_with_the_numbers",
+  "server/src/console/app_file/shown.rs::text_of_an_app_cannot_forge_a_line_or_reach_the_terminal",
+  "server/src/console/app_file/shown.rs::a_refusal_names_each_reason_on_its_own_line",
+  "server/src/console/app_file/door.rs::a_key_travels_only_over_https_or_inside_this_machine",
+  "server/src/console/app_file/file.rs::a_file_is_read_with_its_secrets_from_the_environment",
+  "server/src/console/app_file/file.rs::a_missing_variable_and_a_secret_in_the_file_are_refused_without_the_value",
+  "server/src/console/app_file/file.rs::a_written_file_reads_as_the_same_state_and_holds_no_secret",
+  "server/src/console/app_file/file.rs::no_mistake_shows_a_secret",
+  "server/src/console/app_file/file.rs::an_unknown_word_is_named",
 ]
 
 [[feature]]

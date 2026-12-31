@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{ManagePlanView, PlannedAction, PlannedApp, WantedApp, WantedState};
+use acloud_api::{
+    ManagePlanView, PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, WantedApp,
+    WantedState,
+};
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_apps::Unfinished;
 use acloud_core::Cloud;
@@ -26,20 +29,37 @@ fn listed<'a>(names: impl Iterator<Item = &'a String>) -> String {
     }
 }
 
-fn named(server: &ApprovedServer) -> String {
+fn server_line(mark: PlannedMark, server: &ApprovedServer) -> PlannedChange {
     let network = if server.in_network {
         " in the own network"
     } else {
         ""
     };
-    format!("{} {}:{}{network}", server.need, server.host, server.port)
+    let ApprovedServer {
+        need, host, port, ..
+    } = server;
+    let says = format!("Connect to {host}:{port}{network} (server {need})");
+    PlannedChange::new(
+        (mark, PlannedPart::Server),
+        format!("{need} {host}:{port}"),
+        says,
+    )
 }
 
-fn changed(plan: &mut PlannedApp, sentence: String) {
+fn secret_line(mark: PlannedMark, (name, host): (&str, &str)) -> PlannedChange {
+    let says = if host.is_empty() {
+        format!("secret {name}")
+    } else {
+        format!("secret {name}, sent only to {host}")
+    };
+    PlannedChange::new((mark, PlannedPart::Secret), name, says)
+}
+
+fn changed(plan: &mut PlannedApp, change: PlannedChange) {
     if plan.action == PlannedAction::Nothing {
         plan.action = PlannedAction::Change;
     }
-    plan.changes.push(sentence);
+    plan.changes.push(change);
 }
 
 pub(super) fn consequences(
@@ -60,7 +80,7 @@ pub(super) fn consequences(
         } else if let Some(plan) = view.apps.iter_mut().find(|plan| plan.app == *app) {
             let is_kept_note = |note: &String| *note == stays(name);
             plan.notes.retain(|note| !is_kept_note(note));
-            changed(plan, format!("- secret {name} {host}"));
+            changed(plan, secret_line(PlannedMark::Remove, (name, host)));
         }
     }
     for app in tried.returned {
@@ -152,7 +172,7 @@ impl Part<'_> {
         let mut servers = ServerChange::default();
         for old in &before {
             if !wanted.iter().any(|new| same(old, new)) {
-                changed(plan, format!("- server {}", named(old)));
+                changed(plan, server_line(PlannedMark::Remove, old));
                 servers.gone.push((old.host.clone(), old.port));
             }
         }
@@ -160,16 +180,17 @@ impl Part<'_> {
             match before.iter().find(|old| same(old, &new)) {
                 Some(old) if old.in_network == new.in_network => {}
                 Some(old) if new.in_network => {
-                    changed(plan, format!("+ server {}", named(&new)));
+                    changed(plan, server_line(PlannedMark::Change, &new).widening(true));
                     servers.opened.push((old.host.clone(), old.port));
                 }
                 Some(old) => {
-                    let said = format!("~ server {}: no longer in the own network", named(&new));
-                    changed(plan, said);
+                    let line = server_line(PlannedMark::Change, &new);
+                    let says = format!("{}, no longer in the own network", line.says);
+                    changed(plan, PlannedChange { says, ..line });
                     servers.narrowed.push((old.host.clone(), old.port));
                 }
                 None => {
-                    changed(plan, format!("+ server {}", named(&new)));
+                    changed(plan, server_line(PlannedMark::Add, &new).widening(true));
                     servers.added.push(new);
                 }
             }
@@ -224,10 +245,13 @@ impl Part<'_> {
                 plan.notes
                     .push(format!("The secret {name} is written again."));
             } else {
-                changed(
-                    plan,
-                    format!("+ secret {name} {}", secret.host).trim().to_owned(),
-                );
+                let mark = if before.contains_key(name) {
+                    PlannedMark::Change
+                } else {
+                    PlannedMark::Add
+                };
+                let line = secret_line(mark, (name, &secret.host));
+                changed(plan, line.widening(true));
             }
             change.secrets.push(WantedSecret {
                 app: self.id.to_owned(),

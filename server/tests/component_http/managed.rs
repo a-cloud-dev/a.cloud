@@ -85,7 +85,12 @@ impl World {
             .expect("the key opens");
         let key = opened.on("office").expect("a set");
         let by = By::Manager(&cloud.iam, key, Client::default());
-        committed(&cloud, async |tx| adopt(tx, what, &by).await)
+        self.taken(&by, what).await;
+    }
+
+    pub async fn taken(&self, by: &By<'_>, what: Owned<'_>) {
+        let cloud = self.app.resolve::<Cloud>().await;
+        committed(&cloud, async |tx| adopt(tx, what, by).await)
             .await
             .expect("taken in");
     }

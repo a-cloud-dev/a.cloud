@@ -40,7 +40,7 @@ pub fn offered_settings(manifest: &PluginManifest, language: &str) -> Vec<Offere
     settings.chain(secrets).collect()
 }
 
-fn default_of(kind: &str, written: Option<&str>) -> Value {
+pub(super) fn default_of(kind: &str, written: Option<&str>) -> Value {
     let Some(written) = written else {
         return Value::Null;
     };
