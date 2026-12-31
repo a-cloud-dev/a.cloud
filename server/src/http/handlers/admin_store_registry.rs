@@ -7,6 +7,7 @@ use acloud_plugins::{PluginError, RegistryClient};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 
+use crate::http::handlers::admin_component_views::component_failure;
 use crate::http::{Failure, Result};
 use crate::services::catalog::at;
 use crate::support::Account;
@@ -122,6 +123,7 @@ fn refused(error: SourceError) -> Failure {
         SourceError::Index(error) => map_error(error),
         SourceError::Date(fault) => Failure::invalid("registry", fault.code()),
         SourceError::Core(error) => error.into(),
+        SourceError::Managed(error) => component_failure(error),
         other => Failure::invalid("registry", other.to_string()),
     }
 }

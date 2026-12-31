@@ -34,6 +34,8 @@ pub enum SourceError {
     #[error("the registry did not answer in time")]
     TooSlow,
     #[error(transparent)]
+    Managed(ComponentError),
+    #[error(transparent)]
     Core(#[from] acloud_base::Error),
     #[error("the registry index cannot be stored: {0}")]
     Json(#[from] serde_json::Error),
@@ -44,7 +46,7 @@ impl From<ComponentError> for SourceError {
         match error {
             ComponentError::Index(fault) => Self::Date(fault),
             ComponentError::Core(error) => Self::Core(error),
-            other => Self::Core(acloud_base::Error::invalid("registry", other.to_string())),
+            other => Self::Managed(other),
         }
     }
 }

@@ -126,9 +126,10 @@ fn listings(
             runs_here(entry) && !withdrawn.iter().any(gone)
         };
         for entry in index.packages.into_iter().filter(is_offered) {
-            let id = entry.id.clone();
-            let found = Listed::new(registry, entry, &stored);
-            listed.entry(id).or_default().push(found);
+            let found = listed.entry(entry.id.clone()).or_default();
+            if !found.last().is_some_and(|last| last.is_from(&registry.id)) {
+                found.push(Listed::new(registry, entry, &stored));
+            }
         }
     }
     (listed, highlighted)

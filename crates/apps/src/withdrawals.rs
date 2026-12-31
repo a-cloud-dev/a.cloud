@@ -11,13 +11,16 @@ use sqlx::types::Json;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::{ComponentStaging, set_desired_on};
+use super::door::enter;
 use super::error::ComponentError;
-use super::generations::lock_scope;
 use super::installed::shown_name_in;
 use super::resolve::ArtifactRef;
 
 const MEET: &str = include_str!("../sql/meet_withdrawals.sql");
 const FORGET_LIFTED: &str = include_str!("../sql/forget_lifted_withdrawals.sql");
+const IN_PLACE: &str = "SELECT EXISTS (SELECT FROM plugin_component_scopes s
+    JOIN plugin_component_members m ON (m.scope, m.generation) = (s.scope, s.active_generation)
+    WHERE (s.scope, m.plugin_id, m.digest) = ($1, $2, $3))";
 const NEWLY_WITHDRAWN: &str = include_str!("../sql/newly_withdrawn.sql");
 
 pub type Reasons = BTreeMap<String, String>;
@@ -84,13 +87,16 @@ pub async fn in_effect(c: &mut PgConnection, plugin: &str) -> Result<Option<InEf
     .await?)
 }
 
-pub async fn overrule(tx: &mut Tx, (plugin, version): (&str, &str), by: &By<'_>) -> Result<()> {
+pub async fn overrule(
+    tx: &mut Tx,
+    (plugin, version): (&str, &str),
+    by: &By<'_>,
+) -> std::result::Result<(), ComponentError> {
     let By::Person(..) = by else {
-        return Err(Error::Forbidden);
+        return Err(Error::Forbidden.into());
     };
     let c = tx.conn().await?;
-    let operator = by.administering(c).await?;
-    lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
+    let operator = enter(c, plugin, by).await?.by;
     let version: Option<String> = sqlx::query_scalar(
         "INSERT INTO plugin_withdrawals_met AS m
              (plugin_id, version, stops, met_at, overruled_at, overruled_by)
@@ -114,7 +120,7 @@ pub async fn overrule(tx: &mut Tx, (plugin, version): (&str, &str), by: &By<'_>)
         .event("admin.app.overrule")
         .about("app", plugin, plugin)
         .with(BTreeMap::from([("version".to_owned(), version)]));
-    append(c, &[event]).await
+    Ok(append(c, &[event]).await?)
 }
 
 pub(super) async fn refuse_start(
@@ -141,12 +147,21 @@ pub(super) async fn refuse_offered(
             .registry_id
             .is_some_and(|from| one.covers(from, artifact.plugin_id, artifact.version))
     };
-    if withdrawn(c).await?.iter().any(covers) {
-        return Err(ComponentError::Withdrawn {
-            plugin: artifact.plugin_id.to_owned(),
-        });
+    if !withdrawn(c).await?.iter().any(covers) {
+        return Ok(());
     }
-    Ok(())
+    let is_in_place: bool = sqlx::query_scalar(IN_PLACE)
+        .bind(DEFAULT_COMPONENT_SCOPE)
+        .bind(artifact.plugin_id)
+        .bind(artifact.digest)
+        .fetch_one(&mut *c)
+        .await?;
+    if is_in_place {
+        return refuse_start(c, artifact.plugin_id).await;
+    }
+    Err(ComponentError::Withdrawn {
+        plugin: artifact.plugin_id.to_owned(),
+    })
 }
 
 pub(super) async fn refuse_new(

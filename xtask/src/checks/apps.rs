@@ -8,7 +8,10 @@ use crate::report::Findings;
 use super::tables::writes;
 
 const SOURCES: &str = "crates/apps/src";
-const CASES: &str = "crates/core/tests/component_activation/who_may.rs";
+const CASES: [&str; 2] = [
+    "crates/core/tests/component_activation/who_may.rs",
+    "crates/core/tests/component_activation/who_may_sources.rs",
+];
 const ONLY_LOOKS: &str = "planned";
 const WRITING: [&str; 4] = ["Tx", "Db", "PgPool", "PgExecutor"];
 const HOLD: [&str; 2] = ["blobs", "hold"];
@@ -18,7 +21,8 @@ pub(super) struct Function {
     pub(super) start: usize,
     pub(super) is_offered: bool,
     pub(super) takes: BTreeSet<String>,
-    calls: BTreeSet<String>,
+    pub(super) calls: BTreeSet<String>,
+    pub(super) uses: BTreeSet<String>,
     writes: bool,
 }
 
@@ -28,7 +32,10 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         findings.skip(format!("{SOURCES} does not exist"));
         return Ok(findings);
     }
-    let tried = called_in(&repo.read(CASES)?.unwrap_or_default());
+    let mut tried = BTreeSet::new();
+    for cases in CASES {
+        tried.extend(called_in(&repo.read(cases)?.unwrap_or_default()));
+    }
     let mut read = Vec::new();
     for file in repo.files(SOURCES, &["rs"])? {
         findings.scanned += 1;
@@ -54,6 +61,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         }
     }
     super::rights_doors::judge(repo, &mut findings)?;
+    super::app_door::judge(repo, &mut findings)?;
     Ok(findings)
 }
 
@@ -63,6 +71,9 @@ fn judge(
     tried: &BTreeSet<String>,
 ) -> Option<(&'static str, &'static str)> {
     let changes = WRITING.iter().any(|kind| function.takes.contains(*kind));
+    if super::app_door::DOORS.contains(&function.name.as_str()) {
+        return None;
+    }
     if !changes {
         let writes_unseen =
             function.takes.contains("PgConnection") && writers.contains(&function.name);
@@ -89,11 +100,15 @@ fn judge(
 pub(super) fn writers<'a>(
     functions: impl Iterator<Item = &'a Function> + Clone,
 ) -> BTreeSet<String> {
-    let mut found: BTreeSet<String> = functions
-        .clone()
-        .filter(|function| function.writes)
-        .map(|function| function.name.clone())
-        .collect();
+    let writing = functions.clone().filter(|function| function.writes);
+    let writing = writing.map(|function| function.name.clone()).collect();
+    leading_to(functions, writing)
+}
+
+pub(super) fn leading_to<'a>(
+    functions: impl Iterator<Item = &'a Function> + Clone,
+    mut found: BTreeSet<String>,
+) -> BTreeSet<String> {
     loop {
         let more: Vec<String> = functions
             .clone()
@@ -128,6 +143,7 @@ pub(super) fn functions(repo: &Repo, root: &str, tokens: &[Token]) -> Result<Vec
             is_offered: is_offered(tokens, index),
             takes: names(inputs),
             calls: calls(body),
+            uses: uses.clone(),
             writes: is_writing,
         });
     }
@@ -167,6 +183,15 @@ fn is_offered(tokens: &[Token], index: usize) -> bool {
 }
 
 fn writing_constants(repo: &Repo, root: &str, tokens: &[Token]) -> Result<BTreeSet<String>> {
+    constants_writing(repo, root, tokens, |_| true)
+}
+
+pub(super) fn constants_writing(
+    repo: &Repo,
+    root: &str,
+    tokens: &[Token],
+    is_meant: impl Fn(&str) -> bool,
+) -> Result<BTreeSet<String>> {
     let mut found = BTreeSet::new();
     for (index, token) in tokens.iter().enumerate() {
         if !token.is_ident("const") {
@@ -184,7 +209,8 @@ fn writing_constants(repo: &Repo, root: &str, tokens: &[Token]) -> Result<BTreeS
                 Some(rel) => repo.read(&format!("{root}/{rel}"))?.unwrap_or_default(),
                 None => text,
             };
-            if !writes("statement.sql", &statement).is_empty() {
+            let written = writes("statement.sql", &statement);
+            if written.iter().any(|(table, _)| is_meant(table)) {
                 found.insert(name.to_owned());
             }
         }
@@ -259,7 +285,7 @@ mod tests {
                 "crates/apps/sql/a.sql",
                 "WITH gone AS (DELETE FROM plugins WHERE id = $1 RETURNING id) SELECT 1",
             ),
-            (CASES, cases),
+            (CASES[0], cases),
         ];
         found(run, &files)
             .violations

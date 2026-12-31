@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use acloud_api::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEngineView,
     ComponentGrantView, ComponentHistoryView, ComponentImportView, ComponentProviderView,
@@ -39,6 +41,7 @@ pub(super) async fn build(
     let grants = acloud_apps::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
     let approvals = acloud_apps::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
     let trusted = acloud_apps::trusted(&mut c).await?;
+    let managed = acloud_apps::management::managed_from_sources(&mut c).await?;
     drop(c);
     let history = history(cloud).await?;
     let review = match select.filter(|select| !select.is_empty()) {
@@ -57,7 +60,7 @@ pub(super) async fn build(
             .iter()
             .map(|component| version(component, &registries))
             .collect(),
-        sources: sources(&registries, &trusted),
+        sources: sources(&registries, &trusted, &managed),
         grants: grants
             .into_iter()
             .map(|grant| ComponentGrantView {
@@ -333,7 +336,11 @@ fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
         })
 }
 
-fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSourceView> {
+fn sources(
+    registries: &[PluginRegistry],
+    trusted: &[String],
+    managed: &BTreeMap<String, Vec<String>>,
+) -> Vec<ComponentSourceView> {
     registries
         .iter()
         .filter(|registry| registry.enabled)
@@ -343,6 +350,7 @@ fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSo
                 registry: registry.id.clone(),
                 name: registry.name.clone(),
                 trusted: trusted.contains(&key),
+                managed_apps: managed.get(&registry.id).cloned().unwrap_or_default(),
                 key,
             })
         })

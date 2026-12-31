@@ -1,5 +1,5 @@
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::secret::random_token;
@@ -8,6 +8,9 @@ const LIFETIME_SECONDS: i64 = 600;
 const MAX_PER_PERSON: i64 = 16;
 const TOKEN_LENGTH: usize = 24;
 
+pub const FORGET: &str = "DELETE FROM assistant_confirmations WHERE app = $1";
+const FORGET_EXPIRED: &str = "DELETE FROM assistant_confirmations
+    WHERE created_at <= extract(epoch FROM now()) - $1";
 const FORGET_OLD: &str = "DELETE FROM assistant_confirmations
     WHERE created_at <= extract(epoch FROM now()) - $2
        OR token IN (SELECT token FROM assistant_confirmations WHERE user_id = $1
@@ -24,6 +27,11 @@ pub struct Unconfirmed {
     pub tool: String,
     pub app: String,
     pub arguments: Value,
+}
+
+pub async fn forget_app(c: &mut PgConnection, app: &str) -> Result<()> {
+    sqlx::query(FORGET).bind(app).execute(c).await?;
+    Ok(())
 }
 
 #[derive(Clone)]
@@ -55,6 +63,11 @@ impl Confirmations {
             .await?;
         tx.commit().await?;
         Ok(token)
+    }
+
+    pub async fn forget_expired(&self) -> Result<u64> {
+        let forgotten = sqlx::query(FORGET_EXPIRED).bind(LIFETIME_SECONDS);
+        Ok(forgotten.execute(&self.db).await?.rows_affected())
     }
 
     pub async fn take(&self, person: i64, token: &str) -> Result<Option<Unconfirmed>> {

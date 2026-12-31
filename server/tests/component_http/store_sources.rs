@@ -127,3 +127,19 @@ async fn an_entry_with_a_name_no_app_can_have_is_left_out_and_reported() {
         assert_eq!(listed, [APP], "{wrong}");
     }
 }
+
+#[tokio::test]
+async fn a_source_with_several_versions_offers_the_newest_that_is_not_withdrawn() {
+    let versions = ["1.1.0", "1.10.0", "1.9.0"];
+    let (world, shelf) =
+        stocked(&versions.map(|version| release(APP, version, Fixture::Tail))).await;
+
+    let newest = shown(&world, "").await;
+
+    assert_eq!(newest["card"]["version"], "1.10.0");
+    assert_eq!(newest["card"]["mustChooseSource"], false);
+    let entry = json!({ "id": APP, "versions": ["1.10.0"], "action": "warn" });
+    shelf.announce(&[("withdrawn", json!([entry]))]);
+    world.sync().await;
+    assert_eq!(shown(&world, "").await["card"]["version"], "1.9.0");
+}

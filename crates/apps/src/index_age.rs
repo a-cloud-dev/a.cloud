@@ -6,6 +6,8 @@ use acloud_people::By;
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use super::door::read_source;
+use super::error::ComponentError;
 use super::model::PluginRegistry;
 use super::withdrawals::administrators;
 
@@ -48,6 +50,21 @@ pub(super) fn judge(
     }
 }
 
+pub async fn refuse_outdated(
+    c: &mut PgConnection,
+    source: &str,
+    made_at: Option<i64>,
+) -> std::result::Result<(), ComponentError> {
+    let (now, accepted): (i64, Option<i64>) = sqlx::query_as(
+        "SELECT extract(epoch FROM now())::bigint,
+             (SELECT index_made_at FROM plugin_registries WHERE id = $1)",
+    )
+    .bind(source)
+    .fetch_one(c)
+    .await?;
+    Ok(judge(made_at, accepted, now)?)
+}
+
 pub async fn accepted(c: &mut PgConnection) -> Result<Value> {
     Ok(sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id,
@@ -60,7 +77,7 @@ pub async fn accepted(c: &mut PgConnection) -> Result<Value> {
 
 pub async fn tell_silence(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    read_source(c, by).await?;
     let silent: Option<String> = sqlx::query_scalar(
         "UPDATE plugin_registries SET silence_told_at = extract(epoch FROM now())::bigint
          WHERE id = $1 AND url = $2 AND silence_told_at IS NULL

@@ -16,6 +16,13 @@ pub struct WithdrawnEntry {
     pub reasons: BTreeMap<String, String>,
 }
 
+impl WithdrawnEntry {
+    pub fn covers(&self, app: &str, version: &str) -> bool {
+        let versions = self.versions.as_ref();
+        self.id == app && versions.is_none_or(|named| named.iter().any(|one| one == version))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Written {
     id: String,

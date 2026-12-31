@@ -1,0 +1,117 @@
+use acloud_apps::management::{Ending, Owned, end};
+use acloud_apps::registry_token::{set_token, token_marks};
+use acloud_apps::{
+    ComponentError, PluginRegistry, Trust, begin_run, bring_in, end_run, give_up_runs, registries,
+    trust, trusted, undo_run,
+};
+use acloud_core::iam::By;
+use acloud_core::testing::committed;
+use sqlx::PgPool;
+
+use crate::managed::{by_key, started};
+use crate::samples::source;
+use crate::support::{TestResult, World};
+
+const DEAD: &str = "server-dead";
+
+async fn begun(world: &World, by: &By<'_>, server: &str) -> TestResult<i64> {
+    let (sources, trusted) = ([source()], [source().id]);
+    let at = ("terraform-prod", "office", server);
+    let run = committed(&world.cloud, async |tx| {
+        let brought = bring_in(tx, (&sources, &trusted), by).await?;
+        begin_run(tx, at, &brought, by).await
+    });
+    Ok(run.await?)
+}
+
+async fn standing(world: &World) -> TestResult<(bool, bool)> {
+    let mut c = world.cloud.connection().await?;
+    let known = registries::list(&mut c).await?;
+    let is_there = known.iter().any(|one| one.id == source().id);
+    let key = source().public_key_ed25519.trim().to_ascii_lowercase();
+    Ok((is_there, trusted(&mut c).await?.contains(&key)))
+}
+
+async fn undone(world: &World, run: i64) -> Result<Vec<String>, ComponentError> {
+    committed(&world.cloud, async |tx| {
+        undo_run(tx, run, &By::System("test")).await
+    })
+    .await
+}
+
+#[sqlx::test]
+async fn a_failed_run_is_undone_once_and_only_by_its_own_attempt(db: PgPool) -> TestResult {
+    let (world, _, _, first) = started(db).await?;
+    let by = by_key(&world, &first);
+    let run = begun(&world, &by, DEAD).await?;
+    assert_eq!(standing(&world).await?, (true, true));
+
+    let gone = [DEAD.to_owned()];
+    let system = By::System("test");
+    assert_eq!(give_up_runs(&world.cloud.base, &[], &system).await?, 0);
+    assert_eq!(give_up_runs(&world.cloud.base, &gone, &system).await?, 1);
+    assert_eq!(standing(&world).await?, (false, false));
+
+    let late = committed(&world.cloud, async |tx| end_run(tx, run, &by).await).await;
+    assert!(matches!(late, Err(ComponentError::SetIsBusy)), "{late:?}");
+    let next = begun(&world, &by, DEAD).await?;
+    assert_ne!(next, run);
+    assert!(undone(&world, run).await.is_err());
+    assert_eq!(standing(&world).await?, (true, true));
+    assert_eq!(undone(&world, next).await?, Vec::<String>::new());
+    assert_eq!(standing(&world).await?, (false, false));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn what_a_person_decided_meanwhile_is_not_undone(db: PgPool) -> TestResult {
+    let (world, _, root, first) = started(db).await?;
+    let (by, anna) = (by_key(&world, &first), world.cloud.by(root));
+    let run = begun(&world, &by, DEAD).await?;
+    let id = source().id;
+    committed(&world.cloud, async |tx| {
+        end(tx, Ending::One(Owned::Source(&id)), &anna).await
+    })
+    .await?;
+    committed(&world.cloud, async |tx| {
+        trust(tx, Trust::Registry(&id), true, &anna).await
+    })
+    .await?;
+
+    assert_eq!(undone(&world, run).await?, Vec::<String>::new());
+
+    assert_eq!(standing(&world).await?, (true, true));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_address_that_is_taken_back_leaves_no_token_of_the_other_place(
+    db: PgPool,
+) -> TestResult {
+    let (world, _, root, first) = started(db).await?;
+    let (by, anna) = (by_key(&world, &first), world.cloud.by(root));
+    let run = begun(&world, &by, DEAD).await?;
+    committed(&world.cloud, async |tx| end_run(tx, run, &by).await).await?;
+    let elsewhere = [PluginRegistry {
+        url: "https://elsewhere.example/index.json".to_owned(),
+        ..source()
+    }];
+    let run = committed(&world.cloud, async |tx| {
+        let brought = bring_in(tx, (&elsewhere, &[]), &by).await?;
+        begin_run(tx, ("terraform-prod", "office", DEAD), &brought, &by).await
+    })
+    .await?;
+    let at = (elsewhere[0].id.as_str(), elsewhere[0].url.as_str());
+    committed(&world.cloud, async |tx| {
+        set_token(tx, at, "sealed", &anna).await
+    })
+    .await?;
+
+    undone(&world, run).await?;
+
+    let mut c = world.cloud.connection().await?;
+    let known = registries::list(&mut c).await?;
+    assert!(known.iter().any(|one| one.url == source().url));
+    assert!(token_marks(&mut c).await?.is_empty());
+    Ok(())
+}

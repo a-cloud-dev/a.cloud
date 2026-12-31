@@ -1,8 +1,9 @@
 import type { MessageKey } from '@/i18n'
 import { shownErrors } from '@/i18n/serverErrors'
 import type { StoreOutdatedRefusal } from '@/types/api'
+import { isOfManagement } from './managed'
 
-export type Refusal = { message: MessageKey; app?: string; details: string }
+export type Refusal = { message: MessageKey; app?: string; details: string; managed?: Readonly<Record<string, string>> }
 
 const WHY: Readonly<Record<string, MessageKey>> = {
   plugin: 'store.refused.package',
@@ -21,6 +22,7 @@ export function refusalOf(errors: Readonly<Record<string, string>>): Refusal | n
   const app = errors[NEEDS_UPDATE]
   if (found.length === 0 && app === undefined) return null
   const details = found.map(([field, reason]) => `${field}: ${reason}`).join('\n')
+  if (isOfManagement(errors)) return { message: 'store.refused.unknown', details, managed: errors }
   if (app !== undefined) return { message: 'store.refused.outdated', app, details }
   return { message: WHY[found[0]?.[0] ?? ''] ?? 'store.refused.unknown', details }
 }

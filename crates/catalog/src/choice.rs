@@ -51,7 +51,7 @@ impl Listed {
         (id != OWN_STORE, id)
     }
 
-    fn is_from(&self, registry: &str) -> bool {
+    pub(crate) fn is_from(&self, registry: &str) -> bool {
         self.offered.registry.id == registry
     }
 }

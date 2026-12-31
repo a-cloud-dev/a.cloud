@@ -166,7 +166,9 @@ pub async fn set_enabled(
     let mut tx = cloud.base.begin();
     let by = operator.by(&cloud);
     if let Some(version) = input.despite_withdrawal.filter(|_| input.enabled) {
-        overrule(&mut tx, (&id, &version), &by).await?;
+        overrule(&mut tx, (&id, &version), &by)
+            .await
+            .map_err(|error| component_views::runtime_failure(error.into()))?;
     }
     turn(&mut tx, &id, input.enabled, &by)
         .await

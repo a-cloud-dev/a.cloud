@@ -11,10 +11,11 @@ use acloud_files::blobs::hold;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::claims::add_claims;
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::files::{PackageFile, store_files};
 use super::generations::lock_scope;
-use super::model::is_registry_key;
+use super::reach::require_known_reach;
 use super::resolve::ComponentImport;
 use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
 use super::versions::remember;
@@ -41,49 +42,6 @@ pub struct ComponentStaging<'a> {
     pub registry_id: Option<&'a str>,
 }
 
-#[derive(Clone, Copy)]
-pub enum Trust<'a> {
-    Authority(&'a str),
-    Registry(&'a str),
-}
-
-pub async fn trust(
-    tx: &mut Tx,
-    whom: Trust<'_>,
-    trusted: bool,
-    by: &By<'_>,
-) -> std::result::Result<(), ComponentError> {
-    let c = tx.conn().await?;
-    let by = by.administering(c).await?;
-    let key;
-    let authority = match whom {
-        Trust::Authority(authority) => authority,
-        Trust::Registry(registry) => {
-            key = key_of(c, registry, trusted).await?;
-            &key
-        }
-    };
-    Ok(change_trust(c, authority, trusted, by).await?)
-}
-
-async fn key_of(c: &mut PgConnection, registry: &str, trusted: bool) -> Result<String> {
-    let source: Option<(String, bool)> = sqlx::query_as(
-        "SELECT public_key_ed25519, enabled FROM plugin_registries WHERE id = $1 FOR SHARE",
-    )
-    .bind(registry)
-    .fetch_optional(c)
-    .await?;
-    let (key, enabled) = source.ok_or(acloud_base::Error::NotFound)?;
-    let key = key.trim().to_ascii_lowercase();
-    if (trusted && !enabled) || !is_registry_key(&key) {
-        return Err(acloud_base::Error::invalid(
-            "registry",
-            "an enabled source with an Ed25519 key is required",
-        ));
-    }
-    Ok(key)
-}
-
 #[derive(Debug, Default, PartialEq, Eq)]
 #[must_use = "what came due for the app while it was removed is not settled yet"]
 pub struct Returned(Option<String>);
@@ -100,11 +58,12 @@ pub async fn stage(
     by: &By<'_>,
 ) -> std::result::Result<Returned, ComponentError> {
     let c = tx.conn().await?;
-    let by = by.administering(c).await?;
+    let entered = enter(c, staging.artifact.plugin_id, by).await?;
+    require_known_reach(c, staging, &entered).await?;
     lock_scope(c, DEFAULT_COMPONENT_SCOPE).await?;
     require_same_source(c, staging).await?;
     refuse_offered(c, staging).await?;
-    stage_on(c, staging, by)
+    stage_on(c, staging, &entered)
         .await?
         .ok_or(ComponentError::AdmissionRefused)
 }
@@ -132,16 +91,17 @@ pub(super) async fn require_same_source(
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> std::result::Result<Option<Returned>, ComponentError> {
     check_interfaces(staging)?;
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;
     hold(&mut *tx, &[artifact.blob_hash]).await?;
-    if !insert_identity(tx, staging, by).await? {
+    if !insert_identity(tx, staging, entered.by).await? {
         return Ok(None);
     }
+    entered.hold(tx, artifact.plugin_id).await?;
     let Some(returned) = claim_publisher(tx, artifact).await? else {
         return Ok(None);
     };
@@ -158,7 +118,14 @@ pub(super) async fn stage_on(
         "digest": artifact.digest,
         "authority": artifact.authority,
     });
-    record_by(tx, by, "component.stage", artifact.plugin_id, details).await?;
+    record_by(
+        tx,
+        entered.by,
+        "component.stage",
+        artifact.plugin_id,
+        details,
+    )
+    .await?;
     Ok(Some(returned))
 }
 
@@ -191,35 +158,6 @@ pub(super) async fn set_desired_on(
         record_by(tx, by, action, plugin, json!({})).await?;
     }
     Ok(was_enabled != desired)
-}
-
-async fn change_trust(
-    tx: &mut PgConnection,
-    authority: &str,
-    trusted: bool,
-    by: Administrator<'_>,
-) -> Result<()> {
-    let changed = sqlx::query(
-        "INSERT INTO plugin_component_authorities (id, trusted) VALUES ($1, $2)
-         ON CONFLICT (id) DO UPDATE SET trusted = excluded.trusted,
-             generation = plugin_component_authorities.generation + 1
-         WHERE plugin_component_authorities.trusted <> excluded.trusted",
-    )
-    .bind(authority)
-    .bind(trusted)
-    .execute(&mut *tx)
-    .await?
-    .rows_affected()
-        != 0;
-    if changed {
-        let action = if trusted {
-            "component.trust"
-        } else {
-            "component.distrust"
-        };
-        record_by(tx, by, action, authority, json!({})).await?;
-    }
-    Ok(())
 }
 
 async fn insert_identity(
@@ -387,13 +325,4 @@ async fn insert_interfaces(tx: &mut PgConnection, staging: &ComponentStaging<'_>
     .execute(&mut *tx)
     .await?;
     Ok(())
-}
-
-pub async fn trusts(c: &mut PgConnection, authority: &str) -> Result<bool> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM plugin_component_authorities WHERE id = $1 AND trusted)",
-    )
-    .bind(authority)
-    .fetch_one(c)
-    .await?)
 }

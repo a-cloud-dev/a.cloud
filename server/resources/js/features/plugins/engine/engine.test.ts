@@ -123,5 +123,6 @@ test('classifies server errors', () => {
   expect(failureOf({})).toBeNull()
   expect(failureOf({ revision: 'conflict' })).toEqual({ kind: 'conflict', reason: null })
   expect(failureOf({ generation: 'cycle' })).toEqual({ kind: 'refused', reason: 'cycle' })
+  expect(failureOf({ app: 'Mail', management: 'managed' })?.kind).toBe('managed')
   expect(failureOf({ capability: 'not declared' })).toEqual({ kind: 'other', reason: 'not declared' })
 })

@@ -42,6 +42,7 @@
 - [Interfaces](platform-2/interfaces/README.md): the WIT contracts and how they behave.
 - [Pages of apps](platform-2/pages.md): pages, surfaces, live rooms and opening files.
 - [Permanent parts](platform-2/service-interface.md): ports, workers, connections to other servers, offered interfaces.
+- [Apps from a file](apps-from-a-file.md): keys for managers, what is locked and the two ways out.
 - [Webhooks and servers](platform-2/outside.md): outside services that report to an app, servers it may call.
 - The guide for writing an app is in [a-cloud-dev/sdk](https://github.com/a-cloud-dev/sdk).
 

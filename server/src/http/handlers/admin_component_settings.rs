@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use serde_json::Value;
 
-use crate::http::handlers::admin_component_views::runtime_failure;
+use crate::http::handlers::admin_component_views::{management_refusal, runtime_failure};
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::Engine;
 use crate::support::Account;
@@ -108,6 +108,7 @@ pub(crate) fn refused(error: CapabilityError) -> Failure {
         CapabilityError::Invalid(reason) | CapabilityError::Limit(reason) => {
             Failure::invalid("value", reason)
         }
+        CapabilityError::Refused(refused) => management_refusal(*refused),
         CapabilityError::Denied => Failure::from(laravel::abort(403)),
         CapabilityError::NotFound => Failure::from(laravel::abort(404)),
         CapabilityError::Conflict(reason) => Failure::from(laravel::abort_with(409, reason)),

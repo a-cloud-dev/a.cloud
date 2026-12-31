@@ -11,6 +11,7 @@ export { AppKeys, AppServers, AppSettings, OwnKeys, RemoveAppDialog } from './on
 export { RemovedApps } from './RemovedApps'
 export { ReadingSwitch } from './ReadingSwitch'
 export { Sources } from './Sources'
+export { isOfManagement, managedSentence } from './managed'
 export { PermissionList } from './PermissionList'
 export { mayKeepOnDevices } from './permissions'
 export { TurnedOff } from './TurnedOff'

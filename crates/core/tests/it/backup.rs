@@ -1,5 +1,6 @@
 use acloud_base::Error;
 use acloud_core::backup::{AppKey, Manifest};
+use acloud_core::confirmations::Unconfirmed;
 use acloud_core::testing::rewrites;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_files::Permissions;
@@ -98,6 +99,12 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
     .await
     .unwrap();
     rewrites::finished(&w.db, ann, 9, 0).await.unwrap();
+    let asked = Unconfirmed {
+        tool: "move".to_owned(),
+        app: "files".to_owned(),
+        arguments: serde_json::json!({}),
+    };
+    w.cloud.confirmations.keep(ann, &asked).await.unwrap();
     let backup = tempfile::tempdir().unwrap();
 
     let manifest = w.cloud.backups.create(backup.path(), KEY).await.unwrap();
@@ -116,6 +123,7 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
     }
     assert_eq!(rows_of(&other.db, "upload_reservations").await, "");
     assert_eq!(rows_of(&other.db, "plugin_rewrites").await, "");
+    assert_eq!(rows_of(&other.db, "assistant_confirmations").await, "");
     let hashes: Vec<String> = sqlx::query_scalar(
         "SELECT blob FROM nodes WHERE blob IS NOT NULL UNION SELECT blob FROM versions",
     )

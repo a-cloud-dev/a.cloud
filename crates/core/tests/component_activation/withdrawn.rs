@@ -65,7 +65,7 @@ impl Shop {
         Ok(on.fetch_one(&self.world.db).await?)
     }
 
-    async fn overrule(&self, version: &str) -> acloud_base::Result<()> {
+    async fn overrule(&self, version: &str) -> Result<(), ComponentError> {
         let by = self.world.cloud.by(self.root);
         committed(&self.world.cloud, async |tx| {
             overrule(tx, ("app", version), &by).await

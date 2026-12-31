@@ -82,7 +82,7 @@ pub async fn is_an_install_waiting(db: &PgPool) -> Result<bool> {
     let waiting = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
          WHERE datname = current_database() AND wait_event_type = 'Lock'
-         AND query LIKE 'INSERT INTO plugins%')",
+         AND query LIKE 'SELECT scope FROM plugin_component_scopes%FOR UPDATE')",
     )
     .fetch_one(db)
     .await?;

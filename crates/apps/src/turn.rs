@@ -1,4 +1,4 @@
-use acloud_people::{Administrator, By};
+use acloud_people::By;
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -6,6 +6,7 @@ use acloud_base::Tx;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::set_desired_on;
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::generations::{ScopeState, load_graph, lock_scope};
 use super::resolve::{ArtifactRef, Graph};
@@ -28,27 +29,27 @@ pub async fn turn(
     by: &By<'_>,
 ) -> Result<(), ComponentError> {
     let connection = tx.conn().await?;
-    let by = by.administering(connection).await?;
+    let entered = enter(connection, plugin, by).await?;
     if !is_on {
-        set_desired_on(connection, plugin, false, by).await?;
+        set_desired_on(connection, plugin, false, entered.by).await?;
         return Ok(());
     }
     lock_scope(connection, DEFAULT_COMPONENT_SCOPE).await?;
     refuse_start(connection, plugin).await?;
     let served = serving(connection, plugin).await?;
-    if !set_desired_on(connection, plugin, true, by).await? {
+    if !set_desired_on(connection, plugin, true, entered.by).await? {
         return Ok(());
     }
     for found in served {
         let artifacts = found.graph.order.clone();
-        reactivate(connection, found, &artifacts, by).await?;
+        reactivate(connection, found, &artifacts, &entered).await?;
     }
     Ok(())
 }
 
 pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), ComponentError> {
     let connection = tx.conn().await?;
-    let by = by.administering(connection).await?;
+    let entered = enter(connection, plugin, by).await?;
     let served = serving(connection, plugin).await?;
     refuse_running(connection, plugin).await?;
     for found in served {
@@ -60,10 +61,18 @@ pub async fn uninstall(tx: &mut Tx, plugin: &str, by: &By<'_>) -> Result<(), Com
             .filter(|member| member.plugin != plugin)
             .cloned()
             .collect();
-        reactivate(connection, found, &remaining, by).await?;
+        reactivate(connection, found, &remaining, &entered).await?;
     }
-    remove(connection, plugin).await?;
-    record_by(connection, by, "component.uninstall", plugin, json!({})).await?;
+    take_away(connection, plugin, &entered).await
+}
+
+pub(super) async fn take_away(
+    c: &mut PgConnection,
+    plugin: &str,
+    entered: &Entered<'_>,
+) -> Result<(), ComponentError> {
+    remove(c, plugin).await?;
+    record_by(c, entered.by, "component.uninstall", plugin, json!({})).await?;
     Ok(())
 }
 
@@ -91,7 +100,7 @@ async fn reactivate(
     tx: &mut PgConnection,
     served: Served,
     artifacts: &[ArtifactRef],
-    by: Administrator<'_>,
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let Served { scope, state, .. } = served;
     let switch = Switch {
@@ -100,7 +109,7 @@ async fn reactivate(
         artifacts,
         restored: None,
         cutover: Cutover::Drain,
-        by,
+        entered,
     };
     apply(tx, switch).await?;
     Ok(())

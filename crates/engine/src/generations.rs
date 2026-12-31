@@ -118,7 +118,7 @@ impl Core {
     ) -> Result<Generation, Failure> {
         let number = self.next_number().await?;
         let graph = self.intended(&switch, operator).await?;
-        let prepared = self.prepare(number, &graph, None).await?;
+        let prepared = self.prepare(number, &graph, &[]).await?;
         let _switching = self.switching.lock().await;
         let ready = self
             .made_ready((&switch, operator), &graph, &prepared)
@@ -226,18 +226,21 @@ impl Core {
         )
         .await?
         .ok_or(Failure::NotServing)?;
-        self.prepare(number, &generation.graph, None).await
+        self.prepare(number, &generation.graph, &[]).await
     }
 
     pub(super) async fn prepare(
         &self,
         number: i64,
         graph: &Graph,
-        unstored: Option<(&ArtifactRef, &Bytes)>,
+        unstored: &[(ArtifactRef, Bytes)],
     ) -> Result<Serving, Failure> {
-        let asked_for = unstored.map(|(artifact, _)| artifact.plugin.as_str());
         let mut kept = self.serving_already(graph).await?;
-        kept.retain(|plugin| Some(plugin.as_str()) != asked_for);
+        kept.retain(|plugin| {
+            unstored
+                .iter()
+                .all(|(new, _)| new.plugin != plugin.as_str())
+        });
         let preparations_ended = self.runtime.preparations_ended();
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
         let id = GenerationId::numbered(number, sequence);

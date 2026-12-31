@@ -237,6 +237,7 @@ async fn finish(
         .await?;
     switch_user_triggers(&mut tx, names, "ENABLE").await?;
     acloud_base::rights::advance(&mut tx).await?;
+    acloud_people::managers::end_keys_of_a_backup(&mut tx).await?;
     sqlx::query("SELECT read_feeds_start_anew()")
         .execute(&mut *tx)
         .await?;

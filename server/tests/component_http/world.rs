@@ -293,7 +293,6 @@ impl World {
                 acloud_apps::registries::add(tx, &registry, &by)
                     .await
                     .map(drop)
-                    .map_err(Into::into)
             }
         })
         .await

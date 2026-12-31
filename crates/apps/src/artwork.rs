@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use acloud_base::Result;
 use acloud_files::blobs::hold;
 
+use super::door::read_source;
 use super::model::PluginArtwork;
 
 #[derive(sqlx::FromRow)]
@@ -31,7 +32,7 @@ const LOGO: &str = "SELECT a.app, a.path, a.sha256, a.blob_hash, a.media_type, a
 
 pub async fn replace(tx: &mut Tx, owner: &str, files: &[PluginArtwork], by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    read_source(c, by).await?;
     sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")
         .bind(owner)
         .execute(&mut *c)

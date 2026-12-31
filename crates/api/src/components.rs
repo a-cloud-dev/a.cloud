@@ -132,6 +132,7 @@ pub struct ComponentSourceView {
     pub name: String,
     pub key: String,
     pub trusted: bool,
+    pub managed_apps: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -1,5 +1,7 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
+use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::Artwork;
@@ -71,12 +73,19 @@ impl RegistryIndex {
         for entry in self.packages {
             if !is_free_id(&entry.id) {
                 problems.push(format!("{}: this cannot be the name of an app", entry.id));
-            } else if known.insert(entry.id.clone()) {
+            } else if known.insert((entry.id.clone(), entry.version.clone())) {
                 packages.push(entry);
             } else {
-                problems.push(format!("{}: the registry lists it twice", entry.id));
+                problems.push(format!(
+                    "{}: the registry lists version {} twice",
+                    entry.id, entry.version
+                ));
             }
         }
+        packages.sort_by_cached_key(|entry| {
+            let version = Version::parse(&entry.version).ok();
+            (entry.id.clone(), Reverse(version))
+        });
         let mut withdrawn = Vec::new();
         for entry in self.withdrawn {
             if is_free_id(&entry.id) {

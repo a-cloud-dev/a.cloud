@@ -18,7 +18,7 @@ use super::platform::SchemaFailure;
 use super::running::Core;
 use acloud_core::iam::Operator;
 
-fn hash_of(code: &Code) -> String {
+pub(super) fn hash_of(code: &Code) -> String {
     match code {
         Code::Stored(hash) => hash.clone(),
         Code::New(bytes) => blake3::hash(bytes).to_hex().to_string(),
@@ -32,17 +32,22 @@ fn unstored(app: &Install) -> Option<&Bytes> {
     }
 }
 
-fn described(app: &Install) -> Option<Vec<PluginArtwork>> {
+pub(super) fn new_code(app: &Install) -> Option<(ArtifactRef, Bytes)> {
+    let artifact = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
+    unstored(app).map(|bytes| (artifact, bytes.clone()))
+}
+
+pub(super) fn described(app: &Install) -> Option<Vec<PluginArtwork>> {
     let files = app.artwork.as_ref()?;
     Some(files.iter().map(|(file, _)| file.clone()).collect())
 }
 
-fn package_files(app: &Install) -> Vec<PackageFile> {
+pub(super) fn package_files(app: &Install) -> Vec<PackageFile> {
     let files = app.package_files.iter();
     files.map(|(file, _)| file.clone()).collect()
 }
 
-fn requested(app: &Install) -> Vec<RequestedCapability<'_>> {
+pub(super) fn requested(app: &Install) -> Vec<RequestedCapability<'_>> {
     app.permissions
         .iter()
         .map(|(capability, resource)| RequestedCapability {
@@ -81,9 +86,8 @@ impl Core {
         };
         let planned = acloud_apps::plan(&self.cloud.base, &install, &by).await?;
         let number = self.next_number().await?;
-        let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
-        let unstored = unstored(&app).map(|bytes| (&new, bytes));
-        let prepared = self.prepare(number, &planned.graph, unstored).await?;
+        let unstored = Vec::from_iter(new_code(&app));
+        let prepared = self.prepare(number, &planned.graph, &unstored).await?;
         let _switching = self.switching.lock().await;
         let outcome = self
             .carried_out((&app, operator), (&install, &planned), &prepared, is_first)
@@ -135,7 +139,7 @@ impl Core {
         Ok(generation)
     }
 
-    async fn ready(
+    pub(super) async fn ready(
         &self,
         (app, operator): (&Install, &Operator),
         first: Option<&ComponentStaging<'_>>,
@@ -181,7 +185,7 @@ impl Core {
         }
     }
 
-    async fn compressed(&self, mut app: Install) -> Result<Install, Failure> {
+    pub(super) async fn compressed(&self, mut app: Install) -> Result<Install, Failure> {
         if app.is_in_development {
             return Ok(app);
         }
@@ -214,14 +218,14 @@ impl Core {
     }
 }
 
-async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), Failure> {
+pub(super) async fn settle(tx: &mut Tx, returned: &Returned) -> Result<(), Failure> {
     if let Some(app) = returned.app() {
         fail_overdue_mail(tx, app).await?;
     }
     Ok(())
 }
 
-fn staging<'a>(
+pub(super) fn staging<'a>(
     app: &'a Install,
     blob_hash: &'a str,
     files: &'a [PackageFile],

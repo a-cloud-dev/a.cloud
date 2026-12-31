@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::check_scope;
+use super::door::{Entered, enter};
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
@@ -96,6 +97,18 @@ pub struct ComponentSubscription {
     pub undeclared: bool,
 }
 
+impl ComponentSubscription {
+    fn choice(&self) -> EventChoice<'_> {
+        EventChoice {
+            consumer: &self.consumer,
+            consumer_digest: &self.consumer_digest,
+            source: &self.source,
+            name: &self.name,
+            is_allowed: self.approved,
+        }
+    }
+}
+
 pub async fn hear(
     tx: &mut Tx,
     scope: &str,
@@ -104,18 +117,23 @@ pub async fn hear(
 ) -> Result<(), ComponentError> {
     check_scope(scope)?;
     let c = tx.conn().await?;
-    by.administering(c).await?;
+    let entered = enter(c, &subscription.consumer, by).await?;
+    if subscription.approved {
+        entered.require_approval(|| subscription.name.clone())?;
+    }
+    hear_on(c, scope, subscription, entered.by).await
+}
+
+pub(super) async fn hear_on(
+    c: &mut PgConnection,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    by: Administrator<'_>,
+) -> Result<(), ComponentError> {
     lock_scope(c, scope).await?;
     let refused = refusals(c, scope).await?;
     let has_changed = write(c, scope, subscription).await?;
-    let choice = EventChoice {
-        consumer: &subscription.consumer,
-        consumer_digest: &subscription.consumer_digest,
-        source: &subscription.source,
-        name: &subscription.name,
-        is_allowed: subscription.approved,
-    };
-    decide_event(c, scope, &choice, has_changed, by).await?;
+    decide_event(c, scope, &subscription.choice(), has_changed, by).await?;
     if has_changed || refusals(c, scope).await? != refused {
         bump_revision(c, scope).await?;
     }
@@ -165,8 +183,8 @@ pub(super) async fn replace_on(
     tx: &mut PgConnection,
     scope: &str,
     installed: &ArtifactRef,
-    wanted: &[ComponentSubscription],
-    by: Administrator<'_>,
+    (wanted, heard): (&[ComponentSubscription], &[ComponentSubscription]),
+    entered: &Entered<'_>,
 ) -> Result<(), ComponentError> {
     let held = subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
     let is_wanted = |one: &ComponentSubscription| {
@@ -187,14 +205,24 @@ pub(super) async fn replace_on(
             approved: false,
             ..gone
         };
-        change_on(tx, scope, &revoked, by).await?;
+        change_on(tx, scope, &revoked, entered.by).await?;
     }
     for one in wanted {
         let approved = ComponentSubscription {
             approved: true,
             ..one.clone()
         };
-        change_on(tx, scope, &approved, by).await?;
+        let is_new = write(tx, scope, &approved).await?;
+        if is_new && approved.consumer != installed.plugin {
+            entered.require(tx, [approved.consumer.as_str()]).await?;
+        }
+        let is_heard = heard.iter().any(|known| {
+            (&known.consumer, &known.source, &known.name) == (&one.consumer, &one.source, &one.name)
+        });
+        if !is_heard {
+            entered.require_approval(|| approved.name.clone())?;
+        }
+        decide_event(tx, scope, &approved.choice(), is_new, entered.by).await?;
     }
     Ok(())
 }
