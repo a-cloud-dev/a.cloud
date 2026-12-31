@@ -1,3 +1,4 @@
+mod change;
 mod decisions;
 mod declared;
 mod delegation;
@@ -10,32 +11,40 @@ mod managed;
 mod members;
 mod others;
 mod ownership;
+mod pending;
 mod people;
 mod recovery;
+mod sharing;
 mod standing;
+mod thing;
 mod unmanaged;
+mod view;
 mod visible;
 
-use serde_json::{Value, json};
-use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+use serde_json::Value;
+use sqlx::{PgConnection, PgPool};
 
-use self::delegation::{Change, require_manager_left, require_may_change};
-use self::members::NewShare;
-use self::standing::Standing;
 use crate::audit::record;
 use crate::identity::Naming;
 use crate::{Call, Error, Result, Rights};
 
+use self::sharing::ShareRow;
+use self::standing::Standing;
+pub use crate::identity::Naming as Asker;
+pub use change::{Change, Claim as ClaimedEvent, Gone, Shared, Touched, Write};
 pub use decisions::lock_answers;
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
 pub use held::HeldFor;
 pub use kept::LEFT_PER_APP;
 pub use kept::{Decision, Ended, Kept, Leaves, end, leave_later, new_owner};
-pub use left::{Left, Settled, Thing, ThingPage, settle};
+pub use left::{Left, Settled, settle};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
+pub use pending::sweep_kept;
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
+pub use thing::{Thing, ThingPage};
 pub use unmanaged::Unmanaged;
+pub use view::{About, Reading};
 pub use visible::{Audience, Declarations, Entry, entries_seen};
 
 pub const SHARE_ACTION: &str = "share";
@@ -86,25 +95,6 @@ pub struct ResourceShare {
     pub actions: Vec<String>,
 }
 
-#[derive(sqlx::FromRow)]
-struct ShareRow {
-    id: i64,
-    user_id: Option<i64>,
-    group_id: Option<i64>,
-    everyone: bool,
-    actions: Vec<String>,
-}
-
-impl ShareRow {
-    fn share(self) -> Option<ResourceShare> {
-        Some(ResourceShare {
-            id: self.id,
-            grantee: Grantee::from_columns(self.user_id, self.group_id, self.everyone)?,
-            actions: self.actions,
-        })
-    }
-}
-
 async fn require_named(
     connection: &mut PgConnection,
     (naming, by): (Naming, &Call),
@@ -140,15 +130,22 @@ fn owned(invocation: &Call, kind: &str, id: &str) -> Resource {
     }
 }
 
-async fn audited(
-    mut tx: Transaction<'_, Postgres>,
-    invocation: &Call,
-    user: i64,
-    action: &str,
+#[derive(Debug)]
+pub struct Noted {
+    user: Option<i64>,
+    action: &'static str,
     details: Value,
-) -> Result<()> {
-    record(&mut tx, Some(user), action, &invocation.plugin, details).await?;
-    tx.commit().await?;
+}
+
+pub async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) -> Result<()> {
+    record(
+        connection,
+        what.user,
+        what.action,
+        &invocation.plugin,
+        what.details,
+    )
+    .await?;
     Ok(())
 }
 
@@ -156,6 +153,7 @@ async fn audited(
 pub struct Resources {
     db: PgPool,
     rights: Rights,
+    pending: Option<std::sync::Arc<Change>>,
 }
 
 impl Resources {
@@ -164,11 +162,17 @@ impl Resources {
         Self {
             db: rights.db().clone(),
             rights,
+            pending: None,
         }
     }
 
     pub const fn db(&self) -> &PgPool {
         &self.db
+    }
+
+    pub async fn asker(&self, invocation: &Call) -> Result<Asker> {
+        let user = self.rights.person(invocation).await?;
+        Naming::of(&self.rights, invocation, user).await
     }
 
     pub async fn check(
@@ -177,22 +181,58 @@ impl Resources {
         resource: &Resource,
         action: &str,
     ) -> Result<bool> {
-        check_reference(&resource.kind, &resource.id)?;
         let user = self.rights.person(invocation).await?;
-        let standing = self.standing(invocation, resource, user).await?;
-        let mut connection = self.db.acquire().await?;
-        Ok(standing.held(&mut connection, user).await?.may(action))
+        let about = About::One {
+            owner: &resource.owner,
+            kind: &resource.kind,
+            id: &resource.id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
+        self.check_on(&mut connection, invocation, user, (resource, action))
+            .await
+    }
+
+    pub async fn check_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        user: i64,
+        (resource, action): (&Resource, &str),
+    ) -> Result<bool> {
+        check_reference(&resource.kind, &resource.id)?;
+        let standing = self
+            .standing(connection, invocation, resource, user)
+            .await?;
+        Ok(standing.held(connection, user).await?.may(action))
     }
 
     pub async fn my_actions(&self, invocation: &Call, resource: &Resource) -> Result<Vec<String>> {
-        check_reference(&resource.kind, &resource.id)?;
         let user = self.rights.person(invocation).await?;
+        let about = About::One {
+            owner: &resource.owner,
+            kind: &resource.kind,
+            id: &resource.id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
+        self.my_actions_on(&mut connection, invocation, user, resource)
+            .await
+    }
+
+    pub async fn my_actions_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        user: i64,
+        resource: &Resource,
+    ) -> Result<Vec<String>> {
+        check_reference(&resource.kind, &resource.id)?;
         let declared = self
-            .declared_by(invocation, &resource.owner, &resource.kind)
+            .declared_by(connection, invocation, &resource.owner, &resource.kind)
             .await?;
-        let standing = self.standing(invocation, resource, user).await?;
-        let mut connection = self.db.acquire().await?;
-        let held = standing.held(&mut connection, user).await?;
+        let standing = self
+            .standing(connection, invocation, resource, user)
+            .await?;
+        let held = standing.held(connection, user).await?;
         Ok(declared
             .actions()
             .iter()
@@ -200,128 +240,6 @@ impl Resources {
             .cloned()
             .collect())
     }
-
-    pub async fn share(
-        &self,
-        invocation: &Call,
-        kind: &str,
-        id: &str,
-        grantee: Grantee,
-        actions: &[String],
-    ) -> Result<ResourceShare> {
-        check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        self.declared(invocation, kind)
-            .await?
-            .require(kind, actions)?;
-        let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
-        let naming = Naming::of(&self.rights, invocation, user).await?;
-        let mut tx = self.db.begin().await?;
-        let change = Change {
-            user,
-            grantee,
-            wanted: actions,
-        };
-        let shared = require_may_change(&mut tx, &standing, &change).await?;
-        require_named(&mut tx, (naming, invocation), grantee).await?;
-        let new = NewShare {
-            tenant: &invocation.tenant,
-            resource: &resource,
-            grantee,
-            actions,
-            user: Some(user),
-        };
-        let share = new.write(&mut tx).await?;
-        if shared {
-            require_manager_left(&mut tx, invocation, &resource).await?;
-        }
-        let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
-        audited(tx, invocation, user, "component.share", details).await?;
-        Ok(share)
-    }
-
-    pub async fn shares(
-        &self,
-        invocation: &Call,
-        kind: &str,
-        id: &str,
-    ) -> Result<Vec<ResourceShare>> {
-        check_reference(kind, id)?;
-        let user = self.rights.person(invocation).await?;
-        let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
-        let mut connection = self.db.acquire().await?;
-        if !standing.held(&mut connection, user).await?.may_manage() {
-            return Err(Error::Denied);
-        }
-        let rows: Vec<ShareRow> = sqlx::query_as(
-            "SELECT id, user_id, group_id, everyone, actions FROM plugin_resource_shares
-             WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
-             ORDER BY id",
-        )
-        .bind(&invocation.tenant)
-        .bind(&resource.owner)
-        .bind(kind)
-        .bind(id)
-        .fetch_all(&mut *connection)
-        .await?;
-        Ok(rows.into_iter().filter_map(ShareRow::share).collect())
-    }
-
-    pub async fn revoke_share(&self, invocation: &Call, share: i64) -> Result<()> {
-        let user = self.rights.person(invocation).await?;
-        let mut connection = self.db.acquire().await?;
-        let (resource, grantee) = find_share(&mut connection, invocation, share).await?;
-        drop(connection);
-        let standing = self.standing(invocation, &resource, user).await?;
-        let mut tx = self.db.begin().await?;
-        let change = Change {
-            user,
-            grantee,
-            wanted: &[],
-        };
-        let shared = require_may_change(&mut tx, &standing, &change).await?;
-        sqlx::query("DELETE FROM plugin_resource_shares WHERE id = $1")
-            .bind(share)
-            .execute(&mut *tx)
-            .await?;
-        if shared {
-            require_manager_left(&mut tx, invocation, &resource).await?;
-        }
-        let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
-        audited(tx, invocation, user, "component.unshare", details).await?;
-        Ok(())
-    }
-}
-
-#[derive(sqlx::FromRow)]
-struct FoundShare {
-    kind: String,
-    resource_id: String,
-    user_id: Option<i64>,
-    group_id: Option<i64>,
-    everyone: bool,
-}
-
-async fn find_share(
-    connection: &mut PgConnection,
-    invocation: &Call,
-    share: i64,
-) -> Result<(Resource, Grantee)> {
-    let found: Option<FoundShare> = sqlx::query_as(
-        "SELECT kind, resource_id, user_id, group_id, everyone FROM plugin_resource_shares
-         WHERE id = $1 AND tenant = $2 AND plugin_id = $3",
-    )
-    .bind(share)
-    .bind(&invocation.tenant)
-    .bind(&invocation.plugin)
-    .fetch_optional(connection)
-    .await?;
-    let found = found.ok_or(Error::Denied)?;
-    let grantee = Grantee::from_columns(found.user_id, found.group_id, found.everyone)
-        .ok_or(Error::Denied)?;
-    Ok((owned(invocation, &found.kind, &found.resource_id), grantee))
 }
 
 async fn lock_resource(

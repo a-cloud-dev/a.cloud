@@ -1,6 +1,7 @@
 use acloud_core::sources::apps::visible_entries;
 use acloud_rights::{Call as Invocation, Error as CapabilityError, Result as CapabilityResult};
 use acloud_search::{Wording, matching};
+use sqlx::PgConnection;
 
 use crate::search::finding::{Finding, MAX_QUERY_CHARS, unavailable};
 
@@ -32,13 +33,13 @@ fn sifting(query: &str, ids: &[String]) -> CapabilityResult<Wording> {
 impl Finding {
     pub(crate) async fn sift(
         &self,
+        db: &mut PgConnection,
         by: &Invocation,
         query: &str,
         ids: &[String],
     ) -> CapabilityResult<Sifted> {
         let user = self.rights.person(by).await?;
         let wording = sifting(query, ids)?;
-        let mut db = self.db.acquire().await?;
         let rows: Vec<(i64, String, bool)> = sqlx::query_as(SIFTED)
             .bind(&by.tenant)
             .bind(&by.plugin)
@@ -50,7 +51,7 @@ impl Finding {
             .fetch_all(&mut *db)
             .await?;
         let numbers: Vec<i64> = rows.iter().map(|row| row.0).collect();
-        let seen = visible_entries(&mut db, user, &numbers)
+        let seen = visible_entries(db, user, &numbers)
             .await
             .map_err(unavailable)?;
         let shown = rows.into_iter().filter(|row| seen.contains(&row.0));

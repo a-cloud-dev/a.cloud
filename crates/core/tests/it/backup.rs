@@ -123,6 +123,12 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
     }
     assert_eq!(rows_of(&other.db, "upload_reservations").await, "");
     assert_eq!(rows_of(&other.db, "plugin_rewrites").await, "");
+    assert!(
+        manifest
+            .tables
+            .iter()
+            .all(|table| table.name != "plugin_rights_pending")
+    );
     assert_eq!(rows_of(&other.db, "assistant_confirmations").await, "");
     let hashes: Vec<String> = sqlx::query_scalar(
         "SELECT blob FROM nodes WHERE blob IS NOT NULL UNION SELECT blob FROM versions",

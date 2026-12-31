@@ -9,6 +9,7 @@ pub use rest::WorkRest;
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use sqlx::PgConnection;
 use sqlx::PgPool;
 use sqlx::error::DatabaseError;
 use sqlx::types::Json;
@@ -275,6 +276,23 @@ impl WorkQueue {
     pub async fn apply(&self, by: &Invocation, effects: &[Effect]) -> CapabilityResult<()> {
         let (tenant, scope) = (&by.tenant, &by.scope);
         self.put(&by.plugin, tenant, scope, effects).await
+    }
+
+    pub(crate) async fn apply_on(
+        &self,
+        connection: &mut PgConnection,
+        by: &Invocation,
+        effects: &[Effect],
+    ) -> CapabilityResult<()> {
+        sqlx::query(PUT)
+            .bind(&by.plugin)
+            .bind(&by.tenant)
+            .bind(&by.scope)
+            .bind(Json(effects))
+            .execute(connection)
+            .await
+            .map_err(not_kept)?;
+        Ok(())
     }
 
     pub(crate) async fn put(

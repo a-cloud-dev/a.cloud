@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 
 use super::others::REGISTERED;
-use super::{audited, check_reference, lock_resource, owned};
+use super::{Noted, check_reference, lock_resource, noted, owned};
 use crate::lens::{LiveRights, declared_kinds};
 use crate::{Call, Error, Result};
 
@@ -59,7 +59,12 @@ impl RoomGuard {
 }
 
 impl Resources {
-    async fn check_guard(&self, invocation: &Call, kind: &str, guard: &RoomGuard) -> Result<()> {
+    pub(super) async fn check_guard(
+        &self,
+        invocation: &Call,
+        kind: &str,
+        guard: &RoomGuard,
+    ) -> Result<()> {
         let kinds = declared_kinds(
             &mut *self.db.acquire().await?,
             &invocation.plugin,
@@ -77,7 +82,11 @@ impl Resources {
         guard.check_shape()?;
         for right in guard.rights() {
             check_reference(&right.kind, &right.id)?;
-            let declared = self.declared(invocation, &right.kind).await?;
+            let declared = {
+                let mut connection = self.db.acquire().await?;
+                self.declared(&mut connection, invocation, &right.kind)
+                    .await?
+            };
             declared.require_known(&right.action)?;
         }
         Ok(())
@@ -93,11 +102,29 @@ impl Resources {
         check_reference(kind, id)?;
         let user = self.rights.person(invocation).await?;
         self.check_guard(invocation, kind, guard).await?;
-        let resource = owned(invocation, kind, id);
-        let standing = self.standing(invocation, &resource, user).await?;
         let mut tx = self.db.begin().await?;
-        lock_resource(&mut tx, &invocation.tenant, &resource).await?;
-        if !standing.held(&mut tx, user).await?.may_manage() {
+        let done = self
+            .guard_on(&mut tx, invocation, user, (kind, id), guard)
+            .await?;
+        noted(&mut tx, invocation, done).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub(super) async fn guard_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        user: i64,
+        (kind, id): (&str, &str),
+        guard: &RoomGuard,
+    ) -> Result<Noted> {
+        let resource = owned(invocation, kind, id);
+        let standing = self
+            .standing(connection, invocation, &resource, user)
+            .await?;
+        lock_resource(connection, &invocation.tenant, &resource).await?;
+        if !standing.held(connection, user).await?.may_manage() {
             return Err(Error::Denied);
         }
         for right in guard.rights() {
@@ -106,7 +133,7 @@ impl Resources {
                 .bind(&invocation.plugin)
                 .bind(&right.kind)
                 .bind(&right.id)
-                .fetch_one(&mut *tx)
+                .fetch_one(&mut *connection)
                 .await?;
             if !registered {
                 return Err(Error::NotFound);
@@ -118,10 +145,14 @@ impl Resources {
             .bind(kind)
             .bind(id)
             .bind(Json(guard))
-            .execute(&mut *tx)
+            .execute(connection)
             .await?;
         let details = json!({"kind": kind, "id": id});
-        audited(tx, invocation, user, "component.guard", details).await
+        Ok(Noted {
+            user: Some(user),
+            action: "component.guard",
+            details,
+        })
     }
 }
 

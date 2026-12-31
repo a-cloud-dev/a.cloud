@@ -5,6 +5,7 @@ use acloud_core::iam::By;
 use acloud_core::jobs::Job;
 use acloud_core::servers::Work;
 use acloud_files::locks;
+use acloud_rights::resources::sweep_kept;
 use laravel::prelude::Inject;
 
 use crate::services::page_files;
@@ -59,6 +60,13 @@ async fn sweep_locks(cloud: &Cloud) -> acloud_base::Result<u64> {
     Ok(locks)
 }
 
+async fn sweep_rights(cloud: &Cloud) -> acloud_base::Result<u64> {
+    let mut tx = cloud.base.begin();
+    let swept = sweep_kept(tx.conn().await?).await?;
+    tx.commit().await?;
+    Ok(swept)
+}
+
 async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
     let sessions = &cloud.identity.sessions;
     let purged = failed.check(
@@ -71,6 +79,7 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         "places of sign-ins",
         cloud.identity.guesses.prune_places().await,
     );
+    let rights = failed.check("rights never applied", sweep_rights(cloud).await);
     let questions = failed.check(
         "questions of the assistant",
         cloud.confirmations.forget_expired().await,
@@ -86,6 +95,7 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         idle,
         ended,
         places,
+        rights,
         questions,
         installations,
         calls,

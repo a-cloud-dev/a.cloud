@@ -302,6 +302,19 @@ fn present(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|value| !value.is_empty())
 }
 
+#[must_use]
+pub fn columns(event: &Event) -> serde_json::Value {
+    serde_json::json!({
+        "actor_id": event.actor_id,
+        "action": clip(&event.action),
+        "outcome": event.outcome.as_str(),
+        "object_type": clip(&event.object_type),
+        "object_id": clip(&event.object_id),
+        "object_label": clip(&event.object_label),
+        "details": scrub(&event.details),
+    })
+}
+
 fn clip(text: &str) -> String {
     text.chars().take(MAX_FIELD).collect()
 }

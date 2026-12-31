@@ -6,7 +6,7 @@ use sqlx::{Connection, Executor, PgConnection};
 
 use crate::harness::{Env, NOTES, OTHER, TestVault};
 
-async fn login_as(env: &Env, plugin: &str, tenant: &str) -> PgConnection {
+pub(crate) async fn login_as(env: &Env, plugin: &str, tenant: &str) -> PgConnection {
     let (role, sealed) = store::login(&env.cloud.db, plugin, tenant).await.unwrap();
     let options: PgConnectOptions = env.database.parse().unwrap();
     let options = options

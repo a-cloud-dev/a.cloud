@@ -34,14 +34,21 @@ pub async fn record_from(
     of_app(tx, by.event(action, Outcome::Ok), plugin, details).await
 }
 
+pub(crate) fn app_event(actor: Option<i64>, action: &str, plugin: &str, details: Value) -> Event {
+    about_app(Event::new(actor, action, Outcome::Ok), plugin, details)
+}
+
+fn about_app(event: Event, plugin: &str, details: Value) -> Event {
+    event
+        .about("component", plugin, plugin)
+        .with(text_details(details))
+}
+
 async fn of_app(
     tx: &mut PgConnection,
     event: Event,
     plugin: &str,
     details: Value,
 ) -> acloud_base::Result<()> {
-    let event = event
-        .about("component", plugin, plugin)
-        .with(text_details(details));
-    append(tx, &[event]).await
+    append(tx, &[about_app(event, plugin, details)]).await
 }

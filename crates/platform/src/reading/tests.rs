@@ -57,6 +57,7 @@ const CHANGING: &[(&str, &[&str])] = &[
         "authorization",
         &[
             "grant",
+            "grant-many",
             "register",
             "register-shared",
             "revoke",
