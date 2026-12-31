@@ -28,7 +28,7 @@ export function EngineStatus({ runtime }: { runtime: ComponentRuntimeView | null
 
   return (
     <Card title={t('admin.engine.status.title')} description={t('admin.engine.status.body')}>
-      <Properties>
+      <Properties fits>
         <Property label={t('admin.engine.status.active')}>{runtime.active?.generation ?? none}</Property>
         <Property label={t('admin.engine.status.serving')}>{runtime.serving ?? none}</Property>
         <Property label={t('admin.engine.status.calls')}>{runtime.runningCalls}</Property>
