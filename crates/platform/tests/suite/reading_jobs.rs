@@ -39,6 +39,7 @@ async fn work_queued_for_an_agent_stays_the_agents() {
         running: &running,
         per_plugin: 10,
         limit: 10,
+        helped: &[],
     };
     let claimed = queue.claim(SCOPE, claim).await.unwrap();
     let jobs: Vec<_> = claimed
@@ -77,6 +78,7 @@ async fn an_agents_job_leaves_the_persons_job_of_the_same_key() {
         running: &running,
         per_plugin: 10,
         limit: 10,
+        helped: &[],
     };
     let claimed = queue.claim(SCOPE, claim).await.unwrap();
     let mut jobs: Vec<_> = claimed

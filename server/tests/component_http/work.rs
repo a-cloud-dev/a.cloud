@@ -11,7 +11,7 @@ use super::fixtures::Fixture;
 use super::world::{self, World};
 use crate::support;
 
-const BUSY: &str = "worker-busy";
+pub(super) const BUSY: &str = "worker-busy";
 const LISTENER: &str = "worker-listener";
 const CALLER: &str = "worker-caller";
 const VAULT: &str = "worker-vault";

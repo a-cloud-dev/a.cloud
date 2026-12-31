@@ -1,7 +1,5 @@
 pub(crate) mod wire;
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
 
 use acloud_base::is_own_path;
 use serde_json::{Value, json};
@@ -11,6 +9,7 @@ use crate::FileAccess;
 use crate::allowance::{Allowance, Spent};
 use crate::work::{Effect, check_id, check_name};
 use acloud_core::iam::PluginRules;
+use acloud_core::servers::Duties;
 use acloud_rights::resources::Resources;
 use acloud_rights::resources::{Audience, Declarations};
 use acloud_rights::{
@@ -88,11 +87,11 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub(crate) fn new(files: FileAccess, rights: Rights, servers: Arc<AtomicUsize>) -> Self {
+    pub(crate) fn new(files: FileAccess, rights: Rights, duties: Duties) -> Self {
         Self {
             db: rights.db().clone(),
             resources: Resources::new(rights),
-            allowance: Allowance::among(servers),
+            allowance: Allowance::among(duties),
             files,
         }
     }

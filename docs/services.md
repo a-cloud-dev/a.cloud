@@ -65,6 +65,7 @@ Both web servers listen on `127.0.0.1` only: the one for the open network on por
 | Setting | Without it | Meaning |
 | --- | --- | --- |
 | `ACLOUD_ROLES` | `all` | what the process does, separated by commas: `files`, `dav`, `admin`, `ai`, `mcp`, `plugins`, `worker-search`, `worker-storage` |
+| `ACLOUD_POOL` | none | the pool whose apps this process works for, see [Pools](#pools-named-apps-on-named-servers-a-trial) |
 | `ACLOUD_ZONE` | none | the network zone every request to this process counts for |
 | `ACLOUD_ZONE_HEADER` | `x-acloud-zone` | the header in which a trusted proxy names the zone |
 | `DATA_DIR` | must be set | the folder for files, pieces of uploads and prepared apps |
@@ -100,7 +101,7 @@ What one process of the cloud opens at most, however many apps and permanent par
 | All plugins together | 8 |
 | **Together** | **33** |
 
-Everything but the listeners and the sign of life is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
+Everything but the listeners and the sign of life is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight, on a server of its own [pool](#pools-named-apps-on-named-servers-a-trial) up to all eight, as long as all servers together stay within the limit below.
 
 One limit is set for eight servers: PostgreSQL gives the login of an app at most 32 connections, four for each server. From nine servers on, an app that uses all of them on every server is refused its queries. The cure for now is not to run more than eight servers on one database.
 
@@ -115,6 +116,21 @@ Each server writes a line into the table `cloud_servers` when it joins and again
 Servers that run side by side need the same files. With `BLOB_BACKEND=local` each has its own disk, so a second one is refused with a sentence that says so, unless both use the same `DATA_DIR`.
 
 A server opens its port only when its apps run. When it is told to stop while others run, it first answers `/up` with 503 for 5 seconds and goes on serving, then takes no new connections, finishes the running requests and stops. A server alone stops at once.
+
+### Pools: named apps on named servers: a trial
+
+**A trial, like several servers at all:** it was tried with two servers in one test process, never with containers.
+
+A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. Which apps belong to the pool is kept in the database; there is no page and no word in the file for it yet. A server without the setting is a general one.
+
+- **Work** means jobs, events, webhooks and schedules. The servers of a pool do that of its apps and nothing else: the general servers do the rest, and the search index, letters and the clearing of files too.
+- **Pages, calls and ports** are answered by every server. Only what stands in front decides where a visitor goes.
+- **A pool that is silent for 30 seconds** loses its work to the general servers until it is back. A shorter restart moves nothing, so its new jobs wait that long. If no general server lives, the servers of pools do everything.
+- **A pool that lives but does not work** is helped: from work that has waited for 60 seconds each general server takes one piece at a time.
+- **A name that does not exist, or a pool without apps,** gets no work as long as another server does it. The server says so in its log and answers pages.
+- **On its own server** an app may use all of it: all calls and their memory, 16 jobs at once instead of 4 (shared if the pool has several apps), and more connections to the database. Nine tenths of what an app may sign and tell in an hour belong to its pool, one tenth to the others.
+
+A pool is about load, not about safety. Each server holds the same keys and the same password of the database, and can run every app.
 
 ### Updating several servers
 

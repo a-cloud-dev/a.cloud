@@ -281,6 +281,7 @@ async fn failed_report(queue: &WorkQueue, now: i64) -> Option<Delivery> {
         running: &BTreeMap::new(),
         per_plugin: 10,
         limit: 10,
+        helped: &[],
     };
     let claimed = queue
         .claim(DEFAULT_COMPONENT_SCOPE, claim)

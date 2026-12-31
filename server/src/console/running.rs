@@ -1,7 +1,7 @@
 use acloud_apps::give_up_runs;
 use acloud_core::Cloud;
 use acloud_core::iam::By;
-use acloud_core::servers::Line;
+use acloud_core::servers::{Duty, Line};
 use acloud_platform::WorkQueue;
 use laravel::Application;
 use laravel::prelude::Inject;
@@ -13,13 +13,16 @@ const TAKING_OVER: &str = "take-over";
 
 pub(super) async fn join(app: &Application, cloud: &Cloud) -> laravel::Result<()> {
     let config = app.config();
+    let cluster = config.section::<ClusterConfig>();
     let together = cloud
         .servers
         .join(Line {
             version: env!("CARGO_PKG_VERSION").to_owned(),
-            zone: config.section::<ClusterConfig>().effective_zone(),
+            zone: cluster.effective_zone(),
             store: store_of(config)?,
             connections: connections(cloud),
+            pool: cluster.pool_name().to_owned(),
+            work: cluster.work(),
         })
         .await?;
     tracing::info!(
@@ -28,11 +31,33 @@ pub(super) async fn join(app: &Application, cloud: &Cloud) -> laravel::Result<()
         accepted = together.accepted,
         "joined the servers of this cloud"
     );
+    say_what_a_pool_lacks(&cloud.servers.duty());
     Ok(())
 }
 
+fn say_what_a_pool_lacks(duty: &Duty) {
+    let pool = &duty.pool;
+    if duty.is_unknown() {
+        tracing::warn!(
+            pool,
+            "ACLOUD_POOL names a pool that does not exist, so this server takes no jobs while \
+             another server does them: make the pool, or correct the name"
+        );
+    } else if duty.is_empty_pool() {
+        tracing::warn!(
+            pool,
+            "this pool has no apps, so this server takes no jobs while another server does them"
+        );
+    }
+}
+
 pub async fn stay(cloud: Inject<Cloud>) -> laravel::Result<()> {
+    let before = cloud.servers.duty();
     cloud.servers.stay().await?;
+    let now = cloud.servers.duty();
+    if before.own_apps() != now.own_apps() {
+        say_what_a_pool_lacks(&now);
+    }
     Ok(())
 }
 

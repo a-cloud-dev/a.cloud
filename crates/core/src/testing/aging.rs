@@ -75,6 +75,22 @@ pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
     Ok(())
 }
 
+pub async fn age_signs(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE pool_signs SET seen_at = seen_at - $1")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn age_work(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE plugin_work SET run_at = run_at - $1 * 1000000")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn age_page_files(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query("UPDATE page_files SET seen_at = seen_at - $1")
         .bind(seconds)

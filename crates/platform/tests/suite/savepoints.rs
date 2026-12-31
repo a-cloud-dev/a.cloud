@@ -21,6 +21,7 @@ async fn jobs(env: &Env) -> Vec<String> {
         running: &BTreeMap::new(),
         per_plugin: 100,
         limit: 100,
+        helped: &[],
     };
     let mut inputs: Vec<String> = env
         .capabilities

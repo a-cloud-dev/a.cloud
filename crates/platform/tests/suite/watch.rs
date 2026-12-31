@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::testing::filing::Target;
 use acloud_core::testing::plugin_store as store;
-use acloud_platform::{Claim, FileGrant, Work, WorkRest};
+use acloud_platform::{Claim, Fetches, FileGrant, Work, WorkRest};
 use acloud_rights::Error as CapabilityError;
 use sqlx::{Connection, PgConnection};
 
@@ -36,6 +36,7 @@ pub(crate) async fn heard_at(env: &Env, at: i64) -> Vec<String> {
         running: &running,
         per_plugin: 100,
         limit: 100,
+        helped: &[],
     };
     let mut heard = Vec::new();
     for one in env.capabilities.work.claim(SCOPE, claim).await.unwrap() {
@@ -169,6 +170,7 @@ async fn hourly_jobs(env: &Env, at: i64) -> Vec<String> {
         running: &running,
         per_plugin: 100,
         limit: 100,
+        helped: &[],
     };
     let claimed = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     let mut jobs = Vec::new();
@@ -307,7 +309,9 @@ async fn heard_while_resting(env: &Env, rest: &WorkRest) -> Vec<String> {
         Ok::<_, CapabilityError>(())
     };
     let watched = (&env.capabilities.work, &env.capabilities.gifts);
-    rest.turn(watched, (SCOPE, now()), look).await.unwrap();
+    rest.turn(watched, (SCOPE, now(), &Fetches::default()), look)
+        .await
+        .unwrap();
     found
 }
 

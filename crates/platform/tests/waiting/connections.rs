@@ -89,6 +89,7 @@ async fn claimed(world: &World) -> TestResult<Vec<(String, String)>> {
         running: &running,
         per_plugin: 10,
         limit: 10,
+        helped: &[],
     };
     let found = WorkQueue::new(world.db.clone()).claim(SCOPE, claim).await?;
     Ok(found

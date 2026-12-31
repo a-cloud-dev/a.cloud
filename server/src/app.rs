@@ -1,3 +1,4 @@
+use acloud_core::servers::Work;
 use acloud_nextcloud::NextcloudServiceProvider;
 use laravel::Application;
 use laravel::config::Env;
@@ -109,11 +110,11 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
     ticks
         .every(interval, crate::console::sweep)
         .name("sweep-storage")
-        .when(serves(&["worker-storage", "files"]));
+        .when(works_on(Work::Storage));
     ticks
         .every(seconds(2), crate::console::outgoing_messages)
         .name("outgoing-messages")
-        .when(serves(&["plugins"]));
+        .when(works_on(Work::Letters));
     let reads_app_store = config.section::<CloudConfig>().reads_app_store;
     let serves_plugins = serves(&["plugins"]);
     ticks
@@ -124,7 +125,7 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
     ticks
         .every(seconds(SEARCH_TICK_SECONDS), crate::console::search_work)
         .name("search-work")
-        .when(serves(&["worker-search"]));
+        .when(works_on(Work::Search));
 }
 
 fn serves(roles: &'static [&'static str]) -> impl Fn(&Host) -> bool + Send + Sync + 'static {
@@ -132,6 +133,14 @@ fn serves(roles: &'static [&'static str]) -> impl Fn(&Host) -> bool + Send + Syn
         let config = laravel::config();
         let cluster = config.section::<ClusterConfig>();
         matches!(host, Host::Command(_)) && cluster.has_any_role(roles)
+    }
+}
+
+fn works_on(work: Work) -> impl Fn(&Host) -> bool + Send + Sync + 'static {
+    move |host| {
+        let config = laravel::config();
+        let cluster = config.section::<ClusterConfig>();
+        matches!(host, Host::Command(_)) && cluster.works_on(work)
     }
 }
 

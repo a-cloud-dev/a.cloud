@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     sync::{
         Arc, Mutex, PoisonError, Weak,
         atomic::{AtomicBool, Ordering},
@@ -14,18 +14,24 @@ use wasmtime::{ResourceLimiter, Store, component::Resource};
 
 use crate::{
     error::{Error, Result},
+    limits::Limits,
+    roomy::Roomy,
     types::PluginId,
 };
 
 pub(crate) struct Shares {
     most: u64,
+    all: u64,
+    roomy: Roomy,
     of: Mutex<HashMap<PluginId, Weak<GuestMemoryBudget>>>,
 }
 
 impl Shares {
-    pub(crate) fn new(most: usize) -> Self {
+    pub(crate) fn new(limits: &Limits, roomy: Roomy) -> Self {
         Self {
-            most: most as u64,
+            most: limits.max_plugin_memory_bytes as u64,
+            all: limits.max_total_memory_bytes as u64,
+            roomy,
             of: Mutex::default(),
         }
     }
@@ -36,9 +42,21 @@ impl Shares {
             return share;
         }
         shares.retain(|_, share| share.strong_count() > 0);
-        let share = Arc::new(GuestMemoryBudget::new(self.most, GuestMemoryMode::Enforce));
+        let most = if self.roomy.has(plugin) {
+            self.all
+        } else {
+            self.most
+        };
+        let share = Arc::new(GuestMemoryBudget::new(most, GuestMemoryMode::Enforce));
         shares.insert(plugin.clone(), Arc::downgrade(&share));
         share
+    }
+
+    pub(crate) fn begin_anew(&self, apps: &BTreeSet<Arc<str>>) {
+        self.of
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|app, _| !apps.contains(app.as_str()));
     }
 }
 

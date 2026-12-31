@@ -31,6 +31,7 @@ pub async fn waiting(env: &Env, at: i64) -> Vec<Delivery> {
         running: &BTreeMap::new(),
         per_plugin: 100,
         limit: 100,
+        helped: &[],
     };
     let mut found = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     found.sort_by(|a, b| (&a.plugin, &a.name, a.id).cmp(&(&b.plugin, &b.name, b.id)));

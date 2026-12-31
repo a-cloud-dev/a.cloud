@@ -147,6 +147,30 @@ async fn the_roles_of_the_command_choose_the_background_jobs() {
     assert!(!log.contains("storage swept"), "{log}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_says_that_its_pool_does_not_exist_and_serves_on() {
+    let pool = [("ACLOUD_POOL", " tlak ".to_owned())];
+    let server = Running::start_as(&["serve"], &pool).await;
+
+    let page = server.exchange(Request::get("/status.php")).await;
+    assert_eq!(page.expect("a page").status, 200);
+    let log = std::fs::read_to_string(&server.log).expect("log");
+    assert!(log.contains("names a pool that does not exist"), "{log}");
+    let mut environment = server.environment.clone();
+    environment.retain(|(name, _)| *name != "ACLOUD_POOL");
+    environment.push(("ACLOUD_POOL", "Talk".to_owned()));
+    let refused = command(&environment)
+        .arg("serve")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("serve");
+    let said = [refused.stdout, refused.stderr].concat();
+    let said = String::from_utf8_lossy(&said);
+    assert!(!refused.status.success());
+    assert!(said.contains("ACLOUD_POOL must be"), "{said}");
+}
+
 fn the_sweep_runs_inside_the_server(server: &Running) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline {
