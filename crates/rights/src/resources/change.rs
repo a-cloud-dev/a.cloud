@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Grantee, Member, Noted, Resource, RoomGuard};
+use super::{Grantee, Member, Noted, Resource, ResourceShare, RoomGuard};
 use crate::audit::app_event;
 use crate::{Call, Error, Result};
 
@@ -40,6 +40,13 @@ pub struct Touched {
 }
 
 #[derive(Debug)]
+pub enum Shared {
+    Nothing,
+    One(ResourceShare),
+    Many(Vec<ResourceShare>),
+}
+
+#[derive(Debug)]
 pub enum Write {
     Register {
         kind: String,
@@ -65,6 +72,11 @@ pub enum Write {
         grantee: Grantee,
         actions: Vec<String>,
     },
+    ShareMany {
+        kind: String,
+        id: String,
+        members: Vec<Member>,
+    },
     Revoke {
         share: i64,
     },
@@ -82,7 +94,7 @@ impl Write {
             Grantee::Group(_) | Grantee::Everyone => None,
         };
         match self {
-            Self::RegisterShared { members, .. } => members
+            Self::RegisterShared { members, .. } | Self::ShareMany { members, .. } => members
                 .iter()
                 .filter_map(|member| user(&member.grantee))
                 .collect(),

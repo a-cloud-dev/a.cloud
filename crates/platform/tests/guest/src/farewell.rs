@@ -20,7 +20,11 @@ fn things(event: &str, after: &str, limit: &str) -> Result<String, String> {
         let shares: Vec<String> = thing
             .shares
             .iter()
-            .filter_map(|share| shown_share(share).split_once('|').map(|(_, to)| to.to_owned()))
+            .filter_map(|share| {
+                shown_share(share)
+                    .split_once('|')
+                    .map(|(_, to)| to.to_owned())
+            })
             .collect();
         format!("{} {} {owned} [{}]", thing.kind, thing.id, shares.join(","))
     });

@@ -1,7 +1,7 @@
 use acloud_core::testing::plugin_sql as stmt;
 use acloud_platform::PlatformTransaction;
 use acloud_rights::Error;
-use acloud_rights::resources::{Grantee, Resource, Write};
+use acloud_rights::resources::{Grantee, Resource, Shared, Write};
 use acloud_store::{Mode, Value};
 
 use crate::everyone::set_disabled;
@@ -147,9 +147,10 @@ async fn a_share_taken_back_before_the_commit_never_exists() {
     tx.begin().await.unwrap();
     tx.pend(register("p")).await.unwrap();
     let given = tx.pend(share("p", env.bob, &["read"])).await.unwrap();
-    let again = Write::Revoke {
-        share: given.unwrap().id,
+    let Shared::One(given) = given else {
+        panic!("one share: {given:?}");
     };
+    let again = Write::Revoke { share: given.id };
     tx.pend(again).await.unwrap();
 
     tx.commit().await.unwrap();

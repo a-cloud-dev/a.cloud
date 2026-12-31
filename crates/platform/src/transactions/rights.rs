@@ -1,5 +1,5 @@
 use acloud_rights::resources::{
-    About, Change, ClaimedEvent, Gone, Left, Reading, Resource, ResourceShare, Resources, Write,
+    About, Change, ClaimedEvent, Gone, Left, Reading, Resource, Resources, Shared, Write,
 };
 use acloud_rights::{Error as CapabilityError, Result as CapabilityResult};
 
@@ -51,7 +51,7 @@ impl PlatformTransaction {
         }
     }
 
-    pub async fn pend(&mut self, write: Write) -> CapabilityResult<Option<ResourceShare>> {
+    pub async fn pend(&mut self, write: Write) -> CapabilityResult<Shared> {
         let resources = &self.capabilities.resources;
         resources
             .pend(&self.invocation, &mut self.pending.rights, write)

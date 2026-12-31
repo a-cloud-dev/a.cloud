@@ -2,7 +2,7 @@ use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
 use acloud_rights::resources::{
     AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare, Resources,
-    Write,
+    Shared, Write,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -49,6 +49,10 @@ pub(crate) fn entry(share: ResourceShare) -> Val {
     ])
 }
 
+fn entries(shares: Vec<ResourceShare>) -> Val {
+    Val::List(shares.into_iter().map(entry).collect())
+}
+
 pub(crate) async fn authorization(
     capabilities: &Host,
     transaction: &mut PlatformTransaction,
@@ -57,12 +61,16 @@ pub(crate) async fn authorization(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     if let Some(write) = written(function, args)? {
-        let share = if transaction.is_open() {
+        let shared = if transaction.is_open() {
             transaction.pend(write).await.map_err(fault)?
         } else {
             at_once(capabilities, invocation, write).await?
         };
-        return Ok(share.map(entry));
+        return Ok(match shared {
+            Shared::Nothing => None,
+            Shared::One(share) => Some(entry(share)),
+            Shared::Many(shares) => Some(entries(shares)),
+        });
     }
     let seen = transaction.seen();
     match function {
@@ -101,6 +109,14 @@ fn written(function: &str, args: &[Val]) -> Result<Option<Write>, Fault> {
             grantee: grantee(recipient)?,
             actions: texts(actions)?,
         },
+        ("grant-many", [kind, id, members]) => Write::ShareMany {
+            kind: owned(kind)?,
+            id: owned(id)?,
+            members: list(members)?
+                .iter()
+                .map(member)
+                .collect::<Result<Vec<_>, Fault>>()?,
+        },
         ("revoke", [Val::S64(share)]) => Write::Revoke { share: *share },
         _ => return Ok(None),
     }))
@@ -110,7 +126,7 @@ async fn at_once(
     capabilities: &Host,
     invocation: &Invocation,
     write: Write,
-) -> Result<Option<ResourceShare>, Fault> {
+) -> Result<Shared, Fault> {
     let ways = &capabilities.resources;
     let done = match write {
         Write::Register { kind, id } => ways.register(invocation, &kind, &id).await,
@@ -127,13 +143,17 @@ async fn at_once(
             actions,
         } => {
             let shared = ways.share(invocation, &kind, &id, grantee, &actions).await;
-            return shared.map(Some).map_err(fault);
+            return shared.map(Shared::One).map_err(fault);
+        }
+        Write::ShareMany { kind, id, members } => {
+            let shared = ways.share_many(invocation, &kind, &id, &members).await;
+            return shared.map(Shared::Many).map_err(fault);
         }
         Write::Guard { kind, id, guard } => {
             ways.guard_live_room(invocation, &kind, &id, &guard).await
         }
     };
-    done.map(|()| None).map_err(fault)
+    done.map(|()| Shared::Nothing).map_err(fault)
 }
 
 fn resource(target: &Val) -> Result<Resource, Fault> {
@@ -169,7 +189,7 @@ async fn asking(
                 .shares(invocation, text(kind)?, text(id)?)
                 .await
                 .map_err(fault)?;
-            Ok(Some(Val::List(shares.into_iter().map(entry).collect())))
+            Ok(Some(entries(shares)))
         }
         _ => Err(malformed()),
     }

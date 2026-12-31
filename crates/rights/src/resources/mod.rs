@@ -32,7 +32,7 @@ use crate::{Call, Error, Result, Rights};
 use self::sharing::ShareRow;
 use self::standing::Standing;
 pub use crate::identity::Naming as Asker;
-pub use change::{Change, Claim as ClaimedEvent, Gone, Touched, Write};
+pub use change::{Change, Claim as ClaimedEvent, Gone, Shared, Touched, Write};
 pub use decisions::lock_answers;
 pub use guards::{RoomGuard, RoomKey, RoomRight, guards_of};
 pub use held::HeldFor;

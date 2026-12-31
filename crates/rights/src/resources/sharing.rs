@@ -2,10 +2,10 @@ use serde_json::json;
 use sqlx::PgConnection;
 
 use super::delegation::{Change, require_manager_left, require_may_change};
-use super::members::NewShare;
+use super::members::{MAX_SHARES_PER_RESOURCE, NewShare};
 use super::{
-    About, Asker, Grantee, Noted, Resource, ResourceShare, Resources, check_reference, noted,
-    owned, require_named,
+    About, Asker, Grantee, Member, Noted, Resource, ResourceShare,
+    Resources, check_reference, noted, owned, require_named,
 };
 use crate::{Call, Error, Result};
 
@@ -89,6 +89,50 @@ impl Resources {
             details,
         };
         Ok((share, done))
+    }
+
+    pub async fn share_many(
+        &self,
+        invocation: &Call,
+        kind: &str,
+        id: &str,
+        members: &[Member],
+    ) -> Result<Vec<ResourceShare>> {
+        let asker = self.asker(invocation).await?;
+        let mut tx = self.db.begin().await?;
+        let (shared, done) = self
+            .share_many_on(&mut tx, invocation, asker, (kind, id), members)
+            .await?;
+        for one in done {
+            noted(&mut tx, invocation, one).await?;
+        }
+        tx.commit().await?;
+        Ok(shared)
+    }
+
+    pub async fn share_many_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        asker: Asker,
+        (kind, id): (&str, &str),
+        members: &[Member],
+    ) -> Result<(Vec<ResourceShare>, Vec<Noted>)> {
+        let limit = usize::try_from(MAX_SHARES_PER_RESOURCE).unwrap_or(usize::MAX);
+        if members.len() > limit {
+            return Err(Error::Limit("too many shares".into()));
+        }
+        let mut shared = Vec::with_capacity(members.len());
+        let mut done = Vec::with_capacity(members.len());
+        for member in members {
+            let to = (member.grantee, member.actions.as_slice());
+            let (share, note) = self
+                .share_on(connection, invocation, asker, (kind, id), to)
+                .await?;
+            shared.push(share);
+            done.push(note);
+        }
+        Ok((shared, done))
     }
 
     pub async fn shares(

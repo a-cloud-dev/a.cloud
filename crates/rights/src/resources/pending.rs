@@ -5,7 +5,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use super::left::Left;
 use super::sharing::find_share;
 use super::{
-    Asker, Change, ClaimedEvent, Gone, Noted, Resource, ResourceShare, Resources, Touched, Write,
+    Asker, Change, ClaimedEvent, Gone, Noted, Resource, Resources, Shared, Touched, Write,
     check_reference, owned,
 };
 use crate::{Call, Error, Result};
@@ -25,6 +25,7 @@ async fn about_of(
         | Write::Transfer { kind, id, .. }
         | Write::Unregister { kind, id }
         | Write::Share { kind, id, .. }
+        | Write::ShareMany { kind, id, .. }
         | Write::Guard { kind, id, .. } => {
             check_reference(kind, id)?;
             Ok(owned(invocation, kind, id))
@@ -93,7 +94,7 @@ impl Resources {
         invocation: &Call,
         change: &mut Change,
         write: Write,
-    ) -> Result<Option<ResourceShare>> {
+    ) -> Result<Shared> {
         let asker = self.asker(invocation).await?;
         if let Write::Guard { kind, id, guard } = &write {
             check_reference(kind, id)?;
@@ -111,15 +112,17 @@ impl Resources {
         };
         let named = write.named();
         touched.note_guard(&write);
-        let (share, done) = self.run_on(&mut tx, invocation, asker, write).await?;
+        let (shared, done) = self.run_on(&mut tx, invocation, asker, write).await?;
         touched.after = self.state_on(&mut tx, invocation, about).await?;
         tx.rollback().await?;
         let mut next = change.with(touched)?;
         next.directory |= asker.has_directory;
         next.name(named);
-        next.note(invocation, done);
+        for one in done {
+            next.note(invocation, one);
+        }
         *change = next;
-        Ok(share)
+        Ok(shared)
     }
 
     async fn first_seen(
@@ -154,7 +157,7 @@ impl Resources {
         by: &Call,
         asker: Asker,
         write: Write,
-    ) -> Result<(Option<ResourceShare>, Noted)> {
+    ) -> Result<(Shared, Vec<Noted>)> {
         let user = asker.person;
         let done = match write {
             Write::Register { kind, id } => self.register_on(c, by, asker, (&kind, &id)).await?,
@@ -176,14 +179,20 @@ impl Resources {
             } => {
                 let to = (grantee, actions.as_slice());
                 let (share, done) = self.share_on(c, by, asker, (&kind, &id), to).await?;
-                return Ok((Some(share), done));
+                return Ok((Shared::One(share), vec![done]));
+            }
+            Write::ShareMany { kind, id, members } => {
+                let (shares, done) = self
+                    .share_many_on(c, by, asker, (&kind, &id), &members)
+                    .await?;
+                return Ok((Shared::Many(shares), done));
             }
             Write::Revoke { share } => self.revoke_share_on(c, by, user, share).await?,
             Write::Guard { kind, id, guard } => {
                 self.guard_on(c, by, user, (&kind, &id), &guard).await?
             }
         };
-        Ok((None, done))
+        Ok((Shared::Nothing, vec![done]))
     }
 
     pub async fn pend_left(

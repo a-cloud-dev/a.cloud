@@ -137,6 +137,8 @@ mod rights_held;
 #[cfg(test)]
 mod rights_kept;
 #[cfg(test)]
+mod rights_many;
+#[cfg(test)]
 mod rights_rules;
 #[cfg(test)]
 mod rights_ways;
