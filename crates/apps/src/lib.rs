@@ -44,6 +44,7 @@ mod trust;
 mod turn;
 mod versions;
 mod widens;
+mod wired;
 
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};

@@ -8,9 +8,10 @@ use sqlx::PgConnection;
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
-use super::generations::lock_scope;
+use super::generations::{ScopeState, lock_scope};
 use super::resolve::Graph;
 use super::stopped::{Stopped, first_stopped};
+use super::wired::wired;
 
 const LOCK: &str = "SELECT scope FROM plugin_component_scopes WHERE scope = $1 FOR UPDATE";
 const APPS: &str = "SELECT p.id, coalesce(p.manifest_json ->> 'name', p.id) AS name,
@@ -126,6 +127,21 @@ pub async fn enter<'a>(
     };
     entered.require(c, [app]).await?;
     Ok(entered)
+}
+
+pub(super) async fn enter_to_try<'a>(
+    c: &mut PgConnection,
+    (app, scope): (&str, &str),
+    by: &'a By<'_>,
+) -> Result<(Entered<'a>, ScopeState), ComponentError> {
+    let managing = by.managing(c, Ability::WriteApps).await?;
+    let state = lock_scope(c, scope).await?;
+    let entered = Entered {
+        by: managing.by,
+        reach: managing.reach,
+    };
+    entered.require(c, [app]).await?;
+    Ok((entered, state))
 }
 
 #[derive(Clone, Copy, Default)]
@@ -371,23 +387,4 @@ impl<'a> Entered<'a> {
             .collect();
         self.require(c, changed).await
     }
-}
-
-type Wired<'a> = (&'a str, BTreeSet<(&'a str, &'a str)>);
-
-fn wired<'a>(graph: &'a Graph, refused: &Refusals) -> BTreeMap<&'a str, Wired<'a>> {
-    graph
-        .order
-        .iter()
-        .map(|member| {
-            let used = graph
-                .edges
-                .iter()
-                .filter(|edge| edge.consumer == member.plugin)
-                .filter(|edge| !refused.connection(&edge.consumer, &edge.interface, &edge.provider))
-                .map(|edge| (edge.interface.as_str(), edge.provider.as_str()));
-            let wired = (member.digest.as_str(), used.collect());
-            (member.plugin.as_str(), wired)
-        })
-        .collect()
 }

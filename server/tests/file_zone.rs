@@ -59,6 +59,7 @@ const NO_FILES: &[&str] = &[
     "/invite/*",
     "/login/*",
     "/logout",
+    "/manage/v1/*",
     "/news/*",
     "/notifications/*",
     "/plugin-assets/*",

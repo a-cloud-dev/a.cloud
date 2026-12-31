@@ -4,9 +4,9 @@ use sqlx::PgConnection;
 
 use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on};
 use super::check_scope;
-use super::door::{Entered, enter};
+use super::door::{Entered, enter, enter_to_try};
 use super::error::ComponentError;
-use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
+use super::generations::{Candidates, Generation, load_candidates, load_graph};
 use super::held::Held;
 use super::model::PluginArtwork;
 use super::pages::ComponentPage;
@@ -145,10 +145,9 @@ pub async fn preview(
     check_scope(scope)?;
     let mut tx = db.begin();
     let c = tx.conn().await?;
-    let entered = enter(c, staging.artifact.plugin_id, by).await?;
-    let active = lock_scope(c, scope).await?.active_generation;
     let plugin = staging.artifact.plugin_id;
-    let mut members = other_members(c, scope, active, plugin).await?;
+    let (entered, state) = enter_to_try(c, (plugin, scope), by).await?;
+    let mut members = other_members(c, scope, state.active_generation, plugin).await?;
     members.push(ArtifactRef::new(plugin, staging.artifact.digest));
     drop(admit(c, staging, &entered).await?);
     Ok(subscriptions(c, scope, &members).await?)

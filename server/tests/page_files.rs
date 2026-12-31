@@ -1,7 +1,5 @@
 #![expect(clippy::expect_used)]
 
-use std::path::{Path, PathBuf};
-
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::testing::aging::age_page_files;
@@ -9,23 +7,15 @@ use laravel::testing::prelude::*;
 
 const DAY: i64 = 86_400;
 
-fn built(name: &str) -> PathBuf {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("public/build/assets");
-    std::fs::create_dir_all(&folder).expect("assets directory");
-    folder.join(name)
-}
-
-async fn shared_and_gone(app: &Application, files: &[(&str, &[u8])]) {
+async fn shared_by_another_server(app: &Application, files: &[(&str, &[u8])]) {
+    let folder = tempfile::tempdir().expect("a folder");
     for (name, bytes) in files {
-        std::fs::write(built(name), bytes).expect("a page file");
+        std::fs::write(folder.path().join(name), bytes).expect("a page file");
     }
     let cloud = app.resolve::<Cloud>().await;
-    app::services::page_files::share(&cloud.page_files)
+    app::services::page_files::share(&cloud.page_files, folder.path())
         .await
         .expect("shared");
-    for (name, _) in files {
-        std::fs::remove_file(built(name)).expect("removed");
-    }
 }
 
 #[laravel::test(app = support::app)]
@@ -33,7 +23,7 @@ async fn a_server_answers_for_the_page_files_of_another_version(app: Application
     let script: (&str, &[u8]) = ("other-script-a1.js", b"plain");
     let packed: (&str, &[u8]) = ("other-script-a1.js.gz", b"packed");
     let font: (&str, &[u8]) = ("other-font-a1.woff2", b"font");
-    shared_and_gone(&app, &[script, packed, font]).await;
+    shared_by_another_server(&app, &[script, packed, font]).await;
 
     let answered = app
         .get("/build/assets/other-script-a1.js")
@@ -53,7 +43,7 @@ async fn a_server_answers_for_the_page_files_of_another_version(app: Application
 
 #[laravel::test(app = support::app)]
 async fn page_files_nobody_has_any_more_are_forgotten_after_a_week(app: Application) {
-    shared_and_gone(&app, &[("left-font-b2.woff2", b"font")]).await;
+    shared_by_another_server(&app, &[("left-font-b2.woff2", b"font")]).await;
     let cloud = app.resolve::<Cloud>().await;
 
     age_page_files(&cloud.db, 6 * DAY).await.unwrap();
