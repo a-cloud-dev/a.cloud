@@ -30,3 +30,10 @@ pub async fn expire_rights<'e>(db: impl PgExecutor<'e>) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn guarded_rooms<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let count = sqlx::query_scalar("SELECT count(*) FROM plugin_live_guards")
+        .fetch_one(db)
+        .await?;
+    Ok(count)
+}

@@ -1,5 +1,5 @@
 use acloud_rights::Result as CapabilityResult;
-use acloud_rights::resources::{ResourceShare, Write};
+use acloud_rights::resources::{About, Reading, ResourceShare, Resources, Write};
 
 use super::PlatformTransaction;
 use super::pending::Pending;
@@ -48,5 +48,14 @@ impl PlatformTransaction {
         resources
             .pend(&self.invocation, &mut self.pending.rights, write)
             .await
+    }
+
+    pub fn seen(&self) -> Resources {
+        self.capabilities.resources.seeing(&self.pending.rights)
+    }
+
+    pub(super) async fn reading(&self) -> CapabilityResult<Reading> {
+        let seen = self.seen();
+        seen.reading(&self.invocation, About::Anything).await
     }
 }

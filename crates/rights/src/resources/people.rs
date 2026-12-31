@@ -1,6 +1,6 @@
 use super::Resources;
 use super::others::{Person, one_sees, people_on};
-use super::{check_reference, owned, unavailable};
+use super::{About, check_reference, owned, unavailable};
 use crate::identity::{holds_directory, known_to_the_app};
 use crate::lens::PluginRules;
 use crate::{Call, Error, Result};
@@ -67,7 +67,11 @@ impl Resources {
     pub async fn people_of(&self, invocation: &Call, asked: PeopleAsked<'_>) -> Result<PeoplePage> {
         asked.checked()?;
         let user = self.rights.asking(invocation).await?;
-        let mut connection = self.db.acquire().await?;
+        let about = About::PeopleOf {
+            kind: asked.kind,
+            id: asked.id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
         self.people_of_on(&mut connection, invocation, user, asked)
             .await
     }

@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use super::declared::Declared;
 use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
-use super::{Resource, check_reference, owned, unavailable};
+use super::{About, Resource, check_reference, owned, unavailable};
 use crate::identity::{MAX_LOOKUP, speakable};
 use crate::lens::{Granted, Key, PluginRules, Shows};
 use crate::{Call, Error, Result};
@@ -168,7 +168,9 @@ fn require_a_right(
 impl Resources {
     pub async fn speakable_count(&self, invocation: &Call, people: &[i64]) -> Result<usize> {
         let caller = self.rights.asking(invocation).await?;
-        let told = speakable(&self.rights, invocation, caller, people.to_vec()).await?;
+        let mut connection = self.reading(invocation, About::Anything).await?;
+        let asked = people.to_vec();
+        let told = speakable(&self.rights, &mut connection, invocation, caller, asked).await?;
         Ok(told.len())
     }
 
@@ -187,7 +189,8 @@ impl Resources {
             )));
         }
         let user = self.rights.asking(invocation).await?;
-        let mut connection = self.db.acquire().await?;
+        let about = About::PeopleOf { kind, id };
+        let mut connection = self.reading(invocation, about).await?;
         self.allowed_on(
             &mut connection,
             invocation,
@@ -222,7 +225,7 @@ impl Resources {
             .filter(|person| person.may(&rules, &resource, declared.shows(), action))
             .map(|person| person.person)
             .collect();
-        let told = speakable(&self.rights, invocation, user, holding).await?;
+        let told = speakable(&self.rights, connection, invocation, user, holding).await?;
         Ok(told.iter().map(i64::to_string).collect())
     }
 

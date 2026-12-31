@@ -4,8 +4,8 @@ use sqlx::PgConnection;
 use super::delegation::{Change, require_manager_left, require_may_change};
 use super::members::NewShare;
 use super::{
-    Asker, Grantee, Noted, Resource, ResourceShare, Resources, check_reference, noted, owned,
-    require_named,
+    About, Asker, Grantee, Noted, Resource, ResourceShare, Resources, check_reference, noted,
+    owned, require_named,
 };
 use crate::{Call, Error, Result};
 
@@ -98,7 +98,12 @@ impl Resources {
         id: &str,
     ) -> Result<Vec<ResourceShare>> {
         let user = self.rights.person(invocation).await?;
-        let mut connection = self.db.acquire().await?;
+        let about = About::One {
+            owner: &invocation.plugin,
+            kind,
+            id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
         self.shares_on(&mut connection, invocation, user, (kind, id))
             .await
     }

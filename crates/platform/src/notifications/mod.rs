@@ -12,7 +12,7 @@ use crate::allowance::{Allowance, Spent};
 use crate::work::{Effect, check_id, check_name};
 use acloud_core::iam::PluginRules;
 use acloud_rights::resources::Resources;
-use acloud_rights::resources::{Audience, Declarations};
+use acloud_rights::resources::{About, Audience, Declarations};
 use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Result as CapabilityResult, Rights,
 };
@@ -82,7 +82,6 @@ fn filled(text: &str, arguments: &BTreeMap<String, String>) -> String {
 #[derive(Clone)]
 pub struct Notices {
     db: PgPool,
-    resources: Resources,
     files: FileAccess,
     allowance: Allowance,
 }
@@ -91,7 +90,6 @@ impl Notices {
     pub(crate) fn new(files: FileAccess, rights: Rights, servers: Arc<AtomicUsize>) -> Self {
         Self {
             db: rights.db().clone(),
-            resources: Resources::new(rights),
             allowance: Allowance::among(servers),
             files,
         }
@@ -136,7 +134,7 @@ impl Notices {
 
     async fn audience(
         &self,
-        by: &Invocation,
+        (seen, by): (&Resources, &Invocation),
         about: &[(String, String)],
         recipients: &[String],
     ) -> CapabilityResult<Vec<i64>> {
@@ -147,7 +145,7 @@ impl Notices {
         }
         let mut people = self.asked(recipients).await?;
         if !things.is_empty() {
-            people = self.seeing(by, &things, &people).await?;
+            people = self.seeing((seen, by), &things, &people).await?;
         }
         for (_, file) in &files {
             people = self.files.opening(by, file, &people).await?;
@@ -157,7 +155,7 @@ impl Notices {
 
     async fn seeing(
         &self,
-        by: &Invocation,
+        (seen, by): (&Resources, &Invocation),
         about: &[(String, String)],
         asked: &[i64],
     ) -> CapabilityResult<Vec<i64>> {
@@ -169,10 +167,11 @@ impl Notices {
             plugin: &by.plugin,
             digest: Some(&by.digest),
         };
-        self.resources.require_seen(by, about).await?;
+        seen.require_seen(by, about).await?;
+        let mut reading = seen.reading(by, About::Anything).await?;
         let seeing = audience
             .who_sees(
-                &mut *self.db.acquire().await?,
+                &mut reading,
                 &rules,
                 &mut Declarations::default(),
                 about,
@@ -184,7 +183,7 @@ impl Notices {
 
     pub(crate) async fn noticed(
         &self,
-        by: &Invocation,
+        (seen, by): (&Resources, &Invocation),
         recipients: &[String],
         notice: &Notice,
     ) -> CapabilityResult<(u32, Effect)> {
@@ -210,10 +209,10 @@ impl Notices {
             .map(|(language, text)| (language, filled(&text, &notice.arguments)))
             .collect();
         let title = titles.get("en").or_else(|| titles.values().next());
-        let people = self.audience(by, &notice.about, recipients).await?;
+        let people = self.audience((seen, by), &notice.about, recipients).await?;
         let reached = u32::try_from(people.len()).unwrap_or(u32::MAX);
         self.allowance.spend_many(by, Spent::Notice, reached)?;
-        let told = self.resources.speakable_count(by, &people).await?;
+        let told = seen.speakable_count(by, &people).await?;
         let count = u32::try_from(told).unwrap_or(u32::MAX);
         let payload = json!({
             "recipients": people, "kind": notice.kind, "title": title, "titles": titles,

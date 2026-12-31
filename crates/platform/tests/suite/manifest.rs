@@ -24,7 +24,8 @@ pub fn manifest() -> serde_json::Value {
         .collect();
     let resources = vec![json!({"kind": "page",
         "actions": ["share", "read", "write", "delete"], "to_see": "read", "roles": {"reader": ["read"]},
-        "live": {"read": "read", "write": "write"}})];
+        "live": {"read": "read", "write": "write"}}),
+        json!({"kind": "list", "actions": ["share", "read"], "to_see": "read", "live": "guarded"})];
     json!({
         "capabilities": {"scopes": scopes, "http": HOSTS},
         "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),

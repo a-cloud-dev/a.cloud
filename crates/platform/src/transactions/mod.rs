@@ -221,10 +221,10 @@ impl PlatformTransaction {
         recipients: &[String],
         notice: &Notice,
     ) -> CapabilityResult<u32> {
-        let (count, effect) = self
-            .capabilities
-            .notices
-            .noticed(&self.invocation, recipients, notice)
+        let seen = self.seen();
+        let notices = &self.capabilities.notices;
+        let (count, effect) = notices
+            .noticed((&seen, &self.invocation), recipients, notice)
             .await?;
         self.emit(effect).await?;
         Ok(count)
@@ -351,9 +351,10 @@ impl PlatformTransaction {
         about: Option<(String, String)>,
         limit: usize,
     ) -> CapabilityResult<Vec<FoundEntry>> {
-        self.capabilities
-            .finding
-            .find(&self.invocation, query, about, limit)
+        let mut reading = self.reading().await?;
+        let finding = &self.capabilities.finding;
+        finding
+            .find(&mut reading, &self.invocation, query, about, limit)
             .await
     }
 
@@ -364,15 +365,19 @@ impl PlatformTransaction {
         after: Option<&str>,
         limit: usize,
     ) -> CapabilityResult<FoundPage> {
-        self.capabilities
-            .finding
-            .newest(&self.invocation, query, about, after, limit)
+        let mut reading = self.reading().await?;
+        let finding = &self.capabilities.finding;
+        finding
+            .newest(&mut reading, &self.invocation, query, about, after, limit)
             .await
     }
 
     pub async fn sift(&self, query: &str, ids: &[String]) -> CapabilityResult<Sifted> {
+        let mut reading = self.reading().await?;
         let finding = &self.capabilities.finding;
-        finding.sift(&self.invocation, query, ids).await
+        finding
+            .sift(&mut reading, &self.invocation, query, ids)
+            .await
     }
 
     pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {

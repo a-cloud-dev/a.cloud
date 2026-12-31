@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use sqlx::PgConnection;
 
 use super::declared::declared_on;
-use super::{Resources, check_reference, unavailable};
+use super::{About, Resources, check_reference, unavailable};
 use crate::lens::{Granted, PluginLens, Reach};
 use crate::{Call, Error, Result};
 
@@ -140,7 +140,7 @@ impl Resources {
     ) -> Result<AccessiblePage> {
         check_page(kind, after, limit)?;
         let user = self.rights.person(invocation).await?;
-        let mut conn = self.db.acquire().await?;
+        let mut conn = self.reading(invocation, About::Anything).await?;
         self.accessible_on(&mut conn, invocation, user, (kind, action, after, limit))
             .await
     }

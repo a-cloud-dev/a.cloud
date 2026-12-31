@@ -1,7 +1,8 @@
 use crate::{Host, PlatformTransaction};
 use acloud_rights::Call as Invocation;
 use acloud_rights::resources::{
-    AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare, Write,
+    AccessiblePage, Grantee, Member, PeopleAsked, PeoplePage, Resource, ResourceShare, Resources,
+    Write,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -63,11 +64,10 @@ pub(crate) async fn authorization(
         };
         return Ok(share.map(entry));
     }
+    let seen = transaction.seen();
     match function {
-        "accessible" | "allowed" | "people" => {
-            listing(capabilities, invocation, function, args).await
-        }
-        _ => asking(capabilities, invocation, function, args).await,
+        "accessible" | "allowed" | "people" => listing(&seen, invocation, function, args).await,
+        _ => asking(&seen, invocation, function, args).await,
     }
 }
 
@@ -145,30 +145,27 @@ fn resource(target: &Val) -> Result<Resource, Fault> {
 }
 
 async fn asking(
-    capabilities: &Host,
+    resources: &Resources,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     match (function, args) {
-        ("my-actions", [target]) => capabilities
-            .resources
+        ("my-actions", [target]) => resources
             .my_actions(invocation, &resource(target)?)
             .await
             .map(|held| Some(strings(&held)))
             .map_err(fault),
         ("check", [target, action]) => {
             let resource = resource(target)?;
-            let holds = capabilities
-                .resources
+            let holds = resources
                 .check(invocation, &resource, text(action)?)
                 .await
                 .map_err(fault)?;
             Ok(Some(Val::Bool(holds)))
         }
         ("grants", [kind, id]) => {
-            let shares = capabilities
-                .resources
+            let shares = resources
                 .shares(invocation, text(kind)?, text(id)?)
                 .await
                 .map_err(fault)?;
@@ -213,7 +210,7 @@ fn people_page(page: PeoplePage) -> Val {
 }
 
 async fn listing(
-    capabilities: &Host,
+    resources: &Resources,
     invocation: &Invocation,
     function: &str,
     args: &[Val],
@@ -222,8 +219,7 @@ async fn listing(
         ("accessible", [kind, action, after, Val::U32(limit)]) => {
             let limit = usize::try_from(*limit).map_err(|_| malformed())?;
             let (kind, action) = (text(kind)?, text(action)?);
-            let page = capabilities
-                .resources
+            let page = resources
                 .accessible(invocation, kind, action, optional_text(after)?, limit)
                 .await
                 .map_err(fault)?;
@@ -237,13 +233,12 @@ async fn listing(
                 after: optional_text(after)?,
                 limit: usize::try_from(*limit).map_err(|_| malformed())?,
             };
-            let page = capabilities.resources.people_of(invocation, asked).await;
+            let page = resources.people_of(invocation, asked).await;
             Ok(Some(people_page(page.map_err(fault)?)))
         }
         ("allowed", [kind, id, action, people]) => {
             let (kind, id, action) = (text(kind)?, text(id)?, text(action)?);
-            let people = capabilities
-                .resources
+            let people = resources
                 .allowed(invocation, kind, id, action, &texts(people)?)
                 .await
                 .map_err(fault)?;

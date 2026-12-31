@@ -114,6 +114,7 @@ pub(crate) async fn met(
 
 pub(crate) async fn speakable(
     rights: &Rights,
+    connection: &mut PgConnection,
     by: &Call,
     caller: Option<i64>,
     ids: Vec<i64>,
@@ -125,7 +126,7 @@ pub(crate) async fn speakable(
         .bind(&ids)
         .bind(&by.tenant)
         .bind(&by.plugin)
-        .fetch_all(rights.db())
+        .fetch_all(connection)
         .await?;
     Ok(ids
         .into_iter()

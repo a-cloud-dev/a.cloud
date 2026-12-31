@@ -30,7 +30,7 @@ CREATE FUNCTION acloud_plugin_host.resource_state(of_plugin text, of_tenant text
 CREATE FUNCTION acloud_plugin_host.write_rights(of_plugin text, of_tenant text, change jsonb)
     RETURNS void
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'pg_temp'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE
     one jsonb;

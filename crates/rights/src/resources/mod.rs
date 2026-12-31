@@ -16,6 +16,7 @@ mod recovery;
 mod sharing;
 mod standing;
 mod unmanaged;
+mod view;
 mod visible;
 
 use serde_json::Value;
@@ -39,6 +40,7 @@ pub use others::{Claim, LiveSubject, Person, Watcher, people_claiming};
 pub use pending::{Change, Touched, Write, sweep_kept};
 pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use unmanaged::Unmanaged;
+pub use view::{About, Reading};
 pub use visible::{Audience, Declarations, Entry, entries_seen};
 
 pub const SHARE_ACTION: &str = "share";
@@ -147,6 +149,7 @@ async fn noted(connection: &mut PgConnection, invocation: &Call, what: Noted) ->
 pub struct Resources {
     db: PgPool,
     rights: Rights,
+    pending: Option<std::sync::Arc<pending::Change>>,
 }
 
 impl Resources {
@@ -155,6 +158,7 @@ impl Resources {
         Self {
             db: rights.db().clone(),
             rights,
+            pending: None,
         }
     }
 
@@ -174,7 +178,12 @@ impl Resources {
         action: &str,
     ) -> Result<bool> {
         let user = self.rights.person(invocation).await?;
-        let mut connection = self.db.acquire().await?;
+        let about = About::One {
+            owner: &resource.owner,
+            kind: &resource.kind,
+            id: &resource.id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
         self.check_on(&mut connection, invocation, user, (resource, action))
             .await
     }
@@ -195,7 +204,12 @@ impl Resources {
 
     pub async fn my_actions(&self, invocation: &Call, resource: &Resource) -> Result<Vec<String>> {
         let user = self.rights.person(invocation).await?;
-        let mut connection = self.db.acquire().await?;
+        let about = About::One {
+            owner: &resource.owner,
+            kind: &resource.kind,
+            id: &resource.id,
+        };
+        let mut connection = self.reading(invocation, about).await?;
         self.my_actions_on(&mut connection, invocation, user, resource)
             .await
     }

@@ -1,6 +1,6 @@
 use acloud_search::{Wording, matching};
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::PgConnection;
 
 use crate::notifications::subjects;
 use crate::secrets::Vault;
@@ -69,7 +69,7 @@ struct Sought<'a> {
 }
 
 impl Sought<'_> {
-    async fn rows(&self, db: &PgPool, passed: usize) -> CapabilityResult<Vec<Row>> {
+    async fn rows(&self, db: &mut PgConnection, passed: usize) -> CapabilityResult<Vec<Row>> {
         let count = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
         Ok(sqlx::query_as(FIND)
             .bind(&self.by.tenant)
@@ -86,12 +86,12 @@ impl Sought<'_> {
             .await?)
     }
 
-    async fn hits(&self, db: &PgPool, limit: usize) -> CapabilityResult<Vec<FoundEntry>> {
+    async fn hits(&self, db: &mut PgConnection, limit: usize) -> CapabilityResult<Vec<FoundEntry>> {
         let mut hits: Vec<FoundEntry> = Vec::new();
         for turn in 0..MAX_BATCHES {
-            let rows = self.rows(db, turn * self.batch).await?;
+            let rows = self.rows(&mut *db, turn * self.batch).await?;
             let numbers: Vec<i64> = rows.iter().map(|row| row.id).collect();
-            let seen = visible_entries(&mut *db.acquire().await?, self.user, &numbers)
+            let seen = visible_entries(&mut *db, self.user, &numbers)
                 .await
                 .map_err(unavailable)?;
             let is_last = rows.len() < self.batch;
@@ -108,22 +108,18 @@ impl Sought<'_> {
 
 #[derive(Clone)]
 pub struct Finding {
-    pub(super) db: PgPool,
     pub(super) rights: Rights,
     pub(super) vault: Vault,
 }
 
 impl Finding {
     pub(crate) fn new(rights: Rights, vault: Vault) -> Self {
-        Self {
-            db: rights.db().clone(),
-            rights,
-            vault,
-        }
+        Self { rights, vault }
     }
 
     pub(crate) async fn find(
         &self,
+        db: &mut PgConnection,
         by: &Invocation,
         query: &str,
         about: Option<(String, String)>,
@@ -137,7 +133,7 @@ impl Finding {
         }
         let limit = limit.clamp(1, MAX_HITS);
         let app = (by.tenant.as_str(), by.plugin.as_str());
-        let readable = readable_of(&mut *self.db.acquire().await?, user, Some(app))
+        let readable = readable_of(&mut *db, user, Some(app))
             .await
             .map_err(unavailable)?;
         let sought = Sought {
@@ -149,6 +145,6 @@ impl Finding {
             about: about.map(|one| subjects(&[one])),
             batch: limit + UNSEEN_ROOM,
         };
-        sought.hits(&self.db, limit).await
+        sought.hits(db, limit).await
     }
 }

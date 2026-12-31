@@ -156,3 +156,25 @@ async fn a_share_taken_back_before_the_commit_never_exists() {
 
     assert!(!reads(&env, env.bob, "p").await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_with_storage_unregisters_with_its_commit() {
+    let env = Env::migrated().await;
+    let by = acting(&env, env.ada, "main");
+    let ways = &env.capabilities.resources;
+    ways.register(&by, "page", "p").await.unwrap();
+    let mut tx = transaction(&env, env.ada);
+    tx.begin().await.unwrap();
+    add_note(&mut tx, "t:gone").await;
+    let gone = Write::Unregister {
+        kind: "page".into(),
+        id: "p".into(),
+    };
+    tx.pend(gone).await.unwrap();
+    assert!(reads(&env, env.ada, "p").await);
+
+    tx.commit().await.unwrap();
+
+    assert!(!reads(&env, env.ada, "p").await);
+    assert_eq!(env.titles("main").await, "ok:t:gone");
+}
