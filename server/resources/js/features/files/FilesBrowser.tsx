@@ -3,14 +3,16 @@ import { flushSync } from 'react-dom'
 import { Head, router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
-import { useT } from '@/i18n'
+import { loadTexts, useT } from '@/i18n'
 import { useStoredLocale } from '@/i18n/locale'
 import { PageTitle } from '@/ui/PageHead'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { SelectionBar } from '@/ui/SelectionBar'
+import { readyView } from '@/ui/readyView'
+import { whenIdle } from '@/ui/timers'
 import { useNow } from '@/ui/hooks/useNow'
 import { matches, useHotkeys } from '@/ui/hotkeys'
+import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, upload } from '@/features/upload/light'
 import { Viewer } from '@/features/viewer'
@@ -35,7 +37,7 @@ import { moveEntries } from './lateVisits'
 import { emptySelection, prune, reduceSelection, selectOnly } from './selection'
 import { sortEntries } from './sorting'
 import { selectParam } from './selectParam'
-import { selectEverything as selectEverythingIn, nextCursor } from './selectEverything'
+import { nextCursor } from './nextCursor'
 import { filterParams, filtersFrom, nextSorting, parseParams, sortingFrom, withParams, type SortKey, type ViewKind, type ViewParams } from './viewState'
 import { SearchIcon } from 'lucide-react'
 
@@ -52,16 +54,20 @@ const isFindKey = (event: KeyboardEvent) => matches('mod+f', event) && !event.sh
 const isInDialog = (target: EventTarget | null) => target instanceof Element && target.closest('[role="dialog"]') !== null
 
 const LAYOUT_KEY = 'acloud.layout'
+const READY_MS = 1000
+const selectionBarView = readyView(() => import('@/ui/SelectionBar').then((module) => module.SelectionBar))
+const SelectionBar = selectionBarView.View
 const InlineTasks = lazy(() => import('./InlineTasks').then((module) => ({ default: module.InlineTasks })))
 const RenameField = lazy(() => import('./InlineTasks').then((module) => ({ default: module.RenameField })))
 const FileDialogs = lazy(() => import('./FileDialogs'))
-const DetailsPanel = lazy(() => import('./DetailsPanel').then((module) => ({ default: module.DetailsPanel })))
+const DetailsPanel = lazy(() => Promise.all([import('./DetailsPanel'), loadTexts(['details'])]).then(([module]) => ({ default: module.DetailsPanel })))
 
 export function FilesBrowser({ source }: { source: BrowserSource }) {
   const t = useT()
   const locale = useStoredLocale()
   const page = usePage()
   useStore(begins)
+  useWhileMounted(() => whenIdle(() => void selectionBarView.prepare().catch(() => undefined), READY_MS))
   const { view, folder, crumbs } = source
   const parentId = folder?.id ?? null
   const params = parseParams(page.url)
@@ -91,7 +97,10 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const showChips = view !== 'trash' && (source.entries.length > 0 || isFiltering(filters))
 
   const selectEverything = () => {
-    if (parentId !== null) void selectEverythingIn(parentId, sorting, filters, cursor).then((ids) => dispatchSelection({ type: 'selectAll', ordered: ids }))
+    if (parentId === null) return
+    void import('./selectEverything')
+      .then((module) => module.selectEverything(parentId, sorting, filters, cursor))
+      .then((ids) => dispatchSelection({ type: 'selectAll', ordered: ids }))
   }
 
   const setParams = (changes: Partial<Record<keyof ViewParams, string | number | null>>, push = false) => {

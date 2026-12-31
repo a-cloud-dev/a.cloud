@@ -12,7 +12,8 @@ Under **Personal info** you change your full name, your email address and your p
 ## Time zone, look and language
 
 - The **time zone** decides what "today" means on your start page and in notifications.
-- **Theme**, **Language** and **Start page** count for your account, on every device.
+- **Theme** and **Start page** count for your account, on every device.
+- **Language** counts for the browser you choose it in. A new browser starts with its own language.
 
 Theme and language are also one step away: they stand in the menu under your picture.
 

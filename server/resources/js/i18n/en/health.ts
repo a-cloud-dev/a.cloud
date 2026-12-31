@@ -1,6 +1,4 @@
-export const enAdminHealth = {
-  'admin.nav.health': 'Health',
-  'admin.home.healthBody': 'Whether the database, file storage, helper programs and queues work, with a fix for each problem.',
+export const en = {
   'admin.health.title': 'System health',
   'admin.health.lead': 'Checks the parts this server depends on. Anything that needs attention shows what it means and how to fix it.',
   'admin.health.allOk': 'Everything works.',

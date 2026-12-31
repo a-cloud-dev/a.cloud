@@ -9,6 +9,7 @@ pub mod compat;
 mod contract;
 mod core_roots;
 mod dialers;
+mod documents;
 mod escapes;
 mod feature_map;
 mod hygiene;
@@ -108,6 +109,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "app-logic",
         run: app_logic::run,
+    },
+    Check {
+        name: "documents",
+        run: documents::run,
     },
     Check {
         name: "feature-map",

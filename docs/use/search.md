@@ -7,7 +7,7 @@ The field **Search everywhere** stands at the top of the start page and of most 
 
 ## Type and go
 
-While you type, names appear at once: files, people, and places to go to. Press `Enter` on **Show all results for** your words to get the whole list, which also looks into the files.
+While you type, names appear at once: files, people, entries of your apps, and places to go to. Press `Enter` on **Show all results for** your words to get the whole list, which also looks into the files.
 
 ![Results for the words "customers" from Mara, with the words marked and filters at the left](../images/search.webp)
 

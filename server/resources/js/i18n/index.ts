@@ -11,23 +11,45 @@ export { toApiTime, toDate } from './format'
 
 type Params = Record<string, string | number>
 type Catalogue = Partial<Record<MessageKey, string>>
-export type Part = 'base' | 'account' | 'administration' | 'managers' | 'store' | 'trouble'
+export type Part = 'base' | 'account' | 'administration' | 'details' | 'home' | 'assistant' | 'drawings' | 'finding' | 'managers' | 'results' | 'engine' | 'health' | 'permissions' | 'richtext' | 'store' | 'trail' | 'trouble'
 
 const PARTS: Record<Locale, Record<Part, () => Promise<Catalogue>>> = {
   en: {
     base: () => import('./en/base').then((m) => m.en),
     account: () => import('./en/account').then((m) => m.en),
     administration: () => import('./en/administration').then((m) => m.en),
+    details: () => import('./en/details').then((m) => m.en),
+    home: () => import('./en/home').then((m) => m.en),
+    assistant: () => import('./en/assistant').then((m) => m.en),
+    drawings: () => import('./en/drawings').then((m) => m.en),
+    finding: () => import('./en/finding').then((m) => m.en),
     managers: () => import('./en/managers').then((m) => m.en),
+    results: () => import('./en/results').then((m) => m.en),
+    engine: () => import('./en/engine').then((m) => m.en),
+    health: () => import('./en/health').then((m) => m.en),
+    permissions: () => import('./en/permissions').then((m) => m.en),
+    richtext: () => import('./en/richtext').then((m) => m.en),
     store: () => import('./en/store').then((m) => m.en),
+    trail: () => import('./en/trail').then((m) => m.en),
     trouble: () => import('./en/trouble').then((m) => m.en),
   },
   de: {
     base: () => import('./de/base').then((m) => m.de),
     account: () => import('./de/account').then((m) => m.de),
     administration: () => import('./de/administration').then((m) => m.de),
+    details: () => import('./de/details').then((m) => m.de),
+    home: () => import('./de/home').then((m) => m.de),
+    assistant: () => import('./de/assistant').then((m) => m.de),
+    drawings: () => import('./de/drawings').then((m) => m.de),
+    finding: () => import('./de/finding').then((m) => m.de),
     managers: () => import('./de/managers').then((m) => m.de),
+    results: () => import('./de/results').then((m) => m.de),
+    engine: () => import('./de/engine').then((m) => m.de),
+    health: () => import('./de/health').then((m) => m.de),
+    permissions: () => import('./de/permissions').then((m) => m.de),
+    richtext: () => import('./de/richtext').then((m) => m.de),
     store: () => import('./de/store').then((m) => m.de),
+    trail: () => import('./de/trail').then((m) => m.de),
     trouble: () => import('./de/trouble').then((m) => m.de),
   },
 }

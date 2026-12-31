@@ -1,4 +1,4 @@
-export const enPermissions = {
+export const en = {
   'admin.permissions.title': 'Permissions',
   'admin.permissions.lead': 'Who may do what, in every app, decided in one place. Roles come from the grants the apps already hold; rules on this page allow or deny on top of them.',
   'admin.permissions.tabs': 'Permissions sections',

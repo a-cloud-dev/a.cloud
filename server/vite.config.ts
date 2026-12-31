@@ -37,7 +37,7 @@ export default defineConfig({
       experimental: { chunkOptimization: { avoidRedundantChunkLoads: false } },
       output: {
         codeSplitting: {
-          inlineChunks: { maxSize: 150_000, maxDuplicatedSize: 900_000 },
+          inlineChunks: { maxSize: 150_000, maxDuplicatedSize: 600_000 },
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
             { name: suiteParts(), priority: 10, includeDependenciesRecursively: false },

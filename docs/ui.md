@@ -18,7 +18,7 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 | Accent | primary `#5e6ad2`, only for the primary action, focus and selection |
 | Signals | ten `signal-*` colours for status, type, priority, labels (8), avatars and app icons |
 | Radius | 4 (chips), 6 (controls, cards), 8 (dialogs, menus) |
-| Type | 12, 13, 14 (base), 16, 18, 20 |
+| Type | 12, 13, 14 (base), 16, 18, 20, 28 |
 | Sizes | control 32, dense 28, row 36, toolbar 44, sidebar 224, panel 480 |
 
 ## Styling
@@ -28,7 +28,7 @@ Styling is Tailwind on the tokens only. `server/resources/css/global.css` is a s
 ## Layers
 
 - `ui/shadcn/` holds the primitives. Only `ui/` may import `radix-ui`, `cmdk`, `sonner` and `cva`.
-- `ui/` holds the components features use. Their props are listed below. A missing component is added here, once, not built inside a feature.
+- `ui/` holds the components features use. Their main props are listed below. A missing component is added here, once, not built inside a feature.
 - Features compose `ui/` components and Tailwind layout classes (flex, grid, gap, padding from the scale). They carry no visual style of their own.
 - A button shows one icon: in front, or a chevron behind when it opens something, never both. The types do not allow two.
 - A button takes no `className` in a feature. Its look comes from props, its place from the parent. Icons are passed as `icon={PlusIcon}`, so the button draws every one in the same size and stroke. ESLint enforces both, and bans `[&_svg]:…` selectors that restyle another component.
@@ -114,28 +114,28 @@ Also in `ui/kit`: `GridPicker`, `Stepper`, `ColorPicker`.
 
 ## Components
 
-Props are listed in full.
+The props a page needs. The type in the file of a component names all of them.
 
 | Area | Component | Props |
 | --- | --- | --- |
 | Buttons | `Button` | `variant` (one of `filled`, `outlined`, `text`, `quiet`, `neutral`, `tonal`, `danger`, `raised`, `fab`, `name`, `field`), `tone` (`default`, `muted`, `accent`, `danger`), `icon`, `endIcon`, `compact`, `large`, `block`, `square`, `wrap`, `flush`, `align`, `href`, `download`, `target`, and every button prop |
-| | `IconButton` | `icon`, `label`, `small`, `filled`, `tone` (`default`, `accent`, `favorite`), `tip`, `tipAlign` |
+| | `IconButton` | `icon`, `label`, `shortcut`, `small`, `filled`, `tone` (`default`, `accent`, `solid`, `standing`, `favorite`), `count`, `dot`, `tip`, `tipAlign` |
 | | `IconLink` | `href`, `icon`, `label`, `download`, `target` |
 | | `Tip` | `label`, `side`, `align`, `children` |
 | | `RowButton` | every button prop |
 | | `ToolbarButton` | `icon`, `label`, `shortcut`, `pressed`, `menu`, `text`, `width` |
-| | `SplitAction` | `icon`, `label`, `disabled`, `onClick`, `menuLabel`, `entries` |
+| | `SplitAction` | `icon`, `label`, `disabled`, `onClick`, `entries` |
 | | `RoundAction` | `icon`, `label`; the main action of a page on a phone. A scrolling list takes `ROUND_ACTION_ROOM` for the room below its last row |
 | | `StarButton`, `SortButton`, `ExpandButton` | One button per state that apps share: favourite, sorted column, open row |
 | Dialogs | `Dialog` | `open` (true when left out), `onClose`, `title`, `description`, `cross` (`close`, `cancel`), `width`, `confirm` (`label`, `run`, `disabled`, `danger`: draws Cancel and the one button) or `actions` for any other buttons, `children` |
 | | `DialogActions` | `secondary`, `children`; the buttons inside a form of a dialog |
 | | `FormDialog` | `title`, `description`, `submit`, `ready` (false while something is missing), `done` (the notice after saving), `action`, `method`, `transform`, `only` (the props the answer brings), `secondary`, `width`, `onClose`, `children(error)`. Asks for a few fields and saves them with one Inertia visit; an error of the server stands at its field, any other above the buttons. Call `error(name)` while drawing the children, not inside a component of theirs |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
-| Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`), `restoreFocus`, `role`, `label` |
-| In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `cancelLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |
+| Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`, `panel`), `restoreFocus`, `role`, `label` |
+| In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |
 | | `ConfirmRow` | the same with `columns`, as a row of a table |
-| | `NameField` | `label`, `initial`, `placeholder`, `icon`, `selectTo`, `creates`, `saveLabel`, `cancelLabel`, `onSave` (returns the text of an error), `onCancel` |
-| Tabs | `Tabs`, `TabPanel` | `value`, `tabs`, `onChange`, `label`, `height` (`dense`, `row`, `toolbar`, `fill`), `divided`, `stretch`, `fill`, `leading`, `renderTab` |
+| | `NameField` | `label`, `initial`, `placeholder`, `icon`, `selectTo`, `creates`, `problem`, `waiting`, `saveLabel`, `onSave` (returns the text of an error), `onCancel` |
+| Tabs | `Tabs` | `value`, `tabs`, `onChange`, `label`, `height` (`dense`, `row`, `toolbar`, `fill`), `divided`, `stretch`, `fill`, `leading`, `renderTab`, `children` |
 | Chosen rows | `SelectionBar` | `count`, `total`, `actions` (`id`, `shown`, `entry` for the menu when there is no room, `stays`), `rest`, `onAll`, `onClear`; the same bar in Files and in apps |
 | An emoji | `EmojiPicker` | `trigger`, `open`, `onOpenChange`, `onChoose`; the one picker for pages, apps and surfaces, its signs and search words in `ui/emoji/signs.ts` |
 | Menus | `Menu` | `trigger`, `entries`, `align`, `side`, `open`, `onOpenChange`, `restoreFocus` |
@@ -150,13 +150,13 @@ Props are listed in full.
 | | `SearchField` | `label`, `placeholder`, `value`, `onChange`, `onClear`, `onSubmit`, `inputRef`, `inputProps`, `maxWidth`, `squareBottom`, `trailing` |
 | | `BarField` | `placeholder`, `value`, `onChange`, `onEnter`, `onEverywhere`, `filter` (`label`, `press`), `entries` (`id`, `label`, `icon`, `keys`, `run`); the search of a page in the top bar |
 | | `InlineInput` | `variant` (one of `plain`, `outlined`, `title`, `filled`), `multiline`, `width`, `height` |
-| | `DateField` | `plain`, `placeholder`, `compact`, `locale`, `label`, `value`, `onChange`, `openLabel`, `min`, `error` |
-| Layout | `Page` | `title`, `lead`, `actions`. Always the full width of the content area, so every page reaches the right edge |
+| | `DateField` | `plain`, `placeholder`, `label`, `value`, `onChange`, `openLabel`, `min`, `error`, `disabled` |
+| Layout | `Page` | `title`, `lead`, `leading`, `actions`, `readable`. The full width of the content area, so every page reaches the right edge; `readable` keeps a page of text narrow |
 | | `PageHead` | `title`, `leading`, `actions`, `children`. The heading of the content: no surface, no line, scrolls away; then the top bar shows the title |
 | | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `strong`, `trailing`; inside `InStrip` it draws itself as an icon with a word below |
 | | `NavSection` | `title`, `action`, `children` |
 | | `ribbon/Ribbon` | `wiring` (values, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
-| | `fileBar/FileRow` | `file` (icon, back, start, end, press and a store of title, status and values), `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
+| | `fileBar/FileRow` | `file` (icon, back, start, end, press and a store of title, status and values), `phone`, `field`, `lens`, `rest`, `children`; the row of the top bar while a file is open, told as data |
 | | `KindIcon` | `kind`, `size`; the one icon of a type of file, in the top bar, Files, the New menu and search |
 | | `FilePicture` | `src`, `name`, `large`; the picture of a file, or the icon of its type when there is none |
 | | `UploadCorner` | `label`, `children`; the place in the corner where running uploads stand |
@@ -176,7 +176,7 @@ Props are listed in full.
 | | `ToggleChip` | `label`, `pressed`, `onChange` |
 | | `FilterChip` | `label`, `value`, `entries`, `onClear` |
 
-The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS` and `AVATAR_SIGNALS`.
+The signal helpers in `ui/theme/signal` are `signalOf` and `AVATAR_SIGNALS`; `SIGNAL_BG`, `SIGNAL_TEXT` and `SIGNAL_TINT` give the classes of a signal.
 
 ## As few popups as possible
 
@@ -202,7 +202,7 @@ A window over the page hides what the question is about. Take the first line tha
 | `mentions`, `onSearchMentions` | People `{ id, name }` to offer after `@`; with the callback the app searches, without it the list is filtered |
 | `images`, `onUpload` | `{ src, url }` says where the picture with the reference `src` is loaded from: a path of this server, a `blob:` address or an embedded picture. `onUpload(file)` stores a PNG, JPEG, GIF or WebP file of up to 10 MB and answers with `{ src }` |
 
-The schema is `server/resources/js/ui/RichText/document/schema.ts`, the limits are in `limits.ts` beside it: 20,000 nodes, 32 levels, 1,000,000 characters. A document outside them is not shown but named, and an edit beyond them is refused.
+The schema is `server/resources/js/ui/RichText/document/schema.ts`, the limits are in `limits.ts` beside it, such as 32 levels, 1,000 entries of a list and 5,000 cells of a table. A document outside them is not shown but named. The whole document has at most 230 KB (`DOCUMENT_BYTES` of the SDK); an edit beyond that is refused.
 
 ## Components for plugins
 

@@ -2,8 +2,6 @@
 
 a.cloud is a neutral application platform. Projects, Calendar, Mail or an infrastructure console are plugins. The core knows no business type of any of them. Old plugin interfaces are replaced, not supported.
 
-The state table at the end says what is not built.
-
 An app author writes ordinary functions; WebAssembly, the broker, grants and signing stay out of the code. The simple way is the fast and the safe way.
 
 ## One plugin, one workload
@@ -22,7 +20,7 @@ Instead each versioned import that is not a platform or WASI interface is bound 
 2. resolves the provider from the active generation,
 3. checks user, tenant, zone, grant, trust and digest against the current state,
 4. runs the provider in a store of its own with the remaining budget of the whole call chain,
-5. records an audit event.
+5. records a refused or failed call in the audit log.
 
 Only plain values cross a plugin boundary. Resources, streams and futures are refused at admission.
 
@@ -52,14 +50,4 @@ Previews and the text of documents are made by sandboxed child processes (`crate
 
 ## Placement
 
-A binding names where its provider runs: embedded, or an authenticated remote node. Remote calls use the same broker checks before they leave and on arrival. Cloud specific code does not belong in the core.
-
-## State
-
-| Part | State |
-| --- | --- |
-| Signed component admission, versioned generations, graph activation and rollback | Implemented, always built in |
-| Broker, reused workloads, invocation context, HTTP ingress | Implemented, always built in |
-| Administration page for the engine | Implemented |
-| Platform capabilities as WIT | Implemented, see [capabilities](capabilities.md) |
-| Remote placement | Not implemented |
+Every provider runs embedded in the server. Remote nodes are not built; their calls would need an authenticated node and the same broker checks before they leave and on arrival. Cloud specific code does not belong in the core.

@@ -1,12 +1,14 @@
 import { useReducer, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { ComponentEngineView, PluginStoreView } from '@/types/api'
-import { useT } from '@/i18n'
+import { loadTexts, useT } from '@/i18n'
 import { Page } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
+import { lazyView } from '@/ui/lazyView'
 import { notify, notifyError } from '@/ui/dom/snackbar'
-import { EnginePanel } from './engine/EnginePanel'
 import { RegistriesPanel } from './RegistriesPanel'
+
+const EnginePanel = lazyView(() => Promise.all([import('./engine/EnginePanel'), loadTexts(['engine'])]).then(([module]) => module.EnginePanel))
 
 const TABS = ['registries', 'engine'] as const
 
