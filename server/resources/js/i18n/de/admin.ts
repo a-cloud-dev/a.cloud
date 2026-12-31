@@ -1,27 +1,15 @@
-import { deAdminHealth } from './adminHealth'
 import { deAdminUsers } from './adminUsers'
-import { deAdminManagers } from './adminManagers'
 import { deAdminSending } from './adminSending'
 import { deAdminStorage } from './adminStorage'
 import { deAdminSecurity } from './adminSecurity'
-import { deAdminSearch } from './adminSearch'
 import { deAdminSettings } from './adminSettings'
-import { deAudit } from './audit'
-import { deAuditApps } from './auditApps'
-import { dePermissions } from './permissions'
 
 export const deAdmin = {
-  ...deAdminHealth,
-  ...deAdminManagers,
   ...deAdminSending,
   ...deAdminUsers,
-  ...deAdminSearch,
   ...deAdminSecurity,
   ...deAdminStorage,
   ...deAdminSettings,
-  ...deAudit,
-  ...deAuditApps,
-  ...dePermissions,
   'admin.nav.home': 'Übersicht',
   'admin.nav.ai': 'KI & MCP',
   'admin.home.aiBody': 'Ollama (lokal & Cloud) oder externe KI-Anbieter anbinden, App-Freigaben steuern und externen MCP-Zugriff regeln.',
@@ -277,4 +265,8 @@ export const deAdmin = {
   'admin.groups.count.one': '{n} Gruppe',
   'admin.groups.count.other': '{n} Gruppen',
   'admin.teams.count': '{n} Teamordner',
+  'admin.nav.health': 'Zustand',
+  'admin.home.healthBody': 'Ob Datenbank, Dateispeicher, Hilfsprogramme und Warteschlangen funktionieren, mit einer Lösung für jedes Problem.',
+  'admin.nav.search': 'Suche',
+  'admin.home.searchBody': 'Suche nach Bedeutung: ob sie an ist, wo sie läuft und wie es um die Indexwarteschlange steht.',
 } as const

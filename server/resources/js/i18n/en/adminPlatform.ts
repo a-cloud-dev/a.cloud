@@ -70,9 +70,6 @@ export const enAdminPlatform = {
   'admin.store.tokenSetOn': 'Read token set on {date}',
   'admin.store.tokenRemoveAsk': 'Remove the read token of {name}?',
   'admin.store.tokenRemoveBody': 'A private registry can then no longer be read. Installed apps keep running, but get no updates.',
-  'notices.appStopped': '{name} {version} was turned off: the registry withdrew this version. {reason}',
-  'notices.appWithdrawn': 'The registry withdrew {name} {version}. {reason}',
-  'notices.registrySilent': 'The registry {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
   'error.code.registry_token_needed': 'The registry asks for a read token. Enter one to read it.',
   'error.code.registry_token_refused': 'The registry does not accept the token.',
   'error.code.registry_token_forbidden': 'The token may not read this registry.',
@@ -84,4 +81,5 @@ export const enAdminPlatform = {
   'error.code.registry_index_future': 'The list of apps of this registry is dated in the future. It was not taken over. Check the clock of this server.',
   'error.code.registry_index_undated': 'The list of apps of this registry has lost its date. It was not taken over.',
   'error.code.registry_restored': 'Restored from a backup. The list of apps is read again shortly.',
+  'admin.engine.tab': 'Plugin engine',
 } as const

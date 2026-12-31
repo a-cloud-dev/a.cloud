@@ -1,6 +1,4 @@
-export const deAdminHealth = {
-  'admin.nav.health': 'Zustand',
-  'admin.home.healthBody': 'Ob Datenbank, Dateispeicher, Hilfsprogramme und Warteschlangen funktionieren, mit einer Lösung für jedes Problem.',
+export const de = {
   'admin.health.title': 'Systemzustand',
   'admin.health.lead': 'Prüft die Teile, von denen dieser Server abhängt. Was Aufmerksamkeit braucht, zeigt, was es bedeutet und wie es sich beheben lässt.',
   'admin.health.allOk': 'Alles funktioniert.',

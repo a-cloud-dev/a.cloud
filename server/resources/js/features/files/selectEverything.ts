@@ -1,14 +1,9 @@
 import { router } from '@inertiajs/react'
-import type { Page } from '@inertiajs/core'
 import { call } from '@/http/client'
 import type { SelectedIds } from '@/types/api'
 import type { Filters } from './filters'
+import { nextCursor } from './nextCursor'
 import type { Sorting } from './viewState'
-
-export function nextCursor(scroll: Page['scrollProps']): string | null {
-  const next = scroll?.entries?.nextPage
-  return typeof next === 'string' ? next : null
-}
 
 function query(sorting: Sorting, filters: Filters): string {
   const params = new URLSearchParams({ sort: sorting.key, dir: sorting.dir })

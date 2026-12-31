@@ -1,4 +1,4 @@
-export const enRichtext = {
+export const en = {
   'rt.bold': 'Bold',
   'rt.italic': 'Italic',
   'rt.underline': 'Underline',
@@ -120,10 +120,6 @@ export const enRichtext = {
   'rt.link.remove': 'Remove link',
   'rt.link.invalid': 'Only http, https, mailto and tel addresses are allowed.',
   'rt.apply': 'Apply',
-  'rt.picker.document': 'Document colours',
-  'rt.picker.custom': 'Custom colour (hex)',
-  'rt.picker.add': 'Use this colour',
-  'rt.picker.none': 'None',
   'rt.attach.failed': 'The file could not be uploaded',
   'rt.editor': 'Text',
   'rt.invalid': 'This text cannot be shown.',

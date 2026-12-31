@@ -1,5 +1,4 @@
-export const deAdminEngine = {
-  'admin.engine.tab': 'Plugin-Laufzeit',
+export const de = {
   'admin.engine.status.title': 'Status der Laufzeit',
   'admin.engine.status.body': 'Was freigegeben ist und was dieser Server gerade ausführt.',
   'admin.engine.status.active': 'Aktive Generation',
