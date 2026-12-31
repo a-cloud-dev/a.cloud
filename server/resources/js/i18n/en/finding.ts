@@ -1,6 +1,4 @@
-export const enAdminSearch = {
-  'admin.nav.search': 'Search',
-  'admin.home.searchBody': 'Search by meaning: whether it is on, where it runs, and the state of the index queue.',
+export const en = {
   'admin.search.pageTitle': 'Search',
   'admin.search.lead': 'Search always finds the words you type. Here you decide whether it may also find what a text means, and where that is worked out.',
   'admin.search.whatTitle': 'What is search by meaning?',

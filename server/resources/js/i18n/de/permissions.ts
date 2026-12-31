@@ -1,4 +1,4 @@
-export const dePermissions = {
+export const de = {
   'admin.permissions.title': 'Berechtigungen',
   'admin.permissions.lead': 'Wer in jeder App was darf, an einer Stelle entschieden. Rollen ergeben sich aus den Freigaben der Apps; Regeln auf dieser Seite erlauben oder verbieten zusätzlich.',
   'admin.permissions.tabs': 'Bereiche der Berechtigungen',

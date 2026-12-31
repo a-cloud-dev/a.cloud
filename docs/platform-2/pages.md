@@ -1,7 +1,5 @@
 # Pages of plugins
 
-Status: pages of installed plugins run on the server.
-
 An author writes React with the components of a.cloud. The code runs in a worker without network, storage, document or session. It describes a tree of components; the core checks the tree and draws it with its own components. Pages therefore look and behave like the core, in dark mode, on phones and with a screen reader, and change together with it.
 
 ## Decisions
@@ -21,7 +19,7 @@ An author writes React with the components of a.cloud. The code runs in a worker
 | Own CSS, HTML, or libraries that touch the document | Only inside a surface. A missing component still goes into `ui` |
 | Free drawing area | A surface, see below |
 | Panels in other apps | The owner declares the place, the administrator approves each contribution |
-| Pages without sign-in | Same model, anonymous caller, stricter limits, approved per route |
+| Pages without sign-in | Not built. They would follow the same model with an anonymous caller, stricter limits and an approval per route |
 | Worker per plugin or per instance | Per plugin and tab. Contributions in different apps receive only an opaque reference |
 | Editors | A surface draws the document and takes the input; menus, dialogs and navigation around it are components |
 | Versions | One version of the component contract. Within a major version it only grows, checked by `xtask` |
@@ -81,7 +79,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
-| After an update | The bundle, the surfaces and the files of an edition stay reachable for 15 minutes after it was replaced, at most five editions of an app. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app switched off or a maker no longer trusted ends it at once | A page that waits with an update still asks for files of its own edition. It waits for a surface ten minutes at most, a test keeps that below the 15 |
+| After an update | The bundle, the surfaces and the files of an edition stay reachable for 7 days after it was replaced, at most the last 20 editions of an app, and the clean-up keeps them just as long. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app that was switched off, stopped in an emergency or removed, or a maker no longer trusted ends it at once, also when a newer edition runs later. Whether an edition is still allowed is asked in one place, the view `plugin_component_reachable_editions` | A page that waits with an update still asks for files of its own edition. A page with something unsaved waits without a limit, so a tab that was left open for days needs them too |
 | Compression | Brotli once for each content: a later version or another app with the same file takes over what is stored. New files are compressed side by side on half of the cores, so that the server keeps answering. A version from `acloud-plugin dev` is stored as it is: its next one follows in seconds. Served when the browser accepts it; images, `woff` and files under 1 KiB as they are. The page itself is stored with Brotli and gzip in the same step, before the new version is switched on | No work per request, and nobody waits for it after an update or a restart |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |
@@ -93,8 +91,6 @@ The first load is bounded as before: an asset costs nothing until a surface asks
 Limit: a surface cannot be sealed off from the network completely. Chromium sends `<link rel=prefetch>` and WebKit opens a connection for `preconnect` although the policy forbids the request. A hostile plugin with this right can therefore tell another server what is opened in it. It cannot read the a.cloud page, its cookies or storage, another plugin, or anything the page code does not hand to it. This is why the right is granted by an administrator and says so.
 
 Firefox refuses a navigation out of a surface without a new load, so the surface stays as it is.
-
-Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Firefox / WebKit: first picture of a surface 70 / 476 / 68 ms after the frame was made, key press to drawn frame (two animation frames) median 21 / 10 / 24 ms, worst 63 / 25 / 45 ms.
 
 ### Keeping something on the device
 
@@ -150,8 +146,6 @@ What it does not protect from:
 - An old value put back under its own name is not noticed. Deleting does not scrub the disk.
 - When cookies go too (all site data deleted, a private window closed, Safari after seven days without a visit), "emptied" cannot be told from "never used".
 - What an app already read stays in the memory of its frame until the page is closed.
-
-Measured on 2026-12-28 with the mock server on one Mac under heavy load, Chromium, values of 1 kB, median / 95th percentile of 40: `change` with 1 value 1.9 / 9.8 ms, 20 values 4.3 / 12.1 ms, 200 values 31 / 51 ms, `get` of 200 values 18 / 35 ms, the first call of a page 12 ms.
 
 It works only over https or on `localhost`; elsewhere browsers have no WebCrypto, and the store is `unavailable`. It is `unavailable` as well in a browser that does not keep a key which cannot be exported, and then nothing stays behind.
 
@@ -221,8 +215,6 @@ Name each batch yourself. A batch sent without a name takes the name of the last
 
 The server keeps the name of a batch as long as its operations: until a snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it. It must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
 
-Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 members, 100 batches in 1.25 s, from the write to the last member median 12 ms, p95 20 ms.
-
 A room whose thing does not decide alone, such as a wiki page that its space and its restrictions govern, has a kind that declares `live = "guarded"` and takes a guard: `guard(about, read, write)` names rights on registered things of the plugin in lists. Who holds one right of every list in `read` may enter, and writes if the same holds for every list in `write`; the shares of the room's own thing open nothing. Saying a guard again replaces it. Only a person who may share the room's thing can say it, a job cannot. It is removed with its thing. At least one and at most 10 lists to enter, at most 10 more to write, 1 to 5 rights in each. Without a guard nobody is in the room. The guard is saved on its own, not together with the plugin's own data: tighten the guard first and then the page, loosen the page first and then the guard, so a plugin that stops in between leaves the room tighter than the page, never wider. A share given or taken, and a new guard, count for open pages within a second.
 
 ## Writing together in rich text
@@ -240,7 +232,7 @@ A room whose thing does not decide alone, such as a wiki page that its space and
 
 Nothing of this is loaded without `session`: with it, one more chunk of 43 kB compressed (Yjs, y-prosemirror and y-protocols, all MIT).
 
-Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50 pages), one Mac under a load of 40, debug server: own keystroke to own screen median 10 ms, p95 22 ms; to another screen median 182 ms, p95 711 ms; opening the page 1.1 s. `server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing.
+`server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing.
 
 ## Limits
 
@@ -250,7 +242,7 @@ Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50
 
 ## Files
 
-Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 256 MiB as a blob that belongs to the person and the plugin, 40 files and 512 MiB waiting at most. The body is written to the blob store's own staging folder as it arrives, never held in memory. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
+Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 256 MiB as a blob that belongs to the person and the plugin, 40 files and 512 MiB waiting at most. The body is written to the blob store's own staging folder as it arrives, never held in memory. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A `thumbnail` of a Drive file is the core's thumbnail, one of a blob is the blob itself.
 
 A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
 

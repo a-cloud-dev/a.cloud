@@ -26,6 +26,10 @@ pub fn names(dir: &Path, arguments: &[&str]) -> Result<Vec<String>> {
     Ok(names.map(str::to_owned).collect())
 }
 
+pub fn ignores(dir: &Path, path: &str) -> bool {
+    run(dir, &["check-ignore", "-q", "--", path]).is_ok()
+}
+
 pub fn earlier(repo: &Repo) -> Option<Vec<String>> {
     let ask = |arguments: &[&str]| run(repo.root(), arguments).ok();
     ask(&["rev-parse", "--git-dir"])?;

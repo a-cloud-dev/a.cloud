@@ -49,6 +49,7 @@ title = "Set up"
 page = [
   { path = "install", from = "core:docs/install.md", title = "Install, update, save and restore" },
   { path = "services", from = "core:docs/services.md", title = "Services" },
+  { path = "previews", from = "core:docs/previews.md" },
   { path = "database", from = "core:docs/database-image.md", title = "The database" },
   { path = "meaning-search", from = "core:deploy/embed.md", title = "Search by meaning" },
 ]
@@ -172,6 +173,7 @@ page = [
 title = "All other papers"
 is_folded = true
 page = [
+  { path = "develop", from = "core:docs/develop.md" },
   { path = "permissions", from = "core:docs/iam.md", title = "How permissions are decided" },
   { path = "search", from = "core:docs/search.md", title = "How the search works" },
   { path = "activation", from = "core:docs/platform-component-activation.md", title = "How apps are connected and switched on" },

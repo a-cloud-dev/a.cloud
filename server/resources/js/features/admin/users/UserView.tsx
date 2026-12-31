@@ -5,8 +5,8 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Page } from '@/ui/Page'
 import { noUserDialog, reduceUserDialog } from '../adminDialogState'
-import { UserDialogs } from '../UserDialogs'
-import { UserActivityCard } from './UserActivityCard'
+import { UserDialogs } from '../lazyUserDialogs'
+import { UserActivity } from './UserActivity'
 import { UserGroupsCard } from './UserGroupsCard'
 import { UserProfileCard } from './UserProfileCard'
 import { FactorsCard, SessionsCard } from './UserSecurityCard'
@@ -37,7 +37,7 @@ export function UserView({ detail, groups, users, teams }: Props) {
         <div className="grid gap-4">
           <FactorsCard id={user.id} name={user.displayName} factors={detail.factors} />
           <SessionsCard id={user.id} name={user.displayName} sessions={detail.sessions} />
-          <UserActivityCard username={user.username} events={detail.events} />
+          <UserActivity username={user.username} events={detail.events} />
         </div>
       </div>
       <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close', dialog })} />

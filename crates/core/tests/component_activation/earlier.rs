@@ -7,9 +7,7 @@ use crate::rollback::roll_back;
 use crate::support::{SCOPE, TestResult, World, authority_of, spec, world};
 
 const APP: &str = "app";
-const VERSIONS: [&str; 8] = [
-    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0",
-];
+const VERSIONS: [&str; 3] = ["1.0.0", "1.1.0", "1.2.0"];
 
 async fn edition(world: &World, version: &'static str) -> TestResult<ArtifactRef> {
     let staged = world.stage(spec(APP).version(version)).await?;
@@ -70,7 +68,7 @@ async fn replaced_earlier(world: &World, edition: &ArtifactRef, seconds: i64) ->
 #[sqlx::test]
 async fn after_two_updates_the_edition_two_back_is_still_reachable(db: PgPool) -> TestResult {
     let world = world(db)?;
-    let editions = updated(&world, &VERSIONS[..3]).await?;
+    let editions = updated(&world, &VERSIONS).await?;
     assert_eq!(reachable(&world, &editions).await?, [true, true, false]);
     Ok(())
 }
@@ -78,7 +76,7 @@ async fn after_two_updates_the_edition_two_back_is_still_reachable(db: PgPool) -
 #[sqlx::test]
 async fn an_edition_is_reachable_for_a_fixed_time_after_it_was_replaced(db: PgPool) -> TestResult {
     let world = world(db)?;
-    let editions = updated(&world, &VERSIONS[..3]).await?;
+    let editions = updated(&world, &VERSIONS).await?;
     replaced_earlier(&world, &editions[0], EARLIER_EDITION_SECONDS).await?;
     replaced_earlier(&world, &editions[1], EARLIER_EDITION_SECONDS - 60).await?;
     assert_eq!(reachable(&world, &editions).await?, [false, true, false]);
@@ -88,12 +86,13 @@ async fn an_edition_is_reachable_for_a_fixed_time_after_it_was_replaced(db: PgPo
 #[sqlx::test]
 async fn at_most_a_fixed_number_of_earlier_editions_is_reachable(db: PgPool) -> TestResult {
     let world = world(db)?;
-    let editions = updated(&world, &VERSIONS).await?;
-    let answers = reachable(&world, &editions).await?;
-    let first = VERSIONS.len() - 1 - usize::try_from(EARLIER_EDITIONS)?;
-    let expected: Vec<bool> = (0..VERSIONS.len())
-        .map(|at| at >= first && at < VERSIONS.len() - 1)
+    let kept = usize::try_from(EARLIER_EDITIONS)?;
+    let versions: Vec<&'static str> = (0..kept + 4)
+        .map(|number| &*format!("1.{number}.0").leak())
         .collect();
+    let editions = updated(&world, &versions).await?;
+    let answers = reachable(&world, &editions).await?;
+    let expected = [vec![false; 3], vec![true; kept], vec![false]].concat();
     assert_eq!(answers, expected);
     Ok(())
 }
@@ -113,7 +112,7 @@ async fn updates_of_other_apps_do_not_take_an_edition_away(db: PgPool) -> TestRe
 #[sqlx::test]
 async fn a_rollback_ends_every_earlier_edition_at_once(db: PgPool) -> TestResult {
     let world = world(db)?;
-    let editions = updated(&world, &VERSIONS[..3]).await?;
+    let editions = updated(&world, &VERSIONS).await?;
     roll_back(&world, 2).await?;
     assert_eq!(reachable(&world, &editions).await?, [false; 3]);
     Ok(())
@@ -122,7 +121,7 @@ async fn a_rollback_ends_every_earlier_edition_at_once(db: PgPool) -> TestResult
 #[sqlx::test]
 async fn going_back_to_a_lower_version_counts_as_a_rollback(db: PgPool) -> TestResult {
     let world = world(db)?;
-    let editions = updated(&world, &VERSIONS[..3]).await?;
+    let editions = updated(&world, &VERSIONS).await?;
     world.activate(&[&editions[0]]).await?;
     assert_eq!(reachable(&world, &editions).await?, [false; 3]);
     Ok(())
@@ -139,23 +138,55 @@ async fn switching_an_app_off_ends_its_earlier_editions_for_good(db: PgPool) -> 
     Ok(())
 }
 
+async fn trust(world: &World, trusted: bool) -> TestResult {
+    committed(&world.cloud, async |tx| {
+        let maker = authority_of(APP);
+        let whom = acloud_apps::Trust::Authority(&maker);
+        acloud_apps::trust(tx, whom, trusted, &By::System("test")).await
+    })
+    .await?;
+    Ok(())
+}
+
 #[sqlx::test]
 async fn an_app_whose_maker_is_no_longer_trusted_has_no_earlier_editions(db: PgPool) -> TestResult {
     let world = world(db)?;
     let editions = updated(&world, &VERSIONS[..2]).await?;
     for trusted in [false, true] {
-        committed(&world.cloud, async |tx| {
-            acloud_apps::trust(
-                tx,
-                acloud_apps::Trust::Authority(&authority_of(APP)),
-                trusted,
-                &By::System("test"),
-            )
-            .await
-        })
-        .await?;
+        trust(&world, trusted).await?;
         assert_eq!(reachable(&world, &editions).await?, [false; 2]);
     }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_edition_from_before_a_distrust_stays_away_while_a_newer_one_runs(
+    db: PgPool,
+) -> TestResult {
+    let world = world(db)?;
+    let mut editions = updated(&world, &VERSIONS[..2]).await?;
+    trust(&world, false).await?;
+    trust(&world, true).await?;
+    editions.extend(updated(&world, &["1.2.0", "1.3.0"]).await?);
+    assert_eq!(
+        reachable(&world, &editions).await?,
+        [false, false, true, false]
+    );
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_edition_from_before_a_stop_stays_away_while_a_newer_one_runs(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let mut editions = updated(&world, &VERSIONS[..2]).await?;
+    world.turn(APP, false).await?;
+    world.turn(APP, true).await?;
+    editions.extend(updated(&world, &["1.2.0", "1.3.0"]).await?);
+    assert_eq!(
+        reachable(&world, &editions).await?,
+        [false, true, true, false],
+        "1.1.0 ran again after the stop, 1.0.0 did not"
+    );
     Ok(())
 }
 

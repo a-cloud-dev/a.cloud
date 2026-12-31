@@ -20,4 +20,8 @@ export const enKit = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: less',
   'ribbon.increase': '{label}: more',
+  'rt.picker.document': 'Document colours',
+  'rt.picker.custom': 'Custom colour (hex)',
+  'rt.picker.add': 'Use this colour',
+  'rt.picker.none': 'None',
 } as const

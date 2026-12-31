@@ -1,6 +1,4 @@
-export const deAdminSearch = {
-  'admin.nav.search': 'Suche',
-  'admin.home.searchBody': 'Suche nach Bedeutung: ob sie an ist, wo sie läuft und wie es um die Indexwarteschlange steht.',
+export const de = {
   'admin.search.pageTitle': 'Suche',
   'admin.search.lead': 'Die Suche findet immer die Wörter, die man eintippt. Hier legst du fest, ob sie auch finden darf, worum es in einem Text geht, und wo das berechnet wird.',
   'admin.search.whatTitle': 'Was ist Suche nach Bedeutung?',

@@ -1,27 +1,15 @@
-import { enAdminHealth } from './adminHealth'
 import { enAdminUsers } from './adminUsers'
-import { enAdminManagers } from './adminManagers'
 import { enAdminSending } from './adminSending'
 import { enAdminStorage } from './adminStorage'
 import { enAdminSecurity } from './adminSecurity'
-import { enAdminSearch } from './adminSearch'
 import { enAdminSettings } from './adminSettings'
-import { enAudit } from './audit'
-import { enAuditApps } from './auditApps'
-import { enPermissions } from './permissions'
 
 export const enAdmin = {
-  ...enAdminHealth,
-  ...enAdminManagers,
   ...enAdminSending,
   ...enAdminUsers,
-  ...enAdminSearch,
   ...enAdminSecurity,
   ...enAdminStorage,
   ...enAdminSettings,
-  ...enAudit,
-  ...enAuditApps,
-  ...enPermissions,
   'admin.nav.home': 'Overview',
   'admin.nav.ai': 'AI & MCP',
   'admin.home.aiBody': 'Configure local Ollama, Ollama Cloud or external LLM providers, tool permissions and external MCP access.',
@@ -277,4 +265,8 @@ export const enAdmin = {
   'admin.groups.count.one': '{n} group',
   'admin.groups.count.other': '{n} groups',
   'admin.teams.count': '{n} team folders',
+  'admin.nav.health': 'Health',
+  'admin.home.healthBody': 'Whether the database, file storage, helper programs and queues work, with a fix for each problem.',
+  'admin.nav.search': 'Search',
+  'admin.home.searchBody': 'Search by meaning: whether it is on, where it runs, and the state of the index queue.',
 } as const
