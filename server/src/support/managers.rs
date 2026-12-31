@@ -4,8 +4,9 @@ use acloud_api::{
     AppManagementView, EndedManagement, ManagedThing, ManagementStopView, ManagementView,
     ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, RunningSet, StopLeftBehind,
 };
-use acloud_apps::management::{Ended, Managed, ended_managements, managed, managed_sources};
-use acloud_apps::stopped::{LeftBehind, Stopped, WHOLE_APP, stop_of, stops_left_behind};
+use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
+use acloud_apps::one_managed::{Holder, one_managed};
+use acloud_apps::stopped::{LeftBehind, Stopped, WHOLE_APP, stops_left_behind};
 use acloud_apps::{Running, installed, registries, running_sets, shown_name_in};
 use acloud_core::Cloud;
 use acloud_people::managers::{Ability, KeyView, managers};
@@ -137,31 +138,35 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
     Ok(json!({ "managers": all, "apps": choices, "stops": stops, "ended": ended }))
 }
 
-fn management_view(found: Managed, keys: &[KeyView]) -> ManagementView {
+fn management_view(found: Holder, keys: &[KeyView]) -> ManagementView {
     let now = acloud_base::secret::unix_now();
     let is_valid = |key: &KeyView| state_of(key, now) == ManagerKeyState::Valid;
     ManagementView {
         has_key: keys.iter().any(is_valid),
         last_seen_at: keys.iter().filter_map(|key| key.last_used_at).max(),
         manager: found.manager,
-        set: found.set_name,
+        set: found.set,
         since: found.since,
     }
 }
 
 pub(crate) async fn app_management(cloud: &Cloud, app: &str) -> Result<AppManagementView> {
     let mut c = cloud.connection().await?;
-    let found = managed(&mut c).await?.remove(app);
-    let all = managers(&mut c).await?;
-    let ended = ended_managements(&mut c).await?.into_iter();
-    let ended = ended.filter(|one| !one.is_source && one.id == app);
+    let found = one_managed(&mut c, app).await?;
+    let managed = match found.holder {
+        Some(holder) => {
+            let all = managers(&mut c).await?;
+            let own = all.into_iter().find(|one| one.id == holder.manager);
+            Some(management_view(
+                holder,
+                &own.map(|one| one.keys).unwrap_or_default(),
+            ))
+        }
+        None => None,
+    };
     Ok(AppManagementView {
-        managed: found.map(|found| {
-            let own = all.iter().find(|one| one.id == found.manager);
-            let keys = own.map(|one| one.keys.as_slice()).unwrap_or_default();
-            management_view(found, keys)
-        }),
-        stop: stop_of(&mut c, app).await?.map(stop_view),
-        ended: ended.map(|one| one.manager).collect(),
+        managed,
+        stop: found.stop.map(stop_view),
+        ended: found.ended,
     })
 }

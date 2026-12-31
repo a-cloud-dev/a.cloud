@@ -20,6 +20,7 @@ mod live;
 pub mod management;
 mod many;
 mod model;
+pub mod one_managed;
 mod order;
 pub mod pages;
 mod permanent;
