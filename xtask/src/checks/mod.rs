@@ -21,6 +21,7 @@ mod radius;
 mod release_version;
 mod rights_doors;
 mod secrets;
+mod site_menu;
 mod size;
 mod tables;
 mod test_programs;
@@ -63,6 +64,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "size",
         run: size::run,
+    },
+    Check {
+        name: "site-menu",
+        run: site_menu::run,
     },
     Check {
         name: "escape-hatches",
