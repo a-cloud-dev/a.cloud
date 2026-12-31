@@ -67,7 +67,19 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         "places of sign-ins",
         cloud.identity.guesses.prune_places().await,
     );
+    let questions = failed.check(
+        "questions of the assistant",
+        cloud.confirmations.forget_expired().await,
+    );
     let cutoff = unix_now() - AGENT_CALL_DAYS * SECONDS_PER_DAY;
     let calls = failed.check("agent calls", cloud.agents.prune_calls(cutoff).await);
-    tracing::info!(purged, idle, ended, places, calls, "records pruned");
+    tracing::info!(
+        purged,
+        idle,
+        ended,
+        places,
+        questions,
+        calls,
+        "records pruned"
+    );
 }

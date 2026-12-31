@@ -18,6 +18,14 @@ pub async fn age_confirmations(db: &PgPool, seconds: i64) -> Result<()> {
     Ok(())
 }
 
+pub async fn kept_confirmations(db: &PgPool) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("SELECT count(*) FROM assistant_confirmations")
+            .fetch_one(db)
+            .await?,
+    )
+}
+
 pub async fn steady_for(db: &PgPool, server: &str, seconds: i64) -> Result<()> {
     sqlx::query("UPDATE cloud_servers SET steady_since = steady_since - $2 WHERE name = $1")
         .bind(server)

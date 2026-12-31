@@ -1,9 +1,13 @@
 use acloud_core::confirmations::Unconfirmed;
-use acloud_core::testing::aging::age_confirmations;
+use acloud_core::iam::By;
+use acloud_core::testing::aging::{age_confirmations, kept_confirmations};
+use acloud_core::users::deletion::Fate;
 use serde_json::json;
 use sqlx::PgPool;
 
 use crate::common::{user, world};
+
+const TEST: By<'static> = By::System("test");
 
 fn call(tool: &str) -> Unconfirmed {
     Unconfirmed {
@@ -45,4 +49,28 @@ async fn a_step_waits_ten_minutes_and_a_person_has_sixteen(db: PgPool) {
     }
 
     assert_eq!(kept.take(anna, &first).await.unwrap(), None);
+}
+
+#[sqlx::test]
+async fn what_was_asked_goes_with_the_person_who_is_deleted(db: PgPool) {
+    let w = world(db.clone());
+    let (anna, ben) = (user(&w, "anna").await, user(&w, "ben").await);
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(ben)
+        .execute(&db)
+        .await
+        .unwrap();
+    for person in [anna, ben] {
+        w.cloud
+            .confirmations
+            .keep(person, &call("move"))
+            .await
+            .unwrap();
+    }
+
+    let users = &w.cloud.users;
+    users.remove(&TEST, anna, Fate::Keep, 30).await.unwrap();
+    users.purge(&TEST, anna).await.unwrap();
+
+    assert_eq!(kept_confirmations(&db).await.unwrap(), 1);
 }

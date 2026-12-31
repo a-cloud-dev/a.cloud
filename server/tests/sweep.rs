@@ -3,6 +3,7 @@
 use crate::support;
 use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
+use acloud_core::confirmations::Unconfirmed;
 use acloud_core::testing::aging;
 use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
@@ -123,6 +124,28 @@ async fn the_storage_sweep_removes_stale_extracts(app: Application) {
 
     let [_, extracts] = aging::leftovers(&cloud.db).await.expect("count");
     assert_eq!(extracts, 1);
+}
+
+#[laravel::test(app = support::app)]
+async fn the_storage_sweep_forgets_what_the_assistant_asked_and_nobody_answered(app: Application) {
+    let ann = member(&app, "ann").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let asked = Unconfirmed {
+        tool: "move".to_owned(),
+        app: "files".to_owned(),
+        arguments: serde_json::json!({"to": "a private folder"}),
+    };
+    let kept = cloud.confirmations.keep(ann, &asked).await;
+    kept.expect("asked");
+
+    sweep(&app).await;
+    let fresh = aging::kept_confirmations(&cloud.db).await;
+    assert_eq!(fresh.expect("count"), 1);
+    aging::age_confirmations(&cloud.db, 601).await.expect("age");
+    sweep(&app).await;
+
+    let left = aging::kept_confirmations(&cloud.db).await;
+    assert_eq!(left.expect("count"), 0);
 }
 
 #[laravel::test(app = support::app)]
