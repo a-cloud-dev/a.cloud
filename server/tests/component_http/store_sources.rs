@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::store::stocked;
-use crate::component_http::store_world::{REGISTRY, Shelf, confirming, release};
+use crate::component_http::store_world::{REGISTRY, Release, Shelf, confirming, release};
 use crate::component_http::world::World;
 
 const APP: &str = "chain-tail";
@@ -142,4 +142,68 @@ async fn a_source_with_several_versions_offers_the_newest_that_is_not_withdrawn(
     shelf.announce(&[("withdrawn", json!([entry]))]);
     world.sync().await;
     assert_eq!(shown(&world, "").await["card"]["version"], "1.9.0");
+}
+
+fn needing(version: &'static str, needs_cloud: &'static str) -> Release {
+    Release {
+        needs_cloud,
+        ..release(APP, version, Fixture::Tail)
+    }
+}
+
+#[tokio::test]
+async fn the_newest_version_that_fits_this_cloud_goes_before_a_newer_one() {
+    let versions = [
+        needing("2.0.0", "99.0.0"),
+        needing("1.9.1", "0.7.0"),
+        needing("1.9.0", "0.7.0"),
+    ];
+    let (world, shelf) = stocked(&versions).await;
+    let gone = |versions: Value| json!([{ "id": APP, "versions": versions, "action": "warn" }]);
+
+    for (withdrawn, version, needs) in [
+        (json!(["1.9.0"]), "1.9.1", Value::Null),
+        (json!(["1.9.1"]), "1.9.0", Value::Null),
+        (json!(["1.9.0", "1.9.1"]), "2.0.0", json!("99.0.0")),
+    ] {
+        shelf.announce(&[("withdrawn", gone(withdrawn))]);
+        world.sync().await;
+
+        let card = shown(&world, "").await["card"].clone();
+
+        assert_eq!(
+            (&card["version"], &card["needsCloud"]),
+            (&json!(version), &needs)
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_early_version_is_offered_only_to_whoever_runs_one() {
+    let early = release(APP, "2.0.0-beta.1", Fixture::Tail);
+    let (world, shelf) = stocked(&[early]).await;
+    assert_eq!(shown(&world, "").await["card"]["version"], "2.0.0-beta.1");
+    let all = [
+        release(APP, "2.0.0-beta.2", Fixture::UpgradedTail),
+        release(APP, "2.0.0-beta.1", Fixture::Tail),
+        release(APP, "1.9.0", Fixture::Tail),
+    ];
+    shelf.publish(&all);
+    world.sync().await;
+    assert_eq!(shown(&world, "").await["card"]["version"], "1.9.0");
+    let entry = json!({ "id": APP, "versions": ["1.9.0"], "action": "warn" });
+    shelf.announce(&[("withdrawn", json!([entry]))]);
+    world.sync().await;
+    let store = world.page("/store", "store/Store", "view").await;
+    assert_eq!(store["apps"], json!([]));
+
+    shelf.publish(&all[1..2]);
+    world.sync().await;
+    world.take_offer(APP).await;
+    shelf.publish(&all);
+    world.sync().await;
+
+    let card = shown(&world, "").await["card"].clone();
+    assert_eq!(card["state"], "update");
+    assert_eq!(card["version"], "2.0.0-beta.2");
 }

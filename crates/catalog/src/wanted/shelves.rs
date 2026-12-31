@@ -14,6 +14,7 @@ use super::found::{Candidate, sources, stored, unpacked, wrong};
 use crate::At;
 use crate::admission::PackageError;
 use crate::choice::Offered;
+use crate::newest::best_of;
 use crate::package::{Package, fetch};
 use crate::standing::Standing;
 use crate::token::client_for;
@@ -38,13 +39,15 @@ fn chosen<'a>(
     let is_withdrawn = |version: &str| index.withdrawn.iter().any(|one| one.covers(id, version));
     let every = || index.packages.iter().filter(|entry| entry.id == id);
     let mut usable = every().filter(|entry| !is_withdrawn(&entry.version));
-    let found = usable
-        .clone()
-        .find(|entry| version.is_none_or(|version| entry.version == version));
+    let found = match version {
+        Some(version) => usable.clone().find(|entry| entry.version == version),
+        None => best_of(every(), None, |entry| !is_withdrawn(&entry.version)),
+    };
     if let Some(found) = found {
         return Ok(found);
     }
-    let missed = version.or_else(|| every().next().map(|entry| entry.version.as_str()));
+    let mut all = every().map(|entry| entry.version.as_str());
+    let missed = version.or_else(|| all.find(|version| is_withdrawn(version)));
     Err(wrong(match missed {
         Some(missed) if is_withdrawn(missed) => {
             format!("The source {source} withdrew {id} {missed}. Take another version.")

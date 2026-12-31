@@ -14,6 +14,7 @@ use serde_json::Value;
 use sqlx::PgConnection;
 
 use super::choice::{Listed, Offered, of_the_app};
+use super::newest::best_of;
 use super::permissions::permissions_of;
 use super::sync::owner;
 
@@ -77,7 +78,7 @@ impl Catalog {
             .filter(|record| record.runtime != "builtin")
             .map(|record| (record.id.clone(), installed_app(record, &kept)))
             .collect();
-        let (listed, highlighted) = listings(&registries, &mut pictures, &withdrawn);
+        let (listed, highlighted) = listings(&registries, &mut pictures, (&withdrawn, &apps));
         for (id, found) in listed {
             let installed = apps.get(&id).and_then(|app| app.installed.as_ref());
             let sources = of_the_app(installed, found);
@@ -111,7 +112,7 @@ impl Catalog {
 fn listings(
     registries: &[PluginRegistry],
     pictures: &mut BTreeMap<String, Vec<PluginArtwork>>,
-    withdrawn: &[Withdrawn],
+    (withdrawn, apps): (&[Withdrawn], &BTreeMap<String, App>),
 ) -> (BTreeMap<String, Vec<Listed>>, Option<String>) {
     let mut listed: BTreeMap<String, Vec<Listed>> = BTreeMap::new();
     let mut highlighted = None;
@@ -125,10 +126,12 @@ fn listings(
             let gone = |one: &Withdrawn| one.covers(&registry.id, &entry.id, &entry.version);
             runs_here(entry) && !withdrawn.iter().any(gone)
         };
-        for entry in index.packages.into_iter().filter(is_offered) {
-            let found = listed.entry(entry.id.clone()).or_default();
-            if !found.last().is_some_and(|last| last.is_from(&registry.id)) {
-                found.push(Listed::new(registry, entry, &stored));
+        for versions in index.packages.chunk_by(|one, next| one.id == next.id) {
+            let app = versions.first().and_then(|one| apps.get(&one.id));
+            let installed = app.map(|app| app.version.as_str());
+            if let Some(entry) = best_of(versions.iter(), installed, is_offered) {
+                let found = listed.entry(entry.id.clone()).or_default();
+                found.push(Listed::new(registry, entry.clone(), &stored));
             }
         }
     }
