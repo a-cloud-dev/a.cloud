@@ -310,3 +310,23 @@ async fn a_farewell_holds_nothing_back_beside_what_waits() {
     assert!(said[2].starts_with("err:invalid"), "{said:?}");
     assert!(said[3].starts_with("err:invalid"), "{said:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn somebody_disabled_meanwhile_is_given_no_share() {
+    let env = Env::migrated().await;
+    let by = acting(&env, env.ada, "main");
+    let ways = &env.capabilities.resources;
+    ways.register(&by, "page", "p").await.unwrap();
+    let mut tx = transaction(&env, env.ada);
+    tx.begin().await.unwrap();
+    tx.pend(share("p", env.bob, &["read"])).await.unwrap();
+    set_disabled(&env, true).await;
+
+    let committed = tx.commit().await;
+
+    assert!(
+        matches!(committed, Err(Error::Conflict(_))),
+        "{committed:?}"
+    );
+    assert!(ways.shares(&by, "page", "p").await.unwrap().is_empty());
+}

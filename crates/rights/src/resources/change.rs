@@ -26,6 +26,8 @@ pub struct Change {
     pub scope: String,
     pub groups: Vec<i64>,
     pub rules: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replay: Option<bool>,
     #[serde(skip)]
     spent: Arc<Spent>,
 }
@@ -175,6 +177,7 @@ impl Change {
             scope: self.scope.clone(),
             groups: self.groups.clone(),
             rules: self.rules.clone(),
+            replay: Some(true),
             spent: self.spent.clone(),
         }
     }

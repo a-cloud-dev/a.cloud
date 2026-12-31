@@ -22,7 +22,7 @@ FROM (
     FROM unnest(ARRAY[
         'rules_now()',
         'require_as_before(text, text, jsonb)',
-        'require_receiver(bigint, boolean)',
+        'require_receivers(jsonb, jsonb, boolean)',
         'require_manager(text, text, text, text)',
         'forget_entries_about(text, text, text, text)'
     ]) AS f

@@ -98,16 +98,33 @@ BEGIN
     END LOOP;
 END $$;
 
-CREATE FUNCTION acloud_plugin_host.require_receiver(person bigint, is_farewell boolean)
+CREATE FUNCTION acloud_plugin_host.require_receivers(
+    earlier jsonb, later jsonb, is_farewell boolean)
     RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
+DECLARE
+    wanted bigint[];
+    found_now bigint;
 BEGIN
-    PERFORM 1 FROM public.users
-        WHERE id = person AND NOT is_disabled AND NOT (is_farewell AND is_team)
-        FOR SHARE;
-    IF NOT FOUND THEN
+    SELECT coalesce(array_agg(DISTINCT named.person), '{}') INTO wanted FROM (
+        SELECT (later ->> 'owner_id')::bigint AS person
+        WHERE later ->> 'owner_id' IS DISTINCT FROM earlier ->> 'owner_id'
+        UNION ALL
+        SELECT (added ->> 'user_id')::bigint FROM (
+            SELECT value AS added FROM jsonb_array_elements(later -> 'shares')
+            EXCEPT
+            SELECT value FROM jsonb_array_elements(coalesce(earlier -> 'shares', '[]'::jsonb))
+        ) AS changed
+    ) AS named
+    WHERE named.person IS NOT NULL;
+    SELECT count(*) INTO found_now FROM (
+        SELECT 1 FROM public.users
+            WHERE id = ANY (wanted) AND NOT is_disabled AND NOT (is_farewell AND is_team)
+            ORDER BY id
+            FOR SHARE) AS there;
+    IF found_now <> cardinality(wanted) THEN
         RAISE EXCEPTION 'they can no longer receive it'
             USING ERRCODE = 'serialization_failure';
     END IF;
@@ -162,7 +179,9 @@ DECLARE
     of_kind text;
     of_id text;
 BEGIN
-    PERFORM acloud_plugin_host.require_as_before(of_plugin, of_tenant, change);
+    IF change ->> 'replay' IS NULL THEN
+        PERFORM acloud_plugin_host.require_as_before(of_plugin, of_tenant, change);
+    END IF;
     FOR one IN SELECT value FROM jsonb_array_elements(change -> 'resources')
         ORDER BY (value ->> 'kind') COLLATE "C", (value ->> 'id') COLLATE "C"
     LOOP
@@ -203,16 +222,9 @@ BEGIN
             END IF;
             CONTINUE;
         END IF;
-        IF later ->> 'owner_id' IS NOT NULL
-            AND later -> 'owner_id' IS DISTINCT FROM earlier -> 'owner_id' THEN
-            PERFORM acloud_plugin_host.require_receiver(
-                (later ->> 'owner_id')::bigint, one ->> 'left' IS NOT NULL);
+        IF change ->> 'replay' IS NULL THEN
+            PERFORM acloud_plugin_host.require_receivers(earlier, later, one ->> 'left' IS NOT NULL);
         END IF;
-        PERFORM acloud_plugin_host.require_receiver(
-                (kept ->> 'user_id')::bigint, one ->> 'left' IS NOT NULL)
-            FROM jsonb_array_elements(later -> 'shares') kept
-            WHERE kept ->> 'user_id' IS NOT NULL
-              AND NOT coalesce(earlier -> 'shares', '[]'::jsonb) @> jsonb_build_array(kept);
         IF earlier IS NULL THEN
             INSERT INTO public.plugin_resources
                 (number, tenant, plugin_id, kind, resource_id, owner_id, shared, created_at)
@@ -251,7 +263,7 @@ BEGIN
         FROM jsonb_array_elements(later -> 'shares') kept
         WHERE NOT EXISTS (SELECT 1 FROM public.plugin_resource_shares s
             WHERE s.id = (kept ->> 'id')::bigint);
-        IF one ->> 'left' IS NULL AND (later ->> 'shared')::boolean
+        IF change ->> 'replay' IS NULL AND one ->> 'left' IS NULL AND (later ->> 'shared')::boolean
             AND later -> 'shares' IS DISTINCT FROM earlier -> 'shares' THEN
             PERFORM acloud_plugin_host.require_manager(of_plugin, of_tenant, of_kind, of_id);
         END IF;
@@ -314,7 +326,7 @@ REVOKE ALL ON FUNCTION acloud_plugin_host.write_rights(text, text, jsonb) FROM P
 REVOKE ALL ON FUNCTION acloud_plugin_host.apply(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.rules_now() FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.require_as_before(text, text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION acloud_plugin_host.require_receiver(bigint, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.require_receivers(jsonb, jsonb, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.require_manager(text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.forget_entries_about(text, text, text, text) FROM PUBLIC;
 
