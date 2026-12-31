@@ -54,5 +54,5 @@ export const enShell = {
   'notices.appStopped': '{name} {version} was turned off: its source withdrew this version. {reason}',
   'notices.appWithdrawn': 'The source of {name} withdrew version {version}. {reason}',
   'notices.registrySilent': 'The app source {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
-  'notices.registryDate': 'The last list of the app source {name} was dated in the future, so older lists could not be refused. Check the clock of this server.',
+  'notices.registryDate': 'The last list of the app source {name} is dated in the future. Until that date, older lists cannot be refused. Check the clock of this server.',
 } as const

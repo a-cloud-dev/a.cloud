@@ -1,9 +1,9 @@
 ALTER TABLE plugin_registries
     ADD COLUMN index_made_at BIGINT CHECK (index_made_at >= 0),
+    ADD COLUMN index_etag TEXT NOT NULL DEFAULT '',
+    ADD COLUMN date_told_at BIGINT,
     ADD COLUMN silence_told_at BIGINT,
     ADD COLUMN placed_at BIGINT NOT NULL DEFAULT extract(epoch FROM now())::bigint;
-
-UPDATE plugin_registries SET etag = '';
 
 CREATE TABLE plugin_withdrawals (
     registry_id TEXT NOT NULL REFERENCES plugin_registries(id) ON DELETE CASCADE,
@@ -46,7 +46,7 @@ JOIN plugin_withdrawals w
 ORDER BY running.id, w.stops DESC, w.version DESC;
 
 CREATE FUNCTION registries_start_anew(accepted_before JSONB) RETURNS VOID LANGUAGE sql AS $$
-    UPDATE plugin_registries SET etag = '', sync_error = 'registry_restored',
+    UPDATE plugin_registries SET index_etag = '', sync_error = 'registry_restored',
         synced_at = LEAST(synced_at, extract(epoch FROM now())::bigint - 3601)
     WHERE synced_at IS NOT NULL;
     UPDATE plugin_registries r SET index_made_at = GREATEST(r.index_made_at, before.index_made_at)

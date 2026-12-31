@@ -8,11 +8,11 @@ use sqlx::PgConnection;
 use url::Url;
 
 const SET: &str = "UPDATE plugin_registries
-    SET token_sealed = $3, token_set_at = $4, token_set_by = $5, etag = ''
+    SET token_sealed = $3, token_set_at = $4, token_set_by = $5, index_etag = ''
     WHERE id = $1 AND url = $2 RETURNING name";
 
 const FORGET: &str = "UPDATE plugin_registries r
-    SET token_sealed = NULL, token_set_at = NULL, token_set_by = NULL, etag = ''
+    SET token_sealed = NULL, token_set_at = NULL, token_set_by = NULL, index_etag = ''
     FROM (SELECT id, token_sealed FROM plugin_registries WHERE id = $1 FOR UPDATE) before
     WHERE r.id = before.id RETURNING r.name, before.token_sealed IS NOT NULL";
 

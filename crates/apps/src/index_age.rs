@@ -103,12 +103,13 @@ pub async fn tell_silence(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> 
     tell(tx, ("registry_silent", &title), name).await
 }
 
-pub async fn forget_future_date(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
+pub async fn tell_future_date(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {
     let c = tx.conn().await?;
     read_source(c, by).await?;
     let ahead: Option<String> = sqlx::query_scalar(
-        "UPDATE plugin_registries SET index_made_at = NULL
-         WHERE id = $1 AND index_made_at > extract(epoch FROM now())::bigint + $2
+        "UPDATE plugin_registries SET date_told_at = extract(epoch FROM now())::bigint
+         WHERE id = $1 AND date_told_at IS NULL
+           AND index_made_at > extract(epoch FROM now())::bigint + $2
          RETURNING name",
     )
     .bind(&source.id)
@@ -118,7 +119,7 @@ pub async fn forget_future_date(tx: &mut Tx, source: &PluginRegistry, by: &By<'_
     let Some(name) = ahead else {
         return Ok(());
     };
-    let title = format!("the kept date of the list of {name} was in the future");
+    let title = format!("the kept date of the list of {name} lies in the future");
     tell(tx, ("registry_date", &title), name).await
 }
 
@@ -183,6 +184,10 @@ mod tests {
         assert_eq!(
             judge(Some(IN_2099), Some(IN_2099), NOW),
             Err(IndexFault::Future)
+        );
+        assert_eq!(
+            judge(Some(NOW), Some(IN_2099), IN_2099),
+            Err(IndexFault::Older)
         );
     }
 }

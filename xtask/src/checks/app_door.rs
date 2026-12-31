@@ -78,8 +78,8 @@ const PAST_THE_DOOR: [(&str, &str, &str); 21] = [
     ),
     (
         APPS,
-        "forget_future_date",
-        "it only drops a date that no list can have and tells the administrators",
+        "tell_future_date",
+        "it only tells the administrators that a date lies in the future",
     ),
     (
         APPS,

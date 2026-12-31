@@ -57,7 +57,7 @@ async fn a_backup_brings_no_older_list_back_and_locks_no_registry_out(db: PgPool
     restored(&old, &now).await?;
 
     let (etag, said, is_due): (String, String, bool) = sqlx::query_as(
-        "SELECT etag, sync_error, synced_at <= extract(epoch FROM now())::bigint - 3600
+        "SELECT index_etag, sync_error, synced_at <= extract(epoch FROM now())::bigint - 3600
          FROM plugin_registries WHERE id = 'source'",
     )
     .fetch_one(&now.db)

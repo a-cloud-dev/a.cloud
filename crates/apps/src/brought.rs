@@ -34,7 +34,7 @@ const REMOVE: &str = "DELETE FROM plugin_registries r
           ON (m.scope, m.generation, m.plugin_id) = (s.scope, s.active_generation, p.id)
         WHERE p.source_registry_id = r.id)";
 const MOVE_BACK: &str = "UPDATE plugin_registries
-    SET url = $3, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
+    SET url = $3, index_etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
     WHERE id = $1 AND url = $2";
 
 #[derive(Debug, Serialize, Deserialize)]

@@ -1,4 +1,4 @@
-use acloud_apps::index_age::{forget_future_date, list_dates, tell_silence};
+use acloud_apps::index_age::{list_dates, tell_future_date, tell_silence};
 use acloud_apps::registries::{add, keep_index};
 use acloud_apps::{ComponentError, IndexFault, PluginRegistry};
 use acloud_base::secret::unix_now;
@@ -74,7 +74,7 @@ async fn a_list_from_the_future_blocks_no_registry(db: PgPool) -> TestResult {
         .execute(&world.db)
         .await?;
     read(&world, Some(unix_now())).await?;
-    assert!(accepted(&world).await? < Some(IN_2099));
+    assert_eq!(accepted(&world).await?, Some(IN_2099));
     Ok(())
 }
 
@@ -160,7 +160,7 @@ async fn a_kept_date_in_the_future_is_told_to_the_administrators_once(db: PgPool
     let now = unix_now();
     for (kept, left, expected) in [
         (now + DAY / 2, Some(now + DAY / 2), 0),
-        (IN_2099, None, 1),
+        (IN_2099, Some(IN_2099), 1),
         (now, Some(now), 1),
     ] {
         sqlx::query("UPDATE plugin_registries SET index_made_at = $1")
@@ -169,7 +169,7 @@ async fn a_kept_date_in_the_future_is_told_to_the_administrators_once(db: PgPool
             .await?;
         for _ in 0..2 {
             committed(&world.cloud, async |tx| {
-                forget_future_date(tx, &source(), &by).await
+                tell_future_date(tx, &source(), &by).await
             })
             .await?;
         }
@@ -196,5 +196,35 @@ async fn a_list_is_old_after_thirty_days(db: PgPool) -> TestResult {
             (made_at, is_old)
         );
     }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_kept_date_ahead_of_the_clock_outlives_every_older_list(db: PgPool) -> TestResult {
+    let world = with_source(db).await?;
+    administrator(&world, "root").await?;
+    let by = By::System("test");
+    let accepted_before = unix_now() + 3 * DAY;
+    sqlx::query("UPDATE plugin_registries SET index_made_at = $1 WHERE id = 'source'")
+        .bind(accepted_before)
+        .execute(&world.db)
+        .await?;
+
+    for made_at in [Some(unix_now()), None] {
+        read(&world, made_at).await?;
+        assert_eq!(accepted(&world).await?, Some(accepted_before));
+        let telling = committed(&world.cloud, async |tx| {
+            tell_future_date(tx, &source(), &by).await
+        });
+        telling.await?;
+    }
+    assert_eq!(told(&world, "registry_date").await?, 1);
+
+    sqlx::query("UPDATE plugin_registries SET index_made_at = index_made_at - $1")
+        .bind(3 * DAY)
+        .execute(&world.db)
+        .await?;
+    let older = read(&world, Some(accepted_before - 4 * DAY)).await;
+    assert_eq!(fault(older), Some(IndexFault::Older));
     Ok(())
 }

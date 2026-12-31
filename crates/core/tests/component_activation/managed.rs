@@ -23,7 +23,7 @@ const LEFT_OPEN: [(&str, &str); 19] = [
     ("still_current", "reading a source changes no app"),
     ("keep_index", "a source may withdraw its apps"),
     ("tell_silence", "it only tells the administrators"),
-    ("forget_future_date", "it only tells the administrators"),
+    ("tell_future_date", "it only tells the administrators"),
     (
         "set_token",
         "a token is never in a file, a person enters it",

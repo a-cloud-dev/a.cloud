@@ -55,5 +55,5 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'notices.appStopped': '{name} {version} wurde ausgeschaltet: Die Quelle hat diese Version zurückgezogen. {reason}',
   'notices.appWithdrawn': 'Die Quelle von {name} hat Version {version} zurückgezogen. {reason}',
   'notices.registrySilent': 'Die App-Quelle {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
-  'notices.registryDate': 'Die letzte Liste der App-Quelle {name} trug ein Datum in der Zukunft. Ältere Listen ließen sich so nicht ablehnen. Prüfe die Uhr dieses Servers.',
+  'notices.registryDate': 'Die letzte Liste der App-Quelle {name} trägt ein Datum in der Zukunft. Bis dahin lassen sich ältere Listen nicht ablehnen. Prüfe die Uhr dieses Servers.',
 }

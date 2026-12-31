@@ -19,11 +19,11 @@ use super::registry_token::{forget, is_same_place};
 use super::withdrawals::{Withdrawal, take_over};
 
 const MOVE: &str = "UPDATE plugin_registries r
-    SET url = $2, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = '',
+    SET url = $2, index_etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = '',
         silence_told_at = NULL, placed_at = extract(epoch FROM now())::bigint
     FROM (SELECT id, url FROM plugin_registries WHERE id = $1 FOR UPDATE) before
     WHERE r.id = before.id AND r.public_key_ed25519 = $3 AND r.url <> $2
-    RETURNING r.id, r.name, r.url, r.public_key_ed25519, r.enabled, r.etag,
+    RETURNING r.id, r.name, r.url, r.public_key_ed25519, r.enabled, r.index_etag AS etag,
               r.cached_index_json, r.synced_at, r.sync_error, before.url AS moved_from";
 
 #[derive(sqlx::FromRow)]
@@ -47,11 +47,11 @@ pub async fn add(
     let entered = enter_source(c, named, by).await?;
     let row = sqlx::query_as::<_, PluginRegistry>(
         "INSERT INTO plugin_registries \
-         (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
+         (id, name, url, public_key_ed25519, enabled, index_etag, cached_index_json, synced_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
          ON CONFLICT (id) DO NOTHING \
-         RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, \
-                   synced_at, sync_error",
+         RETURNING id, name, url, public_key_ed25519, enabled, index_etag AS etag, \
+                   cached_index_json, synced_at, sync_error",
     )
     .bind(&registry.id)
     .bind(&registry.name)
@@ -162,8 +162,9 @@ pub async fn keep_index(
     judge(index.made_at, kept.index_made_at, kept.now)?;
     sqlx::query(
         "UPDATE plugin_registries
-         SET etag = $2, cached_index_json = $3, synced_at = $4, index_made_at = $5,
-             silence_told_at = NULL
+         SET index_etag = $2, cached_index_json = $3, synced_at = $4, silence_told_at = NULL,
+             date_told_at = CASE WHEN index_made_at > COALESCE($5, 0) THEN date_told_at END,
+             index_made_at = GREATEST(index_made_at, $5)
          WHERE id = $1",
     )
     .bind(&source.id)
@@ -201,8 +202,8 @@ fn require_key(candidate: &str) -> Result<()> {
 
 pub async fn list(c: &mut PgConnection) -> Result<Vec<PluginRegistry>> {
     let rows = sqlx::query_as::<_, PluginRegistry>(
-        "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
-         sync_error FROM plugin_registries ORDER BY name ASC",
+        "SELECT id, name, url, public_key_ed25519, enabled, index_etag AS etag, \
+         cached_index_json, synced_at, sync_error FROM plugin_registries ORDER BY name ASC",
     )
     .fetch_all(c)
     .await?;
