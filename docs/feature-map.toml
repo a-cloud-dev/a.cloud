@@ -362,7 +362,7 @@ area = "admin"
 title = "One page per person: profile, groups, second factors with an administrator reset, sessions that can be ended, and the latest audit events"
 status = "done"
 endpoints = ["GET /admin/users/{id}", "PUT /admin/users/{id}/groups", "DELETE /admin/users/{id}/sessions", "DELETE /admin/users/{id}/sessions/{session}", "DELETE /admin/users/{id}/second-factor"]
-tests = ["server/tests/admin_users.rs::only_administrators_reach_the_user_management_routes", "server/tests/admin_users.rs::the_detail_page_edits_groups", "server/tests/admin_users.rs::the_detail_page_ends_sessions", "crates/core/tests/it/admin_users.rs::a_person_moves_between_groups_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::the person page shows profile, groups, second factors and sessions with their actions"]
+tests = ["server/resources/js/features/admin/users/UserActivity.dom.test.tsx::the activity of a person never shows the name of a text while the texts are on their way", "server/tests/admin_users.rs::only_administrators_reach_the_user_management_routes", "server/tests/admin_users.rs::the_detail_page_edits_groups", "server/tests/admin_users.rs::the_detail_page_ends_sessions", "crates/core/tests/it/admin_users.rs::a_person_moves_between_groups_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::the person page shows profile, groups, second factors and sessions with their actions"]
 [feature.ui]
 route = "/admin/users/{id}"
 control = "Person page: Profile, Groups, Sign-in security, Sessions, Recent activity"

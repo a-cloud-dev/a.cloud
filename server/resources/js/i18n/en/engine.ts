@@ -1,5 +1,4 @@
-export const enAdminEngine = {
-  'admin.engine.tab': 'Plugin engine',
+export const en = {
   'admin.engine.status.title': 'Engine status',
   'admin.engine.status.body': 'What is approved and what this server is running now.',
   'admin.engine.status.active': 'Active generation',
