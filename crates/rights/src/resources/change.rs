@@ -9,11 +9,24 @@ use super::{Grantee, Member, Noted, Resource, ResourceShare, RoomGuard};
 use crate::audit::app_event;
 use crate::{Call, Error, Result};
 
-const MAX_CHANGED_ROWS: usize = 500;
-const MAX_HELD_ROWS: usize = 10_000;
-const MAX_WRITES: usize = 250;
+const MAX_WRITES: usize = 1_000;
 const MAX_TRAIL: usize = 1_000;
-const MAX_REPLAYED_ROWS: usize = 100_000;
+const MAX_REPLAYED_ROWS: usize = 200_000;
+
+#[derive(Clone, Copy)]
+pub(super) struct Bound {
+    changed: usize,
+    held: usize,
+}
+
+pub(super) const OF_A_REQUEST: Bound = Bound {
+    changed: 500,
+    held: 10_000,
+};
+pub(super) const OF_A_FAREWELL: Bound = Bound {
+    changed: 20_000,
+    held: 100_000,
+};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Change {
@@ -24,12 +37,13 @@ pub struct Change {
     pub told: Option<Claim>,
     pub asker: Option<i64>,
     pub scope: String,
-    pub groups: Vec<i64>,
     pub rules: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     replay: Option<bool>,
     #[serde(skip)]
     spent: Arc<Spent>,
+    #[serde(skip)]
+    totals: Option<(usize, usize)>,
 }
 
 #[derive(Debug, Default)]
@@ -135,6 +149,22 @@ impl Change {
         self.audit.push(acloud_base::audit::columns(&event));
     }
 
+    #[must_use]
+    pub fn holds(&self, kind: &str, id: &str) -> bool {
+        let is_guard_only = |one: &Touched| {
+            let unguarded = |state: &Value| {
+                let mut state = state.clone();
+                if let Some(fields) = state.as_object_mut() {
+                    fields.remove("guard");
+                }
+                state
+            };
+            one.before != one.after && unguarded(&one.before) == unguarded(&one.after)
+        };
+        let mut found = self.resources.iter();
+        found.any(|one| one.kind == kind && one.id == id && !is_guard_only(one))
+    }
+
     pub(super) fn find(&self, resource: &Resource) -> Option<&Touched> {
         self.resources
             .iter()
@@ -155,14 +185,19 @@ impl Change {
         self.beside(resources)
     }
 
-    pub(super) fn all(&self) -> Result<Self> {
+    pub(super) fn count_replay(&self) -> Result<()> {
         let held = self.held();
         let spent = self.spent.replayed.fetch_add(held, Ordering::Relaxed);
         if spent + held > MAX_REPLAYED_ROWS {
             return Err(Error::Limit(
-                "too many lists while rights wait: save first".into(),
+                "too much is replayed while rights wait: save first".into(),
             ));
         }
+        Ok(())
+    }
+
+    pub(super) fn all(&self) -> Result<Self> {
+        self.count_replay()?;
         Ok(self.beside(self.resources.clone()))
     }
 
@@ -175,10 +210,10 @@ impl Change {
             told: self.told.clone(),
             asker: self.asker,
             scope: self.scope.clone(),
-            groups: self.groups.clone(),
             rules: self.rules.clone(),
             replay: Some(true),
             spent: self.spent.clone(),
+            totals: None,
         }
     }
 
@@ -200,18 +235,32 @@ impl Change {
         Ok(())
     }
 
-    pub(super) fn with(&self, touched: Touched) -> Result<Self> {
-        let mut next = self.clone();
-        next.resources
-            .retain(|one| (&one.kind, &one.id) != (&touched.kind, &touched.id));
-        next.resources.push(touched);
-        let changed: usize = next.resources.iter().map(Touched::changed).sum();
-        if changed > MAX_CHANGED_ROWS || next.held() > MAX_HELD_ROWS {
+    pub(super) fn with(&mut self, touched: Touched, bound: Bound) -> Result<()> {
+        let at = self
+            .resources
+            .iter()
+            .position(|one| one.kind == touched.kind && one.id == touched.id);
+        let (mut changed, mut held) = self.totals.unwrap_or_else(|| {
+            let costs = self.resources.iter().map(Touched::cost);
+            costs.fold((0, 0), |sum, one| (sum.0 + one.0, sum.1 + one.1))
+        });
+        if let Some(at) = at {
+            let old = self.resources[at].cost();
+            (changed, held) = (changed - old.0, held - old.1);
+        }
+        let new = touched.cost();
+        (changed, held) = (changed + new.0, held + new.1);
+        if changed > bound.changed || held > bound.held {
             return Err(Error::Limit(
                 "one transaction changes too many rights: save first".into(),
             ));
         }
-        Ok(next)
+        if let Some(at) = at {
+            self.resources.remove(at);
+        }
+        self.resources.push(touched);
+        self.totals = Some((changed, held));
+        Ok(())
     }
 
     pub(super) fn name(&mut self, people: Vec<i64>) {
@@ -221,8 +270,7 @@ impl Change {
     }
 
     fn held(&self) -> usize {
-        let rows = |one: &Touched| 1 + shares(&one.before).len() + shares(&one.after).len();
-        self.resources.iter().map(rows).sum()
+        self.resources.iter().map(Touched::rows).sum()
     }
 }
 
@@ -231,6 +279,14 @@ fn shares(state: &Value) -> &[Value] {
 }
 
 impl Touched {
+    fn rows(&self) -> usize {
+        1 + shares(&self.before).len() + shares(&self.after).len()
+    }
+
+    fn cost(&self) -> (usize, usize) {
+        (self.changed(), self.rows())
+    }
+
     fn changed(&self) -> usize {
         let (before, after) = (&self.before, &self.after);
         if before.is_null() || after.is_null() {

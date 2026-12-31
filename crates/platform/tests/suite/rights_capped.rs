@@ -39,12 +39,12 @@ async fn one_member_leaves_each_of_three_full_lists_in_one_transaction() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_transaction_takes_250_changes_and_names_share_many() {
+async fn a_transaction_takes_1000_changes_and_names_share_many() {
     let env = Env::new().await;
     let mut tx = transaction(&env, env.ada);
     tx.begin().await.unwrap();
     tx.pend(register("p")).await.unwrap();
-    for _ in 1..250 {
+    for _ in 1..1000 {
         tx.pend(share("p", env.bob, &["read"])).await.unwrap();
     }
 
@@ -54,6 +54,75 @@ async fn a_transaction_takes_250_changes_and_names_share_many() {
         matches!(&one_more, Err(Error::Limit(said)) if said.contains("share_many")),
         "{one_more:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_team_of_199_is_replaced_one_share_at_a_time() {
+    let env = Env::new().await;
+    let people = crowd(&env, 398).await;
+    let (old, new) = people.split_at(199);
+    let ways = &env.capabilities.resources;
+    let by = acting(&env, env.ada, "main");
+    let list = full_lists(&env, old, 1).await.remove(0);
+    let shares = ways.shares(&by, "page", &list).await.unwrap();
+    let mut tx = transaction(&env, env.ada);
+    tx.begin().await.unwrap();
+
+    for one in shares
+        .iter()
+        .filter(|one| one.grantee != Grantee::User(env.ada))
+    {
+        tx.pend(Write::Revoke { share: one.id }).await.unwrap();
+    }
+    for person in new {
+        tx.pend(share(&list, *person, &["read"])).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+
+    assert_eq!(ways.shares(&by, "page", &list).await.unwrap().len(), 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn writes_are_bounded_by_the_rows_they_replay() {
+    let env = Env::new().await;
+    let people = crowd(&env, 199).await;
+    let list = full_lists(&env, &people, 1).await.remove(0);
+    let mut tx = transaction(&env, env.ada);
+    tx.begin().await.unwrap();
+
+    let mut written = 0;
+    let ended = loop {
+        match tx.pend(share(&list, people[0], &["read"])).await {
+            Ok(_) if written < 999 => written += 1,
+            other => break other.map(|_| ()),
+        }
+    };
+
+    assert!(
+        matches!(&ended, Err(Error::Limit(said)) if said.contains("replayed")),
+        "{written} {ended:?}"
+    );
+    assert!(written >= 400, "{written}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_savepoint_gives_back_neither_writes_nor_replayed_rows() {
+    let env = Env::new().await;
+    let mut tx = transaction(&env, env.ada);
+    tx.begin().await.unwrap();
+    tx.pend(register("p")).await.unwrap();
+    tx.savepoint().await.unwrap();
+    for _ in 0..600 {
+        tx.pend(share("p", env.bob, &["read"])).await.unwrap();
+    }
+    tx.rollback_to_savepoint().await.unwrap();
+
+    for _ in 0..399 {
+        tx.pend(share("p", env.bob, &["read"])).await.unwrap();
+    }
+    let one_more = tx.pend(share("p", env.bob, &["read"])).await;
+
+    assert!(matches!(one_more, Err(Error::Limit(_))), "{one_more:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

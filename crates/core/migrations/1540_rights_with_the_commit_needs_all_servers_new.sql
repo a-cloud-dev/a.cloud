@@ -30,11 +30,19 @@ CREATE FUNCTION acloud_plugin_host.resource_state(of_plugin text, of_tenant text
           AND r.resource_id = of_id
     $$;
 
-CREATE FUNCTION acloud_plugin_host.rules_now() RETURNS text
+CREATE FUNCTION acloud_plugin_host.rules_now(asker bigint) RETURNS text
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
-        SELECT md5(coalesce(string_agg(r::text, '|' ORDER BY r.id), '')) FROM public.iam_rules r
+        SELECT md5(concat_ws('#',
+            coalesce((SELECT string_agg(r::text, '|' ORDER BY r.id) FROM public.iam_rules r), ''),
+            coalesce((SELECT string_agg(p::text, '|' ORDER BY p::text)
+                FROM public.exposure_policies p), ''),
+            coalesce((SELECT string_agg(z::text, '|' ORDER BY z.id)
+                FROM public.network_zones z), ''),
+            coalesce((SELECT u.is_admin::text FROM public.users u WHERE u.id = asker), ''),
+            coalesce((SELECT string_agg(g.group_id::text, ',' ORDER BY g.group_id)
+                FROM public.group_members g WHERE g.user_id = asker), '')))
     $$;
 
 CREATE FUNCTION acloud_plugin_host.require_as_before(of_plugin text, of_tenant text, change jsonb)
@@ -44,7 +52,6 @@ CREATE FUNCTION acloud_plugin_host.require_as_before(of_plugin text, of_tenant t
     AS $$
 DECLARE
     asker bigint := (change ->> 'asker')::bigint;
-    of_group bigint;
     capability_needed text;
 BEGIN
     IF jsonb_typeof(change -> 'told') = 'object' THEN
@@ -60,8 +67,8 @@ BEGIN
                 USING ERRCODE = 'serialization_failure';
         END IF;
     END IF;
-    IF change ->> 'rules' <> acloud_plugin_host.rules_now() THEN
-        RAISE EXCEPTION 'the access rules changed meanwhile'
+    IF change ->> 'rules' <> acloud_plugin_host.rules_now(asker) THEN
+        RAISE EXCEPTION 'what decides about access changed meanwhile'
             USING ERRCODE = 'serialization_failure';
     END IF;
     IF asker IS NULL THEN
@@ -83,17 +90,6 @@ BEGIN
         IF NOT FOUND THEN
             RAISE EXCEPTION 'the app no longer holds %', capability_needed
                 USING ERRCODE = 'insufficient_privilege';
-        END IF;
-    END LOOP;
-    FOR of_group IN SELECT value::bigint
-        FROM jsonb_array_elements_text(coalesce(change -> 'groups', '[]'::jsonb))
-    LOOP
-        PERFORM 1 FROM public.group_members
-            WHERE group_id = of_group AND user_id = asker
-            FOR SHARE;
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'the groups of the person changed meanwhile'
-                USING ERRCODE = 'serialization_failure';
         END IF;
     END LOOP;
 END $$;
@@ -153,17 +149,26 @@ BEGIN
     END IF;
 END $$;
 
-CREATE FUNCTION acloud_plugin_host.forget_entries_about(
-    of_plugin text, of_tenant text, of_kind text, of_id text)
+CREATE FUNCTION acloud_plugin_host.forget_entries_of_let_go(
+    of_plugin text, of_tenant text, resources jsonb)
     RETURNS void
     LANGUAGE sql
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-        WITH gone AS (
-            DELETE FROM public.plugin_search_entries
-                WHERE tenant = of_tenant AND plugin_id = of_plugin
-                  AND about @> jsonb_build_array(jsonb_build_object('kind', of_kind, 'id', of_id))
-                RETURNING id)
+        WITH let_go AS (
+            SELECT DISTINCT one ->> 'kind' AS kind, one ->> 'id' AS id
+            FROM jsonb_array_elements(resources) AS one
+            WHERE one ->> 'left' IS NOT NULL AND jsonb_typeof(one -> 'after') = 'null'),
+        named AS (
+            SELECT DISTINCT e.id
+            FROM public.plugin_search_entries e
+            CROSS JOIN LATERAL jsonb_array_elements(e.about) AS named_thing(part)
+            JOIN let_go g ON g.kind = part ->> 'kind' AND g.id = part ->> 'id'
+            WHERE e.tenant = of_tenant AND e.plugin_id = of_plugin
+              AND EXISTS (SELECT 1 FROM let_go)),
+        gone AS (
+            DELETE FROM public.plugin_search_entries e USING named n WHERE e.id = n.id
+            RETURNING e.id)
         DELETE FROM public.search_doc d USING gone WHERE d.kind = 9 AND d.ref_id = gone.id
     $$;
 
@@ -216,12 +221,7 @@ BEGIN
                   AND resource_id = of_id;
             earlier := NULL;
         END IF;
-        IF later IS NULL THEN
-            IF one ->> 'left' IS NOT NULL THEN
-                PERFORM acloud_plugin_host.forget_entries_about(of_plugin, of_tenant, of_kind, of_id);
-            END IF;
-            CONTINUE;
-        END IF;
+        CONTINUE WHEN later IS NULL;
         IF change ->> 'replay' IS NULL THEN
             PERFORM acloud_plugin_host.require_receivers(earlier, later, one ->> 'left' IS NOT NULL);
         END IF;
@@ -280,6 +280,10 @@ BEGIN
             DELETE FROM public.plugin_resources_left WHERE number = (later ->> 'number')::bigint;
         END IF;
     END LOOP;
+    IF change ->> 'replay' IS NULL THEN
+        PERFORM acloud_plugin_host.forget_entries_of_let_go(
+            of_plugin, of_tenant, change -> 'resources');
+    END IF;
     INSERT INTO public.plugin_people (tenant, plugin_id, person_id)
     SELECT of_tenant, of_plugin, person::bigint
     FROM jsonb_array_elements_text(coalesce(change -> 'met', '[]'::jsonb)) AS named(person)
@@ -324,11 +328,11 @@ END $$;
 REVOKE ALL ON FUNCTION acloud_plugin_host.resource_state(text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.write_rights(text, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.apply(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION acloud_plugin_host.rules_now() FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.rules_now(bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.require_as_before(text, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.require_receivers(jsonb, jsonb, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION acloud_plugin_host.require_manager(text, text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION acloud_plugin_host.forget_entries_about(text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.forget_entries_of_let_go(text, text, jsonb) FROM PUBLIC;
 
 DO $$
 DECLARE

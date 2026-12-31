@@ -2,6 +2,7 @@ use serde_json::Value;
 use sqlx::types::Json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
+use super::change::{OF_A_FAREWELL, OF_A_REQUEST};
 use super::left::Left;
 use super::sharing::find_share;
 use super::{
@@ -12,9 +13,6 @@ use crate::{Call, Error, Result};
 
 const CHANGED: &str = "the rights changed meanwhile, try again";
 const PATIENCE: &str = "SET LOCAL lock_timeout = '2s'";
-
-const GROUPS_OF: &str =
-    "SELECT group_id FROM group_members WHERE user_id = $1 AND group_id = ANY($2)";
 
 async fn about_of(
     connection: &mut PgConnection,
@@ -51,29 +49,13 @@ fn needed<'a>(resource: &'a Resource, write: &'a Write) -> Vec<(&'a str, &'a str
     needed
 }
 
-async fn groups_of(
-    connection: &mut PgConnection,
-    person: i64,
-    touched: &Touched,
-) -> Result<Vec<i64>> {
-    let states = [&touched.before, &touched.after];
-    let named: Vec<i64> = states
-        .iter()
-        .filter_map(|state| state["shares"].as_array())
-        .flatten()
-        .filter_map(|share| share["group_id"].as_i64())
-        .collect();
-    Ok(sqlx::query_scalar(GROUPS_OF)
-        .bind(person)
-        .bind(named)
-        .fetch_all(connection)
-        .await?)
-}
-
-async fn rules_now(connection: &mut PgConnection) -> Result<String> {
-    Ok(sqlx::query_scalar("SELECT acloud_plugin_host.rules_now()")
-        .fetch_one(connection)
-        .await?)
+async fn rules_now(connection: &mut PgConnection, asker: Option<i64>) -> Result<String> {
+    Ok(
+        sqlx::query_scalar("SELECT acloud_plugin_host.rules_now($1)")
+            .bind(asker)
+            .fetch_one(connection)
+            .await?,
+    )
 }
 
 fn lost(error: sqlx::Error) -> Error {
@@ -86,14 +68,11 @@ fn lost(error: sqlx::Error) -> Error {
 }
 
 impl Change {
-    fn said_by(&mut self, invocation: &Call, asker: Asker, rules: String, groups: Vec<i64>) {
+    fn said_by(&mut self, invocation: &Call, asker: Asker, rules: String) {
         self.asker = Some(asker.person);
         self.scope.clone_from(&invocation.scope);
         self.rules = Some(rules);
         self.directory |= asker.has_directory;
-        self.groups.extend(groups);
-        self.groups.sort_unstable();
-        self.groups.dedup();
     }
 }
 
@@ -158,10 +137,12 @@ impl Resources {
         change.take(&write)?;
         let resource = self.concerned(invocation, change, &write).await?;
         let needed = needed(&resource, &write);
-        let mut tx = self.holding(invocation, &change.only(&needed)).await?;
+        let shown = change.only(&needed);
+        shown.count_replay()?;
+        let mut tx = self.holding(invocation, &shown).await?;
         let rules = match &change.rules {
             Some(rules) => rules.clone(),
-            None => rules_now(&mut tx).await?,
+            None => rules_now(&mut tx, Some(asker.person)).await?,
         };
         let mut touched = match change.find(&resource) {
             Some(seen) => seen.clone(),
@@ -172,15 +153,13 @@ impl Resources {
         let (shared, done) = self.run_on(&mut tx, invocation, asker, write).await?;
         let about = (about.0.as_str(), about.1.as_str());
         touched.after = self.state_on(&mut tx, invocation, about).await?;
-        let groups = groups_of(&mut tx, asker.person, &touched).await?;
         tx.rollback().await?;
-        let mut next = change.with(touched)?;
-        next.said_by(invocation, asker, rules, groups);
-        next.name(named);
+        change.with(touched, OF_A_REQUEST)?;
+        change.said_by(invocation, asker, rules);
+        change.name(named);
         for one in done {
-            next.note(invocation, one);
+            change.note(invocation, one);
         }
-        *change = next;
         Ok(shared)
     }
 
@@ -269,7 +248,7 @@ impl Resources {
         let mut tx = self.holding(invocation, &held).await?;
         let rules = match &change.rules {
             Some(rules) => rules.clone(),
-            None => rules_now(&mut tx).await?,
+            None => rules_now(&mut tx, change.asker).await?,
         };
         let mut touched = match change.find(&resource) {
             Some(seen) => seen.clone(),
@@ -291,11 +270,10 @@ impl Resources {
         touched.left = Some(left.person);
         touched.after = self.state_on(&mut tx, invocation, about).await?;
         tx.rollback().await?;
-        let mut next = change.with(touched)?;
-        next.told = Some(claim);
-        next.rules = Some(rules);
-        next.note(invocation, done);
-        *change = next;
+        change.with(touched, OF_A_FAREWELL)?;
+        change.told = Some(claim);
+        change.rules = Some(rules);
+        change.note(invocation, done);
         Ok(())
     }
 

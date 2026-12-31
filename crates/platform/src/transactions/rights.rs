@@ -36,8 +36,8 @@ impl PlatformTransaction {
         }
     }
 
-    pub(crate) fn holds_rights(&self) -> bool {
-        !self.pending.rights.is_empty()
+    pub(crate) fn holds(&self, kind: &str, id: &str) -> bool {
+        self.pending.rights.holds(kind, id)
     }
 
     pub async fn pend(&mut self, write: Write) -> CapabilityResult<Shared> {

@@ -91,3 +91,36 @@ pub async fn crowd<'e>(db: impl PgExecutor<'e>, like: i64, count: i32) -> Result
     .await?;
     Ok(people)
 }
+
+pub async fn copies_of<'e>(db: impl PgExecutor<'e>, id: &str, count: i32) -> Result<u64> {
+    let made = sqlx::query(
+        "INSERT INTO plugin_resources (tenant, plugin_id, kind, resource_id, owner_id, created_at)
+         SELECT r.tenant, r.plugin_id, r.kind, r.resource_id || '-' || n, r.owner_id, r.created_at
+         FROM plugin_resources r, generate_series(1, $2) n WHERE r.resource_id = $1",
+    )
+    .bind(id)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(made.rows_affected())
+}
+
+pub async fn add_network_zone<'e>(db: impl PgExecutor<'e>, id: &str) -> Result<()> {
+    sqlx::query("INSERT INTO network_zones (id, label, rank, created_at) VALUES ($1, $1, 7, 0)")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn add_exposure_policy(c: &mut PgConnection, plugin: &str, zone: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO exposure_policies (target_kind, target_id, min_zone_id)
+         VALUES ('plugin', $1, $2)",
+    )
+    .bind(plugin)
+    .bind(zone)
+    .execute(c)
+    .await?;
+    Ok(())
+}

@@ -27,7 +27,7 @@ pub(crate) fn member(person: i64, actions: &[&str]) -> Member {
     }
 }
 
-fn guard_needing(id: &str) -> RoomGuard {
+pub(crate) fn guard_needing(id: &str) -> RoomGuard {
     let right = RoomRight {
         kind: "page".into(),
         id: id.into(),
@@ -286,29 +286,6 @@ async fn what_an_app_lets_go_is_out_of_the_search_with_the_same_commit() {
     written(&world, &by, &change).await.unwrap();
 
     assert_eq!(pending::search_entries_about(db, "alone").await.unwrap(), 0);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_farewell_holds_nothing_back_beside_what_waits() {
-    let world = Leaving::new().await;
-    let dave = world.dave.to_string();
-    world.remove(Fate::ToUser(world.dave)).await;
-    let event = world.event().await;
-    let give: &[&str] = &["hand-over", &event, "page", "own", &dave];
-    let leave: &[&str] = &["leave", &event, "page", "alone", "a note", "1"];
-    let settled: &[&str] = &["settled", &event];
-    let mut call = world.env.invocation(
-        NOTES,
-        world.env.ada,
-        SCOPE,
-        &[&["begin"], give, leave, settled],
-    );
-    call.caller.identity = Identity::Service(NOTES.into());
-
-    let said = world.env.call(call, Duration::from_secs(20)).await.unwrap();
-
-    assert!(said[2].starts_with("err:invalid"), "{said:?}");
-    assert!(said[3].starts_with("err:invalid"), "{said:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

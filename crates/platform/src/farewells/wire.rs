@@ -6,7 +6,6 @@ use acloud_rights::resources::{
 use acloud_rights::{Call, Error, Result as CapabilityResult};
 use acloud_runtime::{Fault, Val};
 use async_trait::async_trait;
-use sqlx::PgConnection;
 
 use super::{decided, held_back, settled, told};
 use crate::Host;
@@ -90,11 +89,10 @@ fn thing(by: &Call, kind: String, id: String) -> Resource {
 
 async fn things(
     tx: &mut Tx,
-    held: &mut PgConnection,
-    by: &Call,
+    turn: &Turn<'_>,
     (event, after, limit): (&str, Option<String>, u32),
 ) -> CapabilityResult<Val> {
-    let left = told(tx, by, event).await?;
+    let left = told(tx, turn.call, event).await?;
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     if !(1..=MAX_THINGS).contains(&limit) {
         return Err(Error::Limit(format!(
@@ -102,7 +100,19 @@ async fn things(
         )));
     }
     let after = after.map_or(Ok(0), |after| number(&after, "a page"))?;
-    Ok(shown_page(left.things(held, after, limit).await?))
+    let mut page = left.things(tx.conn().await?, after, limit).await?;
+    page.things
+        .retain(|one| !turn.transaction.holds(&one.kind, &one.id));
+    Ok(shown_page(page))
+}
+
+fn unheld(turn: &Turn<'_>, thing: &Resource) -> CapabilityResult<()> {
+    if turn.transaction.holds(&thing.kind, &thing.id) {
+        return Err(Error::Invalid(
+            "a change of this thing waits for the commit: save first".into(),
+        ));
+    }
+    Ok(())
 }
 
 async fn give_up(
@@ -146,10 +156,12 @@ async fn leave(
 
 async fn leave_in_event(
     mut tx: Tx,
-    by: &Call,
+    turn: &Turn<'_>,
     event: &str,
     about: (Resource, Leaves),
 ) -> CapabilityResult<()> {
+    let by = turn.call;
+    unheld(turn, &about.0)?;
     match leave(&mut tx, by, Some(event), about).await {
         Err(full @ Error::Limit(_)) => {
             held_back(&mut tx, by, event).await?;
@@ -161,18 +173,18 @@ async fn leave_in_event(
     }
 }
 
-fn admit(turn: &Turn<'_>, call: &FarewellCall) -> CapabilityResult<()> {
-    turn.refuse_guests()?;
-    let commits_at_once = matches!(
-        call,
-        FarewellCall::Leave { .. } | FarewellCall::LeaveLater { .. } | FarewellCall::Settled { .. }
-    );
-    if commits_at_once && turn.transaction.holds_rights() {
-        return Err(Error::Invalid(
-            "rights wait for the commit: save first".into(),
-        ));
-    }
-    Ok(())
+async fn leave_outside(
+    tx: &mut Tx,
+    turn: &Turn<'_>,
+    about: (Resource, Leaves),
+) -> CapabilityResult<()> {
+    unheld(turn, &about.0)?;
+    leave(tx, turn.call, None, about).await
+}
+
+async fn confirmed(tx: &mut Tx, turn: &Turn<'_>, event: &str) -> CapabilityResult<()> {
+    unheld(turn, &decided(tx, turn.call, event).await?.0)?;
+    settled(tx, turn.call, event).await
 }
 
 #[async_trait]
@@ -185,7 +197,7 @@ impl Capability for Farewells {
 
     async fn call(&self, turn: &mut Turn<'_>, call: FarewellCall) -> Answer {
         let by = turn.call;
-        admit(turn, &call)?;
+        turn.refuse_guests()?;
         let mut tx = self.host.begin();
         let answer = match call {
             FarewellCall::GivenTo { event } => {
@@ -200,8 +212,7 @@ impl Capability for Farewells {
                 limit,
             } => {
                 let asked = (event.as_str(), after, limit);
-                let mut reading = turn.transaction.reading().await?;
-                Some(things(&mut tx, &mut reading, by, asked).await?)
+                Some(things(&mut tx, turn, asked).await?)
             }
             FarewellCall::HandOver {
                 event,
@@ -226,10 +237,10 @@ impl Capability for Farewells {
                 leaves,
             } => {
                 let about = (thing(by, kind, id), leaves);
-                return leave_in_event(tx, by, &event, about).await.map(|()| None);
+                return leave_in_event(tx, turn, &event, about).await.map(|()| None);
             }
             FarewellCall::LeaveLater { kind, id, leaves } => {
-                leave(&mut tx, by, None, (thing(by, kind, id), leaves)).await?;
+                leave_outside(&mut tx, turn, (thing(by, kind, id), leaves)).await?;
                 None
             }
             FarewellCall::NewOwner { event } => {
@@ -238,7 +249,7 @@ impl Capability for Farewells {
                 Some(optional(owner.map(|id| string(id.to_string()))))
             }
             FarewellCall::Settled { event } => {
-                settled(&mut tx, by, &event).await?;
+                confirmed(&mut tx, turn, &event).await?;
                 None
             }
         };

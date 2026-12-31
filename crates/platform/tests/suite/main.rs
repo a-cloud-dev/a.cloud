@@ -129,6 +129,8 @@ mod rights_asked;
 #[cfg(test)]
 mod rights_capped;
 #[cfg(test)]
+mod rights_changed;
+#[cfg(test)]
 mod rights_checked;
 #[cfg(test)]
 mod rights_commit;
@@ -138,6 +140,8 @@ mod rights_farewell;
 mod rights_held;
 #[cfg(test)]
 mod rights_kept;
+#[cfg(test)]
+mod rights_leaving;
 #[cfg(test)]
 mod rights_many;
 #[cfg(test)]
