@@ -1,7 +1,7 @@
 mod duty;
 
 use duty::Duties;
-pub use duty::{Duty, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
+pub use duty::{Duty, GENERAL, HELP_AFTER_SECONDS, JOBS_OF_A_SERVER, Part, Seen, Work};
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

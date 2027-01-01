@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{ManagePlanView, ManageProblem};
+use acloud_api::{ManagePlanView, ManageProblem, PlannedPart};
 use acloud_apps::ComponentError;
 use acloud_base::Refused;
 use acloud_catalog::{PackageError, PlanError};
@@ -64,7 +64,10 @@ impl Problem {
         let sources = view.sources.iter().filter(|one| one.is_newly_trusted);
         let sources = sources.map(|one| format!("{}: its apps may run here", one.id));
         let new = view.apps.iter().flat_map(|app| {
-            let new = app.changes.iter().filter(|change| change.widens);
+            let new = app
+                .changes
+                .iter()
+                .filter(|change| change.widens && change.part != PlannedPart::Pool);
             new.map(|change| format!("{}: {}", app.name, change.says))
         });
         let new: Vec<String> = sources.chain(new).collect();

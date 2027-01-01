@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    AppManagementView, EndedManagement, ManagedThing, ManagementStopView, ManagementView,
-    ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, RunningSet, StopLeftBehind,
+    AppManagementView, EndedManagement, ManagedKind, ManagedThing, ManagementStopView,
+    ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, RunningSet,
+    StopLeftBehind,
 };
-use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
+use acloud_apps::management::{Ended, Kind, ended_managements, managed, managed_sources};
 use acloud_apps::one_managed::{Holder, one_managed};
+use acloud_apps::pools::pools;
 use acloud_apps::stopped::{LeftBehind, Stopped, WHOLE_APP, stops_left_behind};
 use acloud_apps::{Running, installed, registries, running_sets, shown_name_in};
 use acloud_core::Cloud;
@@ -87,12 +89,20 @@ fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     }
 }
 
+const fn kind_view(kind: Kind) -> ManagedKind {
+    match kind {
+        Kind::App => ManagedKind::App,
+        Kind::Source => ManagedKind::Source,
+        Kind::Pool => ManagedKind::Pool,
+    }
+}
+
 fn ended_view(one: Ended, apps: &BTreeMap<String, String>) -> EndedManagement {
-    let installed = apps.get(&one.id).filter(|_| !one.is_source);
+    let installed = apps.get(&one.id).filter(|_| one.kind == Kind::App);
     EndedManagement {
         name: installed.cloned().unwrap_or(one.name),
         id: one.id,
-        is_source: one.is_source,
+        kind: kind_view(one.kind),
         manager: one.manager,
         at: one.at,
     }
@@ -116,14 +126,21 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
         sources.into_iter().map(|one| (one.id, one.name)).collect();
     let owned = managed(&mut c).await?;
     let held = managed_sources(&mut c).await?;
+    let pools = pools(&mut c).await?;
     let running = running_sets(&mut c).await?;
     let all = managers(&mut c).await?.into_iter().map(|one| {
         let own = owned.values().filter(|app| app.manager == one.id);
         let from = held.iter().filter(|source| source.manager_id == one.id);
+        let kept = pools
+            .iter()
+            .filter(|pool| pool.manager_id.as_ref() == Some(&one.id));
         let open = running.iter().filter(|run| run.manager == one.id);
         ManagerView {
             running: open.map(running_view).collect(),
             apps: own.map(|app| thing(&app.app, &apps)).collect(),
+            pools: kept
+                .map(|pool| thing(&pool.name, &BTreeMap::new()))
+                .collect(),
             sources: from.map(|one| thing(&one.source_id, &sources)).collect(),
             keys: one.keys.into_iter().map(|key| key_view(key, now)).collect(),
             id: one.id,

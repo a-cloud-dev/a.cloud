@@ -28,6 +28,8 @@ export const en = {
   'admin.managers.ability.sources': 'Change app sources',
   'admin.managers.ability.sourcesHint': 'Where apps may come from. Applies to the whole a.cloud.',
   'admin.managers.ability.sourcesWarning': 'Whoever has this key decides which makers a.cloud accepts apps from.',
+  'admin.managers.ability.pools': 'Change server groups',
+  'admin.managers.ability.poolsHint': 'Which servers do the work of which apps. Applies to the whole a.cloud.',
   'admin.managers.takesOver': 'May take over apps that are already set up',
   'admin.managers.takesOverHint': 'Apps somebody set up by hand here are then changed only by the file.',
   'admin.managers.takesOverShort': 'takes over existing apps',
@@ -72,6 +74,7 @@ export const en = {
   'admin.managers.ended': 'No longer set up by a program',
   'admin.managers.endedLead': 'Somebody here ended this. The program cannot take these back until you allow it.',
   'admin.managers.endedSource': 'App source {name}',
+  'admin.managers.endedPool': 'Server group {name}',
   'admin.managers.endedOn': 'Set up by {manager} until {day}',
   'admin.managers.allowAgain': 'Allow again',
 }

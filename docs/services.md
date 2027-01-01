@@ -121,7 +121,7 @@ A server opens its port only when its apps run. When it is told to stop while ot
 
 **A trial, like several servers at all:** it was tried with two servers in one test process, never with containers.
 
-A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. A server without the setting is a general one. **Nobody can make a pool in a running instance yet:** the database keeps pools and their apps, but the page and the word in the file for them are still to come. Until then the setting only makes a server that belongs to no pool.
+A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. A server without the setting is a general one. A pool is made in the file of the command line, and an app is put into it there, see [Pools of servers](apps-from-a-file.md#pools-of-servers-a-trial). There is no page for it yet. No server starts by itself: `servers` in the file is the number you want, and `acloud plan` says how many of them run.
 
 - **Work** means jobs, events, webhooks and schedules. The servers of a pool do that of its apps and nothing else: the general servers do the rest, and the search index, letters and the clearing of files too.
 - **Pages and calls** are answered by every server, for all apps. Only what stands in front decides where a visitor goes. So send the paths of the app to its pool and those of all other apps elsewhere: the apps of a pool may fill its servers, and then the page of another app can be refused there.

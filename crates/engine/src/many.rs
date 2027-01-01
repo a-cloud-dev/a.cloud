@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use acloud_apps::pools::{PoolChange, place, remove_pool, set_pool};
 use acloud_apps::settings::SettingChange;
 use acloud_apps::{
     Brought, ComponentInstall, ComponentSet, Cutover, DEFAULT_COMPONENT_SCOPE, Install,
@@ -39,6 +40,7 @@ pub struct SetChange {
     pub settings: Vec<(String, Vec<SettingChange>)>,
     pub servers: Vec<(String, ServerChange)>,
     pub secrets: Vec<WantedSecret>,
+    pub pools: PoolChange,
 }
 
 #[derive(Debug, Default)]
@@ -126,7 +128,16 @@ impl SetChange {
             off: &self.off,
             removed: &self.removed,
         };
+        for (pool, servers) in &self.pools.set {
+            set_pool(tx, pool, *servers, by).await?;
+        }
         let switched = switch_set(tx, &set, by).await?;
+        for (app, pool) in &self.pools.placed {
+            place(tx, app, pool.as_deref(), by).await?;
+        }
+        for pool in &self.pools.removed {
+            remove_pool(tx, pool, by).await?;
+        }
         self.configure(core, tx, by).await?;
         Ok(switched)
     }

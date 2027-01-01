@@ -163,6 +163,7 @@ pub enum PlannedPart {
     Setting,
     Itself,
     Switch,
+    Pool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -174,6 +175,17 @@ pub struct PlannedSource {
     pub url: String,
     pub public_key: String,
     pub is_newly_trusted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedPool {
+    pub pool: String,
+    pub mark: Option<PlannedMark>,
+    pub from: Option<u32>,
+    pub to: Option<u32>,
+    pub running: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -201,6 +213,8 @@ pub struct ManagePlanView {
     pub revision: i64,
     pub is_changing: bool,
     pub sources: Vec<PlannedSource>,
+    #[serde(default)]
+    pub pools: Vec<PlannedPool>,
     pub apps: Vec<PlannedApp>,
     pub notes: Vec<String>,
 }
@@ -227,6 +241,8 @@ pub struct ManageAdoptRequest {
     pub set: String,
     #[serde(default)]
     pub sources: Vec<String>,
+    #[serde(default)]
+    pub pools: Vec<String>,
     #[serde(default)]
     pub apps: Vec<String>,
 }

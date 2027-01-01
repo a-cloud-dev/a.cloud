@@ -56,6 +56,7 @@ mod parts_unfit;
 mod parts_work;
 mod platform;
 mod pool_work;
+mod pools_from_file;
 mod preparing;
 mod recorded;
 mod registry_index;

@@ -146,13 +146,6 @@ async fn a_plan_names_everything_that_is_wrong_in_plain_sentences() {
         missing,
         ["harbour 9.0.0 is in no source. There is: 1.0.0, 1.1.0."]
     );
-    let mut pools = file(&shelf, "1.0.0");
-    pools["pools"] = json!({ "big": { "servers": 2 } });
-    let pools = world.wrong(&key, &pools).await;
-    assert_eq!(
-        pools,
-        ["Pools are not available yet. Take [pools] out of the file."]
-    );
     let (status, _) = world
         .tell(&key, "/manage/v1/plan", json!({"wanted": {"aps": {}}}))
         .await;

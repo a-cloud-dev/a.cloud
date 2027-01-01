@@ -90,8 +90,12 @@ impl Seen {
         self.servers.values().sum::<usize>().max(1)
     }
 
+    pub fn running(&self, pool: &str) -> usize {
+        self.servers.get(pool).copied().unwrap_or(0)
+    }
+
     fn of(&self, pool: &str) -> usize {
-        self.servers.get(pool).copied().unwrap_or(0).max(1)
+        self.running(pool).max(1)
     }
 
     fn does(&self, pool: &str, work: Work) -> bool {

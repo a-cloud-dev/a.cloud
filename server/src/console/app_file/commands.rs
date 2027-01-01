@@ -200,8 +200,11 @@ impl Apply {
             wanted,
         };
         let done = door.post::<ManagePlanView>("/manage/v1/apply", &body).await;
-        if done.is_ok() {
+        if let Ok(view) = &done {
             console.success("Everything is as the file says.");
+            for line in shown::to_start(view) {
+                console.line(line);
+            }
         }
         finished(done.map(drop), console)
     }
@@ -244,6 +247,8 @@ pub(super) struct Adopt {
     apps: Vec<String>,
     #[arg(long = "source", help = "A source of apps to take in too")]
     sources: Vec<String>,
+    #[arg(long = "pool", help = "A pool of servers to take in too")]
+    pools: Vec<String>,
     #[arg(
         long,
         default_value = "main",
@@ -265,13 +270,14 @@ impl Adopt {
 
 impl Adopt {
     async fn take(self) -> Told<()> {
-        if self.apps.is_empty() && self.sources.is_empty() {
-            return Err(told("Name an app or a source."));
+        if self.apps.is_empty() && self.sources.is_empty() && self.pools.is_empty() {
+            return Err(told("Name an app, a source or a pool."));
         }
         let door = Door::from_environment(variable)?;
         let body = ManageAdoptRequest {
             set: self.set,
             sources: self.sources,
+            pools: self.pools,
             apps: self.apps,
         };
         door.send("/manage/v1/adopt", &body).await.map(drop)

@@ -299,3 +299,32 @@ async fn the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong() {
 async fn said_by(desk: &Desk, address: &str, key: &str) -> Said {
     said(desk.folder.path(), (address, key), &["plan"]).await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_command_line_makes_a_pool_and_says_how_its_servers_are_started() {
+    let mut desk = Desk::open().await;
+    let abilities = [EVERYTHING.as_slice(), &["pools:write"]].concat();
+    desk.key = desk.world.manager_key(SET, &abilities, json!({})).await;
+    desk.write("1.0.0", "pool = \"talk\"\n\n[pools.talk]\nservers = 1\n");
+
+    let plan = desk.run(&["plan"]).await;
+    for said in [
+        "      + works in the pool talk and may use all of its servers",
+        "  + pool talk: servers wanted 1 (0 running)",
+        "1 source to set up. 1 pool to set up. 1 app to install. 1 needs more rights.",
+    ] {
+        assert!(plan.text.contains(said), "{said}\n{}", plan.text);
+    }
+    let applied = desk.run(&["apply", "--yes"]).await;
+    assert_eq!(applied.code, DONE, "{}", applied.text);
+    let start = "The pool talk has 0 of 1 servers running. Start the others with ACLOUD_POOL=talk.";
+    assert!(applied.text.contains(start), "{}", applied.text);
+
+    let written = desk.run(&["export", "--set", SET]).await;
+    assert!(written.text.contains("[pools.talk]"), "{}", written.text);
+    std::fs::write(desk.folder.path().join("written.toml"), &written.text).expect("a file");
+    let same = desk.run(&["plan", "written.toml"]).await;
+    assert!(same.text.contains("Nothing to change."), "{}", same.text);
+    let unknown = desk.run(&["adopt", "--pool", "tlak"]).await;
+    assert_eq!(unknown.code, REFUSED, "{}", unknown.text);
+}

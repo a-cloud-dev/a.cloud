@@ -177,6 +177,7 @@ fn managers(route: &mut Router) {
         "/store/registries/{id}/management",
         admin_managers::allow_source_again,
     );
+    route.put("/pools/{id}/management", admin_managers::allow_pool_again);
     route.delete(
         "/store/registries/{id}/management",
         admin_managers::end_source,

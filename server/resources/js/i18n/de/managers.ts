@@ -28,6 +28,8 @@ export const de = {
   'admin.managers.ability.sources': 'App-Quellen ändern',
   'admin.managers.ability.sourcesHint': 'Woher Apps kommen dürfen. Gilt für die ganze a.cloud.',
   'admin.managers.ability.sourcesWarning': 'Wer diesen Schlüssel hat, bestimmt, von welchen Herstellern a.cloud Apps annimmt.',
+  'admin.managers.ability.pools': 'Servergruppen ändern',
+  'admin.managers.ability.poolsHint': 'Welche Server die Arbeit welcher Apps erledigen. Gilt für die ganze a.cloud.',
   'admin.managers.takesOver': 'Darf Apps übernehmen, die schon eingerichtet sind',
   'admin.managers.takesOverHint': 'Apps, die hier jemand von Hand eingerichtet hat, ändert dann nur noch die Datei.',
   'admin.managers.takesOverShort': 'übernimmt bestehende Apps',
@@ -72,6 +74,7 @@ export const de = {
   'admin.managers.ended': 'Nicht mehr von einem Programm eingerichtet',
   'admin.managers.endedLead': 'Das hat hier jemand beendet. Das Programm kann sie erst zurückholen, wenn du es erlaubst.',
   'admin.managers.endedSource': 'App-Quelle {name}',
+  'admin.managers.endedPool': 'Servergruppe {name}',
   'admin.managers.endedOn': 'Bis {day} von {manager} eingerichtet',
   'admin.managers.allowAgain': 'Wieder erlauben',
 }

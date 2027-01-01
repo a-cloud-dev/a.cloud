@@ -264,7 +264,7 @@ export type EmergencyReasonRequest = { reason: string, };
 
 export type EmergencyRequest = { reason: string, withdraw: WithdrawnThing, };
 
-export type EndedManagement = { id: string, name: string, isSource: boolean, manager: string, at: number, };
+export type EndedManagement = { id: string, name: string, kind: ManagedKind, manager: string, at: number, };
 
 export type EnrolledUser = { id: number, username: string, };
 
@@ -420,7 +420,7 @@ export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: str
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
 
-export type ManageAdoptRequest = { set: string, sources: Array<string>, apps: Array<string>, };
+export type ManageAdoptRequest = { set: string, sources: Array<string>, pools: Array<string>, apps: Array<string>, };
 
 export type ManageApplyRequest = { seen: string, wanted: WantedState, };
 
@@ -428,9 +428,11 @@ export type ManageKeyView = { manager: string, key: string, abilities: Array<Man
 
 export type ManagePlanRequest = { wanted: WantedState, };
 
-export type ManagePlanView = { version: number, seen: string, revision: number, isChanging: boolean, sources: Array<PlannedSource>, apps: Array<PlannedApp>, notes: Array<string>, };
+export type ManagePlanView = { version: number, seen: string, revision: number, isChanging: boolean, sources: Array<PlannedSource>, pools: Array<PlannedPool>, apps: Array<PlannedApp>, notes: Array<string>, };
 
 export type ManageProblem = { code: string, sentence: string, parts: { [key in string]: string }, problems: Array<string>, };
+
+export type ManagedKind = "app" | "source" | "pool";
 
 export type ManagedThing = { id: string, name: string, };
 
@@ -446,7 +448,7 @@ export type ManagerKeyState = "valid" | "expired" | "revoked" | "makerLeft" | "r
 
 export type ManagerKeyView = { id: number, name: string, abilities: Array<ManagerAbility>, networks: Array<string>, apps: Array<string>, takesOver: boolean, madeBy: string, madeAt: number, expiresAt: number, lastUsedAt: number | null, endedAt: number | null, state: ManagerKeyState, };
 
-export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, running: Array<RunningSet>, };
+export type ManagerView = { id: string, keys: Array<ManagerKeyView>, apps: Array<ManagedThing>, sources: Array<ManagedThing>, pools: Array<ManagedThing>, running: Array<RunningSet>, };
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, title: string, showsPosition: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
@@ -518,7 +520,9 @@ export type PlannedChange = { mark: PlannedMark, part: PlannedPart, name: string
 
 export type PlannedMark = "add" | "change" | "remove";
 
-export type PlannedPart = "permission" | "connection" | "event" | "server" | "secret" | "setting" | "itself" | "switch";
+export type PlannedPart = "permission" | "connection" | "event" | "server" | "secret" | "setting" | "itself" | "switch" | "pool";
+
+export type PlannedPool = { pool: string, mark: PlannedMark | null, from: number | null, to: number | null, running: number, };
 
 export type PlannedSource = { id: string, mark: PlannedMark, url: string, publicKey: string, isNewlyTrusted: boolean, };
 

@@ -1,6 +1,6 @@
 use acloud_api::{
-    ManagePlanView, OfferedSetting, PlannedAction, PlannedMark, PlannedSource, WantedSecret,
-    WantedServer, WantedState,
+    ManagePlanView, OfferedSetting, PlannedAction, PlannedMark, PlannedPool, PlannedSource,
+    WantedSecret, WantedServer, WantedState,
 };
 use acloud_apps::management::{Owned, adopt};
 use acloud_apps::registries::without_secrets;
@@ -18,6 +18,7 @@ use super::component_runtime::{Engine, SetChange};
 
 pub(crate) mod form;
 mod parts;
+mod pools;
 mod problem;
 
 pub(crate) use form::read;
@@ -34,13 +35,21 @@ pub(crate) struct Desk<'a> {
     pub(crate) operator: Operator,
 }
 
+pub(crate) struct Taken<'a> {
+    pub(crate) sources: &'a [String],
+    pub(crate) pools: &'a [String],
+    pub(crate) apps: &'a [String],
+}
+
 struct Prepared {
     view: ManagePlanView,
     change: SetChange,
 }
 
 fn sealed(mut view: ManagePlanView) -> ManagePlanView {
+    let is_kept = |pool: &PlannedPool| pool.mark.is_none();
     view.is_changing = !(view.sources.is_empty()
+        && view.pools.iter().all(is_kept)
         && view
             .apps
             .iter()
@@ -81,6 +90,7 @@ impl Desk<'_> {
             revision: planned.revision,
             is_changing: false,
             sources: sources(&planned, wanted),
+            pools: planned.pools.shown,
             apps: planned.apps,
             notes: planned.notes,
         };
@@ -95,11 +105,13 @@ impl Desk<'_> {
             off: planned.off,
             removed: planned.removed,
             settings: planned.settings,
+            pools: planned.pools.change,
             ..SetChange::default()
         };
         let host = laravel::resolve::<Host>().await;
         let host = host.map_err(|error| Problem::Other(error.into()))?;
-        let mut problems = Vec::new();
+        let asked = (view.pools.as_slice(), planned.pools.servers);
+        let mut problems = pools::lacks_room(self.cloud, asked).await?;
         for plan in &mut view.apps {
             let Some((id, wanted)) = wanted.apps.get_key_value(&plan.app) else {
                 continue;
@@ -124,7 +136,8 @@ impl Desk<'_> {
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));
         }
-        let view = sealed(view);
+        let mut view = sealed(view);
+        view.pools = pools::with_running(self.cloud, view.pools);
         Ok(Prepared { view, change })
     }
 
@@ -155,13 +168,16 @@ impl Desk<'_> {
         Ok(view)
     }
 
-    pub(crate) async fn adopt(&self, sources: &[String], apps: &[String]) -> Result<(), Problem> {
+    pub(crate) async fn adopt(&self, what: &Taken<'_>) -> Result<(), Problem> {
         let by = self.operator.by(self.cloud);
         let mut tx = self.cloud.base.begin();
-        for source in sources {
+        for source in what.sources {
             adopt(&mut tx, Owned::Source(source), &by).await?;
         }
-        for app in apps {
+        for pool in what.pools {
+            adopt(&mut tx, Owned::Pool(pool), &by).await?;
+        }
+        for app in what.apps {
             adopt(&mut tx, Owned::App(app), &by).await?;
         }
         Ok(tx.commit().await?)
