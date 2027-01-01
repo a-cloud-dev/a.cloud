@@ -25,7 +25,7 @@
 - **Administration:** people, groups, [rules for who may do what](docs/permissions.md), a log of what happened, and backups.
 - **Assistants:** AI agents connect through MCP, with a key a person makes and can take back.
 
-a.cloud itself stays small. **Apps** come from the App Store in the administration: Calendar, Chat, Contacts, Mail, Office, PDF, Projects and Wiki. Each runs in a sandbox and gets only the rights an administrator allows. Their code is in [plugins](https://github.com/a-cloud-dev/plugins).
+a.cloud itself stays small. **Apps** come from the App Store in the administration: Calendar, Chat, Contacts, Documents, Forms, LaTeX, Mail, Office, Org chart, PDF, Photos, Projects, Whiteboard and Wiki. Each runs in a sandbox and gets only the rights an administrator allows. Their code is in [plugins](https://github.com/a-cloud-dev/plugins).
 
 ## Try it
 
