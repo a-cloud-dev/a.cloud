@@ -251,18 +251,29 @@ async fn calls_of_managers(world: &World) -> BTreeSet<String> {
     called.insert(is_recorded(world, stuck).await.1);
     let end = "DELETE /admin/managers/{id}/management";
     called.insert(is_recorded(world, on(end, manager, &Value::Null)).await.1);
+    called.insert(call_of_a_pool(world).await);
     let another = json!({ "manager": manager, "name": "second", "abilities": ["apps:read"],
         "days": 30 });
     let (made, route) = is_recorded(world, call("POST /admin/managers/keys", &another)).await;
     called.insert(route);
     let end = "PUT /admin/managers/keys/{id}/end";
     let why = json!({ "reason": "lost" });
-    called.insert(
-        is_recorded(world, on(end, &made.details["id"], &why))
-            .await
-            .1,
-    );
+    let ended = on(end, &made.details["id"], &why);
+    called.insert(is_recorded(world, ended).await.1);
     called
+}
+
+async fn call_of_a_pool(world: &World) -> String {
+    let manager = "terraform-pools";
+    let abilities = ["apps:read", "apps:write", "pools:write"];
+    let key = world.manager_key(manager, &abilities, json!({})).await;
+    let wanted = json!({ "set": "main", "pools": { "talk": { "servers": 1 } } });
+    world.applied(&key, &wanted).await;
+    let end = format!("/admin/managers/{manager}/management");
+    assert!(world.admin_send("DELETE", &end, json!({})).await.0 < 400);
+    let back = json!({ "manager": manager });
+    let allow = on("PUT /admin/pools/{id}/management", "talk", &back);
+    is_recorded(world, allow).await.1
 }
 
 async fn calls_with_a_key(world: &World, key: &str) -> BTreeSet<String> {
