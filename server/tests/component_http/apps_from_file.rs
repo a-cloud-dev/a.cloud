@@ -1,3 +1,5 @@
+use acloud_core::Cloud;
+use acloud_core::testing::aging::close_every_source;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -34,6 +36,13 @@ impl World {
         let (status, done) = self.tell(key, "/manage/v1/apply", body).await;
         assert_eq!(status, 200, "{done}");
         done
+    }
+
+    pub async fn without_the_store_on_the_internet(&self) {
+        let cloud = self.app.resolve::<Cloud>().await;
+        close_every_source(&cloud.owner)
+            .await
+            .expect("closed sources");
     }
 
     pub async fn wrong(&self, key: &str, wanted: &Value) -> Vec<String> {
@@ -228,6 +237,7 @@ async fn an_app_set_up_by_hand_is_taken_in_first() {
 #[tokio::test]
 async fn the_settings_of_a_version_are_listed_from_its_package() {
     let (world, shelf, key) = opened().await;
+    world.without_the_store_on_the_internet().await;
     world.subscribe(&shelf).await;
 
     let path = format!("/manage/v1/apps/{HARBOUR}/settings");

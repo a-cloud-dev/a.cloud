@@ -321,3 +321,10 @@ pub async fn age_earlier_editions(db: &PgPool, seconds: i64) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn close_every_source(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE plugin_registries SET enabled = false")
+        .execute(db)
+        .await?;
+    Ok(())
+}

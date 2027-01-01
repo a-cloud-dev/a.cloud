@@ -148,6 +148,7 @@ async fn a_file_updates_an_app_only_from_the_source_it_came_from() {
 #[tokio::test]
 async fn an_app_that_several_sources_list_needs_the_name_of_one() {
     let (world, shelf, key) = opened().await;
+    world.without_the_store_on_the_internet().await;
     let mut wanted = file(&shelf, "1.2.0");
     shelf.publish(&[harbour("1.0.0"), harbour("1.2.0")]);
     let other = Shelf::open().await;
@@ -177,6 +178,7 @@ async fn an_app_that_several_sources_list_needs_the_name_of_one() {
 #[tokio::test]
 async fn the_settings_of_an_app_that_several_sources_list_are_read_from_none() {
     let (world, shelf, key) = opened().await;
+    world.without_the_store_on_the_internet().await;
     world.subscribe(&shelf).await;
     let other = Shelf::open().await;
     other.publish(&[harbour("9.0.0")]);
