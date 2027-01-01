@@ -1,4 +1,6 @@
 use acloud_base::Error;
+use acloud_core::iam::By;
+use acloud_core::testing::leaving::erase_team_folder;
 use acloud_files::Permissions;
 use sqlx::PgPool;
 
@@ -65,7 +67,7 @@ async fn deleting_a_team_folder_keeps_the_files_until_it_is_purged(db: PgPool) {
     let doc = file(&w, ann, team.node_id, "keep.txt", "precious").await;
 
     assert!(matches!(
-        w.cloud.teams.purge(team.id).await,
+        w.cloud.teams.purge(&By::System("test"), team.id).await,
         Err(Error::Forbidden)
     ));
     w.cloud.teams.delete(team.id).await.unwrap();
@@ -94,8 +96,11 @@ async fn deleting_a_team_folder_keeps_the_files_until_it_is_purged(db: PgPool) {
     assert!(w.cloud.files().find(ann, doc.node.id).await.is_ok());
 
     w.cloud.teams.delete(team.id).await.unwrap();
-    w.cloud.teams.purge(team.id).await.unwrap();
-    w.cloud.teams.purge(successor.id).await.unwrap();
+    for folder in [team.id, successor.id] {
+        erase_team_folder(&w.cloud.teams, &w.cloud.users, folder)
+            .await
+            .unwrap();
+    }
     assert!(matches!(
         w.cloud.teams.find(team.id).await,
         Err(Error::NotFound)

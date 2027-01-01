@@ -33,12 +33,8 @@ fn for_good(route: &mut Router) {
     route
         .delete("/users/{id}", users::destroy)
         .middleware(removes_a_person());
-    route
-        .delete("/users/{id}/purge", user_deletions::purge)
-        .middleware(removes_a_person());
-    route
-        .delete("/team-folders/{id}/purge", team_folders::purge)
-        .middleware(takes_long());
+    route.delete("/users/{id}/purge", user_deletions::purge);
+    route.delete("/team-folders/{id}/purge", team_folders::purge);
     route.delete("/iam/plugin-resources/{id}", iam::delete_left_thing);
     route
         .delete("/apps/{id}/data", admin_app_data::delete_left)

@@ -178,11 +178,7 @@ async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administr
     let admin = support::member(&app, "root", true).await;
     let heir = support::member(&app, "heir", false).await;
     let (leaver, _) = leaver_with_a_file(&app, "leaver").await;
-    let (closed, _) = leaver_with_a_file(&app, "closed").await;
     let cloud = app.resolve::<Cloud>().await;
-    let by = acloud_core::iam::By::System("test");
-    let kept = cloud.users.remove(&by, closed, Fate::Keep, 30).await;
-    kept.expect("closed");
     deleting_people_runs_out_of_time(&cloud.owner)
         .await
         .expect("time");
@@ -195,16 +191,77 @@ async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administr
         .await
         .assert_unprocessable()
         .assert_json_path("code", "account_not_deleted");
-    app.delete(format!("/admin/users/{closed}/purge"))
+    let plan = cloud.users.deletion_plan(leaver).await.expect("plan");
+    assert_eq!(plan.folders, 1);
+}
+
+async fn closed(app: &Application, username: &str) -> i64 {
+    let (leaver, _) = leaver_with_a_file(app, username).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let kept = cloud.users.remove(&by, leaver, Fate::Keep, 30).await;
+    kept.expect("closed");
+    leaver
+}
+
+#[laravel::test(app = support::app)]
+async fn an_account_on_its_way_out_shows_how_far_it_is_and_cannot_come_back(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let leaver = closed(&app, "leaver").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let begun = cloud.users.begin_purge(&by, leaver, None).await;
+    begun.expect("begun");
+
+    app.get("/admin/users")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("deleted.0.leaving.all", 1)
+        .equals("deleted.0.leaving.done", 0)
+        .equals("deleted.0.leaving.isStuck", false);
+    app.post(format!("/admin/users/{leaver}/restore"))
         .acting_as(&admin)
         .with_session(support::confirmed())
         .from("/admin/users")
         .await
         .assert_redirect_back()
-        .assert_invalid_messages(&[("user", "account_not_deleted")]);
+        .assert_invalid_messages(&[("user", "account_being_deleted")]);
 
-    for person in [leaver, closed] {
-        let plan = cloud.users.deletion_plan(person).await.expect("plan");
-        assert_eq!(plan.folders, 1);
-    }
+    app.tick("leaving").await.expect("steps");
+    assert!(cloud.users.find(leaver).await.is_err());
+}
+
+#[laravel::test(app = support::app)]
+async fn a_team_folder_on_its_way_out_shows_how_far_it_is(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let team = cloud.teams.create("Archive", None).await.expect("team");
+    cloud.teams.delete(team.id).await.expect("deleted");
+    let by = acloud_core::iam::By::System("test");
+    let begun = cloud.teams.begin_purge(&by, team.id).await;
+    begun.expect("begun");
+
+    app.get("/admin/team-folders")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("folders.0.leaving.all", 1)
+        .equals("folders.0.leaving.done", 0);
+    app.post(format!("/admin/team-folders/{}/restore", team.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/team-folders")
+        .await
+        .assert_redirect_back()
+        .assert_invalid_messages(&[("user", "account_being_deleted")]);
+    app.delete(format!("/admin/team-folders/{}/purge", team.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/team-folders")
+        .await
+        .assert_redirect_back();
+
+    app.tick("leaving").await.expect("steps");
+    assert!(cloud.teams.find(team.id).await.is_err());
 }

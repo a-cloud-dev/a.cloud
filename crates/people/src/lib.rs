@@ -6,6 +6,7 @@ pub mod guesses;
 mod homes;
 pub mod identity;
 pub mod invitations;
+pub mod leaving;
 mod line;
 pub mod managers;
 mod person;

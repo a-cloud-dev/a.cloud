@@ -1,5 +1,6 @@
 use acloud_base::Error;
 use acloud_core::testing::history;
+use acloud_core::testing::leaving::erase_expired;
 use acloud_core::users::deletion::{Fate, Outcome};
 use acloud_files::Permissions;
 use acloud_files::shares::{Grantee, SharedWith};
@@ -217,7 +218,7 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
     );
     let deleted = w.cloud.users.deleted().await.unwrap();
     assert_eq!(deleted.len(), 1);
-    assert_eq!(deleted[0].plan.files, 2);
+    assert_eq!(deleted[0].files, 2);
     assert_eq!(
         w.cloud
             .users
@@ -227,11 +228,7 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
             .app_tokens,
         0
     );
-    assert!(matches!(
-        w.cloud.users.delete(&TEST, leaver.id).await,
-        Err(Error::Invalid { .. })
-    ));
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 0);
+    assert_eq!(erase_expired(&w.cloud.users, 30).await.unwrap(), 0);
 
     w.cloud.users.restore(&TEST, leaver.id).await.unwrap();
 
@@ -258,7 +255,7 @@ async fn kept_accounts_are_erased_only_after_the_period(db: PgPool) {
         .await
         .unwrap();
 
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 1);
+    assert_eq!(erase_expired(&w.cloud.users, 30).await.unwrap(), 1);
 
     assert!(matches!(
         w.cloud.users.find(leaver.id).await,
@@ -271,16 +268,12 @@ async fn kept_accounts_are_erased_only_after_the_period(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn nobody_loses_files_by_the_plain_delete_and_the_last_admin_stays(db: PgPool) {
+async fn a_wrong_receiver_is_refused_and_the_last_admin_stays(db: PgPool) {
     let w = world(db);
     let root = admin(&w).await;
     let bob = user(&w, "bob").await;
     let leaver = leaver_with_work(&w, bob).await;
 
-    assert!(matches!(
-        w.cloud.users.delete(&TEST, leaver.id).await,
-        Err(Error::Invalid { .. })
-    ));
     assert!(matches!(
         w.cloud
             .users
@@ -319,7 +312,7 @@ async fn people_erased_before_the_update_are_known_from_the_audit_trail(db: PgPo
         .execute(&w.db)
         .await
         .unwrap();
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 1);
+    assert_eq!(erase_expired(&w.cloud.users, 30).await.unwrap(), 1);
     sqlx::query("DELETE FROM people_gone")
         .execute(&w.db)
         .await

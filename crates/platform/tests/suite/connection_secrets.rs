@@ -184,7 +184,9 @@ async fn a_key_of_a_person_rests_and_goes_with_the_account() {
     assert_eq!(opened(&env, "box:bob", AT).await, None);
     users.set_disabled(&SYSTEM, bob, false).await.unwrap();
     assert_eq!(opened(&env, "box:bob", AT).await.as_deref(), Some(VALUE));
-    users.delete(&SYSTEM, bob).await.unwrap();
+    acloud_core::testing::leaving::remove_and_erase(users, bob)
+        .await
+        .unwrap();
 
     let left = plugin_secrets::secret_rows(&env.cloud.db).await.unwrap();
     assert_eq!(left.len(), 2);

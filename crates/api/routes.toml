@@ -198,7 +198,7 @@ instance = "InstanceInfo"
 "POST /admin/users/{id}/email-confirmation" = { access = "admin", trail = { action = "admin.user.email_confirm", object = "user" } }
 "DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin", trail = { action = "admin.user.delete", object = "user" } }
 "POST /admin/users/{id}/restore" = { access = "admin", trail = { action = "admin.user.restore", object = "user" } }
-"DELETE /admin/users/{id}/purge" = { access = "admin", trail = { action = "admin.user.purge", object = "user" } }
+"DELETE /admin/users/{id}/purge" = { access = "admin", trail = { action = "admin.user.purge", object = "user", by = "core" } }
 "POST /admin/groups" = { input = "CreateGroupRequest", access = "admin", trail = { action = "admin.group.create", object = "group", by = "core" } }
 "DELETE /admin/groups/{id}" = { access = "admin", trail = { action = "admin.group.delete", object = "group", by = "core" } }
 "PUT /admin/groups/{id}/members" = { input = "SetMembersRequest", access = "admin", trail = { action = "admin.group.members", object = "group", by = "core" } }
@@ -206,7 +206,7 @@ instance = "InstanceInfo"
 "PUT /admin/team-folders/{id}" = { input = "UpdateTeamFolderRequest", access = "admin", trail = { action = "admin.team_folder.update", object = "team_folder" } }
 "DELETE /admin/team-folders/{id}" = { access = "admin", trail = { action = "admin.team_folder.delete", object = "team_folder" } }
 "POST /admin/team-folders/{id}/restore" = { access = "admin", trail = { action = "admin.team_folder.restore", object = "team_folder" } }
-"DELETE /admin/team-folders/{id}/purge" = { access = "admin", trail = { action = "admin.team_folder.purge", object = "team_folder" } }
+"DELETE /admin/team-folders/{id}/purge" = { access = "admin", trail = { action = "admin.team_folder.purge", object = "team_folder", by = "core" } }
 "PUT /admin/team-folders/{id}/groups" = { input = "SetTeamGroupRequest", access = "admin", trail = { action = "admin.team_folder.access", object = "team_folder" } }
 "DELETE /admin/team-folders/{id}/groups/{group}" = { access = "admin", trail = { action = "admin.team_folder.access_remove", object = "team_folder" } }
 

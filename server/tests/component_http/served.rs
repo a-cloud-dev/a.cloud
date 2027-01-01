@@ -351,7 +351,8 @@ async fn a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request() {
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
     assert_eq!(status, 302, "{body}");
-    let gone = cloud.users.delete(&TEST, doors.world.member.user.id);
+    let gone =
+        acloud_core::testing::leaving::remove_and_erase(&cloud.users, doors.world.member.user.id);
     gone.await.expect("removed");
     assert_eq!(doors.ask("PROPFIND", &path, &[]).await.status, 401);
 }

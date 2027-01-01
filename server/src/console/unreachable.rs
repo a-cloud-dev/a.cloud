@@ -37,7 +37,7 @@ pub(super) async fn purge_unreachable(cloud: &Cloud, failed: &mut Failed) {
         "steps of shared editing",
         rooms.forget_outlived(unix_now()).await,
     );
-    let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
+    let accounts = failed.check("deleted accounts", begin_expired(cloud).await);
     let left = failed.check(
         "things of people who are gone",
         clear_farewells(&cloud.base).await,
@@ -57,15 +57,14 @@ async fn forget_messages(cloud: &Cloud, before: i64) -> acloud_base::Result<u64>
     acloud_mail::forget_finished(&mut *cloud.connection().await?, before).await
 }
 
-async fn erase_accounts(cloud: &Cloud) -> acloud_base::Result<u64> {
+async fn begin_expired(cloud: &Cloud) -> acloud_base::Result<u64> {
     let days = retention::deleted_account_days(cloud).await?;
-    let mut purged = cloud.users.purge_expired(days).await?;
-    for (id, error) in &purged.failed {
+    let mut expired = cloud.users.begin_expired(days).await?;
+    for (id, error) in &expired.failed {
         tracing::error!(id, %error, "a deleted account could not be erased");
     }
-    if purged.failed.is_empty() {
-        return Ok(purged.erased);
+    if expired.failed.is_empty() {
+        return Ok(expired.begun);
     }
-    tracing::info!(erased = purged.erased, "other deleted accounts were erased");
-    Err(purged.failed.swap_remove(0).1)
+    Err(expired.failed.swap_remove(0).1)
 }

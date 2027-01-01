@@ -7,6 +7,7 @@ use acloud_files::shares::{Share, SharedWith};
 use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
 use acloud_people::groups::Group;
+use acloud_people::leaving::Progress;
 use acloud_render::can_thumbnail;
 
 pub fn person(user: &User) -> api::Person {
@@ -188,6 +189,15 @@ pub const fn team_role(permissions: Permissions) -> api::TeamRole {
     }
 }
 
+pub fn leaving(progress: &Progress) -> api::LeavingView {
+    api::LeavingView {
+        done: progress.done,
+        all: progress.all,
+        is_stuck: progress.is_stuck(),
+        next_at: progress.due_at,
+    }
+}
+
 pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
     api::TeamFolderView {
         id: folder.id,
@@ -197,6 +207,7 @@ pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
         used: folder.usage.used,
         trashed: folder.usage.trashed,
         deleted_at: folder.deleted_at,
+        leaving: None,
         groups: folder
             .groups
             .iter()

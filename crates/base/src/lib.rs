@@ -29,7 +29,7 @@ pub use attempts::{Attempts, Held, address_key, wider_network_key};
 pub use client_body::{BrokenBody, client_body, read_failure};
 pub use ctx::{ADMINISTER, ADMINISTRATION, Actor, Ctx, Gate, Keys, Lens, Verdict};
 pub use db::{BACKUP_LOCK, Db, Tx};
-pub use error::{Error, Result};
+pub use error::{BEING_DELETED, Error, Result};
 pub use like::escape_like;
 pub use own_path::is_own_path;
 pub use page::{Ask, Cursor, Page, Place, only};

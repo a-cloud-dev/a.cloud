@@ -36,6 +36,8 @@ mod home;
 mod installations;
 mod instance;
 mod jobs;
+mod leaving;
+mod leaving_ends;
 mod leftovers;
 mod limits;
 mod limits_2;

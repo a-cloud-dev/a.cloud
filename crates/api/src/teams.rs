@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::LeavingView;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +41,7 @@ pub struct TeamFolderView {
     pub trashed: i64,
     #[ts(type = "number | null")]
     pub deleted_at: Option<i64>,
+    pub leaving: Option<LeavingView>,
     pub groups: Vec<TeamGroupView>,
 }
 

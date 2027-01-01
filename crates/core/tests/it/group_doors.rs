@@ -67,7 +67,9 @@ async fn lose(w: &World, maker: i64, how: &str) {
         "deleted" => {
             users.remove(&TEST, maker, Fate::Keep, 30).await.expect(how);
         }
-        "erased" => users.delete(&TEST, maker).await.expect(how),
+        "erased" => acloud_core::testing::leaving::remove_and_erase(users, maker)
+            .await
+            .expect(how),
         _ => {}
     }
 }

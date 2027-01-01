@@ -48,7 +48,9 @@ impl Leaving {
             .await
             .unwrap();
         if fate == Fate::Keep {
-            users.purge(&by, self.env.bob).await.unwrap();
+            acloud_core::testing::leaving::erase(users, self.env.bob)
+                .await
+                .unwrap();
         }
     }
 

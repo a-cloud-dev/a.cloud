@@ -44,6 +44,14 @@ impl acloud_people::Homes for Homes {
         })
     }
 
+    async fn close(&self, tx: &mut Tx, account: i64) -> Result<()> {
+        homes::close(tx, account).await
+    }
+
+    async fn clear(&self, tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
+        homes::clear(tx, account, most).await
+    }
+
     async fn require_folders(&self, user: i64, folders: &[i64]) -> Result<()> {
         let mut c = self.base.connection().await?;
         let ctx = Ctx::person(user, &self.iam);

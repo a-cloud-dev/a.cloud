@@ -47,7 +47,9 @@ async fn the_clean_up_leaves_only_shared_things_of_a_gone_person_and_an_administ
     let gone = world.member.user.id;
     let users = &cloud.users;
     users.remove(&by, gone, Fate::Keep, 30).await.expect("away");
-    users.purge(&by, gone).await.expect("gone");
+    acloud_core::testing::leaving::erase(users, gone)
+        .await
+        .expect("gone");
     world.app.tick("plugin-work").await.expect("told");
     world.app.tick("sweep-storage").await.expect("swept");
 
@@ -74,7 +76,9 @@ async fn an_administrator_deletes_what_an_app_left_and_nobody_else_does() {
     let gone = world.member.user.id;
     let users = &cloud.users;
     users.remove(&by, gone, Fate::Keep, 30).await.expect("away");
-    users.purge(&by, gone).await.expect("gone");
+    acloud_core::testing::leaving::erase(users, gone)
+        .await
+        .expect("gone");
     leave_to_administrators(&cloud.db, &own, "anna@example.org", 2048)
         .await
         .expect("left");

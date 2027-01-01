@@ -1,4 +1,4 @@
-use crate::support::groups_of;
+use crate::support::{Account, by, groups_of};
 use acloud_api::{GroupView, StorageSummaryView, StorageUserView, TeamFolderView};
 use acloud_core::Cloud;
 use acloud_files::teams::Change;
@@ -69,12 +69,14 @@ pub async fn index(cloud: Inject<Cloud>, cloud_config: Section<CloudConfig>) -> 
 }
 
 async fn folder_data(cloud: Cloud, data_dir: std::path::PathBuf) -> Result<Value> {
-    let folders: Vec<TeamFolderView> = cloud
-        .teams
-        .list()
-        .await?
+    let found = cloud.teams.list().await?;
+    let leaving = cloud.teams.leaving(&found).await?;
+    let folders: Vec<TeamFolderView> = found
         .iter()
-        .map(views::team_folder)
+        .map(|folder| TeamFolderView {
+            leaving: leaving.get(&folder.account_id).map(views::leaving),
+            ..views::team_folder(folder)
+        })
         .collect();
     let groups: Vec<GroupView> = groups_of(&cloud, Which::All)
         .await?
@@ -127,8 +129,14 @@ pub async fn restore(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Re
     Ok(Redirect::back())
 }
 
-pub async fn purge(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
-    cloud.teams.purge(id).await?;
+pub async fn purge(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    request: Request,
+) -> Result<Redirect> {
+    let operator = by::operator(&account, &request);
+    cloud.teams.purge(&operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
 }

@@ -5,6 +5,7 @@ mod backup;
 mod create_user;
 mod healthcheck;
 mod key_check;
+mod leaving;
 mod open_network;
 mod outgoing_messages;
 mod plugin_work;
@@ -19,6 +20,7 @@ use laravel::console::Commands;
 
 pub use app_reading::app_reading;
 pub use app_store::app_store;
+pub use leaving::leaving;
 pub use outgoing_messages::outgoing_messages;
 pub use plugin_work::plugin_work;
 pub use running::{stay, take_over};

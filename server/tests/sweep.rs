@@ -20,6 +20,11 @@ async fn sweep(app: &Application) {
     app.tick("sweep-storage").await.expect("the sweep succeeds");
 }
 
+async fn erase_the_expired(app: &Application) {
+    sweep(app).await;
+    app.tick("leaving").await.expect("steps");
+}
+
 fn terms(permissions: Permissions) -> Terms<'static> {
     Terms {
         permissions,
@@ -197,7 +202,7 @@ async fn the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended(a
     deleted_for(&cloud, gone, 31 * DAY).await;
     deleted_for(&cloud, kept, 29 * DAY).await;
 
-    sweep(&app).await;
+    erase_the_expired(&app).await;
 
     let waiting = cloud.users.deleted().await.expect("deleted accounts");
     assert_eq!(
@@ -227,14 +232,14 @@ async fn no_retention_setting_makes_the_sweep_erase_an_account_early(app: Applic
         store(&cloud.base, DELETED_ACCOUNTS_KEY, value)
             .await
             .expect("setting");
-        sweep(&app).await;
+        erase_the_expired(&app).await;
         assert!(cloud.users.find(gone).await.is_ok(), "{value:?}");
     }
 
     store(&cloud.base, DELETED_ACCOUNTS_KEY, "1")
         .await
         .expect("setting");
-    sweep(&app).await;
+    erase_the_expired(&app).await;
     assert!(cloud.users.find(gone).await.is_err());
 }
 
@@ -292,10 +297,8 @@ async fn one_failing_cleanup_does_not_stop_the_others_and_is_reported(app: Appli
 
     let message = failing_sweep(&app).await;
 
-    assert!(
-        message.contains("expired shares, deleted accounts"),
-        "{message}"
-    );
+    app.tick("leaving").await.expect("steps");
+    assert!(message.contains("expired shares"), "{message}");
     assert_the_rest_was_done(&cloud, stuck, gone).await;
 }
 

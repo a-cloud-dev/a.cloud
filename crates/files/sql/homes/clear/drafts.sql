@@ -1,0 +1,2 @@
+UPDATE nodes SET draft_by = NULL WHERE id = ANY(ARRAY(
+    SELECT id FROM nodes WHERE draft_by = $1 LIMIT $2 FOR NO KEY UPDATE SKIP LOCKED))

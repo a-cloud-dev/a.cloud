@@ -175,7 +175,9 @@ async fn an_account_that_is_erased_ends_its_sign_ins_and_one_that_can_come_back_
     assert!(!is_ended(&w, &again).await);
     let last = signed_in(&w, ann).await;
 
-    users.delete(&TEST, ann).await.unwrap();
+    acloud_core::testing::leaving::remove_and_erase(users, ann)
+        .await
+        .unwrap();
     assert!(is_ended(&w, &last).await);
     assert!(is_ended(&w, &token).await && is_ended(&w, &again).await);
 }

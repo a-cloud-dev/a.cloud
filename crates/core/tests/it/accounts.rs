@@ -167,7 +167,12 @@ async fn the_last_admin_stays_active_and_throttling_blocks_guessing(db: PgPool) 
     assert!(matches!(
         w.cloud
             .users
-            .delete(&acloud_core::iam::By::System("test"), ann.id)
+            .remove(
+                &acloud_core::iam::By::System("test"),
+                ann.id,
+                acloud_core::users::deletion::Fate::Keep,
+                30
+            )
             .await,
         Err(Error::Invalid { .. })
     ));

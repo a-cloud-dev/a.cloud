@@ -19,6 +19,20 @@ const TAKE_VERSIONS: &str = include_str!("../sql/homes/take_versions.sql");
 const TAKE_SHARES: &str = include_str!("../sql/homes/take_shares.sql");
 const EMPTY: &str = include_str!("../sql/homes/empty.sql");
 
+const CLOSE: &str = "UPDATE nodes SET trashed_at = $2, etag = fresh_etag()
+    WHERE owner_id = $1 AND parent_id IS NULL";
+const IS_EMPTY: &str = include_str!("../sql/homes/clear/is_empty.sql");
+const CLEAR: [&str; 8] = [
+    include_str!("../sql/homes/clear/versions.sql"),
+    include_str!("../sql/homes/clear/files.sql"),
+    include_str!("../sql/homes/clear/trashed.sql"),
+    include_str!("../sql/homes/clear/folders.sql"),
+    include_str!("../sql/homes/clear/modified.sql"),
+    include_str!("../sql/homes/clear/drafts.sql"),
+    include_str!("../sql/homes/clear/activity.sql"),
+    include_str!("../sql/homes/clear/comments.sql"),
+];
+
 #[derive(Clone, Copy, Debug)]
 pub struct Handover<'a> {
     pub from: i64,
@@ -41,6 +55,48 @@ pub async fn open(tx: &mut Tx, account: i64) -> Result<i64> {
         .bind(unix_now())
         .fetch_one(tx.conn().await?)
         .await?)
+}
+
+pub async fn close(tx: &mut Tx, account: i64) -> Result<()> {
+    tx.hold(&[account]).await?;
+    sqlx::query(CLOSE)
+        .bind(account)
+        .bind(unix_now())
+        .execute(tx.conn().await?)
+        .await?;
+    Ok(())
+}
+
+pub async fn clear(tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
+    tx.hold(&[account]).await?;
+    let c = tx.conn().await?;
+    let mut left = most;
+    for part in CLEAR {
+        loop {
+            let cleared = sqlx::query(part)
+                .bind(account)
+                .bind(left)
+                .execute(&mut *c)
+                .await?
+                .rows_affected();
+            left = left.saturating_sub(i64::try_from(cleared).unwrap_or(i64::MAX));
+            if left <= 0 {
+                return Ok(false);
+            }
+            if cleared == 0 {
+                break;
+            }
+        }
+    }
+    if sqlx::query_scalar(IS_EMPTY)
+        .bind(account)
+        .fetch_one(c)
+        .await?
+    {
+        Ok(true)
+    } else {
+        Err(Error::Changed)
+    }
 }
 
 pub async fn hand_over(tx: &mut Tx, handover: &Handover<'_>) -> Result<Moved> {

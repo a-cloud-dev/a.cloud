@@ -15,6 +15,7 @@ identity = [
 ]
 agents = ["agent_calls", "agent_token_apps", "agent_token_folders", "agent_tokens"]
 groups = ["group_members", "groups"]
+leaving = ["accounts_leaving"]
 tokens = ["app_tokens", "login_flows"]
 users = ["user_avatars", "user_invitations", "users"]
 managers = ["app_manager_keys", "app_managers"]

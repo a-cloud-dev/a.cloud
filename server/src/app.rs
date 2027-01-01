@@ -112,6 +112,10 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .name("sweep-storage")
         .when(works_on(Work::Storage));
     ticks
+        .every(seconds(1), crate::console::leaving)
+        .name("leaving")
+        .when(works_on(Work::Storage));
+    ticks
         .every(seconds(2), crate::console::outgoing_messages)
         .name("outgoing-messages")
         .when(works_on(Work::Letters));

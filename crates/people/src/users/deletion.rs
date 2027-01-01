@@ -1,8 +1,7 @@
 use sqlx::PgConnection;
 
-use super::expiry::Only;
 use super::{User, Users, require_an_admin};
-use crate::gone::note_fate;
+use crate::leaving::{self, Progress, mark};
 use crate::sessions::end_all_and_forget_keys;
 use crate::{By, Destination};
 use acloud_base::secret::unix_now;
@@ -11,6 +10,7 @@ use acloud_base::{Error, Result, Tx};
 const SECONDS_PER_DAY: i64 = 86_400;
 
 const PLAN: &str = include_str!("../../sql/deletion_plan.sql");
+const DELETED: &str = include_str!("../../sql/deleted_accounts.sql");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fate {
@@ -41,7 +41,18 @@ pub enum Outcome {
 pub struct DeletedAccount {
     pub user: User,
     pub deleted_at: i64,
-    pub plan: DeletionPlan,
+    pub files: i64,
+    pub bytes: i64,
+    pub leaving: Option<Progress>,
+}
+
+#[derive(sqlx::FromRow)]
+struct DeletedRow {
+    #[sqlx(flatten)]
+    user: User,
+    left_at: i64,
+    files: i64,
+    bytes: i64,
 }
 
 async fn require_plain_account(conn: &mut PgConnection, id: i64) -> Result<()> {
@@ -108,7 +119,7 @@ impl Users {
         require_plain_account(c, id).await?;
         let outcome = match destination(c, fate).await? {
             Some(to) => {
-                note_fate(c, id, fate).await?;
+                mark(c, id, by.account(), fate).await?;
                 self.hand_over(&mut tx, id, to).await?
             }
             None => keep(c, id, retention_days).await?,
@@ -132,25 +143,20 @@ impl Users {
     }
 
     pub async fn deleted(&self) -> Result<Vec<DeletedAccount>> {
-        let users: Vec<User> = sqlx::query_as(
-            "SELECT * FROM users WHERE deleted_at IS NOT NULL AND NOT is_team ORDER BY deleted_at DESC, id",
-        )
-        .fetch_all(&self.db)
-        .await?;
-        let mut accounts = Vec::with_capacity(users.len());
-        for user in users {
-            let plan = self.deletion_plan(user.id).await?;
-            let deleted_at: i64 = sqlx::query_scalar("SELECT deleted_at FROM users WHERE id = $1")
-                .bind(user.id)
-                .fetch_one(&self.db)
-                .await?;
-            accounts.push(DeletedAccount {
-                user,
-                deleted_at,
-                plan,
-            });
-        }
-        Ok(accounts)
+        let mut c = self.base.connection().await?;
+        let rows: Vec<DeletedRow> = sqlx::query_as(DELETED).fetch_all(&mut *c).await?;
+        let ids: Vec<i64> = rows.iter().map(|row| row.user.id).collect();
+        let leaving = leaving::progress_of(&mut c, &ids).await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| DeletedAccount {
+                leaving: leaving.get(&row.user.id).copied(),
+                user: row.user,
+                deleted_at: row.left_at,
+                files: row.files,
+                bytes: row.bytes,
+            })
+            .collect())
     }
 
     pub async fn restore(&self, by: &By<'_>, id: i64) -> Result<User> {
@@ -166,25 +172,6 @@ impl Users {
         .await?;
         tx.commit().await?;
         Ok(restored)
-    }
-}
-
-impl Users {
-    pub async fn delete(&self, by: &By<'_>, id: i64) -> Result<()> {
-        let owns_files: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM nodes n JOIN users u ON u.id = n.owner_id \
-             WHERE n.owner_id = $1 AND n.parent_id IS NOT NULL AND NOT u.is_team)",
-        )
-        .bind(id)
-        .fetch_one(&self.db)
-        .await?;
-        if owns_files {
-            return Err(Error::invalid(
-                "user",
-                "the account still owns files; transfer them or keep the account",
-            ));
-        }
-        self.erase(by, id, Only::Any).await
     }
 }
 

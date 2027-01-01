@@ -1,8 +1,6 @@
 use std::time::Duration;
 
-use acloud_base::Error;
 use acloud_core::iam::By;
-use acloud_core::testing::haste::{hurried, lasts_longer};
 use acloud_core::users::PasswordBy;
 use acloud_core::users::deletion::Fate;
 use sqlx::PgPool;
@@ -10,7 +8,7 @@ use sqlx::PgPool;
 use crate::common::*;
 
 const TEST: By<'static> = By::System("test");
-const PATIENCE: Duration = Duration::from_secs(60);
+const PATIENCE: Duration = Duration::from_secs(20);
 
 async fn administrator_and(w: &World, name: &str) -> i64 {
     let admin = user(w, "root").await;
@@ -19,36 +17,6 @@ async fn administrator_and(w: &World, name: &str) -> i64 {
     let root = root_id(w, id).await;
     file(w, id, root, "held.txt", "content of two people").await;
     id
-}
-
-#[sqlx::test]
-async fn erasing_a_person_ends_in_the_time_of_other_statements_and_then_deletes_nothing(
-    db: PgPool,
-) {
-    let w = world(db);
-    let leaver = administrator_and(&w, "leaver").await;
-    let users = &w.cloud.users;
-    users.remove(&TEST, leaver, Fate::Keep, 30).await.unwrap();
-    lasts_longer(&w.db, "DELETE ON nodes").await.unwrap();
-
-    let short = world(hurried(&w.db).await.unwrap());
-    let erased = short.cloud.users.purge(&TEST, leaver).await;
-
-    assert!(matches!(erased, Err(Error::Throttled)));
-    assert_eq!(users.deletion_plan(leaver).await.unwrap().files, 1);
-}
-
-#[sqlx::test]
-async fn erasing_a_team_folder_may_last_longer_than_other_statements(db: PgPool) {
-    let w = world(db);
-    let team = w.cloud.teams.create("Old", None).await.unwrap();
-    w.cloud.teams.delete(team.id).await.unwrap();
-    lasts_longer(&w.db, "DELETE ON nodes").await.unwrap();
-
-    let short = world(hurried(&w.db).await.unwrap());
-    short.cloud.teams.purge(team.id).await.unwrap();
-
-    assert!(w.cloud.teams.find(team.id).await.is_err());
 }
 
 const HELD: &str = "CREATE FUNCTION held() RETURNS trigger LANGUAGE plpgsql
@@ -94,6 +62,7 @@ async fn others_sign_in_work_and_withdraw_access_while_a_person_is_erased(db: Pg
     let w = world(db);
     let leaver = administrator_and(&w, "leaver").await;
     let bob = user(&w, "bob").await;
+    let cat = user(&w, "cat").await;
     let users = w.cloud.users.clone();
     users.remove(&TEST, leaver, Fate::Keep, 30).await.unwrap();
     sqlx::raw_sql(HELD).execute(&w.db).await.unwrap();
@@ -106,8 +75,13 @@ async fn others_sign_in_work_and_withdraw_access_while_a_person_is_erased(db: Pg
     until_it_waits(&w.db).await;
 
     let went_on = tokio::time::timeout(PATIENCE, works_as_usual(&w, bob)).await;
+    let suspended =
+        tokio::time::timeout(PATIENCE, w.cloud.users.set_disabled(&TEST, cat, true)).await;
+    let promoted = tokio::time::timeout(PATIENCE, w.cloud.users.set_admin(bob, true)).await;
 
     assert!(went_on.is_ok() && !erasing.is_finished());
+    suspended.expect("in time").expect("suspended");
+    promoted.expect("in time").expect("promoted");
     gate.rollback().await.unwrap();
     erasing.await.unwrap().unwrap();
 }
