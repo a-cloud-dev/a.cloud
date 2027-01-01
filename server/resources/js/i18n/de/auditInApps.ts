@@ -1,5 +1,6 @@
 export const deAuditInApps = {
   'audit.server': 'Der Server',
+  'audit.visitor': 'Ein Besucher',
   'audit.action.component.share': 'Etwas in einer App geteilt',
   'audit.sentence.component.share': '{actor} hat in der App „{object}“ etwas geteilt',
   'audit.action.component.unshare': 'Eine Freigabe in einer App beendet',
@@ -46,6 +47,8 @@ export const deAuditInApps = {
   'audit.sentence.component.secret.remove': '{actor} hat ein Geheimnis der App „{object}“ entfernt',
   'audit.action.component.secret_of_person.set': 'Ein eigenes Geheimnis in einer App gespeichert',
   'audit.sentence.component.secret_of_person.set': '{actor} hat in der App „{object}“ ein eigenes Geheimnis gespeichert',
+  'audit.action.component.secret_of_person.replace': 'Ein eigenes Geheimnis in einer App ersetzt',
+  'audit.sentence.component.secret_of_person.replace': '{actor} hat in der App „{object}“ ein eigenes Geheimnis ersetzt',
   'audit.action.component.secret_of_person.remove': 'Das Geheimnis einer Person aus einer App entfernt',
   'audit.sentence.component.secret_of_person.remove': '{actor} hat das Geheimnis einer Person aus der App „{object}“ entfernt',
   'audit.action.component.key_create': 'Einen Schlüssel für eine App erzeugt',

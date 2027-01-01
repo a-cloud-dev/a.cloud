@@ -167,6 +167,7 @@ export const AUDIT_ACTIONS = [
   'component.secret.set',
   'component.secret.remove',
   'component.secret_of_person.set',
+  'component.secret_of_person.replace',
   'component.secret_of_person.remove',
   'component.key_create',
   'component.key_delete',

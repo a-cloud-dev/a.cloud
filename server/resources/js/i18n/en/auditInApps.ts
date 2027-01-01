@@ -1,5 +1,6 @@
 export const enAuditInApps = {
   'audit.server': 'The server',
+  'audit.visitor': 'A visitor',
   'audit.action.component.share': 'Shared something in an app',
   'audit.sentence.component.share': '{actor} shared something in the app “{object}”',
   'audit.action.component.unshare': 'Ended a share in an app',
@@ -46,6 +47,8 @@ export const enAuditInApps = {
   'audit.sentence.component.secret.remove': '{actor} removed a secret from the app “{object}”',
   'audit.action.component.secret_of_person.set': 'Saved an own secret in an app',
   'audit.sentence.component.secret_of_person.set': '{actor} saved a secret of their own in the app “{object}”',
+  'audit.action.component.secret_of_person.replace': 'Replaced an own secret in an app',
+  'audit.sentence.component.secret_of_person.replace': '{actor} replaced a secret of their own in the app “{object}”',
   'audit.action.component.secret_of_person.remove': 'Removed a secret of a person from an app',
   'audit.sentence.component.secret_of_person.remove': '{actor} removed the secret of a person from the app “{object}”',
   'audit.action.component.key_create': 'Made a key for an app',

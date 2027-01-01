@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use crate::files::FileGifts;
-use crate::files::kinds::{self, COMPARE_EVERY};
+use crate::files::kinds::{self, COMPARE_EVERY, ReadingState};
 use crate::files::kinds_feed::relist;
 use crate::files::kinds_settle::{settle, sweep};
 use crate::files::kinds_walk::{Feed, Wanted, lock, walk};
@@ -178,7 +178,11 @@ impl FileGifts {
     ) -> bool {
         let step = async {
             let is_done = self.advance(&mut tx, feed, (task, now)).await?;
-            tx.commit().await?;
+            if is_done {
+                tx.commit().await?;
+            } else {
+                tx.rollback().await?;
+            }
             CapabilityResult::Ok(is_done)
         };
         let error = match tokio::time::timeout(LONGEST_FOR_ONE, step).await {
@@ -227,11 +231,15 @@ impl FileGifts {
         let Some((mut sweeping, _, nudged)) = state else {
             return Ok(false);
         };
+        let holder = (feed.tenant, feed.plugin);
+        let reading = kinds::reading(c, holder, feed.person).await?;
+        if reading.state != ReadingState::Given {
+            return Ok(false);
+        }
         if task == Task::Compare && sweeping.is_none() {
             self.begin_comparison(c, feed, now).await?;
             sweeping = Some(0);
         }
-        let reading = kinds::reading(c, (feed.tenant, feed.plugin), feed.person).await?;
         let wanted = Wanted {
             kinds: reading.kinds,
             with_shared: reading.with_shared,
@@ -245,7 +253,8 @@ impl FileGifts {
         }
         self.finish_step(c, feed, (is_busy, sweeping, nudged), now)
             .await?;
-        Ok(true)
+        let reading_now = kinds::reading(c, holder, feed.person).await?;
+        Ok(reading_now.state == ReadingState::Given)
     }
 
     async fn begin_comparison(

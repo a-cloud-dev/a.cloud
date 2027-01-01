@@ -338,6 +338,7 @@ impl Env {
                 identity: Identity::User(user.to_string().into()),
                 read_only: false,
                 is_guest: false,
+                address: None,
                 by_hand: None,
                 agent_key: None,
                 is_unattended: false,

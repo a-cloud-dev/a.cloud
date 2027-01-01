@@ -170,6 +170,7 @@ pub fn caller(user: &str) -> Caller {
         identity: Identity::User(user.into()),
         read_only: false,
         is_guest: false,
+        address: None,
         by_hand: None,
         agent_key: None,
         is_unattended: false,

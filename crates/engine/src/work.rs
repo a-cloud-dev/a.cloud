@@ -131,6 +131,7 @@ impl Core {
                 identity: Identity::Service(delivery.plugin.as_str().into()),
                 read_only: false,
                 is_guest: false,
+                address: None,
                 by_hand: None,
                 agent_key: delivery.agent_key,
                 is_unattended: !matches!(delivery.work, Work::Webhook { .. }),

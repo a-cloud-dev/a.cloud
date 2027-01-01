@@ -71,6 +71,8 @@ pub trait ServiceHost: Send + Sync + 'static {
         by: Option<&Guest>,
     ) -> std::result::Result<Vec<u8>, String>;
 
+    fn turned_away(&self, _step: &str, _guest: &Guest) {}
+
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person>;
 
     async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String>;

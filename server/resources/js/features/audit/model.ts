@@ -3,6 +3,8 @@ import type { Translator } from '@/i18n'
 import type { Signal } from '@/ui/theme/signal'
 import { AUDIT_APPS, PERIODS, isAuditAction } from './actions'
 
+const VISITOR = 'a visitor'
+
 export type Filters = { actor: string; action: string; q: string; outcome: string; period: string }
 
 const OUTCOME_SIGNALS: Record<string, Signal> = { ok: 'green', fail: 'red', failed: 'red', denied: 'amber', limited: 'amber' }
@@ -18,6 +20,7 @@ export function outcomeText(t: Translator, outcome: string): string {
 
 export function actorText(t: Translator, entry: AuditEventView): string {
   if (entry.actor === '') return t('audit.server')
+  if (entry.actor === VISITOR) return t('audit.visitor')
   if (entry.actor !== 'unknown') return entry.actor
   const claimed = entry.details.claimedLogin
   return claimed ? t('audit.unknownClaimed', { login: claimed }) : t('audit.unknown')

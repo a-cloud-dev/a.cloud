@@ -96,6 +96,7 @@ fn caller(networks: &Networks, plugin: &str, by: Option<&Guest>) -> Caller {
     );
     Caller {
         is_guest: by.is_some() && person.is_none(),
+        address: by.map(|guest| guest.address),
         by_hand: None,
         scope: Scope::new(DEFAULT_COMPONENT_SCOPE),
         tenant: TenantId::new(DEFAULT_COMPONENT_SCOPE),
@@ -238,6 +239,12 @@ impl ServiceHost for PartHost {
         retiring.track_future(running).await.ok_or(ENDING)?
     }
 
+    fn turned_away(&self, step: &str, guest: &Guest) {
+        if let Some(core) = self.core.upgrade() {
+            core.audit.turned_away(guest.address, &self.plugin, step);
+        }
+    }
+
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person> {
         if is_malformed(name, password) {
             return None;
@@ -362,6 +369,9 @@ mod tests {
         assert_eq!(known.identity, Identity::User("7".into()));
         assert_eq!(itself.zone, Zone::new(INTERNAL));
         assert!(stranger.is_guest && !known.is_guest && !itself.is_guest);
+        assert_eq!(stranger.address, Some(guest(None).address));
+        assert_eq!(known.address, stranger.address);
+        assert_eq!(itself.address, None);
         assert!(!stranger.is_unattended && !known.is_unattended);
         assert!(itself.is_unattended);
     }

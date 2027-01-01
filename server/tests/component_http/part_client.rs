@@ -78,6 +78,13 @@ impl Client {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Certified {
+    Never,
+    Later,
+    Now,
+}
+
 pub struct Site {
     pub world: World,
     pub shelf: Shelf,
@@ -91,9 +98,13 @@ pub fn section(port: u16, encryption: &str) -> &'static str {
     format!("[[ports]]\nname = \"talk\"\nport = {port}\nencryption = \"{encryption}\"\n").leak()
 }
 
+fn certificate_paths(files: &TempDir) -> [PathBuf; 2] {
+    ["cert.pem", "key.pem"].map(|name| files.path().join(name))
+}
+
 pub fn certified(files: &TempDir) -> [PathBuf; 2] {
     let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).expect("made");
-    let paths = ["cert.pem", "key.pem"].map(|name| files.path().join(name));
+    let paths = certificate_paths(files);
     std::fs::write(&paths[0], made.cert.pem()).expect("certificate");
     std::fs::write(&paths[1], made.signing_key.serialize_pem()).expect("key");
     paths
@@ -105,18 +116,31 @@ impl Site {
     }
 
     pub async fn reaching(more: &'static str) -> Self {
-        Self::built("none", true, more).await
+        Self::built("none", Certified::Now, more).await
+    }
+
+    pub async fn waiting_for_its_certificate() -> Self {
+        Self::built("always", Certified::Later, "").await
     }
 
     pub async fn hosted(encryption: &'static str, has_certificate: bool) -> Self {
-        Self::built(encryption, has_certificate, "").await
+        let certified = if has_certificate {
+            Certified::Now
+        } else {
+            Certified::Never
+        };
+        Self::built(encryption, certified, "").await
     }
 
-    async fn built(encryption: &'static str, has_certificate: bool, more: &'static str) -> Self {
+    async fn built(encryption: &'static str, when: Certified, more: &'static str) -> Self {
         let files = TempDir::new().expect("folder");
-        let paths = certified(&files);
+        let paths = if when == Certified::Now {
+            certified(&files)
+        } else {
+            certificate_paths(&files)
+        };
         let mut envs = vec![("PLUGIN_PORTS_HOST", FIRST)];
-        if has_certificate {
+        if when != Certified::Never {
             envs.push(("PLUGIN_TLS_CERT", paths[0].to_str().expect("path")));
             envs.push(("PLUGIN_TLS_KEY", paths[1].to_str().expect("path")));
         }
@@ -134,6 +158,10 @@ impl Site {
         site.world.take_offer(SCANNER).await;
         app::testing::keep_plugin_parts(&site.world.app).await;
         site
+    }
+
+    pub fn certify(&self) {
+        certified(&self.files);
     }
 
     pub fn release(&self, version: &'static str, fixture: Fixture) -> Release {
@@ -154,7 +182,7 @@ impl Site {
     }
 
     pub async fn second_node_with(&self, more: &[(&str, &str)]) -> Application {
-        let paths = ["cert.pem", "key.pem"].map(|name| self.files.path().join(name));
+        let paths = certificate_paths(&self.files);
         let own = [
             ("PLUGIN_PORTS_HOST", SECOND),
             ("PLUGIN_TLS_CERT", paths[0].to_str().expect("path")),

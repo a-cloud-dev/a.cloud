@@ -115,7 +115,7 @@ impl Audience {
 }
 
 impl State {
-    fn guest(&self, line: u64) -> Option<Guest> {
+    pub(super) fn guest(&self, line: u64) -> Option<Guest> {
         self.lines.get(&line).map(|found| Guest {
             connection: line,
             address: found.address,

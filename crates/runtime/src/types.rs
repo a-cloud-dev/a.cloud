@@ -85,6 +85,7 @@ pub struct Caller {
     pub identity: Identity,
     pub read_only: bool,
     pub is_guest: bool,
+    pub address: Option<std::net::IpAddr>,
     pub by_hand: Option<Press>,
     pub agent_key: Option<i64>,
     pub is_unattended: bool,

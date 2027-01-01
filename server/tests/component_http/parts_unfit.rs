@@ -4,7 +4,7 @@ use acloud_apps::{ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, s
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use serde_json::{Value, json};
-use tokio::net::TcpStream;
+use tokio::net::{TcpListener, TcpStream};
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::kept_logs::Logs;
@@ -129,9 +129,42 @@ async fn a_part_that_still_cannot_start_says_so_once() {
 
     tokio::time::sleep(TWO_ATTEMPTS).await;
 
-    let said = logs.text();
-    let failures = said
+    assert_eq!(times(&logs, CANNOT_START), 1, "{}", logs.text());
+}
+
+const CANNOT_START: &str = "a permanent part cannot start";
+
+fn times(logs: &Logs, words: &str) -> usize {
+    logs.text()
         .lines()
-        .filter(|line| line.contains("a permanent part cannot start"));
-    assert_eq!(failures.count(), 1, "{said}");
+        .filter(|line| line.contains(words))
+        .count()
+}
+
+async fn until_said(logs: &Logs, words: &str) {
+    let said = async {
+        while times(logs, words) == 0 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let said = tokio::time::timeout(PATIENCE, said).await;
+    assert!(said.is_ok(), "{words}: {}", logs.text());
+}
+
+#[tokio::test]
+async fn a_part_says_a_new_reason_and_that_it_runs_again() {
+    let logs = Logs::keep();
+    let site = Site::waiting_for_its_certificate().await;
+    let taken = TcpListener::bind((FIRST, site.port)).await;
+    until_said(&logs, "PLUGIN_TLS_CERT").await;
+
+    site.certify();
+    until_said(&logs, "in use").await;
+
+    assert_eq!(times(&logs, CANNOT_START), 2, "{}", logs.text());
+    assert_eq!(times(&logs, "runs again"), 0, "{}", logs.text());
+    drop(taken.expect("the port is free"));
+    until_said(&logs, "a permanent part runs again").await;
+    assert_eq!(site.connect(FIRST).await.ask("echo open").await, "open");
+    assert_eq!(times(&logs, CANNOT_START), 2, "{}", logs.text());
 }

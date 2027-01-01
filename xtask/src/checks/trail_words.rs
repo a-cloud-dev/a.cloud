@@ -26,6 +26,11 @@ const OTHER_NAMES: [(&str, &str); 8] = [
     ("file.changed", "an event for apps"),
     ("file.removed", "an event for apps"),
 ];
+const BEGINNINGS: [Beginning; 1] = [Beginning {
+    text: "component.secret_of_person.",
+    told_by: "plugin_tell_of_secret",
+    endings: &["set", "replace", "remove"],
+}];
 const SETTINGS: [&str; 9] = [
     "instance.apps_off",
     "instance.language",
@@ -37,6 +42,12 @@ const SETTINGS: [&str; 9] = [
     "search.embeddings.",
     "search.rerank.",
 ];
+
+struct Beginning {
+    text: &'static str,
+    told_by: &'static str,
+    endings: &'static [&'static str],
+}
 
 struct Name {
     text: String,
@@ -60,10 +71,10 @@ pub(super) fn judge(repo: &Repo, findings: &mut Findings) -> Result<()> {
                 continue;
             }
             findings.scanned += 1;
-            for name in names(&file) {
+            for name in names(&file).into_iter().flat_map(complete) {
                 let is_action = name.is_recorded
                     || family(&name.text).is_some_and(|family| families.contains(family));
-                if is_action && !is_told(&name.text, &known) && !is_other(&name.text) {
+                if is_action && !known.contains(name.text.as_str()) && !is_other(&name.text) {
                     let problem = format!("the audit page has no sentence for {}", name.text);
                     findings.at(&file, name.start, problem, FIX);
                 }
@@ -83,9 +94,15 @@ fn family(name: &str) -> Option<&str> {
     name.split_once('.').map(|(family, _)| family)
 }
 
-fn is_told(name: &str, known: &BTreeSet<&str>) -> bool {
-    let is_beginning = name.ends_with('.') && known.iter().any(|one| one.starts_with(name));
-    is_beginning || known.contains(name)
+fn complete(name: Name) -> Vec<Name> {
+    let Some(beginning) = BEGINNINGS.iter().find(|one| one.text == name.text) else {
+        return vec![name];
+    };
+    let whole = |ending: &&str| Name {
+        text: format!("{}{ending}", beginning.text),
+        ..name
+    };
+    beginning.endings.iter().map(whole).collect()
 }
 
 fn is_other(name: &str) -> bool {
@@ -106,17 +123,25 @@ fn names(file: &SourceFile) -> Vec<Name> {
     let tokens = lex::tokens(&file.text).unwrap_or_default();
     let recorded = recorded(&tokens);
     let tests = cfg_test_ranges(&tokens);
-    let named = tokens.iter().enumerate().filter_map(|(index, token)| {
-        let text = token.string_value().filter(|text| is_name(text))?;
-        let is_test = tests
+    let is_test = |index| {
+        tests
             .iter()
-            .any(|(open, close)| (*open..*close).contains(&index));
-        (!is_test).then(|| Name {
+            .any(|(open, close)| (*open..*close).contains(&index))
+    };
+    let named = tokens.iter().enumerate().flat_map(|(index, token)| {
+        let text = token.string_value().filter(|_| !is_test(index));
+        let text = text.unwrap_or_default();
+        if !is_name(&text) {
+            let start = token.start;
+            let within = in_sql(&text).into_iter();
+            return within.map(|name| Name { start, ..name }).collect();
+        }
+        vec![Name {
             text,
             start: token.start,
             is_recorded: is_field(&tokens, index)
                 || recorded.iter().any(|call| call.contains(&index)),
-        })
+        }]
     });
     named.collect()
 }
@@ -134,7 +159,35 @@ fn in_sql(text: &str) -> Vec<Name> {
         }
         start += part.len() + 1;
     }
+    found.extend(BEGINNINGS.iter().flat_map(|one| told_in_parts(text, one)));
     found
+}
+
+fn told_in_parts(text: &str, beginning: &Beginning) -> Vec<Name> {
+    let calls = text.match_indices(beginning.told_by);
+    let endings = calls.flat_map(|(start, _)| {
+        let after = &text[start + beginning.told_by.len()..];
+        let quoted = arguments(after).split('\'').skip(1).step_by(2);
+        quoted.map(move |ending| Name {
+            text: format!("{}{ending}", beginning.text),
+            start,
+            is_recorded: true,
+        })
+    });
+    endings.collect()
+}
+
+fn arguments(after: &str) -> &str {
+    let mut depth = 0;
+    let end = after.find(|one| {
+        depth += match one {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        depth <= 0
+    });
+    &after[..end.unwrap_or(after.len())]
 }
 
 fn is_field(tokens: &[Token], index: usize) -> bool {
@@ -164,8 +217,12 @@ mod tests {
         "export const AUDIT_ACTIONS = [\n  'app.open',\n  'app.key.set',\n] as const";
 
     fn problems(path: &str, text: &str) -> Vec<String> {
+        problems_among(KNOWN, path, text)
+    }
+
+    fn problems_among(known: &str, path: &str, text: &str) -> Vec<String> {
         let mut findings = Findings::default();
-        let dir = fixture(&[(ACTIONS, KNOWN), (path, text)]);
+        let dir = fixture(&[(ACTIONS, known), (path, text)]);
         judge(&Repo::new(dir.path()), &mut findings).unwrap();
         let violations = findings.violations.into_iter();
         violations.map(|violation| violation.problem).collect()
@@ -197,9 +254,14 @@ mod tests {
         let text = "VALUES ('', 'app.close', 'ok')";
         let found = problems("crates/a/migrations/1.sql", text);
         assert_eq!(found, without_a_sentence("app.close"));
-        let text = "VALUES ('app.lock.' || what)";
-        let found = problems("crates/a/migrations/1.sql", text);
-        assert_eq!(found, without_a_sentence("app.lock."));
+        for beginning in ["app.lock.", "app.key."] {
+            let text = format!("VALUES ('{beginning}' || what)");
+            let found = problems("crates/a/migrations/1.sql", &text);
+            assert_eq!(found, without_a_sentence(beginning));
+        }
+        let text = "const Q: &str = \"INSERT INTO a VALUES ('app.close', 'ok')\";";
+        let found = problems("crates/a/src/b.rs", text);
+        assert_eq!(found, without_a_sentence("app.close"));
     }
 
     #[test]
@@ -222,9 +284,33 @@ mod tests {
                 "crates/a/src/b.rs",
                 "#[cfg(test)] mod tests { fn f() { let action = \"app.close\"; } }",
             ),
-            ("crates/a/migrations/1.sql", "VALUES ('app.key.' || what)"),
+            (
+                "crates/a/src/b.rs",
+                "const Q: &str = \"SELECT 'app.open', 'it''s app.close'\";",
+            ),
         ] {
             assert_eq!(problems(path, text), Vec::<String>::new(), "{text}");
         }
+    }
+
+    const TOLD_IN_PARTS: &str = "export const AUDIT_ACTIONS = ['component.secret_of_person.set', 'component.secret_of_person.remove'] as const";
+
+    fn problems_of_secrets(text: &str) -> Vec<String> {
+        let path = "crates/a/migrations/1.sql";
+        problems_among(TOLD_IN_PARTS, path, text)
+    }
+
+    #[test]
+    fn every_ending_of_a_beginning_needs_a_sentence() {
+        let missing = without_a_sentence("component.secret_of_person.replace");
+
+        let found = problems_of_secrets("VALUES ('component.secret_of_person.' || what)");
+        assert_eq!(found, missing);
+
+        let call = "PERFORM public.plugin_tell_of_secret(a, (b), CASE WHEN c THEN 'replace' ELSE 'set' END, d); SELECT 'else'";
+        assert_eq!(problems_of_secrets(call), missing);
+
+        let call = "PERFORM plugin_tell_of_secret(a, 'remove', b)";
+        assert_eq!(problems_of_secrets(call), Vec::<String>::new());
     }
 }

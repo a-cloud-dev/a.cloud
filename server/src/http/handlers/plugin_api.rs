@@ -66,6 +66,7 @@ pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
         agent_key: None,
         is_unattended: false,
         is_guest: false,
+        address: None,
         by_hand: None,
     }
 }

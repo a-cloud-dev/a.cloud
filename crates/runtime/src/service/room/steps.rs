@@ -19,6 +19,9 @@ impl Room {
         let by = match begun {
             Ok(by) => by,
             Err(refusal) => {
+                if refusal == NOBODY {
+                    self.tell_of_visitor(&name, by);
+                }
                 let answer = Err(refusal.to_owned());
                 self.push(Event::Answered(Outcome { step, answer }));
                 return step;
@@ -46,6 +49,13 @@ impl Room {
             room.wake.notify_one();
         });
         step
+    }
+
+    fn tell_of_visitor(&self, step: &str, by: Option<u64>) {
+        let guest = by.and_then(|line| self.state().guest(line));
+        if let Some(guest) = guest.filter(|guest| guest.target.is_none()) {
+            self.host.turned_away(step, &guest);
+        }
     }
 }
 

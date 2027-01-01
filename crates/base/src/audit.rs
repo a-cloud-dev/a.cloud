@@ -61,6 +61,8 @@ const SEARCH: &str = "SELECT * FROM audit_events
       AND ($8::bigint IS NULL OR id < $8)
     ORDER BY id DESC LIMIT $9";
 
+const VISITOR: &str = "a visitor";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Ok,
@@ -114,6 +116,15 @@ impl Event {
             object_type: kind.to_owned(),
             object_id: id.to_owned(),
             object_label: label.to_owned(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn by_a_visitor(self) -> Self {
+        Self {
+            actor_id: None,
+            actor_name: VISITOR.to_owned(),
             ..self
         }
     }

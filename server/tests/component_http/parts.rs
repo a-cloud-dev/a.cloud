@@ -1,5 +1,7 @@
 use std::net::SocketAddr;
+use std::time::Duration;
 
+use acloud_base::audit::Recorded;
 use acloud_core::Cloud;
 use acloud_core::tokens::AppToken;
 use axum::body::Body;
@@ -10,7 +12,10 @@ use serde_json::json;
 use tower::ServiceExt;
 
 use crate::component_http::clock::mute;
-use crate::component_http::part_client::{Client, FIRST, SCANNER, SECOND, Site, WITHDRAWN};
+use crate::component_http::part_client::{
+    Client, FIRST, PATIENCE, SCANNER, SECOND, Site, WITHDRAWN,
+};
+use crate::component_http::recorded::newest;
 use crate::support::basic;
 
 async fn password(site: &Site) -> (AppToken, String) {
@@ -74,6 +79,59 @@ async fn a_person_signs_in_with_an_app_password_and_steps_run_in_their_name() {
     assert!(mine.starts_with("step ActorKind::User"), "{mine}");
     let own = client.ask("step who").await;
     assert!(own.starts_with("step ActorKind::Service"), "{own}");
+}
+
+async fn failures(site: &Site, count: usize) -> Vec<Recorded> {
+    let written = async {
+        loop {
+            let mut found = newest(&site.world, 50).await;
+            found.retain(|event| {
+                matches!(event.action.as_str(), "component.fail" | "component.deny")
+            });
+            if found.len() >= count {
+                return found;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let found = tokio::time::timeout(PATIENCE, written).await;
+    found.expect("the failures are recorded")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_visitor_tries_is_recorded_once_as_theirs_with_their_address() {
+    let site = Site::open("none").await;
+    let mut stranger = site.connect(FIRST).await;
+
+    for _ in 0..3 {
+        assert!(stranger.ask("mine who").await.starts_with("refused"));
+    }
+    assert!(stranger.ask("step loop").await.starts_with("refused"));
+    let mut found = failures(&site, 2).await;
+    let (of_visitor, of_app) = (found.remove(1), found.remove(0));
+
+    assert_eq!(found, []);
+    assert_eq!(of_visitor.action, "component.deny");
+    let told = (of_visitor.actor_id, of_visitor.actor_name.as_str());
+    assert_eq!(told, (None, "a visitor"));
+    assert_eq!(of_visitor.ip, FIRST);
+    assert_eq!(of_app.actor_name, "");
+    assert_eq!(of_app.ip, "");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_signed_in_person_sets_off_is_recorded_with_their_address() {
+    let site = Site::open("always").await;
+    let (_, secret) = password(&site).await;
+    let mut client = signed_in(&site, FIRST, &secret).await;
+
+    assert!(client.ask("mine loop").await.starts_with("refused"));
+
+    let recorded = failures(&site, 1).await.remove(0);
+    let member = &site.world.member.user;
+    assert_eq!(recorded.actor_id, Some(member.id));
+    assert_eq!(recorded.actor_name, member.username);
+    assert_eq!(recorded.ip, FIRST);
 }
 
 #[tokio::test(flavor = "multi_thread")]
