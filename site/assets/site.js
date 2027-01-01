@@ -39,23 +39,23 @@ function followContents() {
   headings.forEach((heading) => seen.observe(heading))
 }
 
-function turnPictures() {
-  const steps = { ArrowLeft: '.back', ArrowRight: '.on' }
-  document.querySelectorAll('.shot').forEach((shot) => {
-    shot.addEventListener('click', (event) => {
-      const button = event.target.closest('.back, .on')
-      if (!button) return
-      event.preventDefault()
-      const next = document.getElementById(button.getAttribute('popovertarget'))
-      shot.hidePopover()
-      next.showPopover()
-      ;(next.querySelector(`.${button.className}`) ?? next.querySelector('.shut')).focus()
-    })
-    shot.addEventListener('keydown', (event) => shot.querySelector(steps[event.key] ?? 'none')?.click())
-  })
+function turnPicture(event) {
+  const button = event.target.closest('.shot .back, .shot .on')
+  if (!button) return
+  event.preventDefault()
+  const next = document.getElementById(button.getAttribute('popovertarget'))
+  button.closest('.shot').hidePopover()
+  next.showPopover()
+  ;(next.querySelector(`.${button.className}`) ?? next.querySelector('.shut')).focus()
 }
 
-turnPictures()
+function turnByKey(event) {
+  const side = { ArrowLeft: '.back', ArrowRight: '.on' }[event.key]
+  if (side) event.target.closest('.shot')?.querySelector(side)?.click()
+}
+
+document.addEventListener('click', turnPicture)
+document.addEventListener('keydown', turnByKey)
 document.querySelectorAll('figure.code').forEach(addCopyButton)
 document.querySelector('[data-theme-switch]').addEventListener('click', switchTheme)
 document.querySelectorAll('[data-search]').forEach((button) => button.addEventListener('click', openSearch))

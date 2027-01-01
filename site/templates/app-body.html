@@ -1,0 +1,80 @@
+{% macro release(one) %}
+<h3>{{ one.version }} <time datetime="{{ one.date }}">{{ one.date }}</time></h3>
+<ul>
+{% for entry in one.entries %}
+<li>{{ entry }}</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+<nav class="crumbs" aria-label="{{ t.crumbs }}"><a href="{{ base }}apps/">{{ t.store }}</a>{% if categories %}<a href="{{ category.url }}" data-shelf>{{ category.name }}</a>{% endif %}<span aria-current="page" data-is="name">{{ app.name }}</span></nav>
+<div class="title">
+<img src="{{ app.icon.src }}" alt="" width="80" height="80" data-icon>
+<div><h1 data-is="name">{{ app.name }}</h1><p data-is="summary">{{ app.summary }}</p></div>
+<a class="button" href="{{ base }}docs/run/install/">{{ t.get_app }}</a>
+</div>
+{% if app.pictures %}
+<ul class="gallery" tabindex="0" aria-label="{{ app.name }}">
+{% for shot in app.pictures %}
+<li><button type="button" popovertarget="shot-{{ loop.index }}" aria-label="{{ t.open_picture }}: {{ shot.alt }}"{% if shot.height > shot.width %} class="tall"{% endif %}>{% if loop.first %}{{ shot.html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}{% else %}{{ shot.html|safe }}{% endif %}</button></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% for shot in app.pictures %}
+<div class="shot" popover id="shot-{{ loop.index }}" role="dialog" aria-label="{{ shot.alt }}">
+{{ shot.html|safe }}
+<p>{{ shot.alt }}</p>
+{% if is_blank or not loop.first %}<button class="back" type="button" popovertarget="shot-{{ loop.index if is_blank else loop.index - 1 }}" popovertargetaction="show" aria-label="{{ t.previous_picture }}">{{ signs["arrow-left"] }}</button>{% endif %}
+{% if is_blank or not loop.last %}<button class="on" type="button" popovertarget="shot-{{ loop.index if is_blank else loop.index + 1 }}" popovertargetaction="show" aria-label="{{ t.next_picture }}">{{ signs["arrow-right"] }}</button>{% endif %}
+<button class="shut" type="button" popovertarget="shot-{{ loop.index }}" popovertargetaction="hide" aria-label="{{ t.close_picture }}">{{ signs.x }}</button>
+</div>
+{% endfor %}
+<div class="halves">
+<div>
+<section aria-labelledby="about">
+<h2 id="about">{{ t.about_app }}</h2>
+<div class="said">
+{% for block in app.description %}
+{% if block.list is defined %}
+<ul>{% for point in block.list %}<li>{{ point }}</li>{% endfor %}</ul>
+{% else %}
+<p>{{ block.text }}</p>
+{% endif %}
+{% endfor %}
+</div>
+</section>
+{% set releases = app.releases %}
+{% if releases %}
+<section class="news" aria-labelledby="news">
+<h2 id="news">{{ t.whats_new }}</h2>
+{{ release(releases[0]) }}
+{% if releases|length > 1 %}
+<details><summary>{{ t.older }}</summary>
+{% for one in releases[1:] %}
+{{ release(one) }}
+{% endfor %}
+</details>
+{% endif %}
+</section>
+{% endif %}
+</div>
+<section aria-labelledby="allows">
+<h2 id="allows">{{ t.allows }}</h2>
+<p class="quiet">{{ t.allows_lead }}</p>
+{% for group in app.rights %}
+<details class="may" data-group="{{ group.id }}">
+<summary>{{ signs[group.sign] }}<span><b>{{ group.title }}</b><span>{% for right in group.rights %}{{ right.title }}{% if not loop.last %} · {% endif %}{% endfor %}</span></span></summary>
+<ul>
+{% for right in group.rights %}
+<li><b>{{ right.title }}</b><span>{{ right.hint }}</span></li>
+{% endfor %}
+</ul>
+</details>
+{% endfor %}
+{% if is_blank or not app.rights %}<p data-nothing>{{ t.allows_nothing }}</p>{% endif %}
+</section>
+</div>
+<dl class="facts">
+<div><dt>{{ t.version }}</dt><dd data-is="version">{{ app.version }}</dd></div>
+<div><dt>{{ t.category }}</dt><dd data-is="shelf">{{ category.name }}</dd></div>
+{% if app.source is not none %}<div data-source><dt>{{ t.app_source }}</dt><dd><a href="{{ app.source }}">{{ t.source }}</a></dd></div>{% endif %}
+</dl>

@@ -1,5 +1,4 @@
 mod apps;
-mod built;
 mod check;
 mod code;
 mod config;
@@ -7,10 +6,13 @@ mod docs;
 mod error;
 mod live;
 mod markup;
+mod mentioned;
 mod output;
+mod registry;
 mod search;
 mod site;
 mod sources;
+mod store;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -19,8 +21,7 @@ use std::process::ExitCode;
 
 use error::{Error, Result};
 
-const USAGE: &str = "usage: cargo xtask site [--sdk <folder>] [--plugins <folder>] [--offline] | --record <folder of built manifests>";
-const RECORD: &str = "record";
+const USAGE: &str = "usage: cargo xtask site [--sdk <folder>] [--registry <folder>] [--plugins <folder>] [--organisation <folder>] [--offline]";
 const OFFLINE: &str = "--offline";
 
 fn main() -> ExitCode {
@@ -49,10 +50,6 @@ fn run() -> Result<String> {
             .to_owned();
         let folder = arguments.next().ok_or_else(|| Error::new(USAGE))?;
         given.insert(name, PathBuf::from(folder));
-    }
-    if let Some(folder) = given.remove(RECORD) {
-        built::record(&root, &folder)?;
-        return Ok("site/built.toml is written".to_owned());
     }
     site::build(&root, &given, is_offline)
 }

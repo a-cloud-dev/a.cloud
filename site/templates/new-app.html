@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t.store }} · {{ t.name }}{% endblock %}
+{% block description %}{{ t.store }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ base }}assets/store.css">
+{% endblock %}
+{% block body %}
+<div class="market wrap{% if not categories %} whole{% endif %}">
+{% set current = "" %}
+{% if categories %}{% include "store-side.html" %}{% endif %}
+<main id="content" tabindex="-1" data-page="" data-version="">
+<div class="intro"><h1>{{ t.store }}</h1></div>
+<p class="soon"><a href="{{ base }}apps/">{{ t.all_apps }}</a></p>
+</main>
+</div>
+{% include "app-new.html" %}
+{% endblock %}

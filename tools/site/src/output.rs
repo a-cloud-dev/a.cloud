@@ -17,6 +17,18 @@ pub struct Picture {
     pub html: String,
 }
 
+impl Picture {
+    pub fn blank() -> Self {
+        Self {
+            src: String::new(),
+            width: 0,
+            height: 0,
+            alt: String::new(),
+            html: "<img src=\"\" alt=\"\">".to_owned(),
+        }
+    }
+}
+
 pub struct Output {
     folder: PathBuf,
     base: String,

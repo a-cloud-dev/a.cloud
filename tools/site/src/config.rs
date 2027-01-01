@@ -11,20 +11,18 @@ pub struct Settings {
     pub base: String,
     pub address: String,
     pub language: String,
-    pub registry: Option<String>,
+    pub registry: String,
+    pub registry_key: String,
     pub categories_from: usize,
-    pub highlight: String,
     pub day: Vec<Step>,
     pub evening: Vec<Step>,
-    #[serde(default)]
-    pub coming: Vec<Next>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
     pub id: String,
-    pub app: Option<String>,
+    pub icon: Option<String>,
     pub title: String,
     pub says: String,
     pub alt: String,
@@ -37,14 +35,6 @@ pub struct Step {
 pub struct Taken {
     pub app: String,
     pub version: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Next {
-    pub app: String,
-    pub name: String,
-    pub says: String,
 }
 
 #[derive(Deserialize)]

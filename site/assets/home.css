@@ -42,9 +42,14 @@ h1{font-size:clamp(42px,5.2vw,74px);line-height:1.03;letter-spacing:-.05em;font-
 .part h2+div p{margin:0;font-size:22px;color:#dbe2f2}
 .part .code{color-scheme:dark;color:#dfe6f6}
 .part .code pre{padding:26px 28px;border-radius:20px;font-size:16px;line-height:1.7}
-.coming{columns:2;column-gap:48px}
-.coming li{display:flex;gap:18px;align-items:center;break-inside:avoid;padding:12px 0;line-height:1.4;color:var(--soft)}
-.coming b{display:block;color:#f0f4fd;font-weight:620}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+.apps li{position:relative;display:flex;gap:18px;align-items:center;padding:12px 0;line-height:1.4;color:var(--soft);overflow-wrap:anywhere}
+.apps img{flex:none}
+.apps a{display:block;color:#f0f4fd;font-weight:620;text-decoration:none}
+.apps a::after{content:"";position:absolute;inset:0;border-radius:14px}
+.apps a:hover{text-decoration:underline}
+.apps a:focus-visible{outline:0}
+.apps a:focus-visible::after{outline:3px solid var(--sky)}
 .open{display:flex;flex-wrap:wrap;gap:12px 30px;margin-top:24px}
 .open a{color:#93b5ff;font-weight:600}
 .foot{border-color:#2b3245;background:var(--night);color:#a9b4cd}.foot a:hover{color:#93b5ff}
@@ -76,5 +81,5 @@ h1{font-size:clamp(42px,5.2vw,74px);line-height:1.03;letter-spacing:-.05em;font-
   .step:has(.beside)+.step{margin-top:0}
   .part .code pre{padding:20px;font-size:13px}
   .part h2+div p{font-size:18px}
-  .coming{columns:1}
+  .apps{grid-template-columns:minmax(0,1fr)}
 }

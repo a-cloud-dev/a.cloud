@@ -23,7 +23,7 @@ of = [
 [[group]]
 id = "files"
 sign = "folder"
-of = ["acloud:platform/files"]
+of = ["acloud:platform/files", "read-all"]
 
 [[group]]
 id = "messages"

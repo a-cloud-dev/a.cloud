@@ -21,7 +21,7 @@ const frontmatter = page
   {page ? (
     <>
       {app && <p>{app.summary} <a href={app.url}>View in the app store</a></p>}
-      {app && <figure><Fragment set:html={app.pictures[0].html} /><figcaption>{app.pictures[0].alt}</figcaption></figure>}
+      {app?.pictures[0] && <figure><Fragment set:html={app.pictures[0].html} /><figcaption>{app.pictures[0].alt}</figcaption></figure>}
       {page.lead && <p>{page.lead}</p>}
       <Fragment set:html={page.html} />
     </>

@@ -15,8 +15,6 @@ const CHECK_OUT: [&str; 5] = ["checkout", "--quiet", "--force", "--detach", "FET
 struct Named {
     repository: String,
     commit: Option<String>,
-    #[serde(default)]
-    only: Vec<String>,
 }
 
 pub struct Source {
@@ -40,9 +38,6 @@ pub type Sources = BTreeMap<String, Source>;
 
 pub fn open(root: &Path, instead: &BTreeMap<String, PathBuf>) -> Result<Sources> {
     let listed: BTreeMap<String, Named> = read_toml(&root.join("site/sources.toml"))?;
-    if let Some(unknown) = instead.keys().find(|name| !listed.contains_key(*name)) {
-        return Err(Error::new(format!("no source is called {unknown}")));
-    }
     listed
         .into_iter()
         .map(|(name, named)| {
@@ -74,12 +69,6 @@ fn fetched(root: &Path, name: &str, named: &Named) -> Result<PathBuf> {
     let address = format!("{}.git", named.repository);
     git(&folder, &["init", "--quiet"])?;
     git(&folder, &["config", "remote.origin.url", &address])?;
-    let mut only = vec!["sparse-checkout", "set", "--no-cone"];
-    match named.only.as_slice() {
-        [] => only.push("/*"),
-        chosen => only.extend(chosen.iter().map(String::as_str)),
-    }
-    git(&folder, &only)?;
     git(&folder, &[&FETCH[..], &["origin", commit]].concat())?;
     git(&folder, &CHECK_OUT)?;
     Ok(folder)

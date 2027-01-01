@@ -13,6 +13,9 @@
 {% macro shown(step) %}
 <div class="shown shown-{{ step.id }}"><div class="wide">{{ step.wide.html|safe }}</div><div class="narrow">{{ step.narrow.html|safe }}</div>{% if step.beside %}<div class="beside">{{ step.beside.html|safe }}</div>{% endif %}</div>
 {% endmacro %}
+{% macro card(app) %}
+<li data-app="{{ app.id }}" data-version="{{ app.version }}"><img src="{{ app.icon.src }}" alt="" width="52" height="52" loading="lazy" data-icon><span><a href="{{ app.url }}" data-is="name">{{ app.name }}</a><span data-is="summary">{{ app.summary }}</span></span></li>
+{% endmacro %}
 {% block body %}
 <main id="content" tabindex="-1">
 <div class="light">
@@ -22,17 +25,17 @@
 <p>a.cloud is open source and runs on your server. You install only the apps you need.</p>
 <div class="acts"><a class="button" href="#install">Install</a><a class="button second" href="{{ base }}apps/">See the apps</a></div>
 </div>
-<section class="first">{{ said(first) }}{{ shown(first)|replace('loading="lazy"', 'fetchpriority="high"')|safe }}</section>
+{% if first %}<section class="first" data-step="{{ first.app }}">{{ said(first) }}{{ shown(first)|replace('loading="lazy"', 'fetchpriority="high"')|safe }}</section>{% endif %}
 </div>
 <div class="wrap">
 {% for step in day %}
-<section class="step {{ loop.cycle("right", "left") }}">{% if loop.first %}{{ line(76, 67) }}{% else %}{{ line(loop.cycle(33, 67), loop.cycle(67, 33)) }}{% endif %}{{ shown(step) }}{{ said(step) }}</section>
+<section class="step {{ loop.cycle("right", "left") }}" data-step="{{ step.app }}">{% if loop.first %}{{ line(76, 67) }}{% else %}{{ line(loop.cycle(33, 67), loop.cycle(67, 33)) }}{% endif %}{{ shown(step) }}{{ said(step) }}</section>
 {% endfor %}
 </div>
 </div>
 <div class="dusk"><div class="wrap">
 {% for step in evening %}
-<section class="step {{ loop.cycle("right", "left") }}">{{ line(loop.cycle(33, 67), loop.cycle(67, 33)) }}{{ shown(step) }}{{ said(step) }}</section>
+<section class="step {{ loop.cycle("right", "left") }}" data-step="{{ step.app }}">{{ line(loop.cycle(33, 67), loop.cycle(67, 33)) }}{{ shown(step) }}{{ said(step) }}</section>
 {% endfor %}
 </div></div>
 <div class="dark"><div class="wrap">
@@ -55,14 +58,13 @@
 <b class="k">fn</b> list(page: <b class="t">Page</b>) -&gt; <b class="t">Result</b>&lt;<b class="t">Json</b>&lt;<b class="t">Vec</b>&lt;<b class="t">Note</b>&gt;&gt;&gt; {
     <b class="t">Note</b>::query().order_by(<b class="s">"title"</b>).page(page).json()
 }</code></pre></figure></section>
-{% if coming %}
-<section class="part"><h2>Coming next</h2>
-<ul class="coming">
-{% for app in coming %}
-<li><img src="{{ app.icon.src }}" alt="" width="52" height="52" loading="lazy"><span><b>{{ app.name }}</b>{{ app.says }}</span></li>
+<section class="part"><h2>{{ t.apps }}</h2>
+<ul class="apps" data-apps>
+{% for app in apps %}
+{{ card(app) }}
 {% endfor %}
-</ul></section>
-{% endif %}
+</ul>
+<template data-card>{{ card(blank) }}</template></section>
 <section class="part"><h2>Open source</h2>
 <div><p>The server is licensed under AGPL-3.0, the SDK under Apache-2.0.</p>
 <ul class="open"><li><a href="https://github.com/a-cloud-dev/a.cloud">Source code</a></li><li><a href="https://github.com/a-cloud-dev/a.cloud/issues">Report a problem</a></li><li><a href="https://github.com/a-cloud-dev/a.cloud/blob/main/CONTRIBUTING.md">Contribute</a></li></ul></div></section>

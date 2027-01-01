@@ -2,11 +2,10 @@ mod groups;
 
 use acloud_rights::{FREE_INTERFACES, OutgoingRight, port_capability};
 
-use super::files::{Hosts, Setup, Translated};
-use crate::built::Built;
 use crate::config::Config;
 use crate::error::Result;
-pub use groups::Group;
+use crate::registry::{Entry, Hosts, Translated};
+pub use groups::{Group, Known, blank, known};
 
 const ALWAYS_ENCRYPTED: &str = "always";
 
@@ -24,38 +23,27 @@ fn asked<'a>(capability: &str, resource: Option<String>, why: Option<&'a Transla
     }
 }
 
-pub fn of(built: &Built, setup: &Setup, config: &Config) -> Result<Vec<Group>> {
-    let scopes = built
+pub fn of(entry: &Entry, config: &Config) -> Result<Vec<Group>> {
+    let scopes = entry
         .scopes
         .iter()
         .filter(|scope| !FREE_INTERFACES.contains(&scope.as_str()))
         .map(|scope| asked(scope, None, None));
-    let hosts = setup.fetch.hosts.iter();
-    let ports = built.ports.iter().map(|port| {
+    let hosts = entry.http_hosts.iter();
+    let ports = entry.ports.iter().map(|port| {
         let capability = port_capability(port.encryption == ALWAYS_ENCRYPTED);
         asked(capability, Some(port.port.to_string()), None)
     });
-    let signing = setup.signing.iter().map(|(name, key)| {
-        let capability = if key.kind.is_some() {
-            "own-signing"
-        } else {
-            "signing"
-        };
-        asked(capability, Some(name.clone()), Some(&key.why))
-    });
-    let serves = setup.serves.iter();
     let all = scopes
         .chain(hosts.map(|host| asked("http", Some(host.clone()), None)))
         .chain(ports)
-        .chain(signing)
-        .chain(serves.map(|serve| asked("serve", Some(serve.path.clone()), Some(&serve.name))))
-        .chain(outgoing(setup))
+        .chain(outgoing(entry))
         .collect();
     groups::grouped(all, config)
 }
 
-fn outgoing(setup: &Setup) -> Vec<Asked<'_>> {
-    let connects = setup.connects.values().flat_map(|section| {
+fn outgoing(entry: &Entry) -> Vec<Asked<'_>> {
+    let connects = entry.connects.values().flat_map(|section| {
         let rights: Vec<OutgoingRight> = match &section.hosts {
             Hosts::Any(_) => section
                 .ports
@@ -74,7 +62,7 @@ fn outgoing(setup: &Setup) -> Vec<Asked<'_>> {
             .into_iter()
             .map(|right| asked(right.capability, right.resource, Some(&section.why)))
     });
-    let lookups = setup.lookups.iter().map(|section| {
+    let lookups = entry.lookups.iter().map(|section| {
         let right = OutgoingRight::lookups();
         asked(right.capability, right.resource, Some(&section.why))
     });
