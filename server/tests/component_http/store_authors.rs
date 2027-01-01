@@ -45,7 +45,7 @@ fn change(from: u8, to: u8) -> Value {
 }
 
 fn replaced(from: u8, to: u8) -> Value {
-    json!({ "id": APP, "from": key(from), "to": key(to), "replaced_by_store": true })
+    json!({ "id": APP, "from": key(from), "to": key(to), "replacedByStore": true })
 }
 
 async fn by_author(author: Option<u8>) -> (World, Shelf) {
@@ -143,7 +143,7 @@ async fn a_file_of_a_manager_brings_no_other_author_either() {
     }
 
     put_out(&shelf, "2.0.0", Some(3));
-    shelf.announce(&[("key_changes", json!([change(1, 2), change(2, 3)]))]);
+    shelf.announce(&[("keyChanges", json!([change(1, 2), change(2, 3)]))]);
     world.applied(&secret, &wanting(&shelf, "2.0.0")).await;
     assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
 }
@@ -177,14 +177,14 @@ async fn keys_the_author_changed_are_followed_without_a_question() {
     put_out(&shelf, "2.0.0", Some(3));
     let forged = json!({ "id": APP, "from": key(1), "to": key(4), "signature": "00" });
     let changes = json!([change(2, 3), forged, change(1, 2)]);
-    shelf.announce(&[("key_changes", changes)]);
+    shelf.announce(&[("keyChanges", changes)]);
 
     world.sync().await;
 
     assert_eq!(managed(&world).await["authorQuestion"], Value::Null);
     world.take_offer(APP).await;
     put_out(&shelf, "3.0.0", Some(1));
-    shelf.announce(&[("key_changes", json!([change(3, 1), change(1, 2)]))]);
+    shelf.announce(&[("keyChanges", json!([change(3, 1), change(1, 2)]))]);
     assert_blocked(&world, NOT_THE_AUTHOR).await;
 }
 
@@ -192,7 +192,7 @@ async fn keys_the_author_changed_are_followed_without_a_question() {
 async fn a_key_the_source_replaced_counts_only_after_an_administrator_said_yes() {
     let (world, shelf) = by_author(Some(1)).await;
     put_out(&shelf, "2.0.0", Some(2));
-    shelf.announce(&[("key_changes", json!([replaced(1, 2)]))]);
+    shelf.announce(&[("keyChanges", json!([replaced(1, 2)]))]);
 
     assert_blocked(&world, NOT_THE_AUTHOR).await;
 

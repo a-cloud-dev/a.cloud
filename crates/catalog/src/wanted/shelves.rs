@@ -122,7 +122,7 @@ impl<'a> Shelves<'a> {
                 Err(ComponentError::Core(error)) => return Err(error.into()),
                 judged => judged.map_err(|why| self.unread(&what, &why))?,
             }
-            let (sound, _) = index.with_sound_names();
+            let (sound, _) = index.checked();
             self.read.insert(source.id.clone(), sound);
         }
         Ok(&self.read[&source.id])

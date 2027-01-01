@@ -124,7 +124,7 @@ async fn refresh(
     let FetchIndexResult::Updated { etag, index } = fetched else {
         return Ok(None);
     };
-    let (index, mut problems) = index.with_sound_names();
+    let (index, mut problems) = index.checked();
     let (files, missing) = fetch_artwork(at, registry, &index, &mut reading).await?;
     problems.extend(missing);
     let etag = if problems.is_empty() { &etag } else { "" };

@@ -33,6 +33,23 @@ pub(super) fn or_unusable<'de, D: Deserializer<'de>>(
     Ok(written.map(|written| serde_json::from_value(written).unwrap_or_default()))
 }
 
+pub(super) fn each_readable<'de, D: Deserializer<'de>>(
+    found: D,
+) -> std::result::Result<Vec<KeyChange>, D::Error> {
+    let written = match Value::deserialize(found)? {
+        Value::Array(written) => written,
+        other => vec![other],
+    };
+    let read = |one: Value| {
+        let id = one["id"].as_str().unwrap_or("?").to_owned();
+        serde_json::from_value(one).unwrap_or_else(|_| KeyChange {
+            id,
+            ..KeyChange::default()
+        })
+    };
+    Ok(written.into_iter().map(read).collect())
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyChange {
     pub id: String,
@@ -40,7 +57,11 @@ pub struct KeyChange {
     pub to: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        default,
+        rename = "replacedByStore",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub replaced_by_store: bool,
 }
 
@@ -160,13 +181,36 @@ mod tests {
             ..RegistryIndex::default()
         };
 
-        let (sound, problems) = index.with_sound_names();
+        let (sound, problems) = index.checked();
 
         assert_eq!(sound.key_changes, [change("harbour", 1, 2, 1)]);
         assert_eq!(
             problems,
             ["tides: the change of the author's key is not valid"]
         );
+    }
+
+    #[test]
+    fn a_change_that_cannot_be_read_is_reported_and_spoils_nothing_else() {
+        let good = change("harbour", 1, 2, 1);
+        for wrong in [
+            json!({ "id": "tides", "from": 7 }),
+            json!("tides"),
+            json!(null),
+        ] {
+            let written = json!({
+                "packages": [], "keyChanges": [wrong, good],
+                "withdrawn": [{ "id": "mail", "versions": "all", "action": "stop" }],
+            });
+            let index: RegistryIndex = serde_json::from_value(written).expect("an index");
+            let (index, problems) = index.checked();
+            assert_eq!(index.key_changes, std::slice::from_ref(&good));
+            assert_eq!(index.withdrawn.len(), 1);
+            assert_eq!(problems.len(), 1, "{problems:?}");
+        }
+        let no_list = json!({ "packages": [], "keyChanges": "tides" });
+        let index: RegistryIndex = serde_json::from_value(no_list).expect("an index");
+        assert_eq!(index.checked().1.len(), 1);
     }
 
     #[test]

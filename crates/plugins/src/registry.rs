@@ -68,7 +68,12 @@ pub struct RegistryIndex {
     pub generated_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub withdrawn: Vec<WithdrawnEntry>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        rename = "keyChanges",
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "authors::each_readable"
+    )]
     pub key_changes: Vec<KeyChange>,
 }
 
@@ -102,18 +107,27 @@ impl RegistryIndex {
                 problems.push(format!("{}: this cannot be the name of an app", entry.id));
             }
         }
+        let sound = Self {
+            packages,
+            withdrawn,
+            ..self
+        };
+        (sound, problems)
+    }
+
+    #[must_use]
+    pub fn checked(self) -> (Self, Vec<String>) {
+        let (named, mut problems) = self.with_sound_names();
         let (key_changes, forged): (Vec<_>, Vec<_>) =
-            self.key_changes.into_iter().partition(KeyChange::is_sound);
+            named.key_changes.into_iter().partition(KeyChange::is_sound);
         let forged = forged.iter().map(|one| {
             let id = &one.id;
             format!("{id}: the change of the author's key is not valid")
         });
         problems.extend(forged);
         let sound = Self {
-            packages,
-            withdrawn,
             key_changes,
-            ..self
+            ..named
         };
         (sound, problems)
     }

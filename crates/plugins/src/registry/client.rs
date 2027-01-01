@@ -151,3 +151,20 @@ fn artwork_url(index_url: &str, entry: &RegistryPackageEntry, path: &str) -> Res
         .and_then(|base| base.join(&format!("{}/{}/{path}", entry.id, entry.version)))
         .map_err(|_| failed("an address of the registry is not a valid URL"))
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::parsed;
+
+    #[test]
+    fn a_withdrawal_that_cannot_be_read_is_never_passed_over() {
+        let good = json!({ "id": "mail", "versions": "all", "action": "stop" });
+        let index = |withdrawn| json!({ "packages": [], "withdrawn": withdrawn }).to_string();
+
+        assert!(parsed(index(json!([good])).as_bytes()).is_ok());
+        let unreadable = json!([good, { "id": "mail", "action": "stop" }]);
+        assert!(parsed(index(unreadable).as_bytes()).is_err());
+    }
+}
