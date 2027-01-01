@@ -38,6 +38,7 @@ mod instance;
 mod jobs;
 mod leaving;
 mod leaving_ends;
+mod leaving_together;
 mod leftovers;
 mod limits;
 mod limits_2;

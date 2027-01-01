@@ -13,7 +13,7 @@ const BEGIN: &str = include_str!("../sql/leaving/begin.sql");
 const NEXT: &str = include_str!("../sql/leaving/next.sql");
 const FAILED: &str = include_str!("../sql/leaving/failed.sql");
 const PROGRESS: &str = include_str!("../sql/leaving/progress.sql");
-const AGAIN: &str = "UPDATE accounts_leaving SET due_at = 0 WHERE account = $1";
+const AGAIN: &str = include_str!("../sql/leaving/again.sql");
 const WENT_WELL: &str =
     "UPDATE accounts_leaving SET failures = failures - 1 WHERE account = $1 AND failures > 0";
 const IS_LEAVING: &str = "SELECT EXISTS (SELECT FROM accounts_leaving WHERE account = $1)";
@@ -21,7 +21,7 @@ const REMOVE: &str = "DELETE FROM users WHERE id = $1";
 const LET_GO_OF_THE_VANISHED: &str = "SET LOCAL idle_in_transaction_session_timeout = '30s'";
 
 pub const MOST_ENTRIES: i64 = 1000;
-const MOST_HALVINGS: i32 = 6;
+const MOST_HALVINGS: i32 = 10;
 const STUCK_AFTER: i32 = 3;
 const WHILE_SOMEBODY_WAITS: Duration = Duration::from_secs(3);
 const SOMEBODY_ELSE_STEPS: Duration = Duration::from_millis(50);
@@ -192,7 +192,7 @@ impl Steps<'_> {
 
     async fn clear(&self, tx: &mut Tx, leaver: &Leaver) -> Result<Step> {
         tx.hold(&[leaver.account]).await?;
-        let most = self.most >> leaver.failures.clamp(0, MOST_HALVINGS);
+        let most = (self.most >> leaver.failures.clamp(0, MOST_HALVINGS)).max(1);
         let is_empty = self.homes.clear(tx, leaver.account, most).await?;
         let c = tx.conn().await?;
         if !is_empty {

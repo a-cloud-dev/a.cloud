@@ -1,6 +1,8 @@
+use acloud_base::notices::forget_person;
 use acloud_base::{Ctx, Db, Error, Result, Tx};
 use acloud_files::homes::{self, Handover};
 use acloud_files::{Which, find};
+use acloud_people::identity::forget_notices;
 use acloud_people::{Destination, Handed};
 use async_trait::async_trait;
 
@@ -16,6 +18,11 @@ impl Homes {
     pub(crate) const fn new(base: Db, iam: Iam) -> Self {
         Self { base, iam }
     }
+}
+
+async fn is_forgotten(tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
+    let c = tx.conn().await?;
+    Ok(forget_person(c, account, most).await? && forget_notices(c, account, most).await?)
 }
 
 #[async_trait]
@@ -49,7 +56,7 @@ impl acloud_people::Homes for Homes {
     }
 
     async fn clear(&self, tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
-        homes::clear(tx, account, most).await
+        Ok(homes::clear(tx, account, most).await? && is_forgotten(tx, account, most).await?)
     }
 
     async fn require_folders(&self, user: i64, folders: &[i64]) -> Result<()> {

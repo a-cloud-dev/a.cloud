@@ -22,7 +22,7 @@ const EMPTY: &str = include_str!("../sql/homes/empty.sql");
 const CLOSE: &str = "UPDATE nodes SET trashed_at = $2, etag = fresh_etag()
     WHERE owner_id = $1 AND parent_id IS NULL";
 const IS_EMPTY: &str = include_str!("../sql/homes/clear/is_empty.sql");
-const CLEAR: [&str; 8] = [
+const CLEAR: [&str; 12] = [
     include_str!("../sql/homes/clear/versions.sql"),
     include_str!("../sql/homes/clear/files.sql"),
     include_str!("../sql/homes/clear/trashed.sql"),
@@ -31,6 +31,10 @@ const CLEAR: [&str; 8] = [
     include_str!("../sql/homes/clear/drafts.sql"),
     include_str!("../sql/homes/clear/activity.sql"),
     include_str!("../sql/homes/clear/comments.sql"),
+    include_str!("../sql/homes/clear/given.sql"),
+    include_str!("../sql/homes/clear/received.sql"),
+    include_str!("../sql/homes/clear/stars.sql"),
+    include_str!("../sql/homes/clear/properties.sql"),
 ];
 
 #[derive(Clone, Copy, Debug)]
