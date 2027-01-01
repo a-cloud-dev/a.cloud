@@ -14,6 +14,8 @@ const keep = { preserveScroll: true, preserveState: true } as const
 
 type Props = { accounts: DeletedAccountView[]; users: AdminUser[]; teams: TeamFolderView[] }
 
+const hasHandedOver = ({ leaving }: DeletedAccountView) => leaving?.receiver != null && leaving.done > 0
+
 export function DeletedAccounts({ accounts, users, teams }: Props) {
   const t = useT()
   const format = useFormat()
@@ -60,7 +62,7 @@ export function DeletedAccounts({ accounts, users, teams }: Props) {
       {chosen ? (
         <ConfirmDialog
           title={t('admin.users.kept.purgeTitle', { name: chosen.displayName })}
-          description={t('admin.users.kept.purgeBody', { files: format.number(chosen.files), folders: format.number(chosen.folders) })}
+          description={t(hasHandedOver(chosen) ? 'admin.users.kept.purgeHanded' : 'admin.users.kept.purgeBody', { files: format.number(chosen.files), folders: format.number(chosen.folders) })}
           confirmLabel={t('admin.users.kept.purge')}
           onConfirm={() => purge(chosen)}
           onCancel={() => setChosen(null)}

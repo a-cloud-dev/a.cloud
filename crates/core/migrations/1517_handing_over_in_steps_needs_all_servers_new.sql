@@ -99,6 +99,28 @@ CREATE FUNCTION public.waiting_folders(receiver bigint) RETURNS TABLE(id bigint,
     SELECT walk.id, walk.is_open FROM walk
 $$;
 
+CREATE FUNCTION public.entries_at_home(account bigint) RETURNS TABLE(files bigint, folders bigint)
+    LANGUAGE sql STABLE PARALLEL SAFE
+    AS $$
+    WITH RECURSIVE holders AS MATERIALIZED (
+        SELECT $1 AS id
+        UNION
+        SELECT unnest(ARRAY[l.receiver, l.earlier]) FROM public.accounts_leaving l WHERE l.account = $1
+    ),
+    folders AS MATERIALIZED (
+        SELECT n.id, n.parent_id FROM public.nodes n
+        WHERE n.is_dir AND n.owner_id IN (SELECT h.id FROM holders h)
+    ),
+    walk AS (
+        SELECT home.id FROM public.nodes home WHERE home.owner_id = $1 AND home.parent_id IS NULL
+        UNION ALL
+        SELECT f.id FROM walk w JOIN folders f ON f.parent_id = w.id
+    )
+    SELECT count(*) FILTER (WHERE NOT n.is_dir), count(*) FILTER (WHERE n.is_dir)
+    FROM public.nodes n
+    WHERE n.owner_id IN (SELECT h.id FROM holders h) AND n.parent_id IN (SELECT w.id FROM walk w)
+$$;
+
 CREATE FUNCTION public.nobody_leaves_while_receiving() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'pg_temp'

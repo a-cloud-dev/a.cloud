@@ -115,3 +115,12 @@ test('a hand-over that keeps failing offers another try, another receiver and de
   await expect.poll(() => seen[0]?.url).toMatch(/\/admin\/users\/9$/)
   expect(seen[0]?.data).toEqual({ mode: 'user', targetId: 4 })
 })
+
+test('deleting for good says that files already handed over go as well', async () => {
+  const stopped = { done: 3, all: 4000, isStuck: true, hasAWayOut: true, nextAt: 60, receiver: RECEIVER }
+  await show([{ ...LEAVER, leaving: stopped }])
+
+  await press('Delete for good')
+
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('1,234 files and 56 folders are removed for good, including those already handed over. This cannot be undone.')
+})

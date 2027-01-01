@@ -97,6 +97,7 @@ export const enAdminUsers = {
   'error.code.account_being_deleted': 'This is already being deleted and cannot be restored.',
   'admin.users.kept.purgeTitle': 'Delete “{name}” for good?',
   'admin.users.kept.purgeBody': '{files} files and {folders} folders are removed for good. This cannot be undone.',
+  'admin.users.kept.purgeHanded': '{files} files and {folders} folders are removed for good, including those already handed over. This cannot be undone.',
   'admin.leaving.of': 'Deleting {name}',
   'admin.leaving.progress': 'Being deleted: {done} of {all} files and folders. You can close this page.',
   'admin.leaving.versions': 'Being deleted: older versions first, then {all} files and folders. You can close this page.',

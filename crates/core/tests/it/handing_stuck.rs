@@ -8,7 +8,7 @@ use sqlx::PgPool;
 
 use crate::common::*;
 use crate::handing_over::{all_adds_up, begun};
-use crate::leaving::{Tree, administrator, count, small_steps, tree_of};
+use crate::leaving::{OWNED, Tree, administrator, count, small_steps, tree_of};
 
 const TEST: By<'static> = By::System("test");
 const AN_HOUR: i64 = 3600;
@@ -150,4 +150,51 @@ async fn what_keeps_failing_can_be_deleted_for_good(db: PgPool) {
     assert_eq!(count(&w.db, there, kept).await, 1);
     assert!(users.find(tree.person).await.is_err());
     all_adds_up(&w).await;
+}
+
+async fn stopped_halfway(db: PgPool) -> Stuck {
+    let stuck = stuck(db).await;
+    let Stuck { w, taker, tree, .. } = &stuck;
+    let handed = count(&w.db, OWNED, *taker).await;
+    assert!(handed > 1, "some are handed over already");
+    assert!(
+        count(&w.db, OWNED, tree.person).await > 2,
+        "and some are not"
+    );
+    fails(w, tree.person, *taker, 10).await;
+    for_an_hour(w).await;
+    stuck
+}
+
+#[sqlx::test]
+async fn deleting_for_good_names_what_was_handed_over_too(db: PgPool) {
+    let Stuck { w, tree, .. } = stopped_halfway(db).await;
+    let whole = tree_of(&w, "whole").await.person;
+    let plan = w.cloud.users.deletion_plan(whole).await.unwrap();
+
+    let deleted = w.cloud.users.deleted().await.unwrap();
+
+    let shown = deleted.iter().find(|one| one.user.id == tree.person);
+    let shown = shown.unwrap();
+    assert_eq!(shown.files, plan.files);
+    let with_the_new_one = plan.folders + 1;
+    assert_eq!(shown.folders, with_the_new_one);
+}
+
+#[sqlx::test]
+async fn another_receiver_needs_room_for_what_was_handed_over_too(db: PgPool) {
+    let Stuck { w, third, tree, .. } = stopped_halfway(db).await;
+    let whole = tree_of(&w, "whole").await.person;
+    let all = count(&w.db, OWNED, whole).await;
+    let most = "UPDATE users SET max_nodes = $2 WHERE id = $1";
+    let limited = sqlx::query(most).bind(third).bind(all);
+    limited.execute(&w.db).await.unwrap();
+    let users = &w.cloud.users;
+
+    let full = users.begin_hand_over(&TEST, tree.person, Fate::ToUser(third));
+    assert!(matches!(full.await, Err(Error::QuotaExceeded)));
+
+    let roomier = sqlx::query(most).bind(third).bind(all + 2);
+    roomier.execute(&w.db).await.unwrap();
+    begun(&w, tree.person, Fate::ToUser(third)).await;
 }

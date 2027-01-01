@@ -97,6 +97,7 @@ export const deAdminUsers = {
   'error.code.account_being_deleted': 'Das wird schon gelöscht und lässt sich nicht wiederherstellen.',
   'admin.users.kept.purgeTitle': '„{name}“ endgültig löschen?',
   'admin.users.kept.purgeBody': '{files} Dateien und {folders} Ordner werden für immer entfernt. Das lässt sich nicht rückgängig machen.',
+  'admin.users.kept.purgeHanded': '{files} Dateien und {folders} Ordner werden für immer entfernt, auch die schon übergebenen. Das lässt sich nicht rückgängig machen.',
   'admin.leaving.of': 'Löschen von {name}',
   'admin.leaving.progress': 'Wird gelöscht: {done} von {all} Dateien und Ordnern. Du kannst die Seite schließen.',
   'admin.leaving.versions': 'Wird gelöscht: zuerst ältere Versionen, dann {all} Dateien und Ordner. Du kannst die Seite schließen.',
