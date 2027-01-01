@@ -6,6 +6,7 @@ use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
+use super::artifacts::ComponentStaging;
 use super::check_scope;
 use super::door::{Entered, enter};
 use super::error::ComponentError;
@@ -145,6 +146,15 @@ pub async fn subscriptions(
     scope: &str,
     artifacts: &[ArtifactRef],
 ) -> acloud_base::Result<Vec<ComponentSubscription>> {
+    subscriptions_with(tx, scope, artifacts, None).await
+}
+
+pub(super) async fn subscriptions_with(
+    tx: &mut PgConnection,
+    scope: &str,
+    artifacts: &[ArtifactRef],
+    offered: Option<&ComponentStaging<'_>>,
+) -> acloud_base::Result<Vec<ComponentSubscription>> {
     let (plugins, digests): (Vec<&str>, Vec<&str>) = artifacts
         .iter()
         .map(|one| (one.plugin.as_str(), one.digest.as_str()))
@@ -153,6 +163,9 @@ pub async fn subscriptions(
         .bind(scope)
         .bind(plugins)
         .bind(digests)
+        .bind(offered.map(|one| one.artifact.plugin_id))
+        .bind(offered.map(|one| one.artifact.digest))
+        .bind(offered.map(|one| one.manifest))
         .fetch_all(tx)
         .await?)
 }

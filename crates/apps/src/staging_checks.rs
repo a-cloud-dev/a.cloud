@@ -6,9 +6,15 @@ use super::artifacts::ComponentStaging;
 use super::interface::Interface;
 use super::resolve::MAX_COMPONENT_INTERFACES;
 
+pub(super) fn check_declared(staging: &ComponentStaging<'_>) -> Result<()> {
+    check_interfaces(staging)?;
+    check_webhooks(staging)?;
+    check_servers(staging)
+}
+
 const WEBHOOK_HANDLER: &str = "acloud:platform/webhook-handler@1.0.0";
 
-pub(super) fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
+fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
     let is_named = staging.manifest["webhooks"]
         .as_object()
         .is_some_and(|all| !all.is_empty());
@@ -24,7 +30,7 @@ pub(super) fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
 
 const SERVERS_SCOPE: &str = "acloud:platform/servers";
 
-pub(super) fn check_servers(staging: &ComponentStaging<'_>) -> Result<()> {
+fn check_servers(staging: &ComponentStaging<'_>) -> Result<()> {
     let is_named = staging.manifest["servers"]
         .as_object()
         .is_some_and(|all| !all.is_empty());
@@ -40,7 +46,7 @@ pub(super) fn check_servers(staging: &ComponentStaging<'_>) -> Result<()> {
     ))
 }
 
-pub(super) fn check_interfaces(staging: &ComponentStaging<'_>) -> Result<()> {
+fn check_interfaces(staging: &ComponentStaging<'_>) -> Result<()> {
     let imports: Vec<&str> = staging
         .imports
         .iter()

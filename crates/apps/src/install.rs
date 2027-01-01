@@ -2,12 +2,16 @@ use acloud_base::{Db, Tx};
 use acloud_people::By;
 use sqlx::PgConnection;
 
-use super::artifacts::{ComponentStaging, Returned, require_same_source, set_desired_on, stage_on};
+use super::artifacts::{
+    ComponentStaging, Returned, require_same_source, set_desired_on, stage_on, staged_by,
+    version_is_taken,
+};
 use super::check_scope;
-use super::door::{Entered, enter, enter_to_try};
+use super::door::{Entered, enter, enter_to_look};
 use super::error::ComponentError;
-use super::generations::{Candidates, Generation, load_candidates, load_graph};
+use super::generations::{Candidates, Generation, active_generation, load_candidates, load_graph};
 use super::held::Held;
+use super::judge::require_welcome;
 use super::model::PluginArtwork;
 use super::pages::ComponentPage;
 use super::placing::{Known, place, refused_for};
@@ -15,7 +19,7 @@ use super::reach::require_known_reach;
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
-use super::subscriptions::{ComponentSubscription, subscriptions};
+use super::subscriptions::{ComponentSubscription, subscriptions, subscriptions_with};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
 use super::trust::trusts;
 use super::withdrawals::refuse_offered;
@@ -144,14 +148,17 @@ pub async fn preview(
     by: &By<'_>,
 ) -> Result<Vec<ComponentSubscription>, ComponentError> {
     check_scope(scope)?;
-    let mut tx = db.begin();
-    let c = tx.conn().await?;
     let plugin = staging.artifact.plugin_id;
-    let (entered, state) = enter_to_try(c, (plugin, scope), by).await?;
-    let mut members = other_members(c, scope, state.active_generation, plugin).await?;
+    let mut asking = db.begin();
+    let entered = enter_to_look(asking.conn().await?, plugin, by).await?;
+    drop(asking);
+    let mut snapshot = db.snapshot().await?;
+    let c = snapshot.conn().await?;
+    require_welcome(c, staging, &entered).await?;
+    let active = active_generation(c, scope).await?;
+    let mut members = other_members(c, scope, active, plugin).await?;
     members.push(ArtifactRef::new(plugin, staging.artifact.digest));
-    drop(admit(c, staging, &entered).await?);
-    Ok(subscriptions(c, scope, &members).await?)
+    Ok(subscriptions_with(c, scope, &members, Some(staging)).await?)
 }
 
 pub async fn install(
@@ -232,16 +239,9 @@ pub(super) async fn admit(
     let artifact = staging.artifact;
     require_same_source(tx, staging).await?;
     refuse_offered(tx, staging).await?;
-    let staged_by: Option<String> = sqlx::query_scalar(
-        "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
-    )
-    .bind(artifact.plugin_id)
-    .bind(artifact.digest)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let admitted = match staged_by {
+    let admitted = match staged_by(tx, artifact).await? {
         Some(authority) => (authority == artifact.authority).then(Returned::default),
-        None if version_is_taken(tx, staging).await? => None,
+        None if version_is_taken(tx, artifact).await? => None,
         None => stage_on(tx, staging, entered).await?,
     };
     let returned = admitted.ok_or(ComponentError::AdmissionRefused)?;
@@ -258,19 +258,4 @@ pub(super) async fn admit(
     .execute(&mut *tx)
     .await?;
     Ok(returned)
-}
-
-async fn version_is_taken(
-    tx: &mut PgConnection,
-    staging: &ComponentStaging<'_>,
-) -> Result<bool, ComponentError> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM plugin_component_versions
-         WHERE plugin_id = $1 AND version = $2 AND digest <> $3)",
-    )
-    .bind(staging.artifact.plugin_id)
-    .bind(staging.artifact.version)
-    .bind(staging.artifact.digest)
-    .fetch_one(tx)
-    .await?)
 }

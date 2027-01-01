@@ -16,6 +16,7 @@ mod install;
 mod installed;
 mod interface;
 mod inventory;
+mod judge;
 mod kept_encodings;
 mod left;
 mod live;

@@ -18,7 +18,7 @@ use super::files::{PackageFile, store_files};
 use super::generations::lock_scope;
 use super::reach::require_known_reach;
 use super::resolve::ComponentImport;
-use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
+use super::staging_checks::check_declared;
 use super::versions::remember;
 use super::withdrawals::refuse_offered;
 use acloud_rights::audit::record_by;
@@ -90,14 +90,40 @@ pub(super) async fn require_same_source(
     }
 }
 
+pub(super) async fn staged_by(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> Result<Option<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
+    )
+    .bind(artifact.plugin_id)
+    .bind(artifact.digest)
+    .fetch_optional(c)
+    .await?)
+}
+
+pub(super) async fn version_is_taken(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plugin_component_versions
+         WHERE plugin_id = $1 AND version = $2 AND digest <> $3)",
+    )
+    .bind(artifact.plugin_id)
+    .bind(artifact.version)
+    .bind(artifact.digest)
+    .fetch_one(c)
+    .await?)
+}
+
 pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
     entered: &Entered<'_>,
 ) -> std::result::Result<Option<Returned>, ComponentError> {
-    check_interfaces(staging)?;
-    check_webhooks(staging)?;
-    check_servers(staging)?;
+    check_declared(staging)?;
     let artifact = staging.artifact;
     hold(&mut *tx, &[artifact.blob_hash]).await?;
     if !insert_identity(tx, staging, entered.by).await? {
@@ -207,22 +233,67 @@ async fn claim_publisher(
     .bind(artifact.authority)
     .execute(&mut *tx)
     .await?;
+    let has_owner = require_own_publisher(tx, artifact).await?;
+    Ok(has_owner.then_some(returned))
+}
+
+async fn require_own_publisher(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> std::result::Result<bool, ComponentError> {
     let owner: Option<String> = sqlx::query_scalar(
         "SELECT authority FROM plugin_component_publishers WHERE plugin_id = $1",
     )
     .bind(artifact.plugin_id)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(c)
     .await?;
     match owner {
         Some(owner) if owner != artifact.authority => Err(ComponentError::ForeignPublisher {
             plugin: artifact.plugin_id.to_owned(),
         }),
-        owner => Ok(owner.map(|_| returned)),
+        owner => Ok(owner.is_some()),
     }
+}
+
+pub(super) async fn require_known_publisher(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> std::result::Result<(), ComponentError> {
+    refuse_left_data(c, artifact).await?;
+    require_own_publisher(c, artifact).await.map(drop)
+}
+
+pub(super) async fn is_removed(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> Result<bool> {
+    let removed = sqlx::query_scalar(REMOVED).bind(artifact.plugin_id);
+    Ok(removed.fetch_one(c).await?)
+}
+
+async fn refuse_left_data(
+    c: &mut PgConnection,
+    artifact: ComponentArtifact<'_>,
+) -> std::result::Result<(), ComponentError> {
+    let is_left_by_another: bool = sqlx::query_scalar(LEFT_BY_ANOTHER)
+        .bind(artifact.plugin_id)
+        .bind(artifact.authority)
+        .fetch_one(c)
+        .await?;
+    if !is_left_by_another {
+        return Ok(());
+    }
+    Err(ComponentError::LeftData {
+        plugin: artifact.plugin_id.to_owned(),
+    })
 }
 
 const REMOVED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_data_owners
     WHERE plugin_id = $1 AND removed_at IS NOT NULL)";
+const LEFT_BY_ANOTHER: &str = "SELECT EXISTS (SELECT 1 FROM plugin_data_owners d
+    WHERE d.plugin_id = $1 AND d.authority <> $2
+      AND NOT EXISTS (SELECT 1 FROM plugin_component_publishers p
+          WHERE p.plugin_id = d.plugin_id))";
 
 async fn claim_data(
     tx: &mut PgConnection,
@@ -231,10 +302,7 @@ async fn claim_data(
     acloud_store::lock_app(tx, artifact.plugin_id)
         .await
         .map_err(acloud_base::Error::from)?;
-    let was_removed: bool = sqlx::query_scalar(REMOVED)
-        .bind(artifact.plugin_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let was_removed = is_removed(tx, artifact).await?;
     sqlx::query(
         "INSERT INTO plugin_data_owners AS kept (plugin_id, authority, name)
          SELECT id, $2, coalesce(manifest_json ->> 'name', id)
@@ -246,21 +314,7 @@ async fn claim_data(
     .bind(artifact.authority)
     .execute(&mut *tx)
     .await?;
-    let is_left_by_another: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM plugin_data_owners d
-             WHERE d.plugin_id = $1 AND d.authority <> $2
-               AND NOT EXISTS (SELECT 1 FROM plugin_component_publishers p
-                   WHERE p.plugin_id = d.plugin_id))",
-    )
-    .bind(artifact.plugin_id)
-    .bind(artifact.authority)
-    .fetch_one(&mut *tx)
-    .await?;
-    if is_left_by_another {
-        return Err(ComponentError::LeftData {
-            plugin: artifact.plugin_id.to_owned(),
-        });
-    }
+    refuse_left_data(tx, artifact).await?;
     Ok(Returned(was_removed.then(|| artifact.plugin_id.to_owned())))
 }
 

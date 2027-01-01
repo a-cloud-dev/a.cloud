@@ -44,6 +44,34 @@ fn wanted(manifest: &Value) -> impl Iterator<Item = (&'static str, String)> {
     paths.chain(properties)
 }
 
+async fn require_unheld(
+    c: &mut PgConnection,
+    plugin: &str,
+    (kind, value): (&str, &str),
+) -> Result<(), ComponentError> {
+    let holder: Option<(String, String)> = sqlx::query_as(OVERLAP)
+        .bind(plugin)
+        .bind(kind)
+        .bind(value)
+        .fetch_optional(c)
+        .await?;
+    match holder {
+        Some((plugin, claim)) => Err(ComponentError::Claimed { claim, plugin }),
+        None => Ok(()),
+    }
+}
+
+pub(super) async fn require_free(
+    c: &mut PgConnection,
+    plugin: &str,
+    manifest: &Value,
+) -> Result<(), ComponentError> {
+    for (kind, value) in wanted(manifest) {
+        require_unheld(c, plugin, (kind, &value)).await?;
+    }
+    Ok(())
+}
+
 pub(super) async fn add_claims(
     tx: &mut PgConnection,
     plugin: &str,
@@ -55,18 +83,7 @@ pub(super) async fn add_claims(
     }
     sqlx::query(ONE_AT_A_TIME).execute(&mut *tx).await?;
     for (kind, value) in asked {
-        let holder: Option<(String, String)> = sqlx::query_as(OVERLAP)
-            .bind(plugin)
-            .bind(kind)
-            .bind(&value)
-            .fetch_optional(&mut *tx)
-            .await?;
-        if let Some((holder, held)) = holder {
-            return Err(ComponentError::Claimed {
-                claim: held,
-                plugin: holder,
-            });
-        }
+        require_unheld(tx, plugin, (kind, &value)).await?;
         sqlx::query(CLAIM)
             .bind(plugin)
             .bind(kind)

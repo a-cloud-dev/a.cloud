@@ -155,6 +155,25 @@ const fn refused(plugin: String, stranger: Stranger, was_removed: bool) -> Compo
     }
 }
 
+fn path_of<'a>(
+    keys: &'a Keys,
+    staging: &ComponentStaging<'a>,
+    was_removed: bool,
+) -> std::result::Result<Vec<&'a str>, ComponentError> {
+    let app = staging.artifact.plugin_id;
+    keys.admits(app, staging.author)
+        .map_err(|stranger| refused(app.to_owned(), stranger, was_removed))
+}
+
+pub(super) async fn require_known_author(
+    c: &mut PgConnection,
+    staging: &ComponentStaging<'_>,
+    was_removed: bool,
+) -> std::result::Result<(), ComponentError> {
+    let keys = Keys::load(c, staging.artifact.plugin_id).await?;
+    path_of(&keys, staging, was_removed).map(drop)
+}
+
 pub(super) async fn claim_author(
     c: &mut PgConnection,
     staging: &ComponentStaging<'_>,
@@ -163,9 +182,7 @@ pub(super) async fn claim_author(
 ) -> std::result::Result<(), ComponentError> {
     let app = staging.artifact.plugin_id;
     let keys = Keys::load(c, app).await?;
-    let path = keys
-        .admits(app, staging.author)
-        .map_err(|stranger| refused(app.to_owned(), stranger, was_removed))?;
+    let path = path_of(&keys, staging, was_removed)?;
     if path.is_empty() {
         return Ok(());
     }

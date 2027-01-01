@@ -1665,6 +1665,8 @@ tests = [
   "server/tests/component_http/store_moved.rs::a_source_that_moved_offers_only_what_its_new_address_lists",
   "server/tests/component_http/store_moved.rs::a_source_that_moved_to_a_silent_address_offers_nothing_old",
   "server/tests/component_http/store_together.rs::apps_confirmed_together_are_all_installed",
+  "crates/core/tests/component_activation/offered.rs::pages_of_offers_open_beside_an_install_and_beside_each_other",
+  "crates/core/tests/component_activation/offered.rs::the_page_of_an_offer_says_what_the_install_says",
   "server/tests/component_http/store_reading.rs::new_apps_appear_without_anyone_asking_for_them",
   "crates/core/tests/plugin_registry.rs::a_new_cloud_trusts_its_own_store",
   "crates/core/tests/plugin_registry.rs::a_source_with_the_same_key_moves_and_forgets_what_the_old_address_said",

@@ -60,11 +60,11 @@ async fn what_a_new_app_would_get_stays_within_its_statements() {
         .await;
 
     offer.within(&bounds(&[
-        ("other", 49),
-        ("person", 6),
+        ("other", 40),
+        ("person", 5),
         ("ping", 12),
         ("session", 2),
-        ("transaction", 4),
+        ("transaction", 6),
     ]));
 }
 

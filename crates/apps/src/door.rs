@@ -12,7 +12,7 @@ pub(super) use of_pools::{enter_pool, found_pool};
 
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
-use super::generations::{ScopeState, lock_scope};
+use super::generations::lock_scope;
 use super::resolve::Graph;
 use super::stopped::{Stopped, first_stopped};
 use super::wired::wired;
@@ -133,19 +133,18 @@ pub async fn enter<'a>(
     Ok(entered)
 }
 
-pub(super) async fn enter_to_try<'a>(
+pub(super) async fn enter_to_look<'a>(
     c: &mut PgConnection,
-    (app, scope): (&str, &str),
+    app: &str,
     by: &'a By<'_>,
-) -> Result<(Entered<'a>, ScopeState), ComponentError> {
+) -> Result<Entered<'a>, ComponentError> {
     let managing = by.managing(c, Ability::WriteApps).await?;
-    let state = lock_scope(c, scope).await?;
     let entered = Entered {
         by: managing.by,
         reach: managing.reach,
     };
     entered.require(c, [app]).await?;
-    Ok((entered, state))
+    Ok(entered)
 }
 
 #[derive(Clone, Copy, Default)]

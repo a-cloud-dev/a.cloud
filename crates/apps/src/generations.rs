@@ -79,6 +79,18 @@ pub(super) async fn lock_scope(
     Ok(sqlx::query_as(LOCK_SCOPE).bind(scope).fetch_one(tx).await?)
 }
 
+pub(super) async fn active_generation(
+    c: &mut PgConnection,
+    scope: &str,
+) -> acloud_base::Result<i64> {
+    let active = "SELECT active_generation FROM plugin_component_scopes WHERE scope = $1";
+    let found: Option<i64> = sqlx::query_scalar(active)
+        .bind(scope)
+        .fetch_optional(c)
+        .await?;
+    Ok(found.unwrap_or_default())
+}
+
 pub(super) async fn bump_revision(tx: &mut PgConnection, scope: &str) -> acloud_base::Result<()> {
     sqlx::query("UPDATE plugin_component_scopes SET revision = revision + 1 WHERE scope = $1")
         .bind(scope)

@@ -9,14 +9,13 @@ use super::apps::{Function, constants_writing, functions, leading_to, writers};
 
 const APPS: &str = "crates/apps";
 const PLATFORM: &str = "crates/platform";
-pub(super) const DOORS: [&str; 7] = [
+pub(super) const DOORS: [&str; 6] = [
     "destroy",
     "enter",
     "enter_everything",
     "enter_pool",
     "enter_source",
     "enter_to_adopt",
-    "enter_to_try",
 ];
 const OF_AN_APP: [&str; 4] = [
     "plugin_component_settings",
@@ -24,7 +23,7 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 21] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 22] = [
     (
         APPS,
         "begin_run",
@@ -47,6 +46,11 @@ const PAST_THE_DOOR: [(&str, &str, &str); 21] = [
         "it undoes only what a failed change of the manager itself brought, also when its key has ended",
     ),
     (APPS, "plan_switch", "it only looks and rolls back"),
+    (
+        APPS,
+        "preview",
+        "it only looks, in a snapshot that cannot write",
+    ),
     (
         APPS,
         "remove_outdated",

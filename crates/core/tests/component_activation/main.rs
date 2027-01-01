@@ -10,6 +10,7 @@ mod index_age;
 mod index_age_restored;
 mod install;
 mod managed;
+mod offered;
 mod outdated;
 mod platform_rights;
 mod pools;
