@@ -1,5 +1,7 @@
 # Apps from a file
 
+*Available since a.cloud 0.8.5.*
+
 A **manager**, for example `terraform-prod`, keeps apps, their settings and their sources as a file says. It signs in at `/manage/v1` with a key that an administrator makes. An administrator uses the pages as before; what a file manages is locked there.
 
 ## Keys
@@ -14,6 +16,7 @@ A **manager**, for example `terraform-prod`, keeps apps, their settings and thei
 | `apps:write` | Planning, and changing what an app already may do: a new or an earlier version that may do nothing more than the running one, settings, on and off. A secret that is stored already with the same value and address needs nothing more |
 | `apps:approve` | Everything that lets an app do more: permissions, addresses, ports, servers and the own network, connections, events, public paths, calls from outside, functions for other apps, tools for AI agents, kinds of files, every new value and every new address of a secret, trust in a signing key |
 | `sources:write` | Adding, moving and trusting sources. A key without it may use a source that the file describes exactly as it stands; for every other one, also one that does not exist, it gets the same answer. Only for keys that are not limited to named apps, as a source reaches every app |
+| `pools:write` | Making, changing and removing [pools of servers](#pools-of-servers-a-trial) and putting apps into them. A key without it may describe the pool its app is in exactly as it stands; for every other one, also one that does not exist, it gets the same answer. Only for keys that are not limited to named apps |
 
 `apps:write` together with `apps:approve` is nearly an administrator. No key deletes the data of an app, makes keys, touches sign-in or the trail, or reads content.
 
@@ -33,7 +36,7 @@ The program `acloud` does this from any machine, also from a pipeline. It needs 
 | Command | Does |
 | --- | --- |
 | `acloud export > acloud.toml` | Writes the present state as a file. Secrets are named, never written |
-| `acloud adopt chat --source official` | Takes in apps and sources that were set up by hand, without changing them |
+| `acloud adopt chat --source official --pool talk` | Takes in apps, sources and pools that were set up by hand, without changing them |
 | `acloud settings chat@0.4.0` | Lists the settings a version offers |
 | `acloud plan` | Shows what would change, first everything that gives an app more rights, and changes nothing |
 | `acloud apply` | Shows the plan and asks. Without a terminal it needs `--yes` or `--seen` |
@@ -82,9 +85,10 @@ An apply that an administrator ended is refused with 1 and not with 4, so that n
 | `version` | The form of this answer, now 1. It rises when a field changes its meaning or goes; new fields may come without it |
 | `seen` | The mark for `--seen` |
 | `isChanging` | Whether anything would change |
+| `pools` | Each pool of the file with `pool`, `mark` (none when it stays), the servers wanted before and after as `from` and `to`, and `running`: how many run now. `running` is not covered by the mark for `--seen` |
 | `sources` | Each new, moved or newly trusted source with `mark`, `url`, `publicKey` and `isNewlyTrusted` |
 | `apps` | Each app with its `source` (empty when none is recorded), `action` (`install`, `update`, `change`, `remove`, `nothing`), `from`, `to`, `changes` and `notes` |
-| `changes` | `mark` (`add`, `change`, `remove`), `part` (`permission`, `connection`, `event`, `server`, `secret`, `setting`, `itself`, `switch`), `name`, the sentence `says`, and `widens` when the app may do more afterwards |
+| `changes` | `mark` (`add`, `change`, `remove`), `part` (`permission`, `connection`, `event`, `server`, `secret`, `setting`, `itself`, `switch`, `pool`), `name`, the sentence `says`, and `widens` when the app may do more afterwards |
 
 ## Plan and apply
 
@@ -113,9 +117,30 @@ Of the refusals with 409, only `busy` and `changed` mean "try again". With every
 - The mark covers whether a value is new, not which one it is. If somebody puts a second new value into the variable between `plan` and `apply --seen`, the second one is written.
 - A key without `apps:approve` cannot use `plan` to find out a stored secret by guessing. After ten wrong values for one secret of an app, all such keys of this manager get 429 with the code `throttled` for up to an hour, also for the right value, and the audit log tells it once. The stored value itself is never counted. Whoever plans a new value again and again with such a key reaches this limit too; let a key with `apps:approve` write it.
 - When a source or a package cannot be read, only a key with `sources:write` is told why. Others get the name of the source. The same key is told when an entry of a source was passed over, for example a change of an author's key that is not valid.
-- Pools are refused for now.
+- `most`, a share of a server for one app, is refused. Give the app a pool instead.
 
 Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`; an administrator can end it at once on the page Managed from a file. A run that cannot be taken back is logged and stops no other. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.
+
+## Pools of servers: a trial
+
+What a pool does stands in [Services](services.md#pools-named-apps-on-named-servers-a-trial). In the file:
+
+```toml
+[pools.talk]
+servers = 3
+
+[apps.chat]
+version = "0.4.0"
+pool = "talk"
+```
+
+- `servers` is how many you want, from 1 to 100. **a.cloud starts none.** Start them yourself with `ACLOUD_POOL=talk`; `plan` says how many run, and `apply` ends with the pools that lack some.
+- `plan` refuses more servers than the database accepts connections for, and a pool that does not exist. The servers that run count with the connections they report, also those in no pool or beyond the wanted number; each missing one counts as much as the server that answers.
+- An app that comes into a pool stands under "More rights", because it may use all of those servers. It gets no new permission and needs no `apps:approve`, only `pools:write` and `apps:write`.
+- An app without `pool` works on the general servers. If it is in a pool and the key lacks `pools:write`, it stays there and the plan says so.
+- A pool that is missing in the file stays, and the plan says so. With `--remove` it goes. If an app that the file does not manage works in it, `plan` refuses and names the app: take it out first.
+- `acloud export` writes every pool for a key with `pools:write`, for others only the pools of the apps they see. No other app in such a pool is named.
+- A pool in the file is locked like an app: nobody else changes it or puts apps into it. Taking an app out of it stays open to whoever may change that app; through a file this needs `pools:write` too. When an administrator ends the management, the pool is listed under "Managed from a file" until it is allowed again.
 
 ## What is locked
 

@@ -21,11 +21,27 @@ fn key(seed: u8) -> String {
     hex::encode(signer(seed).verifying_key().to_bytes())
 }
 
-fn written(shelf: &Shelf, version: &str, (named, by): (u8, u8)) {
-    let path = format!("/{APP}-{version}.acpkg");
+fn signed(shelf: &Shelf, (app, version): (&str, &str), (named, by): (u8, u8)) {
+    let path = format!("/{app}-{version}.acpkg");
     let package = shelf.files.read().expect("files")[&path].clone();
     let author = json!({ "key": key(named), "signature": sign_bytes(&package, &signer(by)) });
-    shelf.relist(APP, &[("authorSignature", author)]);
+    shelf.relist(app, &[("authorSignature", author)]);
+}
+
+fn written(shelf: &Shelf, version: &str, by: (u8, u8)) {
+    signed(shelf, (APP, version), by);
+}
+
+pub fn with_an_author(shelf: &Shelf, app: &str, version: &str) {
+    signed(shelf, (app, version), (1, 1));
+}
+
+pub async fn asked_about(world: &World, shelf: &Shelf, app: &str) -> Value {
+    let (old, new) = (key(1), key(2));
+    let change = json!({ "id": app, "from": old, "to": new, "replacedByStore": true });
+    shelf.announce(&[("keyChanges", json!([change]))]);
+    world.sync().await;
+    json!({ "oldKey": old, "newKey": new, "accepts": true })
 }
 
 fn put_out(shelf: &Shelf, version: &'static str, author: Option<u8>) {
@@ -188,10 +204,7 @@ async fn a_removed_app_keeps_its_author_as_long_as_its_data_stays() {
     shelf.announce(&[("keyChanges", json!([change(1, 2)]))]);
     world.sync().await;
     let app = format!("/admin/apps/{APP}");
-    let off = json!({ "enabled": false });
-    world
-        .admin_send("PUT", &format!("{app}/enabled"), off)
-        .await;
+    world.turn_off(APP).await;
     let (status, body) = world.admin_send("DELETE", &app, json!({})).await;
     assert_eq!(status, 302, "{body}");
 

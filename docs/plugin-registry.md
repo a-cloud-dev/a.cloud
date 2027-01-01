@@ -30,7 +30,7 @@ python3 -m http.server --bind 127.0.0.1 --directory ../published 8099
 
 ## Trust it on a server
 
-An administrator, under **Administration**, **App sources**:
+An administrator, under **Administration**, **App sources** (named so since a.cloud 0.8.5; before, it is **Plugin store** under **Advanced**, and the tabs are called **Registries** and **Plugin engine**):
 
 1. Tab **Sources**, **Add source**: a name, the address of `index.json` and the public key. Compare the key with the one the publisher gave you over another way.
 2. **Check now** reads the list.
@@ -39,13 +39,15 @@ An administrator, under **Administration**, **App sources**:
 
 Turning the trust off stops the apps from this registry at once.
 
-The server remembers from which source an app was installed, and only that source can update or withdraw it. An app without a recorded source, installed before servers kept it, cannot be withdrawn until its first update.
+The server remembers (since a.cloud 0.8.5) from which source an app was installed, and only that source can update or withdraw it. An app without a recorded source, installed before servers kept it, cannot be withdrawn until its first update.
 
-When a registry moves, add it again with the same name, the new address and the same key. Trust stays, and so does the read token when the new address is on the same host; on another host it is deleted. The same name with another key is refused.
+When a registry moves (possible since a.cloud 0.8.5), add it again with the same name, the new address and the same key. Trust stays, and so does the read token when the new address is on the same host; on another host it is deleted. The same name with another key is refused.
 
 The server checks the signature of the index, and the digest and signature of every package. An address that an administrator enters may be in a private network and may use plain HTTP. Files that the index points to on another host must be public.
 
 ## The index
+
+*Available since a.cloud 0.8.5.*
 
 `acloud-plugin` writes `index.json`. This is what a server reads about authors and withdrawn versions. Names are written like `downloadUrl`; only `generated_at` and `public_key_ed25519` are older and keep their form.
 

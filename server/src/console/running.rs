@@ -40,13 +40,14 @@ fn say_what_a_pool_lacks(duty: &Duty) {
     if duty.is_unknown() {
         tracing::warn!(
             pool,
-            "ACLOUD_POOL names a pool that does not exist, so this server takes no jobs while \
-             another server does them: make the pool, or correct the name"
+            "ACLOUD_POOL names a pool that does not exist, so this server takes no jobs and \
+             opens no ports of apps while another server does: make the pool, or correct the name"
         );
     } else if duty.is_empty_pool() {
         tracing::warn!(
             pool,
-            "this pool has no apps, so this server takes no jobs while another server does them"
+            "this pool has no apps, so this server takes no jobs and opens no ports of apps while \
+             another server does"
         );
     }
 }

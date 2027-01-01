@@ -66,6 +66,7 @@ pub struct ManagerView {
     pub keys: Vec<ManagerKeyView>,
     pub apps: Vec<ManagedThing>,
     pub sources: Vec<ManagedThing>,
+    pub pools: Vec<ManagedThing>,
     pub running: Vec<RunningSet>,
 }
 
@@ -222,13 +223,22 @@ pub struct StopLeftBehind {
     pub stop: ManagementStopView,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum ManagedKind {
+    App,
+    Source,
+    Pool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct EndedManagement {
     pub id: String,
     pub name: String,
-    pub is_source: bool,
+    pub kind: ManagedKind,
     pub manager: String,
     #[ts(type = "number")]
     pub at: i64,

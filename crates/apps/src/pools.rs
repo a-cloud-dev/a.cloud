@@ -33,6 +33,13 @@ pub struct Pool {
     pub apps: Vec<String>,
 }
 
+#[derive(Default)]
+pub struct PoolChange {
+    pub set: Vec<(String, u32)>,
+    pub removed: Vec<String>,
+    pub placed: Vec<(String, Option<String>)>,
+}
+
 pub async fn pools(c: &mut PgConnection) -> acloud_base::Result<Vec<Pool>> {
     Ok(sqlx::query_as(POOLS).fetch_all(c).await?)
 }

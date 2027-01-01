@@ -111,6 +111,8 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 ## Servers that run
 
+*Available since a.cloud 0.8.5.*
+
 Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. This has a connection of its own, so a server whose connections are all busy still counts as running. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away. If the clock of the database was set back, lines from the future do not count and are deleted.
 
 Servers that run side by side need the same files. With `BLOB_BACKEND=local` each has its own disk, so a second one is refused with a sentence that says so, unless both use the same `DATA_DIR`.
@@ -121,13 +123,14 @@ A server opens its port only when its apps run. When it is told to stop while ot
 
 **A trial, like several servers at all:** it was tried with two servers in one test process, never with containers.
 
-A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. A server without the setting is a general one. **Nobody can make a pool in a running instance yet:** the database keeps pools and their apps, but the page and the word in the file for them are still to come. Until then the setting only makes a server that belongs to no pool.
+A pool is a name for servers that do the work of some apps, so that a busy app does not hold up the others. Give a server `ACLOUD_POOL=chat`. A server without the setting is a general one. A pool is made in the file of the command line, and an app is put into it there, see [Pools of servers](apps-from-a-file.md#pools-of-servers-a-trial). There is no page for it yet. No server starts by itself: `servers` in the file is the number you want, and `acloud plan` says how many of them run.
 
 - **Work** means jobs, events, webhooks and schedules. The servers of a pool do that of its apps and nothing else: the general servers do the rest, and the search index, letters and the clearing of files too.
-- **Pages, calls and ports** are answered by every server, for all apps. Only what stands in front decides where a visitor goes. So send the paths of the app to its pool and those of all other apps elsewhere: the apps of a pool may fill its servers, and then the page of another app can be refused there.
+- **Pages and calls** are answered by every server, for all apps. Only what stands in front decides where a visitor goes. So send the paths of the app to its pool and those of all other apps elsewhere: the apps of a pool may fill its servers, and then the page of another app can be refused there.
+- **Ports of an app** (mail programs, for example) are open on the servers of its pool only, so the port forwarding must point there. **Forward a port only to servers that hold it:** a server with `ACLOUD_POOL` keeps the ports of all apps outside its pool closed and runs none of their permanent parts, also when the name in `ACLOUD_POOL` is misspelled. The other servers let go of a port once the pool has it open, and give the connections that are left 10 seconds; programs then connect again. If the pool does not have it open for 30 seconds, because it is gone or because the port cannot be opened there, the general servers open it until the pool has it again. If no general server lives, the servers of other pools do. The connections one app may hold are divided among the servers that hold its ports. An app that is newly put into a pool or switched on may be open on both sides for some seconds. Two servers on one machine cannot hand a port to each other while both use the same address: give each its own with `PLUGIN_PORTS_HOST`.
 - **A pool that is silent for 30 seconds** loses its work to the general servers until it is back. A shorter restart moves nothing, so its new jobs wait that long. If no general server lives, the servers of pools do everything.
 - **Work that has waited for 60 seconds** is helped with: each general server takes one piece of it at a time, whether the pool is stuck or healthy and only full. Work asked for again under the same key keeps its age. A job that is put off to a later time counts from that time.
-- **A name that does not exist, or a pool without apps,** gets no work as long as another server does it. The server says so in its log and answers pages.
+- **A name that does not exist, or a pool without apps,** gets no work and opens no ports as long as another server does. The server says so in its log and answers pages.
 - **On its own server** an app may use all of it: all calls and their memory, 16 jobs at once on each server of the pool (shared if the pool has several apps) instead of 4 over all servers together, and more connections to the database. What an app may sign and tell is divided evenly among all running servers, as without pools, because pages are answered everywhere.
 - **Taking an app out of a pool** is open to whoever may change the app, also when the pool belongs to a file. That protects the pool itself and what comes in.
 
@@ -160,6 +163,8 @@ http:
 `hostname` is the host name of `APP_URL`. Then replace one server after the other and go on when the new one answers `/up` with 200.
 
 ## Two versions side by side
+
+*Available since a.cloud 0.8.5.*
 
 A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1540_one_more_table_bears_0_9_0.sql` leaves everything that 0.9.0 reads and writes as it is and names the oldest release that can go on beside it, `1550_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
 

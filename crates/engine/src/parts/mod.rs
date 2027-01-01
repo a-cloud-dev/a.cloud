@@ -3,22 +3,26 @@ mod change;
 mod host;
 mod kept;
 mod news;
+mod plan;
 mod trouble;
 mod welcome;
 
 pub(super) use kept::ports_check;
 
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use acloud_apps::{DEFAULT_COMPONENT_SCOPE, PermanentPart};
 use acloud_base::rights::Standing;
 use acloud_core::Cloud;
+use acloud_core::servers::Duty;
 use acloud_platform::Outward;
 use acloud_rights::zones::ZoneSnapshot;
-use acloud_runtime::{Absence, Audience, Error, Guest, PluginId, Service, ServiceLimits};
+use acloud_runtime::{
+    Absence, Audience, Error, Guest, PluginId, Service, ServiceLimits, ServiceState,
+};
 use arc_swap::{ArcSwap, ArcSwapOption};
 use futures_util::future::join_all;
 use tokio::task::JoinHandle;
@@ -47,6 +51,7 @@ struct Entry {
     serial: u64,
     part: PermanentPart,
     phase: Phase,
+    holders: Arc<AtomicUsize>,
     is_changing: bool,
 }
 
@@ -80,6 +85,7 @@ pub(super) struct Parts {
     entries: Mutex<HashMap<String, Entry>>,
     changes: TaskTracker,
     is_unsettled: AtomicBool,
+    settled_for: ArcSwap<Duty>,
     serial: AtomicU64,
     keeper: Mutex<Option<JoinHandle<Held>>>,
     stop: CancellationToken,
@@ -101,6 +107,7 @@ impl Parts {
             entries: Mutex::default(),
             changes: TaskTracker::new(),
             is_unsettled: AtomicBool::new(false),
+            settled_for: ArcSwap::default(),
             serial: AtomicU64::new(0),
             keeper: Mutex::default(),
             stop: CancellationToken::new(),
@@ -163,6 +170,15 @@ impl Parts {
             .collect()
     }
 
+    fn open(&self) -> BTreeSet<String> {
+        let entries = self.entries();
+        let open = entries.iter().filter(|(_, entry)| match &entry.phase {
+            Phase::Running(service) => service.state() == ServiceState::Running,
+            Phase::Starting | Phase::LeftOut(_) | Phase::Failed { .. } => false,
+        });
+        open.map(|(plugin, _)| plugin.clone()).collect()
+    }
+
     async fn review(&self, cloud: &Cloud) -> Result<(), acloud_base::Error> {
         let audiences: Vec<(String, Audience)> = self
             .entries()
@@ -200,9 +216,10 @@ impl Parts {
         self.is_unsettled.store(true, Ordering::Release);
     }
 
-    fn is_settled(&self) -> bool {
+    fn is_settled(&self, duty: &Arc<Duty>) -> bool {
         let is_unsettled = self.is_unsettled.swap(false, Ordering::AcqRel);
         !is_unsettled
+            && Arc::ptr_eq(&self.settled_for.load(), duty)
             && !self.entries().values().any(
                 |entry| matches!(&entry.phase, Phase::Failed { at, .. } if at.elapsed() >= RETRY),
             )
@@ -245,7 +262,8 @@ async fn follow(core: Weak<Core>, mut standing: Standing, stop: CancellationToke
         let Some(core) = core.upgrade() else {
             return;
         };
-        if core.parts.is_settled() && !is_in_doubt {
+        core.cloud.servers.has_open(core.parts.open());
+        if core.parts.is_settled(&core.cloud.servers.duty()) && !is_in_doubt {
             continue;
         }
         tokio::select! {
@@ -282,7 +300,9 @@ impl Core {
         .collect();
         let zones = self.cloud.access.current().await?;
         self.parts.zones.store(Arc::new(zones));
-        self.change_parts(wanted).await;
+        let duty = self.cloud.servers.duty();
+        self.change_parts(wanted, &duty).await;
+        self.parts.settled_for.store(duty);
         self.parts.review(&self.cloud).await
     }
 

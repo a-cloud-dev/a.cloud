@@ -52,7 +52,7 @@ export function ManagerCard({ manager, apps }: { manager: ManagerView; apps: rea
   const t = useT()
   const [open, setOpen] = useState<Open>(null)
   const close = () => setOpen(null)
-  const owned = [...manager.apps, ...manager.sources]
+  const owned = [...manager.apps, ...manager.sources, ...manager.pools]
   const end = () => router.delete(`/admin/managers/${manager.id}/management`, { preserveScroll: true, onFinish: close })
   return (
     <Card

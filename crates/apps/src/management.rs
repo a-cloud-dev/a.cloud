@@ -34,14 +34,7 @@ const STOP: &str = "INSERT INTO plugin_stops (plugin_id, stopped_at, stopped_by,
     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id) DO UPDATE
     SET stopped_at = $2, stopped_by = $3, what = $4, why = $5
     WHERE plugin_stops.what <> 'app' OR excluded.what = 'app'";
-const ALL_ENDED: &str = "SELECT e.plugin_id AS id, coalesce(o.name, e.plugin_id) AS name,
-        FALSE AS is_source, e.manager_id AS manager, e.ended_at AS at
-    FROM plugin_management_ended e LEFT JOIN plugin_data_owners o ON o.plugin_id = e.plugin_id
-    WHERE e.allowed_at IS NULL
-    UNION ALL SELECT e.source_id, coalesce(r.name, e.source_id), TRUE, e.manager_id, e.ended_at
-    FROM plugin_source_management_ended e LEFT JOIN plugin_registries r ON r.id = e.source_id
-    WHERE e.allowed_at IS NULL
-    ORDER BY at DESC, is_source, id, manager";
+const ALL_ENDED: &str = include_str!("../sql/ended_managements.sql");
 const HAND_BACK: &str = "DELETE FROM plugin_stops WHERE plugin_id = $1";
 const END: &str = "DELETE FROM plugin_management WHERE plugin_id = $1 RETURNING manager_id";
 const REMEMBER_END: &str = "INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
@@ -307,11 +300,19 @@ pub async fn allow_again(
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum Kind {
+    App,
+    Source,
+    Pool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Ended {
     pub id: String,
     pub name: String,
-    pub is_source: bool,
+    pub kind: Kind,
     pub manager: String,
     pub at: i64,
 }

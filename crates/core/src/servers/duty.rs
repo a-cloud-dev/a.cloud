@@ -8,7 +8,7 @@ use crate::Result;
 pub const GENERAL: &str = "";
 pub const SIGN_SECONDS: i64 = 30;
 pub const HELP_AFTER_SECONDS: i64 = 60;
-pub(super) const COUNTED_SECONDS: i64 = 15;
+pub(crate) const COUNTED_SECONDS: i64 = 15;
 pub const JOBS_OF_A_SERVER: usize = 16;
 const JOBS_OF_AN_APP: usize = 4;
 const LOGINS_OF_AN_APP: usize = 32;
@@ -18,6 +18,8 @@ const LOGINS_IN_A_POOL: usize = 8;
 const LIVING: &str = "SELECT pool, count(*) FROM cloud_servers
     WHERE abs(seen_at - extract(epoch FROM now())) < $1 GROUP BY pool";
 const SIGNS: &str = "SELECT pool, work FROM pool_signs
+    WHERE abs(seen_at - extract(epoch FROM now())) < $1";
+const OPEN_PARTS: &str = "SELECT plugin_id FROM part_signs
     WHERE abs(seen_at - extract(epoch FROM now())) < $1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,6 +54,7 @@ pub struct Seen {
     pub servers: BTreeMap<String, usize>,
     pub signs: BTreeSet<(String, String)>,
     pub pools: BTreeMap<String, BTreeSet<String>>,
+    pub open_parts: BTreeSet<String>,
 }
 
 impl Seen {
@@ -61,6 +64,10 @@ impl Seen {
             .fetch_all(&mut *c)
             .await?;
         let signs: Vec<(String, String)> = sqlx::query_as(SIGNS)
+            .bind(SIGN_SECONDS)
+            .fetch_all(&mut *c)
+            .await?;
+        let open_parts: Vec<String> = sqlx::query_scalar(OPEN_PARTS)
             .bind(SIGN_SECONDS)
             .fetch_all(&mut *c)
             .await?;
@@ -75,6 +82,7 @@ impl Seen {
                 .into_iter()
                 .map(|pool| (pool.name, pool.apps.into_iter().collect()))
                 .collect(),
+            open_parts: open_parts.into_iter().collect(),
         })
     }
 
@@ -82,8 +90,12 @@ impl Seen {
         self.servers.values().sum::<usize>().max(1)
     }
 
+    pub fn running(&self, pool: &str) -> usize {
+        self.servers.get(pool).copied().unwrap_or(0)
+    }
+
     fn of(&self, pool: &str) -> usize {
-        self.servers.get(pool).copied().unwrap_or(0).max(1)
+        self.running(pool).max(1)
     }
 
     fn does(&self, pool: &str, work: Work) -> bool {
@@ -145,6 +157,23 @@ impl Duty {
             Some(_) if self.is_general() => Part::Helps,
             Some(_) => Part::Leaves,
             None => self.of_other_apps(),
+        }
+    }
+
+    pub fn holds_ports_of(&self, app: &str) -> bool {
+        match self.of(app) {
+            Part::Whole { .. } | Part::Shared { .. } => true,
+            Part::Helps | Part::Leaves => {
+                self.does(Work::Apps) && !self.seen.open_parts.contains(app)
+            }
+        }
+    }
+
+    pub fn holders_of_ports(&self, app: &str) -> usize {
+        match self.of(app) {
+            Part::Whole { .. } => self.seen.of(&self.pool),
+            Part::Shared { servers } => servers,
+            Part::Helps | Part::Leaves => self.seen.living(),
         }
     }
 

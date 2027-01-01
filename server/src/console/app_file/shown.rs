@@ -1,6 +1,6 @@
 use acloud_api::{
     ManagePlanView, OfferedSettings, PlannedAction, PlannedApp, PlannedChange, PlannedMark,
-    PlannedPart, PlannedSource,
+    PlannedPart, PlannedPool, PlannedSource,
 };
 use serde_json::Value;
 
@@ -129,10 +129,41 @@ fn more_rights(view: &ManagePlanView) -> Vec<String> {
     lines
 }
 
+fn pool(one: &PlannedPool) -> String {
+    let PlannedPool { pool, running, .. } = one;
+    let before = one.from.unwrap_or_default();
+    let wanted = one.to.unwrap_or_default();
+    match one.mark {
+        Some(PlannedMark::Add) => {
+            format!("  + pool {pool} (trial): servers wanted {wanted} ({running} running)")
+        }
+        Some(PlannedMark::Change) => {
+            format!(
+                "  ~ pool {pool} (trial): servers wanted {before} -> {wanted} ({running} running)"
+            )
+        }
+        Some(PlannedMark::Remove) => format!("  - pool {pool} (trial): remove"),
+        None => format!("    pool {pool} (trial): nothing to do ({running} of {wanted} running)"),
+    }
+}
+
+pub(super) fn to_start(view: &ManagePlanView) -> Vec<String> {
+    let lacking = view.pools.iter().filter_map(|one| {
+        let PlannedPool { pool, running, .. } = one;
+        let wanted = one.to.filter(|wanted| running < wanted)?;
+        Some(plain(&format!(
+            "The pool {pool} has {running} of {wanted} servers running. Start the others with \
+             ACLOUD_POOL={pool}."
+        )))
+    });
+    lacking.collect()
+}
+
 fn changes(view: &ManagePlanView) -> Vec<String> {
     let sources = view.sources.iter();
     let sources = sources.map(|one| format!("  {} source {} {}", sign(one.mark), one.id, one.url));
     let mut lines: Vec<String> = sources.collect();
+    lines.extend(view.pools.iter().map(pool));
     for app in &view.apps {
         lines.push(heading(app));
         let others = app.changes.iter().filter(|one| !one.widens);
@@ -170,6 +201,20 @@ fn summary(view: &ManagePlanView) -> String {
         0 => {}
         1 => sentences.push("1 source to set up.".to_owned()),
         many => sentences.push(format!("{many} sources to set up.")),
+    }
+    let is_changing = |mark: fn(&PlannedMark) -> bool| {
+        let marks = view.pools.iter().filter_map(|pool| pool.mark);
+        marks.filter(mark).count()
+    };
+    for (number, what) in [
+        (is_changing(|one| *one != PlannedMark::Remove), "set up"),
+        (is_changing(|one| *one == PlannedMark::Remove), "remove"),
+    ] {
+        match number {
+            0 => {}
+            1 => sentences.push(format!("1 pool to {what}.")),
+            many => sentences.push(format!("{many} pools to {what}.")),
+        }
     }
     if !parts.is_empty() {
         sentences.push(format!("{}.", parts.join(", ")));

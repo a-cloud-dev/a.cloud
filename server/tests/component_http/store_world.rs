@@ -278,6 +278,12 @@ impl World {
         assert_eq!(status, 302, "{body}");
     }
 
+    pub async fn turn_off(&self, app: &str) {
+        let path = format!("/admin/apps/{app}/enabled");
+        let off = serde_json::json!({ "enabled": false });
+        assert_eq!(self.admin_send("PUT", &path, off).await.0, 302);
+    }
+
     pub async fn sync(&self) -> Value {
         let path = format!("/admin/store/registries/{REGISTRY}/sync");
         let (status, body) = self.admin_send("POST", &path, json!({})).await;

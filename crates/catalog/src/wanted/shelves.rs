@@ -90,7 +90,8 @@ impl<'a> Shelves<'a> {
 
     fn unread(&self, what: &str, why: &dyn Display) -> PlanError {
         wrong(if self.tells_why {
-            format!("{what} cannot be read: {why}")
+            let why = why.to_string();
+            format!("{what} cannot be read: {}.", why.trim_end_matches('.'))
         } else {
             format!("{what} cannot be read.")
         })

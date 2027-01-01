@@ -11,27 +11,30 @@ pub struct Settings {
     pub base: String,
     pub address: String,
     pub language: String,
-    pub registry: Option<String>,
+    pub registry: String,
+    pub registry_key: String,
     pub categories_from: usize,
-    pub highlight: String,
-    pub allowed_example: String,
-    pub strip: Vec<Shown>,
+    pub day: Vec<Step>,
+    pub evening: Vec<Step>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Shown {
-    pub app: String,
-    pub picture: String,
+pub struct Step {
+    pub id: String,
+    pub icon: Option<String>,
+    pub title: String,
     pub says: String,
-    pub own: Option<Own>,
+    pub alt: String,
+    pub beside: Option<String>,
+    pub taken: Taken,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Own {
-    pub name: String,
-    pub icon: String,
+pub struct Taken {
+    pub app: String,
+    pub version: String,
 }
 
 #[derive(Deserialize)]

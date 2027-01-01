@@ -10,8 +10,10 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::managed::EVERYTHING;
+use crate::component_http::store_authors::{asked_about, with_an_author};
 use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
+use crate::helpers::logo;
 
 const PLUGIN: &str = "gallery";
 const BROWSER: &str = "A browser of mine";
@@ -49,14 +51,6 @@ fn app_with_everything() -> Release {
     release.assets.push(("page/page.js", b"export {}".to_vec()));
     release.assets.push(("page/page.json", PAGE.into()));
     release
-}
-
-fn logo() -> Vec<u8> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::new_rgba8(8, 8)
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .expect("a picture");
-    bytes.into_inner()
 }
 
 fn rule(name: &str) -> Value {
@@ -251,18 +245,29 @@ async fn calls_of_managers(world: &World) -> BTreeSet<String> {
     called.insert(is_recorded(world, stuck).await.1);
     let end = "DELETE /admin/managers/{id}/management";
     called.insert(is_recorded(world, on(end, manager, &Value::Null)).await.1);
+    called.insert(call_of_a_pool(world).await);
     let another = json!({ "manager": manager, "name": "second", "abilities": ["apps:read"],
         "days": 30 });
     let (made, route) = is_recorded(world, call("POST /admin/managers/keys", &another)).await;
     called.insert(route);
     let end = "PUT /admin/managers/keys/{id}/end";
     let why = json!({ "reason": "lost" });
-    called.insert(
-        is_recorded(world, on(end, &made.details["id"], &why))
-            .await
-            .1,
-    );
+    let ended = on(end, &made.details["id"], &why);
+    called.insert(is_recorded(world, ended).await.1);
     called
+}
+
+async fn call_of_a_pool(world: &World) -> String {
+    let manager = "terraform-pools";
+    let abilities = ["apps:read", "apps:write", "pools:write"];
+    let key = world.manager_key(manager, &abilities, json!({})).await;
+    let wanted = json!({ "set": "main", "pools": { "talk": { "servers": 1 } } });
+    world.applied(&key, &wanted).await;
+    let end = format!("/admin/managers/{manager}/management");
+    assert!(world.admin_send("DELETE", &end, json!({})).await.0 < 400);
+    let back = json!({ "manager": manager });
+    let allow = on("PUT /admin/pools/{id}/management", "talk", &back);
+    is_recorded(world, allow).await.1
 }
 
 async fn calls_with_a_key(world: &World, key: &str) -> BTreeSet<String> {
@@ -363,6 +368,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[app_with_everything()]);
+    with_an_author(&shelf, PLUGIN, "1.0.0");
     world.subscribe(&shelf).await;
     world.take_offer(PLUGIN).await;
     let mut called = BTreeSet::new();
@@ -370,6 +376,8 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     first.extend(calls_of_settings());
     first.push(call("POST /admin/iam/rules", &rule("No links")));
     first.extend(calls_of_a_registry());
+    let accepted = asked_about(&world, &shelf, PLUGIN).await;
+    first.push(call("POST /admin/apps/{id}/author", &accepted));
 
     for one in first {
         called.insert(is_recorded(&world, one).await.1);
@@ -379,9 +387,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     }
     called.extend(calls_of_groups(&world).await);
     called.extend(calls_of_invitations(&world).await);
-    let off = json!({ "enabled": false });
-    let path = format!("/admin/apps/{PLUGIN}/enabled");
-    assert_eq!(world.admin_send("PUT", &path, off).await.0, 302);
+    world.turn_off(PLUGIN).await;
     called.extend(calls_of_managers(&world).await);
 
     let excused: BTreeSet<String> = written_by_the_core().into_keys().collect();

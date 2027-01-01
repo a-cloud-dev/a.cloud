@@ -4,14 +4,17 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+import { aNewAppHasAPageFromTheList, aRenewedPageReadsLikeABuiltOne, index, searchKnowsNewApps, serveKept, whatWasSignedLaterIsShown, withoutASoundListNothingChanges } from "./check-site-live.mjs";
+
+const playwright = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const engine = process.env.SITE_BROWSER ?? "chromium";
 const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE)).default : null;
 const site = fileURLToPath(new URL("../target/site", import.meta.url));
 const mime = { ".wasm": "application/wasm", ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
 const PAGES = ["", "docs/", "docs/use/files/", "docs/use/calendar/", "docs/use/devices/", "docs/run/install/", "docs/build/form/", "docs/build/components/", "docs/build/charts/", "docs/build/plugin-toml/", "docs/build/wit-data/", "docs/run/permissions/",
-  "apps/", "apps/calendar/", "apps/mail/", "404.html"];
-const WIDTHS = [320, 375, 768, 1024, 1440, 1920];
+  "apps/", "app/", ...index.packages.map(({ id }) => `apps/${id}/`), "404.html"];
+const WIDTHS = [320, 375, 768, 1024, 1280, 1440, 1920];
 const WIDTHS_FOR_AXE = [375, 1440];
 
 const server = createServer(async (request, response) => {
@@ -31,6 +34,7 @@ const base = `http://127.0.0.1:${server.address().port}/a.cloud/`;
 async function open(browser, options, path) {
   const context = await browser.newContext({ reducedMotion: "reduce", ...options });
   await context.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" }));
+  await serveKept(context);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
@@ -61,14 +65,9 @@ async function everyPageFits(browser) {
 
 async function homeWorksWithoutScripts(browser) {
   const { page, close } = await open(browser, { javaScriptEnabled: false }, "");
-  const looks = await page.getByRole("radio").all();
-  for (const [at, look] of looks.entries()) {
-    await look.check({ force: true });
-    assert.ok(await page.locator(`.look-${at + 1} img`).isVisible());
-    assert.equal(await page.locator(".screen:visible").count(), 1);
-  }
-  await page.getByRole("switch", { name: "Calendar" }).uncheck();
-  assert.ok(await page.locator(".card .off").isVisible());
+  assert.ok(await page.getByRole("heading", { level: 1 }).isVisible());
+  assert.ok(await page.locator(".first img:visible").count() > 0);
+  assert.equal(await page.locator("[data-apps] > li").count(), index.packages.length);
   assert.equal(await page.locator("[data-search]:visible, [data-theme-switch]:visible").count(), 0);
   await close();
 }
@@ -91,11 +90,11 @@ async function searchFindsAPage(browser) {
 }
 
 async function buttonsDoTheirWork(browser) {
-  const { page, close } = await open(browser, { permissions: ["clipboard-read", "clipboard-write"], colorScheme: "light" }, "");
-  await page.locator(".try figure").hover();
-  await page.locator(".try .copy").click();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(copied, /^git clone --depth 1 --branch v\d/);
+  const { page, close } = await open(browser, { ...(engine === "chromium" && { permissions: ["clipboard-read", "clipboard-write"] }), colorScheme: "light" }, "");
+  await page.locator("#install figure").hover();
+  await page.locator("#install .copy").click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  if (engine === "chromium") assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^git clone --depth 1 --branch v\d/);
   await page.getByRole("button", { name: "Light or dark" }).click();
   await page.reload();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
@@ -132,9 +131,9 @@ async function menusOpenOnAPhone(browser) {
 
 let browser;
 try {
-  browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  const checks = [homeWorksWithoutScripts, searchFindsAPage, searchHandbook, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, everyPageFits];
-  for (const check of checks) await check(browser);
+  browser = await playwright[engine].launch({ executablePath: process.env[`E2E_${engine.toUpperCase()}`], args: engine === "chromium" && process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
+  const checks = [homeWorksWithoutScripts, searchFindsAPage, searchHandbook, buttonsDoTheirWork, sideListShowsWhereYouAre, menusOpenOnAPhone, whatWasSignedLaterIsShown, aNewAppHasAPageFromTheList, searchKnowsNewApps, withoutASoundListNothingChanges, aRenewedPageReadsLikeABuiltOne, everyPageFits];
+  for (const check of checks) await check(browser, base);
 } finally {
   await browser?.close();
   server.close();

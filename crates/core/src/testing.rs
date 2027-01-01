@@ -41,7 +41,6 @@ use acloud_base::rights::Proof;
 use acloud_base::{Db, Error, Tx};
 
 const PREFIX: &str = "acloud_t_";
-const STALE_AFTER_SECONDS: i64 = 3600;
 const IDLE_AFTER_SECONDS: i64 = 900;
 
 impl Cloud {
@@ -137,6 +136,10 @@ fn created_at(name: &str) -> Option<i64> {
     stamp.parse().ok()
 }
 
+const fn is_left_over((created, sessions): (i64, i64), now: i64) -> bool {
+    sessions == 0 && created + IDLE_AFTER_SECONDS < now
+}
+
 async fn drop_leftovers(admin: &mut PgConnection) -> Result<()> {
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT d.datname, (SELECT count(*) FROM pg_stat_activity a WHERE a.datname = d.datname) \
@@ -149,9 +152,7 @@ async fn drop_leftovers(admin: &mut PgConnection) -> Result<()> {
         let Some(created) = created_at(&name) else {
             continue;
         };
-        let is_stale = created + STALE_AFTER_SECONDS < now;
-        let is_idle = sessions == 0 && created + IDLE_AFTER_SECONDS < now;
-        if is_stale || is_idle {
+        if is_left_over((created, sessions), now) {
             remove(admin, &name).await;
         }
     }
@@ -240,6 +241,14 @@ pub async fn committed<T, E: From<Error>>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_that_slept_with_its_computer_keeps_its_database() {
+        let a_day_later = 86_400;
+        assert!(!is_left_over((0, 1), a_day_later));
+        assert!(is_left_over((0, 0), a_day_later));
+        assert!(!is_left_over((0, 0), IDLE_AFTER_SECONDS));
+    }
 
     #[test]
     fn only_a_name_with_a_timestamp_has_an_age() {

@@ -3607,10 +3607,10 @@ tests = [
 [[feature]]
 id = "plugins.pools"
 area = "plugins"
-title = "A trial: apps are put into a pool of servers, by an administrator or by the program that keeps the pool, and whoever may change an app takes it out again"
+title = "A trial: a file makes pools of servers and puts apps into them, the plan says how many of the servers run, and whoever may change an app takes it out again"
 status = "planned"
-ui = { route = "/admin/health", control = "No page yet: pools are made in the core only" }
-endpoints = []
+ui = { route = "/admin/managers", control = "acloud plan, apply, export and adopt with [pools.NAME] and pool; ended ones are listed and allowed again. No page for servers yet" }
+endpoints = ["POST /manage/v1/plan", "POST /manage/v1/apply", "POST /manage/v1/adopt", "GET /manage/v1/state", "PUT /admin/pools/{id}/management"]
 tests = [
   "crates/core/tests/component_activation/pools.rs::an_administrator_makes_a_pool_and_puts_apps_into_it",
   "crates/core/tests/component_activation/pools.rs::a_removed_pool_frees_its_apps_and_a_removed_app_leaves_its_place",
@@ -3621,13 +3621,20 @@ tests = [
   "crates/core/tests/component_activation/pools.rs::after_the_end_a_pool_comes_back_to_its_manager_only_when_allowed",
   "crates/core/tests/component_activation/pools.rs::a_pool_made_by_hand_is_taken_over_only_by_a_key_that_may",
   "crates/core/tests/component_activation/pools.rs::pools_and_places_come_back_from_a_backup",
+  "server/tests/component_http/pools_from_file.rs::a_plan_says_what_apply_does_with_pools_and_an_export_reads_the_same",
+  "server/tests/component_http/pools_from_file.rs::a_plan_names_what_is_wrong_with_pools",
+  "server/tests/component_http/pools_from_file.rs::how_many_servers_run_is_told_and_does_not_make_a_plan_old",
+  "server/tests/component_http/pools_from_file.rs::a_key_without_pools_uses_the_one_its_app_is_in_and_changes_none",
+  "server/tests/component_http/pools_from_file.rs::a_limited_key_learns_no_other_app_and_no_other_pool",
+  "server/tests/component_http/command_line.rs::the_command_line_makes_a_pool_and_says_how_its_servers_are_started",
+  "server/tests/component_http/managed.rs::a_pool_taken_from_a_program_is_listed_until_it_is_allowed_again",
   "crates/core/tests/component_activation/pools.rs::whoever_changes_a_pool_waits_for_the_apps_before_it_holds_the_pool",
 ]
 
 [[feature]]
 id = "plugins.pools.work"
 area = "plugins"
-title = "A trial: a server that names a pool does the work of the apps in it, the other servers do the rest and take over when the pool is gone or stuck"
+title = "A trial: a server that names a pool does the work of the apps in it and holds their ports, the other servers do the rest and take over when the pool is gone or stuck"
 status = "planned"
 ui = { route = "/admin/health", control = "No page yet: ACLOUD_POOL of a server, and its log" }
 endpoints = []
@@ -3638,6 +3645,12 @@ tests = [
   "crates/core/tests/it/pools.rs::a_server_of_an_unknown_pool_leaves_all_work_and_learns_of_its_pool",
   "crates/core/tests/it/pools.rs::a_clock_that_was_set_back_keeps_no_dead_pool_alive",
   "crates/core/tests/it/pools.rs::limits_follow_the_servers_that_work_for_an_app",
+  "crates/core/tests/it/pools.rs::a_general_server_holds_a_port_until_the_pool_has_it_open",
+  "crates/core/tests/it/pools.rs::connections_are_divided_by_the_servers_that_hold_the_port",
+  "server/tests/component_http/parts_pool.rs::only_the_pool_holds_the_port_until_it_is_gone_and_again_when_it_is_back",
+  "server/tests/component_http/parts_pool.rs::a_port_that_the_pool_cannot_open_is_held_by_the_general_servers",
+  "server/tests/component_http/parts_pool.rs::whoever_loses_the_right_is_cut_off_also_while_the_port_moves",
+  "server/tests/component_http/parts_pool.rs::a_server_of_a_pool_opens_the_ports_of_others_when_it_is_the_only_one",
   "server/tests/component_http/pool_work.rs::the_jobs_of_an_app_run_in_its_pool_and_elsewhere_only_when_the_pool_is_gone",
   "server/tests/component_http/pool_work.rs::a_server_of_an_unknown_pool_takes_no_jobs_and_answers_pages",
   "server/tests/component_http/pool_work.rs::a_server_of_a_pool_does_the_work_of_all_when_it_is_the_only_one",

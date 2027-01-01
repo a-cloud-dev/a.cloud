@@ -5,12 +5,12 @@
 <link rel="stylesheet" href="{{ base }}assets/store.css">
 {% endblock %}
 {% macro tile(app) %}
-<li class="tile">
-<a href="{{ app.url }}" tabindex="-1" aria-hidden="true" class="banner">{{ app.pictures[0].html|safe }}</a>
+<li class="tile" data-app="{{ app.id }}" data-version="{{ app.version }}">
+<a href="{{ app.url }}" tabindex="-1" aria-hidden="true" class="banner" data-picture>{% if app.pictures %}{{ app.pictures[0].html|safe }}{% endif %}</a>
 <div>
-<img src="{{ app.icon.src }}" alt="" width="44" height="44">
-<h2><a href="{{ app.url }}">{{ app.name }}</a></h2>
-<p>{{ app.summary }}</p>
+<img src="{{ app.icon.src }}" alt="" width="44" height="44" data-icon>
+<h2><a href="{{ app.url }}" data-is="name">{{ app.name }}</a></h2>
+<p data-is="summary">{{ app.summary }}</p>
 </div>
 </li>
 {% endmacro %}
@@ -24,23 +24,25 @@
 {% else %}
 <div class="intro">
 <h1>{{ t.store }}</h1>
-{% if not is_store_open %}<p class="soon">{{ signs.package }}<span><b>{{ t.in_preparation }}</b> {{ t.in_preparation_more }}</span></p>{% endif %}
 </div>
-<section class="highlight" aria-labelledby="first">
+{% if highlight %}
+<section class="highlight" aria-labelledby="first" data-highlight data-app="{{ highlight.id }}" data-version="{{ highlight.version }}">
 <div>
-<img src="{{ highlight.icon.src }}" alt="" width="80" height="80">
-<h2 id="first">{{ highlight.name }}</h2>
-<p>{{ highlight.summary }}</p>
-<a class="button" href="{{ highlight.url }}" aria-label="{{ t.learn_more }}: {{ highlight.name }}">{{ t.learn_more }}</a>
+<img src="{{ highlight.icon.src }}" alt="" width="80" height="80" data-icon>
+<h2 id="first" data-is="name">{{ highlight.name }}</h2>
+<p data-is="summary">{{ highlight.summary }}</p>
+<a class="button" href="{{ highlight.url }}" aria-describedby="first">{{ t.learn_more }}</a>
 </div>
-{{ highlight.pictures[0].html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}
+<figure data-picture>{% if highlight.pictures %}{{ highlight.pictures[0].html|replace('loading="lazy"', 'fetchpriority="high"')|safe }}{% endif %}</figure>
 </section>
 {% endif %}
-<ul class="tiles">
+{% endif %}
+<ul class="tiles" data-apps{% if category %} data-category="{{ category.id }}"{% endif %}>
 {% for app in apps if not category or app.category == category.id %}
 {{ tile(app) }}
 {% endfor %}
 </ul>
+<template data-card>{{ tile(blank) }}</template>
 </main>
 </div>
 {% endblock %}

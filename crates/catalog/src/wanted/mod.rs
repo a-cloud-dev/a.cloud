@@ -4,6 +4,7 @@ use acloud_api::{
     PlannedAction, PlannedApp, PlannedChange, PlannedMark, PlannedPart, StorePermission,
     WantedState,
 };
+use acloud_apps::pools::{Pool, pools};
 use acloud_apps::registry_token::{is_same_place, token_marks};
 use acloud_apps::settings::{self, SettingChange};
 use acloud_apps::{
@@ -19,14 +20,17 @@ mod found;
 mod names;
 mod offers;
 mod one;
+mod pools;
 mod settings_of;
 mod shelves;
 mod state;
 mod wires;
 
-use found::{Candidate, Found, is_trusted, not_yet, require_held, sources};
+use found::{Candidate, Found, is_trusted, not_offered, require_held, sources};
 pub use offers::offered_settings;
 use one::{Checked, needs_install, note, one};
+use pools::Places;
+pub use pools::PlannedPools;
 pub use settings_of::{changed_settings, wanted_settings};
 use shelves::Shelves;
 pub use shelves::manifest_of as manifest_of_version;
@@ -62,6 +66,7 @@ pub struct Planned {
     pub settings: Vec<(String, Vec<SettingChange>)>,
     pub manifests: BTreeMap<String, PluginManifest>,
     pub apps: Vec<PlannedApp>,
+    pub pools: PlannedPools,
     pub notes: Vec<String>,
     pub skipped: Vec<String>,
 }
@@ -74,6 +79,7 @@ struct Now {
     approved: Vec<ComponentEdge>,
     entered: BTreeMap<String, BTreeMap<String, Value>>,
     in_set: BTreeSet<String>,
+    pools: Vec<Pool>,
     reach: Reach,
     with_token: BTreeSet<String>,
 }
@@ -106,6 +112,7 @@ impl Now {
             .map(|one| one.app)
             .filter(|app| reach.reaches(app))
             .collect();
+        let pools = pools(c).await?;
         let registries = registries::list(c).await?;
         let trusted = acloud_apps::trusted(c).await?;
         let granted = acloud_apps::granted(c, DEFAULT_COMPONENT_SCOPE).await?;
@@ -120,6 +127,7 @@ impl Now {
             approved,
             entered,
             in_set,
+            pools,
             reach,
             with_token,
         })
@@ -164,7 +172,7 @@ pub async fn plan_set(
     by: &By<'_>,
     wanted: &WantedState,
 ) -> Result<Planned, PlanError> {
-    let problems = not_yet(wanted);
+    let problems = not_offered(wanted);
     if !problems.is_empty() {
         return Err(PlanError::Wrong(problems));
     }
@@ -173,6 +181,8 @@ pub async fn plan_set(
     if !may_change_sources {
         require_held(&now.registries, &now.trusted, wanted)?;
     }
+    let places = Places::new(&now, wanted);
+    places.require_held()?;
     let mut found = sources(now.registries.clone(), &wanted.sources).map_err(PlanError::Wrong)?;
     if !may_change_sources {
         found.notes.clear();
@@ -213,10 +223,13 @@ pub async fn plan_set(
         settings: Vec::new(),
         manifests: BTreeMap::new(),
         apps: Vec::new(),
+        pools: PlannedPools::default(),
         notes: found.notes,
         skipped: shelves.into_skipped(),
     };
-    with_apps(at, (&now, wanted), (candidates, left), planned).await
+    let mut planned = with_apps(at, (&now, wanted), (candidates, left), planned).await?;
+    places.plan(&mut planned)?;
+    Ok(planned)
 }
 
 async fn with_apps(
