@@ -7,6 +7,7 @@ of = [
   "acloud:platform/search",
   "acloud:platform/live",
   "acloud:platform/config",
+  "acloud:device-store",
 ]
 
 [[group]]
@@ -22,7 +23,7 @@ of = [
 [[group]]
 id = "files"
 sign = "folder"
-of = ["acloud:platform/files"]
+of = ["acloud:platform/files", "read-all"]
 
 [[group]]
 id = "messages"

@@ -1,0 +1,7 @@
+<template data-new-page>
+{% with app = blank, is_blank = true, category = {"url": base ~ "apps/", "name": ""} %}{% include "app-body.html" %}{% endwith %}
+</template>
+<template data-gone>
+<div class="intro"><h1>{{ t.store }}</h1></div>
+<p class="soon">{{ signs.package }}<span>{{ t.gone }} <a href="{{ base }}apps/">{{ t.all_apps }}</a></span></p>
+</template>

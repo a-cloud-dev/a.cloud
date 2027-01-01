@@ -1,53 +1,72 @@
 base = "/a.cloud/"
 address = "https://a-cloud-dev.github.io"
 language = "en"
-registry = "https://raw.githubusercontent.com/a-cloud-dev/registry/main/index.json"
+registry = "https://raw.githubusercontent.com/a-cloud-dev/registry/main/"
+registry_key = "0972a310a0a87adf66533305cd89820e2076791b7e1f1bae330cff0c9a2fe49f"
 categories_from = 12
-highlight = "calendar"
-allowed_example = "calendar"
 
-[[strip]]
-app = "files"
-picture = "docs/images/files.webp"
-says = "Folders, sharing, versions and trash."
-own = { name = "Files", icon = "site/icons/files.svg" }
+[[day]]
+id = "invitation"
+title = "Answer invitations in Mail"
+says = "Accepted meetings appear in Calendar."
+alt = "An invitation in Mail with the answers Yes, Maybe and No"
+taken = { app = "mail", version = "0.8.13" }
 
-[[strip]]
-app = "calendar"
-picture = "week.webp"
-says = "Drag, colour and share your week."
+[[day]]
+id = "week"
+title = "Plan your week"
+says = "Share calendars, invite people and sync with your phone."
+alt = "A week in Calendar"
+taken = { app = "calendar", version = "3.11.0" }
 
-[[strip]]
-app = "office"
-picture = "document.webp"
-says = "Documents, spreadsheets and slides."
+[[day]]
+id = "files"
+icon = "files"
+title = "Save attachments to Files"
+says = "All attachments of a mail in one step."
+alt = "A mail with three attachments that were saved to Files"
+taken = { app = "mail", version = "0.8.13" }
 
-[[strip]]
-app = "pdf"
-picture = "edit.webp"
-says = "Read, mark, change and redact."
+[[day]]
+id = "chat"
+title = "Share files in Chat"
+says = "Chat links to the file. Only people with access can open it."
+alt = "A message in Chat with three files"
+beside = "The same message for a person without access: A file you cannot see"
+taken = { app = "chat", version = "0.3.9" }
 
-[[strip]]
-app = "mail"
-picture = "list.png"
-says = "Your mailbox beside your files."
+[[day]]
+id = "document"
+title = "Edit Word, Excel and PowerPoint files"
+says = "In the browser, together with others."
+alt = "A Word document in Office that two people edit"
+taken = { app = "office", version = "0.5.6" }
 
-[[strip]]
-app = "chat"
-picture = "chat.webp"
-says = "Chats, teams and polls."
+[[day]]
+id = "pdf"
+title = "Comment on PDFs"
+says = "Comments are saved in the file, so other PDF programs show them too."
+alt = "A PDF with a highlighted sentence and comments"
+taken = { app = "pdf", version = "0.3.3" }
 
-[[strip]]
-app = "projects"
-picture = "board.webp"
-says = "Boards, backlog and planning."
+[[day]]
+id = "board"
+title = "Keep track of work"
+says = "Boards, sprints and due dates."
+alt = "A sprint board in Projects"
+taken = { app = "projects", version = "3.9.0" }
 
-[[strip]]
-app = "wiki"
-picture = "read.webp"
-says = "What your team knows, with comments."
+[[evening]]
+id = "versions"
+title = "Write things down"
+says = "Pages for your team. You can go back to earlier versions."
+alt = "Two versions of a page in the Wiki, compared"
+taken = { app = "wiki", version = "0.3.4" }
 
-[[strip]]
-app = "contacts"
-picture = "list.webp"
-says = "Everyone you know, on every device."
+[[evening]]
+id = "rights"
+icon = "rights"
+title = "See what an app can access"
+says = "Before you install it. You can switch it off at any time."
+alt = "The list of what Calendar may do, in the App Store"
+taken = { app = "calendar", version = "3.11.0" }

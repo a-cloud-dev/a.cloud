@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' {{ registry }}; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' {{ registry }}; base-uri 'none'; form-action 'none'">
 <title>{% block title %}{% endblock %}</title>
 <meta name="description" content="{% block description %}{% endblock %}">
 <meta name="color-scheme" content="light dark">
@@ -14,12 +14,13 @@
 {% block styles %}{% endblock %}
 <script src="{{ base }}assets/theme.js"></script>
 <script src="{{ base }}assets/site.js" type="module"></script>
+<script src="{{ base }}assets/live.js" type="module"></script>
 </head>
 <body data-base="{{ base }}" data-copy="{{ t.copy }}" data-copied="{{ t.copied }}" data-copy-failed="{{ t.copy_failed }}">
 <a class="skip" href="#content">{{ t.skip }}</a>
 <header class="bar">
 <div class="wrap">
-<a class="brand" href="{{ base }}">{% include "mark.svg" %}{{ t.name }}</a>
+<a class="brand" href="{{ base }}"><img src="{{ base }}assets/logo.svg" alt="" width="34" height="34">{{ t.name }}</a>
 <nav id="ways" popover aria-label="{{ t.menu }}">
 {% set here = page_path %}
 <a href="{{ base }}docs/"{% if here is startingwith("docs/") and here is not startingwith("docs/build/") %} aria-current="true"{% endif %}>{{ t.docs }}</a>

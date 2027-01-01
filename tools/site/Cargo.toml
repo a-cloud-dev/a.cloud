@@ -8,11 +8,14 @@ publish.workspace = true
 
 [dependencies]
 acloud-rights = { workspace = true }
+ed25519-dalek = { version = "3.0.0", default-features = false }
+hex = "0.4"
 imagesize = "0.15"
 minijinja = { version = "2.24", features = ["loader"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+sha2 = "0.10"
 syn = { version = "3.0.10", features = ["full"] }
 toml = "1.2.3"
 

@@ -1,3 +1,5 @@
+import { catalog } from './catalog.js'
+
 const MOST_HITS = 12
 const WORDS_BEFORE = 50
 const WEIGHTS = { p: 9, h: 8, x: 1 }
@@ -7,11 +9,18 @@ let chosen = 0
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
+const withPlain = (entry) => ({ ...entry, seen: { p: plain(entry.p), h: plain(entry.h), x: plain(entry.x) } })
+
 async function load(base) {
   const answer = await fetch(`${base}search.json`)
   if (!answer.ok) throw new Error(String(answer.status))
   const entries = await answer.json()
-  return entries.map((entry) => ({ ...entry, seen: { p: plain(entry.p), h: plain(entry.h), x: plain(entry.x) } }))
+  return entries.map(withPlain)
+}
+
+function renewed(entries, { apps }) {
+  const now = apps.map(({ name, url, summary }) => withPlain({ k: 'apps', p: name, h: '', u: url, x: summary }))
+  return [...now, ...entries.filter(({ k }) => k !== 'apps')]
 }
 
 function score({ k, h, seen }, words) {
@@ -112,5 +121,10 @@ export async function open(dialog, base) {
     show()
   } catch {
     status.textContent = dialog.dataset.failed
+    return
   }
+  const now = await catalog(base)
+  if (!now) return
+  index = renewed(index, now)
+  if (input.value.trim() !== '') show()
 }

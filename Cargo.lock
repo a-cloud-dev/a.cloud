@@ -618,11 +618,14 @@ name = "acloud-site"
 version = "0.8.4"
 dependencies = [
  "acloud-rights",
+ "ed25519-dalek",
+ "hex",
  "imagesize",
  "minijinja",
  "pulldown-cmark",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "syn 3.0.10",
  "tempfile",
  "toml",

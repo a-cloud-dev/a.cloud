@@ -1,33 +1,25 @@
-mod files;
+mod described;
 mod rights;
-
-use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::built::Built;
 use crate::config::Config;
-use crate::error::{Error, Result, read_toml};
-use crate::markup::{self, Piece};
+use crate::error::Result;
 use crate::output::{Output, Picture};
-use crate::sources::Source;
-use files::{Listing, Package, Setup, Translated};
-pub use rights::Group;
+use crate::registry::{Entry, Registry, Translated};
+use described::Block;
+pub use rights::{Group, Known, known};
 
 const WIDELY_READ: &str = "en";
+const NOT_OUT_YET: &str = "next";
+const CODE: &str = "https://github.com/";
+const PACKAGES: &str = "/releases/download/";
 
 #[derive(Serialize)]
 pub struct Release {
     version: String,
     date: String,
     entries: Vec<String>,
-}
-
-#[derive(Serialize)]
-pub struct Need {
-    title: String,
-    text: String,
-    is_required: bool,
 }
 
 #[derive(Serialize)]
@@ -39,168 +31,117 @@ pub struct App {
     pub category: String,
     pub icon: Picture,
     pub pictures: Vec<Picture>,
-    description: String,
+    description: Vec<Block>,
     pub version: String,
-    pub is_listed: bool,
     releases: Vec<Release>,
-    pub rights: Vec<Group>,
-    needs: Vec<Need>,
-    opens: Vec<String>,
-    works_with: Vec<String>,
-    source: String,
+    rights: Vec<Group>,
+    source: Option<String>,
 }
 
-struct Reader<'a> {
-    source: &'a Source,
-    config: &'a Config,
-    output: &'a Output,
-    listed: &'a BTreeSet<String>,
-}
-
-pub fn read(
-    source: &Source,
-    built: &BTreeMap<String, Built>,
-    config: &Config,
-    output: &Output,
-    listed: &BTreeSet<String>,
-) -> Result<Vec<App>> {
-    let reader = Reader {
-        source,
-        config,
-        output,
-        listed,
-    };
-    let mut apps = built
-        .iter()
-        .map(|(id, built)| reader.app(id, built))
-        .collect::<Result<Vec<_>>>()?;
-    let names: BTreeMap<String, String> = apps
-        .iter()
-        .map(|app| (app.id.clone(), app.name.clone()))
-        .collect();
-    for app in &mut apps {
-        app.works_with
-            .iter_mut()
-            .for_each(|id| *id = names.get(id).cloned().unwrap_or_else(|| id.clone()));
-    }
-    Ok(apps)
-}
-
-impl Reader<'_> {
-    fn app(&self, id: &str, built: &Built) -> Result<App> {
-        let folder = self.source.root.join("plugins").join(id);
-        let listing: Listing = read_toml(&folder.join("listing.toml"))?;
-        let setup: Setup = read_toml(&folder.join("plugin.toml"))?;
-        let package: Package = read_toml(&folder.join("Cargo.toml"))?;
-        let version = package.package.version;
-        if version != built.version {
-            return Err(Error::new(format!(
-                "site/built.toml knows what {id} {} may do, the app is at {version}: build it and run `cargo xtask site --record <folder of its manifests>`",
-                built.version
-            )));
-        }
-        let pictures = listing
-            .screenshots
-            .iter()
-            .map(|shot| self.picture(id, &shot.file, self.said(&shot.alt)))
-            .collect::<Result<Vec<_>>>()?;
-        Ok(App {
-            name: self.said(&listing.names).to_owned(),
-            summary: self.said(&listing.summaries).to_owned(),
-            url: format!("{}apps/{id}/", self.config.settings.base),
-            icon: self.picture(id, &listing.icon, "")?,
-            description: described(self.said(&listing.descriptions))?,
-            releases: self.releases(&listing),
-            rights: rights::of(built, &setup, self.config)?,
-            needs: self.needs(&setup)?,
-            opens: setup
-                .opens
-                .into_iter()
-                .flat_map(|kind| kind.extensions)
+impl App {
+    pub fn blank(config: &Config) -> Result<Self> {
+        let nothing = String::new;
+        Ok(Self {
+            id: nothing(),
+            name: nothing(),
+            summary: nothing(),
+            url: nothing(),
+            category: nothing(),
+            icon: Picture::blank(),
+            pictures: vec![Picture::blank()],
+            description: vec![Block::Text(nothing()), Block::List(vec![nothing()])],
+            version: nothing(),
+            releases: (0..2)
+                .map(|_| Release {
+                    version: nothing(),
+                    date: nothing(),
+                    entries: vec![nothing()],
+                })
                 .collect(),
-            works_with: built.works_with.clone(),
-            source: self.source.address_of(&format!("plugins/{id}")),
-            category: listing.category,
-            is_listed: self.listed.contains(id),
-            id: id.to_owned(),
-            pictures,
-            version,
+            rights: rights::blank(config)?,
+            source: Some(nothing()),
         })
     }
-
-    fn said<'a>(&self, text: &'a Translated) -> &'a str {
-        said(text, &self.config.settings.language)
-    }
-
-    fn picture(&self, id: &str, file: &str, alt: &str) -> Result<Picture> {
-        let name = file.rsplit('/').next().unwrap_or(file);
-        let from = self.source.root.join("plugins").join(id).join(file);
-        self.output
-            .picture(&from, &format!("pictures/{id}/{name}"), alt)
-    }
-
-    fn releases(&self, listing: &Listing) -> Vec<Release> {
-        let language = &self.config.settings.language;
-        listing
-            .changelog
-            .iter()
-            .map(|change| Release {
-                version: change.version.clone(),
-                date: change.date.clone(),
-                entries: change
-                    .entries
-                    .get(language)
-                    .or_else(|| change.entries.get(WIDELY_READ))
-                    .cloned()
-                    .unwrap_or_default(),
-            })
-            .collect()
-    }
-
-    fn needs(&self, setup: &Setup) -> Result<Vec<Need>> {
-        let server_title = self.config.word("app_server")?;
-        let settings = setup.settings.values().map(|setting| Need {
-            title: self.said(&setting.name).to_owned(),
-            text: self.said(&setting.hint).to_owned(),
-            is_required: setting.required,
-        });
-        let servers = setup.servers.values().map(|server| Need {
-            title: server_title.clone(),
-            text: self.said(&server.why).to_owned(),
-            is_required: false,
-        });
-        Ok(settings.chain(servers).collect())
-    }
 }
 
-fn said<'a>(text: &'a Translated, language: &str) -> &'a str {
-    text.get(language)
-        .or_else(|| text.get(WIDELY_READ))
-        .map_or("", |text| text.trim())
+pub fn read(registry: &Registry, config: &Config, output: &Output) -> Result<Vec<App>> {
+    let entries = registry.entries.iter();
+    entries
+        .map(|entry| app(registry, entry, config, output))
+        .collect()
 }
 
-struct NoLinks;
-
-impl markup::Rules for NoLinks {
-    fn link(&mut self, to: &str) -> Result<String> {
-        Err(Error::about("a listing has a link", to))
-    }
-
-    fn picture(&mut self, from: &str, _: &str) -> Result<String> {
-        Err(Error::about("a listing has a picture in its text", from))
-    }
-
-    fn beside(&mut self, _: &str) -> Result<String> {
-        Ok(String::new())
-    }
-}
-
-fn described(text: &str) -> Result<String> {
-    let piece = Piece {
-        text,
-        headings: &[],
-        up: 0,
-        is_first_title: false,
+fn app(registry: &Registry, entry: &Entry, config: &Config, output: &Output) -> Result<App> {
+    let id = &entry.id;
+    let language = &config.settings.language;
+    let name = said(&entry.names, language);
+    let picture = |file: &str, alt: &str| {
+        let from = registry.picture(entry, file)?;
+        output.picture(&from, &format!("pictures/{id}/{file}"), alt)
     };
-    Ok(markup::page(&[piece], &mut NoLinks)?.html)
+    let pictures = entry.screenshots.iter().map(|shot| {
+        let alt = said(&shot.alt, language);
+        picture(&shot.file, if alt.is_empty() { &name } else { &alt })
+    });
+    let releases = entry
+        .changelog
+        .iter()
+        .filter(|change| change.version != NOT_OUT_YET)
+        .map(|change| {
+            let entries = change.entries.get(language);
+            let entries = entries.or_else(|| change.entries.get(WIDELY_READ));
+            Release {
+                version: clean(&change.version),
+                date: clean(&change.date),
+                entries: entries
+                    .into_iter()
+                    .flatten()
+                    .map(|one| clean(one))
+                    .collect(),
+            }
+        });
+    Ok(App {
+        summary: said(&entry.summaries, language),
+        url: format!("{}apps/{id}/", config.settings.base),
+        category: entry.category.clone(),
+        icon: picture(&entry.icon, "")?,
+        pictures: pictures.collect::<Result<_>>()?,
+        description: described::blocks(&said(&entry.descriptions, language)),
+        version: entry.version.clone(),
+        releases: releases.collect(),
+        rights: rights::of(entry, config)?,
+        source: source(&entry.download_url),
+        id: id.clone(),
+        name,
+    })
+}
+
+fn source(package: &str) -> Option<String> {
+    let (repository, file) = package.strip_prefix(CODE)?.split_once(PACKAGES)?;
+    let (tag, _) = file.split_once('/')?;
+    let is_sign = |sign: u8| sign.is_ascii_alphanumeric() || b"-_./".contains(&sign);
+    let is_plain = [repository, tag]
+        .iter()
+        .all(|part| part.bytes().all(is_sign));
+    is_plain.then(|| format!("{CODE}{repository}/tree/{tag}"))
+}
+
+fn said(text: &Translated, language: &str) -> String {
+    let found = text.get(language).or_else(|| text.get(WIDELY_READ));
+    found.map_or_else(String::new, |text| clean(text))
+}
+
+fn is_hidden(one: char) -> bool {
+    let is_format = matches!(one,
+        '\u{ad}' | '\u{61c}' | '\u{feff}'
+        | '\u{200b}'..='\u{200f}'
+        | '\u{202a}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}'
+        | '\u{e0000}'..='\u{e0fff}');
+    is_format || (one.is_control() && one != '\n')
+}
+
+fn clean(text: &str) -> String {
+    let seen: String = text.chars().filter(|one| !is_hidden(*one)).collect();
+    seen.trim().to_owned()
 }

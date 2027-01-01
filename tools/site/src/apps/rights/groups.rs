@@ -1,4 +1,6 @@
-use acloud_rights::capability_sentence;
+use std::collections::BTreeMap;
+
+use acloud_rights::{KNOWN_CAPABILITIES, capability_sentence};
 use serde::Serialize;
 
 use super::super::said;
@@ -7,20 +9,29 @@ use crate::config::Config;
 use crate::error::{Error, Result};
 
 const SAID_TOGETHER: [&str; 4] = ["http", "inbound", "inbound-plain", "outbound-any"];
-const ANSWERS: &str = "serve";
+const A_HOST_AND_A_PORT: &str = "outbound";
+const FOR_UNKNOWN: &str = "others";
 
 #[derive(Serialize)]
 pub struct Right {
-    pub title: String,
-    pub hint: String,
-    pub place: Option<String>,
+    title: String,
+    hint: String,
 }
 
 #[derive(Serialize)]
 pub struct Group {
-    pub title: String,
-    pub sign: String,
-    pub rights: Vec<Right>,
+    id: String,
+    title: String,
+    sign: String,
+    rights: Vec<Right>,
+}
+
+#[derive(Serialize)]
+pub struct Known {
+    group: String,
+    title: String,
+    hint: String,
+    is_said_together: bool,
 }
 
 struct Together<'a> {
@@ -29,40 +40,78 @@ struct Together<'a> {
 }
 
 pub fn grouped(all: Vec<Asked<'_>>, config: &Config) -> Result<Vec<Group>> {
-    let known = |asked: &Asked<'_>| {
-        config
-            .rights
-            .iter()
-            .any(|group| group.of.contains(&asked.capability))
-    };
-    if let Some(unknown) = all.iter().find(|asked| !known(asked)) {
-        return Err(Error::about(
-            "site/rights.toml has no group for",
-            &unknown.capability,
-        ));
-    }
     let together = together(all);
-    let mut groups = Vec::new();
-    for group in &config.rights {
-        let rights = group
-            .of
-            .iter()
-            .flat_map(|name| {
-                together
-                    .iter()
-                    .filter(move |one| one.asked.capability == *name)
-            })
-            .map(|one| described(one, config))
-            .collect::<Result<Vec<_>>>()?;
-        if !rights.is_empty() {
-            groups.push(Group {
-                title: config.word(&format!("may_{}", group.id))?,
-                sign: group.sign.clone(),
-                rights,
-            });
-        }
-    }
-    Ok(groups)
+    let groups = config.rights.iter().map(|group| {
+        let names = group.of.iter().map(String::as_str);
+        let named = names.flat_map(|name| {
+            together
+                .iter()
+                .filter(move |one| one.asked.capability == name)
+        });
+        let unknown = together.iter().filter(|one| {
+            group.id == FOR_UNKNOWN && group_of(&one.asked.capability, config).is_none()
+        });
+        let rights = named.chain(unknown).map(|one| described(one, config));
+        made(
+            &group.id,
+            &group.sign,
+            rights.collect::<Result<_>>()?,
+            config,
+        )
+    });
+    let groups = groups.collect::<Result<Vec<_>>>()?;
+    Ok(groups
+        .into_iter()
+        .filter(|group| !group.rights.is_empty())
+        .collect())
+}
+
+pub fn blank(config: &Config) -> Result<Vec<Group>> {
+    let groups = config.rights.iter().map(|group| {
+        let right = Right {
+            title: String::new(),
+            hint: String::new(),
+        };
+        made(&group.id, &group.sign, vec![right], config)
+    });
+    groups.collect()
+}
+
+pub fn known(config: &Config) -> Result<BTreeMap<&'static str, Known>> {
+    let language = &config.settings.language;
+    let all = KNOWN_CAPABILITIES.iter().map(|name| {
+        let resource = if *name == A_HOST_AND_A_PORT {
+            "{host}:{port}"
+        } else {
+            "{resource}"
+        };
+        let sentence = capability_sentence(name, Some(resource), language);
+        let group = group_of(name, config)
+            .ok_or_else(|| Error::about("site/rights.toml has no group for", name))?;
+        let known = Known {
+            group: group.to_owned(),
+            title: sentence.title,
+            hint: sentence.hint,
+            is_said_together: SAID_TOGETHER.contains(name),
+        };
+        Ok((*name, known))
+    });
+    all.collect()
+}
+
+fn group_of<'a>(capability: &str, config: &'a Config) -> Option<&'a str> {
+    let mut groups = config.rights.iter();
+    let found = groups.find(|group| group.of.iter().any(|name| name == capability));
+    found.map(|group| group.id.as_str())
+}
+
+fn made(id: &str, sign: &str, rights: Vec<Right>, config: &Config) -> Result<Group> {
+    Ok(Group {
+        title: config.word(&format!("may_{id}"))?,
+        id: id.to_owned(),
+        sign: sign.to_owned(),
+        rights,
+    })
 }
 
 fn together(all: Vec<Asked<'_>>) -> Vec<Together<'_>> {
@@ -97,22 +146,12 @@ fn described(one: &Together<'_>, config: &Config) -> Result<Right> {
     let language = &config.settings.language;
     let resource = listed(&one.resources, &config.word("and")?);
     let sentence = capability_sentence(&one.asked.capability, resource.as_deref(), language);
-    let why = one.asked.why.map(|why| said(why, language));
-    Ok(match why {
-        Some(name) if one.asked.capability == ANSWERS => Right {
-            title: name.to_owned(),
-            hint: format!("{}.", sentence.hint),
-            place: resource,
-        },
-        Some(why) => Right {
-            title: sentence.title,
-            hint: format!("{}. {}: {why}.", sentence.hint, config.word("app_says")?),
-            place: None,
-        },
-        None => Right {
-            title: sentence.title,
-            hint: format!("{}.", sentence.hint),
-            place: None,
-        },
+    let hint = match one.asked.why.map(|why| said(why, language)) {
+        Some(why) => format!("{}. {}: {why}.", sentence.hint, config.word("app_says")?),
+        None => format!("{}.", sentence.hint),
+    };
+    Ok(Right {
+        title: sentence.title,
+        hint,
     })
 }
