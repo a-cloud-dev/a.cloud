@@ -63,107 +63,117 @@ async fn trashed_in(w: &World, docs: i64) -> i64 {
 async fn sees_nothing(w: &World, taker: i64, tree: &Tree) {
     let files = w.cloud.files();
     let trashed = trashed_in(w, tree.docs).await;
-    let half = BTreeSet::from([tree.docs, tree.note, trashed]);
-    for node in &half {
-        assert!(files.find(taker, *node).await.is_err());
+    for node in BTreeSet::from([tree.docs, tree.note, trashed]) {
+        assert!(files.find(taker, node).await.is_err());
     }
-    let recent = files.recent(taker, 50).await.unwrap();
-    let found = files.search(taker, "note", 50).await.unwrap();
-    let below = files.search(taker, "txt", 50).await.unwrap();
-    let bin = files.trashed(taker).await.unwrap();
-    let starred = files.starred(taker).await.unwrap();
-    let given = files.shared_with(taker).await.unwrap();
-    let lists = [recent, found, below, bin, starred, given];
-    let shown: Vec<i64> = lists.iter().flatten().map(|one| one.node.id).collect();
+    let shown = listed(w, taker).await;
     assert!(shown.is_empty(), "{shown:?}");
     let of_node = w.cloud.shares().of_node(taker, tree.docs).await;
-    let listed = of_node.map_or(0, |shares| shares.len());
-    assert_eq!(listed, 0, "shares of a half-moved folder");
-    assert!(w.cloud.shares().given_by(taker).await.unwrap().is_empty());
+    let shared = of_node.map_or(0, |shares| shares.len());
+    assert_eq!(shared, 0, "shares of a half-moved folder");
     assert!(history::versions(&w.cloud, taker, tree.note).await.is_err());
-    let root = root_id(w, taker).await;
-    assert!(files.children(taker, root).await.unwrap().is_empty());
 }
 
-async fn may_do_nothing(w: &World, taker: i64, tree: &Tree) {
+async fn listed(w: &World, taker: i64) -> Vec<i64> {
+    let files = w.cloud.files();
+    let root = root_id(w, taker).await;
+    let lists = [
+        files.recent(taker, 50).await,
+        files.search(taker, "note", 50).await,
+        files.search(taker, "txt", 50).await,
+        files.trashed(taker).await,
+        files.starred(taker).await,
+        files.shared_with(taker).await,
+        files.children(taker, root).await,
+    ];
+    let given = w.cloud.shares().given_by(taker).await.unwrap();
+    lists
+        .into_iter()
+        .flat_map(Result::unwrap)
+        .map(|one| one.node.id)
+        .chain(given.iter().map(|share| share.id))
+        .collect()
+}
+
+type Refusals = Vec<(&'static str, Option<Error>)>;
+
+fn target(parent_id: i64, name: &str) -> Target {
+    Target {
+        parent_id,
+        name: name.to_owned(),
+        is_overwrite: false,
+    }
+}
+
+async fn changing(w: &World, taker: i64, tree: &Tree) -> Refusals {
+    let files = w.cloud.files();
+    let (docs, note) = (tree.docs, tree.note);
+    let root = root_id(w, taker).await;
+    let out = || target(root, "mine.txt");
+    let other = target(docs, "other.txt");
+    vec![
+        (
+            "write",
+            try_file(w, taker, docs, "note.txt", "x").await.err(),
+        ),
+        ("add", try_file(w, taker, docs, "new.txt", "x").await.err()),
+        ("make", files.create_dir(taker, docs, "new").await.err()),
+        ("move", files.relocate(taker, note, out()).await.err()),
+        ("rename", files.relocate(taker, note, other).await.err()),
+        ("copy", files.copy(taker, note, out()).await.err()),
+        ("touch", files.set_mtime(taker, note, 1).await.err()),
+    ]
+}
+
+async fn removing(w: &World, taker: i64, tree: &Tree) -> Refusals {
     let files = w.cloud.files();
     let trashed = trashed_in(w, tree.docs).await;
-    let root = root_id(w, taker).await;
-    let other = user(w, "somebody").await;
-    let out = || Target {
-        parent_id: root,
-        name: "mine.txt".to_owned(),
-        is_overwrite: false,
-    };
-    let renamed = Target {
-        parent_id: tree.docs,
-        name: "other.txt".to_owned(),
-        is_overwrite: false,
-    };
-    let to_other = terms(Permissions::READ);
-    let to_all = terms(Permissions::READ);
+    vec![
+        ("trash", files.trash(taker, tree.note).await.err()),
+        ("trash all", files.trash(taker, tree.docs).await.err()),
+        ("restore", files.restore(taker, trashed).await.err()),
+        ("purge", files.purge(taker, trashed).await.err()),
+    ]
+}
+
+async fn sharing(w: &World, taker: i64, tree: &Tree) -> Refusals {
+    let (docs, note) = (tree.docs, tree.note);
+    let person = Grantee::Person(user(w, "somebody").await);
+    let read = || terms(Permissions::READ);
     let shares = w.cloud.shares();
     let held = NewLock {
-        node_id: tree.note,
+        node_id: note,
         is_exclusive: true,
         is_infinite: false,
         owner_info: "",
         timeout: 60,
     };
-    let refusals = [
-        (
-            "write",
-            try_file(w, taker, tree.docs, "note.txt", "x").await.err(),
-        ),
-        (
-            "add",
-            try_file(w, taker, tree.docs, "new.txt", "x").await.err(),
-        ),
-        (
-            "make",
-            files.create_dir(taker, tree.docs, "new").await.err(),
-        ),
-        ("move", files.relocate(taker, tree.note, out()).await.err()),
-        (
-            "rename",
-            files.relocate(taker, tree.note, renamed).await.err(),
-        ),
-        ("copy", files.copy(taker, tree.note, out()).await.err()),
-        ("touch", files.set_mtime(taker, tree.note, 1).await.err()),
-        ("trash", files.trash(taker, tree.note).await.err()),
-        ("trash all", files.trash(taker, tree.docs).await.err()),
-        ("restore", files.restore(taker, trashed).await.err()),
-        ("purge", files.purge(taker, trashed).await.err()),
-        (
-            "star",
-            files.set_starred(taker, tree.note, true).await.err(),
-        ),
+    let star = w.cloud.files().set_starred(taker, note, true).await;
+    let said = history::comment(&w.cloud, taker, note, "x").await;
+    let link = shares.create(taker, docs, Grantee::Link, read()).await;
+    vec![
+        ("star", star.err()),
+        ("comment", said.err()),
         (
             "share",
-            shares
-                .create(taker, tree.docs, Grantee::Person(other), to_other)
-                .await
-                .err(),
+            shares.create(taker, docs, person, read()).await.err(),
         ),
-        (
-            "link",
-            shares
-                .create(taker, tree.docs, Grantee::Link, to_all)
-                .await
-                .err(),
-        ),
+        ("link", link.err()),
         ("lock", locks::lock(&w.cloud, taker, &held).await.err()),
-        (
-            "comment",
-            history::comment(&w.cloud, taker, tree.note, "x")
-                .await
-                .err(),
-        ),
+    ]
+}
+
+async fn may_do_nothing(w: &World, taker: i64, tree: &Tree) {
+    let all = [
+        changing(w, taker, tree).await,
+        removing(w, taker, tree).await,
+        sharing(w, taker, tree).await,
     ];
-    for (what, refusal) in refusals {
+    for (what, refusal) in all.into_iter().flatten() {
         assert!(refusal.is_some(), "the receiver could {what}");
     }
-    files.empty_trash(taker).await.unwrap();
+    let trashed = trashed_in(w, tree.docs).await;
+    w.cloud.files().empty_trash(taker).await.unwrap();
     assert_eq!(trashed_in(w, tree.docs).await, trashed);
 }
 
@@ -249,11 +259,7 @@ async fn who_was_given_the_files_keeps_working_all_the_time(db: PgPool) {
         file(&w, mate, tree.docs, "note.txt", &body).await;
         let name = format!("{turn}.new");
         let added = file(&w, mate, tree.docs, &name, &body).await.node.id;
-        let deeper = Target {
-            parent_id: deep,
-            name,
-            is_overwrite: false,
-        };
+        let deeper = target(deep, &name);
         let moved = files.relocate(mate, added, deeper).await.unwrap();
         assert_eq!(moved.entry.node.id, added, "a plain move, no copy");
         assert!(shares.open_link(token).await.is_ok());

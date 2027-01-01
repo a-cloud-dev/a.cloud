@@ -6,6 +6,7 @@ use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
 use acloud_core::users::deletion::Fate;
+use app::support::Account;
 use laravel::testing::prelude::*;
 
 async fn leaver_with_a_file(app: &Application, username: &str) -> (i64, i64) {
@@ -264,18 +265,7 @@ async fn files_on_their_way_to_a_person_are_out_of_reach_for_them_by_every_addre
         .equals("deleted.0.leaving.receiver.name", "heir")
         .equals("deleted.0.leaving.receiver.isGone", false)
         .equals("deleted.0.leaving.done", 1);
-    for address in ["", "/activity", "/comments", "/versions", "/shares"] {
-        app.get(format!("/files/{folder}{address}"))
-            .acting_as(&heir)
-            .await
-            .assert_not_found();
-    }
-    for address in ["", "/children"] {
-        app.get(format!("/files/folders/{folder}{address}"))
-            .acting_as(&heir)
-            .await
-            .assert_not_found();
-    }
+    nothing_opens(&app, &heir, folder).await;
     let secret = support::app_password(&app, &heir).await;
     app.post("/ocs/v2.php/apps/files_sharing/api/v1/shares")
         .header("authorization", support::basic("heir", &secret))
@@ -300,4 +290,19 @@ async fn files_on_their_way_to_a_person_are_out_of_reach_for_them_by_every_addre
         .acting_as(&heir)
         .await
         .assert_ok();
+}
+
+async fn nothing_opens(app: &Application, person: &Account, folder: i64) {
+    let addresses = [
+        format!("/files/{folder}"),
+        format!("/files/{folder}/activity"),
+        format!("/files/{folder}/comments"),
+        format!("/files/{folder}/versions"),
+        format!("/files/{folder}/shares"),
+        format!("/files/folders/{folder}"),
+        format!("/files/folders/{folder}/children"),
+    ];
+    for address in addresses {
+        app.get(address).acting_as(person).await.assert_not_found();
+    }
 }

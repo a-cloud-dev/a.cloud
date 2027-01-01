@@ -80,7 +80,7 @@ async fn worked_off(
     let mut left = most;
     for part in parts {
         loop {
-            let done = sqlx::query(*part)
+            let done = sqlx::query(part)
                 .bind(account)
                 .bind(left)
                 .execute(&mut *c)

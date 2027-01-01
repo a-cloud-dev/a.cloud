@@ -54,8 +54,8 @@ impl acloud_people::Homes for Homes {
     }
 
     async fn hand(&self, tx: &mut Tx, way: Way, most: i64) -> Result<bool> {
-        Ok(handover::step(tx, on_files(way), most).await?
-            && is_forgotten(tx, way.from, most).await?)
+        Ok(is_forgotten(tx, way.from, most).await?
+            && handover::step(tx, on_files(way), most).await?)
     }
 
     async fn take_back(&self, tx: &mut Tx, account: i64, from: i64, most: i64) -> Result<bool> {
@@ -71,7 +71,7 @@ impl acloud_people::Homes for Homes {
     }
 
     async fn clear(&self, tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
-        Ok(homes::clear(tx, account, most).await? && is_forgotten(tx, account, most).await?)
+        Ok(is_forgotten(tx, account, most).await? && homes::clear(tx, account, most).await?)
     }
 
     async fn require_folders(&self, user: i64, folders: &[i64]) -> Result<()> {

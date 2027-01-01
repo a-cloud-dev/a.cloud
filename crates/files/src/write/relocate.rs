@@ -111,13 +111,7 @@ async fn moved(
     if is_rename && source.name == step.name {
         return Ok((source.id, false));
     }
-    if is_rename {
-        step.source.require(Permissions::UPDATE)?;
-    } else {
-        step.source.require(Permissions::DELETE)?;
-        step.folder.require(Permissions::CREATE)?;
-        require_place(c, step).await?;
-    }
+    require_right(c, step, is_rename).await?;
     if takes_from_another(step, person) {
         return taken(c, step, target, person).await;
     }
@@ -147,6 +141,15 @@ async fn moved(
     let kind = if is_rename { "renamed" } else { "moved" };
     record(c, source.id, person, kind, Some(&step.name)).await?;
     Ok((source.id, step.old.is_none()))
+}
+
+async fn require_right(c: &mut PgConnection, step: &Step, is_rename: bool) -> Result<()> {
+    if is_rename {
+        return step.source.require(Permissions::UPDATE);
+    }
+    step.source.require(Permissions::DELETE)?;
+    step.folder.require(Permissions::CREATE)?;
+    require_place(c, step).await
 }
 
 fn takes_from_another(step: &Step, person: i64) -> bool {
