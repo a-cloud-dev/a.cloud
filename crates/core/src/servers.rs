@@ -11,7 +11,7 @@ use std::time::Duration;
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 use tokio::sync::Mutex;
 
-use duty::COUNTED_SECONDS;
+pub(crate) use duty::COUNTED_SECONDS;
 
 use crate::connection_room::{accepted, too_many};
 use crate::jobs::{Job, NAMESPACE};

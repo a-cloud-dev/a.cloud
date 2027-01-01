@@ -310,7 +310,7 @@ async fn the_command_line_makes_a_pool_and_says_how_its_servers_are_started() {
     let plan = desk.run(&["plan"]).await;
     for said in [
         "      + works in the pool talk and may use all of its servers",
-        "  + pool talk: servers wanted 1 (0 running)",
+        "  + pool talk (trial): servers wanted 1 (0 running)",
         "1 source to set up. 1 pool to set up. 1 app to install. 1 needs more rights.",
     ] {
         assert!(plan.text.contains(said), "{said}\n{}", plan.text);
@@ -325,6 +325,10 @@ async fn the_command_line_makes_a_pool_and_says_how_its_servers_are_started() {
     std::fs::write(desk.folder.path().join("written.toml"), &written.text).expect("a file");
     let same = desk.run(&["plan", "written.toml"]).await;
     assert!(same.text.contains("Nothing to change."), "{}", same.text);
+    desk.write("1.0.0", "");
+    let old = desk.run(&["plan"]).await;
+    let leaves = "      - works on the general servers, no longer in the pool talk";
+    assert!(old.text.contains(leaves), "{}", old.text);
     let unknown = desk.run(&["adopt", "--pool", "tlak"]).await;
     assert_eq!(unknown.code, REFUSED, "{}", unknown.text);
 }

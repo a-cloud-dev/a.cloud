@@ -226,3 +226,20 @@ async fn connections_are_divided_by_the_servers_that_hold_the_port(db: PgPool) {
     assert_eq!(general.holders_of_ports("chat"), 4);
     assert_eq!(general.holders_of_ports("mail"), 3);
 }
+
+#[sqlx::test]
+async fn without_a_general_server_another_pool_holds_a_port_its_own_cannot_open(db: PgPool) {
+    let (own, other) = (world(db.clone()), world(db.clone()));
+    let (own, other) = (&own.cloud, &other.cloud);
+    in_a_pool(own, "chat", "talk").await;
+    in_a_pool(own, "mail", "post").await;
+    own.servers.join(line("talk", &ALL)).await.unwrap();
+    other.servers.join(line("post", &ALL)).await.unwrap();
+
+    assert!(duty(other).await.holds_ports_of("chat"), "nobody has it");
+    assert_eq!(other.servers.duty().of("chat"), Part::Leaves);
+
+    opens(own, &["chat"]);
+    duty(own).await;
+    assert!(!duty(other).await.holds_ports_of("chat"));
+}

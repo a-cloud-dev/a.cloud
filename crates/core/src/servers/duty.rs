@@ -8,7 +8,7 @@ use crate::Result;
 pub const GENERAL: &str = "";
 pub const SIGN_SECONDS: i64 = 30;
 pub const HELP_AFTER_SECONDS: i64 = 60;
-pub(super) const COUNTED_SECONDS: i64 = 15;
+pub(crate) const COUNTED_SECONDS: i64 = 15;
 pub const JOBS_OF_A_SERVER: usize = 16;
 const JOBS_OF_AN_APP: usize = 4;
 const LOGINS_OF_AN_APP: usize = 32;
@@ -163,8 +163,9 @@ impl Duty {
     pub fn holds_ports_of(&self, app: &str) -> bool {
         match self.of(app) {
             Part::Whole { .. } | Part::Shared { .. } => true,
-            Part::Helps => !self.seen.open_parts.contains(app),
-            Part::Leaves => false,
+            Part::Helps | Part::Leaves => {
+                self.does(Work::Apps) && !self.seen.open_parts.contains(app)
+            }
         }
     }
 

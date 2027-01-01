@@ -28,7 +28,7 @@ export const en = {
   'admin.managers.ability.sources': 'Change app sources',
   'admin.managers.ability.sourcesHint': 'Where apps may come from. Applies to the whole a.cloud.',
   'admin.managers.ability.sourcesWarning': 'Whoever has this key decides which makers a.cloud accepts apps from.',
-  'admin.managers.ability.pools': 'Change server groups',
+  'admin.managers.ability.pools': 'Change server groups (trial)',
   'admin.managers.ability.poolsHint': 'Which servers do the work of which apps. Applies to the whole a.cloud.',
   'admin.managers.takesOver': 'May take over apps that are already set up',
   'admin.managers.takesOverHint': 'Apps somebody set up by hand here are then changed only by the file.',

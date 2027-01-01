@@ -125,10 +125,10 @@ pool = "talk"
 ```
 
 - `servers` is how many you want, from 1 to 100. **a.cloud starts none.** Start them yourself with `ACLOUD_POOL=talk`; `plan` says how many run, and `apply` ends with the pools that lack some.
-- `plan` refuses more servers than the database accepts connections for, counted with at least one general server, and a pool that does not exist.
+- `plan` refuses more servers than the database accepts connections for, and a pool that does not exist. The servers that run count with the connections they report, also those in no pool or beyond the wanted number; each missing one counts as much as the server that answers.
 - An app that comes into a pool stands under "More rights", because it may use all of those servers. It gets no new permission and needs no `apps:approve`, only `pools:write` and `apps:write`.
 - An app without `pool` works on the general servers. If it is in a pool and the key lacks `pools:write`, it stays there and the plan says so.
-- A pool that is missing in the file stays, and the plan says so. With `--remove` it goes, and its apps work on the general servers.
+- A pool that is missing in the file stays, and the plan says so. With `--remove` it goes. If an app that the file does not manage works in it, `plan` refuses and names the app: take it out first.
 - `acloud export` writes every pool for a key with `pools:write`, for others only the pools of the apps they see. No other app in such a pool is named.
 - A pool in the file is locked like an app: nobody else changes it or puts apps into it. Taking an app out of it stays open to whoever may change that app; through a file this needs `pools:write` too. When an administrator ends the management, the pool is listed under "Managed from a file" until it is allowed again.
 

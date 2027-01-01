@@ -1,8 +1,9 @@
+use acloud_core::{Cloud, most_connections};
 use serde_json::{Value, json};
 
 use crate::component_http::file_limits::Bench;
 use crate::component_http::managed::harbour;
-use crate::component_http::pool_work::{joined, stays};
+use crate::component_http::pool_work::{joined, joined_with, stays};
 use crate::component_http::world::World;
 
 const HARBOUR: &str = "harbour";
@@ -26,6 +27,10 @@ fn file(bench: &Bench, pools: &Value, pool: Option<&str>) -> Value {
     let mut file = bench.file(&json!({ HARBOUR: app }));
     file["pools"] = pools.clone();
     file
+}
+
+fn own_connections(cloud: &Cloud) -> usize {
+    most_connections(cloud.db.options().get_max_connections(), 4)
 }
 
 async fn state(world: &World, key: &str) -> Value {
@@ -93,7 +98,7 @@ async fn a_plan_names_what_is_wrong_with_pools() {
     let many = json!({ "talk": { "servers": 100 } });
     let many = world.wrong(&key, &file(&bench, &many, None)).await;
     assert!(
-        many[0].starts_with("The pools want 100 servers. With the general ones that makes 101"),
+        many[0].contains("and the 100 that are still missing for the pools"),
         "{many:?}"
     );
     let zero = json!({ "wanted": file(&bench, &json!({ "talk": { "servers": 0 } }), None) });
@@ -207,4 +212,80 @@ async fn a_limited_key_learns_no_other_app_and_no_other_pool() {
     assert_eq!(answers[0], answers[1]);
     let told = format!("{written}{same}{nothing}{answers:?}");
     assert!(!told.contains("mill"), "{told}");
+}
+
+#[tokio::test]
+async fn servers_that_run_count_with_the_connections_they_say() {
+    let (bench, key) = bench().await;
+    let world = &bench.world;
+    joined(&world.app, "").await;
+    joined(&world.database.process().await, "talk").await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let accepted = cloud.accepted_connections().await.expect("a number");
+    let each = own_connections(&cloud);
+    let most = (accepted - 2) / each + 1;
+
+    let fits = json!({ "talk": { "servers": most } });
+    world.planned(&key, &file(&bench, &fits, None)).await;
+    let beyond = json!({ "talk": { "servers": most + 1 } });
+    let refused = world.wrong(&key, &file(&bench, &beyond, None)).await;
+
+    let open = format!(
+        "The servers that run open up to 2 connections to the database, and the {most} that are still missing"
+    );
+    assert!(refused[0].starts_with(&open), "{refused:?}");
+}
+
+#[tokio::test]
+async fn servers_nobody_asked_for_count_too() {
+    let (bench, key) = bench().await;
+    let world = &bench.world;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let accepted = cloud.accepted_connections().await.expect("a number");
+    joined(&world.app, "").await;
+    let lost = world.database.process().await;
+    joined_with(&lost, "never-made", accepted - own_connections(&cloud)).await;
+
+    let one = json!({ "talk": { "servers": 1 } });
+    let refused = world.wrong(&key, &file(&bench, &one, None)).await;
+
+    assert!(refused[0].contains("PG_MAX_CONNECTIONS"), "{refused:?}");
+}
+
+#[tokio::test]
+async fn a_pool_goes_only_when_every_app_in_it_belongs_to_the_file() {
+    let bench = Bench::open(&[
+        harbour("1.0.0"),
+        crate::component_http::file_limits::grinding("mill"),
+    ])
+    .await;
+    let world = &bench.world;
+    let key = world.manager_key("home", &ALL, json!({})).await;
+    let mut wanted = bench.file(&json!({
+        HARBOUR: { "version": "1.0.0", "permissions": ["config"], "pool": "talk" },
+        "mill": { "version": "1.0.0", "permissions": ["config", "servers"], "pool": "talk" },
+    }));
+    wanted["pools"] = json!({ "talk": { "servers": 1 } });
+    world.applied(&key, &wanted).await;
+    let management = "/admin/apps/mill/management";
+    let (status, body) = world.admin_send("DELETE", management, json!({})).await;
+    assert_eq!(status, 302, "{body}");
+
+    let mut without = file(&bench, &json!({}), None);
+    without["remove"] = json!(true);
+    let refused = world.wrong(&key, &without).await;
+    let says = "The pool talk cannot be removed: apps that this file does not manage work in it: \
+                mill. Take them out first, or keep the pool.";
+    assert_eq!(refused, [says]);
+    let reach = json!({ "apps": [HARBOUR] });
+    let limited = world.manager_key("home", &WITHOUT_POOLS[..3], reach).await;
+    let (_, told) = world
+        .tell(&limited, "/manage/v1/plan", json!({ "wanted": without }))
+        .await;
+    assert!(!told.to_string().contains("mill"), "{told}");
+
+    without["pools"] = wanted["pools"].clone();
+    let left = world.applied(&key, &without).await;
+    let says = "works on the general servers, no longer in the pool talk";
+    assert_eq!(left["apps"][0]["changes"][0]["says"], says, "{left}");
 }

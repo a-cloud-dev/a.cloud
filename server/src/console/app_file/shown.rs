@@ -135,13 +135,15 @@ fn pool(one: &PlannedPool) -> String {
     let wanted = one.to.unwrap_or_default();
     match one.mark {
         Some(PlannedMark::Add) => {
-            format!("  + pool {pool}: servers wanted {wanted} ({running} running)")
+            format!("  + pool {pool} (trial): servers wanted {wanted} ({running} running)")
         }
         Some(PlannedMark::Change) => {
-            format!("  ~ pool {pool}: servers wanted {before} -> {wanted} ({running} running)")
+            format!(
+                "  ~ pool {pool} (trial): servers wanted {before} -> {wanted} ({running} running)"
+            )
         }
-        Some(PlannedMark::Remove) => format!("  - pool {pool}: remove"),
-        None => format!("    pool {pool}: nothing to do ({running} of {wanted} running)"),
+        Some(PlannedMark::Remove) => format!("  - pool {pool} (trial): remove"),
+        None => format!("    pool {pool} (trial): nothing to do ({running} of {wanted} running)"),
     }
 }
 

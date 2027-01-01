@@ -247,7 +247,7 @@ pub(super) struct Adopt {
     apps: Vec<String>,
     #[arg(long = "source", help = "A source of apps to take in too")]
     sources: Vec<String>,
-    #[arg(long = "pool", help = "A pool of servers to take in too")]
+    #[arg(long = "pool", help = "A pool of servers to take in too (a trial)")]
     pools: Vec<String>,
     #[arg(
         long,

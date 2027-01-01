@@ -21,11 +21,15 @@ const JOBS: usize = 100;
 const LOOKS: usize = 40;
 
 pub(super) async fn joined(app: &Application, pool: &str) {
+    joined_with(app, pool, 1).await;
+}
+
+pub(super) async fn joined_with(app: &Application, pool: &str, connections: usize) {
     let line = Line {
         version: "0.8.5".to_owned(),
         zone: None,
         store: "s3:all/".to_owned(),
-        connections: 1,
+        connections,
         pool: pool.to_owned(),
         work: BTreeSet::from([Work::Apps, Work::Letters, Work::Search, Work::Storage]),
     };

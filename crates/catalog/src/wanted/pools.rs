@@ -12,7 +12,7 @@ use super::{Now, PlanError, Planned, not_allowed};
 pub struct PlannedPools {
     pub shown: Vec<PlannedPool>,
     pub change: PoolChange,
-    pub servers: u32,
+    pub wanted: BTreeMap<String, u32>,
 }
 
 pub(super) struct Places<'a> {
@@ -162,7 +162,30 @@ impl<'a> Places<'a> {
         wanted.collect()
     }
 
-    fn removal(&self, planned: &mut Planned) {
+    fn strangers(&self, pool: &Pool, planned: &Planned) -> Option<String> {
+        let strangers = pool
+            .apps
+            .iter()
+            .filter(|app| !self.wanted.apps.contains_key(*app) && !planned.removed.contains(app));
+        let strangers: Vec<&str> = strangers.map(String::as_str).collect();
+        if strangers.is_empty() {
+            return None;
+        }
+        let is_seen = |app: &&str| self.now.reach.reaches(app);
+        let which = if strangers.iter().all(is_seen) {
+            format!(": {}", strangers.join(", "))
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "The pool {} cannot be removed: apps that this file does not manage work in it{which}. \
+             Take them out first, or keep the pool.",
+            pool.name
+        ))
+    }
+
+    fn removal(&self, planned: &mut Planned) -> Vec<String> {
+        let mut problems = Vec::new();
         for pool in self.left() {
             let name = &pool.name;
             if !self.wanted.remove {
@@ -172,16 +195,7 @@ impl<'a> Places<'a> {
                 ));
                 continue;
             }
-            let staying = pool.apps.iter().filter(|app| {
-                !self.wanted.apps.contains_key(*app) && !planned.removed.contains(app)
-            });
-            let staying: Vec<&str> = staying.map(String::as_str).collect();
-            if !staying.is_empty() {
-                planned.notes.push(format!(
-                    "These apps then work on the general servers: {}.",
-                    staying.join(", ")
-                ));
-            }
+            problems.extend(self.strangers(pool, planned));
             planned.pools.change.removed.push(name.clone());
             planned.pools.shown.push(PlannedPool {
                 pool: name.clone(),
@@ -191,6 +205,7 @@ impl<'a> Places<'a> {
                 running: 0,
             });
         }
+        problems
     }
 
     fn places(&self, planned: &mut Planned) {
@@ -236,15 +251,20 @@ impl<'a> Places<'a> {
         planned.pools.change.set = wanted
             .map(|(id, pool)| (id.clone(), pool.servers))
             .collect();
-        self.removal(planned);
+        let problems = self.removal(planned);
+        if !problems.is_empty() {
+            return Err(PlanError::Wrong(problems));
+        }
         self.places(planned);
         let stays = |pool: &&Pool| {
             !self.wanted.pools.contains_key(&pool.name)
                 && !planned.pools.change.removed.contains(&pool.name)
         };
-        let others = self.now.pools.iter().filter(stays).map(servers_of);
-        let own = self.wanted.pools.values().map(|pool| pool.servers);
-        planned.pools.servers = others.chain(own).fold(0, u32::saturating_add);
+        let others = self.now.pools.iter().filter(stays);
+        let others = others.map(|pool| (pool.name.clone(), servers_of(pool)));
+        let own = self.wanted.pools.iter();
+        let own = own.map(|(name, pool)| (name.clone(), pool.servers));
+        planned.pools.wanted = others.chain(own).collect();
         Ok(())
     }
 }

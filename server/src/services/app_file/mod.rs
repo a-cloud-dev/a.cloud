@@ -110,7 +110,7 @@ impl Desk<'_> {
         };
         let host = laravel::resolve::<Host>().await;
         let host = host.map_err(|error| Problem::Other(error.into()))?;
-        let asked = (view.pools.as_slice(), planned.pools.servers);
+        let asked = (view.pools.as_slice(), &planned.pools.wanted);
         let mut problems = pools::lacks_room(self.cloud, asked).await?;
         for plan in &mut view.apps {
             let Some((id, wanted)) = wanted.apps.get_key_value(&plan.app) else {
