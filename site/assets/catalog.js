@@ -40,17 +40,20 @@ export function described(text) {
 }
 
 function asked(entry, site) {
-  const connects = Object.entries(entry.connects ?? {}).sort(([one], [two]) => (one < two ? -1 : 1))
+  const named = (sections) => Object.entries(sections ?? {}).sort(([one], [two]) => (one < two ? -1 : 1))
   return [
     ...(entry.scopes ?? []).filter((name) => !site.free.includes(name)).map((name) => ({ name })),
     ...(entry.httpHosts ?? []).map((resource) => ({ name: 'http', resource })),
     ...(entry.ports ?? []).map(({ port, encryption }) => ({ name: encryption === 'always' ? 'inbound' : 'inbound-plain', resource: String(port) })),
-    ...connects.flatMap(([, { hosts, ports, why }]) =>
+    ...named(entry.connects).flatMap(([, { hosts, ports, why }]) =>
       Array.isArray(hosts)
         ? hosts.flatMap((host) => ports.map((port) => ({ name: 'outbound', resource: `${host}:${port}`, why })))
         : ports.map((port) => ({ name: 'outbound-any', resource: String(port), why })),
     ),
     ...(entry.lookups ? [{ name: 'lookups', why: entry.lookups.why }] : []),
+    ...(entry.serves ?? []).map(({ path }) => ({ name: 'serve', resource: path })),
+    ...named(entry.signing).map(([resource, { kind, why }]) => ({ name: kind ? 'own-signing' : 'signing', resource, why })),
+    ...(entry.readsAll ?? []).flatMap(({ kinds, why }) => kinds.map((resource) => ({ name: 'read-all', resource, why }))),
   ]
 }
 
