@@ -1,5 +1,7 @@
 # Apps from a file
 
+*From a.cloud 0.8.5 on.*
+
 A **manager**, for example `terraform-prod`, keeps apps, their settings and their sources as a file says. It signs in at `/manage/v1` with a key that an administrator makes. An administrator uses the pages as before; what a file manages is locked there.
 
 ## Keys

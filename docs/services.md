@@ -111,6 +111,8 @@ A listener that loses its connection assumes that it missed something: it drops 
 
 ## Servers that run
 
+*From a.cloud 0.8.5 on.*
+
 Each server writes a line into the table `cloud_servers` when it joins and again every 5 seconds: name, version, zone, where its files lie and how many connections to the database it may open. All times are those of the database. This has a connection of its own, so a server whose connections are all busy still counts as running. Who was not seen for 15 seconds does not count as running, after 40 seconds its line is deleted and the jobs, messages and search entries it had taken are free for the others at once. A server that is told to stop gives back its jobs and search entries itself and finishes the message it is sending. Only a server that itself was steady for 15 seconds judges others, so nobody is declared dead because the database was away. If the clock of the database was set back, lines from the future do not count and are deleted.
 
 Servers that run side by side need the same files. With `BLOB_BACKEND=local` each has its own disk, so a second one is refused with a sentence that says so, unless both use the same `DATA_DIR`.
@@ -161,6 +163,8 @@ http:
 `hostname` is the host name of `APP_URL`. Then replace one server after the other and go on when the new one answers `/up` with 200.
 
 ## Two versions side by side
+
+*From a.cloud 0.8.5 on.*
 
 A new server changes the tables at its start while earlier servers still run. Each step in `crates/core/migrations` from 1520 on says in its file name whether they bear it: `1540_one_more_table_bears_0_9_0.sql` leaves everything that 0.9.0 reads and writes as it is and names the oldest release that can go on beside it, `1550_a_table_is_gone_needs_all_servers_new.sql` does not. An earlier server starts on a newer database only if every step it does not know bears its version; otherwise it says so and changes nothing. A test refuses a step that says neither.
 
