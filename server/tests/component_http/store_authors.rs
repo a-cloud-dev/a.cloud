@@ -136,11 +136,10 @@ async fn a_file_of_a_manager_brings_no_other_author_either() {
 
     for author in [None, Some(2)] {
         put_out(&shelf, "2.0.0", author);
-        let said = world.wrong(&secret, &wanting(&shelf, "2.0.0")).await;
-        assert!(
-            said.iter().any(|one| one.contains(NOT_THE_AUTHOR)),
-            "{said:?}"
-        );
+        let wanted = json!({ "wanted": wanting(&shelf, "2.0.0") });
+        let (status, said) = world.tell(&secret, "/manage/v1/plan", wanted).await;
+        assert_eq!(status, 422, "{said}");
+        assert!(said.to_string().contains(NOT_THE_AUTHOR), "{said}");
     }
 
     put_out(&shelf, "2.0.0", Some(3));
