@@ -80,7 +80,7 @@ fn changed(me: i64, entry: Entry) -> Suggestion {
     let node = &entry.node;
     let (reason, by) = match &entry.modified_by {
         Some(person) if person.id != me => (Reason::ModifiedByOther, Some(person.clone())),
-        _ if node.owner_id != me => (Reason::ModifiedByOther, None),
+        _ if entry.owner.id != me => (Reason::ModifiedByOther, None),
         _ if node.created_at == node.mtime => (Reason::CreatedByMe, None),
         _ => (Reason::ModifiedByMe, None),
     };

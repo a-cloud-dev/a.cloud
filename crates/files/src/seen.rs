@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use crate::{Entry, Node, Permissions};
 
-const SEEN: &str = "SELECT owner_id, name,
+const SEEN: &str = "SELECT owner_id, name, owns($1, id, owner_id) AS is_owner,
         CASE WHEN owns($1, id, owner_id) THEN 31 ELSE share_bits($1, id, $3) END AS held
     FROM nodes WHERE id = $2";
 
@@ -12,8 +12,7 @@ const ALL_SEEN: &str = "SELECT NOT EXISTS (
         SELECT 1 FROM unnest($2::bigint[]) AS asked(id)
         WHERE NOT EXISTS (
             SELECT 1 FROM nodes n
-            WHERE n.id = asked.id AND (n.owner_id = $1 OR share_bits($1, n.id, $3) <> 0)
-                AND NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))
+            WHERE n.id = asked.id AND (owns($1, n.id, n.owner_id) OR share_bits($1, n.id, $3) <> 0)
         )
     )";
 
@@ -21,6 +20,7 @@ const ALL_SEEN: &str = "SELECT NOT EXISTS (
 pub(crate) struct Seen {
     pub owner_id: i64,
     pub name: String,
+    pub is_owner: bool,
     held: i32,
 }
 

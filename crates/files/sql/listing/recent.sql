@@ -5,7 +5,7 @@ SELECT
 FROM (
     SELECT *
     FROM nodes n
-    WHERE owner_id = $1 AND NOT {{waits}} AND NOT is_dir AND trashed_at IS NULL
+    WHERE owner_id = $1 AND NOT {{hidden}} AND NOT is_dir AND trashed_at IS NULL
     ORDER BY mtime DESC
     LIMIT 2000
 ) n

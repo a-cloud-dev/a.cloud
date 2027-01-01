@@ -1,7 +1,7 @@
 UPDATE node_locks l
 SET timeout = asked.timeout, expires_at = $2 + asked.timeout
 FROM (
-    SELECT LEAST(GREATEST($4::bigint, 1), CASE WHEN n.owner_id = $5 THEN $6 ELSE $7 END) AS timeout
+    SELECT LEAST(GREATEST($4::bigint, 1), CASE WHEN owns($5, n.id, n.owner_id) THEN $6 ELSE $7 END) AS timeout
     FROM nodes n
     WHERE n.id = $3
 ) asked

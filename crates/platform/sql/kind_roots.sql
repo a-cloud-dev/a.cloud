@@ -8,7 +8,6 @@ WHERE n.id IN (
                 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
     )
     AND (n.is_dir OR mime_of_kinds(n.mime, $4))
-    AND (n.owner_id = $1 OR share_bits($1, n.id, $3) & 1 = 1)
-    AND NOT (receives_files($1) AND waits_for($1, n.id))
+    AND (owns($1, n.id, n.owner_id) OR share_bits($1, n.id, $3) & 1 = 1)
     AND node_is_reachable(n.id)
 ORDER BY n.id

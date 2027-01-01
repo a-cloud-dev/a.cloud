@@ -2,9 +2,12 @@ use acloud_base::secret::unix_now;
 use acloud_base::{Db, Error, Result, Tx};
 use sqlx::PgConnection;
 
+use crate::sql::query;
+
+query!(PRUNE, "shares/prune_resharers.sql");
+
 const DELETE_USER_SHARE: &str = include_str!("../../sql/shares/delete_user_share.sql");
 const HAS_GROUP_SHARE: &str = include_str!("../../sql/shares/has_group_share.sql");
-const PRUNE: &str = include_str!("../../sql/shares/prune_resharers.sql");
 const EXPIRE: &str = include_str!("../../sql/shares/expire.sql");
 const EXPIRED_AT_ONCE: i64 = 1000;
 const MOST_ROUNDS: usize = 100;
@@ -75,7 +78,7 @@ pub(super) async fn end_reshares(c: &mut PgConnection, mut lost: Vec<Receiver>) 
         if people.is_empty() && groups.is_empty() {
             return Ok(());
         }
-        lost = sqlx::query_as(PRUNE)
+        lost = sqlx::query_as(PRUNE.as_str())
             .bind(people)
             .bind(groups)
             .bind(unix_now())

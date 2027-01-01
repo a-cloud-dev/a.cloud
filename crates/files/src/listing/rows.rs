@@ -15,6 +15,7 @@ pub(super) struct EntryRow {
     #[sqlx(flatten)]
     node: Node,
     pub permissions: i32,
+    shown_owner_id: i64,
     owner_username: String,
     owner_name: String,
     modified_by: Option<i64>,
@@ -42,7 +43,7 @@ impl From<EntryRow> for Entry {
             name: row.node.name.clone(),
             permissions: Permissions::from_bits(row.permissions),
             owner: Person {
-                id: row.node.owner_id,
+                id: row.shown_owner_id,
                 username: row.owner_username,
                 name: row.owner_name,
             },
@@ -150,6 +151,7 @@ mod tests {
                     checksum: None,
                 },
                 permissions: 1,
+                shown_owner_id: 1,
                 owner_username: String::new(),
                 owner_name: String::new(),
                 modified_by: None,

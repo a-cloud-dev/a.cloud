@@ -32,6 +32,7 @@ mod group_doors;
 mod grown_blobs;
 mod handing_ends;
 mod handing_over;
+mod handing_shared;
 mod hardening;
 mod hidden_text;
 mod home;

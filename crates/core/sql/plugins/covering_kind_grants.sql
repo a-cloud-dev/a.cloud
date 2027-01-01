@@ -25,4 +25,4 @@ CROSS JOIN LATERAL (
     SELECT CASE WHEN owns(g.acting, n.id, n.owner_id) THEN 31
         ELSE share_bits(g.acting, n.id, $5) END AS bits
 ) AS held
-WHERE n.owner_id = g.acting OR g.with_shared
+WHERE owns(g.acting, n.id, n.owner_id) OR g.with_shared

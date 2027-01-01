@@ -183,15 +183,6 @@ async fn the_receiver_gets_the_folder_whole_and_touches_nothing_before(db: PgPoo
     administrator(&w).await;
     let taker = user(&w, "taker").await;
     let tree = tree_of(&w, "leaver").await;
-    share_with(&w, tree.person, tree.docs, taker, Permissions::ALL).await;
-    let team = groups::create(&w.cloud, "team").await.unwrap().id;
-    groups::set_members(&w.cloud, team, &[taker]).await.unwrap();
-    let all = terms(Permissions::ALL);
-    let shares = w.cloud.shares();
-    shares
-        .create(tree.person, tree.docs, Grantee::Group(team), all)
-        .await
-        .unwrap();
     let before = w.cloud.files().usage(taker).await.unwrap();
 
     begun(&w, tree.person, Fate::ToUser(taker)).await;
@@ -218,8 +209,6 @@ async fn the_receiver_gets_the_folder_whole_and_touches_nothing_before(db: PgPoo
     assert_eq!(note.node.owner_id, taker);
     assert_eq!(files.recent(taker, 50).await.unwrap().len(), FILES + 1);
     assert_eq!(files.trashed(taker).await.unwrap().len(), 1);
-    let left = shares.of_node(taker, tree.docs).await.unwrap();
-    assert_eq!(left.len(), 1, "his own share is gone, the group keeps its");
     files.trash(taker, tree.note).await.unwrap();
     assert_eq!(count(&w.db, GONE, tree.person).await, 1);
     all_adds_up(&w).await;
@@ -262,6 +251,8 @@ async fn who_was_given_the_files_keeps_working_all_the_time(db: PgPool) {
         let deeper = target(deep, &name);
         let moved = files.relocate(mate, added, deeper).await.unwrap();
         assert_eq!(moved.entry.node.id, added, "a plain move, no copy");
+        let found = files.search(mate, "note.txt", 50).await.unwrap();
+        assert_eq!(found.len(), 1, "what has moved on is still found");
         assert!(shares.open_link(token).await.is_ok());
         assert!(shares.link_find(token, tree.note).await.is_ok());
         if small_steps(&w).step(Some(tree.person)).await.unwrap() == Step::Gone {

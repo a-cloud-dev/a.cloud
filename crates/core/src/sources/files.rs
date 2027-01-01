@@ -23,9 +23,8 @@ const VISIBLE: &str = "WITH asked AS MATERIALIZED (
         SELECT parent_id FROM (SELECT DISTINCT parent_id FROM asked) folder
         WHERE node_is_reachable(parent_id))
     SELECT asked.id FROM asked JOIN reachable USING (parent_id)
-    WHERE (asked.owner_id = $1 OR share_bits($1, asked.id, $3) > 0)
-      AND NOT ((SELECT receives_files($1)) AND waits_for($1, asked.id))";
-const NODE: &str = "SELECT owner_id, name, is_dir, mime, blob, mtime, size
+    WHERE owns($1, asked.id, asked.owner_id) OR share_bits($1, asked.id, $3) > 0";
+const NODE: &str = "SELECT home_of(id) AS owner_id, name, is_dir, mime, blob, mtime, size
     FROM nodes WHERE id = $1 AND parent_id IS NOT NULL AND node_is_reachable(id)";
 const ANCESTRY: &str = "WITH RECURSIVE up AS (
         SELECT id, name, parent_id, 0 AS depth FROM nodes WHERE id = $1

@@ -87,7 +87,7 @@ pub async fn comments(c: &mut PgConnection, ctx: &Ctx<'_>, node: i64) -> Result<
     let file = readable(c, ctx, node).await?;
     Ok(sqlx::query_as(COMMENTS)
         .bind(node)
-        .bind(file.owner_id == person)
+        .bind(file.is_owner)
         .bind(person)
         .bind(MAX_COMMENTS)
         .fetch_all(c)
@@ -142,7 +142,7 @@ pub async fn delete_comment(tx: &mut Tx, ctx: &Ctx<'_>, node: i64, id: i64) -> R
     let is_deleted: bool = sqlx::query_scalar(DELETE_COMMENT)
         .bind(id)
         .bind(node)
-        .bind(file.owner_id == person)
+        .bind(file.is_owner)
         .bind(person)
         .fetch_one(c)
         .await?;

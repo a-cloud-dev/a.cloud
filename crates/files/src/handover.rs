@@ -16,6 +16,7 @@ const NODES: &str = include_str!("../sql/homes/hand/nodes.sql");
 const VERSIONS: &str = include_str!("../sql/homes/hand/versions.sql");
 const SHARES: &str = include_str!("../sql/homes/hand/shares.sql");
 const SHARES_BACK: &str = include_str!("../sql/homes/hand/shares_back.sql");
+const SHARES_RETURNED: &str = include_str!("../sql/homes/hand/shares_returned.sql");
 const SHARES_WITH_OWNER: &str = include_str!("../sql/homes/hand/shares_with_owner.sql");
 const TAKE_BACK: &str = include_str!("../sql/homes/hand/take_back.sql");
 const OWNER: &str = include_str!("../sql/homes/hand/owner.sql");
@@ -97,7 +98,7 @@ async fn hand(c: &mut PgConnection, way: Way, ids: &[i64]) -> Result<()> {
         .bind(bytes)
         .execute(&mut *c)
         .await?;
-    belongings(c, ids, (way.from, way.to), nodes).await
+    belongings(c, ids, (way.from, way.to), nodes, SHARES).await
 }
 
 async fn belongings(
@@ -105,6 +106,7 @@ async fn belongings(
     ids: &[i64],
     (from, to): (i64, i64),
     nodes: i64,
+    shares: &'static str,
 ) -> Result<()> {
     let version_bytes: i64 = sqlx::query_scalar(VERSIONS)
         .bind(ids)
@@ -112,7 +114,7 @@ async fn belongings(
         .fetch_one(&mut *c)
         .await?;
     count(c, (from, to), nodes, version_bytes).await?;
-    sqlx::query(SHARES)
+    sqlx::query(shares)
         .bind(ids)
         .bind(from)
         .bind(to)
@@ -137,7 +139,7 @@ pub async fn take_back(tx: &mut Tx, account: i64, from: i64, most: i64) -> Resul
         .execute(&mut *c)
         .await?;
     let nodes = i64::try_from(taken.rows_affected()).unwrap_or(i64::MAX);
-    belongings(c, &ids, (from, account), nodes).await?;
+    belongings(c, &ids, (from, account), nodes, SHARES_RETURNED).await?;
     Ok(ids.is_empty())
 }
 

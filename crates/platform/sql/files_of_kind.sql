@@ -1,7 +1,7 @@
 (
     SELECT n.id FROM nodes n
     WHERE n.owner_id = $1 AND n.id > $2 AND NOT n.is_dir AND n.trashed_at IS NULL AND n.mime > ''
-        AND NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))
+        AND n.parent_id NOT IN (SELECT w.id FROM waiting_folders($1) w)
         AND mime_of_kinds(n.mime, $3)
     ORDER BY n.id LIMIT $5
 )
@@ -16,8 +16,7 @@ UNION
         SELECT n.id FROM nodes n JOIN below b ON n.parent_id = b.id WHERE n.trashed_at IS NULL
     )
     SELECT n.id FROM below JOIN nodes n USING (id)
-    WHERE NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))
-        AND n.id > $2 AND NOT n.is_dir AND n.trashed_at IS NULL AND mime_of_kinds(n.mime, $3)
+    WHERE n.id > $2 AND NOT n.is_dir AND n.trashed_at IS NULL AND mime_of_kinds(n.mime, $3)
     ORDER BY n.id LIMIT $5
 )
 ORDER BY id LIMIT $5

@@ -10,10 +10,12 @@ const NOTICE_LOOKUP: i64 = 20;
 const NEW_SHARES: &str = "SELECT s.id, s.node_id, n.name, n.is_dir, u.display_name, s.created_at
      FROM shares s
      JOIN nodes n ON n.id = s.node_id
-     JOIN users u ON u.id = s.sharer_id
+     JOIN users u ON u.id = coalesce(
+         (SELECT h.id FROM users h WHERE h.id = s.handed_by), s.sharer_id)
      WHERE (s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
-       AND s.created_at > $2 AND s.sharer_id <> $1 AND n.trashed_at IS NULL
+       AND s.created_at > $2 AND u.id <> $1 AND n.trashed_at IS NULL
        AND (s.expires_at IS NULL OR s.expires_at > $3)
+       AND share_bits($1, n.id, $3) & 1 = 1
      ORDER BY s.created_at DESC LIMIT 6";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

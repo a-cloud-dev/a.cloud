@@ -1,4 +1,4 @@
-SELECT n.owner_id = $1 AS is_file_owner,
+SELECT owns($1, n.id, n.owner_id) AS is_file_owner,
        (SELECT count(*) FROM node_locks l WHERE l.owner_id = $1 AND l.expires_at > $3) AS held,
        EXISTS (
            SELECT 1

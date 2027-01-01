@@ -35,7 +35,7 @@ async fn trash_one(c: &mut PgConnection, ctx: &Ctx<'_>, held: &Held) -> Result<(
     let person = ctx.require_person()?;
     let node = &held.node;
     held.require(Permissions::READ)?;
-    if node.trashed_at.is_some() || !held.is_reachable && node.owner_id != person {
+    if node.trashed_at.is_some() || !held.is_reachable && held.home != person {
         return Err(Error::NotFound);
     }
     if node.parent_id.is_none() {

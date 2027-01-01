@@ -99,7 +99,7 @@ impl Profiles {
         Ok(sqlx::query_scalar(
             "SELECT n.id FROM nodes n
              WHERE n.owner_id = $1 AND n.parent_id IS NOT NULL AND n.trashed_at IS NULL
-               AND NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))
+               AND n.parent_id NOT IN (SELECT w.id FROM waiting_folders($1) w)
              ORDER BY n.id",
         )
         .bind(user)

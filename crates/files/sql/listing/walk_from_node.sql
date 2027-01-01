@@ -14,5 +14,5 @@ SELECT
     FALSE AS is_mount
 FROM walk w
 JOIN nodes n ON n.id = w.id
-JOIN users o ON o.id = n.owner_id
+JOIN users o ON o.id = {{shown_owner}}
 WHERE w.depth = cardinality($4)

@@ -214,7 +214,7 @@ fn require_shareable(
     }
     held.require_giving(permissions)?;
     let has_it = |id: i64| with.contains(&Grantee::Person(id));
-    if has_it(me) || has_it(held.node.owner_id) {
+    if has_it(me) || has_it(held.home) {
         return Err(Error::invalid(
             "grantee",
             "a file cannot be shared with its owner",

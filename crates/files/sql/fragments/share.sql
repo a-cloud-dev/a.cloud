@@ -1,4 +1,4 @@
-s.id, s.node_id, s.sharer_id, s.permissions, s.expires_at, s.created_at, s.token,
+s.id, s.node_id, sharer.id AS sharer_id, s.permissions, s.expires_at, s.created_at, s.token,
     s.password IS NOT NULL AS has_password,
     sharer.username AS sharer_username,
     sharer.display_name AS sharer_name,
