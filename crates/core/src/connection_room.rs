@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::servers::{Together, connections_of_others};
+use crate::servers::{COUNTED_SECONDS, Together, connections_of_others};
 use crate::{Cloud, OWNER_CONNECTIONS};
 use acloud_store::Limits;
 use sqlx::{Connection, PgConnection};
@@ -15,6 +15,9 @@ const LOOK_AGAIN: Duration = Duration::from_secs(1);
 const ACCEPTED: &str = "SELECT current_setting('max_connections')::int4
     - current_setting('superuser_reserved_connections')::int4
     - coalesce(current_setting('reserved_connections', true), '0')::int4";
+
+const REPORTED: &str = "SELECT pool, connections FROM cloud_servers
+    WHERE abs(seen_at - extract(epoch FROM now())) < $1";
 
 pub fn most_connections(requests: u32, sessions: u32) -> usize {
     let pools = requests + sessions + OWNER_CONNECTIONS;
@@ -74,6 +77,17 @@ pub(crate) fn too_many(together: Together) -> Option<String> {
 impl Cloud {
     pub async fn accepted_connections(&self) -> Result<usize> {
         accepted(&mut *self.db.acquire().await?).await
+    }
+
+    pub async fn connections_of_pools(&self) -> Result<Vec<(String, usize)>> {
+        let reported: Vec<(String, i32)> = sqlx::query_as(REPORTED)
+            .bind(COUNTED_SECONDS)
+            .fetch_all(&mut *self.db.acquire().await?)
+            .await?;
+        let reported = reported.into_iter();
+        Ok(reported
+            .map(|(pool, open)| (pool, usize::try_from(open).unwrap_or(0)))
+            .collect())
     }
 }
 

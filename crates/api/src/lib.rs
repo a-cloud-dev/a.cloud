@@ -117,14 +117,14 @@ pub use live::{
 pub use manage::{
     ManageAdoptRequest, ManageApplyRequest, ManagePlanRequest, ManagePlanView, ManageProblem,
     OfferedSetting, OfferedSettings, PlannedAction, PlannedApp, PlannedChange, PlannedMark,
-    PlannedPart, PlannedSource, WantedApp, WantedPool, WantedSecret, WantedServer, WantedSource,
-    WantedState,
+    PlannedPart, PlannedPool, PlannedSource, WantedApp, WantedPool, WantedSecret, WantedServer,
+    WantedSource, WantedState,
 };
 pub use managers::{
     AllowManagementRequest, AppManagementView, CreateManagerKeyRequest, CreatedManagerKey,
-    EmergencyReasonRequest, EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing,
-    ManagementRefusalCode, ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState,
-    ManagerKeyView, ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
+    EmergencyReasonRequest, EmergencyRequest, EndedManagement, ManageKeyView, ManagedKind,
+    ManagedThing, ManagementRefusalCode, ManagementStopView, ManagementView, ManagerAbility,
+    ManagerKeyState, ManagerKeyView, ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,

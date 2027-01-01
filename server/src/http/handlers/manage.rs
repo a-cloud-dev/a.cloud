@@ -9,7 +9,7 @@ use laravel::validation::ValidRequest;
 use serde_json::Value;
 
 use crate::http::{Failure, Result};
-use crate::services::app_file::{self, Desk, Problem};
+use crate::services::app_file::{self, Desk, Problem, Taken};
 use crate::services::component_runtime::Engine;
 use crate::support::by::client;
 use crate::support::managers::ability_view;
@@ -85,6 +85,8 @@ pub struct AdoptInput {
     set: String,
     #[serde(default)]
     sources: Vec<String>,
+    #[serde(default)]
+    pools: Vec<String>,
     #[serde(default)]
     apps: Vec<String>,
 }
@@ -174,7 +176,12 @@ pub(crate) async fn adopt(
         runtime: &runtime,
         operator: operator(&cloud, &arrived, &input.set).await?,
     };
-    match desk.adopt(&input.sources, &input.apps).await {
+    let taken = Taken {
+        sources: &input.sources,
+        pools: &input.pools,
+        apps: &input.apps,
+    };
+    match desk.adopt(&taken).await {
         Ok(()) => Ok(StatusCode::NO_CONTENT.into_response()),
         Err(problem) => problem.into_response(),
     }

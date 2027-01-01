@@ -178,24 +178,12 @@ pub(super) fn unpacked(offered: Offered, package: Package) -> Result<Candidate, 
     })
 }
 
-pub(super) fn not_yet(wanted: &WantedState) -> Vec<String> {
-    let mut problems = Vec::new();
-    if !wanted.pools.is_empty() {
-        problems.push("Pools are not available yet. Take [pools] out of the file.".to_owned());
-    }
-    for (id, app) in &wanted.apps {
-        if app.pool.is_some() {
-            problems.push(format!(
-                "Pools are not available yet. Take pool out of {id}."
-            ));
-        }
-        if app.most.is_some() {
-            problems.push(format!(
-                "The share of a server is not available yet. Take most out of {id}."
-            ));
-        }
-    }
-    problems
+pub(super) fn not_offered(wanted: &WantedState) -> Vec<String> {
+    let apps = wanted.apps.iter().filter(|(_, app)| app.most.is_some());
+    let told = apps.map(|(id, _)| {
+        format!("{id} cannot be held to a share of a server. Take most out, or give it a pool.")
+    });
+    told.collect()
 }
 
 #[cfg(test)]

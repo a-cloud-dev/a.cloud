@@ -76,10 +76,12 @@ pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
 }
 
 pub async fn age_signs(db: &PgPool, seconds: i64) -> Result<()> {
-    sqlx::query("UPDATE pool_signs SET seen_at = seen_at - $1")
-        .bind(seconds)
-        .execute(db)
-        .await?;
+    for statement in [
+        "UPDATE pool_signs SET seen_at = seen_at - $1",
+        "UPDATE part_signs SET seen_at = seen_at - $1",
+    ] {
+        sqlx::query(statement).bind(seconds).execute(db).await?;
+    }
     Ok(())
 }
 
@@ -315,6 +317,13 @@ pub async fn lose_versions(owner: &PgPool) -> Result<()> {
 pub async fn age_earlier_editions(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query("UPDATE plugin_component_earlier_editions SET replaced_at = replaced_at - $1")
         .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn close_every_source(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE plugin_registries SET enabled = false")
         .execute(db)
         .await?;
     Ok(())

@@ -205,6 +205,15 @@ pub(crate) async fn allow_source_again(
     allowed(account, &cloud, input, Owned::Source(&source)).await
 }
 
+pub(crate) async fn allow_pool_again(
+    account: Authenticated<Account>,
+    Params(pool): Params<String>,
+    cloud: Inject<Cloud>,
+    input: ValidRequest<AllowInput>,
+) -> Result<Redirect> {
+    allowed(account, &cloud, input, Owned::Pool(&pool)).await
+}
+
 async fn allowed(
     Authenticated(account): Authenticated<Account>,
     cloud: &Cloud,

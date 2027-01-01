@@ -2,17 +2,18 @@ use std::collections::HashMap;
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use acloud_apps::PermanentPart;
+use acloud_core::servers::Duty;
 use acloud_runtime::{
     Absence, Certificates, PluginId, Replacement, Service, ServiceHost, ServiceLimits, ServicePort,
     ServiceSpec,
 };
 
 use super::host::PartHost;
-use super::{Entry, GRACE, Parts, Phase, RETRY, close};
+use super::plan::{Change, Next};
+use super::{GRACE, Parts, Phase, RETRY, close};
 use crate::flight::told;
 use crate::generations::Lease;
 use crate::running::Core;
@@ -21,21 +22,6 @@ const ALWAYS: &str = "always";
 const NEVER: &str = "none";
 const NO_CERTIFICATE: &str =
     "this server has no certificate for connections of apps (PLUGIN_TLS_CERT and PLUGIN_TLS_KEY)";
-
-fn are_same_doors(one: &PermanentPart, other: &PermanentPart) -> bool {
-    one.epoch == other.epoch && one.ports == other.ports
-}
-
-enum Change {
-    Begin(Next),
-    Replace(Next, Arc<Service>),
-}
-
-struct Next {
-    serial: u64,
-    plugin: String,
-    part: PermanentPart,
-}
 
 enum Hindrance {
     LeftOut(Absence),
@@ -61,7 +47,7 @@ impl From<Hindrance> for Phase {
 }
 
 impl Phase {
-    fn may_begin(&self, left_out: Option<&Absence>) -> bool {
+    pub(super) fn may_begin(&self, left_out: Option<&Absence>) -> bool {
         match self {
             Self::Starting | Self::Running(_) => false,
             Self::LeftOut(why) => left_out != Some(why),
@@ -85,11 +71,23 @@ impl Parts {
         let entry = entries.get(&next.plugin);
         entry.is_some_and(|entry| entry.serial == next.serial)
     }
+
+    fn forget(&self, next: &Next) {
+        let mut entries = self.entries();
+        let entry = entries.get(&next.plugin);
+        if entry.is_some_and(|entry| entry.serial == next.serial) {
+            entries.remove(&next.plugin);
+        }
+    }
 }
 
 impl Core {
-    pub(super) async fn change_parts(self: &Arc<Self>, wanted: HashMap<String, PermanentPart>) {
-        let (gone, changes) = self.planned(wanted);
+    pub(super) async fn change_parts(
+        self: &Arc<Self>,
+        wanted: HashMap<String, PermanentPart>,
+        duty: &Duty,
+    ) {
+        let (gone, changes) = self.planned(wanted, duty);
         let core = self.clone();
         let changing = async move {
             close(gone).await;
@@ -108,67 +106,11 @@ impl Core {
                 match change {
                     Change::Begin(next) => core.begin(next).await,
                     Change::Replace(next, service) => core.replace(next, service).await,
+                    Change::Leave(next, service) => core.leave(&next, &service).await,
                 }
             };
             tokio::spawn(self.parts.changes.track_future(work));
         }
-    }
-
-    fn planned(&self, mut wanted: HashMap<String, PermanentPart>) -> (Vec<Entry>, Vec<Change>) {
-        let left_out = self.left_out_now();
-        let mut entries = self.parts.entries();
-        let mut gone = Vec::new();
-        let mut changes = Vec::new();
-        let leaving: Vec<String> = entries
-            .iter()
-            .filter(|(plugin, entry)| {
-                wanted
-                    .get(*plugin)
-                    .is_none_or(|part| !are_same_doors(part, &entry.part))
-            })
-            .map(|(plugin, _)| plugin.clone())
-            .collect();
-        for plugin in leaving {
-            gone.extend(entries.remove(&plugin));
-        }
-        for (plugin, entry) in entries.iter_mut().filter(|(_, entry)| !entry.is_changing) {
-            let Some(part) = wanted.get(plugin) else {
-                continue;
-            };
-            let is_new = part.digest != entry.part.digest;
-            let next = Next {
-                serial: entry.serial,
-                plugin: plugin.clone(),
-                part: part.clone(),
-            };
-            match &entry.phase {
-                Phase::Running(service) if is_new => {
-                    changes.push(Change::Replace(next, service.clone()));
-                }
-                phase if is_new || phase.may_begin(left_out.get(plugin)) => {
-                    changes.push(Change::Begin(next));
-                }
-                _ => continue,
-            }
-            entry.is_changing = true;
-        }
-        wanted.retain(|plugin, _| !entries.contains_key(plugin));
-        for (plugin, part) in wanted {
-            let serial = self.parts.serial.fetch_add(1, Ordering::Relaxed);
-            let entry = Entry {
-                serial,
-                part: part.clone(),
-                phase: Phase::Starting,
-                is_changing: true,
-            };
-            entries.insert(plugin.clone(), entry);
-            changes.push(Change::Begin(Next {
-                serial,
-                plugin,
-                part,
-            }));
-        }
-        (gone, changes)
     }
 
     async fn begin(self: &Arc<Self>, next: Next) {
@@ -201,6 +143,14 @@ impl Core {
                 }
             }
         }
+    }
+
+    async fn leave(&self, next: &Next, service: &Service) {
+        let plugin = &next.plugin;
+        tracing::info!(plugin, "other servers hold the ports of this app now");
+        service.finish(GRACE).await;
+        self.parts.forget(next);
+        self.parts.look_again();
     }
 
     async fn changed(&self, next: Next, phase: Phase) {
@@ -258,7 +208,7 @@ impl Core {
                 })
                 .collect::<Result<_, std::num::TryFromIntError>>()
                 .map_err(|error| error.to_string())?,
-            limits: ServiceLimits::among(self.cloud.servers.counter()),
+            limits: ServiceLimits::among(next.holders.clone()),
             host: self.part_host(next),
             certificates: self.parts.certificate.clone(),
         };
@@ -272,7 +222,7 @@ impl Core {
     async fn replaced(self: &Arc<Self>, next: &Next, service: &Service) -> Result<(), Hindrance> {
         let lease = self.lease_of(next).await?;
         let replacement = Replacement {
-            limits: ServiceLimits::among(self.cloud.servers.counter()),
+            limits: ServiceLimits::among(next.holders.clone()),
             host: self.part_host(next),
             grace: GRACE,
         };
