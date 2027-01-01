@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 
 use crate::{Error, Result};
 
-const NODE_BITS: &str = "SELECT CASE WHEN owner_id = $1 THEN 31 ELSE share_bits($1, id, $2) END FROM nodes WHERE id = $3";
+const NODE_BITS: &str = "SELECT CASE WHEN owns($1, id, owner_id) THEN 31 ELSE share_bits($1, id, $2) END FROM nodes WHERE id = $3";
 
 #[derive(Default, Clone, Copy)]
 pub struct Targets;

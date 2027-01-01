@@ -122,7 +122,9 @@ async fn moved(
         return taken(c, step, target, person).await;
     }
     clear(c, step, target).await?;
-    change_owner(c, source, step.folder.node.owner_id).await?;
+    if step.source.home != step.folder.home {
+        change_owner(c, source, step.folder.node.owner_id).await?;
+    }
     let mime = if source.is_dir {
         source.mime.clone()
     } else {
@@ -148,8 +150,8 @@ async fn moved(
 }
 
 fn takes_from_another(step: &Step, person: i64) -> bool {
-    let owner = step.source.node.owner_id;
-    owner != person && owner != step.folder.node.owner_id
+    let home = step.source.home;
+    home != person && home != step.folder.home
 }
 
 async fn taken(
@@ -253,7 +255,7 @@ async fn require_place(c: &mut PgConnection, step: &Step) -> Result<()> {
     if source.is_dir && depth_of(c, folder.id).await? + 1 > depth_of(c, source.id).await? {
         require_tree_depth(c, folder.id, source.id).await?;
     }
-    if source.owner_id != folder.owner_id {
+    if step.source.home != step.folder.home {
         require_bytes(c, folder.owner_id, source.size).await?;
         let count = tree_size(c, source.id, i64::MAX).await?;
         require_nodes(c, folder.owner_id, count).await?;

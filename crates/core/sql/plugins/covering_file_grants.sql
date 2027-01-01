@@ -9,11 +9,11 @@ WITH RECURSIVE up AS (
 )
 SELECT up.place, g.person_id AS grantor, g.can_write, g.given_at, n.is_dir,
     coalesce(up.acting, g.person_id) AS viewer,
-    CASE WHEN of.owner_id = g.person_id THEN 31
+    CASE WHEN owns(g.person_id, of.id, of.owner_id) THEN 31
         ELSE share_bits(g.person_id, of.id, $5) END AS given_bits,
-    CASE WHEN n.owner_id = g.person_id THEN 31
+    CASE WHEN owns(g.person_id, n.id, n.owner_id) THEN 31
         ELSE share_bits(g.person_id, n.id, $5) END AS grantor_bits,
-    CASE WHEN n.owner_id = coalesce(up.acting, g.person_id) THEN 31
+    CASE WHEN owns(coalesce(up.acting, g.person_id), n.id, n.owner_id) THEN 31
         ELSE share_bits(coalesce(up.acting, g.person_id), n.id, $5) END AS viewer_bits
 FROM up
 JOIN plugin_file_grants g ON (g.node_id, g.tenant, g.plugin_id) = (up.id, up.tenant, up.plugin)

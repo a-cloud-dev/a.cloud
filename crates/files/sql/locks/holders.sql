@@ -1,6 +1,6 @@
 SELECT l.id, l.token,
        l.owner_id = $1 AS is_holder,
-       (u.is_admin OR n.owner_id = $1 OR share_bits($1, l.node_id, $2) & 16 = 16) AS is_privileged
+       (u.is_admin OR owns($1, n.id, n.owner_id) OR share_bits($1, l.node_id, $2) & 16 = 16) AS is_privileged
 FROM node_locks l
 JOIN nodes n ON n.id = l.node_id
 JOIN users u ON u.id = $1

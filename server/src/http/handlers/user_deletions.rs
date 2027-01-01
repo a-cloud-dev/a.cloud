@@ -1,11 +1,10 @@
 use crate::support::Account;
 use crate::support::by;
 use acloud_api::{DeletedAccountView, DeletionPlanView};
-use acloud_base::Error;
 use acloud_core::Cloud;
 use laravel::prelude::*;
 
-use crate::http::{Failure, Result};
+use crate::http::Result;
 use crate::support::{retention, views};
 
 pub fn deleted_view(
@@ -54,13 +53,6 @@ pub async fn restore(
     cloud.users.restore(&operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
-}
-
-pub fn not_deleted(error: Error) -> Failure {
-    match error {
-        Error::Throttled => Failure::invalid("user", "account_not_deleted"),
-        other => Failure::on_field(other, "targetId"),
-    }
 }
 
 pub async fn purge(

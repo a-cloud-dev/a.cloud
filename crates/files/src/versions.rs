@@ -13,7 +13,7 @@ const TAKE: &str = include_str!("../sql/versions/take_version.sql");
 const PUSH_CURRENT: &str = include_str!("../sql/versions/push_current_version.sql");
 const SWAP_CONTENT: &str = include_str!("../sql/versions/swap_content.sql");
 const NODE: &str = "SELECT node_id FROM versions WHERE id = $1";
-const OWNERS: &str = "SELECT DISTINCT n.owner_id
+const OWNERS: &str = "SELECT DISTINCT held_with(n.owner_id)
     FROM versions v JOIN nodes n ON n.id = v.node_id WHERE v.id = ANY($1)";
 pub(crate) const MAX_VERSIONS: i64 = 20;
 

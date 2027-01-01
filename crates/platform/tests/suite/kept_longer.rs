@@ -42,6 +42,8 @@ impl Leaving {
             acloud_core::testing::leaving::erase(users, self.dave)
                 .await
                 .unwrap();
+        } else {
+            users.steps().finish(self.dave).await.unwrap();
         }
     }
 

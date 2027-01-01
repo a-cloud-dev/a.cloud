@@ -19,7 +19,7 @@ const CODES: Record<string, MessageKey> = {
   password_paused: 'error.code.password_paused',
   login_throttled: 'error.code.login_throttled',
   cannot_delete_self: 'error.code.cannot_delete_self',
-  account_not_deleted: 'error.code.account_not_deleted',
+  account_receives_files: 'error.code.account_receives_files',
   account_being_deleted: 'error.code.account_being_deleted',
   last_administrator: 'error.code.last_administrator',
   grantee_required: 'error.code.grantee_required',

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use acloud_api as api;
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
+use acloud_core::users::deletion::Fate;
 use acloud_files::shares::{Share, SharedWith};
 use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
@@ -195,7 +196,22 @@ pub fn leaving(progress: &Progress) -> api::LeavingView {
         all: progress.all,
         is_stuck: progress.is_stuck(),
         next_at: progress.due_at,
+        receiver: receiver(progress),
     }
+}
+
+fn receiver(progress: &Progress) -> Option<api::LeavingReceiverView> {
+    let (mode, id) = match progress.fate() {
+        Fate::Keep => return None,
+        Fate::ToUser(id) => (api::DeletionMode::User, id),
+        Fate::ToTeamFolder(id) => (api::DeletionMode::Team, id),
+    };
+    Some(api::LeavingReceiverView {
+        mode,
+        id,
+        name: progress.receiver_name.clone(),
+        is_gone: progress.is_receiver_gone,
+    })
 }
 
 pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {

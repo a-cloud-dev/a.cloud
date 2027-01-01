@@ -22,7 +22,7 @@ FROM granted g
 JOIN nodes n ON n.id = g.node AND NOT n.is_dir AND node_is_reachable(n.id)
     AND mime_of_kinds(n.mime, g.kinds) AND mime_of_kinds(n.mime, g.permitted)
 CROSS JOIN LATERAL (
-    SELECT CASE WHEN n.owner_id = g.acting THEN 31
+    SELECT CASE WHEN owns(g.acting, n.id, n.owner_id) THEN 31
         ELSE share_bits(g.acting, n.id, $5) END AS bits
 ) AS held
 WHERE n.owner_id = g.acting OR g.with_shared

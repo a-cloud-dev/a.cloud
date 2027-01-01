@@ -1,9 +1,8 @@
 use acloud_base::notices::forget_person;
 use acloud_base::{Ctx, Db, Error, Result, Tx};
-use acloud_files::homes::{self, Handover};
-use acloud_files::{Which, find};
+use acloud_files::{Which, find, handover, homes};
 use acloud_people::identity::forget_notices;
-use acloud_people::{Destination, Handed};
+use acloud_people::{Destination, Way};
 use async_trait::async_trait;
 
 use crate::iam::Iam;
@@ -25,30 +24,46 @@ async fn is_forgotten(tx: &mut Tx, account: i64, most: i64) -> Result<bool> {
     Ok(forget_person(c, account, most).await? && forget_notices(c, account, most).await?)
 }
 
+const fn receiver(to: Destination) -> handover::Receiver {
+    handover::Receiver {
+        account: to.owner,
+        folder: to.folder,
+    }
+}
+
+const fn on_files(way: Way) -> handover::Way {
+    handover::Way {
+        from: way.from,
+        to: way.to,
+        folder: way.folder,
+    }
+}
+
 #[async_trait]
 impl acloud_people::Homes for Homes {
     async fn open(&self, tx: &mut Tx, account: i64) -> Result<()> {
         homes::open(tx, account).await.map(|_| ())
     }
 
-    async fn hand_over(
-        &self,
-        tx: &mut Tx,
-        from: i64,
-        to: Destination,
-        name: &str,
-    ) -> Result<Handed> {
-        let handover = Handover {
-            from,
-            to: to.owner,
-            folder: to.folder,
-            name,
-        };
-        let moved = homes::hand_over(tx, &handover).await?;
-        Ok(Handed {
-            nodes: moved.nodes,
-            bytes: moved.bytes,
-        })
+    async fn require_room(&self, tx: &mut Tx, from: i64, to: Destination) -> Result<()> {
+        handover::require_room(tx, from, receiver(to)).await
+    }
+
+    async fn wrap(&self, tx: &mut Tx, from: i64, name: &str) -> Result<i64> {
+        handover::wrap(tx, from, name).await
+    }
+
+    async fn hand(&self, tx: &mut Tx, way: Way, most: i64) -> Result<bool> {
+        Ok(handover::step(tx, on_files(way), most).await?
+            && is_forgotten(tx, way.from, most).await?)
+    }
+
+    async fn take_back(&self, tx: &mut Tx, account: i64, from: i64, most: i64) -> Result<bool> {
+        handover::take_back(tx, account, from, most).await
+    }
+
+    async fn arrive(&self, tx: &mut Tx, way: Way, to: Destination, name: &str) -> Result<()> {
+        handover::arrive(tx, on_files(way), receiver(to), name).await
     }
 
     async fn close(&self, tx: &mut Tx, account: i64) -> Result<()> {

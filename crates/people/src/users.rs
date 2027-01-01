@@ -6,6 +6,7 @@ pub mod deletion;
 mod doors;
 pub mod expiry;
 mod filter;
+mod handover;
 pub mod import;
 mod login;
 mod team_accounts;

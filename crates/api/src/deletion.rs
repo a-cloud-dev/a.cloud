@@ -54,6 +54,18 @@ pub struct LeavingView {
     pub is_stuck: bool,
     #[ts(type = "number")]
     pub next_at: i64,
+    pub receiver: Option<LeavingReceiverView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct LeavingReceiverView {
+    pub mode: DeletionMode,
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: Option<String>,
+    pub is_gone: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

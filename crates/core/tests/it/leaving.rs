@@ -117,6 +117,7 @@ async fn another_server_goes_on_where_the_first_one_stopped(db: PgPool) {
     assert!(0 < left && left < all, "{left} of {all}");
     let shown = first.cloud.users.deleted().await.unwrap()[0]
         .leaving
+        .clone()
         .unwrap();
     assert_eq!((shown.all, shown.done), (all - 1, all - left));
     let bystander = user(&first, "bystander").await;
@@ -225,7 +226,7 @@ async fn a_step_that_keeps_failing_is_shown_and_goes_on_when_it_can(db: PgPool) 
         users.begin_purge(&TEST, tree.person, None).await.unwrap();
         let step = small_steps(&w).step(Some(tree.person)).await.unwrap();
         assert_eq!(step, Step::Failed);
-        let shown = users.deleted().await.unwrap()[0].leaving.unwrap();
+        let shown = users.deleted().await.unwrap()[0].leaving.clone().unwrap();
         assert_eq!(shown.is_stuck(), expected);
         assert!(shown.due_at > acloud_base::secret::unix_now());
     }

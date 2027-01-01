@@ -3,10 +3,9 @@ import { router } from '@inertiajs/react'
 import type { AdminUser, DeletionMode, TeamFolderView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Dialog } from '@/ui/Dialog'
-import { SelectField } from '@/ui/Fields'
 import { RadioList } from '@/ui/RadioList'
 import { DeletionPlan } from './DeletionPlan'
-import { nameAmong } from './users/nameAmong'
+import { ReceiverField } from './ReceiverField'
 import { tellErrors } from './users/suspension'
 
 type Props = { user: AdminUser; users: AdminUser[]; teams: TeamFolderView[]; onClose: () => void }
@@ -18,12 +17,11 @@ function isMode(value: string): value is DeletionMode {
 export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
   const t = useT()
   const [mode, setMode] = useState<DeletionMode>('keep')
-  const [target, setTarget] = useState<number | ''>('')
-  const options = mode === 'user' ? users.filter((other) => other.id !== user.id && !other.isDisabled).map((other) => ({ id: other.id, label: nameAmong(users, other) })) : teams.map((team) => ({ id: team.id, label: team.name }))
-  const ready = mode === 'keep' || target !== ''
+  const [target, setTarget] = useState<number | null>(null)
+  const ready = mode === 'keep' || target !== null
   const remove = () =>
     router.delete(`/admin/users/${user.id}`, {
-      data: { mode, targetId: mode === 'keep' || target === '' ? null : target },
+      data: { mode, targetId: mode === 'keep' ? null : target },
       preserveScroll: true,
       onSuccess: onClose,
       onError: tellErrors(t),
@@ -50,25 +48,12 @@ export function DeleteUserDialog({ user, users, teams, onClose }: Props) {
             onChange={(next) => {
               if (isMode(next)) {
                 setMode(next)
-                setTarget('')
+                setTarget(null)
               }
             }}
           />
         </div>
-        {mode === 'keep' ? null : (
-          <SelectField label={t('admin.users.fate.target')} value={target} onChange={(event) => setTarget(Number(event.target.value))}>
-            {target === '' ? (
-              <option value="" disabled>
-                —
-              </option>
-            ) : null}
-            {options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-        )}
+        <ReceiverField mode={mode} leaver={user.id} users={users} teams={teams} value={target} onChange={setTarget} />
       </div>
     </Dialog>
   )

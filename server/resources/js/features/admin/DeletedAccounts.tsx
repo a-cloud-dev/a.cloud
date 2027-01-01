@@ -1,20 +1,24 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import type { DeletedAccountView } from '@/types/api'
+import type { AdminUser, DeletedAccountView, TeamFolderView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { closes } from '@/ui/closes'
 import { LeavingProgress } from './LeavingProgress'
+import { NewReceiverDialog } from './NewReceiverDialog'
 import { tellErrors } from './users/suspension'
 
 const keep = { preserveScroll: true, preserveState: true } as const
 
-export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }) {
+type Props = { accounts: DeletedAccountView[]; users: AdminUser[]; teams: TeamFolderView[] }
+
+export function DeletedAccounts({ accounts, users, teams }: Props) {
   const t = useT()
   const format = useFormat()
   const [chosen, setChosen] = useState<DeletedAccountView | null>(null)
+  const [orphan, setOrphan] = useState<DeletedAccountView | null>(null)
   if (accounts.length === 0) return null
   const purge = (account: DeletedAccountView) => router.delete(`/admin/users/${account.id}/purge`, { ...keep, onSuccess: () => setChosen(closes(account)), onError: tellErrors(t) })
   return (
@@ -30,7 +34,16 @@ export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }
                 <p className="text-sm text-muted-foreground">{t('admin.users.kept.detail', { files: account.files, size: format.bytes(account.bytes), date: format.date(account.purgeAt) })}</p>
               )}
             </div>
-            {account.leaving ? null : (
+            {account.leaving?.receiver?.isGone ? (
+              <>
+                <Button variant="outlined" onClick={() => setOrphan(account)}>
+                  {t('admin.handing.choose')}
+                </Button>
+                <Button variant="danger" onClick={() => setChosen(account)}>
+                  {t('admin.users.kept.purge')}
+                </Button>
+              </>
+            ) : account.leaving ? null : (
               <>
                 <Button variant="outlined" onClick={() => router.post(`/admin/users/${account.id}/restore`, {}, { ...keep, onError: tellErrors(t) })}>
                   {t('admin.users.kept.restore')}
@@ -43,6 +56,7 @@ export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }
           </li>
         ))}
       </ul>
+      {orphan ? <NewReceiverDialog account={orphan} users={users} teams={teams} onClose={() => setOrphan(closes(orphan))} /> : null}
       {chosen ? (
         <ConfirmDialog
           title={t('admin.users.kept.purgeTitle', { name: chosen.displayName })}

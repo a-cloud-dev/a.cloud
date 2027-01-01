@@ -131,7 +131,7 @@ async fn a_team_folder_leaves_in_steps_and_cannot_be_restored(db: PgPool) {
 
     assert!(is_refused(&w.cloud.teams.restore(team.id).await));
     let folders = w.cloud.teams.list().await.unwrap();
-    let shown = w.cloud.teams.leaving(&folders).await.unwrap()[&team.account_id];
+    let shown = w.cloud.teams.leaving(&folders).await.unwrap()[&team.account_id].clone();
     assert!(0 < shown.done && shown.done < shown.all);
     small_steps(&w).finish(team.account_id).await.unwrap();
     assert!(w.cloud.teams.find(team.id).await.is_err());

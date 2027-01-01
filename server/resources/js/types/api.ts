@@ -374,7 +374,9 @@ export type InvitationView = { id: number, email: string, displayName: string, g
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
 
-export type LeavingView = { done: number, all: number, isStuck: boolean, nextAt: number, };
+export type LeavingReceiverView = { mode: DeletionMode, id: number, name: string | null, isGone: boolean, };
+
+export type LeavingView = { done: number, all: number, isStuck: boolean, nextAt: number, receiver: LeavingReceiverView | null, };
 
 export type LeftThingDelay = "noAnswer" | "appIsOff";
 

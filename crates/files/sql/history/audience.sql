@@ -15,7 +15,7 @@ near AS (
 )
 SELECT person, held FROM (
     SELECT near.person,
-        CASE WHEN near.person = n.owner_id THEN 31 ELSE share_bits(near.person, $1, $3) END AS held
+        CASE WHEN owns(near.person, n.id, n.owner_id) THEN 31 ELSE share_bits(near.person, $1, $3) END AS held
     FROM near
     JOIN nodes n ON n.id = $1
     WHERE near.person <> $2

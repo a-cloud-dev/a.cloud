@@ -4,6 +4,7 @@ pub mod chosen;
 pub mod delivery;
 mod disk;
 mod entry;
+pub mod handover;
 mod held;
 pub mod history;
 pub mod homes;

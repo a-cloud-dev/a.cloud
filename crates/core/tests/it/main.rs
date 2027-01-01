@@ -30,6 +30,8 @@ mod files_tree_3;
 mod gone_upgrade;
 mod group_doors;
 mod grown_blobs;
+mod handing_ends;
+mod handing_over;
 mod hardening;
 mod hidden_text;
 mod home;

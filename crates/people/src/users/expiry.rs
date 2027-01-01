@@ -6,7 +6,7 @@ use crate::leaving::{self, MOST_ENTRIES, Steps};
 use crate::sessions::end_all_and_forget_keys;
 use acloud_base::audit::Event;
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{BEING_DELETED, Error, Result};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
@@ -72,9 +72,15 @@ impl Users {
 
     pub async fn begin_purge(&self, by: &By<'_>, id: i64, cutoff: Option<i64>) -> Result<()> {
         let mut tx = self.base.begin();
+        let is_caught = leaving::catch(tx.conn().await?, id).await?;
         tx.hold(&[id]).await?;
         let administrator = by.administer(&mut tx).await?;
         let c = tx.conn().await?;
+        let running = leaving::running(c, id).await?;
+        let hand_over = running.filter(|one| one.is_hand_over());
+        if hand_over.is_some_and(|one| !is_caught || !one.is_receiver_gone) {
+            return Err(Error::invalid("user", BEING_DELETED));
+        }
         let username: String = sqlx::query_scalar(CLOSE)
             .bind(id)
             .bind(cutoff)
@@ -86,7 +92,13 @@ impl Users {
             ..administrator.event("admin.user.purge")
         };
         let event = event.about("user", &id.to_string(), &username);
-        leaving::begin(&mut tx, self.homes.as_ref(), id, event).await?;
+        match hand_over {
+            Some(running) => {
+                self.give_up_hand_over(&mut tx, (id, running), event)
+                    .await?
+            }
+            None => leaving::begin(&mut tx, self.homes.as_ref(), id, event).await?,
+        }
         tx.commit().await
     }
 }

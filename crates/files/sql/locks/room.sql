@@ -12,4 +12,4 @@ SELECT n.owner_id = $1 AS is_file_owner,
 FROM nodes n
 WHERE n.id = $2
   AND n.trashed_at IS NULL
-  AND (n.owner_id = $1 OR share_bits($1, n.id, $3) & 2 = 2)
+  AND (owns($1, n.id, n.owner_id) OR share_bits($1, n.id, $3) & 2 = 2)

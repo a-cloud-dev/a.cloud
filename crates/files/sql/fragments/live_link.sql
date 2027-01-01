@@ -7,7 +7,7 @@ link AS MATERIALIZED (
         JOIN users u ON u.id = sh.sharer_id
         WHERE sh.id = $1
           AND sh.token IS NOT NULL
-          AND (NOT u.is_disabled OR u.is_team)
+          AND (NOT u.is_disabled OR u.is_team OR gives_files(u.id))
           AND (sh.expires_at IS NULL OR sh.expires_at > $2)
           AND node_is_reachable(sh.node_id)
     ) x

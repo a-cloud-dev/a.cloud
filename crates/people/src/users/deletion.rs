@@ -1,11 +1,11 @@
 use sqlx::PgConnection;
 
 use super::{User, Users, require_an_admin};
-use crate::leaving::{self, Progress, mark};
+use crate::leaving::{self, Progress};
 use crate::sessions::end_all_and_forget_keys;
 use crate::{By, Destination};
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result, Tx};
+use acloud_base::{Error, Result};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
@@ -33,7 +33,7 @@ pub struct DeletionPlan {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    Transferred { nodes: i64, bytes: i64 },
+    HandsOver,
     Kept { purge_after: i64 },
 }
 
@@ -57,7 +57,7 @@ struct DeletedRow {
     bytes: i64,
 }
 
-async fn require_plain_account(conn: &mut PgConnection, id: i64) -> Result<()> {
+pub(super) async fn require_plain_account(conn: &mut PgConnection, id: i64) -> Result<()> {
     let found: Option<(bool, Option<i64>)> =
         sqlx::query_as("SELECT is_team, deleted_at FROM users WHERE id = $1 FOR UPDATE")
             .bind(id)
@@ -69,29 +69,21 @@ async fn require_plain_account(conn: &mut PgConnection, id: i64) -> Result<()> {
     }
 }
 
-async fn destination(conn: &mut PgConnection, fate: Fate) -> Result<Option<Destination>> {
-    match fate {
-        Fate::Keep => Ok(None),
-        Fate::ToUser(target) => {
-            let (owner, folder) = sqlx::query_as(
-                "SELECT u.id, r.id FROM users u JOIN nodes r ON r.owner_id = u.id AND r.parent_id IS NULL \
-                 WHERE u.id = $1 AND NOT u.is_disabled AND NOT u.is_team",
-            )
-            .bind(target)
-            .fetch_one(conn)
-            .await?;
-            Ok(Some(Destination { owner, folder }))
-        }
-        Fate::ToTeamFolder(team) => {
-            let (owner, folder) = sqlx::query_as(
-                "SELECT account_id, node_id FROM team_folders WHERE id = $1 AND deleted_at IS NULL",
-            )
-            .bind(team)
-            .fetch_one(conn)
-            .await?;
-            Ok(Some(Destination { owner, folder }))
-        }
-    }
+pub(crate) async fn receiving(conn: &mut PgConnection, fate: Fate) -> Result<Destination> {
+    let (query, id) = match fate {
+        Fate::Keep => return Err(Error::NotFound),
+        Fate::ToUser(user) => (
+            "SELECT u.id, r.id FROM users u JOIN nodes r ON r.owner_id = u.id AND r.parent_id IS NULL
+             WHERE u.id = $1 AND u.deleted_at IS NULL AND NOT u.is_team",
+            user,
+        ),
+        Fate::ToTeamFolder(team) => (
+            "SELECT account_id, node_id FROM team_folders WHERE id = $1 AND deleted_at IS NULL",
+            team,
+        ),
+    };
+    let (owner, folder) = sqlx::query_as(query).bind(id).fetch_one(conn).await?;
+    Ok(Destination { owner, folder })
 }
 
 impl Users {
@@ -111,37 +103,20 @@ impl Users {
         fate: Fate,
         retention_days: i64,
     ) -> Result<Outcome> {
-        let to = destination(&mut *self.base.connection().await?, fate).await?;
-        let mut held = vec![id];
-        held.extend(to.map(|to| to.owner));
+        if fate != Fate::Keep {
+            self.begin_hand_over(by, id, fate).await?;
+            self.steps().go_on_with(id).await;
+            return Ok(Outcome::HandsOver);
+        }
         let mut tx = self.base.begin();
-        tx.hold(&held).await?;
+        tx.hold(&[id]).await?;
         by.administer(&mut tx).await?;
         let c = tx.conn().await?;
         require_plain_account(c, id).await?;
-        let outcome = match destination(c, fate).await? {
-            Some(to) => {
-                mark(c, id, by.account(), fate).await?;
-                self.hand_over(&mut tx, id, to).await?
-            }
-            None => keep(c, id, retention_days).await?,
-        };
-        require_an_admin(tx.conn().await?).await?;
+        let outcome = keep(c, id, retention_days).await?;
+        require_an_admin(c).await?;
         tx.commit().await?;
         Ok(outcome)
-    }
-
-    async fn hand_over(&self, tx: &mut Tx, id: i64, to: Destination) -> Result<Outcome> {
-        let label = farewell_label(tx.conn().await?, id).await?;
-        let moved = self.homes.hand_over(tx, id, to, &label).await?;
-        sqlx::query("DELETE FROM users WHERE id = $1")
-            .bind(id)
-            .execute(tx.conn().await?)
-            .await?;
-        Ok(Outcome::Transferred {
-            nodes: moved.nodes,
-            bytes: moved.bytes,
-        })
     }
 
     pub async fn deleted(&self) -> Result<Vec<DeletedAccount>> {
@@ -152,7 +127,7 @@ impl Users {
         Ok(rows
             .into_iter()
             .map(|row| DeletedAccount {
-                leaving: leaving.get(&row.user.id).copied(),
+                leaving: leaving.get(&row.user.id).cloned(),
                 user: row.user,
                 deleted_at: row.left_at,
                 files: row.files,
@@ -178,16 +153,14 @@ impl Users {
     }
 }
 
-async fn farewell_label(conn: &mut PgConnection, id: i64) -> Result<String> {
-    let (username, display): (String, String) =
-        sqlx::query_as("SELECT username, display_name FROM users WHERE id = $1")
-            .bind(id)
-            .fetch_one(conn)
-            .await?;
-    Ok(format!("Files of {display} ({username})"))
+async fn keep(conn: &mut PgConnection, id: i64, retention_days: i64) -> Result<Outcome> {
+    let now = shut(conn, id).await?;
+    Ok(Outcome::Kept {
+        purge_after: now.saturating_add(retention_days.max(1).saturating_mul(SECONDS_PER_DAY)),
+    })
 }
 
-async fn keep(conn: &mut PgConnection, id: i64, retention_days: i64) -> Result<Outcome> {
+pub(super) async fn shut(conn: &mut PgConnection, id: i64) -> Result<i64> {
     let now = unix_now();
     sqlx::query("UPDATE users SET is_disabled = TRUE, deleted_at = $2 WHERE id = $1")
         .bind(id)
@@ -195,7 +168,5 @@ async fn keep(conn: &mut PgConnection, id: i64, retention_days: i64) -> Result<O
         .execute(&mut *conn)
         .await?;
     end_all_and_forget_keys(conn, id).await?;
-    Ok(Outcome::Kept {
-        purge_after: now.saturating_add(retention_days.max(1).saturating_mul(SECONDS_PER_DAY)),
-    })
+    Ok(now)
 }

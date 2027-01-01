@@ -1,4 +1,4 @@
-const FRAGMENTS: [(&str, &str); 17] = [
+const FRAGMENTS: [(&str, &str); 18] = [
     ("{{shares}}", include_str!("../sql/fragments/shares.sql")),
     ("{{share}}", include_str!("../sql/fragments/share.sql")),
     (
@@ -42,6 +42,7 @@ const FRAGMENTS: [(&str, &str); 17] = [
     ),
     ("{{in_time}}", include_str!("../sql/fragments/in_time.sql")),
     ("{{held}}", include_str!("../sql/fragments/held.sql")),
+    ("{{waits}}", include_str!("../sql/fragments/waits.sql")),
     ("{{node}}", include_str!("../sql/fragments/node.sql")),
 ];
 

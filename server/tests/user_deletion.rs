@@ -5,7 +5,6 @@ use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
-use acloud_core::testing::haste::deleting_people_runs_out_of_time;
 use acloud_core::users::deletion::Fate;
 use laravel::testing::prelude::*;
 
@@ -171,30 +170,6 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
     assert_eq!(entries[0].object_label, "leaver");
 }
 
-#[laravel::test(app = support::app)]
-async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administrator_is_told(
-    app: Application,
-) {
-    let admin = support::member(&app, "root", true).await;
-    let heir = support::member(&app, "heir", false).await;
-    let (leaver, _) = leaver_with_a_file(&app, "leaver").await;
-    let cloud = app.resolve::<Cloud>().await;
-    deleting_people_runs_out_of_time(&cloud.owner)
-        .await
-        .expect("time");
-
-    app.delete(format!("/admin/users/{leaver}"))
-        .acting_as(&admin)
-        .with_session(support::confirmed())
-        .from("/admin/users")
-        .json(json!({"mode": "user", "targetId": heir.user.id}))
-        .await
-        .assert_unprocessable()
-        .assert_json_path("code", "account_not_deleted");
-    let plan = cloud.users.deletion_plan(leaver).await.expect("plan");
-    assert_eq!(plan.folders, 1);
-}
-
 async fn closed(app: &Application, username: &str) -> i64 {
     let (leaver, _) = leaver_with_a_file(app, username).await;
     let cloud = app.resolve::<Cloud>().await;
@@ -264,4 +239,65 @@ async fn a_team_folder_on_its_way_out_shows_how_far_it_is(app: Application) {
 
     app.tick("leaving").await.expect("steps");
     assert!(cloud.teams.find(team.id).await.is_err());
+}
+
+#[laravel::test(app = support::app)]
+async fn files_on_their_way_to_a_person_are_out_of_reach_for_them_by_every_address(
+    app: Application,
+) {
+    let admin = support::member(&app, "root", true).await;
+    let heir = support::member(&app, "heir", false).await;
+    let (leaver, folder) = leaver_with_a_file(&app, "leaver").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let fate = Fate::ToUser(heir.user.id);
+    let begun = cloud.users.begin_hand_over(&by, leaver, fate).await;
+    begun.expect("begun");
+    let first = cloud.users.steps().step(Some(leaver)).await;
+    first.expect("a step");
+
+    app.get("/admin/users")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("deleted.0.leaving.receiver.mode", "user")
+        .equals("deleted.0.leaving.receiver.name", "heir")
+        .equals("deleted.0.leaving.receiver.isGone", false)
+        .equals("deleted.0.leaving.done", 1);
+    for address in ["", "/activity", "/comments", "/versions", "/shares"] {
+        app.get(format!("/files/{folder}{address}"))
+            .acting_as(&heir)
+            .await
+            .assert_not_found();
+    }
+    for address in ["", "/children"] {
+        app.get(format!("/files/folders/{folder}{address}"))
+            .acting_as(&heir)
+            .await
+            .assert_not_found();
+    }
+    let secret = support::app_password(&app, &heir).await;
+    app.post("/ocs/v2.php/apps/files_sharing/api/v1/shares")
+        .header("authorization", support::basic("heir", &secret))
+        .header("ocs-apirequest", "true")
+        .form([
+            ("path", "/Files of leaver (leaver)/work"),
+            ("shareType", "3"),
+        ])
+        .await
+        .assert_not_found();
+    app.delete(format!("/admin/users/{}", heir.user.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/users")
+        .json(json!({"mode": "keep", "targetId": null}))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "account_receives_files");
+
+    app.tick("leaving").await.expect("steps");
+    app.get(format!("/files/{folder}"))
+        .acting_as(&heir)
+        .await
+        .assert_ok();
 }

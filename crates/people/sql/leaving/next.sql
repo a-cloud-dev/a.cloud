@@ -1,4 +1,5 @@
-SELECT l.account, l.begun_by, l.begun_by_name, l.failures, u.is_team,
+SELECT l.account, l.begun_by, l.begun_by_name, l.failures, u.is_team, u.username, u.display_name,
+    l.to_user, l.to_team, l.receiver, l.folder, l.earlier,
     coalesce(tf.id, u.id) AS object, coalesce(tf.name, u.username) AS name
 FROM accounts_leaving l
 JOIN users u ON u.id = l.account

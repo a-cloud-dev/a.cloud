@@ -21,7 +21,7 @@ found AS (
     (
         SELECT n.id, n.mtime
         FROM nodes n
-        WHERE $3::bigint IS NULL AND n.owner_id = $1 AND {{in_time}}
+        WHERE $3::bigint IS NULL AND n.owner_id = $1 AND NOT {{waits}} AND {{in_time}}
           AND node_is_reachable(n.id)
         ORDER BY n.mtime DESC, n.id
         LIMIT $9

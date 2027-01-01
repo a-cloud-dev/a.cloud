@@ -1,6 +1,8 @@
 use std::io;
 
 pub const BEING_DELETED: &str = "this account is being deleted";
+pub const RECEIVES_FILES: &str = "this account receives the files of a deleted one";
+const ACCOUNT_RECEIVES: &str = "AC002";
 const ACCOUNT_IS_LEAVING: &str = "AC001";
 
 #[derive(Debug, thiserror::Error)]
@@ -62,6 +64,11 @@ impl From<sqlx::Error> for Error {
                 if failure.code().as_deref() == Some(ACCOUNT_IS_LEAVING) =>
             {
                 Self::invalid("user", BEING_DELETED)
+            }
+            sqlx::Error::Database(ref failure)
+                if failure.code().as_deref() == Some(ACCOUNT_RECEIVES) =>
+            {
+                Self::invalid("user", RECEIVES_FILES)
             }
             other => Self::Database(other),
         }

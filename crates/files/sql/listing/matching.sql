@@ -63,16 +63,16 @@ ok AS (
 )
 SELECT
     {{entry_one}},
-    CASE WHEN n.owner_id = $1 THEN 31 ELSE ok.granted END AS permissions,
+    CASE WHEN owns($1, n.id, n.owner_id) THEN 31 ELSE ok.granted END AS permissions,
     {{is_mount}} AS is_mount
 FROM ok
 JOIN nodes n ON n.id = ok.cid
 JOIN users o ON o.id = n.owner_id
-WHERE ok.is_live AND (n.owner_id = $1 OR ok.granted > 0)
+WHERE ok.is_live AND (n.owner_id = $1 OR ok.granted > 0) AND NOT {{waits}}
   AND ($6::text <> 'shared' OR share_bits($1, n.parent_id, $2) = 0)
   AND ($6::text <> 'folder' OR (
-        SELECT CASE WHEN f.owner_id = $1 THEN 31 ELSE share_bits($1, f.id, $2) END
-        FROM nodes f WHERE f.id = ANY ($7::bigint[])
+        SELECT {{held}}
+        FROM nodes n WHERE n.id = ANY ($7::bigint[])
       ) > 0)
 ORDER BY n.mtime DESC, n.id
 LIMIT $4

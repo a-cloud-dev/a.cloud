@@ -94,7 +94,7 @@ async fn transferring_to_a_person_keeps_files_versions_shares_and_links_working(
         .await
         .unwrap();
 
-    assert!(matches!(outcome, Outcome::Transferred { nodes: 3, .. }));
+    assert!(matches!(outcome, Outcome::HandsOver));
     assert!(matches!(
         w.cloud.users.find(leaver.id).await,
         Err(Error::NotFound)

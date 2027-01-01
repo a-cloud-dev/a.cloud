@@ -9,5 +9,6 @@ WHERE n.id IN (
     )
     AND (n.is_dir OR mime_of_kinds(n.mime, $4))
     AND (n.owner_id = $1 OR share_bits($1, n.id, $3) & 1 = 1)
+    AND NOT (receives_files($1) AND waits_for($1, n.id))
     AND node_is_reachable(n.id)
 ORDER BY n.id

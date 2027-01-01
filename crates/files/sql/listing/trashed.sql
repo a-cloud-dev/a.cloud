@@ -11,7 +11,7 @@ SELECT
     FALSE AS is_mount
 FROM nodes n
 JOIN users o ON o.id = n.owner_id
-WHERE n.owner_id = $1 AND n.trashed_at IS NOT NULL
+WHERE n.owner_id = $1 AND NOT {{waits}} AND n.trashed_at IS NOT NULL
 
 UNION ALL
 
@@ -22,6 +22,6 @@ SELECT
 FROM team
 JOIN nodes n ON n.owner_id = team.account_id AND n.trashed_at IS NOT NULL
 JOIN users o ON o.id = n.owner_id
-WHERE team.bits & 8 = 8
+WHERE team.bits & 8 = 8 AND NOT (receives_files(team.account_id) AND waits_for(team.account_id, n.id))
 
 ORDER BY trashed_at DESC, id DESC
