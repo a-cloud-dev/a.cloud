@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -187,6 +189,7 @@ pub struct StoreOfferView {
     pub is_newly_taking_copies: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
+    pub refused: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -120,9 +120,9 @@ export type AllowManagementRequest = { manager: string, };
 
 export type ApiError = { code: string, message: string, field: string | null, };
 
-export type AppAuthorQuestionView = { source: string, key: string, isDeclined: boolean, };
+export type AppAuthorQuestionView = { source: string, oldKey: string, newKey: string, isDeclined: boolean, };
 
-export type AppAuthorRequest = { key: string, accepts: boolean, };
+export type AppAuthorRequest = { oldKey: string, newKey: string, accepts: boolean, };
 
 export type AppEntry = { id: string, name: string, icon: string, href: string, };
 
@@ -438,7 +438,7 @@ export type ManageProblem = { code: string, sentence: string, parts: { [key in s
 
 export type ManagedThing = { id: string, name: string, };
 
-export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_takeover" | "needs_allowance" | "distrusted" | "needs_approval" | "stopped" | "withdrawn";
+export type ManagementRefusalCode = "managed" | "in_set" | "not_taken" | "needs_takeover" | "needs_allowance" | "distrusted" | "needs_approval" | "stopped" | "withdrawn" | "other_author" | "former_author" | "left_by_other_author";
 
 export type ManagementStopView = { by: string | null, at: number, what: string, isWholeApp: boolean, why: string, };
 
@@ -650,7 +650,7 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 
 export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, isNewlyTakingCopies: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, isNewlyTakingCopies: boolean, turnsOn: boolean, blocked: string | null, refused: { [key in string]: string } | null, };
 
 export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 

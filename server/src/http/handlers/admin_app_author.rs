@@ -14,7 +14,9 @@ use crate::support::by;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthorInput {
     #[validate(required)]
-    key: String,
+    old_key: String,
+    #[validate(required)]
+    new_key: String,
     accepts: bool,
 }
 
@@ -22,7 +24,8 @@ pub(super) async fn asked(cloud: &Cloud, id: &str) -> Result<Option<AppAuthorQue
     let found = question(&mut *cloud.connection().await?, id).await?;
     Ok(found.map(|found| AppAuthorQuestionView {
         source: found.registry,
-        key: found.to_key,
+        old_key: found.from_key,
+        new_key: found.to_key,
         is_declined: found.is_declined,
     }))
 }
@@ -37,7 +40,8 @@ pub(crate) async fn answer(
     let operator = by::operator(&account, &arrived);
     let answer = AuthorAnswer {
         app: &id,
-        key: &input.key,
+        old_key: &input.old_key,
+        new_key: &input.new_key,
         accepts: input.accepts,
     };
     let mut tx = cloud.base.begin();

@@ -157,6 +157,7 @@ mod tests {
             blob_hash: String::new(),
             version: "1.0.0".to_owned(),
             authority: String::new(),
+            author_key: None,
             is_authority_trusted: true,
             is_enabled: true,
             registry_id: None,

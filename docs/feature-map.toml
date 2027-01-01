@@ -1493,6 +1493,8 @@ tests = [
   "crates/core/tests/component_activation/authors.rs::a_change_that_was_missed_is_taken_with_the_update_and_told",
   "crates/core/tests/component_activation/authors.rs::a_replaced_key_is_asked_once_and_only_a_person_answers",
   "crates/core/tests/component_activation/authors.rs::a_backup_brings_the_author_and_the_former_keys_back",
+  "crates/core/tests/component_activation/authors.rs::two_new_keys_at_once_are_told_once_and_change_nothing",
+  "crates/core/tests/component_activation/authors.rs::an_update_listed_after_the_change_still_names_the_former_key",
 ]
 [feature.ui]
 route = "/admin/apps/{id}"

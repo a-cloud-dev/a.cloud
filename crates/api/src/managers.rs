@@ -189,6 +189,9 @@ pub enum ManagementRefusalCode {
     NeedsApproval,
     Stopped,
     Withdrawn,
+    OtherAuthor,
+    FormerAuthor,
+    LeftByOtherAuthor,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

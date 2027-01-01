@@ -95,8 +95,6 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::OtherSource { .. }
-        | ComponentError::OtherAuthor { .. }
-        | ComponentError::LeftByOtherAuthor { .. }
         | ComponentError::Index(_)
         | ComponentError::LeftData { .. }
         | ComponentError::SetIsBusy
@@ -122,6 +120,9 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::NeedsTakeover { .. }
         | ComponentError::NeedsAllowance { .. }
         | ComponentError::Distrusted { .. }
+        | ComponentError::OtherAuthor { .. }
+        | ComponentError::FormerAuthor { .. }
+        | ComponentError::LeftByOtherAuthor { .. }
         | ComponentError::Stopped(_)
         | ComponentError::NeedsApproval { .. }) => {
             let refused = managed.refused().map(management_refusal);

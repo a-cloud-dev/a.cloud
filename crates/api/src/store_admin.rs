@@ -133,7 +133,8 @@ pub struct AppWithdrawalView {
 #[serde(rename_all = "camelCase")]
 pub struct AppAuthorQuestionView {
     pub source: String,
-    pub key: String,
+    pub old_key: String,
+    pub new_key: String,
     pub is_declined: bool,
 }
 
@@ -141,7 +142,8 @@ pub struct AppAuthorQuestionView {
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppAuthorRequest {
-    pub key: String,
+    pub old_key: String,
+    pub new_key: String,
     pub accepts: bool,
 }
 

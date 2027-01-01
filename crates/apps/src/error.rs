@@ -27,6 +27,10 @@ pub enum ComponentError {
     #[error("This version of {plugin} is not by the author of the installed app.")]
     OtherAuthor { plugin: String },
     #[error(
+        "This version of {plugin} is signed with a former key of its author. Wait for a new version."
+    )]
+    FormerAuthor { plugin: String },
+    #[error(
         "This version is not by the author of the app {plugin} whose data is still here. Delete that data in the App Store first."
     )]
     LeftByOtherAuthor { plugin: String },
@@ -96,6 +100,9 @@ impl ComponentError {
             Self::NeedsAllowance { name } => ("needs_allowance", vec![("app", name)]),
             Self::Distrusted { name } => ("distrusted", vec![("app", name)]),
             Self::NeedsApproval { what } => ("needs_approval", vec![("what", what)]),
+            Self::OtherAuthor { plugin } => ("other_author", vec![("app", plugin)]),
+            Self::FormerAuthor { plugin } => ("former_author", vec![("app", plugin)]),
+            Self::LeftByOtherAuthor { plugin } => ("left_by_other_author", vec![("app", plugin)]),
             Self::Stopped(stopped) => {
                 let code = if stopped.what == WHOLE_APP {
                     "stopped"

@@ -99,11 +99,17 @@ impl Shop {
         .await
     }
 
-    async fn answer(&self, to: char, accepts: bool, by: &By<'_>) -> Result<(), ComponentError> {
-        let key = key(to);
+    async fn answer(
+        &self,
+        (from, to): (char, char),
+        accepts: bool,
+        by: &By<'_>,
+    ) -> Result<(), ComponentError> {
+        let (old, new) = (key(from), key(to));
         let answer = AuthorAnswer {
             app: "app",
-            key: &key,
+            old_key: &old,
+            new_key: &new,
             accepts,
         };
         committed(&self.world.cloud, async |tx| {
@@ -128,6 +134,11 @@ fn is_by_another<T>(outcome: &Result<T, ComponentError>) -> bool {
     matches!(outcome, Err(ComponentError::OtherAuthor { plugin }) if plugin == "app")
 }
 
+fn is_by_a_former_key<T>(outcome: &Result<T, ComponentError>) -> bool {
+    let said = outcome.as_ref().err().map(ToString::to_string);
+    said.is_some_and(|said| said.contains("former key") && !said.contains("Delete"))
+}
+
 #[sqlx::test]
 async fn a_signed_change_is_taken_over_once_and_told(db: PgPool) -> TestResult {
     let shop = stocked(db).await?;
@@ -140,7 +151,9 @@ async fn a_signed_change_is_taken_over_once_and_told(db: PgPool) -> TestResult {
     assert_eq!(shop.world.audited("admin.app.author_change").await?, 1);
     assert_eq!(shop.told("author_changed").await?, 1);
     for former in ['a', 'b'] {
-        assert!(is_by_another(&shop.stage("2.0.0", Some(&by(former))).await));
+        assert!(is_by_a_former_key(
+            &shop.stage("2.0.0", Some(&by(former))).await
+        ));
     }
     shop.stage("2.0.0", Some(&by('c'))).await?;
     Ok(())
@@ -156,8 +169,39 @@ async fn no_change_brings_a_former_key_back(db: PgPool) -> TestResult {
     shop.read("source", &[change('b', 'a', false)]).await?;
 
     assert!(!shop.is_asked().await?);
-    assert!(is_by_another(&shop.stage("2.0.0", Some(&by('a'))).await));
+    assert!(is_by_a_former_key(
+        &shop.stage("2.0.0", Some(&by('a'))).await
+    ));
     shop.stage("2.0.0", Some(&by('b'))).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn two_new_keys_at_once_are_told_once_and_change_nothing(db: PgPool) -> TestResult {
+    let shop = stocked(db).await?;
+    let both = [change('a', 'b', true), change('a', 'c', true)];
+
+    for _ in 0..2 {
+        shop.read("source", &both).await?;
+    }
+
+    assert_eq!(shop.told("author_disputed").await?, 1);
+    assert_eq!(shop.told("author_changed").await?, 0);
+    assert_eq!(shop.world.audited("admin.app.author_disputed").await?, 1);
+    shop.stage("2.0.0", Some(&by('a'))).await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_update_listed_after_the_change_still_names_the_former_key(db: PgPool) -> TestResult {
+    let shop = stocked(db).await?;
+    let behind = Author {
+        changes: vec![change('a', 'b', true)],
+        ..by('a')
+    };
+    assert!(is_by_a_former_key(
+        &shop.stage("2.0.0", Some(&behind)).await
+    ));
     Ok(())
 }
 
@@ -189,7 +233,9 @@ async fn a_change_that_was_missed_is_taken_with_the_update_and_told(db: PgPool) 
     shop.stage("2.0.0", Some(&update)).await?;
 
     assert_eq!(shop.told("author_changed").await?, 1);
-    assert!(is_by_another(&shop.stage("3.0.0", Some(&by('a'))).await));
+    assert!(is_by_a_former_key(
+        &shop.stage("3.0.0", Some(&by('a'))).await
+    ));
     Ok(())
 }
 
@@ -206,20 +252,26 @@ async fn a_replaced_key_is_asked_once_and_only_a_person_answers(db: PgPool) -> T
     assert!(is_by_another(&shop.stage("2.0.0", Some(&by('b'))).await));
 
     let person = shop.world.cloud.by(shop.root);
-    assert!(shop.answer('b', true, &By::System("test")).await.is_err());
-    assert!(shop.answer('c', true, &person).await.is_err());
-    shop.answer('b', false, &person).await?;
+    assert!(
+        shop.answer(('a', 'b'), true, &By::System("test"))
+            .await
+            .is_err()
+    );
+    assert!(shop.answer(('a', 'c'), true, &person).await.is_err());
+    shop.answer(('a', 'b'), false, &person).await?;
     shop.read("source", &replaced).await?;
     assert_eq!(shop.told("author_question").await?, 1);
     assert!(is_by_another(&shop.stage("2.0.0", Some(&by('b'))).await));
 
-    shop.answer('b', true, &person).await?;
+    shop.answer(('a', 'b'), true, &person).await?;
     shop.read("source", &replaced).await?;
     assert!(!shop.is_asked().await?);
     assert_eq!(shop.world.audited("admin.app.author_decline").await?, 1);
     assert_eq!(shop.world.audited("admin.app.author_accept").await?, 1);
     shop.stage("2.0.0", Some(&by('b'))).await?;
-    assert!(is_by_another(&shop.stage("3.0.0", Some(&by('a'))).await));
+    assert!(is_by_a_former_key(
+        &shop.stage("3.0.0", Some(&by('a'))).await
+    ));
     Ok(())
 }
 
@@ -235,7 +287,10 @@ async fn a_backup_brings_the_author_and_the_former_keys_back(db: PgPool) -> Test
     };
 
     assert!(after.is_asked().await?);
-    for stranger in [None, Some(by('a')), Some(by('c'))] {
+    assert!(is_by_a_former_key(
+        &after.stage("2.0.0", Some(&by('a'))).await
+    ));
+    for stranger in [None, Some(by('c'))] {
         let outcome = after.stage("2.0.0", stranger.as_ref()).await;
         assert!(is_by_another(&outcome), "{outcome:?}");
     }

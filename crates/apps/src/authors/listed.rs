@@ -7,7 +7,8 @@ use serde_json::Value;
 use sqlx::PgConnection;
 
 use super::{
-    AuthorAnswer, AuthorQuestion, KeyChange, Keys, followed, move_along, question, record, tell,
+    AuthorAnswer, AuthorQuestion, KeyChange, Keys, News, followed, move_along, named_next,
+    question, record, tell,
 };
 use crate::door::overrule;
 use crate::error::ComponentError;
@@ -36,7 +37,7 @@ pub(crate) async fn take_over(
     .await?;
     for (app, manifest) in installed {
         let name = shown_name_in(&manifest, "en").unwrap_or(&app);
-        follow(c, (&app, name), listed, by).await?;
+        follow(c, (&app, name), (registry, listed), by).await?;
     }
     ask(c, registry, by).await
 }
@@ -65,7 +66,7 @@ async fn store(c: &mut PgConnection, registry: &str, listed: &[KeyChange]) -> Re
 async fn follow(
     c: &mut PgConnection,
     (app, name): (&str, &str),
-    listed: &[KeyChange],
+    (registry, listed): (&str, &[KeyChange]),
     by: Administrator<'_>,
 ) -> std::result::Result<(), ComponentError> {
     let keys = Keys::load(c, app).await?;
@@ -73,13 +74,38 @@ async fn follow(
         return Ok(());
     };
     let path = followed(app, (current, &keys.known), listed);
-    if path.is_empty() {
-        return Ok(());
+    if !path.is_empty() {
+        move_along(c, app, &path).await?;
+        let what = ("admin.app.author_change", app, name);
+        record(c, what, Some(current), &path, by).await?;
+        tell(c, (app, name), News::Changed).await?;
     }
-    move_along(c, app, &path).await?;
-    let what = ("admin.app.author_change", app, name);
-    record(c, what, Some(current), &path, by).await?;
-    Ok(tell(c, (app, name), None).await?)
+    let seen = keys.known.iter().map(String::as_str);
+    let seen: BTreeSet<&str> = seen.chain(path.iter().copied()).collect();
+    let current = path.last().copied().unwrap_or(current);
+    let next = Vec::from_iter(named_next(app, current, &seen, listed));
+    if next.len() > 1 && dispute(c, app).await? {
+        let what = ("admin.app.author_disputed", app, name);
+        record(c, what, Some(current), &next, by).await?;
+        let registry: String =
+            sqlx::query_scalar("SELECT name FROM plugin_registries WHERE id = $1")
+                .bind(registry)
+                .fetch_one(&mut *c)
+                .await?;
+        tell(c, (app, name), News::Disputed(&registry)).await?;
+    }
+    Ok(())
+}
+
+async fn dispute(c: &mut PgConnection, app: &str) -> Result<bool> {
+    let marked = sqlx::query(
+        "UPDATE plugin_author_keys SET is_disputed = true
+         WHERE plugin_id = $1 AND left_at IS NULL AND NOT is_disputed",
+    )
+    .bind(app)
+    .execute(c)
+    .await?;
+    Ok(marked.rows_affected() == 1)
 }
 
 async fn ask(
@@ -105,7 +131,7 @@ async fn ask(
         let (app, name) = (one.plugin_id.as_str(), one.name.as_str());
         let what = ("admin.app.author_question", app, name);
         record(c, what, Some(&one.from_key), &[&one.to_key], by).await?;
-        tell(c, (app, name), Some(&one.registry)).await?;
+        tell(c, (app, name), News::Asked(&one.registry)).await?;
     }
     Ok(())
 }
@@ -121,8 +147,9 @@ pub async fn answer_author(
     let c = tx.conn().await?;
     let operator = overrule(c, by).await?.by;
     let asked = question(c, answer.app).await?;
-    let asked = asked.filter(|asked| asked.to_key == answer.key);
-    let asked = asked.ok_or(Error::NotFound)?;
+    let answered = (answer.old_key, answer.new_key);
+    let asked = asked.filter(|one| (one.from_key.as_str(), one.to_key.as_str()) == answered);
+    let asked = asked.ok_or_else(|| Error::invalid("author", "the question has changed"))?;
     sqlx::query(
         "INSERT INTO plugin_author_answers
              (plugin_id, from_key, to_key, asked_at, is_accepted, answered_by)

@@ -10,6 +10,7 @@ use crate::component_http::world::World;
 
 const APP: &str = "chain-tail";
 const NOT_THE_AUTHOR: &str = "not by the author";
+const A_FORMER_KEY: &str = "a former key";
 
 fn signer(seed: u8) -> SigningKey {
     SigningKey::from_bytes(&[seed; 32])
@@ -78,9 +79,9 @@ async fn assert_blocked(world: &World, said: &str) {
     assert_ne!(status, 302, "{body}");
 }
 
-async fn answered(world: &World, key: &str, accepts: bool) -> u16 {
+async fn answered(world: &World, (old, new): (u8, u8), accepts: bool) -> u16 {
     let path = format!("/admin/apps/{APP}/author");
-    let answer = json!({ "key": key, "accepts": accepts });
+    let answer = json!({ "oldKey": key(old), "newKey": key(new), "accepts": accepts });
     world.admin_send("POST", &path, answer).await.0
 }
 
@@ -93,6 +94,10 @@ async fn only_the_author_of_the_installed_app_updates_it() {
         assert_blocked(&world, NOT_THE_AUTHOR).await;
         assert_eq!(managed(&world).await["installedVersion"], "1.0.0");
     }
+    let offer = world.offer(APP).await;
+    let refused = json!({ "management": "other_author", "app": APP });
+    assert_eq!(offer["refused"], refused);
+
     written(&shelf, "2.0.0", (1, 2));
     assert_blocked(&world, "signature").await;
     shelf.relist(APP, &[("authorSignature", json!("Ada"))]);
@@ -138,7 +143,11 @@ async fn a_file_of_a_manager_brings_no_other_author_either() {
         put_out(&shelf, "2.0.0", author);
         let wanted = json!({ "wanted": wanting(&shelf, "2.0.0") });
         let (status, said) = world.tell(&secret, "/manage/v1/plan", wanted).await;
-        assert_eq!(status, 422, "{said}");
+        assert_eq!(
+            (status, &said["code"]),
+            (409, &json!("other_author")),
+            "{said}"
+        );
         assert!(said.to_string().contains(NOT_THE_AUTHOR), "{said}");
     }
 
@@ -151,6 +160,8 @@ async fn a_file_of_a_manager_brings_no_other_author_either() {
 #[tokio::test]
 async fn a_removed_app_keeps_its_author_as_long_as_its_data_stays() {
     let (world, shelf) = by_author(Some(1)).await;
+    shelf.announce(&[("keyChanges", json!([change(1, 2)]))]);
+    world.sync().await;
     let app = format!("/admin/apps/{APP}");
     let off = json!({ "enabled": false });
     world
@@ -159,10 +170,12 @@ async fn a_removed_app_keeps_its_author_as_long_as_its_data_stays() {
     let (status, body) = world.admin_send("DELETE", &app, json!({})).await;
     assert_eq!(status, 302, "{body}");
 
-    for author in [None, Some(2)] {
+    for author in [None, Some(3)] {
         put_out(&shelf, "2.0.0", author);
         assert_blocked(&world, "Delete that data").await;
     }
+    put_out(&shelf, "2.0.0", Some(1));
+    assert_blocked(&world, A_FORMER_KEY).await;
 
     let data = format!("{app}/data");
     let (status, body) = world.admin_send("DELETE", &data, json!({})).await;
@@ -176,7 +189,8 @@ async fn keys_the_author_changed_are_followed_without_a_question() {
     let (world, shelf) = by_author(Some(1)).await;
     put_out(&shelf, "2.0.0", Some(3));
     let forged = json!({ "id": APP, "from": key(1), "to": key(4), "signature": "00" });
-    let changes = json!([change(2, 3), forged, change(1, 2)]);
+    let unreadable = json!({ "id": APP, "from": 7 });
+    let changes = json!([change(2, 3), forged, unreadable, "change", change(1, 2)]);
     shelf.announce(&[("keyChanges", changes)]);
 
     world.sync().await;
@@ -185,7 +199,7 @@ async fn keys_the_author_changed_are_followed_without_a_question() {
     world.take_offer(APP).await;
     put_out(&shelf, "3.0.0", Some(1));
     shelf.announce(&[("keyChanges", json!([change(3, 1), change(1, 2)]))]);
-    assert_blocked(&world, NOT_THE_AUTHOR).await;
+    assert_blocked(&world, A_FORMER_KEY).await;
 }
 
 #[tokio::test]
@@ -196,20 +210,29 @@ async fn a_key_the_source_replaced_counts_only_after_an_administrator_said_yes()
 
     assert_blocked(&world, NOT_THE_AUTHOR).await;
 
-    let asked =
-        |declined: bool| json!({ "source": "Fixtures", "key": key(2), "isDeclined": declined });
+    let asked = |declined: bool| {
+        json!({
+            "source": "Fixtures",
+            "oldKey": key(1),
+            "newKey": key(2),
+            "isDeclined": declined,
+        })
+    };
     assert_eq!(managed(&world).await["authorQuestion"], asked(false));
     let page = world
         .page(&format!("/store/apps/{APP}"), "store/App", "app")
         .await;
     assert_eq!(page["authorQuestion"], asked(false));
 
-    assert_eq!(answered(&world, &key(3), true).await, 404);
-    assert_eq!(answered(&world, &key(2), false).await, 302);
+    for other in [(1, 3), (3, 2)] {
+        assert_eq!(answered(&world, other, true).await, 422);
+        assert_eq!(managed(&world).await["authorQuestion"], asked(false));
+    }
+    assert_eq!(answered(&world, (1, 2), false).await, 302);
     assert_blocked(&world, NOT_THE_AUTHOR).await;
     assert_eq!(managed(&world).await["authorQuestion"], asked(true));
 
-    assert_eq!(answered(&world, &key(2), true).await, 302);
+    assert_eq!(answered(&world, (1, 2), true).await, 302);
     assert_eq!(managed(&world).await["authorQuestion"], Value::Null);
     world.take_offer(APP).await;
     assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
@@ -217,12 +240,17 @@ async fn a_key_the_source_replaced_counts_only_after_an_administrator_said_yes()
 
 #[tokio::test]
 async fn the_page_says_who_wrote_an_app_and_where_it_came_from() {
-    let (world, _shelf) = by_author(Some(1)).await;
+    let (world, shelf) = by_author(Some(1)).await;
 
     let app = managed(&world).await;
     let engine = world.page("/admin/store", "admin/Store", "engine").await;
 
     assert_eq!(app["publisher"], "Unknown Maker");
     assert_eq!(app["source"], "Fixtures");
+    assert_eq!(engine["versions"][0]["authorKey"], key(1));
+
+    shelf.announce(&[("keyChanges", json!([change(1, 2)]))]);
+    world.sync().await;
+    let engine = world.page("/admin/store", "admin/Store", "engine").await;
     assert_eq!(engine["versions"][0]["authorKey"], key(1));
 }

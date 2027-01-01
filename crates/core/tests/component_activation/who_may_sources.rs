@@ -79,7 +79,8 @@ pub async fn trying_withdrawals(world: &World, by: &By<'_>) -> Tried {
     let overruled = overruled.await;
     let answer = acloud_apps::authors::AuthorAnswer {
         app: "app",
-        key: "b",
+        old_key: "b",
+        new_key: "b",
         accepts: false,
     };
     let answered = committed(&world.cloud, async |tx| {

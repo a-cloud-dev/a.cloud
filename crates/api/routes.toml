@@ -127,7 +127,7 @@ instance = "InstanceInfo"
 "DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app (query data=delete also deletes everything it stored); 409 while something needs it", access = "admin", trail = { action = "admin.app.remove", object = "app" } }
 "DELETE /admin/apps/{id}/data" = { returns = "redirect back after deleting what a removed app left behind; 409 while it is installed", access = "admin", trail = { action = "admin.app.delete_data", object = "app" } }
 "POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin", trail = { action = "admin.app.allow", object = "app" } }
-"POST /admin/apps/{id}/author" = { input = "AppAuthorRequest", returns = "redirect back after accepting the key a registry named in place of the one of the author, or keeping the old one; 404 when it names no such key", access = "admin", trail = { action = "admin.app.author_accept", by = "core" } }
+"POST /admin/apps/{id}/author" = { input = "AppAuthorRequest", returns = "redirect back after accepting the key a registry named in place of the one of the author, or keeping the old one; 422 with author when the question is another one by now", access = "admin", trail = { action = "admin.app.author_accept", by = "core" } }
 "POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin", trail = { action = "admin.app.version", object = "app" } }
 "POST /setup" = { input = "SetupRequest", access = "guest", trail = { none = "the first start: there is no account yet that could be named" } }
 "POST /login" = { input = "LoginRequest", access = "guest", trail = { action = "auth.login", by = "handler" } }

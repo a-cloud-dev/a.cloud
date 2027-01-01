@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { StoreChoiceView, StoreOfferView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
@@ -8,6 +8,7 @@ import { Item, List } from '@/ui/List'
 import { RadioList } from '@/ui/RadioList'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { install, isReady, type Picks } from './install'
+import { managedSentence } from './managed'
 import { RefusedInstall } from './RefusedInstall'
 import { refusalOf, type Refusal } from './refusal'
 import { PermissionList } from './PermissionList'
@@ -34,6 +35,7 @@ type Props = { id: string; name: string; offer: StoreOfferView; source: string |
 
 export function InstallDialog({ id, name, offer, source, isUpdate, onClose }: Props) {
   const t = useT()
+  const format = useFormat()
   const [{ changed, refusal }, setAnswer] = useState<{ changed: boolean; refusal: Refusal | null }>({ changed: false, refusal: null })
   const [picks, setPicks] = useState<Picks>({})
   const users = offer.connections.filter((view) => view.edge.consumer !== id && !view.isTurnedOff)
@@ -57,7 +59,7 @@ export function InstallDialog({ id, name, offer, source, isUpdate, onClose }: Pr
     >
       {refusal ? <RefusedInstall name={refusal.app === undefined || refusal.app === id ? name : refusal.app} refusal={refusal} /> : null}
       {offer.blocked !== null ? (
-        <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
+        <Callout tone="danger">{managedSentence(t, format, offer.refused ?? {}) ?? t('store.blocked', { reason: offer.blocked })}</Callout>
       ) : (
         <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
           {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}

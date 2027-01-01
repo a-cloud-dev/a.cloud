@@ -250,8 +250,6 @@ fn refused(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Component(
             foreign @ (ComponentError::ForeignPublisher { .. }
             | ComponentError::OtherSource { .. }
-            | ComponentError::OtherAuthor { .. }
-            | ComponentError::LeftByOtherAuthor { .. }
             | ComponentError::LeftData { .. }
             | ComponentError::AdmissionRefused
             | ComponentError::Claimed { .. }),

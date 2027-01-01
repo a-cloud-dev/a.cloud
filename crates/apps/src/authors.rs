@@ -18,6 +18,13 @@ use super::installed::shown_name_in;
 use super::withdrawals::administrators;
 
 const SHOWN_OF_A_KEY: usize = 16;
+const READ_AT_ONCE: usize = 4;
+
+fn short_key(key: &str) -> String {
+    let shown = key.get(..SHOWN_OF_A_KEY).unwrap_or(key).as_bytes();
+    let groups = shown.chunks(READ_AT_ONCE).map(String::from_utf8_lossy);
+    groups.collect::<Vec<_>>().join(" ")
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyChange {
@@ -47,14 +54,35 @@ pub struct AuthorQuestion {
 #[derive(Clone, Copy, Debug)]
 pub struct AuthorAnswer<'a> {
     pub app: &'a str,
-    pub key: &'a str,
+    pub old_key: &'a str,
+    pub new_key: &'a str,
     pub accepts: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Stranger {
+    Former,
+    Unknown,
 }
 
 #[derive(Default)]
 struct Keys {
     current: Option<String>,
     known: BTreeSet<String>,
+}
+
+fn named_next<'a>(
+    app: &str,
+    at: &str,
+    seen: &BTreeSet<&str>,
+    changes: &'a [KeyChange],
+) -> BTreeSet<&'a str> {
+    changes
+        .iter()
+        .filter(|one| one.is_signed && one.app == app && one.from == at)
+        .map(|one| one.to.as_str())
+        .filter(|to| !seen.contains(to))
+        .collect()
 }
 
 fn followed<'a>(
@@ -67,13 +95,7 @@ fn followed<'a>(
     let mut at = current;
     let mut path = Vec::new();
     loop {
-        let next: BTreeSet<&str> = changes
-            .iter()
-            .filter(|one| one.is_signed && one.app == app && one.from == at)
-            .map(|one| one.to.as_str())
-            .filter(|to| !seen.contains(to))
-            .collect();
-        let mut next = next.into_iter();
+        let mut next = named_next(app, at, &seen, changes).into_iter();
         let (Some(only), None) = (next.next(), next.next()) else {
             return path;
         };
@@ -98,27 +120,38 @@ impl Keys {
         })
     }
 
-    fn admits<'a>(&'a self, app: &str, author: Option<&'a Author>) -> Option<Vec<&'a str>> {
+    fn admits<'a>(
+        &'a self,
+        app: &str,
+        author: Option<&'a Author>,
+    ) -> std::result::Result<Vec<&'a str>, Stranger> {
         let Some(current) = self.current.as_deref() else {
             let Some(author) = author else {
-                return Some(Vec::new());
+                return Ok(Vec::new());
             };
             let key = author.key.as_str();
             let mut path = followed(app, (key, &self.known), &author.changes);
             path.insert(0, key);
-            return Some(path);
+            return Ok(path);
         };
-        let author = author?;
+        let author = author.ok_or(Stranger::Unknown)?;
         let path = followed(app, (current, &self.known), &author.changes);
-        (*path.last().unwrap_or(&current) == author.key).then_some(path)
+        let key = author.key.as_str();
+        if *path.last().unwrap_or(&current) == key {
+            Ok(path)
+        } else if self.known.contains(key) || path.contains(&key) {
+            Err(Stranger::Former)
+        } else {
+            Err(Stranger::Unknown)
+        }
     }
 }
 
-const fn refused(plugin: String, was_removed: bool) -> ComponentError {
-    if was_removed {
-        ComponentError::LeftByOtherAuthor { plugin }
-    } else {
-        ComponentError::OtherAuthor { plugin }
+const fn refused(plugin: String, stranger: Stranger, was_removed: bool) -> ComponentError {
+    match stranger {
+        Stranger::Former => ComponentError::FormerAuthor { plugin },
+        Stranger::Unknown if was_removed => ComponentError::LeftByOtherAuthor { plugin },
+        Stranger::Unknown => ComponentError::OtherAuthor { plugin },
     }
 }
 
@@ -130,9 +163,9 @@ pub(super) async fn claim_author(
 ) -> std::result::Result<(), ComponentError> {
     let app = staging.artifact.plugin_id;
     let keys = Keys::load(c, app).await?;
-    let Some(path) = keys.admits(app, staging.author) else {
-        return Err(refused(app.to_owned(), was_removed));
-    };
+    let path = keys
+        .admits(app, staging.author)
+        .map_err(|stranger| refused(app.to_owned(), stranger, was_removed))?;
     if path.is_empty() {
         return Ok(());
     }
@@ -145,24 +178,41 @@ pub(super) async fn claim_author(
     let name = shown_name_in(staging.manifest, "en").unwrap_or(app);
     record(c, (action, app, name), keys.current.as_deref(), &path, by).await?;
     if keys.current.is_some() {
-        tell(c, (app, name), None).await?;
+        tell(c, (app, name), News::Changed).await?;
     }
     Ok(())
 }
 
-async fn tell(c: &mut PgConnection, (app, name): (&str, &str), asks: Option<&str>) -> Result<()> {
-    let mut details = BTreeMap::from([("name".to_owned(), name.to_owned())]);
-    let (kind, title) = match asks {
-        Some(registry) => {
-            details.insert("registry".to_owned(), registry.to_owned());
-            let title = format!("{registry} names a new author for {name}");
-            ("author_question", title)
-        }
-        None => (
+#[derive(Clone, Copy)]
+enum News<'a> {
+    Changed,
+    Asked(&'a str),
+    Disputed(&'a str),
+}
+
+async fn tell(c: &mut PgConnection, (app, name): (&str, &str), news: News<'_>) -> Result<()> {
+    let (kind, registry, title) = match news {
+        News::Changed => (
             "author_changed",
+            None,
             format!("The author of {name} uses a new key"),
         ),
+        News::Asked(registry) => (
+            "author_question",
+            Some(registry),
+            format!("{registry} names a new author for {name}"),
+        ),
+        News::Disputed(registry) => (
+            "author_disputed",
+            Some(registry),
+            format!("{registry} names several new keys for the author of {name}"),
+        ),
     };
+    let named = [("name", Some(name)), ("registry", registry)];
+    let details = named
+        .into_iter()
+        .filter_map(|(part, value)| Some((part.to_owned(), value?.to_owned())))
+        .collect();
     let notice = Notice {
         app: "store",
         kind,
@@ -202,12 +252,11 @@ async fn record(
     path: &[&str],
     by: Administrator<'_>,
 ) -> std::result::Result<(), ComponentError> {
-    let shown = |key: &&str| key.chars().take(SHOWN_OF_A_KEY).collect::<String>();
     let mut details = BTreeMap::new();
-    if let Some(from) = &from {
-        details.insert("from".to_owned(), shown(from));
+    if let Some(from) = from {
+        details.insert("from".to_owned(), short_key(from));
     }
-    let steps: Vec<String> = path.iter().map(shown).collect();
+    let steps: Vec<String> = path.iter().map(|key| short_key(key)).collect();
     details.insert("to".to_owned(), steps.join(", "));
     let event = by.event(action).about("app", app, name).with(details);
     Ok(append(c, &[event]).await?)
@@ -222,20 +271,20 @@ pub async fn question(c: &mut PgConnection, app: &str) -> Result<Option<AuthorQu
     )
 }
 
-pub async fn current_authors(c: &mut PgConnection) -> Result<BTreeMap<String, String>> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT plugin_id, author_key FROM plugin_author_keys WHERE left_at IS NULL",
-    )
-    .fetch_all(c)
-    .await?;
-    Ok(rows.into_iter().collect())
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{KeyChange, followed};
+    use super::{KeyChange, followed, short_key};
+
+    #[test]
+    fn a_key_is_shown_by_its_beginning_in_groups_one_can_read_out() {
+        assert_eq!(
+            short_key(&"0123456789abcdef".repeat(4)),
+            "0123 4567 89ab cdef"
+        );
+        assert_eq!(short_key("ab"), "ab");
+    }
 
     fn signed(from: &str, to: &str) -> KeyChange {
         KeyChange {

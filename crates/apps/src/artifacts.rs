@@ -268,8 +268,8 @@ async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     let artifact = staging.artifact;
     let inserted = sqlx::query(
         "INSERT INTO plugin_component_artifacts
-         (plugin_id, digest, version, blob_hash, authority, manifest_json)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+         (plugin_id, digest, version, blob_hash, authority, manifest_json, author_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(artifact.plugin_id)
     .bind(artifact.digest)
@@ -277,6 +277,7 @@ async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     .bind(artifact.blob_hash)
     .bind(artifact.authority)
     .bind(staging.manifest)
+    .bind(staging.author.map(|author| &author.key))
     .execute(&mut *tx)
     .await?;
     Ok(inserted.rows_affected() == 1)

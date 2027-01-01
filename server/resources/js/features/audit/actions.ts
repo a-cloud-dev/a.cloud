@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS = [
   'admin.app.author',
   'admin.app.author_change',
   'admin.app.author_question',
+  'admin.app.author_disputed',
   'admin.app.author_accept',
   'admin.app.author_decline',
   'admin.plugin.switch',
