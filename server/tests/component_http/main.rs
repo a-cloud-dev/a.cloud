@@ -24,6 +24,7 @@ mod guesses;
 mod half_way;
 mod hook_limits;
 mod hooks;
+mod kept_logs;
 mod lesser_keys;
 mod lifecycle;
 mod live;

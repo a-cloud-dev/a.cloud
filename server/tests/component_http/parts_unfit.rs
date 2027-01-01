@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use acloud_apps::{ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE, Expected, To, switch};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
@@ -5,7 +7,8 @@ use serde_json::{Value, json};
 use tokio::net::TcpStream;
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::part_client::{Client, FIRST, PATIENCE, SCANNER, SCHEMA, section};
+use crate::component_http::kept_logs::Logs;
+use crate::component_http::part_client::{Client, FIRST, PATIENCE, SCANNER, SCHEMA, Site, section};
 use crate::component_http::world::{World, package};
 use crate::free_ports::free_port;
 
@@ -66,7 +69,7 @@ async fn health_error(world: &World) -> String {
             if check["status"] == "error" {
                 return check["facts"].to_string();
             }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
     let found = tokio::time::timeout(PATIENCE, found).await;
@@ -108,10 +111,27 @@ async fn a_part_of_an_app_that_no_longer_fits_stays_shut_says_why_and_begins_aft
             if let Some(client) = Client::plain(FIRST, port).await {
                 return client;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
     let opened = tokio::time::timeout(PATIENCE, opened).await;
     let mut client = opened.expect("the port opens");
     assert_eq!(client.ask("echo back").await, "back");
+}
+
+const TWO_ATTEMPTS: Duration = Duration::from_secs(33);
+
+#[tokio::test]
+async fn a_part_that_still_cannot_start_says_so_once() {
+    let logs = Logs::keep();
+    let site = Site::hosted("always", false).await;
+    site.health_until("error").await;
+
+    tokio::time::sleep(TWO_ATTEMPTS).await;
+
+    let said = logs.text();
+    let failures = said
+        .lines()
+        .filter(|line| line.contains("a permanent part cannot start"));
+    assert_eq!(failures.count(), 1, "{said}");
 }

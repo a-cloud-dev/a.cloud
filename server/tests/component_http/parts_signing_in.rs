@@ -1,6 +1,3 @@
-use std::io::Write;
-use std::sync::{Arc, Mutex};
-
 use acloud_core::Cloud;
 use acloud_core::testing::plugin_store;
 use serde_json::json;
@@ -8,11 +5,9 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
-use tracing::Dispatch;
-use tracing::subscriber::NoSubscriber;
-use tracing_subscriber::filter::LevelFilter;
 
 use crate::component_http::fixtures::Fixture;
+use crate::component_http::kept_logs::Logs;
 use crate::component_http::part_client::{Client, FIRST, PATIENCE, SCANNER, Site, WITHDRAWN};
 use crate::component_http::part_tls::FAR;
 use crate::component_http::parts_outgoing::{Far, HOST, LOOKUPS, connects, withdraw};
@@ -66,32 +61,9 @@ async fn keep(client: &mut Client, host: &str, port: u16) -> String {
     client.ask(&words).await
 }
 
-#[derive(Clone, Default)]
-struct Logs(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Logs {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        let mut held = self.0.lock().expect("logs");
-        held.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[tokio::test]
 async fn an_app_signs_in_with_a_key_that_nobody_can_read_afterwards() {
-    let logs = Logs::default();
-    let writer = logs.clone();
-    let seen = tracing_subscriber::fmt()
-        .with_max_level(LevelFilter::DEBUG)
-        .with_ansi(false)
-        .with_writer(move || writer.clone())
-        .finish();
-    let _listening = tracing::subscriber::set_default(seen);
-    let _second_so_that_no_other_test_decides_for_the_first = Dispatch::new(NoSubscriber::new());
+    let logs = Logs::keep();
     let far = Far::open().await;
     let site = Site::reaching(connects(far.port(), "\"any\"")).await;
     let mut client = site.connect(FIRST).await;
@@ -107,7 +79,7 @@ async fn an_app_signs_in_with_a_key_that_nobody_can_read_afterwards() {
     assert_eq!(answer.as_deref(), Some("heard a1 NO try again"));
     let cloud = site.world.app.resolve::<Cloud>().await;
     let audit = plugin_store::audit_text(&cloud.db).await.expect("audit");
-    let said = String::from_utf8_lossy(&logs.0.lock().expect("logs")).into_owned();
+    let said = logs.text();
     let line = said
         .lines()
         .find(|line| line.contains("signs in with a kept key"));

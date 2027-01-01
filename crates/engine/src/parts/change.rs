@@ -28,6 +28,20 @@ enum Hindrance {
     Failure(String),
 }
 
+impl Hindrance {
+    fn tell(&self, plugin: &str, said_before: Option<&str>) {
+        match self {
+            Self::LeftOut(_) => {
+                tracing::warn!(plugin, reason = %self, "a permanent part waits for its app");
+            }
+            Self::Failure(reason) if said_before == Some(reason) => {}
+            Self::Failure(reason) => {
+                tracing::error!(plugin, reason, "a permanent part cannot start");
+            }
+        }
+    }
+}
+
 impl From<String> for Hindrance {
     fn from(reason: String) -> Self {
         Self::Failure(reason)
@@ -72,6 +86,16 @@ impl Parts {
         entry.is_some_and(|entry| entry.serial == next.serial)
     }
 
+    fn last_failure(&self, next: &Next) -> Option<String> {
+        let entries = self.entries();
+        let entry = entries.get(&next.plugin)?;
+        let is_same = entry.serial == next.serial && entry.part.digest == next.part.digest;
+        match &entry.phase {
+            Phase::Failed { reason, .. } if is_same => Some(reason.clone()),
+            _ => None,
+        }
+    }
+
     fn forget(&self, next: &Next) {
         let mut entries = self.entries();
         let entry = entries.get(&next.plugin);
@@ -114,18 +138,16 @@ impl Core {
     }
 
     async fn begin(self: &Arc<Self>, next: Next) {
+        let before = self.parts.last_failure(&next);
         let phase = match self.started(&next).await {
-            Ok(service) => Phase::Running(Arc::new(service)),
-            Err(hindrance) => {
-                let plugin = &next.plugin;
-                match &hindrance {
-                    Hindrance::LeftOut(_) => {
-                        tracing::warn!(plugin, reason = %hindrance, "a permanent part waits for its app");
-                    }
-                    Hindrance::Failure(reason) => {
-                        tracing::error!(plugin, reason, "a permanent part cannot start");
-                    }
+            Ok(service) => {
+                if before.is_some() {
+                    tracing::info!(plugin = next.plugin, "a permanent part runs again");
                 }
+                Phase::Running(Arc::new(service))
+            }
+            Err(hindrance) => {
+                hindrance.tell(&next.plugin, before.as_deref());
                 hindrance.into()
             }
         };
