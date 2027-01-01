@@ -36,7 +36,7 @@ The same list shows what an app left to administrators: the app, the name and si
 
 ## When a person is gone for good
 
-`person.removed` arrives after the last day of grace, or when an administrator erases the account. While it answers this event, and only then, an app may use `farewells` for the things of that person:
+`person.removed` arrives after the last day of grace, or after an administrator erases the account. The files of the person go first, so with many files it can come minutes after the click. While it answers this event, and only then, an app may use `farewells` for the things of that person:
 
 - `given-to` says what the administrator chose: a person, a team folder or nobody.
 - `things` lists what they owned, and what was registered as shared and nobody else manages, with whom it is shared. A thing that belongs to somebody else is never listed, also when the person could share it.
