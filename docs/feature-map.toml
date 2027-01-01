@@ -1483,6 +1483,7 @@ tests = [
   "server/tests/component_http/store_authors.rs::only_the_author_of_the_installed_app_updates_it",
   "server/tests/component_http/store_authors.rs::an_app_without_an_author_gets_one_with_its_first_signed_update",
   "server/tests/component_http/store_authors.rs::a_file_of_a_manager_brings_no_other_author_either",
+  "server/tests/component_http/store_authors.rs::a_plan_says_which_change_of_a_key_was_passed_over",
   "server/tests/component_http/store_authors.rs::a_removed_app_keeps_its_author_as_long_as_its_data_stays",
   "server/tests/component_http/store_authors.rs::keys_the_author_changed_are_followed_without_a_question",
   "server/tests/component_http/store_authors.rs::a_key_the_source_replaced_counts_only_after_an_administrator_said_yes",

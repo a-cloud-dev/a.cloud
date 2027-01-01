@@ -63,6 +63,7 @@ pub struct Planned {
     pub manifests: BTreeMap<String, PluginManifest>,
     pub apps: Vec<PlannedApp>,
     pub notes: Vec<String>,
+    pub skipped: Vec<String>,
 }
 
 struct Now {
@@ -213,6 +214,7 @@ pub async fn plan_set(
         manifests: BTreeMap::new(),
         apps: Vec::new(),
         notes: found.notes,
+        skipped: shelves.into_skipped(),
     };
     with_apps(at, (&now, wanted), (candidates, left), planned).await
 }

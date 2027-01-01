@@ -84,6 +84,7 @@ impl Desk<'_> {
             apps: planned.apps,
             notes: planned.notes,
         };
+        view.notes.extend(planned.skipped.iter().cloned());
         view.notes.extend(self.half_way().await?);
         let mut change = SetChange {
             revision: planned.revision,
@@ -119,7 +120,11 @@ impl Desk<'_> {
         }
         let changes = self.runtime.changes(self.operator.clone()).await?;
         let tried = changes.try_set(change).await.map_err(Problem::from);
-        let (change, tried) = tried.map_err(|problem| problem.with_everything_new(&view))?;
+        let (change, tried) = tried.map_err(|problem| {
+            problem
+                .with_everything_new(&view)
+                .with_skipped(&planned.skipped)
+        })?;
         let problems = parts::consequences(&mut view, (wanted, &planned.manifests), tried);
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));

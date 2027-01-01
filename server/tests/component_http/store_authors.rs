@@ -10,6 +10,7 @@ use crate::component_http::world::World;
 
 const APP: &str = "chain-tail";
 const NOT_THE_AUTHOR: &str = "not by the author";
+const SKIPPED: &str = "the change of the author's key is not valid";
 const A_FORMER_KEY: &str = "a former key";
 
 fn signer(seed: u8) -> SigningKey {
@@ -155,6 +156,30 @@ async fn a_file_of_a_manager_brings_no_other_author_either() {
     shelf.announce(&[("keyChanges", json!([change(1, 2), change(2, 3)]))]);
     world.applied(&secret, &wanting(&shelf, "2.0.0")).await;
     assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
+}
+
+#[tokio::test]
+async fn a_plan_says_which_change_of_a_key_was_passed_over() {
+    let (world, shelf, secret) = opened().await;
+    put_out(&shelf, "1.0.0", Some(1));
+    world.applied(&secret, &wanting(&shelf, "1.0.0")).await;
+    let lesser = ["apps:read", "apps:write", "apps:approve"];
+    let lesser = world
+        .manager_key("terraform-prod", &lesser, json!({}))
+        .await;
+    let mut forged = change(1, 2);
+    forged["signature"] = change(2, 1)["signature"].clone();
+
+    for (author, field, expected) in [(1, "notes", 200), (2, "problems", 409)] {
+        put_out(&shelf, "2.0.0", Some(author));
+        shelf.announce(&[("keyChanges", json!([forged.clone()]))]);
+        for (key, is_told) in [(&secret, true), (&lesser, false)] {
+            let wanted = json!({ "wanted": wanting(&shelf, "2.0.0") });
+            let (status, said) = world.tell(key, "/manage/v1/plan", wanted).await;
+            assert_eq!(status, expected, "{said}");
+            assert_eq!(said[field].to_string().contains(SKIPPED), is_told, "{said}");
+        }
+    }
 }
 
 #[tokio::test]

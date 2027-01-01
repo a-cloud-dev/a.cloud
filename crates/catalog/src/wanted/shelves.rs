@@ -25,6 +25,7 @@ pub(super) struct Shelves<'a> {
     sources: &'a BTreeMap<String, PluginRegistry>,
     tells_why: bool,
     read: BTreeMap<String, RegistryIndex>,
+    skipped: Vec<String>,
 }
 
 fn lists(index: &RegistryIndex, app: &str) -> bool {
@@ -79,7 +80,12 @@ impl<'a> Shelves<'a> {
             sources,
             tells_why,
             read: BTreeMap::new(),
+            skipped: Vec::new(),
         }
+    }
+
+    pub(super) fn into_skipped(self) -> Vec<String> {
+        self.skipped
     }
 
     fn unread(&self, what: &str, why: &dyn Display) -> PlanError {
@@ -122,7 +128,11 @@ impl<'a> Shelves<'a> {
                 Err(ComponentError::Core(error)) => return Err(error.into()),
                 judged => judged.map_err(|why| self.unread(&what, &why))?,
             }
-            let (sound, _) = index.checked();
+            let (sound, problems) = index.checked();
+            if self.tells_why {
+                let told = problems.iter().map(|why| format!("{what} lists {why}."));
+                self.skipped.extend(told);
+            }
             self.read.insert(source.id.clone(), sound);
         }
         Ok(&self.read[&source.id])
