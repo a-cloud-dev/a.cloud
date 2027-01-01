@@ -351,3 +351,28 @@ async fn members_of_a_team_folder_see_nothing_before_the_end(db: PgPool) {
     assert_eq!(files.trashed(ann).await.unwrap().len(), 1);
     all_adds_up(&w).await;
 }
+
+#[sqlx::test]
+async fn an_export_leaves_out_files_on_their_way(db: PgPool) {
+    let w = world(db);
+    administrator(&w).await;
+    let taker = user(&w, "taker").await;
+    let root = root_id(&w, taker).await;
+    let own = file(&w, taker, root, "own.txt", "x").await.node.id;
+    let tree = tree_of(&w, "leaver").await;
+    begun(&w, tree.person, Fate::ToUser(taker)).await;
+    hand_all_but_arrive(&w.cloud, tree.person).await.unwrap();
+
+    let profiles = &w.cloud.profiles;
+    let asked = [own, tree.docs, tree.note];
+    let ids = profiles.exported_ids(taker).await.unwrap();
+    assert_eq!(ids, [own]);
+    let files = profiles.exported_files(taker, &asked).await.unwrap();
+    assert_eq!(files.len(), 1, "{files:?}");
+    small_steps(&w).finish(tree.person).await.unwrap();
+
+    let ids = profiles.exported_ids(taker).await.unwrap();
+    assert!(asked.iter().all(|id| ids.contains(id)));
+    let files = profiles.exported_files(taker, &asked).await.unwrap();
+    assert_eq!(files.len(), 3);
+}
