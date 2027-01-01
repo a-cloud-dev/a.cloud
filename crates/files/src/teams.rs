@@ -19,7 +19,6 @@ const INSERT: &str = "INSERT INTO team_folders (account_id, node_id, name, creat
 const ACCOUNTS: &str = "SELECT account_id FROM team_folders WHERE id = ANY($1)";
 const KNOWN_GROUP: &str = "SELECT id FROM groups WHERE id = $1";
 const RENEW: &str = "UPDATE nodes SET etag = fresh_etag() WHERE id = $1";
-const PURGE: &str = "DELETE FROM nodes WHERE owner_id = $1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TeamFolder {
@@ -116,16 +115,11 @@ pub async fn change(tx: &mut Tx, id: i64, change: Change<'_>) -> Result<TeamFold
     find(c, id).await
 }
 
-pub async fn purge(tx: &mut Tx, id: i64) -> Result<TeamFolder> {
+pub async fn held_deleted(tx: &mut Tx, id: i64) -> Result<TeamFolder> {
     let folder = held(tx, id).await?;
     if folder.deleted_at.is_none() {
         return Err(Error::Forbidden);
     }
-    tx.change_much().await?;
-    sqlx::query(PURGE)
-        .bind(folder.account_id)
-        .execute(tx.conn().await?)
-        .await?;
     Ok(folder)
 }
 

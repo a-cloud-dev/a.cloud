@@ -70,7 +70,9 @@ async fn what_was_asked_goes_with_the_person_who_is_deleted(db: PgPool) {
 
     let users = &w.cloud.users;
     users.remove(&TEST, anna, Fate::Keep, 30).await.unwrap();
-    users.purge(&TEST, anna).await.unwrap();
+    acloud_core::testing::leaving::erase(users, anna)
+        .await
+        .unwrap();
 
     assert_eq!(kept_confirmations(&db).await.unwrap(), 1);
 }

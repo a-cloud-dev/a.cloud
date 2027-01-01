@@ -15,9 +15,9 @@ SELECT
     up.name,
     up.is_dir,
     up.is_trashed,
-    up.owner_id <> $1 AND EXISTS (
+    EXISTS (
         SELECT 1 FROM shares s WHERE s.node_id = up.id AND {{applicable}}
-    ) AS is_top,
+    ) AND NOT owns($1, up.id, up.owner_id) AS is_top,
     EXISTS (
         SELECT 1 FROM team_folders tf WHERE tf.node_id = up.id AND tf.deleted_at IS NULL
     ) AS is_team,

@@ -76,8 +76,8 @@ pub use components::{
     ComponentSubscriptionView, ComponentVersionView,
 };
 pub use deletion::{
-    DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, LeftThingDelay,
-    LeftThingState, LeftThingView, UnmanagedResourceView,
+    DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, LeavingReceiverView,
+    LeavingView, LeftThingDelay, LeftThingState, LeftThingView, UnmanagedResourceView,
 };
 pub use device::{
     DeviceSignIn, DeviceStoreApp, DeviceStoreReach, DeviceStoresRequest, DeviceStoresView,

@@ -1,5 +1,7 @@
-use acloud_core::iam::{self, Condition, Effect, RuleFields};
+use acloud_core::iam::{self, By, Condition, Effect, RuleFields};
+use acloud_core::testing::leaving::hand_all_but_arrive;
 use acloud_core::testing::{committed, groups};
+use acloud_core::users::deletion::Fate;
 use acloud_files::Permissions;
 use acloud_people::agents::{AgentApp, NewAgentToken};
 use acloud_platform::{Asking, CallBlobs, ReadingState};
@@ -120,6 +122,30 @@ async fn shared_files_count_only_when_the_person_said_so_and_only_while_shared()
     env.cloud.shares().delete(env.ada, share_id).await.unwrap();
     assert!(!is_readable(&env, env.bob, node).await);
     assert!(listed(&env, env.bob).await.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_on_their_way_to_the_person_count_only_where_they_were_shared_before() {
+    let env = Env::new().await;
+    let home = root(&env, env.ada).await;
+    let shared = folder(&env, env.ada, home, "shared").await;
+    let given = file(&env, env.ada, shared, "plan.pdf", "plan").await;
+    let hidden = own(&env, env.ada, "hidden.pdf").await;
+    share(&env, shared, Permissions::READ).await;
+    allow(&env, env.bob, true).await;
+    env.cloud.users.set_admin(env.bob, true).await.unwrap();
+    let (users, to_bob) = (&env.cloud.users, Fate::ToUser(env.bob));
+    let begun = users.begin_hand_over(&By::System("test"), env.ada, to_bob);
+    begun.await.unwrap();
+    hand_all_but_arrive(&env.cloud, env.ada).await.unwrap();
+
+    assert_eq!(listed(&env, env.bob).await, [given]);
+    assert!(is_readable(&env, env.bob, given).await);
+    assert!(!is_readable(&env, env.bob, hidden).await);
+
+    allow(&env, env.bob, false).await;
+    assert!(listed(&env, env.bob).await.is_empty());
+    assert!(!is_readable(&env, env.bob, given).await);
 }
 
 #[tokio::test(flavor = "multi_thread")]

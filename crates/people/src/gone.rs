@@ -1,11 +1,7 @@
 use acloud_base::Result;
-use serde_json::json;
 use sqlx::PgConnection;
 
-use crate::users::deletion::Fate;
-
 const RECEIVER: &str = "SELECT to_user, to_team FROM people_gone WHERE person = $1";
-const NOTE: &str = "SELECT set_config('acloud.fate', $1, true)";
 const STANDING: &str = "SELECT NOT coalesce(u.is_team, false) AS is_a_person, u.is_disabled,
         g.person IS NOT NULL AS is_gone
     FROM unnest($1::bigint[]) WITH ORDINALITY AS asked (id, place)
@@ -52,18 +48,4 @@ pub async fn standing_of(conn: &mut PgConnection, ids: &[Option<i64>]) -> Result
             _ => Standing::Unknown,
         })
         .collect())
-}
-
-pub(crate) async fn note_fate(conn: &mut PgConnection, person: i64, fate: Fate) -> Result<()> {
-    let (user, team) = match fate {
-        Fate::ToUser(user) => (Some(user), None),
-        Fate::ToTeamFolder(team) => (None, Some(team)),
-        Fate::Keep => (None, None),
-    };
-    let noted = json!({"person": person, "user": user, "team": team});
-    sqlx::query(NOTE)
-        .bind(noted.to_string())
-        .execute(conn)
-        .await?;
-    Ok(())
 }

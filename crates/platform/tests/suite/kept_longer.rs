@@ -39,7 +39,11 @@ impl Leaving {
         let gone = users.remove(&by, self.dave, fate, RETENTION_DAYS).await;
         gone.unwrap();
         if fate == Fate::Keep {
-            users.purge(&by, self.dave).await.unwrap();
+            acloud_core::testing::leaving::erase(users, self.dave)
+                .await
+                .unwrap();
+        } else {
+            users.steps().finish(self.dave).await.unwrap();
         }
     }
 

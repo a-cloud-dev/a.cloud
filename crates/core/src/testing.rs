@@ -2,6 +2,7 @@ pub mod clock;
 pub mod filing;
 pub mod haste;
 pub mod history;
+pub mod leaving;
 pub mod library;
 pub mod locks;
 pub mod notices;

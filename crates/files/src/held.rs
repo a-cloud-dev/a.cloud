@@ -9,7 +9,7 @@ use crate::{Node, Permissions};
 
 query!(LOAD, "write/load.sql");
 
-const OWNERS: &str = "SELECT DISTINCT owner_id FROM nodes WHERE id = ANY($1)";
+const OWNERS: &str = "SELECT DISTINCT held_with(owner_id) FROM nodes WHERE id = ANY($1)";
 const BUMP: &str = include_str!("../sql/write/bump.sql");
 
 #[derive(sqlx::FromRow)]
@@ -17,6 +17,7 @@ struct Loaded {
     #[sqlx(flatten)]
     node: Node,
     held: i32,
+    home: i64,
     is_reachable: bool,
     is_mount: bool,
 }
@@ -24,6 +25,7 @@ struct Loaded {
 #[derive(Clone)]
 pub(crate) struct Held {
     pub node: Node,
+    pub home: i64,
     pub is_reachable: bool,
     pub is_mount: bool,
     given: Permissions,
@@ -101,6 +103,7 @@ pub(crate) async fn load<const N: usize>(
             let held = Held {
                 is_reachable: row.is_reachable,
                 is_mount: row.is_mount,
+                home: row.home,
                 given: Permissions::from_bits(row.held),
                 left: Permissions::from_bits(lens.left_of(row.held)),
                 node: row.node,

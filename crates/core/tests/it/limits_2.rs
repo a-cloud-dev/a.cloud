@@ -60,9 +60,7 @@ async fn deleting_a_user_waits_for_the_owner_lock(db: PgPool) {
         .unwrap();
     let users = w.cloud.users.clone();
     let deleting = tokio::spawn(async move {
-        users
-            .delete(&acloud_core::iam::By::System("test"), victim)
-            .await
+        acloud_core::testing::leaving::remove_and_erase(&users, victim).await
     });
     tokio::time::sleep(Duration::from_millis(400)).await;
     assert!(!deleting.is_finished());

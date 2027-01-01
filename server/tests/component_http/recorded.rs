@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::managed::EVERYTHING;
+use crate::component_http::recorded_leaving::{calls_of_deletions, is_no_end};
 use crate::component_http::store_authors::{asked_about, with_an_author};
 use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
@@ -24,7 +25,7 @@ const SECTIONS: &str = "[[opens]]\nextensions = [\"docx\"]\npath = \"/open/{file
     names = { en = \"Create event\" }\ntakes = { title = \"line\" }\n\
     [servers.requests]\nwhy = { en = \"Sends your web requests\" }\n";
 
-struct Call {
+pub(super) struct Call {
     route: &'static str,
     path: String,
     body: Vec<u8>,
@@ -141,12 +142,12 @@ async fn calls_of_rules(world: &World) -> Vec<Call> {
     ]
 }
 
-struct Person {
-    call: Call,
-    object: (&'static str, String),
+pub(super) struct Person {
+    pub call: Call,
+    pub object: (&'static str, String),
 }
 
-fn on(route: &'static str, id: &str, body: &Value) -> Call {
+pub(super) fn on(route: &'static str, id: &str, body: &Value) -> Call {
     let at = call(route, body);
     Call {
         path: route
@@ -157,7 +158,7 @@ fn on(route: &'static str, id: &str, body: &Value) -> Call {
     }
 }
 
-async fn recorded_on(world: &World, person: Person) -> (String, String) {
+pub(super) async fn recorded_on(world: &World, person: Person) -> (String, String) {
     let route = person.call.route;
     let (row, called) = is_recorded(world, person.call).await;
     let found = (row.object_type.as_str(), &row.object_label);
@@ -354,7 +355,8 @@ async fn is_recorded(world: &World, call: Call) -> (Recorded, String) {
     let status = response.status().as_u16();
     assert!(status < 400, "{} {status} {}", call.route, response.text());
     let written = newest(world, 5).await.into_iter();
-    let mut written: Vec<_> = written.filter(|row| row.id > before).collect();
+    let written = written.filter(|row| row.id > before);
+    let mut written: Vec<_> = written.filter(is_no_end).collect();
     let actions: Vec<&str> = written.iter().map(|row| row.action.as_str()).collect();
     assert_eq!(actions, expected.as_slice(), "{}", call.route);
     let row = written.remove(0);
@@ -387,6 +389,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     }
     called.extend(calls_of_groups(&world).await);
     called.extend(calls_of_invitations(&world).await);
+    called.extend(calls_of_deletions(&world).await);
     world.turn_off(PLUGIN).await;
     called.extend(calls_of_managers(&world).await);
 

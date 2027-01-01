@@ -130,9 +130,7 @@ pub(super) async fn errors_within(
 async fn remove_somebody(world: &World, name: &str) {
     let account = support::member(&world.app, name, false).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud
-        .users
-        .delete(&acloud_core::iam::By::System("test"), account.user.id)
+    acloud_core::testing::leaving::remove_and_erase(&cloud.users, account.user.id)
         .await
         .expect("delete");
 }

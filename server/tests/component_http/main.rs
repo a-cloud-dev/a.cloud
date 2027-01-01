@@ -60,6 +60,7 @@ mod pool_work;
 mod pools_from_file;
 mod preparing;
 mod recorded;
+mod recorded_leaving;
 mod registry_index;
 mod rules;
 mod sdk;

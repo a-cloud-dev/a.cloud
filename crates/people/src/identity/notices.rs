@@ -1,9 +1,11 @@
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
 const MAX_MESSAGE: usize = 400;
+const FORGET_PERSON: &str = "DELETE FROM notices WHERE id = ANY(ARRAY(
+    SELECT id FROM notices WHERE user_id = $1 LIMIT $2))";
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Notice {
@@ -12,6 +14,15 @@ pub struct Notice {
     pub message: String,
     pub created_at: i64,
     pub read_at: Option<i64>,
+}
+
+pub async fn forget_notices(c: &mut PgConnection, person: i64, most: i64) -> Result<bool> {
+    let forgotten = sqlx::query(FORGET_PERSON)
+        .bind(person)
+        .bind(most)
+        .execute(c)
+        .await?;
+    Ok(forgotten.rows_affected() == 0)
 }
 
 #[derive(Clone)]

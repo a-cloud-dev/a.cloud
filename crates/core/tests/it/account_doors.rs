@@ -102,7 +102,6 @@ async fn trying_departures(w: &World, by: &By<'_>, victim: i64) -> Tried {
         ),
         ("restore", users.restore(by, victim).await.map(drop)),
         ("purge", users.purge(by, victim).await),
-        ("delete", users.delete(by, victim).await),
     ]
 }
 

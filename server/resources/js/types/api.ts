@@ -248,7 +248,7 @@ export type DeleteAccountRequest = { password: string | null, username: string |
 
 export type DeleteUserRequest = { mode: DeletionMode, targetId: number | null, };
 
-export type DeletedAccountView = { id: number, username: string, displayName: string, deletedAt: number, purgeAt: number, files: number, bytes: number, };
+export type DeletedAccountView = { id: number, username: string, displayName: string, deletedAt: number, purgeAt: number, files: number, folders: number, bytes: number, leaving: LeavingView | null, };
 
 export type DeletionMode = "keep" | "user" | "team";
 
@@ -377,6 +377,10 @@ export type InstanceSettingsView = { name: string, language: string, startPage: 
 export type InvitationView = { id: number, email: string, displayName: string, groups: Array<string>, quotaBytes: number | null, createdAt: number, expiresAt: number, };
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
+
+export type LeavingReceiverView = { mode: DeletionMode, id: number, name: string | null, isGone: boolean, };
+
+export type LeavingView = { done: number, all: number, isStuck: boolean, hasAWayOut: boolean, nextAt: number, receiver: LeavingReceiverView | null, };
 
 export type LeftThingDelay = "noAnswer" | "appIsOff";
 
@@ -696,7 +700,7 @@ export type TargetAccessState = "allowed" | "locked" | "hidden";
 
 export type TargetAccessView = { state: TargetAccessState, requiredZone: string | null, zoneLabel: string | null, };
 
-export type TeamFolderView = { id: number, name: string, nodeId: number, quotaBytes: number | null, used: number, trashed: number, deletedAt: number | null, groups: Array<TeamGroupView>, };
+export type TeamFolderView = { id: number, name: string, nodeId: number, quotaBytes: number | null, used: number, trashed: number, deletedAt: number | null, leaving: LeavingView | null, groups: Array<TeamGroupView>, };
 
 export type TeamGroupView = { groupId: number, name: string, role: TeamRole, permissions: number, };
 

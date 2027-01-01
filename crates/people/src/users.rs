@@ -6,14 +6,13 @@ pub mod deletion;
 mod doors;
 pub mod expiry;
 mod filter;
+mod handover;
 pub mod import;
 mod login;
 mod team_accounts;
 
 pub use filter::UserFilter;
-pub use team_accounts::{
-    add_team_account, remove_team_account, rename_team_account, set_team_quota,
-};
+pub use team_accounts::{add_team_account, rename_team_account, set_team_quota};
 
 use std::sync::Arc;
 

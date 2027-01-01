@@ -1,6 +1,7 @@
 (
     SELECT n.id FROM nodes n
     WHERE n.owner_id = $1 AND n.id < $2 AND NOT n.is_dir AND n.trashed_at IS NULL AND n.mime > ''
+        AND n.parent_id NOT IN (SELECT w.id FROM waiting_folders($1) w)
         AND mime_of_kinds(n.mime, $3)
     ORDER BY n.id DESC LIMIT $5
 )

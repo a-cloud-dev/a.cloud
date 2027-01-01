@@ -17,6 +17,8 @@ mod dead_props;
 
 mod guessing;
 #[cfg(test)]
+mod handing_over;
+#[cfg(test)]
 mod lock_rules;
 #[cfg(test)]
 mod lock_rules_tree;

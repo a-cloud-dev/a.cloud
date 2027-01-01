@@ -97,8 +97,10 @@ impl Profiles {
 
     pub async fn exported_ids(&self, user: i64) -> Result<Vec<i64>> {
         Ok(sqlx::query_scalar(
-            "SELECT id FROM nodes
-             WHERE owner_id = $1 AND parent_id IS NOT NULL AND trashed_at IS NULL ORDER BY id",
+            "SELECT n.id FROM nodes n
+             WHERE n.owner_id = $1 AND n.parent_id IS NOT NULL AND n.trashed_at IS NULL
+               AND n.parent_id NOT IN (SELECT w.id FROM waiting_folders($1) w)
+             ORDER BY n.id",
         )
         .bind(user)
         .fetch_all(&self.db)
@@ -107,8 +109,10 @@ impl Profiles {
 
     pub async fn exported_files(&self, user: i64, ids: &[i64]) -> Result<Vec<ExportedFile>> {
         Ok(sqlx::query_as(
-            "SELECT id, parent_id, name, is_dir, size, mtime FROM nodes
-             WHERE id = ANY($2) AND owner_id = $1 AND trashed_at IS NULL ORDER BY id",
+            "SELECT n.id, n.parent_id, n.name, n.is_dir, n.size, n.mtime FROM nodes n
+             WHERE n.id = ANY($2) AND n.owner_id = $1 AND n.trashed_at IS NULL
+               AND NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))
+             ORDER BY n.id",
         )
         .bind(user)
         .bind(ids)

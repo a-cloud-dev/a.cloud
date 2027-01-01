@@ -17,7 +17,7 @@ LEFT JOIN LATERAL (
     UNION ALL
     SELECT n.is_dir
     FROM (SELECT DISTINCT node_id FROM my WHERE f.is_home) m
-    JOIN nodes n ON n.id = m.node_id AND n.owner_id <> $1
+    JOIN nodes n ON n.id = m.node_id AND NOT owns($1, n.id, n.owner_id)
     WHERE share_bits($1, n.id, $2) > 0
 ) x ON TRUE
 WHERE f.bits > 0

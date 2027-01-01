@@ -21,7 +21,7 @@ const IS_MISSING: &str = include_str!("../../sql/shares/missing_grantee.sql");
 const DELETE: &str = "DELETE FROM shares WHERE id = ANY($1)";
 const DROP_EXPIRED: &str =
     "DELETE FROM shares WHERE node_id = ANY($1) AND expires_at IS NOT NULL AND expires_at <= $2";
-const OWNERS: &str = "SELECT DISTINCT n.owner_id
+const OWNERS: &str = "SELECT DISTINCT held_with(n.owner_id)
     FROM shares s JOIN nodes n ON n.id = s.node_id WHERE s.id = ANY($1)";
 
 #[derive(Default)]
@@ -214,7 +214,7 @@ fn require_shareable(
     }
     held.require_giving(permissions)?;
     let has_it = |id: i64| with.contains(&Grantee::Person(id));
-    if has_it(me) || has_it(held.node.owner_id) {
+    if has_it(me) || has_it(held.home) {
         return Err(Error::invalid(
             "grantee",
             "a file cannot be shared with its owner",

@@ -1,5 +1,6 @@
 use acloud_base::Error;
 use acloud_core::iam::By;
+use acloud_core::testing::leaving::erase_expired;
 use acloud_core::users::deletion::Fate;
 use acloud_core::users::expiry::expiry_cutoff;
 use sqlx::PgPool;
@@ -57,7 +58,7 @@ async fn an_account_restored_after_it_was_selected_is_not_erased(db: PgPool) {
     w.cloud.users.restore(&TEST, back).await.unwrap();
 
     assert!(matches!(
-        w.cloud.users.erase_expired(back, cutoff).await,
+        w.cloud.users.begin_one_expired(back, cutoff).await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
@@ -82,7 +83,7 @@ async fn an_account_deleted_again_after_it_was_selected_waits_for_a_new_period(d
         .unwrap();
 
     assert!(matches!(
-        w.cloud.users.erase_expired(back, cutoff).await,
+        w.cloud.users.begin_one_expired(back, cutoff).await,
         Err(Error::NotFound)
     ));
 }
@@ -94,13 +95,13 @@ async fn no_retention_value_shortens_the_period_below_one_day(db: PgPool) {
     let young = deleted_for(&w, "young", 23 * HOUR).await;
 
     for days in [i64::MIN, -1, 0, 1, i64::MAX] {
-        let purged = w.cloud.users.purge_expired(days).await.unwrap();
-        assert_eq!(purged.erased, 0, "{days}");
+        let erased = erase_expired(&w.cloud.users, days).await.unwrap();
+        assert_eq!(erased, 0, "{days}");
     }
     assert!(w.cloud.users.find(young).await.is_ok());
 
     let old = deleted_for(&w, "old", 25 * HOUR).await;
-    assert_eq!(w.cloud.users.purge_expired(0).await.unwrap().erased, 1);
+    assert_eq!(erase_expired(&w.cloud.users, 0).await.unwrap(), 1);
     assert!(w.cloud.users.find(old).await.is_err());
     assert!(w.cloud.users.find(young).await.is_ok());
 }
@@ -112,7 +113,7 @@ async fn each_account_erased_at_the_end_of_the_period_is_recorded(db: PgPool) {
     deleted_for(&w, "first", 32 * 24 * HOUR).await;
     deleted_for(&w, "second", 31 * 24 * HOUR).await;
 
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 2);
+    assert_eq!(erase_expired(&w.cloud.users, 30).await.unwrap(), 2);
 
     let reason = "retention period ended".to_owned();
     assert_eq!(

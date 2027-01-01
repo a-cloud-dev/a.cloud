@@ -111,7 +111,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
           <UsersTable users={users} selfId={me?.id} onAct={(user, kind) => dispatch({ type: 'open', dialog: { kind, user } })} />
         </Card>
       )}
-      {tab === 'people' ? <DeletedAccounts accounts={deleted} /> : null}
+      {tab === 'people' ? <DeletedAccounts accounts={deleted} users={users} teams={teams} /> : null}
       {tab === 'people' ? <UnmanagedThings things={unmanaged} users={users.filter((user) => user.id !== me?.id && !user.isDisabled)} /> : null}
       <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close', dialog })} />
       {overlay === 'import' ? <ImportDialog onClose={() => setOverlay(closes(overlay))} /> : null}

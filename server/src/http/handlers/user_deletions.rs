@@ -1,12 +1,11 @@
 use crate::support::Account;
 use crate::support::by;
 use acloud_api::{DeletedAccountView, DeletionPlanView};
-use acloud_base::Error;
 use acloud_core::Cloud;
 use laravel::prelude::*;
 
-use crate::http::{Failure, Result};
-use crate::support::retention;
+use crate::http::Result;
+use crate::support::{retention, views};
 
 pub fn deleted_view(
     account: &acloud_core::users::deletion::DeletedAccount,
@@ -20,8 +19,10 @@ pub fn deleted_view(
         purge_at: account
             .deleted_at
             .saturating_add(days.saturating_mul(86_400)),
-        files: account.plan.files,
-        bytes: account.plan.bytes,
+        files: account.files,
+        folders: account.folders,
+        bytes: account.bytes,
+        leaving: account.leaving.as_ref().map(views::leaving),
     }
 }
 
@@ -54,13 +55,6 @@ pub async fn restore(
     Ok(Redirect::back())
 }
 
-pub fn not_deleted(error: Error) -> Failure {
-    match error {
-        Error::Throttled => Failure::invalid("user", "account_not_deleted"),
-        other => Failure::on_field(other, "targetId"),
-    }
-}
-
 pub async fn purge(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
@@ -68,11 +62,7 @@ pub async fn purge(
     request: Request,
 ) -> Result<Redirect> {
     let operator = by::operator(&account, &request);
-    cloud
-        .users
-        .purge(&operator.by(&cloud), id)
-        .await
-        .map_err(not_deleted)?;
+    cloud.users.purge(&operator.by(&cloud), id).await?;
 
     Ok(Redirect::back())
 }

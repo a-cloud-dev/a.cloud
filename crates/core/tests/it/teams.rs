@@ -93,7 +93,7 @@ async fn team_accounts_are_not_people(db: PgPool) {
     assert!(matches!(
         w.cloud
             .users
-            .delete(&acloud_core::iam::By::System("test"), team.account_id)
+            .begin_purge(&acloud_core::iam::By::System("test"), team.account_id, None)
             .await,
         Err(Error::NotFound)
     ));

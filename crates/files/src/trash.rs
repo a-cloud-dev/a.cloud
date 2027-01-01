@@ -18,7 +18,8 @@ const DESTINATION: &str = include_str!("../sql/trash/restore_destination.sql");
 const RESTORE_NODE: &str = include_str!("../sql/trash/restore_node.sql");
 const PURGE_TREE: &str = include_str!("../sql/trash/purge_tree.sql");
 const TEAM_RIGHTS: &str = include_str!("../sql/trash/team_rights.sql");
-const EMPTY: &str = "DELETE FROM nodes WHERE owner_id = $1 AND trashed_at IS NOT NULL";
+const EMPTY: &str = "DELETE FROM nodes n WHERE owner_id = $1 AND trashed_at IS NOT NULL
+    AND NOT ((SELECT receives_files($1)) AND waits_for($1, n.id))";
 
 pub async fn trash(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
     let owners = owners(tx, ids).await?;
@@ -34,7 +35,7 @@ async fn trash_one(c: &mut PgConnection, ctx: &Ctx<'_>, held: &Held) -> Result<(
     let person = ctx.require_person()?;
     let node = &held.node;
     held.require(Permissions::READ)?;
-    if node.trashed_at.is_some() || !held.is_reachable && node.owner_id != person {
+    if node.trashed_at.is_some() || !held.is_reachable && held.home != person {
         return Err(Error::NotFound);
     }
     if node.parent_id.is_none() {
@@ -70,7 +71,7 @@ pub async fn restore(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<Vec<Entr
         if node.trashed_at.is_none() {
             return Err(Error::NotFound);
         }
-        require_bin(c, ctx, node.owner_id, Permissions::UPDATE).await?;
+        require_bin(c, ctx, held.home, Permissions::UPDATE).await?;
         restore_one(c, ctx.require_person()?, &node).await?;
     }
     find(c, ctx, Which::Ids(ids)).await
@@ -120,8 +121,8 @@ pub async fn purge(tx: &mut Tx, ctx: &Ctx<'_>, ids: &[i64]) -> Result<()> {
         if held.node.trashed_at.is_none() {
             return Err(Error::NotFound);
         }
-        if allowed.insert(held.node.owner_id) {
-            require_bin(c, ctx, held.node.owner_id, Permissions::DELETE).await?;
+        if allowed.insert(held.home) {
+            require_bin(c, ctx, held.home, Permissions::DELETE).await?;
         }
         sqlx::query(PURGE_TREE).bind(id).execute(&mut *c).await?;
         let person = ctx.require_person()?;

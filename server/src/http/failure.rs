@@ -1,5 +1,5 @@
 use acloud_base::passwords::RULE_UNREAD;
-use acloud_base::{BrokenBody, Error as CoreError};
+use acloud_base::{BEING_DELETED, BrokenBody, Error as CoreError, RECEIVES_FILES};
 use acloud_people::position::{DELIVERED, MAX_POSITION};
 use laravel::http::{IntoResponse, Response};
 use laravel::validation::InvalidInput;
@@ -113,6 +113,8 @@ fn invalid_code(field: &str, reason: &str) -> String {
             "password_too_long:72".to_owned()
         }
         ("username", _) => "username_invalid".to_owned(),
+        ("user", BEING_DELETED) => "account_being_deleted".to_owned(),
+        ("user", RECEIVES_FILES) => "account_receives_files".to_owned(),
         ("user", _) => "last_administrator".to_owned(),
         ("name", "forbidden name") => "name_forbidden".to_owned(),
         ("name", _) => "name_invalid".to_owned(),
@@ -129,5 +131,14 @@ mod tests {
     #[test]
     fn a_new_password_that_could_not_be_checked_is_not_called_wrong() {
         assert_eq!(invalid_code("password", RULE_UNREAD), "cloud_unreachable");
+    }
+
+    #[test]
+    fn an_account_on_its_way_out_is_not_called_the_last_administrator() {
+        assert_eq!(invalid_code("user", BEING_DELETED), "account_being_deleted");
+        assert_eq!(
+            invalid_code("user", RECEIVES_FILES),
+            "account_receives_files"
+        );
     }
 }

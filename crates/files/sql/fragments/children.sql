@@ -11,6 +11,6 @@ SELECT
 FROM page
 CROSS JOIN parent
 JOIN nodes n ON n.id = page.id
-JOIN users o ON o.id = n.owner_id
+JOIN users o ON o.id = COALESCE(parent.home, n.owner_id)
 LEFT JOIN direct d ON d.node_id = n.id
 WHERE parent.bits > 0

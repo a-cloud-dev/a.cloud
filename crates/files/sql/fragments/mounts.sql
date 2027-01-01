@@ -14,9 +14,9 @@ FROM parent
 JOIN (
     SELECT node_id, min(share_id) AS first_share FROM my GROUP BY node_id
 ) m ON TRUE
-JOIN nodes n ON n.id = m.node_id AND n.owner_id <> $1
-JOIN shares fs ON fs.id = m.first_share
-JOIN users su ON su.id = fs.sharer_id
-JOIN users o ON o.id = n.owner_id
+JOIN nodes n ON n.id = m.node_id AND NOT owns($1, n.id, n.owner_id)
+JOIN shares s ON s.id = m.first_share
+JOIN users su ON su.id = {{sharer}}
+JOIN users o ON o.id = {{shown_owner}}
 CROSS JOIN LATERAL (SELECT share_bits($1, n.id, $2) AS bits) b
 WHERE parent.parent_id IS NULL AND parent.owner_id = $1 AND b.bits > 0

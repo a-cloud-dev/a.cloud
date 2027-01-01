@@ -10,12 +10,12 @@ use sqlx::{PgPool, Row};
 
 use crate::common::*;
 
-const KEY: AppKey<'static> = AppKey {
+pub const KEY: AppKey<'static> = AppKey {
     value: "base64:test-key-for-the-backup-tests",
     from_environment: true,
 };
 
-async fn empty_instance() -> (Cloud, tempfile::TempDir) {
+pub async fn empty_instance() -> (Cloud, tempfile::TempDir) {
     let url = std::env::var("DATABASE_URL").unwrap();
     let database_url = acloud_core::testing::empty_database(&url).await.unwrap();
     let dir = tempfile::tempdir().unwrap();

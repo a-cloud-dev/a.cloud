@@ -222,9 +222,7 @@ async fn a_schedule_runs_its_job_with_empty_input_once_it_is_due() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_person_is_announced_to_subscribers() {
     let env = Env::new().await;
-    env.cloud
-        .users
-        .delete(&acloud_core::iam::By::System("test"), env.bob)
+    acloud_core::testing::leaving::remove_and_erase(&env.cloud.users, env.bob)
         .await
         .unwrap();
 

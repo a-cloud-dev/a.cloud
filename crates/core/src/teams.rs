@@ -1,19 +1,22 @@
+use std::collections::HashMap;
+
 use acloud_base::secret::unix_now;
 use acloud_base::{Db, Error, Result, Tx};
 use acloud_files::names::validate_name;
 use acloud_files::teams::{self, Change, TeamFolder};
-use acloud_people::users::{
-    add_team_account, remove_team_account, rename_team_account, set_team_quota,
-};
+use acloud_people::By;
+use acloud_people::leaving::{self, Progress};
+use acloud_people::users::{Users, add_team_account, rename_team_account, set_team_quota};
 
 #[derive(Clone)]
 pub struct Teams {
     base: Db,
+    users: Users,
 }
 
 impl Teams {
-    pub(crate) const fn new(base: Db) -> Self {
-        Self { base }
+    pub(crate) const fn new(base: Db, users: Users) -> Self {
+        Self { base, users }
     }
 
     pub async fn list(&self) -> Result<Vec<TeamFolder>> {
@@ -63,11 +66,29 @@ impl Teams {
         Ok(folder)
     }
 
-    pub async fn purge(&self, id: i64) -> Result<()> {
+    pub async fn leaving(&self, folders: &[TeamFolder]) -> Result<HashMap<i64, Progress>> {
+        let accounts: Vec<i64> = folders.iter().map(|folder| folder.account_id).collect();
+        leaving::progress_of(&mut *self.base.connection().await?, &accounts).await
+    }
+
+    pub async fn purge(&self, by: &By<'_>, id: i64) -> Result<()> {
+        let account = self.begin_purge(by, id).await?;
+        self.users.steps().go_on_with(account).await;
+        Ok(())
+    }
+
+    pub async fn begin_purge(&self, by: &By<'_>, id: i64) -> Result<i64> {
         let mut tx = self.base.begin();
-        let folder = teams::purge(&mut tx, id).await?;
-        remove_team_account(tx.conn().await?, folder.account_id).await?;
-        tx.commit().await
+        let folder = teams::held_deleted(&mut tx, id).await?;
+        let administrator = by.administering(tx.conn().await?).await?;
+        let event = administrator.event("admin.team_folder.purge").about(
+            "team_folder",
+            &id.to_string(),
+            &folder.name,
+        );
+        leaving::begin(&mut tx, self.users.homes(), folder.account_id, event).await?;
+        tx.commit().await?;
+        Ok(folder.account_id)
     }
 
     async fn changed(tx: &mut Tx, id: i64, change: Change<'_>) -> Result<TeamFolder> {

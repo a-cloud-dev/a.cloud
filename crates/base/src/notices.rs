@@ -8,6 +8,8 @@ use crate::{Error, Result, Tx, is_own_path};
 
 const MAX_TITLE: usize = 300;
 const MAX_LIST: i64 = 100;
+const FORGET_PERSON: &str = "DELETE FROM suite_notifications WHERE id = ANY(ARRAY(
+    SELECT id FROM suite_notifications WHERE user_id = $1 LIMIT $2))";
 pub const FORGET: [&str; 2] = [
     "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
     "DELETE FROM notification_preferences WHERE app = $1",
@@ -137,6 +139,15 @@ pub async fn mute(tx: &mut Tx, person: i64, app: &str, is_muted: bool) -> Result
     .execute(tx.conn().await?)
     .await?;
     Ok(())
+}
+
+pub async fn forget_person(c: &mut PgConnection, person: i64, most: i64) -> Result<bool> {
+    let forgotten = sqlx::query(FORGET_PERSON)
+        .bind(person)
+        .bind(most)
+        .execute(c)
+        .await?;
+    Ok(forgotten.rows_affected() == 0)
 }
 
 pub async fn forget_app(c: &mut PgConnection, app: &str) -> Result<()> {

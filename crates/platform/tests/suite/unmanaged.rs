@@ -119,9 +119,7 @@ async fn a_deleted_managers_resource_gets_one_new_manager_from_an_administrator(
     store::old_share(&env.cloud.db, NOTES, ("page", "lost"), reader, &["read"])
         .await
         .unwrap();
-    env.cloud
-        .users
-        .delete(&acloud_core::iam::By::System("test"), dave)
+    acloud_core::testing::leaving::remove_and_erase(&env.cloud.users, dave)
         .await
         .unwrap();
     let carol = Principal::User(world.carol);

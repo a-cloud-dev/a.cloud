@@ -1,5 +1,5 @@
 SELECT
     {{share}}
 FROM {{shares}}
-WHERE s.id = ANY($2) AND (s.sharer_id = $1 OR n.owner_id = $1)
+WHERE s.id = ANY($2) AND (sharer.id = $1 OR owns($1, n.id, n.owner_id))
 ORDER BY s.id

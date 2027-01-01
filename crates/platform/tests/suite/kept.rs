@@ -358,7 +358,9 @@ async fn who_gets_a_thing_and_leaves_before_the_app_answers_leaves_it_again() {
     let users = &env.cloud.users;
     let by = By::System("test");
     users.remove(&by, world.dave, Fate::Keep, 30).await.unwrap();
-    users.purge(&by, world.dave).await.unwrap();
+    acloud_core::testing::leaving::erase(users, world.dave)
+        .await
+        .unwrap();
 
     assert_eq!(world.notes(&["new-owner", &event]).await, "ok:nobody");
     assert_eq!(world.notes(&["settled", &event]).await, "ok:");

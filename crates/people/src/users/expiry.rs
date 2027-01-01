@@ -1,28 +1,24 @@
 use std::collections::BTreeMap;
 
-use sqlx::PgConnection;
-
-use super::{Users, require_an_admin};
+use super::Users;
 use crate::By;
-use acloud_base::audit::{Event, Outcome, append};
+use crate::leaving::{self, MOST_ENTRIES, Steps};
+use crate::sessions::end_all_and_forget_keys;
+use acloud_base::audit::Event;
 use acloud_base::secret::unix_now;
-use acloud_base::{Error, Result};
+use acloud_base::{BEING_DELETED, Error, Result};
 
 const SECONDS_PER_DAY: i64 = 86_400;
 
-const ERASE: &str = include_str!("../../sql/erase.sql");
+const CLOSE: &str = "UPDATE users SET is_disabled = TRUE
+    WHERE id = $1 AND NOT is_team AND deleted_at IS NOT NULL
+      AND ($2::bigint IS NULL OR deleted_at < $2)
+    RETURNING username";
 
 #[derive(Debug, Default)]
-pub struct Purged {
-    pub erased: u64,
+pub struct Expired {
+    pub begun: u64,
     pub failed: Vec<(i64, Error)>,
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum Only {
-    Any,
-    Deleted,
-    DeletedBefore(i64),
 }
 
 #[must_use]
@@ -31,74 +27,85 @@ pub fn expiry_cutoff(retention_days: i64) -> i64 {
 }
 
 impl Users {
-    pub async fn purge(&self, by: &By<'_>, id: i64) -> Result<()> {
-        self.erase(by, id, Only::Deleted).await
+    pub fn steps(&self) -> Steps<'_> {
+        Steps {
+            base: &self.base,
+            homes: self.homes.as_ref(),
+            most: MOST_ENTRIES,
+        }
     }
 
-    pub async fn purge_expired(&self, retention_days: i64) -> Result<Purged> {
+    pub async fn purge(&self, by: &By<'_>, id: i64) -> Result<()> {
+        self.begin_purge(by, id, None).await?;
+        self.steps().go_on_with(id).await;
+        Ok(())
+    }
+
+    pub async fn begin_expired(&self, retention_days: i64) -> Result<Expired> {
         let cutoff = expiry_cutoff(retention_days);
-        let mut purged = Purged::default();
+        let mut expired = Expired::default();
         for id in self.expired(cutoff).await? {
-            match self.erase_expired(id, cutoff).await {
-                Ok(()) => purged.erased += 1,
+            match self.begin_one_expired(id, cutoff).await {
+                Ok(()) => expired.begun += 1,
                 Err(Error::NotFound) => {}
-                Err(error) => purged.failed.push((id, error)),
+                Err(error) => expired.failed.push((id, error)),
             }
         }
-        Ok(purged)
+        Ok(expired)
     }
 
     pub async fn expired(&self, cutoff: i64) -> Result<Vec<i64>> {
         Ok(sqlx::query_scalar(
-            "SELECT id FROM users WHERE deleted_at < $1 AND NOT is_team ORDER BY deleted_at, id",
+            "SELECT id FROM users WHERE deleted_at < $1 AND NOT is_team
+               AND NOT EXISTS (SELECT FROM accounts_leaving WHERE account = id)
+             ORDER BY deleted_at, id",
         )
         .bind(cutoff)
         .fetch_all(&self.db)
         .await?)
     }
 
-    pub async fn erase_expired(&self, id: i64, cutoff: i64) -> Result<()> {
+    pub async fn begin_one_expired(&self, id: i64, cutoff: i64) -> Result<()> {
         let system = By::System("the period of a deleted account ended");
-        self.erase(&system, id, Only::DeletedBefore(cutoff)).await
+        self.begin_purge(&system, id, Some(cutoff)).await
     }
 
-    pub(super) async fn erase(&self, by: &By<'_>, id: i64, only: Only) -> Result<()> {
+    pub async fn begin_purge(&self, by: &By<'_>, id: i64, cutoff: Option<i64>) -> Result<()> {
         let mut tx = self.base.begin();
+        let is_caught = leaving::catch(tx.conn().await?, id).await?;
         tx.hold(&[id]).await?;
-        by.administer(&mut tx).await?;
+        let administrator = by.administer(&mut tx).await?;
         let c = tx.conn().await?;
-        let cutoff = match only {
-            Only::DeletedBefore(cutoff) => Some(cutoff),
-            Only::Any | Only::Deleted => None,
-        };
-        let username: Option<String> = sqlx::query_scalar(ERASE)
+        let running = leaving::running(c, id).await?;
+        let hand_over = running.filter(|one| one.is_hand_over());
+        if hand_over.is_some_and(|one| !is_caught || !one.has_a_way_out()) {
+            return Err(Error::invalid("user", BEING_DELETED));
+        }
+        let username: String = sqlx::query_scalar(CLOSE)
             .bind(id)
-            .bind(!matches!(only, Only::Any))
             .bind(cutoff)
-            .fetch_optional(&mut *c)
+            .fetch_one(&mut *c)
             .await?;
-        let username = username.ok_or(Error::NotFound)?;
-        require_an_admin(c).await?;
-        if cutoff.is_some() {
-            record_period_end(c, id, username).await?;
+        end_all_and_forget_keys(c, id).await?;
+        let event = Event {
+            details: reason(cutoff),
+            ..administrator.event("admin.user.purge")
+        };
+        let event = event.about("user", &id.to_string(), &username);
+        match hand_over {
+            Some(running) => {
+                self.give_up_hand_over(&mut tx, (id, running), event)
+                    .await?
+            }
+            None => leaving::begin(&mut tx, self.homes.as_ref(), id, event).await?,
         }
         tx.commit().await
     }
 }
 
-async fn record_period_end(conn: &mut PgConnection, id: i64, username: String) -> Result<()> {
-    let event = Event {
-        actor_id: None,
-        actor_name: String::new(),
-        action: "admin.user.purge".to_owned(),
-        outcome: Outcome::Ok,
-        object_type: "user".to_owned(),
-        object_id: id.to_string(),
-        object_label: username,
-        ip: String::new(),
-        user_agent: String::new(),
-        details: BTreeMap::from([("reason".to_owned(), "retention period ended".to_owned())]),
-    };
-    append(conn, &[event]).await?;
-    Ok(())
+fn reason(cutoff: Option<i64>) -> BTreeMap<String, String> {
+    cutoff
+        .map(|_| ("reason".to_owned(), "retention period ended".to_owned()))
+        .into_iter()
+        .collect()
 }

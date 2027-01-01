@@ -164,7 +164,7 @@ test('cancel closes without sending', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
-const FOLDER: TeamFolderView = { id: 3, name: 'Design', nodeId: 9, quotaBytes: 2_000_000_000, used: 0, trashed: 0, deletedAt: null, groups: [] }
+const FOLDER: TeamFolderView = { id: 3, name: 'Design', nodeId: 9, quotaBytes: 2_000_000_000, used: 0, trashed: 0, deletedAt: null, leaving: null, groups: [] }
 
 test('a refused name of a team folder stands at its field and the dialog stays', async () => {
   const seen = answerWith(() => answerErrors({ name: 'already_exists' }))

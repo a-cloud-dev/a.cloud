@@ -39,11 +39,3 @@ pub async fn set_team_quota(c: &mut PgConnection, account: i64, quota: Option<i6
         .await?;
     Ok(())
 }
-
-pub async fn remove_team_account(c: &mut PgConnection, account: i64) -> Result<()> {
-    sqlx::query("DELETE FROM users WHERE id = $1 AND is_team")
-        .bind(account)
-        .execute(c)
-        .await?;
-    Ok(())
-}

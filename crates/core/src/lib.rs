@@ -320,7 +320,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         search: sources::search(&base, blobs.clone(), readers.clone()),
         readers,
         servers: servers.clone(),
-        teams: Teams::new(base.clone()),
+        teams: Teams::new(base.clone(), users.clone()),
         transfers: transfers::Transfers::default().among(servers),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::new(Db::new(db.clone()), blobs),

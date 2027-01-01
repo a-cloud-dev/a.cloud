@@ -28,7 +28,7 @@ impl From<&Entry> for Light {
             size: entry.node.size,
             mime: entry.node.mime.clone(),
             mtime: entry.node.mtime,
-            owner_id: entry.node.owner_id,
+            owner_id: entry.owner.id,
         }
     }
 }

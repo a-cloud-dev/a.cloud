@@ -147,7 +147,7 @@ async fn every_change_of_rights_is_noted_for_its_request(db: PgPool) -> TestResu
     noted(
         &stage,
         "a removed account",
-        users.delete(&acloud_core::iam::By::System("test"), ada),
+        acloud_core::testing::leaving::remove_and_erase(users, ada),
     )
     .await?;
     Ok(())

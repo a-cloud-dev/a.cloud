@@ -76,6 +76,10 @@ impl Sharing {
         self.listed(person, Of::Given).await
     }
 
+    pub async fn received_by(&self, person: i64) -> Result<Vec<Share>> {
+        self.listed(person, Of::Received).await
+    }
+
     pub async fn sweep_expired(&self) -> Result<u64> {
         let mut tx = self.0.base.begin();
         let ended = shares::sweep(&mut tx).await?;

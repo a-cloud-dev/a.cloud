@@ -5,8 +5,8 @@ use acloud_base::Ask;
 use acloud_base::audit::Filter;
 use acloud_base::audit::search;
 use acloud_core::Cloud;
-use acloud_core::testing::haste::deleting_people_runs_out_of_time;
 use acloud_core::users::deletion::Fate;
+use app::support::Account;
 use laravel::testing::prelude::*;
 
 async fn leaver_with_a_file(app: &Application, username: &str) -> (i64, i64) {
@@ -171,40 +171,138 @@ async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Applicat
     assert_eq!(entries[0].object_label, "leaver");
 }
 
-#[laravel::test(app = support::app)]
-async fn an_account_that_cannot_be_deleted_in_time_stays_whole_and_the_administrator_is_told(
-    app: Application,
-) {
-    let admin = support::member(&app, "root", true).await;
-    let heir = support::member(&app, "heir", false).await;
-    let (leaver, _) = leaver_with_a_file(&app, "leaver").await;
-    let (closed, _) = leaver_with_a_file(&app, "closed").await;
+async fn closed(app: &Application, username: &str) -> i64 {
+    let (leaver, _) = leaver_with_a_file(app, username).await;
     let cloud = app.resolve::<Cloud>().await;
     let by = acloud_core::iam::By::System("test");
-    let kept = cloud.users.remove(&by, closed, Fate::Keep, 30).await;
+    let kept = cloud.users.remove(&by, leaver, Fate::Keep, 30).await;
     kept.expect("closed");
-    deleting_people_runs_out_of_time(&cloud.owner)
-        .await
-        .expect("time");
+    leaver
+}
 
-    app.delete(format!("/admin/users/{leaver}"))
+#[laravel::test(app = support::app)]
+async fn an_account_on_its_way_out_shows_how_far_it_is_and_cannot_come_back(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let leaver = closed(&app, "leaver").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let begun = cloud.users.begin_purge(&by, leaver, None).await;
+    begun.expect("begun");
+
+    app.get("/admin/users")
         .acting_as(&admin)
-        .with_session(support::confirmed())
-        .from("/admin/users")
-        .json(json!({"mode": "user", "targetId": heir.user.id}))
         .await
-        .assert_unprocessable()
-        .assert_json_path("code", "account_not_deleted");
-    app.delete(format!("/admin/users/{closed}/purge"))
+        .assert_inertia()
+        .equals("deleted.0.leaving.all", 1)
+        .equals("deleted.0.leaving.done", 0)
+        .equals("deleted.0.leaving.isStuck", false);
+    app.post(format!("/admin/users/{leaver}/restore"))
         .acting_as(&admin)
         .with_session(support::confirmed())
         .from("/admin/users")
         .await
         .assert_redirect_back()
-        .assert_invalid_messages(&[("user", "account_not_deleted")]);
+        .assert_invalid_messages(&[("user", "account_being_deleted")]);
 
-    for person in [leaver, closed] {
-        let plan = cloud.users.deletion_plan(person).await.expect("plan");
-        assert_eq!(plan.folders, 1);
+    app.tick("leaving").await.expect("steps");
+    assert!(cloud.users.find(leaver).await.is_err());
+}
+
+#[laravel::test(app = support::app)]
+async fn a_team_folder_on_its_way_out_shows_how_far_it_is(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let team = cloud.teams.create("Archive", None).await.expect("team");
+    cloud.teams.delete(team.id).await.expect("deleted");
+    let by = acloud_core::iam::By::System("test");
+    let begun = cloud.teams.begin_purge(&by, team.id).await;
+    begun.expect("begun");
+
+    app.get("/admin/team-folders")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("folders.0.leaving.all", 1)
+        .equals("folders.0.leaving.done", 0);
+    app.post(format!("/admin/team-folders/{}/restore", team.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/team-folders")
+        .await
+        .assert_redirect_back()
+        .assert_invalid_messages(&[("user", "account_being_deleted")]);
+    app.delete(format!("/admin/team-folders/{}/purge", team.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/team-folders")
+        .await
+        .assert_redirect_back();
+
+    app.tick("leaving").await.expect("steps");
+    assert!(cloud.teams.find(team.id).await.is_err());
+}
+
+#[laravel::test(app = support::app)]
+async fn files_on_their_way_to_a_person_are_out_of_reach_for_them_by_every_address(
+    app: Application,
+) {
+    let admin = support::member(&app, "root", true).await;
+    let heir = support::member(&app, "heir", false).await;
+    let (leaver, folder) = leaver_with_a_file(&app, "leaver").await;
+    let cloud = app.resolve::<Cloud>().await;
+    let by = acloud_core::iam::By::System("test");
+    let fate = Fate::ToUser(heir.user.id);
+    let begun = cloud.users.begin_hand_over(&by, leaver, fate).await;
+    begun.expect("begun");
+    let first = cloud.users.steps().step(Some(leaver)).await;
+    first.expect("a step");
+
+    app.get("/admin/users")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("deleted.0.leaving.receiver.mode", "user")
+        .equals("deleted.0.leaving.receiver.name", "heir")
+        .equals("deleted.0.leaving.receiver.isGone", false)
+        .equals("deleted.0.leaving.done", 1);
+    nothing_opens(&app, &heir, folder).await;
+    let secret = support::app_password(&app, &heir).await;
+    app.post("/ocs/v2.php/apps/files_sharing/api/v1/shares")
+        .header("authorization", support::basic("heir", &secret))
+        .header("ocs-apirequest", "true")
+        .form([
+            ("path", "/Files of leaver (leaver)/work"),
+            ("shareType", "3"),
+        ])
+        .await
+        .assert_not_found();
+    app.delete(format!("/admin/users/{}", heir.user.id))
+        .acting_as(&admin)
+        .with_session(support::confirmed())
+        .from("/admin/users")
+        .json(json!({"mode": "keep", "targetId": null}))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "account_receives_files");
+
+    app.tick("leaving").await.expect("steps");
+    app.get(format!("/files/{folder}"))
+        .acting_as(&heir)
+        .await
+        .assert_ok();
+}
+
+async fn nothing_opens(app: &Application, person: &Account, folder: i64) {
+    let addresses = [
+        format!("/files/{folder}"),
+        format!("/files/{folder}/activity"),
+        format!("/files/{folder}/comments"),
+        format!("/files/{folder}/versions"),
+        format!("/files/{folder}/shares"),
+        format!("/files/folders/{folder}"),
+        format!("/files/folders/{folder}/children"),
+    ];
+    for address in addresses {
+        app.get(address).acting_as(person).await.assert_not_found();
     }
 }

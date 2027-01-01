@@ -3,10 +3,12 @@ use std::collections::HashMap;
 use acloud_api as api;
 use acloud_core::tokens::AppToken;
 use acloud_core::users::User;
+use acloud_core::users::deletion::Fate;
 use acloud_files::shares::{Share, SharedWith};
 use acloud_files::teams::TeamFolder;
 use acloud_files::{Entry, Permissions, Person, Usage};
 use acloud_people::groups::Group;
+use acloud_people::leaving::Progress;
 use acloud_render::can_thumbnail;
 
 pub fn person(user: &User) -> api::Person {
@@ -188,6 +190,31 @@ pub const fn team_role(permissions: Permissions) -> api::TeamRole {
     }
 }
 
+pub fn leaving(progress: &Progress) -> api::LeavingView {
+    api::LeavingView {
+        done: progress.done,
+        all: progress.all,
+        is_stuck: progress.is_stuck(),
+        has_a_way_out: progress.has_a_way_out(),
+        next_at: progress.due_at,
+        receiver: receiver(progress),
+    }
+}
+
+fn receiver(progress: &Progress) -> Option<api::LeavingReceiverView> {
+    let (mode, id) = match progress.fate() {
+        Fate::Keep => return None,
+        Fate::ToUser(id) => (api::DeletionMode::User, id),
+        Fate::ToTeamFolder(id) => (api::DeletionMode::Team, id),
+    };
+    Some(api::LeavingReceiverView {
+        mode,
+        id,
+        name: progress.receiver_name.clone(),
+        is_gone: progress.is_receiver_gone,
+    })
+}
+
 pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
     api::TeamFolderView {
         id: folder.id,
@@ -197,6 +224,7 @@ pub fn team_folder(folder: &TeamFolder) -> api::TeamFolderView {
         used: folder.usage.used,
         trashed: folder.usage.trashed,
         deleted_at: folder.deleted_at,
+        leaving: None,
         groups: folder
             .groups
             .iter()

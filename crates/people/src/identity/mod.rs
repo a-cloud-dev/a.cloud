@@ -22,7 +22,7 @@ pub use crate::sessions::{
 pub use devices::Devices;
 pub(crate) use factors::lift_code_pause;
 pub use factors::{Factors, Guess, TotpState};
-pub use notices::{Notice, Notices};
+pub use notices::{Notice, Notices, forget_notices};
 pub use passkeys::{PasskeyRow, Passkeys};
 pub use policy::{Policy, TwoFactorPolicy, second_factor_applies};
 pub use providers::{Provider, ProviderForm, Providers, SecretChange};

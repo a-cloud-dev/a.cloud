@@ -1,4 +1,5 @@
 {{node}},
+o.id AS shown_owner_id,
 CASE WHEN o.is_team THEN o.display_name ELSE o.username END AS owner_username,
 o.display_name AS owner_name,
 n.modified_by,
