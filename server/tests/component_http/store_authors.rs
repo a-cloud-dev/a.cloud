@@ -132,12 +132,10 @@ async fn an_app_without_an_author_gets_one_with_its_first_signed_update() {
 async fn a_file_of_a_manager_brings_no_other_author_either() {
     let (world, shelf, secret) = opened().await;
     put_out(&shelf, "1.0.0", Some(1));
-    world.sync().await;
     world.applied(&secret, &wanting(&shelf, "1.0.0")).await;
 
     for author in [None, Some(2)] {
         put_out(&shelf, "2.0.0", author);
-        world.sync().await;
         let said = world.wrong(&secret, &wanting(&shelf, "2.0.0")).await;
         assert!(
             said.iter().any(|one| one.contains(NOT_THE_AUTHOR)),

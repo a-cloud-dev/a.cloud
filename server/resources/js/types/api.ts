@@ -6,7 +6,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, unusable: AppVersionFault | null, blockedBy: Array<string>, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, withdrawn: AppWithdrawalView | null, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, management: AppManagementView, revision: number, };
+export type AdminAppView = { card: StoreCardView, publisher: string, source: string | null, authorQuestion: AppAuthorQuestionView | null, installedVersion: string, isEnabled: boolean, withdrawn: AppWithdrawalView | null, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, begins: Array<AdminBeginView>, reading: AdminReadingView | null, management: AppManagementView, revision: number, };
 
 export type AdminBeginRequest = { what: string, isDefault: boolean, };
 
@@ -120,6 +120,10 @@ export type AllowManagementRequest = { manager: string, };
 
 export type ApiError = { code: string, message: string, field: string | null, };
 
+export type AppAuthorQuestionView = { source: string, key: string, isDeclined: boolean, };
+
+export type AppAuthorRequest = { key: string, accepts: boolean, };
+
 export type AppEntry = { id: string, name: string, icon: string, href: string, };
 
 export type AppLicences = { name: string, href: string, };
@@ -202,7 +206,7 @@ export type ComponentSourceView = { registry: string, name: string, key: string,
 
 export type ComponentSubscriptionView = { consumer: string, consumerDigest: string, source: string, name: string, approved: boolean, text: string | null, undeclared: boolean, };
 
-export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
+export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, authorKey: string | null, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
 
 export type ConfirmationMethods = { password: boolean, code: boolean, passkey: boolean, fresh: boolean, };
 
@@ -636,7 +640,7 @@ export type StorageUserView = { id: number, username: string, displayName: strin
 
 export type StoreAppState = "available" | "installed" | "update";
 
-export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, source: string | null, sources: Array<StoreSourceView>, };
+export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, licencesUrl: string | null, categories: Array<string>, updates: number, offer: StoreOfferView | null, source: string | null, sources: Array<StoreSourceView>, authorQuestion: AppAuthorQuestionView | null, };
 
 export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, needsUpdate: boolean, cannotStart: boolean, needsCloud: string | null, mustChooseSource: boolean, };
 

@@ -50,6 +50,9 @@ async fn stocked(db: PgPool) -> TestResult<Shop> {
         .await?;
     }
     let root = administrator(&world, "root").await?;
+    world
+        .store(format!("1.0.0{}", key('a')).into_bytes())
+        .await?;
     let shop = Shop { world, root };
     shop.stage("1.0.0", Some(&by('a'))).await?;
     Ok(shop)
