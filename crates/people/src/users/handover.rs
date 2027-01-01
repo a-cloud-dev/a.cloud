@@ -107,7 +107,7 @@ async fn require_open(c: &mut PgConnection, to: Destination) -> Result<()> {
 }
 
 fn require_a_way_out(running: &Running) -> Result<()> {
-    if running.is_receiver_gone {
+    if running.has_a_way_out() {
         Ok(())
     } else {
         Err(Error::invalid("user", BEING_DELETED))

@@ -107,6 +107,7 @@ export const enAdminUsers = {
   'admin.handing.progress': 'Going to {receiver}: {done} of {all} files and folders. You can close this page.',
   'admin.handing.traces': 'All files and folders are handed over. {receiver} gets the folder as soon as the rest is cleared.',
   'admin.handing.stuck': 'Handing over to {receiver} is stuck. Nothing was lost. Next try at {time}.',
+  'admin.handing.failing': 'Handing over to {receiver} has been failing for more than an hour. Nothing was lost. Try again, choose another receiver, or delete the files for good.',
   'admin.handing.gone': 'The receiver no longer exists. Nothing was deleted. Choose who gets the files, or delete them for good.',
   'admin.handing.choose': 'Choose another receiver',
   'admin.handing.title': 'Who gets the files of {name}?',

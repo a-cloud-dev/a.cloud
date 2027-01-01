@@ -34,7 +34,7 @@ export function DeletedAccounts({ accounts, users, teams }: Props) {
                 <p className="text-sm text-muted-foreground">{t('admin.users.kept.detail', { files: account.files, size: format.bytes(account.bytes), date: format.date(account.purgeAt) })}</p>
               )}
             </div>
-            {account.leaving?.receiver?.isGone ? (
+            {account.leaving?.hasAWayOut ? (
               <>
                 <Button variant="outlined" onClick={() => setOrphan(account)}>
                   {t('admin.handing.choose')}

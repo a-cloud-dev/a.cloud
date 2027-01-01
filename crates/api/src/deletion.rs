@@ -52,6 +52,7 @@ pub struct LeavingView {
     #[ts(type = "number")]
     pub all: i64,
     pub is_stuck: bool,
+    pub has_a_way_out: bool,
     #[ts(type = "number")]
     pub next_at: i64,
     pub receiver: Option<LeavingReceiverView>,

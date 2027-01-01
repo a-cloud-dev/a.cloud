@@ -107,6 +107,7 @@ export const deAdminUsers = {
   'admin.handing.progress': 'Geht an {receiver}: {done} von {all} Dateien und Ordnern. Du kannst die Seite schließen.',
   'admin.handing.traces': 'Alle Dateien und Ordner sind übergeben. {receiver} bekommt den Ordner, sobald der Rest aufgeräumt ist.',
   'admin.handing.stuck': 'Die Übergabe an {receiver} stockt. Es ging nichts verloren. Nächster Versuch um {time}.',
+  'admin.handing.failing': 'Die Übergabe an {receiver} schlägt seit mehr als einer Stunde fehl. Es ging nichts verloren. Versuche es noch einmal, wähle einen anderen Empfänger oder lösche die Dateien endgültig.',
   'admin.handing.gone': 'Den Empfänger gibt es nicht mehr. Es wurde nichts gelöscht. Wähle, wer die Dateien bekommt, oder lösche sie endgültig.',
   'admin.handing.choose': 'Neuen Empfänger wählen',
   'admin.handing.title': 'Wer bekommt die Dateien von {name}?',

@@ -14,8 +14,7 @@ const NEXT: &str = include_str!("../sql/leaving/next.sql");
 const FAILED: &str = include_str!("../sql/leaving/failed.sql");
 const PROGRESS: &str = include_str!("../sql/leaving/progress.sql");
 const AGAIN: &str = include_str!("../sql/leaving/again.sql");
-const WENT_WELL: &str =
-    "UPDATE accounts_leaving SET failures = failures - 1 WHERE account = $1 AND failures > 0";
+const WENT_WELL: &str = include_str!("../sql/leaving/went_well.sql");
 const RUNNING: &str = include_str!("../sql/leaving/running.sql");
 const REDIRECT: &str = include_str!("../sql/leaving/redirect.sql");
 const CATCH: &str =
@@ -42,9 +41,14 @@ pub struct Progress {
     to_team: Option<i64>,
     pub receiver_name: Option<String>,
     pub is_receiver_gone: bool,
+    keeps_failing: bool,
 }
 
 impl Progress {
+    pub const fn has_a_way_out(&self) -> bool {
+        self.is_receiver_gone || self.keeps_failing
+    }
+
     pub const fn fate(&self) -> Fate {
         fate_of(self.to_user, self.to_team)
     }
@@ -60,9 +64,14 @@ pub(crate) struct Running {
     to_team: Option<i64>,
     receiver: Option<i64>,
     pub is_receiver_gone: bool,
+    keeps_failing: bool,
 }
 
 impl Running {
+    pub const fn has_a_way_out(&self) -> bool {
+        self.is_receiver_gone || self.keeps_failing
+    }
+
     pub const fn fate(&self) -> Fate {
         fate_of(self.to_user, self.to_team)
     }
@@ -139,7 +148,11 @@ impl From<Error> for Broken {
 }
 
 pub async fn progress_of(c: &mut PgConnection, accounts: &[i64]) -> Result<HashMap<i64, Progress>> {
-    let found: Vec<Progress> = sqlx::query_as(PROGRESS).bind(accounts).fetch_all(c).await?;
+    let found: Vec<Progress> = sqlx::query_as(PROGRESS)
+        .bind(accounts)
+        .bind(unix_now())
+        .fetch_all(c)
+        .await?;
     Ok(found.into_iter().map(|one| (one.account, one)).collect())
 }
 
@@ -175,6 +188,7 @@ pub(crate) async fn catch(c: &mut PgConnection, account: i64) -> Result<bool> {
 pub(crate) async fn running(c: &mut PgConnection, account: i64) -> Result<Option<Running>> {
     Ok(sqlx::query_as(RUNNING)
         .bind(account)
+        .bind(unix_now())
         .fetch_optional(c)
         .await?)
 }

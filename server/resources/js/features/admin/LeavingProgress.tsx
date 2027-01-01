@@ -25,6 +25,7 @@ function useWords({ leaving, kind }: Pick<Props, 'leaving' | 'kind'>): string {
   if (!receiver) return leaving.isStuck ? t(`admin.leaving.stuck.${kind}`, { time }) : t(`admin.leaving.${stageOf(leaving)}`, counted)
   if (receiver.isGone) return t('admin.handing.gone')
   const said = { ...counted, time, receiver: receiver.name ?? t('admin.handing.nobody') }
+  if (leaving.hasAWayOut) return t('admin.handing.failing', said)
   if (leaving.isStuck) return t('admin.handing.stuck', said)
   return leaving.done < leaving.all ? t('admin.handing.progress', said) : t('admin.handing.traces', said)
 }
@@ -35,7 +36,7 @@ export function LeavingProgress({ leaving, kind, id, name }: Props) {
   const words = useWords({ leaving, kind })
   usePoll(POLL_MS, { only: [shownIn] })
   const { receiver } = leaving
-  const hasStopped = leaving.isStuck || receiver?.isGone === true
+  const hasStopped = leaving.isStuck || leaving.hasAWayOut
   const isCounting = leaving.done < leaving.all && (leaving.done > 0 || receiver !== null)
   const keep = { preserveScroll: true, preserveState: true, onError: tellErrors(t) }
   const again = () => (receiver ? router.delete(`${path}/${id}`, { ...keep, data: { mode: receiver.mode, targetId: receiver.id } }) : router.delete(`${path}/${id}/purge`, keep))

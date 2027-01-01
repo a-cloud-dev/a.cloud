@@ -78,7 +78,7 @@ impl Users {
         let c = tx.conn().await?;
         let running = leaving::running(c, id).await?;
         let hand_over = running.filter(|one| one.is_hand_over());
-        if hand_over.is_some_and(|one| !is_caught || !one.is_receiver_gone) {
+        if hand_over.is_some_and(|one| !is_caught || !one.has_a_way_out()) {
             return Err(Error::invalid("user", BEING_DELETED));
         }
         let username: String = sqlx::query_scalar(CLOSE)

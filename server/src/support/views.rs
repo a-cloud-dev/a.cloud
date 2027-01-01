@@ -195,6 +195,7 @@ pub fn leaving(progress: &Progress) -> api::LeavingView {
         done: progress.done,
         all: progress.all,
         is_stuck: progress.is_stuck(),
+        has_a_way_out: progress.has_a_way_out(),
         next_at: progress.due_at,
         receiver: receiver(progress),
     }
