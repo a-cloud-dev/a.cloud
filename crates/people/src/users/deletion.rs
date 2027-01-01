@@ -42,6 +42,7 @@ pub struct DeletedAccount {
     pub user: User,
     pub deleted_at: i64,
     pub files: i64,
+    pub folders: i64,
     pub bytes: i64,
     pub leaving: Option<Progress>,
 }
@@ -52,6 +53,7 @@ struct DeletedRow {
     user: User,
     left_at: i64,
     files: i64,
+    folders: i64,
     bytes: i64,
 }
 
@@ -154,6 +156,7 @@ impl Users {
                 user: row.user,
                 deleted_at: row.left_at,
                 files: row.files,
+                folders: row.folders,
                 bytes: row.bytes,
             })
             .collect())

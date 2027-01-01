@@ -21,6 +21,7 @@ pub fn deleted_view(
             .deleted_at
             .saturating_add(days.saturating_mul(86_400)),
         files: account.files,
+        folders: account.folders,
         bytes: account.bytes,
         leaving: account.leaving.as_ref().map(views::leaving),
     }

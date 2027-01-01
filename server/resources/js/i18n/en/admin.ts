@@ -113,7 +113,7 @@ export const enAdmin = {
   'admin.users.kept.lead': 'These accounts cannot sign in. Their files are erased when the period ends.',
   'admin.users.kept.detail': '{files} files, {size}. Erased on {date}.',
   'admin.users.kept.restore': 'Restore',
-  'admin.users.kept.purge': 'Erase now',
+  'admin.users.kept.purge': 'Delete for good',
   'admin.users.unmanaged.title': 'Nobody can manage this',
   'admin.users.unmanaged.lead': 'The people these things belonged to are gone. Others can still use what is shared, but nobody can change who has access. What an app kept waits for your decision.',
   'admin.users.unmanaged.since': 'Created on {date}',

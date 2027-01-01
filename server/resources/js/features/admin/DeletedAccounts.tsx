@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { DeletedAccountView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { closes } from '@/ui/closes'
 import { LeavingProgress } from './LeavingProgress'
 import { tellErrors } from './users/suspension'
 
@@ -11,7 +14,9 @@ const keep = { preserveScroll: true, preserveState: true } as const
 export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }) {
   const t = useT()
   const format = useFormat()
+  const [chosen, setChosen] = useState<DeletedAccountView | null>(null)
   if (accounts.length === 0) return null
+  const purge = (account: DeletedAccountView) => router.delete(`/admin/users/${account.id}/purge`, { ...keep, onSuccess: () => setChosen(closes(account)), onError: tellErrors(t) })
   return (
     <Card title={t('admin.users.kept.title')} description={t('admin.users.kept.lead')} className="mt-6" flush>
       <ul>
@@ -30,7 +35,7 @@ export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }
                 <Button variant="outlined" onClick={() => router.post(`/admin/users/${account.id}/restore`, {}, { ...keep, onError: tellErrors(t) })}>
                   {t('admin.users.kept.restore')}
                 </Button>
-                <Button variant="danger" onClick={() => router.delete(`/admin/users/${account.id}/purge`, { ...keep, onError: tellErrors(t) })}>
+                <Button variant="danger" onClick={() => setChosen(account)}>
                   {t('admin.users.kept.purge')}
                 </Button>
               </>
@@ -38,6 +43,15 @@ export function DeletedAccounts({ accounts }: { accounts: DeletedAccountView[] }
           </li>
         ))}
       </ul>
+      {chosen ? (
+        <ConfirmDialog
+          title={t('admin.users.kept.purgeTitle', { name: chosen.displayName })}
+          description={t('admin.users.kept.purgeBody', { files: format.number(chosen.files), folders: format.number(chosen.folders) })}
+          confirmLabel={t('admin.users.kept.purge')}
+          onConfirm={() => purge(chosen)}
+          onCancel={() => setChosen(null)}
+        />
+      ) : null}
     </Card>
   )
 }

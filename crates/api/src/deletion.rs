@@ -71,6 +71,8 @@ pub struct DeletedAccountView {
     #[ts(type = "number")]
     pub files: i64,
     #[ts(type = "number")]
+    pub folders: i64,
+    #[ts(type = "number")]
     pub bytes: i64,
     pub leaving: Option<LeavingView>,
 }

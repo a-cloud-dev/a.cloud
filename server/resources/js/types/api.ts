@@ -244,7 +244,7 @@ export type DeleteAccountRequest = { password: string | null, username: string |
 
 export type DeleteUserRequest = { mode: DeletionMode, targetId: number | null, };
 
-export type DeletedAccountView = { id: number, username: string, displayName: string, deletedAt: number, purgeAt: number, files: number, bytes: number, leaving: LeavingView | null, };
+export type DeletedAccountView = { id: number, username: string, displayName: string, deletedAt: number, purgeAt: number, files: number, folders: number, bytes: number, leaving: LeavingView | null, };
 
 export type DeletionMode = "keep" | "user" | "team";
 

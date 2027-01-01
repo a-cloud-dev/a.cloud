@@ -113,7 +113,7 @@ export const deAdmin = {
   'admin.users.kept.lead': 'Diese Konten können sich nicht anmelden. Deren Dateien werden nach Ablauf der Frist gelöscht.',
   'admin.users.kept.detail': '{files} Dateien, {size}. Wird am {date} gelöscht.',
   'admin.users.kept.restore': 'Wiederherstellen',
-  'admin.users.kept.purge': 'Jetzt löschen',
+  'admin.users.kept.purge': 'Endgültig löschen',
   'admin.users.unmanaged.title': 'Das kann niemand verwalten',
   'admin.users.unmanaged.lead': 'Die Personen, denen diese Dinge gehörten, gibt es nicht mehr. Geteiltes nutzen andere weiter, aber niemand kann ändern, wer Zugriff hat. Was eine App aufbewahrt hat, wartet auf deine Entscheidung.',
   'admin.users.unmanaged.since': 'Angelegt am {date}',
