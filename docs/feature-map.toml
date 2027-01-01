@@ -1308,7 +1308,7 @@ area = "admin"
 title = "Filter the audit log by person, app, event, result and period, read a plain sentence for every event type, open the details and download the filtered log as CSV (formula cells defused, the export itself audited)"
 status = "done"
 endpoints = ["GET /admin/audit", "GET /admin/audit/export"]
-tests = ["server/tests/audit/export.rs::the_export_follows_the_filters_and_defuses_formulas", "server/tests/audit/export.rs::the_export_is_itself_audited", "server/tests/audit/export.rs::only_administrators_export_the_audit_log", "server/tests/audit/catalogue.rs::every_action_the_server_records_has_a_sentence_in_the_audit_page", "server/resources/js/features/audit/actions.test.ts::has a label and a plain sentence in both languages for every event type"]
+tests = ["server/tests/audit/export.rs::the_export_follows_the_filters_and_defuses_formulas", "server/tests/audit/export.rs::the_export_is_itself_audited", "server/tests/audit/export.rs::only_administrators_export_the_audit_log", "server/tests/audit/catalogue.rs::every_action_a_route_records_has_a_sentence_in_the_audit_page", "server/resources/js/features/audit/actions.test.ts::has a label and a plain sentence in both languages for every event type", "server/resources/js/features/audit/model.test.ts::names the server where no person did something"]
 [feature.ui]
 route = "/admin/audit"
 control = "Audit toolbar with filter chips, row details and Export CSV"

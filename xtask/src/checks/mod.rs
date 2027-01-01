@@ -28,6 +28,7 @@ mod tables;
 mod test_programs;
 mod test_tables;
 mod trail;
+mod trail_words;
 mod unsafe_code;
 mod vendored;
 mod web_hooks;

@@ -3,15 +3,18 @@ use crate::repo::Repo;
 use crate::report::Findings;
 use crate::sources::routes_toml::{self, PATH, Trail};
 
+use super::trail_words;
+
 const FIX: &str = "add `trail = { action = \"…\", object = \"…\" }` to its entry, `trail = { action = \"…\", by = \"core\" }` (or \"handler\") when the code behind it writes the row itself, or `trail = { none = \"why nobody needs it\" }`";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
+    trail_words::judge(repo, &mut findings)?;
     let Some(contract) = routes_toml::load(repo)? else {
         findings.skip(format!("{PATH} does not exist"));
         return Ok(findings);
     };
-    findings.scanned = 1;
+    findings.scanned += 1;
     for route in contract.routes {
         let problem = match route.trail {
             Trail::Missing if route.method != "GET" => "says nothing about the audit trail",

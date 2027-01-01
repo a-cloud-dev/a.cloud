@@ -17,6 +17,7 @@ export function outcomeText(t: Translator, outcome: string): string {
 }
 
 export function actorText(t: Translator, entry: AuditEventView): string {
+  if (entry.actor === '') return t('audit.server')
   if (entry.actor !== 'unknown') return entry.actor
   const claimed = entry.details.claimedLogin
   return claimed ? t('audit.unknownClaimed', { login: claimed }) : t('audit.unknown')
