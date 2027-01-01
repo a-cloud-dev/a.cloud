@@ -68,6 +68,7 @@ pub struct Planned {
     pub apps: Vec<PlannedApp>,
     pub pools: PlannedPools,
     pub notes: Vec<String>,
+    pub skipped: Vec<String>,
 }
 
 struct Now {
@@ -224,6 +225,7 @@ pub async fn plan_set(
         apps: Vec::new(),
         pools: PlannedPools::default(),
         notes: found.notes,
+        skipped: shelves.into_skipped(),
     };
     let mut planned = with_apps(at, (&now, wanted), (candidates, left), planned).await?;
     places.plan(&mut planned)?;

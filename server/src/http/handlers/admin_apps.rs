@@ -1,4 +1,4 @@
-use acloud_api::{AdminAppView, AppWithdrawalView};
+use acloud_api::{AdminAppView, AppAuthorQuestionView, AppWithdrawalView};
 use acloud_apps::withdrawals::{in_effect, overrule};
 use acloud_apps::{ComponentError, turn, uninstall};
 use acloud_catalog::{
@@ -14,6 +14,7 @@ use laravel::validation::ValidRequest;
 
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_app_author;
 use crate::http::handlers::admin_app_begins as begins;
 use crate::http::handlers::admin_app_data as app_data;
 use crate::http::handlers::admin_app_keys as keys;
@@ -109,9 +110,12 @@ async fn app_data(
     let begins = begins::listed(&cloud, record, &found.language).await?;
     let works_without = works_without(&runtime, &found, &id).await;
     let reading = admin_app_reading::listed(&cloud, &id).await?;
-    let withdrawn = withdrawal(&cloud, &id, &found.language).await?;
+    let (withdrawn, author_question) = said_by_source(&cloud, &id, &found.language).await?;
     let management = app_management(&cloud, &id).await?;
     let app = AdminAppView {
+        publisher: entry.publisher.clone(),
+        source: entry.source(),
+        author_question,
         withdrawn,
         works_without,
         is_enabled: !card.is_off,
@@ -134,6 +138,15 @@ async fn app_data(
     };
     let installations = installing::shown(user_id, &found).await?;
     Ok(json!({ "app": app, "installations": installations }))
+}
+
+async fn said_by_source(
+    cloud: &Cloud,
+    id: &str,
+    language: &str,
+) -> Result<(Option<AppWithdrawalView>, Option<AppAuthorQuestionView>)> {
+    let withdrawn = withdrawal(cloud, id, language).await?;
+    Ok((withdrawn, admin_app_author::asked(cloud, id).await?))
 }
 
 async fn withdrawal(cloud: &Cloud, id: &str, language: &str) -> Result<Option<AppWithdrawalView>> {

@@ -72,6 +72,7 @@ pub async fn installed(cloud: &Cloud, next: &Next<'_>, by: &By<'_>) -> Result<()
             migrations: &[],
             files: &[],
             registry_id: None,
+            author: None,
         },
         capabilities: &next.capabilities,
         connections: &[],

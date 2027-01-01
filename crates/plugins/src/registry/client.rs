@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use super::transport::{Transport, failed, read_limited, require_success};
 use super::withdrawn::is_too_much;
-use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
+use super::{RegistryIndex, RegistryPackageEntry, RegistryToken, authors};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
 use crate::ids::is_free_id;
@@ -123,6 +123,9 @@ fn parsed(bytes: &[u8]) -> Result<RegistryIndex> {
         IndexPayload::Envelope(index) if is_too_much(&index.withdrawn) => {
             return Err(failed("the registry index withdraws too much at once"));
         }
+        IndexPayload::Envelope(index) if authors::is_too_much(&index.key_changes) => {
+            return Err(failed("the registry index changes too many keys at once"));
+        }
         IndexPayload::Envelope(index) => index,
         IndexPayload::List(packages) => RegistryIndex {
             packages,
@@ -147,4 +150,21 @@ fn artwork_url(index_url: &str, entry: &RegistryPackageEntry, path: &str) -> Res
     url::Url::parse(index_url)
         .and_then(|base| base.join(&format!("{}/{}/{path}", entry.id, entry.version)))
         .map_err(|_| failed("an address of the registry is not a valid URL"))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::parsed;
+
+    #[test]
+    fn a_withdrawal_that_cannot_be_read_is_never_passed_over() {
+        let good = json!({ "id": "mail", "versions": "all", "action": "stop" });
+        let index = |withdrawn| json!({ "packages": [], "withdrawn": withdrawn }).to_string();
+
+        assert!(parsed(index(json!([good])).as_bytes()).is_ok());
+        let unreadable = json!([good, { "id": "mail", "action": "stop" }]);
+        assert!(parsed(index(unreadable).as_bytes()).is_err());
+    }
 }

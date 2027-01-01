@@ -15,6 +15,7 @@ fn read<'a>(etag: &'a str, content: &'a Value) -> ReadIndex<'a> {
         content,
         made_at: None,
         withdrawn: &[],
+        key_changes: &[],
     }
 }
 

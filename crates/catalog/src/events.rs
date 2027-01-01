@@ -18,7 +18,7 @@ const PLATFORM: &str = "platform";
 
 pub(crate) struct Offered {
     pub(crate) views: Vec<StoreSubscriptionView>,
-    pub(crate) blocked: Option<String>,
+    pub(crate) blocked: Option<ComponentError>,
 }
 
 pub(crate) fn available(
@@ -59,7 +59,7 @@ pub(crate) async fn offered(
     let found = match preview(db, package, registry, by).await {
         Ok(found) => found,
         Err(ComponentError::Core(error)) => return Err(error),
-        Err(refused) => return Ok(nothing(Some(refused.to_string()))),
+        Err(refused) => return Ok(nothing(Some(refused))),
     };
     let plugin = package.manifest.id.as_str();
     let is_update = standing.app(plugin).is_some();
@@ -150,6 +150,7 @@ async fn preview(
         migrations: &component.migrations,
         files: &[],
         registry_id: Some(registry),
+        author: component.author.as_ref(),
     };
     acloud_apps::preview(db, DEFAULT_COMPONENT_SCOPE, &staging, by).await
 }

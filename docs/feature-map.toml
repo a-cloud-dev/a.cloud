@@ -1474,6 +1474,34 @@ route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
+id = "store.author"
+area = "admin"
+title = "An app keeps its author: updates come from the same author, a key the author changed is followed by itself, and an administrator decides about a key the source replaced"
+status = "done"
+endpoints = ["POST /admin/apps/{id}/author"]
+tests = [
+  "server/tests/component_http/store_authors.rs::only_the_author_of_the_installed_app_updates_it",
+  "server/tests/component_http/store_authors.rs::an_app_without_an_author_gets_one_with_its_first_signed_update",
+  "server/tests/component_http/store_authors.rs::a_file_of_a_manager_brings_no_other_author_either",
+  "server/tests/component_http/store_authors.rs::a_plan_says_which_change_of_a_key_was_passed_over",
+  "server/tests/component_http/store_authors.rs::a_removed_app_keeps_its_author_as_long_as_its_data_stays",
+  "server/tests/component_http/store_authors.rs::keys_the_author_changed_are_followed_without_a_question",
+  "server/tests/component_http/store_authors.rs::a_key_the_source_replaced_counts_only_after_an_administrator_said_yes",
+  "server/tests/component_http/store_authors.rs::the_page_says_who_wrote_an_app_and_where_it_came_from",
+  "crates/core/tests/component_activation/authors.rs::a_signed_change_is_taken_over_once_and_told",
+  "crates/core/tests/component_activation/authors.rs::no_change_brings_a_former_key_back",
+  "crates/core/tests/component_activation/authors.rs::only_the_registry_of_an_app_names_keys_for_it",
+  "crates/core/tests/component_activation/authors.rs::a_change_that_was_missed_is_taken_with_the_update_and_told",
+  "crates/core/tests/component_activation/authors.rs::a_replaced_key_is_asked_once_and_only_a_person_answers",
+  "crates/core/tests/component_activation/authors.rs::a_backup_brings_the_author_and_the_former_keys_back",
+  "crates/core/tests/component_activation/authors.rs::two_new_keys_at_once_are_told_once_and_change_nothing",
+  "crates/core/tests/component_activation/authors.rs::an_update_listed_after_the_change_still_names_the_former_key",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "The app names its author and its source, and asks when the source replaced the key of the author"
+
+[[feature]]
 id = "store.withdrawn"
 area = "admin"
 title = "An app its registry withdrew says so with the reason, is turned off when the registry asks for it, and an administrator decides about turning it on again"

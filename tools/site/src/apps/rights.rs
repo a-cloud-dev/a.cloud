@@ -8,6 +8,10 @@ use crate::registry::{Entry, Hosts, Translated};
 pub use groups::{Group, Known, blank, known};
 
 const ALWAYS_ENCRYPTED: &str = "always";
+const SERVE: &str = "serve";
+const READ_ALL: &str = "read-all";
+const SIGNING: &str = "signing";
+const OWN_SIGNING: &str = "own-signing";
 
 struct Asked<'a> {
     capability: String,
@@ -38,8 +42,27 @@ pub fn of(entry: &Entry, config: &Config) -> Result<Vec<Group>> {
         .chain(hosts.map(|host| asked("http", Some(host.clone()), None)))
         .chain(ports)
         .chain(outgoing(entry))
+        .chain(served_signed_and_read(entry))
         .collect();
     groups::grouped(all, config)
+}
+
+fn served_signed_and_read(entry: &Entry) -> impl Iterator<Item = Asked<'_>> {
+    let served = entry.serves.iter();
+    let served = served.map(|one| asked(SERVE, Some(one.path.clone()), None));
+    let signed = entry.signing.iter().map(|(name, key)| {
+        let capability = if key.kind.is_some() {
+            OWN_SIGNING
+        } else {
+            SIGNING
+        };
+        asked(capability, Some(name.clone()), Some(&key.why))
+    });
+    let read = entry.reads_all.iter().flat_map(|section| {
+        let kinds = section.kinds.iter();
+        kinds.map(|kind| asked(READ_ALL, Some(kind.clone()), Some(&section.why)))
+    });
+    served.chain(signed).chain(read)
 }
 
 fn outgoing(entry: &Entry) -> Vec<Asked<'_>> {

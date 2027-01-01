@@ -50,3 +50,11 @@ fn only_a_renderer_that_refuses_to_work_asks_for_the_variable() {
         assert_eq!(refused(works), None);
     }
 }
+
+pub fn logo() -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(8, 8)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("a picture");
+    bytes.into_inner()
+}

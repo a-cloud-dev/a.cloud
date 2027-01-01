@@ -210,7 +210,9 @@ impl Wanted {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
         let person = self.operator.id();
-        let Offered { registry, entry } = &self.offered;
+        let Offered {
+            registry, entry, ..
+        } = &self.offered;
         let is_in_development = plugin_page::is_in_development(&entry.version, &registry.url);
         let order = Install {
             is_in_development,

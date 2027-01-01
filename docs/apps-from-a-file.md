@@ -96,6 +96,14 @@ An apply that an administrator ended is refused with 1 and not with 4, so that n
 2. `POST /manage/v1/plan` says what would change and changes nothing. It checks names, kinds and limits against the signed package of exactly the wanted version and lists every mistake at once. When the version changes it names dropped, renamed and newly required settings.
 3. `POST /manage/v1/apply` carries out exactly the plan whose `seen` it is given. If anything changed since, it answers 409 with the code `changed` and does nothing.
 
+Of the refusals with 409, only `busy` and `changed` mean "try again". With every other code the same request is refused again until something else changes. That includes the three about the author of an app:
+
+| Code | Means |
+| --- | --- |
+| `other_author` | The wanted version is not by the author of the installed app |
+| `former_author` | It is signed with a former key of the author. Wait for a new version |
+| `left_by_other_author` | The app was removed, its data is still here, and the wanted version is not by the author of that app |
+
 - All apps of the file switch together or none does. New sources are saved just before that, in a step of their own. When the change fails, the source and the trust this run brought are taken back; if that is not possible, the answer says so.
 - An app that was set up by hand is taken in first with `POST /manage/v1/adopt`.
 - An app missing from the file stays, and the plan says so. With `remove` it is taken away; its data stays.
@@ -108,7 +116,7 @@ An apply that an administrator ended is refused with 1 and not with 4, so that n
 - `plan` gets the values of the secrets as well, over the same connection. They are compared with the stored ones, never logged and never in an answer. The same value for the same address writes nothing. A new one stands under "More rights" as `secret token: new value`, counts as a change and needs `apps:approve`: with it a key could forge signatures or send data into another account.
 - The mark covers whether a value is new, not which one it is. If somebody puts a second new value into the variable between `plan` and `apply --seen`, the second one is written.
 - A key without `apps:approve` cannot use `plan` to find out a stored secret by guessing. After ten wrong values for one secret of an app, all such keys of this manager get 429 with the code `throttled` for up to an hour, also for the right value, and the audit log tells it once. The stored value itself is never counted. Whoever plans a new value again and again with such a key reaches this limit too; let a key with `apps:approve` write it.
-- When a source or a package cannot be read, only a key with `sources:write` is told why. Others get the name of the source.
+- When a source or a package cannot be read, only a key with `sources:write` is told why. Others get the name of the source. The same key is told when an entry of a source was passed over, for example a change of an author's key that is not valid.
 - `most`, a share of a server for one app, is refused. Give the app a pool instead.
 
 Each run is noted in the database. When its server dies half way, another server takes back what the run brought, about 40 seconds later, and the next plan of the set says so. Until then a second apply of the set is refused with `busy`; an administrator can end it at once on the page Managed from a file. A run that cannot be taken back is logged and stops no other. A server that was only slow can no longer finish a run that was taken back. What an administrator decided about a source or its trust in the meantime stays.

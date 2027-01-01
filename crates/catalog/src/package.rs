@@ -1,4 +1,4 @@
-use acloud_apps::{ComponentImport, ComponentPage, PackageFile};
+use acloud_apps::{Author, ComponentImport, ComponentPage, PackageFile};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryPackageEntry};
@@ -20,6 +20,7 @@ pub struct Component {
     pub code: Bytes,
     pub digest: String,
     pub authority: String,
+    pub author: Option<Author>,
     pub interfaces: Interfaces,
     pub migrations: Vec<Migration>,
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
@@ -35,14 +36,21 @@ pub struct Package {
 
 pub async fn fetch(
     at: &At<'_>,
-    Offered { registry, entry }: &Offered,
+    Offered {
+        registry,
+        entry,
+        key_changes,
+    }: &Offered,
 ) -> Result<Package, PackageError> {
     let client = client_for(at, (&registry.id, &registry.url)).await?;
     let bytes = client
         .download_package(&registry.url, &entry.download_url)
         .await?;
     let key = registry.public_key_ed25519.trim().to_ascii_lowercase();
-    let package = admit(at.host, bytes, entry, key).await?;
+    let mut package = admit(at.host, bytes, entry, key).await?;
+    if let Some(author) = &mut package.component.author {
+        author.changes.clone_from(key_changes);
+    }
     let found = (
         package.manifest.id.as_str(),
         package.manifest.version.as_str(),
@@ -79,6 +87,9 @@ fn opened(
 ) -> Result<Opened, PackageError> {
     let mut admitted =
         verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
+    if let Some(author) = &entry.author_signature {
+        author.verify(bytes)?;
+    }
     let manifest = admitted.manifest().clone();
     let mut artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
     require_listing(entry, &manifest, &artwork)?;
@@ -127,6 +138,10 @@ pub async fn admit(
             code: opened.code,
             digest: opened.digest,
             authority,
+            author: entry.author_signature.as_ref().map(|author| Author {
+                key: author.key.clone(),
+                changes: Vec::new(),
+            }),
             interfaces,
             migrations: opened.migrations,
             artwork: opened.artwork,

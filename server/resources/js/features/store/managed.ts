@@ -13,6 +13,9 @@ const SENTENCES: Readonly<Record<ManagementRefusalCode, MessageKey>> = {
   needs_approval: 'store.managed.needsApproval',
   stopped: 'store.managed.stopped',
   withdrawn: 'store.managed.withdrawn',
+  other_author: 'store.managed.otherAuthor',
+  former_author: 'store.managed.formerAuthor',
+  left_by_other_author: 'store.managed.leftByOtherAuthor',
 }
 
 const isCode = (code: string | undefined): code is ManagementRefusalCode => code !== undefined && Object.hasOwn(SENTENCES, code)

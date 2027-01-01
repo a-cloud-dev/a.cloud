@@ -44,3 +44,23 @@ The server remembers (since a.cloud 0.8.5) from which source an app was installe
 When a registry moves (possible since a.cloud 0.8.5), add it again with the same name, the new address and the same key. Trust stays, and so does the read token when the new address is on the same host; on another host it is deleted. The same name with another key is refused.
 
 The server checks the signature of the index, and the digest and signature of every package. An address that an administrator enters may be in a private network and may use plain HTTP. Files that the index points to on another host must be public.
+
+## The index
+
+*Available since a.cloud 0.8.5.*
+
+`acloud-plugin` writes `index.json`. This is what a server reads about authors and withdrawn versions. Names are written like `downloadUrl`; only `generated_at` and `public_key_ed25519` are older and keep their form.
+
+| Field | Meaning |
+| --- | --- |
+| `packages[].authorSignature` | `{ "key", "signature" }`: the public key of the author and the signature over the package, both Ed25519 in small hex letters. May be left out. |
+| `withdrawn[]` | `{ "id", "versions", "action", "reason" }`: `versions` is a list or `"all"`, `action` is `"warn"` or `"stop"`, `reason` has a text for `en` and `de`. |
+| `keyChanges[]` | `{ "id", "from", "to" }` and either `signature` or `replacedByStore: true`. |
+| `generated_at` | When the index was written, in seconds since 1970. A server refuses an index that is older than the one it has. |
+
+The author of an app is remembered with its first version that names one. Later versions must come from the same key.
+
+- **A new key.** The old key signs the text `acloud-key-v1`, the id, the old and the new key, each on its own line. Servers take the new key over and tell their administrators. All versions that stay listed have to be signed with the new key.
+- **A lost key.** The registry writes `replacedByStore: true`. Each administrator is then asked on the page of the app. Under **Details** the page shows the first 16 characters of both keys in groups of four, and the author can read out the same ones from `acloud-plugin keys`.
+
+An entry of `keyChanges` that cannot be read or is not validly signed is left out and named in the state of the source. A withdrawal that cannot be read is never left out: the server then refuses the whole index, keeps the one it has and shows the fault at the source.

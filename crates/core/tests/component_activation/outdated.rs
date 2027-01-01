@@ -192,6 +192,7 @@ async fn admit(
         migrations: &[],
         files: &[],
         registry_id: None,
+        author: None,
     };
     let by = By::System("test");
     if let Err(refused) = acloud_apps::preview(&world.cloud.base, SCOPE, &staging, &by).await {

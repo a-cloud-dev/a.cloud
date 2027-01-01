@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
-import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, ManagedApp, ManagedPermissions, ManagedSettings, mayKeepOnDevices, OnSwitch, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, toldBeside, TurnedOff, Withdrawn } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AuthorQuestion, AppSettings, OwnKeys, AppVersions, CardAction, Installations, isPreparing, ManagedApp, ManagedPermissions, ManagedSettings, mayKeepOnDevices, OnSwitch, Origin, PermissionList, problemOf, ReadingSwitch, RemoveAppDialog, toldBeside, TurnedOff, Withdrawn } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -97,6 +97,7 @@ function Header({ app }: { app: AdminAppView }) {
           <StatusChip label={t(app.isEnabled ? 'store.active' : 'store.off')} tone={app.isEnabled ? 'success' : 'neutral'} />
           {t('store.version')} {app.installedVersion}
         </p>
+        <Origin publisher={app.publisher} source={app.source} />
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {card.openUrl ? (
@@ -136,6 +137,7 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <ManagedApp app={{ id, name: app.card.name, turnedOff: app.turnedOff }} management={app.management} />
         <Installations list={installations} about={id} />
         <Withdrawn app={app} />
+        <AuthorQuestion id={id} name={app.card.name} question={app.authorQuestion} />
         {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
         {problem ? <Callout action={app.card.cannotStart ? <CardAction card={app.card} /> : null}>{problem}</Callout> : null}
         {app.worksWithout.map((name) => (

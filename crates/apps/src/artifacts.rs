@@ -10,6 +10,7 @@ use acloud_base::secret::unix_now;
 use acloud_files::blobs::hold;
 
 use super::DEFAULT_COMPONENT_SCOPE;
+use super::authors::{Author, claim_author};
 use super::claims::add_claims;
 use super::door::{Entered, enter};
 use super::error::ComponentError;
@@ -40,6 +41,7 @@ pub struct ComponentStaging<'a> {
     pub migrations: &'a [Migration],
     pub files: &'a [PackageFile],
     pub registry_id: Option<&'a str>,
+    pub author: Option<&'a Author>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -105,6 +107,7 @@ pub(super) async fn stage_on(
     let Some(returned) = claim_publisher(tx, artifact).await? else {
         return Ok(None);
     };
+    claim_author(tx, staging, returned.app().is_some(), entered.by).await?;
     if !insert_artifact(tx, staging).await? {
         return Ok(None);
     }
@@ -265,8 +268,8 @@ async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     let artifact = staging.artifact;
     let inserted = sqlx::query(
         "INSERT INTO plugin_component_artifacts
-         (plugin_id, digest, version, blob_hash, authority, manifest_json)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+         (plugin_id, digest, version, blob_hash, authority, manifest_json, author_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(artifact.plugin_id)
     .bind(artifact.digest)
@@ -274,6 +277,7 @@ async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     .bind(artifact.blob_hash)
     .bind(artifact.authority)
     .bind(staging.manifest)
+    .bind(staging.author.map(|author| &author.key))
     .execute(&mut *tx)
     .await?;
     Ok(inserted.rows_affected() == 1)

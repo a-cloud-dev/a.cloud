@@ -62,6 +62,7 @@ pub async fn update(env: &mut Env, plugin: &str, manifest: &Value) {
             migrations: &[],
             files: &files,
             registry_id: None,
+            author: None,
         },
         capabilities: &capabilities,
         connections: &[],

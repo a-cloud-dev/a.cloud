@@ -68,6 +68,7 @@ mod served;
 mod statements;
 mod store;
 mod store_answers;
+mod store_authors;
 mod store_begin;
 mod store_development;
 mod store_door;

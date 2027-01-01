@@ -6,6 +6,16 @@ import { fileURLToPath } from "node:url";
 const REGISTRY = "https://raw.githubusercontent.com/a-cloud-dev/registry/main/";
 const KEPT = new URL("../target/site-sources/registry/", import.meta.url);
 const HOSTILE = '</template><img src=x onerror="window.broken=1"><script>window.broken=1</script>';
+const ASKED = {
+  serves: [{ path: "/caldav", name: { en: "Calendars" } }],
+  signing: { push: { why: { en: "Sends news" } }, pass: { kind: "rsa-sha256", why: { en: HOSTILE } } },
+  readsAll: [{ kinds: ["text/calendar"], why: { en: "Finds dates" } }],
+};
+const SAID = {
+  devices: ["Answer programs at /caldav", "Calendar, sync and other programs talk to it there with an app password."],
+  keys: ['Sign with the key "push"', "others accept as coming from you. The app says: Sends news.", 'Sign in your name with its own key "pass"', `The app says: ${HOSTILE}.`],
+  files: ["Ask each person to read all their files of type text/calendar", "may read, but not change them. The app says: Finds dates."],
+};
 const FAR_AWAY = "https://evil.example/";
 
 const kept = name => readFile(fileURLToPath(new URL(name, KEPT)));
@@ -46,7 +56,7 @@ async function serveList(context, list, { isForged = false, isAway = false } = {
 function changed() {
   const list = structuredClone(index);
   const [first, second, third] = list.packages;
-  const added = { ...structuredClone(first), id: "boats", version: "0.1.0", names: { en: "Boats" }, summaries: { en: HOSTILE }, descriptions: { en: `${HOSTILE}\n\n- ${HOSTILE}` }, scopes: [HOSTILE, "acloud:platform/sql"], category: HOSTILE, downloadUrl: "javascript:window.broken=1" };
+  const added = { ...structuredClone(first), ...ASKED, id: "boats", version: "0.1.0", names: { en: "Boats" }, summaries: { en: HOSTILE }, descriptions: { en: `${HOSTILE}\n\n- ${HOSTILE}` }, scopes: [HOSTILE, "acloud:platform/sql"], category: HOSTILE, downloadUrl: "javascript:window.broken=1" };
   added.changelog = [{ version: "0.1.0", date: HOSTILE, entries: { en: [HOSTILE] } }];
   for (const path of [`${FAR_AWAY}x.webp`, "../../x.webp"]) {
     added.screenshots.push({ file: path, alt: { en: "Far" } });
@@ -98,6 +108,10 @@ export async function aNewAppHasAPageFromTheList(browser, base) {
   assert.equal(await page.locator("[data-source]").count(), 0);
   assert.equal(await page.locator(".gallery img").count(), index.packages[0].screenshots.length);
   assert.ok((await page.locator('[data-group="others"]').textContent()).includes(HOSTILE));
+  for (const [group, sentences] of Object.entries(SAID)) {
+    const text = await page.locator(`[data-group="${group}"]`).textContent();
+    for (const sentence of sentences) assert.ok(text.includes(sentence), `${group}: ${sentence}`);
+  }
   assert.ok(asked.every(url => url.startsWith(REGISTRY)), asked.join("\n"));
   await page.locator(".gallery button").first().click();
   await page.locator("#shot-1").getByRole("button", { name: "Next picture" }).click();

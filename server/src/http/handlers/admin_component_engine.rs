@@ -9,6 +9,7 @@ use acloud_api::{
 use acloud_apps::{
     ArtifactRef, ComponentEdge, ComponentError, ComponentPlan, DEFAULT_COMPONENT_SCOPE,
     InstalledComponent, MAX_COMPONENT_NODES, PluginRegistry, Which, component_interface_offers,
+    shown_name_in,
 };
 use acloud_catalog::{outgoing_permissions, signing_capability};
 use acloud_core::Cloud;
@@ -33,7 +34,7 @@ pub(super) async fn build(
     cloud: &Cloud,
     runtime: &Engine,
     operator: &Operator,
-    select: Option<&str>,
+    (select, language): (Option<&str>, &str),
 ) -> Result<ComponentEngineView> {
     let mut c = cloud.connection().await?;
     let inventory = acloud_apps::releases(&mut c).await?;
@@ -58,9 +59,9 @@ pub(super) async fn build(
         runtime: status(runtime).await?,
         versions: inventory
             .iter()
-            .map(|component| version(component, &registries))
+            .map(|component| version(component, &registries, language))
             .collect(),
-        sources: sources(&registries, &trusted, &managed),
+        sources: sources(&registries, &trusted, &named(managed, &inventory, language)),
         grants: grants
             .into_iter()
             .map(|grant| ComponentGrantView {
@@ -217,18 +218,38 @@ fn provider_view(
     }
 }
 
-fn version(component: &InstalledComponent, registries: &[PluginRegistry]) -> ComponentVersionView {
+fn named(
+    managed: BTreeMap<String, Vec<String>>,
+    inventory: &[InstalledComponent],
+    language: &str,
+) -> BTreeMap<String, Vec<String>> {
+    let name_of = |app: String| {
+        let versions = inventory.iter().filter(|one| one.plugin == app);
+        let name = versions
+            .filter_map(|one| shown_name_in(&one.manifest, language))
+            .next_back();
+        name.map_or_else(|| app.clone(), str::to_owned)
+    };
+    let named = managed
+        .into_iter()
+        .map(|(source, apps)| (source, apps.into_iter().map(name_of).collect()));
+    named.collect()
+}
+
+fn version(
+    component: &InstalledComponent,
+    registries: &[PluginRegistry],
+    language: &str,
+) -> ComponentVersionView {
     let manifest = &component.manifest;
-    let name = manifest
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or(&component.plugin);
+    let name = shown_name_in(manifest, language).unwrap_or(&component.plugin);
     ComponentVersionView {
         plugin: component.plugin.clone(),
         name: name.to_owned(),
         version: component.version.clone(),
         digest: component.digest.clone(),
         authority: component.authority.clone(),
+        author_key: component.author_key.clone(),
         source: component.registry_id.as_ref().map(|id| {
             registries
                 .iter()

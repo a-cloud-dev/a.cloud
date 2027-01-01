@@ -10,8 +10,10 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
 use crate::component_http::managed::EVERYTHING;
+use crate::component_http::store_authors::{asked_about, with_an_author};
 use crate::component_http::store_world::{REGISTRY, Release, Shelf, release};
 use crate::component_http::world::World;
+use crate::helpers::logo;
 
 const PLUGIN: &str = "gallery";
 const BROWSER: &str = "A browser of mine";
@@ -49,14 +51,6 @@ fn app_with_everything() -> Release {
     release.assets.push(("page/page.js", b"export {}".to_vec()));
     release.assets.push(("page/page.json", PAGE.into()));
     release
-}
-
-fn logo() -> Vec<u8> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::new_rgba8(8, 8)
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .expect("a picture");
-    bytes.into_inner()
 }
 
 fn rule(name: &str) -> Value {
@@ -374,6 +368,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[app_with_everything()]);
+    with_an_author(&shelf, PLUGIN, "1.0.0");
     world.subscribe(&shelf).await;
     world.take_offer(PLUGIN).await;
     let mut called = BTreeSet::new();
@@ -381,6 +376,8 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     first.extend(calls_of_settings());
     first.push(call("POST /admin/iam/rules", &rule("No links")));
     first.extend(calls_of_a_registry());
+    let accepted = asked_about(&world, &shelf, PLUGIN).await;
+    first.push(call("POST /admin/apps/{id}/author", &accepted));
 
     for one in first {
         called.insert(is_recorded(&world, one).await.1);
@@ -390,9 +387,7 @@ async fn every_excused_change_leaves_the_row_of_the_core() {
     }
     called.extend(calls_of_groups(&world).await);
     called.extend(calls_of_invitations(&world).await);
-    let off = json!({ "enabled": false });
-    let path = format!("/admin/apps/{PLUGIN}/enabled");
-    assert_eq!(world.admin_send("PUT", &path, off).await.0, 302);
+    world.turn_off(PLUGIN).await;
     called.extend(calls_of_managers(&world).await);
 
     let excused: BTreeSet<String> = written_by_the_core().into_keys().collect();

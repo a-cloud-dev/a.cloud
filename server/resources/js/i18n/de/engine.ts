@@ -35,6 +35,7 @@ export const de = {
   'admin.engine.plugins.review': 'Änderungen prüfen',
   'admin.engine.version.source': 'Quelle: {name}',
   'admin.engine.version.digest': 'Prüfsumme',
+  'admin.engine.version.author': 'Schlüssel des Autors',
   'admin.engine.version.required': 'Benötigt',
   'admin.engine.version.optional': 'Kann nutzen',
   'admin.engine.version.offers': 'Bietet an',

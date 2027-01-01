@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ComponentEdgeView;
+use crate::{AppAuthorQuestionView, ComponentEdgeView};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
@@ -187,6 +189,7 @@ pub struct StoreOfferView {
     pub is_newly_taking_copies: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
+    pub refused: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -207,6 +210,7 @@ pub struct StoreAppView {
     pub offer: Option<StoreOfferView>,
     pub source: Option<String>,
     pub sources: Vec<StoreSourceView>,
+    pub author_question: Option<AppAuthorQuestionView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

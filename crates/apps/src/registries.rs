@@ -10,6 +10,7 @@ use acloud_base::secret::unix_now;
 use acloud_base::{Error, Result};
 
 use super::DEFAULT_COMPONENT_SCOPE;
+use super::authors::{self, KeyChange};
 use super::door::{Named, enter_source, read_source};
 use super::error::ComponentError;
 use super::generations::lock_scope;
@@ -131,6 +132,7 @@ pub struct ReadIndex<'a> {
     pub content: &'a Value,
     pub made_at: Option<i64>,
     pub withdrawn: &'a [Withdrawal],
+    pub key_changes: &'a [KeyChange],
 }
 
 #[derive(sqlx::FromRow)]
@@ -174,7 +176,8 @@ pub async fn keep_index(
     .bind(index.made_at)
     .execute(&mut *c)
     .await?;
-    Ok(take_over(tx, &source.id, index.withdrawn, operator).await?)
+    take_over(tx, &source.id, index.withdrawn, operator).await?;
+    authors::take_over(tx, &source.id, index.key_changes, operator).await
 }
 
 pub async fn still_current(tx: &mut Tx, source: &PluginRegistry, by: &By<'_>) -> Result<()> {

@@ -134,6 +134,7 @@ mod tests {
             is_newly_taking_copies: false,
             turns_on: false,
             blocked: None,
+            refused: None,
         }
     }
 

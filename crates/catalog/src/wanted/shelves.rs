@@ -17,6 +17,7 @@ use crate::choice::Offered;
 use crate::newest::best_of;
 use crate::package::{Package, fetch};
 use crate::standing::Standing;
+use crate::sync::changes_of;
 use crate::token::client_for;
 
 pub(super) struct Shelves<'a> {
@@ -24,6 +25,7 @@ pub(super) struct Shelves<'a> {
     sources: &'a BTreeMap<String, PluginRegistry>,
     tells_why: bool,
     read: BTreeMap<String, RegistryIndex>,
+    skipped: Vec<String>,
 }
 
 fn lists(index: &RegistryIndex, app: &str) -> bool {
@@ -78,7 +80,12 @@ impl<'a> Shelves<'a> {
             sources,
             tells_why,
             read: BTreeMap::new(),
+            skipped: Vec::new(),
         }
+    }
+
+    pub(super) fn into_skipped(self) -> Vec<String> {
+        self.skipped
     }
 
     fn unread(&self, what: &str, why: &dyn Display) -> PlanError {
@@ -122,7 +129,11 @@ impl<'a> Shelves<'a> {
                 Err(ComponentError::Core(error)) => return Err(error.into()),
                 judged => judged.map_err(|why| self.unread(&what, &why))?,
             }
-            let (sound, _) = index.with_sound_names();
+            let (sound, problems) = index.checked();
+            if self.tells_why {
+                let told = problems.iter().map(|why| format!("{what} lists {why}."));
+                self.skipped.extend(told);
+            }
             self.read.insert(source.id.clone(), sound);
         }
         Ok(&self.read[&source.id])
@@ -169,10 +180,12 @@ impl<'a> Shelves<'a> {
                 .ok_or_else(|| wrong(format!("There is no source {name} for {id}.")))?,
             None => self.only_source(id).await?,
         };
-        let entry = chosen(self.index(source).await?, &source.id, (id, version))?;
+        let index = self.index(source).await?;
+        let entry = chosen(index, &source.id, (id, version))?;
         Ok(Offered {
             registry: source.clone(),
             entry: entry.clone(),
+            key_changes: changes_of(&index.key_changes, id),
         })
     }
 

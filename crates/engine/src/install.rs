@@ -244,5 +244,6 @@ pub(super) fn staging<'a>(
         migrations: &app.migrations,
         files,
         registry_id: app.source.as_deref(),
+        author: app.author.as_ref(),
     }
 }

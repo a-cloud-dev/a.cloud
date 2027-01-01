@@ -80,20 +80,24 @@ fn sources(planned: &Planned, wanted: &WantedState) -> Vec<PlannedSource> {
     all.collect()
 }
 
+fn first_view(planned: &Planned, wanted: &WantedState) -> ManagePlanView {
+    ManagePlanView {
+        version: PLAN_VERSION,
+        seen: String::new(),
+        revision: planned.revision,
+        is_changing: false,
+        sources: sources(planned, wanted),
+        pools: planned.pools.shown.clone(),
+        apps: planned.apps.clone(),
+        notes: [planned.notes.as_slice(), &planned.skipped].concat(),
+    }
+}
+
 impl Desk<'_> {
     async fn prepared(&self, wanted: &WantedState) -> Result<Prepared, Problem> {
         let by = self.operator.by(self.cloud);
         let planned = plan_set(&at(self.cloud, self.client), &by, wanted).await?;
-        let mut view = ManagePlanView {
-            version: PLAN_VERSION,
-            seen: String::new(),
-            revision: planned.revision,
-            is_changing: false,
-            sources: sources(&planned, wanted),
-            pools: planned.pools.shown,
-            apps: planned.apps,
-            notes: planned.notes,
-        };
+        let mut view = first_view(&planned, wanted);
         view.notes.extend(self.half_way().await?);
         let mut change = SetChange {
             revision: planned.revision,
@@ -131,7 +135,11 @@ impl Desk<'_> {
         }
         let changes = self.runtime.changes(self.operator.clone()).await?;
         let tried = changes.try_set(change).await.map_err(Problem::from);
-        let (change, tried) = tried.map_err(|problem| problem.with_everything_new(&view))?;
+        let (change, tried) = tried.map_err(|problem| {
+            problem
+                .with_everything_new(&view)
+                .with_skipped(&planned.skipped)
+        })?;
         let problems = parts::consequences(&mut view, (wanted, &planned.manifests), tried);
         if !problems.is_empty() {
             return Err(Problem::wrong(problems));

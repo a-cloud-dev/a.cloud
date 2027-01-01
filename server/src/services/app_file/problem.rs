@@ -16,6 +16,8 @@ const TOO_MANY_VALUES: &str = "Ten values for a secret were not the stored one. 
      none is compared, not even the right one. A key with apps:approve can go on.";
 const NEEDS_APPROVAL: &str = "needs_approval";
 
+const BY_THE_AUTHOR: [&str; 3] = ["other_author", "former_author", "left_by_other_author"];
+
 pub(crate) enum Problem {
     Told(u16, Box<ManageProblem>),
     Other(Failure),
@@ -78,6 +80,16 @@ impl Problem {
             problem.problems = new;
         }
         Self::Told(status, problem)
+    }
+
+    pub(super) fn with_skipped(self, skipped: &[String]) -> Self {
+        match self {
+            Self::Told(status, mut problem) if BY_THE_AUTHOR.contains(&problem.code.as_str()) => {
+                problem.problems.extend_from_slice(skipped);
+                Self::Told(status, problem)
+            }
+            other => other,
+        }
     }
 
     fn with_sources_left(self, sources: &[String]) -> Self {

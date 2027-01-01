@@ -1,4 +1,5 @@
 mod activation;
+mod authors;
 mod backup;
 mod clock;
 mod concurrency;

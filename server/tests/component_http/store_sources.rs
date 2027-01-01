@@ -1,3 +1,4 @@
+use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
@@ -206,4 +207,25 @@ async fn an_early_version_is_offered_only_to_whoever_runs_one() {
     let card = shown(&world, "").await["card"].clone();
     assert_eq!(card["state"], "update");
     assert_eq!(card["version"], "2.0.0-beta.2");
+}
+
+#[tokio::test]
+async fn the_page_of_trust_calls_an_app_by_its_name_in_the_language_of_the_reader() {
+    let (world, _shelf) = stocked(&[release(APP, "1.0.0", Fixture::Tail)]).await;
+    world.take_offer(APP).await;
+
+    for (language, expected) in [("en", "App chain-tail"), ("de", "Programm chain-tail")] {
+        let response = world
+            .app
+            .get("/admin/store")
+            .acting_as(&world.admin)
+            .header("x-acloud-zone", "admin")
+            .header("accept-language", language)
+            .await;
+        response.assert_ok();
+        let page = response.assert_inertia();
+        let engine = page.prop("engine").expect("the page of trust");
+
+        assert_eq!(engine["versions"][0]["name"], expected);
+    }
 }

@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_apps::{ComponentError, DEFAULT_COMPONENT_SCOPE};
-use acloud_base::Tx;
+use acloud_base::{Refused, Tx};
 use acloud_people::By;
 use acloud_plugins::offers::is_beyond;
 use acloud_plugins::{BeginsSection, PluginManifest, Taken};
@@ -46,7 +46,15 @@ pub async fn unavailable(
         is_newly_taking_copies: false,
         turns_on: false,
         blocked: Some(reason),
+        refused: None,
     })
+}
+
+fn coded(refused: Refused) -> BTreeMap<String, String> {
+    let code = ("management".to_owned(), refused.code.to_owned());
+    let parts = refused.parts.into_iter();
+    let parts = parts.map(|(part, value)| (part.to_owned(), value));
+    std::iter::once(code).chain(parts).collect()
 }
 
 struct Asked {
@@ -81,6 +89,8 @@ pub async fn offer(
         ..
     } = asked.wired;
     let permissions = asked.permissions;
+    let heard_refused = heard.blocked.as_ref().and_then(ComponentError::refused);
+    let refused = heard_refused.filter(|_| asked.blocked.is_none());
     let is_newly_taking_copies = installed
         .and_then(manifest_of)
         .is_some_and(|before| takes_copies(&package.manifest) && !takes_copies(&before));
@@ -111,7 +121,10 @@ pub async fn offer(
         is_sending_personal_data,
         is_newly_taking_copies,
         turns_on: installed.is_some_and(|record| !record.enabled),
-        blocked: asked.blocked.or(heard.blocked),
+        blocked: asked
+            .blocked
+            .or(heard.blocked.map(|error| error.to_string())),
+        refused: refused.map(coded),
     })
 }
 

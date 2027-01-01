@@ -65,6 +65,7 @@ impl Package {
                 migrations: &[],
                 files: &[],
                 registry_id: None,
+                author: None,
             },
             capabilities,
             connections,

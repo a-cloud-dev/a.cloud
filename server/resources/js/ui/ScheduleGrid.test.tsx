@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ScheduleGrid, type ScheduleEntry, type ScheduleGridProps } from './ScheduleGrid'
 import { ScheduleTextContext } from './schedule/context'
 import { EntryList } from './schedule/EntryList'
@@ -79,6 +79,9 @@ const nothing = () => undefined
 const NOW = Date.parse('2026-06-17T10:00:00Z')
 
 describe('month and list of a schedule', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ['Date'] }))
+  afterEach(() => vi.useRealTimers())
+
   const entries = [entry('trip', '2026-06-16', '2026-06-19', { allDay: true }), entry('call', '2026-06-17T08:00:00Z', '2026-06-17T09:00:00Z', { title: '' })]
 
   test('the month draws a long entry once per week, counts it on every day and names an entry without a title', () => {

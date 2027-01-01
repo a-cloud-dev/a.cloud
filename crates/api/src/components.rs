@@ -116,6 +116,7 @@ pub struct ComponentVersionView {
     pub version: String,
     pub digest: String,
     pub authority: String,
+    pub author_key: Option<String>,
     pub source: Option<String>,
     pub trusted: bool,
     pub enabled: bool,

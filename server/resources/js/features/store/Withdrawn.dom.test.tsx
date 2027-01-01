@@ -25,7 +25,7 @@ const stopped: AppWithdrawalView = { version: '1.0.0', reason: 'It loses mail.',
 
 const app = (changes: Partial<AdminAppView>): AdminAppView => ({
   card: { id: 'tides', name: 'Tides', summary: '', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: true, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null, mustChooseSource: false },
-  installedVersion: '1.0.0',
+  installedVersion: '1.0.0', publisher: '', source: null, authorQuestion: null,
   isEnabled: false,
   withdrawn: stopped,
   permissions: [],

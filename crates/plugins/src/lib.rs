@@ -24,7 +24,8 @@ pub use package::{
     is_field_interface, require_public_key, sanitize_entry_path, sha256_hex, sign_bytes,
     verify_component_package, verify_signature,
 };
-pub use registry::{FetchIndexResult, RegistryClient};
 pub use registry::{
-    RegistryIndex, RegistryPackageEntry, RegistryToken, TokenFault, WithdrawnEntry,
+    AuthorSignature, KeyChange, RegistryIndex, RegistryPackageEntry, RegistryToken, TokenFault,
+    WithdrawnEntry,
 };
+pub use registry::{FetchIndexResult, RegistryClient};

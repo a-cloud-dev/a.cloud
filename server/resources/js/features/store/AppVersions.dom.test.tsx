@@ -30,7 +30,7 @@ const version = (name: string, unusable: AppVersionFault | null, isCurrent = fal
 
 const app = (versions: AdminAppVersionView[]): AdminAppView => ({
   card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null, mustChooseSource: false },
-  installedVersion: '3.0.0', isEnabled: true, withdrawn: null, permissions: [], subscriptions: [], turnedOff: [], worksWithout: [], versions, secrets: [], secretHosts: [], keys: [], servers: [], settings: [], opens: [], begins: [], reading: null, management: { managed: null, stop: null, ended: [] }, revision: 4,
+  installedVersion: '3.0.0', publisher: '', source: null, authorQuestion: null, isEnabled: true, withdrawn: null, permissions: [], subscriptions: [], turnedOff: [], worksWithout: [], versions, secrets: [], secretHosts: [], keys: [], servers: [], settings: [], opens: [], begins: [], reading: null, management: { managed: null, stop: null, ended: [] }, revision: 4,
 })
 
 const show = (versions: AdminAppVersionView[]) => act(async () => root.render(<AppVersions app={app(versions)} />))

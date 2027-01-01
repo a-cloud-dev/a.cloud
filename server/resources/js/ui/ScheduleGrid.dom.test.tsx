@@ -1,11 +1,14 @@
 import { act, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { ScheduleGrid, type ScheduleEntry } from './ScheduleGrid'
+import { ensureTemporal } from './schedule/temporal'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const stops: (() => void)[] = []
+
+beforeAll(ensureTemporal)
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 

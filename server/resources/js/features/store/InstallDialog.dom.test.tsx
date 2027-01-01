@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import type { StoreConnectionView, StoreOfferView } from '@/types/api'
+import { loadLocale, setLocale } from '@/i18n'
 import { InstallDialog } from './InstallDialog'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -17,6 +18,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
+  setLocale('en')
 })
 
 const connection = (consumer: string, changes: Partial<StoreConnectionView>): StoreConnectionView => ({
@@ -44,6 +46,7 @@ const offer = (changes: Partial<StoreOfferView>): StoreOfferView => ({
   isNewlyTakingCopies: false,
   turnsOn: false,
   blocked: null,
+  refused: null,
   ...changes,
 })
 
@@ -86,4 +89,16 @@ test('an update that begins to take copies of files says so', async () => {
 
   await show(offer({ isNewlyTakingCopies: true }))
   expect(document.body.textContent).toContain('copies of files')
+})
+
+test.each([
+  ['other_author', 'Diese Version von shop ist nicht vom Autor der installierten App.'],
+  ['former_author', 'Diese Version von shop ist mit einem früheren Schlüssel ihres Autors signiert. Warte auf eine neue Version.'],
+  ['left_by_other_author', 'Diese Version ist nicht vom Autor der App shop, deren Daten noch hier sind. Lösche diese Daten zuerst im App Store.'],
+])('a refusal by the author is said in the language of the page: %s', async (management, words) => {
+  await loadLocale('de')
+  setLocale('de')
+  await show(offer({ blocked: 'This version is refused.', refused: { management, app: 'shop' } }))
+  expect(document.querySelector('[role=alert]')?.textContent).toContain(words)
+  expect(document.body.textContent).not.toContain('This version is refused.')
 })

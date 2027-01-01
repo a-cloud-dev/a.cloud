@@ -65,6 +65,12 @@ pub struct Entry {
     #[serde(default)]
     pub connects: BTreeMap<String, Connect>,
     pub lookups: Option<Reason>,
+    #[serde(default)]
+    pub serves: Vec<Served>,
+    #[serde(default)]
+    pub signing: BTreeMap<String, Signing>,
+    #[serde(default)]
+    pub reads_all: Vec<ReadsAll>,
     pub download_url: String,
 }
 
@@ -110,6 +116,23 @@ pub enum Hosts {
 
 #[derive(Deserialize)]
 pub struct Reason {
+    pub why: Translated,
+}
+
+#[derive(Deserialize)]
+pub struct Served {
+    pub path: String,
+}
+
+#[derive(Deserialize)]
+pub struct Signing {
+    pub kind: Option<String>,
+    pub why: Translated,
+}
+
+#[derive(Deserialize)]
+pub struct ReadsAll {
+    pub kinds: Vec<String>,
     pub why: Translated,
 }
 

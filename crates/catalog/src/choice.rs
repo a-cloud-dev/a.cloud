@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acloud_api::StoreSourceView;
-use acloud_apps::{InstalledPlugin, PluginArtwork, PluginRegistry};
+use acloud_apps::{InstalledPlugin, KeyChange, PluginArtwork, PluginRegistry};
 use acloud_plugins::RegistryPackageEntry;
 use acloud_plugins::listing::Listing;
 
@@ -13,6 +13,7 @@ const OWN_STORE: &str = "official";
 pub struct Offered {
     pub registry: PluginRegistry,
     pub entry: RegistryPackageEntry,
+    pub key_changes: Vec<KeyChange>,
 }
 
 pub(crate) struct Listed {
@@ -23,7 +24,7 @@ pub(crate) struct Listed {
 impl Listed {
     pub(crate) fn new(
         registry: &PluginRegistry,
-        entry: RegistryPackageEntry,
+        (entry, key_changes): (RegistryPackageEntry, Vec<KeyChange>),
         stored: &[PluginArtwork],
     ) -> Self {
         let is_listed = |file: &&PluginArtwork| {
@@ -42,6 +43,7 @@ impl Listed {
             offered: Offered {
                 registry: registry.clone(),
                 entry,
+                key_changes,
             },
         }
     }
@@ -110,7 +112,9 @@ impl App {
         self.name.clone_from(&entry.name);
         self.description.clone_from(&entry.description);
         self.category.clone_from(&entry.category);
-        self.publisher.clone_from(&entry.author);
+        if self.installed.is_none() {
+            self.publisher.clone_from(&entry.author);
+        }
         self.version.clone_from(&entry.version);
         if entry.listing != Listing::default() {
             self.listing = entry.listing.clone();
@@ -120,6 +124,11 @@ impl App {
 
     pub(crate) fn must_choose_source(&self) -> bool {
         self.sources.len() > 1
+    }
+
+    pub fn source(&self) -> Option<String> {
+        let offered = self.offered.as_ref()?;
+        Some(offered.registry.name.clone())
     }
 
     pub(crate) fn sources(&self) -> Vec<StoreSourceView> {

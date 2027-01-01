@@ -120,6 +120,9 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::NeedsTakeover { .. }
         | ComponentError::NeedsAllowance { .. }
         | ComponentError::Distrusted { .. }
+        | ComponentError::OtherAuthor { .. }
+        | ComponentError::FormerAuthor { .. }
+        | ComponentError::LeftByOtherAuthor { .. }
         | ComponentError::Stopped(_)
         | ComponentError::NeedsApproval { .. }) => {
             let refused = managed.refused().map(management_refusal);

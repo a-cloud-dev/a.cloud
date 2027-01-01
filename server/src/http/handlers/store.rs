@@ -1,6 +1,7 @@
 use crate::http::handlers::file_content::share_of;
 use acloud_api::{
-    AdminRemovedAppView, InstallationState, StoreAppState, StoreOfferView, StoreSection,
+    AdminRemovedAppView, InstallationState, StoreAppState, StoreAppView, StoreOfferView,
+    StoreSection,
 };
 use acloud_apps::{PluginArtwork, release_day};
 use acloud_base::secret::unix_now;
@@ -19,6 +20,7 @@ use laravel::prelude::*;
 
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_app_author;
 use crate::http::handlers::installing;
 use crate::services::catalog::{at, load_for};
 use crate::services::component_runtime::Engine;
@@ -157,7 +159,10 @@ async fn app_data(
     } else {
         None
     };
-    let app = found.view(app, offer);
+    let app = StoreAppView {
+        author_question: admin_app_author::asked(&cloud, &id).await?,
+        ..found.view(app, offer)
+    };
     Ok(json!({ "app": app, "installations": installations }))
 }
 

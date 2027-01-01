@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
-import { Allows, AppMark, AppNeeds, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, problemOf, Sources } from '@/features/store/light'
+import { Allows, AppMark, AppNeeds, appHref, AuthorQuestion, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, Origin, problemOf, Sources } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
@@ -25,7 +25,6 @@ function Facts({ app }: { app: StoreAppView }) {
       <Properties>
         {app.card.category === '' ? null : <Property label={t('store.category')}>{category(t, app.card.category).label}</Property>}
         <Property label={t('store.version')}>{app.card.version}</Property>
-        {app.publisher === '' ? null : <Property label={t('store.publisher')}>{app.publisher}</Property>}
         {app.languages.length === 0 ? null : <Property label={t('store.languages')}>{languageNames(app.languages, locale)}</Property>}
         {app.licencesUrl === null ? null : (
           <Property label={t('store.licences')}>
@@ -99,6 +98,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           <div className="min-w-48 flex-1">
             <PageTitle>{card.name}</PageTitle>
             <p className="text-base text-muted-foreground">{card.summary}</p>
+            <Origin publisher={app.publisher} source={app.source} />
           </div>
           <div className="flex shrink-0 gap-2">
             {isAdmin && card.state !== 'available' ? (
@@ -110,6 +110,7 @@ export default function App({ app, installations }: { app: StoreAppView; install
           </div>
         </div>
         <Installations list={installations} about={card.id} />
+        <AuthorQuestion id={card.id} name={card.name} question={app.authorQuestion} />
         {problem ? <Callout>{problem}</Callout> : null}
         <AppNeeds id={card.id} name={card.name} needs={card.needs} />
         <Sources app={app} />

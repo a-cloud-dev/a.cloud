@@ -82,6 +82,38 @@ fn text_of_the_list_is_only_ever_text() {
 }
 
 #[test]
+fn what_an_app_serves_signs_and_reads_is_said_in_the_words_of_the_store() {
+    let small = Small::new();
+    let plain = small.build().map(|_| small.page("apps/notes/index.html"));
+    let mut entry = listed("notes", "Notes", "1.0.0");
+    entry["serves"] = json!([{ "path": "/caldav", "name": { "en": "Calendars" } }]);
+    entry["signing"] = json!({
+        "pass": { "kind": "rsa-sha256", "why": { "en": "Signs passes" } },
+        "push": { "why": { "en": "Sends news" } },
+    });
+    entry["readsAll"] = json!([{ "kinds": ["text/calendar"], "why": { "en": "Finds <b>dates" } }]);
+    small.sign(index(vec![entry]));
+
+    small.build().unwrap();
+
+    let (plain, page) = (plain.unwrap(), small.page("apps/notes/index.html"));
+    for (capability, resource, why) in [
+        ("serve", "/caldav", None),
+        ("own-signing", "pass", Some("Signs passes")),
+        ("signing", "push", Some("Sends news")),
+        ("read-all", "text/calendar", Some("Finds &lt;b&gt;dates")),
+    ] {
+        let said = acloud_rights::capability_sentence(capability, Some(resource), "en");
+        let title = said.title.replace('"', "&quot;");
+        let reason = why.map(|why| format!("{}. The app says: {why}.", said.hint));
+        for part in [title, reason.unwrap_or(said.hint)] {
+            assert!(page.contains(&part), "{part}");
+            assert!(!plain.contains(&part), "{part}");
+        }
+    }
+}
+
+#[test]
 fn an_address_outside_the_registry_stops_the_build() {
     for address in [
         "https://evil.example/x.webp",

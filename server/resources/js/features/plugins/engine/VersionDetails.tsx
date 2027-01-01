@@ -37,6 +37,11 @@ export function VersionDetails({ version, active }: { version: ComponentVersionV
             {shortDigest(version.digest)}
           </code>
         </Property>
+        {version.authorKey === null ? null : (
+          <Property label={t('admin.engine.version.author')}>
+            <code className="font-mono text-xs break-all">{version.authorKey}</code>
+          </Property>
+        )}
         <Property label={t('admin.engine.version.required')}>
           <Names names={imported(true)} empty={nothing} />
         </Property>

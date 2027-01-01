@@ -28,6 +28,7 @@ pub fn staging<'a>(app: &'a ArtifactRef, manifest: &'a serde_json::Value) -> Com
         migrations: &[],
         files: &[],
         registry_id: None,
+        author: None,
     }
 }
 
@@ -51,6 +52,7 @@ pub fn index(made_at: Option<i64>, withdrawn: &[Withdrawal]) -> ReadIndex<'_> {
         content: &NOTHING,
         made_at,
         withdrawn,
+        key_changes: &[],
     }
 }
 
