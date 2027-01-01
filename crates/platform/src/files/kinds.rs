@@ -20,8 +20,9 @@ const WHY: &str = "SELECT coalesce(section.value -> 'why' ->> $2, section.value 
     CROSS JOIN LATERAL jsonb_array_elements(
         coalesce(m.manifest_json -> 'reads_all', '[]'::jsonb)) AS section(value)
     WHERE m.plugin_id = $1 LIMIT 1";
-const GRANT: &str = "SELECT kinds, with_shared, given_at FROM plugin_kind_grants
-    WHERE tenant = $1 AND plugin_id = $2 AND person_id = $3";
+const GRANT: &str = "SELECT g.kinds, g.with_shared, g.given_at FROM plugin_kind_grants g
+    JOIN users u ON u.id = g.person_id AND NOT u.is_disabled
+    WHERE g.tenant = $1 AND g.plugin_id = $2 AND g.person_id = $3";
 const GIVE: &str = "INSERT INTO plugin_kind_grants
     (tenant, plugin_id, person_id, kinds, with_shared, given_at, compare_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7)

@@ -3445,6 +3445,7 @@ tests = [
   "crates/platform/tests/suite/reading_still.rs::only_what_the_app_may_still_read_is_answered",
   "crates/platform/tests/suite/reading_still.rs::inside_an_agents_call_only_its_folders_answer",
   "crates/platform/tests/suite/reading_still.rs::a_guest_cannot_name_a_person_and_more_than_500_are_refused",
+  "crates/platform/tests/suite/reading_away.rs::a_file_somebody_else_gave_the_app_is_not_read_for_a_disabled_person",
 ]
 [feature.ui]
 route = "/account/app-files"

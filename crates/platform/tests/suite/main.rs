@@ -111,6 +111,8 @@ mod reading;
 #[cfg(test)]
 mod reading_all;
 #[cfg(test)]
+mod reading_away;
+#[cfg(test)]
 mod reading_compare;
 #[cfg(test)]
 mod reading_cures;

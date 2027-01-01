@@ -13,6 +13,8 @@ use acloud_rights::{
     Call as Invocation, Error as CapabilityError, Principal, Result as CapabilityResult,
 };
 
+const IS_ENABLED: &str = "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled)";
+
 pub(super) struct Access {
     pub(super) grantor: i64,
     pub(super) since: i64,
@@ -190,6 +192,10 @@ impl FileAccess {
         let mut reader = Reader::given(holder, Some(person));
         reader.with_kinds = true;
         let mut c = self.db.acquire().await?;
+        let is_enabled = sqlx::query_scalar(IS_ENABLED).bind(person);
+        if !is_enabled.fetch_one(&mut *c).await? {
+            return Ok(HashSet::new());
+        }
         let readable = self.access_on(&mut c, reader, nodes).await?;
         let mut found: HashSet<i64> = readable.into_keys().collect();
         if let Some(key) = by.agent_key {
