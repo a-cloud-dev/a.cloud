@@ -3,6 +3,7 @@ mod signature;
 pub(crate) mod wire;
 
 pub use receive::{Hook, HookRefusal, Report};
+pub(crate) use signature::same;
 
 use std::sync::Arc;
 

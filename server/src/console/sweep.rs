@@ -3,7 +3,9 @@ use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use acloud_core::jobs::Job;
+use acloud_core::servers::Work;
 use acloud_files::locks;
+use acloud_rights::resources::sweep_kept;
 use laravel::prelude::Inject;
 
 use crate::services::page_files;
@@ -15,6 +17,9 @@ const SECONDS_PER_DAY: i64 = 86_400;
 
 pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     page_files::share_or_warn(&cloud.page_files).await;
+    if !cloud.servers.duty().does(Work::Storage) {
+        return Ok(());
+    }
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
@@ -55,6 +60,13 @@ async fn sweep_locks(cloud: &Cloud) -> acloud_base::Result<u64> {
     Ok(locks)
 }
 
+async fn sweep_rights(cloud: &Cloud) -> acloud_base::Result<u64> {
+    let mut tx = cloud.base.begin();
+    let swept = sweep_kept(tx.conn().await?).await?;
+    tx.commit().await?;
+    Ok(swept)
+}
+
 async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
     let sessions = &cloud.identity.sessions;
     let purged = failed.check(
@@ -67,9 +79,14 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         "places of sign-ins",
         cloud.identity.guesses.prune_places().await,
     );
+    let rights = failed.check("rights never applied", sweep_rights(cloud).await);
     let questions = failed.check(
         "questions of the assistant",
         cloud.confirmations.forget_expired().await,
+    );
+    let installations = failed.check(
+        "finished installations",
+        cloud.installations.forget_finished().await,
     );
     let cutoff = unix_now() - AGENT_CALL_DAYS * SECONDS_PER_DAY;
     let calls = failed.check("agent calls", cloud.agents.prune_calls(cutoff).await);
@@ -78,7 +95,9 @@ async fn prune_records(cloud: &Cloud, failed: &mut Failed) {
         idle,
         ended,
         places,
+        rights,
         questions,
+        installations,
         calls,
         "records pruned"
     );

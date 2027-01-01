@@ -1,3 +1,4 @@
+mod app_file;
 mod app_reading;
 mod app_store;
 mod backup;
@@ -35,4 +36,16 @@ pub fn register(commands: &mut Commands) {
         .add::<create_user::CreateUser>()
         .add::<key_check::KeyCheck>()
         .add::<open_network::OpenNetwork>();
+    register_without_a_server(commands);
+}
+
+pub fn register_without_a_server(commands: &mut Commands) {
+    app_file::register(commands);
+}
+
+pub fn needs_no_server(arguments: impl Iterator<Item = String>) -> bool {
+    let mut words = arguments.filter(|word| !word.starts_with('-'));
+    words
+        .next()
+        .is_some_and(|command| app_file::is_named(&command))
 }

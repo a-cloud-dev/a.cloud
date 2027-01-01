@@ -7,7 +7,7 @@ use super::DEFAULT_COMPONENT_SCOPE;
 use super::artifacts::ComponentStaging;
 use super::door::Entered;
 use super::error::ComponentError;
-use super::widens::alone;
+use super::widens::{alone, says};
 
 const TEXTS: [&str; 5] = ["about", "name", "names", "text", "title"];
 const CONDITIONS: &str = "needs";
@@ -87,25 +87,36 @@ fn require_no_wider(
     }
 }
 
+pub fn more_by_itself(
+    before: Option<&Value>,
+    now: &Value,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let wider = alone().filter(move |section| {
+        let known = before.map(|before| reach_in(section, before));
+        !reach_in(section, now).is_subset(&known.unwrap_or_default())
+    });
+    wider.map(|section| (section, says(section)))
+}
+
 fn reach(manifest: &Value) -> BTreeSet<String> {
-    let mut found = BTreeSet::new();
-    for section in alone() {
-        match manifest.get(section) {
-            Some(Value::Array(tools)) if section == "tools" => {
-                found.extend(tools.iter().flat_map(uses_of));
-            }
-            Some(Value::Array(entries)) => {
-                found.extend(entries.iter().flat_map(|entry| said(section, entry)));
-            }
-            Some(Value::Object(parts)) => {
-                for (name, part) in parts {
-                    found.extend(named(&format!("{section} {name}"), part));
-                }
-            }
-            _ => {}
-        }
+    alone()
+        .flat_map(|section| reach_in(section, manifest))
+        .collect()
+}
+
+fn reach_in(section: &str, manifest: &Value) -> BTreeSet<String> {
+    match manifest.get(section) {
+        Some(Value::Array(tools)) if section == "tools" => tools.iter().flat_map(uses_of).collect(),
+        Some(Value::Array(entries)) => entries
+            .iter()
+            .flat_map(|entry| said(section, entry))
+            .collect(),
+        Some(Value::Object(parts)) => parts
+            .iter()
+            .flat_map(|(name, part)| named(&format!("{section} {name}"), part))
+            .collect(),
+        _ => BTreeSet::new(),
     }
-    found
 }
 
 fn named(place: &str, part: &Value) -> Vec<String> {
@@ -128,7 +139,9 @@ fn uses_of(tool: &Value) -> Vec<String> {
 }
 
 fn said(place: &str, entry: &Value) -> Vec<String> {
-    let Value::Object(fields) = without_texts(entry) else {
+    let mut entry = without_texts(entry);
+    entry.sort_all_objects();
+    let Value::Object(fields) = entry else {
         return vec![format!("{place} {entry}")];
     };
     let (lists, whole): (Map<_, _>, Map<_, _>) = fields

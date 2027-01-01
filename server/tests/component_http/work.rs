@@ -11,7 +11,7 @@ use super::fixtures::Fixture;
 use super::world::{self, World};
 use crate::support;
 
-const BUSY: &str = "worker-busy";
+pub(super) const BUSY: &str = "worker-busy";
 const LISTENER: &str = "worker-listener";
 const CALLER: &str = "worker-caller";
 const VAULT: &str = "worker-vault";
@@ -74,17 +74,27 @@ async fn invocation(world: &World, plugin: &str, digest: &str, principal: Princi
 }
 
 pub(super) async fn enqueue(world: &World, plugin: &str, digest: &str, input: &str, count: usize) {
+    let jobs = vec![None; count];
+    enqueue_keyed(world, (plugin, digest), input, &jobs).await;
+}
+
+pub(super) async fn enqueue_keyed(
+    world: &World,
+    (plugin, digest): (&str, &str),
+    input: &str,
+    keys: &[Option<&str>],
+) {
     let cloud = world.app.resolve::<Cloud>().await;
     let queue = WorkQueue::new(cloud.db.clone());
     let service = Principal::Service(plugin.to_owned());
     let invocation = invocation(world, plugin, digest, service).await;
     let mut effects = Vec::new();
-    for _ in 0..count {
+    for key in keys {
         let job = NewJob {
             name: "run".into(),
             input: input.to_owned(),
             run_at: None,
-            key: None,
+            key: key.map(str::to_owned),
         };
         effects.push(queue.job(&invocation, job).await.expect("job"));
     }

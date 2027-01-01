@@ -11,7 +11,7 @@ async fn an_app_is_installed_while_all_places_are_taken_and_waits_for_one() {
     let others: Vec<(&'static str, u16)> = free_ports::<PLACES>()
         .into_iter()
         .zip(1..)
-        .map(|(port, number)| (&*format!("scanner-{number}").leak(), port))
+        .map(|(port, number)| (&*format!("scanner-n{number}").leak(), port))
         .collect();
     let releases: Vec<Release> = others
         .iter()

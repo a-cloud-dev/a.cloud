@@ -18,6 +18,7 @@ const MARK: &str = "SAVEPOINT acloud_mark";
 const KEEP_MARK: &str = "RELEASE SAVEPOINT acloud_mark";
 const UNDO_TO_MARK: &str = "ROLLBACK TO SAVEPOINT acloud_mark";
 const EMIT: &str = "SELECT acloud_plugin_host.emit($1, $2)";
+const APPLY: &str = "SELECT acloud_plugin_host.apply($1)";
 
 pub(crate) struct Held {
     pub(crate) connection: PoolConnection<Postgres>,
@@ -221,6 +222,32 @@ impl Session {
         }
         self.transaction = Transaction::Open(open);
         self.commit().await
+    }
+
+    pub async fn commit_applying<E: Serialize + Sync>(
+        &mut self,
+        token: &str,
+        scope: &str,
+        effects: &[E],
+    ) -> Result<()> {
+        let mut open = self.take()?;
+        if open.has_failed {
+            self.transaction = Transaction::Open(open);
+            return self.commit().await;
+        }
+        let applied = sqlx::query(APPLY)
+            .bind(token)
+            .execute(&mut *open.held.connection)
+            .await;
+        self.transaction = Transaction::Open(open);
+        if let Err(refused) = applied {
+            self.rollback().await?;
+            return Err(error::map(refused));
+        }
+        if effects.is_empty() {
+            return self.commit().await;
+        }
+        self.commit_emitting(scope, effects).await
     }
 
     pub async fn rollback(&mut self) -> Result<()> {

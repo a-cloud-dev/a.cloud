@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 use super::declared::Declared;
 use super::people::PersonActions;
 use super::visible::{Audience, Declarations};
-use super::{Resource, check_reference, owned, unavailable};
+use super::{About, Resource, check_reference, owned, unavailable};
 use crate::identity::{MAX_LOOKUP, speakable};
 use crate::lens::{Granted, Key, PluginRules, Shows};
 use crate::{Call, Error, Result};
@@ -166,9 +166,16 @@ fn require_a_right(
 }
 
 impl Resources {
-    pub async fn speakable_count(&self, invocation: &Call, people: &[i64]) -> Result<usize> {
+    pub async fn speakable_count(
+        &self,
+        invocation: &Call,
+        people: &[i64],
+        about: About<'_>,
+    ) -> Result<usize> {
         let caller = self.rights.asking(invocation).await?;
-        let told = speakable(&self.rights, invocation, caller, people.to_vec()).await?;
+        let mut connection = self.reading(invocation, about).await?;
+        let asked = people.to_vec();
+        let told = speakable(&self.rights, &mut connection, invocation, caller, asked).await?;
         Ok(told.len())
     }
 
@@ -187,14 +194,35 @@ impl Resources {
             )));
         }
         let user = self.rights.asking(invocation).await?;
-        let declared = self.declared(invocation, kind).await?;
+        let about = About::PeopleOf { kind, id };
+        let mut connection = self.reading(invocation, about).await?;
+        self.allowed_on(
+            &mut connection,
+            invocation,
+            user,
+            (kind, id, action),
+            people,
+        )
+        .await
+    }
+
+    pub async fn allowed_on(
+        &self,
+        connection: &mut PgConnection,
+        invocation: &Call,
+        user: Option<i64>,
+        (kind, id, action): (&str, &str, &str),
+        people: &[String],
+    ) -> Result<Vec<String>> {
+        check_reference(kind, id)?;
+        let declared = self.declared(connection, invocation, kind).await?;
         declared.require_known(action)?;
         let resource = owned(invocation, kind, id);
         let asked: Vec<i64> = people.iter().filter_map(|id| id.parse().ok()).collect();
-        let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
-        let found = self
-            .people_on(&invocation.tenant, &resource, &asked, user)
-            .await?;
+        let rules = PluginRules::load(&mut *connection)
+            .await
+            .map_err(unavailable)?;
+        let found = people_on(connection, &invocation.tenant, &resource, &asked, user).await?;
         require_a_right(&found, &rules, &resource, (user, &declared))?;
         let holding = found
             .iter()
@@ -202,7 +230,7 @@ impl Resources {
             .filter(|person| person.may(&rules, &resource, declared.shows(), action))
             .map(|person| person.person)
             .collect();
-        let told = speakable(&self.rights, invocation, user, holding).await?;
+        let told = speakable(&self.rights, connection, invocation, user, holding).await?;
         Ok(told.iter().map(i64::to_string).collect())
     }
 
@@ -236,25 +264,25 @@ impl Resources {
             .await?;
         Ok(seeing.contains(&watcher.user))
     }
+}
 
-    pub(super) async fn people_on(
-        &self,
-        tenant: &str,
-        resource: &Resource,
-        asked: &[i64],
-        caller: Option<i64>,
-    ) -> std::result::Result<Vec<Person>, sqlx::Error> {
-        let wanted: BTreeSet<i64> = asked.iter().copied().chain(caller).collect();
-        let claims: Vec<Claim<'_>> = wanted
-            .into_iter()
-            .map(|person| Claim {
-                tenant,
-                plugin: &resource.owner,
-                kind: &resource.kind,
-                id: &resource.id,
-                person,
-            })
-            .collect();
-        people_claiming(&mut *self.db.acquire().await?, &claims).await
-    }
+pub(super) async fn people_on(
+    connection: &mut PgConnection,
+    tenant: &str,
+    resource: &Resource,
+    asked: &[i64],
+    caller: Option<i64>,
+) -> std::result::Result<Vec<Person>, sqlx::Error> {
+    let wanted: BTreeSet<i64> = asked.iter().copied().chain(caller).collect();
+    let claims: Vec<Claim<'_>> = wanted
+        .into_iter()
+        .map(|person| Claim {
+            tenant,
+            plugin: &resource.owner,
+            kind: &resource.kind,
+            id: &resource.id,
+            person,
+        })
+        .collect();
+    people_claiming(connection, &claims).await
 }

@@ -66,6 +66,17 @@ pub struct ManagerView {
     pub keys: Vec<ManagerKeyView>,
     pub apps: Vec<ManagedThing>,
     pub sources: Vec<ManagedThing>,
+    pub pools: Vec<ManagedThing>,
+    pub running: Vec<RunningSet>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct RunningSet {
+    pub set: String,
+    #[ts(type = "number")]
+    pub since: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -153,10 +164,17 @@ pub struct ManagementView {
     #[ts(type = "number")]
     pub since: i64,
     #[ts(type = "number | null")]
-    pub last_run_at: Option<i64>,
-    #[ts(type = "number | null")]
-    pub key_ended_at: Option<i64>,
+    pub last_seen_at: Option<i64>,
+    pub has_key: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AppManagementView {
+    pub managed: Option<ManagementView>,
     pub stop: Option<ManagementStopView>,
+    pub ended: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -202,13 +220,22 @@ pub struct StopLeftBehind {
     pub stop: ManagementStopView,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum ManagedKind {
+    App,
+    Source,
+    Pool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct EndedManagement {
     pub id: String,
     pub name: String,
-    pub is_source: bool,
+    pub kind: ManagedKind,
     pub manager: String,
     #[ts(type = "number")]
     pub at: i64,

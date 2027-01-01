@@ -3,20 +3,20 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import type { Ask } from './confirm'
-import { capabilityMessage, shortDigest } from './engine'
+import { capabilityMessage, unknownPermission } from './engine'
 import type { EngineActions } from './useEngineActions'
 
 type Props = { engine: ComponentEngineView; names: ReadonlyMap<string, string>; actions: EngineActions; ask: Ask }
 
-function Row({ title, detail, label, disabled, onRevoke }: { title: string; detail: string; label: string; disabled: boolean; onRevoke: () => void }) {
+function Row({ title, detail, disabled, onRevoke }: { title: string; detail: string | null; disabled: boolean; onRevoke: () => void }) {
   const t = useT()
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <div className="min-w-0">
         <p className="text-sm">{title}</p>
-        <p className="break-all font-mono text-xs text-muted-foreground">{detail}</p>
+        {detail === null ? null : <p className="break-all font-mono text-xs text-muted-foreground">{detail}</p>}
       </div>
-      <Button variant="outlined" compact disabled={disabled} aria-label={t('admin.engine.revokeNamed', { what: label })} onClick={onRevoke}>
+      <Button variant="outlined" compact disabled={disabled} aria-label={t('admin.engine.revokeNamed', { what: detail === null ? title : `${title}, ${detail}` })} onClick={onRevoke}>
         {t('admin.engine.revoke')}
       </Button>
     </li>
@@ -26,6 +26,13 @@ function Row({ title, detail, label, disabled, onRevoke }: { title: string; deta
 export function EngineAccess({ engine, names, actions, ask }: Props) {
   const t = useT()
   const nameOf = (plugin: string) => names.get(plugin) ?? plugin
+  const versionOf = (digest: string) => engine.versions.find((version) => version.digest === digest)?.version ?? ''
+  const used = (approval: ComponentApprovalView) =>
+    t('admin.engine.review.uses', {
+      consumer: `${nameOf(approval.consumer)} ${versionOf(approval.consumerDigest)}`.trim(),
+      provider: nameOf(approval.provider),
+      version: versionOf(approval.providerDigest),
+    }).trim()
   const confirmLabel = t('admin.engine.revoke')
 
   const revokeGrant = (grant: ComponentGrantView) =>
@@ -54,21 +61,20 @@ export function EngineAccess({ engine, names, actions, ask }: Props) {
             <Row
               key={`${grant.plugin}:${grant.capability}:${grant.resource ?? ''}`}
               title={`${nameOf(grant.plugin)}: ${meaning}${grant.supported ? '' : ` (${t('admin.engine.unsupported')})`}`}
-              detail={`${grant.capability} ${grant.resource ?? ''}`.trim()}
-              label={`${nameOf(grant.plugin)}, ${grant.capability} ${grant.resource ?? ''}`.trim()}
+              detail={unknownPermission(grant)}
               disabled={actions.busy}
               onRevoke={() => revokeGrant(grant)}
             />
           )
         })}
         {engine.approvals.map((approval) => {
-          const pair = `${nameOf(approval.consumer)} → ${nameOf(approval.provider)}`
+          const title = used(approval)
+          const isRepeated = engine.approvals.filter((other) => used(other) === title).length > 1
           return (
             <Row
               key={`${approval.consumerDigest}:${approval.interface}:${approval.providerDigest}`}
-              title={pair}
-              detail={`${approval.interface} ${shortDigest(approval.consumerDigest)} → ${shortDigest(approval.providerDigest)}`}
-              label={`${pair}, ${shortDigest(approval.providerDigest)}`}
+              title={title}
+              detail={isRepeated ? approval.interface : null}
               disabled={actions.busy}
               onRevoke={() => revokeApproval(approval)}
             />

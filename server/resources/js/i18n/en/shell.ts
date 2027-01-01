@@ -47,4 +47,12 @@ export const enShell = {
   'shell.ai.failed': 'Request failed. Check your AI provider settings.',
   'shell.hotkeys.ai': 'Open AI Assistant',
   'zone.onlyVia': 'Available only via {zone}',
+  'sessions.unknownDevice': 'Unknown device',
+  'notices.newDevice': 'New sign-in from {device} · {ip}',
+  'notices.codesGuessed': 'Many wrong codes were tried for your account, so codes from new networks are paused for up to a day. If that was not you, somebody knows your password: change it now.',
+  'notices.ownPassword': '{app} needs its own password',
+  'notices.appStopped': '{name} {version} was turned off: its source withdrew this version. {reason}',
+  'notices.appWithdrawn': 'The source of {name} withdrew version {version}. {reason}',
+  'notices.registrySilent': 'The app source {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
+  'notices.registryDate': 'The last list of the app source {name} is dated in the future. Until that date, older lists cannot be refused. Check the clock of this server.',
 } as const

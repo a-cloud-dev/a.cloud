@@ -10,6 +10,7 @@ mod files;
 mod generations;
 mod going_back;
 mod held;
+pub mod index_age;
 mod install;
 mod installed;
 mod interface;
@@ -20,13 +21,16 @@ mod live;
 pub mod management;
 mod many;
 mod model;
+pub mod one_managed;
 mod order;
 pub mod pages;
 mod permanent;
 mod permit;
 mod placing;
+pub mod pools;
 mod reach;
 pub mod registries;
+pub mod registry_token;
 mod resolve;
 mod runs;
 mod schema;
@@ -45,6 +49,7 @@ mod turn;
 mod versions;
 mod widens;
 mod wired;
+pub mod withdrawals;
 
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
@@ -55,6 +60,7 @@ pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use files::PackageFile;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
+pub use index_age::IndexFault;
 pub use install::{ComponentInstall, RequestedCapability, install, plan, preview};
 pub use installed::{
     DeviceStoreRight, device_store, installed, installed_app, shown_name, shown_name_in,
@@ -73,12 +79,16 @@ pub use pages::{
 };
 pub use permanent::{OpenPort, PermanentPart, permanent_parts};
 pub use permit::{Change, ComponentGrant, permit};
+pub use reach::more_by_itself;
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
-pub use runs::{Unfinished, begin_run, end_run, give_up_runs, undo_run, unfinished};
+pub use runs::{
+    GivenUp, Running, Unfinished, begin_run, end_run, give_up_runs, give_up_set, running_sets,
+    undo_run, unfinished,
+};
 pub use schema::{Schema, planned, prepare};
 pub use served_table::{LiveBegins, LiveOpener, Served, ServedTable};
 pub use switch::{ComponentPlan, Cutover, Expected, To, plan_switch, switch};

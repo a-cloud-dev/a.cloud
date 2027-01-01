@@ -47,6 +47,14 @@ pub async fn a_server_gone_for(db: &PgPool, server: &str, seconds: i64) -> Resul
     Ok(())
 }
 
+pub async fn age_installations(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE app_installations SET changed_at = changed_at - $1")
+        .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn hide_installations(db: &PgPool, is_hidden: bool) -> Result<()> {
     let statement = if is_hidden {
         "ALTER TABLE app_installations RENAME TO app_installations_away"
@@ -64,6 +72,24 @@ pub async fn age_servers(db: &PgPool, seconds: i64) -> Result<()> {
     .bind(seconds)
     .execute(db)
     .await?;
+    Ok(())
+}
+
+pub async fn age_signs(db: &PgPool, seconds: i64) -> Result<()> {
+    for statement in [
+        "UPDATE pool_signs SET seen_at = seen_at - $1",
+        "UPDATE part_signs SET seen_at = seen_at - $1",
+    ] {
+        sqlx::query(statement).bind(seconds).execute(db).await?;
+    }
+    Ok(())
+}
+
+pub async fn age_work(db: &PgPool, seconds: i64) -> Result<()> {
+    sqlx::query("UPDATE plugin_work SET run_at = run_at - $1 * 1000000")
+        .bind(seconds)
+        .execute(db)
+        .await?;
     Ok(())
 }
 
@@ -291,6 +317,13 @@ pub async fn lose_versions(owner: &PgPool) -> Result<()> {
 pub async fn age_earlier_editions(db: &PgPool, seconds: i64) -> Result<()> {
     sqlx::query("UPDATE plugin_component_earlier_editions SET replaced_at = replaced_at - $1")
         .bind(seconds)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn close_every_source(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE plugin_registries SET enabled = false")
         .execute(db)
         .await?;
     Ok(())

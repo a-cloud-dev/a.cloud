@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use sqlx::PgConnection;
 
 use super::declared::declared_on;
-use super::{Resources, check_reference, unavailable};
+use super::{About, Resources, check_reference, unavailable};
 use crate::lens::{Granted, PluginLens, Reach};
 use crate::{Call, Error, Result};
 
@@ -140,12 +140,22 @@ impl Resources {
     ) -> Result<AccessiblePage> {
         check_page(kind, after, limit)?;
         let user = self.rights.person(invocation).await?;
-        let mut conn = self.db.acquire().await?;
-        let declared = declared_on(&mut conn, invocation, kind).await?;
-        declared.require_known(action)?;
-        let lens = PluginLens::load(&mut conn, user)
+        let mut conn = self.reading(invocation, About::Anything).await?;
+        self.accessible_on(&mut conn, invocation, user, (kind, action, after, limit))
             .await
-            .map_err(unavailable)?;
+    }
+
+    pub async fn accessible_on(
+        &self,
+        conn: &mut PgConnection,
+        invocation: &Call,
+        user: i64,
+        (kind, action, after, limit): (&str, &str, Option<&str>, usize),
+    ) -> Result<AccessiblePage> {
+        check_page(kind, after, limit)?;
+        let declared = declared_on(conn, invocation, kind).await?;
+        declared.require_known(action)?;
+        let lens = PluginLens::load(conn, user).await.map_err(unavailable)?;
         let reaches: Vec<(&String, Reach)> = declared
             .actions()
             .iter()
@@ -164,7 +174,7 @@ impl Resources {
         let rows = match (denied_on(&reaches, action), denied_on(&reaches, sees)) {
             (Some(of_action), Some(of_sight)) => {
                 let denied = of_action.union(of_sight).copied().collect();
-                accessible_rows(&mut conn, (invocation, user), &wanted, denied).await?
+                accessible_rows(conn, (invocation, user), &wanted, denied).await?
             }
             _ => Vec::new(),
         };

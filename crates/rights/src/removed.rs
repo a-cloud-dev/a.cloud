@@ -7,6 +7,7 @@ use crate::error::{Error, Result};
 use crate::resources::FORGET;
 
 pub const FORGET_MET: &str = "DELETE FROM plugin_people WHERE plugin_id = $1";
+pub const FORGET_PENDING: &str = "DELETE FROM plugin_rights_pending WHERE plugin_id = $1";
 const INSTALLED: &str = "SELECT EXISTS (SELECT 1 FROM plugins WHERE id = $1)";
 
 pub async fn forget_app(tx: &mut PgConnection, app: &str, by: &By<'_>) -> Result<()> {
@@ -20,6 +21,10 @@ pub async fn forget_app(tx: &mut PgConnection, app: &str, by: &By<'_>) -> Result
     }
     let gone = sqlx::query(FORGET).bind(app).execute(&mut *tx).await?;
     sqlx::query(FORGET_MET).bind(app).execute(&mut *tx).await?;
+    sqlx::query(FORGET_PENDING)
+        .bind(app)
+        .execute(&mut *tx)
+        .await?;
     let details = json!({"resources": gone.rows_affected()});
     record_by(tx, administrator, "component.forget_access", app, details).await?;
     Ok(())

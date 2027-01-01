@@ -91,6 +91,14 @@ fn instance(route: &mut Router) {
     route.put("/ai", admin_ai::update);
     route.put("/sending", admin_sending::update);
     route.post("/store/registries", admin_store_registry::add_registry);
+    route.put(
+        "/store/registries/{id}/token",
+        admin_store_registry::set_registry_token,
+    );
+    route.delete(
+        "/store/registries/{id}/token",
+        admin_store_registry::forget_registry_token,
+    );
 }
 
 fn apps(route: &mut Router) {
@@ -160,6 +168,7 @@ fn managers(route: &mut Router) {
     route.post("/managers/keys", admin_managers::make_key);
     route.put("/managers/keys/{id}/end", admin_managers::end_key);
     route.delete("/managers/{id}/management", admin_managers::end_all);
+    route.delete("/managers/{id}/runs/{set}", admin_managers::end_run);
     route.post("/apps/{id}/emergency", admin_managers::stop);
     route.delete("/apps/{id}/emergency", admin_managers::hand_back);
     route.put("/apps/{id}/management", admin_managers::allow_again);
@@ -168,6 +177,7 @@ fn managers(route: &mut Router) {
         "/store/registries/{id}/management",
         admin_managers::allow_source_again,
     );
+    route.put("/pools/{id}/management", admin_managers::allow_pool_again);
     route.delete(
         "/store/registries/{id}/management",
         admin_managers::end_source,

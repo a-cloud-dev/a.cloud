@@ -7,7 +7,8 @@ export const ABILITIES = {
   'apps:write': { label: 'admin.managers.ability.write', hint: 'admin.managers.ability.writeHint' },
   'apps:approve': { label: 'admin.managers.ability.approve', hint: 'admin.managers.ability.approveHint' },
   'sources:write': { label: 'admin.managers.ability.sources', hint: 'admin.managers.ability.sourcesHint' },
-} as const satisfies Partial<Record<ManagerAbility, { label: MessageKey; hint: MessageKey }>>
+  'pools:write': { label: 'admin.managers.ability.pools', hint: 'admin.managers.ability.poolsHint' },
+} as const satisfies Record<ManagerAbility, { label: MessageKey; hint: MessageKey }>
 
 const WARNINGS = [
   ['apps:approve', 'admin.managers.ability.approveWarning'],
@@ -18,7 +19,7 @@ export const warningsOf = (chosen: readonly ManagerAbility[]): MessageKey[] => W
 
 export type OfferedAbility = keyof typeof ABILITIES
 
-const OF_THE_INSTANCE: readonly OfferedAbility[] = ['sources:write']
+const OF_THE_INSTANCE: readonly OfferedAbility[] = ['sources:write', 'pools:write']
 
 export const isOffered = (ability: string): ability is OfferedAbility => Object.hasOwn(ABILITIES, ability)
 

@@ -2,7 +2,7 @@ use acloud_base::{Db, Tx};
 use acloud_people::By;
 use sqlx::PgConnection;
 
-use super::artifacts::{ComponentStaging, Returned, set_desired_on, stage_on};
+use super::artifacts::{ComponentStaging, Returned, require_same_source, set_desired_on, stage_on};
 use super::check_scope;
 use super::door::{Entered, enter, enter_to_try};
 use super::error::ComponentError;
@@ -18,6 +18,7 @@ use super::resolve::{
 use super::subscriptions::{ComponentSubscription, subscriptions};
 use super::switch::{ComponentPlan, Cutover, Expected, Switch, apply, lock_expected};
 use super::trust::trusts;
+use super::withdrawals::refuse_offered;
 use acloud_rights::is_known_capability;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -229,6 +230,8 @@ pub(super) async fn admit(
 ) -> Result<Returned, ComponentError> {
     require_known_reach(tx, staging, entered).await?;
     let artifact = staging.artifact;
+    require_same_source(tx, staging).await?;
+    refuse_offered(tx, staging).await?;
     let staged_by: Option<String> = sqlx::query_scalar(
         "SELECT authority FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2",
     )

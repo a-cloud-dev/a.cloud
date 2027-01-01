@@ -13,6 +13,7 @@ use super::placing::{Known, place, refused_for};
 use super::resolve::{ArtifactRef, Graph};
 use super::switch::{Cutover, Expected, Switch, apply, lock_expected};
 use super::turn::take_away;
+use super::withdrawals::refuse_start;
 
 #[derive(Clone, Copy)]
 pub struct ComponentSet<'a> {
@@ -136,7 +137,11 @@ async fn admitted(
         returned.push(admit(c, &install.staging, entered).await?);
         set_desired_on(c, install.staging.artifact.plugin_id, true, entered.by).await?;
     }
+    let renewed: BTreeSet<&str> = set.installed().collect();
     for app in set.on {
+        if !renewed.contains(app.as_str()) {
+            refuse_start(c, app).await?;
+        }
         set_desired_on(c, app, true, entered.by).await?;
     }
     for app in set.removed {

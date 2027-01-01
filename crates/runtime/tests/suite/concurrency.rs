@@ -184,6 +184,39 @@ async fn a_second_app_gets_in_while_the_first_stands_at_its_limit() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_with_a_server_of_its_own_may_fill_it_and_no_longer_when_it_is_taken_away() {
+    let limits = Limits {
+        max_concurrent_calls: 4,
+        max_concurrent_per_plugin: 4,
+        max_places_per_plugin: 2,
+        ..Limits::default()
+    };
+    let world = chain(limits).await;
+    let hold = world.authorizer.hold_consumer("a");
+    let calls: Vec<_> = (0..4)
+        .map(|x| start(&world, call("g", "a", "front", x)))
+        .collect();
+    eventually(|| world.runtime.stats().queued_calls == 2).await;
+
+    world.runtime.give_whole_server(&["a".to_owned()].into());
+
+    eventually(|| world.runtime.stats().running_calls == 4).await;
+    world.runtime.give_whole_server(&[].into());
+    hold.release.add_permits(calls.len());
+    for (x, call) in (0u32..).zip(calls) {
+        assert_eq!(call.await.unwrap(), Ok(x + 3));
+    }
+    let again: Vec<_> = (0..4)
+        .map(|x| start(&world, call("g", "a", "front", x)))
+        .collect();
+    eventually(|| world.runtime.stats().queued_calls == 2).await;
+    hold.release.add_permits(again.len());
+    for call in again {
+        assert!(call.await.unwrap().is_ok());
+    }
+}
+
 fn assert_two_cancellations(world: &World) {
     let hops = world.audit.records();
     assert_eq!(hops.len(), 2);

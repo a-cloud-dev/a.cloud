@@ -3,6 +3,7 @@ use acloud_core::servers::Line;
 use acloud_core::testing::aging::{a_server_gone_for, age_servers, steady_for};
 use acloud_core::transfers::Transfers;
 use sqlx::PgPool;
+use std::collections::BTreeSet;
 
 use crate::common::*;
 
@@ -12,6 +13,8 @@ fn line(store: &str) -> Line {
         zone: None,
         store: store.to_owned(),
         connections: 32,
+        pool: String::new(),
+        work: BTreeSet::new(),
     }
 }
 

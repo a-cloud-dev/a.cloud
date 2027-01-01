@@ -12,6 +12,7 @@ const WHY: Readonly<Record<string, MessageKey>> = {
   generation: 'store.refused.server',
   capability: 'store.refused.rights',
   revision: 'store.refused.changed',
+  token: 'store.refused.token',
 }
 
 const NEEDS_UPDATE: keyof StoreOutdatedRefusal = 'needsUpdate'

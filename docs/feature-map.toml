@@ -1006,6 +1006,15 @@ route = "/home"
 control = "Search button in the header or Cmd/Ctrl+K"
 
 [[feature]]
+id = "shell.side-menu"
+area = "shell"
+title = "The side menu of an area stands as soon as its page, also on a slow connection"
+status = "done"
+ui = { route = "/admin/managers", control = "Side menu" }
+endpoints = []
+tests = ["server/resources/e2e/side-menu.spec.ts::the side menu of ${address} stands as soon as its page, also when its script is slow"]
+
+[[feature]]
 id = "shell.new-menu"
 area = "shell"
 title = "One New menu in the header with the entries of the open page and its apps"
@@ -1451,6 +1460,8 @@ tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_what_the_assistant_asked_and_nobody_answered",
+  "server/tests/sweep.rs::the_storage_sweep_forgets_a_finished_installation_after_a_day",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
   "crates/core/tests/it/user_expiry.rs::an_account_restored_after_it_was_selected_is_not_erased",
   "crates/core/tests/it/user_expiry.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
@@ -1461,6 +1472,117 @@ tests = [
 [feature.ui]
 route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
+
+[[feature]]
+id = "store.withdrawn"
+area = "admin"
+title = "An app its registry withdrew says so with the reason, is turned off when the registry asks for it, and an administrator decides about turning it on again"
+status = "done"
+endpoints = ["PUT /admin/apps/{id}/enabled"]
+tests = [
+  "server/tests/component_http/store_withdrawn.rs::a_stopped_app_goes_off_says_why_and_starts_only_after_a_clear_yes",
+  "server/tests/component_http/store_withdrawn.rs::a_withdrawn_version_is_not_offered_and_nobody_goes_back_to_it",
+  "server/tests/component_http/store_withdrawn.rs::a_stop_that_arrives_during_an_installation_or_an_update_wins",
+  "crates/core/tests/component_activation/withdrawn.rs::a_warning_tells_the_administrators_and_stops_nothing",
+  "crates/core/tests/component_activation/withdrawn.rs::an_app_that_was_off_already_stays_off_and_asks",
+  "crates/core/tests/component_activation/withdrawn.rs::only_the_registry_an_app_came_from_withdraws_it",
+  "crates/core/tests/component_activation/withdrawn.rs::a_withdrawal_that_is_lifted_asks_no_more_and_counts_again_when_it_returns",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_an_update_at_the_same_moment_never_leave_the_version_running",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_and_switching_on_at_the_same_moment_leave_the_app_off",
+  "crates/core/tests/component_activation/withdrawn.rs::a_set_that_turns_a_stopped_app_on_loses_against_the_stop",
+  "crates/core/tests/component_activation/withdrawn.rs::a_decision_ends_when_the_reason_changes",
+  "crates/core/tests/component_activation/withdrawn.rs::a_stop_ends_the_pages_of_the_earlier_version_it_names_and_a_warning_ends_none",
+  "crates/core/tests/component_activation/withdrawn.rs::an_overruled_version_keeps_its_pages_after_the_next_update",
+  "server/tests/component_http/surface_late.rs::a_days_old_edition_ends_when_its_registry_stops_that_version",
+  "server/resources/js/features/store/Withdrawn.dom.test.tsx::a stopped app says why and asks before it is turned on again",
+  "server/resources/js/pages/admin/App.dom.test.tsx::that a version was withdrawn is said before what else the app needs",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "The source withdrew version, Turn on anyway"
+
+[[feature]]
+id = "store.list-dates"
+area = "admin"
+title = "The list of apps of a registry only moves forward, and administrators hear when a registry could not be read for a week"
+status = "done"
+endpoints = ["POST /admin/store/registries/{id}/sync"]
+tests = [
+  "server/tests/component_http/store_withdrawn.rs::a_list_that_is_older_or_cannot_be_understood_changes_nothing_and_says_so",
+  "crates/core/tests/component_activation/index_age.rs::an_older_list_is_refused_and_changes_nothing",
+  "crates/core/tests/component_activation/index_age.rs::a_list_from_the_future_blocks_no_registry",
+  "crates/core/tests/component_activation/index_age.rs::two_servers_that_read_at_once_keep_the_newer_list",
+  "crates/core/tests/component_activation/index_age.rs::administrators_are_told_once_that_a_registry_stays_silent",
+  "crates/core/tests/component_activation/index_age.rs::a_source_that_moved_and_was_never_read_is_silent_from_the_move",
+  "crates/core/tests/component_activation/index_age.rs::a_kept_date_in_the_future_is_told_to_the_administrators_once",
+  "crates/core/tests/component_activation/index_age.rs::a_list_is_old_after_thirty_days",
+  "crates/core/tests/it/registry_upgrade.rs::a_source_read_before_the_update_is_read_anew",
+  "crates/plugins/tests/registry_token.rs::an_answer_that_nothing_changed_counts_only_when_it_was_asked_for",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::a source shows the date of its list and warns when it is old",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::what is wrong with a source stands once in its own row, the worst first",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::above the list stands only that no source can be read at all",
+  "server/resources/js/features/plugins/RegistriesPanel.dom.test.tsx::a source says how many apps it lists",
+  "crates/core/tests/component_activation/index_age.rs::a_kept_date_ahead_of_the_clock_outlives_every_older_list",
+  "crates/core/tests/it/registry_upgrade.rs::what_an_older_server_reads_after_the_update_is_read_anew",
+  "crates/core/tests/component_activation/undone.rs::an_address_that_is_taken_back_is_silent_only_from_then_on",
+  "crates/core/tests/component_activation/index_age_restored.rs::a_backup_brings_no_older_list_back_and_locks_no_registry_out",
+  "crates/core/tests/component_activation/index_age_restored.rs::a_backup_keeps_what_was_withdrawn_and_what_a_person_decided",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Sources, Check now"
+
+[[feature]]
+id = "store.sources"
+area = "admin"
+title = "Choose the source of an app that several registries offer, by name and address; its updates then come from there"
+status = "done"
+endpoints = ["GET /store/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_sources.rs::an_app_of_two_sources_waits_for_a_choice_between_them",
+  "server/tests/component_http/store_sources.rs::an_installed_app_is_updated_only_by_the_source_it_came_from",
+  "server/tests/component_http/store_sources.rs::an_entry_with_a_name_no_app_can_have_is_left_out_and_reported",
+  "server/tests/component_http/store_sources.rs::a_source_with_several_versions_offers_the_newest_that_is_not_withdrawn",
+  "server/tests/component_http/store_sources.rs::the_newest_version_that_fits_this_cloud_goes_before_a_newer_one",
+  "server/tests/component_http/store_sources.rs::an_early_version_is_offered_only_to_whoever_runs_one",
+  "crates/core/tests/it/registry_upgrade.rs::the_preset_source_is_called_like_the_store",
+  "crates/core/tests/it/registry_upgrade.rs::a_name_somebody_gave_the_preset_source_stays",
+  "crates/core/tests/component_activation/publisher.rs::an_app_is_only_updated_from_the_registry_it_came_from",
+  "server/resources/js/features/store/Sources.dom.test.tsx::each source shows its name and address and installs from there",
+  "server/resources/js/features/store/Sources.dom.test.tsx::what an app may do is said only once its source is chosen",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Several sources offer this app, Install"
+
+[[feature]]
+id = "admin.private-registries"
+area = "admin"
+title = "Read a private registry with a token: enter, replace and remove it, see who set it and when, and read in plain words why a registry does not answer"
+status = "done"
+endpoints = [
+  "PUT /admin/store/registries/{id}/token",
+  "DELETE /admin/store/registries/{id}/token",
+]
+tests = [
+  "server/tests/component_http/store_token.rs::an_app_of_a_private_source_is_installed_with_its_token",
+  "server/tests/component_http/store_token.rs::a_source_is_added_with_its_token_and_a_wrong_one_says_so",
+  "server/tests/component_http/store_token.rs::a_token_stays_out_of_logs_answers_the_trail_and_backups",
+  "server/tests/component_http/store_token.rs::a_token_ends_with_the_place_it_was_entered_for",
+  "server/tests/component_http/store_token.rs::a_token_needs_an_encrypted_way",
+  "server/tests/component_http/store_token.rs::a_token_that_cannot_be_opened_is_asked_for_again_and_nothing_is_sent",
+  "crates/core/tests/component_activation/registry_token.rs::a_token_moves_with_the_path_and_not_to_another_host_port_or_scheme",
+  "crates/core/tests/component_activation/registry_token.rs::a_token_for_an_address_that_moved_meanwhile_is_not_kept",
+  "crates/plugins/tests/registry_token.rs::the_registry_gets_the_token_for_its_index_its_signature_and_its_packages",
+  "crates/plugins/tests/registry_token.rs::another_host_port_or_scheme_never_gets_the_token",
+  "crates/plugins/tests/registry_token.rs::nobody_gets_the_token_after_a_redirect_not_even_the_registry",
+  "crates/plugins/tests/registry_token.rs::a_refusal_says_what_is_wrong_and_never_the_token",
+  "server/tests/component_http/file_sources.rs::a_file_sends_the_token_only_to_the_kept_address",
+  "server/resources/e2e/phone.spec.ts::on a phone every control of an app source is on the screen",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Menu of a registry: Enter read token, Replace read token, Remove read token"
 
 [[feature]]
 id = "admin.component-plugins"
@@ -1546,10 +1668,13 @@ tests = [
   "crates/platform/tests/suite/people.rs::the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it",
   "crates/platform/tests/suite/people.rs::a_thing_for_everyone_names_every_enabled_person_and_an_unknown_one_nobody",
   "crates/platform/tests/suite/people.rs::a_plugin_asks_for_the_people_through_its_interface",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::an administrator reads sources, apps and permissions in plain words",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::what only its makers need stays behind the technical details",
+  "server/resources/js/features/plugins/engine/EnginePanel.dom.test.tsx::apps that could not be started are told before everything else",
 ]
 [feature.ui]
 route = "/admin/store"
-control = "Plugin store, tab Plugin engine: trusted sources, installed components, review, permissions and connections, generations"
+control = "App sources, tab Trust and permissions: trusted sources, installed apps, permissions and connections, Technical details: status, earlier states, versions, review"
 
 
 [[feature]]
@@ -3431,7 +3556,7 @@ area = "plugins"
 title = "An app or a source that a manager keeps from a file is changed by nobody else; an administrator may always switch it off, withdraw what it may do with a reason, hand it back, and end the management"
 status = "planned"
 ui = { route = "/admin/apps/{id}", control = "Managed by, Emergency, End management" }
-endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management"]
+endpoints = ["POST /admin/apps/{id}/emergency", "DELETE /admin/apps/{id}/emergency", "PUT /admin/apps/{id}/management", "DELETE /admin/apps/{id}/management", "PUT /admin/store/registries/{id}/management", "DELETE /admin/store/registries/{id}/management", "DELETE /admin/managers/{id}/management", "DELETE /admin/managers/{id}/runs/{set}"]
 tests = [
   "crates/core/tests/component_activation/managed.rs::nobody_but_its_manager_changes_a_managed_app",
   "crates/core/tests/component_activation/managed.rs::a_manager_leaves_apps_alone_that_it_does_not_manage",
@@ -3452,6 +3577,71 @@ tests = [
 ]
 
 [[feature]]
+id = "plugins.pools"
+area = "plugins"
+title = "A trial: a file makes pools of servers and puts apps into them, the plan says how many of the servers run, and whoever may change an app takes it out again"
+status = "planned"
+ui = { route = "/admin/managers", control = "acloud plan, apply, export and adopt with [pools.NAME] and pool; ended ones are listed and allowed again. No page for servers yet" }
+endpoints = ["POST /manage/v1/plan", "POST /manage/v1/apply", "POST /manage/v1/adopt", "GET /manage/v1/state", "PUT /admin/pools/{id}/management"]
+tests = [
+  "crates/core/tests/component_activation/pools.rs::an_administrator_makes_a_pool_and_puts_apps_into_it",
+  "crates/core/tests/component_activation/pools.rs::a_removed_pool_frees_its_apps_and_a_removed_app_leaves_its_place",
+  "crates/core/tests/component_activation/pools.rs::a_key_needs_the_ability_for_pools_and_for_an_app_both",
+  "crates/core/tests/component_activation/pools.rs::a_pool_from_a_file_is_changed_only_by_its_manager",
+  "crates/core/tests/component_activation/pools.rs::a_pool_with_the_app_of_somebody_else_is_not_removed",
+  "crates/core/tests/component_activation/pools.rs::whoever_may_change_an_app_takes_it_out_of_a_managed_pool",
+  "crates/core/tests/component_activation/pools.rs::after_the_end_a_pool_comes_back_to_its_manager_only_when_allowed",
+  "crates/core/tests/component_activation/pools.rs::a_pool_made_by_hand_is_taken_over_only_by_a_key_that_may",
+  "crates/core/tests/component_activation/pools.rs::pools_and_places_come_back_from_a_backup",
+  "server/tests/component_http/pools_from_file.rs::a_plan_says_what_apply_does_with_pools_and_an_export_reads_the_same",
+  "server/tests/component_http/pools_from_file.rs::a_plan_names_what_is_wrong_with_pools",
+  "server/tests/component_http/pools_from_file.rs::how_many_servers_run_is_told_and_does_not_make_a_plan_old",
+  "server/tests/component_http/pools_from_file.rs::a_key_without_pools_uses_the_one_its_app_is_in_and_changes_none",
+  "server/tests/component_http/pools_from_file.rs::a_limited_key_learns_no_other_app_and_no_other_pool",
+  "server/tests/component_http/command_line.rs::the_command_line_makes_a_pool_and_says_how_its_servers_are_started",
+  "server/tests/component_http/managed.rs::a_pool_taken_from_a_program_is_listed_until_it_is_allowed_again",
+  "crates/core/tests/component_activation/pools.rs::whoever_changes_a_pool_waits_for_the_apps_before_it_holds_the_pool",
+]
+
+[[feature]]
+id = "plugins.pools.work"
+area = "plugins"
+title = "A trial: a server that names a pool does the work of the apps in it and holds their ports, the other servers do the rest and take over when the pool is gone or stuck"
+status = "planned"
+ui = { route = "/admin/health", control = "No page yet: ACLOUD_POOL of a server, and its log" }
+endpoints = []
+tests = [
+  "crates/core/tests/it/pools.rs::a_pool_does_its_own_work_until_it_is_silent_and_again_when_it_returns",
+  "crates/core/tests/it/pools.rs::servers_of_pools_do_everything_only_when_no_general_server_lives",
+  "crates/core/tests/it/pools.rs::work_that_no_general_server_does_stays_with_the_pool",
+  "crates/core/tests/it/pools.rs::a_server_of_an_unknown_pool_leaves_all_work_and_learns_of_its_pool",
+  "crates/core/tests/it/pools.rs::a_clock_that_was_set_back_keeps_no_dead_pool_alive",
+  "crates/core/tests/it/pools.rs::limits_follow_the_servers_that_work_for_an_app",
+  "crates/core/tests/it/pools.rs::a_general_server_holds_a_port_until_the_pool_has_it_open",
+  "crates/core/tests/it/pools.rs::connections_are_divided_by_the_servers_that_hold_the_port",
+  "server/tests/component_http/parts_pool.rs::only_the_pool_holds_the_port_until_it_is_gone_and_again_when_it_is_back",
+  "server/tests/component_http/parts_pool.rs::a_port_that_the_pool_cannot_open_is_held_by_the_general_servers",
+  "server/tests/component_http/parts_pool.rs::whoever_loses_the_right_is_cut_off_also_while_the_port_moves",
+  "server/tests/component_http/parts_pool.rs::a_server_of_a_pool_opens_the_ports_of_others_when_it_is_the_only_one",
+  "server/tests/component_http/pool_work.rs::the_jobs_of_an_app_run_in_its_pool_and_elsewhere_only_when_the_pool_is_gone",
+  "server/tests/component_http/pool_work.rs::a_server_of_an_unknown_pool_takes_no_jobs_and_answers_pages",
+  "server/tests/component_http/pool_work.rs::a_server_of_a_pool_does_the_work_of_all_when_it_is_the_only_one",
+  "server/tests/component_http/pool_work.rs::a_pool_that_lives_but_does_nothing_is_helped_with_what_waits_too_long",
+  "server/tests/component_http/pool_work.rs::a_job_repeated_under_one_key_is_helped_when_its_pool_does_nothing",
+  "crates/platform/tests/suite/work_ages.rs::a_group_that_changes_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_file_that_changes_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_right_to_read_that_ends_again_and_again_is_told_all_the_same",
+  "crates/platform/tests/suite/work_ages.rs::a_job_that_is_put_off_waits_for_its_new_time",
+  "server/tests/component_http/pool_work.rs::a_pool_fills_its_server_and_a_helper_takes_one_job_at_a_time",
+  "crates/platform/tests/waiting/at_rest.rs::a_general_server_rests_until_the_work_of_a_pool_waits_too_long",
+  "crates/platform/tests/waiting/at_rest.rs::a_server_of_a_pool_wakes_for_its_apps_and_not_for_others",
+  "crates/runtime/tests/suite/concurrency.rs::an_app_with_a_server_of_its_own_may_fill_it_and_no_longer_when_it_is_taken_away",
+  "crates/runtime/tests/suite/limits.rs::an_app_with_a_server_of_its_own_may_use_the_memory_of_all",
+  "crates/store/src/turns.rs::a_queue_grows_and_shrinks_also_while_its_places_are_taken",
+  "server/tests/binary.rs::a_server_says_that_its_pool_does_not_exist_and_serves_on",
+]
+
+[[feature]]
 id = "plugins.managers.file"
 area = "plugins"
 title = "A program with a key plans what a file wants, sees every mistake in plain sentences, and applies exactly the plan it saw: all apps of the file switch together or not at all"
@@ -3465,6 +3655,13 @@ tests = [
   "server/tests/component_http/apps_from_file.rs::a_key_without_approval_only_plans_and_moves_nothing_new",
   "server/tests/component_http/apps_from_file.rs::an_app_set_up_by_hand_is_taken_in_first",
   "server/tests/component_http/apps_from_file.rs::the_settings_of_a_version_are_listed_from_its_package",
+  "server/tests/component_http/file_sources.rs::a_file_reads_a_private_source_with_the_token_of_the_administrator",
+  "server/tests/component_http/file_sources.rs::a_file_updates_an_app_only_from_the_source_it_came_from",
+  "server/tests/component_http/file_sources.rs::an_app_that_several_sources_list_needs_the_name_of_one",
+  "server/tests/component_http/file_sources.rs::the_settings_of_an_app_that_several_sources_list_are_read_from_none",
+  "server/tests/component_http/file_sources.rs::a_file_installs_no_withdrawn_version_and_reads_no_older_list",
+  "server/tests/component_http/file_sources.rs::a_key_never_starts_a_version_its_source_stopped_not_even_after_an_emergency",
+  "server/tests/component_http/apps_from_file.rs::a_source_that_does_not_answer_asks_for_the_name_of_the_right_one",
   "server/tests/component_http/file_limits.rs::a_limited_key_learns_nothing_about_an_app_beyond_it",
   "server/tests/component_http/file_limits.rs::a_limited_key_connects_to_no_app_it_cannot_see",
   "server/tests/component_http/file_limits.rs::a_server_that_leaves_the_own_network_keeps_its_secret",
@@ -3477,6 +3674,59 @@ tests = [
   "server/tests/component_http/half_way.rs::what_a_dead_server_left_half_way_is_undone_and_told_by_any_other",
   "crates/core/tests/component_activation/undone.rs::a_failed_run_is_undone_once_and_only_by_its_own_attempt",
   "crates/core/tests/component_activation/undone.rs::what_a_person_decided_meanwhile_is_not_undone",
+  "crates/core/tests/component_activation/undone.rs::a_run_that_cannot_be_undone_stops_no_other",
+  "crates/core/tests/component_activation/undone.rs::a_server_that_wakes_late_tells_what_was_really_left",
+  "crates/core/tests/component_activation/undone.rs::an_administrator_ends_a_set_that_stays_busy",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_uses_the_ones_that_stand_as_the_file_says",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_learns_nothing_about_one_that_stands_differently",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_approval_is_told_everything_that_is_new_at_once",
+  "server/tests/component_http/lesser_keys.rs::a_key_that_only_reads_is_told_what_it_lacks",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_approval_puts_no_new_value_into_a_secret",
+  "server/tests/component_http/lesser_keys.rs::a_key_without_sources_is_told_only_the_name_of_a_source_that_fails",
+  "server/tests/component_http/unchanged.rs::an_update_with_the_same_sections_needs_no_approval",
+  "crates/catalog/src/wanted/found.rs::a_source_is_held_only_with_its_address_its_key_and_the_trust",
+]
+
+[[feature]]
+id = "plugins.managers.app-page"
+area = "plugins"
+title = "The page of a managed app names its manager, shows everything as text, and offers an administrator both ways out: the emergency with a reason, and setting it up by hand again"
+status = "done"
+ui = { route = "/admin/apps/{id}", control = "Managed by, Withdraw, Switch off in an emergency, Hand back, Set up by hand again, Allow again" }
+endpoints = ["GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/managed_page.rs::the_page_of_an_app_says_who_manages_it_and_both_ways_out",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::the settings of a managed app are words and no fields",
+  "server/resources/js/features/store/ManagedApp.dom.test.tsx::servers, keys and what was turned off offer nothing to change",
+  "server/resources/e2e/app-settings.spec.ts::a managed app can only be looked at, and an administrator has two ways out",
+]
+
+[[feature]]
+id = "plugins.managers.command-line"
+area = "plugins"
+title = "From any machine, the command line lists the settings of an app, writes the present apps as a file, takes apps in, shows what a file would change with more rights first, and applies it; it never shows a secret"
+status = "done"
+ui = { route = "/admin/managers", control = "acloud settings, export, adopt, plan and apply with a key from this page" }
+endpoints = ["GET /manage/v1/key"]
+tests = [
+  "server/tests/component_http/command_line.rs::the_command_line_plans_applies_and_writes_the_file_of_an_instance",
+  "server/tests/component_http/command_line.rs::a_plan_for_programs_has_a_version_and_an_old_mark_changes_nothing",
+  "server/tests/component_http/command_line.rs::no_command_shows_a_secret_or_the_key",
+  "server/tests/component_http/command_line.rs::a_file_cannot_send_the_key_of_the_command_line_to_a_server",
+  "server/tests/component_http/command_line.rs::a_mark_that_is_none_is_neither_taken_nor_shown",
+  "server/src/console/app_file/shown.rs::a_mark_has_one_form",
+  "server/src/console/app_file/door.rs::what_an_administrator_ended_is_not_tried_again_by_itself",
+  "server/src/console/app_file/file.rs::a_file_reaches_only_variables_that_are_meant_for_apps",
+  "server/tests/component_http/command_line.rs::the_command_line_takes_in_an_app_and_says_plainly_what_is_wrong",
+  "server/src/console/app_file/shown.rs::a_plan_begins_with_the_rights_and_ends_with_the_numbers",
+  "server/src/console/app_file/shown.rs::text_of_an_app_cannot_forge_a_line_or_reach_the_terminal",
+  "server/src/console/app_file/shown.rs::a_refusal_names_each_reason_on_its_own_line",
+  "server/src/console/app_file/door.rs::a_key_travels_only_over_https_or_inside_this_machine",
+  "server/src/console/app_file/file.rs::a_file_is_read_with_its_secrets_from_the_environment",
+  "server/src/console/app_file/file.rs::a_missing_variable_and_a_secret_in_the_file_are_refused_without_the_value",
+  "server/src/console/app_file/file.rs::a_written_file_reads_as_the_same_state_and_holds_no_secret",
+  "server/src/console/app_file/file.rs::no_mistake_shows_a_secret",
+  "server/src/console/app_file/file.rs::an_unknown_word_is_named",
 ]
 
 [[feature]]
@@ -3492,7 +3742,12 @@ tests = [
   "crates/core/tests/component_activation/taken_over.rs::the_database_keeps_sources_from_a_key_for_named_apps",
   "crates/core/tests/component_activation/backup.rs::a_restore_ends_every_key_of_a_manager",
   "crates/platform/tests/suite/widening.rs::a_key_that_only_writes_widens_nothing",
-  "crates/platform/tests/suite/widening.rs::a_secret_is_renewed_without_a_new_approval_and_not_sent_elsewhere",
+  "crates/platform/tests/suite/widening.rs::a_secret_gets_no_new_value_and_no_new_server_without_an_approval",
+  "crates/platform/tests/suite/widening.rs::the_stored_value_is_compared_as_often_as_one_likes_and_wrong_ones_ten_times",
+  "server/tests/component_http/guesses.rs::after_ten_wrong_values_also_the_right_one_is_not_compared",
+  "server/tests/component_http/guesses.rs::a_key_that_approves_is_not_counted",
+  "server/tests/component_http/guesses.rs::an_unchanged_file_is_planned_as_often_as_one_likes",
+  "server/tests/component_http/guesses.rs::guesses_at_the_same_time_are_counted_one_by_one",
   "crates/platform/tests/suite/widening.rs::what_an_administrator_withdrew_comes_back_only_with_a_new_approval",
   "crates/platform/tests/suite/switched_back.rs::an_earlier_version_that_may_more_needs_an_approval",
   "crates/platform/tests/suite/switched_back.rs::after_a_switch_back_a_new_version_is_measured_by_the_active_one",

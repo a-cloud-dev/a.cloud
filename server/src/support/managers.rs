@@ -1,12 +1,15 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    EndedManagement, ManagedThing, ManagementStopView, ManagerAbility, ManagerKeyState,
-    ManagerKeyView, ManagerView, StopLeftBehind,
+    AppManagementView, EndedManagement, ManagedKind, ManagedThing, ManagementStopView,
+    ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView, ManagerView, RunningSet,
+    StopLeftBehind,
 };
-use acloud_apps::management::{Ended, ended_managements, managed, managed_sources};
-use acloud_apps::stopped::{LeftBehind, WHOLE_APP, stops_left_behind};
-use acloud_apps::{installed, registries, shown_name_in};
+use acloud_apps::management::{Ended, Kind, ended_managements, managed, managed_sources};
+use acloud_apps::one_managed::{Holder, one_managed};
+use acloud_apps::pools::pools;
+use acloud_apps::stopped::{LeftBehind, Stopped, WHOLE_APP, stops_left_behind};
+use acloud_apps::{Running, installed, registries, running_sets, shown_name_in};
 use acloud_core::Cloud;
 use acloud_people::managers::{Ability, KeyView, managers};
 use axum::http::HeaderMap;
@@ -61,26 +64,45 @@ fn thing(id: &str, names: &BTreeMap<String, String>) -> ManagedThing {
     }
 }
 
+fn running_view(run: &Running) -> RunningSet {
+    RunningSet {
+        set: run.set.clone(),
+        since: run.begun_at,
+    }
+}
+
+fn stop_view(stop: Stopped) -> ManagementStopView {
+    ManagementStopView {
+        by: Some(stop.by).filter(|by| !by.is_empty()),
+        at: stop.at,
+        is_whole_app: stop.what == WHOLE_APP,
+        what: stop.what,
+        why: stop.why,
+    }
+}
+
 fn left_behind(LeftBehind { app, stop }: LeftBehind) -> StopLeftBehind {
     StopLeftBehind {
         app,
-        name: stop.name,
-        stop: ManagementStopView {
-            by: Some(stop.by).filter(|by| !by.is_empty()),
-            at: stop.at,
-            is_whole_app: stop.what == WHOLE_APP,
-            what: stop.what,
-            why: stop.why,
-        },
+        name: stop.name.clone(),
+        stop: stop_view(stop),
+    }
+}
+
+const fn kind_view(kind: Kind) -> ManagedKind {
+    match kind {
+        Kind::App => ManagedKind::App,
+        Kind::Source => ManagedKind::Source,
+        Kind::Pool => ManagedKind::Pool,
     }
 }
 
 fn ended_view(one: Ended, apps: &BTreeMap<String, String>) -> EndedManagement {
-    let installed = apps.get(&one.id).filter(|_| !one.is_source);
+    let installed = apps.get(&one.id).filter(|_| one.kind == Kind::App);
     EndedManagement {
         name: installed.cloned().unwrap_or(one.name),
         id: one.id,
-        is_source: one.is_source,
+        kind: kind_view(one.kind),
         manager: one.manager,
         at: one.at,
     }
@@ -104,11 +126,21 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
         sources.into_iter().map(|one| (one.id, one.name)).collect();
     let owned = managed(&mut c).await?;
     let held = managed_sources(&mut c).await?;
+    let pools = pools(&mut c).await?;
+    let running = running_sets(&mut c).await?;
     let all = managers(&mut c).await?.into_iter().map(|one| {
         let own = owned.values().filter(|app| app.manager == one.id);
         let from = held.iter().filter(|source| source.manager_id == one.id);
+        let kept = pools
+            .iter()
+            .filter(|pool| pool.manager_id.as_ref() == Some(&one.id));
+        let open = running.iter().filter(|run| run.manager == one.id);
         ManagerView {
+            running: open.map(running_view).collect(),
             apps: own.map(|app| thing(&app.app, &apps)).collect(),
+            pools: kept
+                .map(|pool| thing(&pool.name, &BTreeMap::new()))
+                .collect(),
             sources: from.map(|one| thing(&one.source_id, &sources)).collect(),
             keys: one.keys.into_iter().map(|key| key_view(key, now)).collect(),
             id: one.id,
@@ -121,4 +153,37 @@ pub(crate) async fn managers_page(cloud: Cloud, headers: HeaderMap) -> Result<Va
     let ended = ended_managements(&mut c).await?.into_iter();
     let ended: Vec<EndedManagement> = ended.map(|one| ended_view(one, &apps)).collect();
     Ok(json!({ "managers": all, "apps": choices, "stops": stops, "ended": ended }))
+}
+
+fn management_view(found: Holder, keys: &[KeyView]) -> ManagementView {
+    let now = acloud_base::secret::unix_now();
+    let is_valid = |key: &KeyView| state_of(key, now) == ManagerKeyState::Valid;
+    ManagementView {
+        has_key: keys.iter().any(is_valid),
+        last_seen_at: keys.iter().filter_map(|key| key.last_used_at).max(),
+        manager: found.manager,
+        set: found.set,
+        since: found.since,
+    }
+}
+
+pub(crate) async fn app_management(cloud: &Cloud, app: &str) -> Result<AppManagementView> {
+    let mut c = cloud.connection().await?;
+    let found = one_managed(&mut c, app).await?;
+    let managed = match found.holder {
+        Some(holder) => {
+            let all = managers(&mut c).await?;
+            let own = all.into_iter().find(|one| one.id == holder.manager);
+            Some(management_view(
+                holder,
+                &own.map(|one| one.keys).unwrap_or_default(),
+            ))
+        }
+        None => None,
+    };
+    Ok(AppManagementView {
+        managed,
+        stop: found.stop.map(stop_view),
+        ended: found.ended,
+    })
 }

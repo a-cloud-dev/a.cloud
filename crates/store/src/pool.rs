@@ -62,10 +62,9 @@ impl Stores {
             turns: Queue::of(self.inner.limits.connections_per_login as usize),
             used: Arc::new(Mutex::new(Instant::now())),
         };
-        Ok(locked(&self.inner.pools)
-            .entry(key)
-            .or_insert(login)
-            .clone())
+        let mut pools = locked(&self.inner.pools);
+        login.turns.resize(self.places_of(plugin));
+        Ok(pools.entry(key).or_insert(login).clone())
     }
 
     pub(crate) fn bounded(&self, options: PgConnectOptions) -> Result<(Bounded, PgConnectOptions)> {
@@ -95,8 +94,9 @@ impl Stores {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
             .unzip();
+        let open = u32::try_from(limits.max_open).unwrap_or(u32::MAX);
         acloud_base::pool::options()
-            .max_connections(limits.connections_per_login)
+            .max_connections(limits.connections_per_login.max(open))
             .min_connections(0)
             .idle_timeout(limits.idle_timeout)
             .acquire_timeout(limits.acquire_timeout)

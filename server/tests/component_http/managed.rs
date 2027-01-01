@@ -85,7 +85,12 @@ impl World {
             .expect("the key opens");
         let key = opened.on("office").expect("a set");
         let by = By::Manager(&cloud.iam, key, Client::default());
-        committed(&cloud, async |tx| adopt(tx, what, &by).await)
+        self.taken(&by, what).await;
+    }
+
+    pub async fn taken(&self, by: &By<'_>, what: Owned<'_>) {
+        let cloud = self.app.resolve::<Cloud>().await;
+        committed(&cloud, async |tx| adopt(tx, what, by).await)
             .await
             .expect("taken in");
     }
@@ -339,9 +344,46 @@ async fn what_an_administrator_took_from_a_program_is_listed_until_it_is_allowed
     assert_eq!(ended["name"], page["stops"][0]["name"]);
     assert_eq!(ended["id"], HARBOUR, "{page}");
     assert_eq!(ended["manager"], "terraform-prod");
-    assert_eq!(ended["isSource"], false);
+    assert_eq!(ended["kind"], "app");
     let manager = json!({ "manager": "terraform-prod" });
     let (status, _) = world.admin_send("PUT", &management, manager).await;
     assert!(status < 400, "{status}");
     assert_eq!(world.page_of_keys().await["ended"], json!([]));
+}
+
+#[tokio::test]
+async fn a_pool_taken_from_a_program_is_listed_until_it_is_allowed_again() {
+    let world = World::new().await;
+    let abilities = ["apps:read", "apps:write", "pools:write"];
+    let key = world.manager_key("terraform-prod", &abilities, json!({}));
+    let key = key.await;
+    let wanted = json!({ "set": "main", "pools": { "talk": { "servers": 1 } } });
+    world.applied(&key, &wanted).await;
+    let page = world.page_of_keys().await;
+    let talk = json!([{ "id": "talk", "name": "talk" }]);
+    assert_eq!(page["managers"][0]["pools"], talk, "{page}");
+    let all = "/admin/managers/terraform-prod/management";
+    world.admin_send("DELETE", all, json!({})).await;
+
+    let page = world.page_of_keys().await;
+    let ended = &page["ended"][0];
+    assert_eq!(
+        (&ended["kind"], &ended["id"]),
+        (&json!("pool"), &json!("talk"))
+    );
+    let refused = world.wrong(&key, &wanted).await;
+    let says = "The pool talk was not made by this file. Take it in first with adopt.";
+    assert_eq!(refused, [says]);
+    let taken = json!({ "set": "main", "pools": ["talk"] });
+    let (status, answer) = world.tell(&key, "/manage/v1/adopt", taken.clone()).await;
+    let code = &answer["code"];
+    assert_eq!((status, code), (409, &json!("needs_allowance")), "{answer}");
+
+    let manager = json!({ "manager": "terraform-prod" });
+    let allowed = world.admin_send("PUT", "/admin/pools/talk/management", manager);
+    assert!(allowed.await.0 < 400);
+    assert_eq!(world.page_of_keys().await["ended"], json!([]));
+    let (status, answer) = world.tell(&key, "/manage/v1/adopt", taken).await;
+    assert_eq!(status, 204, "{answer}");
+    assert_eq!(world.planned(&key, &wanted).await["isChanging"], false);
 }

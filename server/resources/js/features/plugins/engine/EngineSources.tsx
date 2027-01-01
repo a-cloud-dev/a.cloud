@@ -2,6 +2,7 @@ import type { ComponentSourceView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
+import { Properties, Property } from '@/ui/kit'
 import type { Ask } from './confirm'
 import type { EngineActions } from './useEngineActions'
 
@@ -29,16 +30,27 @@ export function EngineSources({ sources, actions, ask }: Props) {
       <ul className="min-w-0 divide-y divide-border">
         {sources.map((source) => (
           <li key={source.registry} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{source.name}</p>
-              <p className="truncate font-mono text-xs text-muted-foreground" title={source.key}>
-                {source.key}
-              </p>
-            </div>
+            <p className="min-w-0 text-sm font-medium break-words">{source.name}</p>
             <Switch label={t('admin.engine.sources.trust', { name: source.name })} checked={source.trusted} disabled={actions.busy} onChange={(trusted) => change(source, trusted)} />
           </li>
         ))}
       </ul>
+    </Card>
+  )
+}
+
+export function SourceKeys({ sources }: { sources: ComponentSourceView[] }) {
+  const t = useT()
+  if (sources.length === 0) return null
+  return (
+    <Card title={t('admin.engine.sources.keys')}>
+      <Properties fits>
+        {sources.map((source) => (
+          <Property key={source.registry} label={source.name}>
+            <code className="font-mono text-xs break-all">{source.key}</code>
+          </Property>
+        ))}
+      </Properties>
     </Card>
   )
 }

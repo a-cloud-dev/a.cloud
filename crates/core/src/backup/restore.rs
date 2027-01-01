@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use acloud_store::{Checked, TableEntry};
+use serde_json::Value;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use tokio::io::AsyncReadExt;
 
@@ -14,7 +15,7 @@ use super::{
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
-const REPLACED_AT_RESTORE: [&str; 8] = [
+const REPLACED_AT_RESTORE: [&str; 10] = [
     "settings",
     "dead_blobs",
     "migrations",
@@ -22,7 +23,9 @@ const REPLACED_AT_RESTORE: [&str; 8] = [
     "exposure_policies",
     "network_zones",
     "plugin_registries",
+    "plugin_withdrawals",
     "plugin_component_authorities",
+    "plugin_component_scopes",
 ];
 
 const EDGES: &str = "SELECT c.conrelid::regclass::text, c.confrelid::regclass::text FROM pg_constraint c \
@@ -190,6 +193,21 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
         ));
     }
     switch_user_triggers(&mut tx, &names, "DISABLE").await?;
+    let accepted = acloud_apps::index_age::accepted(&mut tx).await?;
+    clear_replaced(&mut tx, &names).await?;
+    for name in &order {
+        load_table(&mut tx, dir, name).await?;
+    }
+    reset_sequences(&mut tx).await?;
+    sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+        .execute(&mut *tx)
+        .await?;
+    let rows = verify_counts(&mut tx, manifest).await?;
+    finish(tx, &names, &accepted).await?;
+    Ok(rows)
+}
+
+async fn clear_replaced(conn: &mut PgConnection, names: &[String]) -> Result<()> {
     let replaced: Vec<&str> = REPLACED_AT_RESTORE
         .iter()
         .copied()
@@ -202,22 +220,21 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
             .collect::<Vec<_>>()
             .join(", ");
         sqlx::query(&format!("TRUNCATE {list} CASCADE"))
-            .execute(&mut *tx)
+            .execute(conn)
             .await?;
     }
-    for name in &order {
-        load_table(&mut tx, dir, name).await?;
-    }
-    reset_sequences(&mut tx).await?;
-    sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
-        .execute(&mut *tx)
-        .await?;
-    let rows = verify_counts(&mut tx, manifest).await?;
-    finish(tx, &names).await?;
-    Ok(rows)
+    Ok(())
 }
 
-async fn finish(mut tx: Transaction<'_, Postgres>, names: &[String]) -> Result<()> {
+async fn finish(
+    mut tx: Transaction<'_, Postgres>,
+    names: &[String],
+    accepted: &Value,
+) -> Result<()> {
+    sqlx::query("SELECT registries_start_anew($1)")
+        .bind(accepted)
+        .execute(&mut *tx)
+        .await?;
     switch_user_triggers(&mut tx, names, "ENABLE").await?;
     acloud_base::rights::advance(&mut tx).await?;
     acloud_people::managers::end_keys_of_a_backup(&mut tx).await?;

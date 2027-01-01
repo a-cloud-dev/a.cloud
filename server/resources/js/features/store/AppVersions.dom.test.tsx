@@ -29,8 +29,8 @@ afterEach(async () => {
 const version = (name: string, unusable: AppVersionFault | null, isCurrent = false, blockedBy: string[] = []): AdminAppVersionView => ({ digest: name, version: name, isCurrent, unusable, blockedBy, permissions: [], connections: [] })
 
 const app = (versions: AdminAppVersionView[]): AdminAppView => ({
-  card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null },
-  installedVersion: '3.0.0', isEnabled: true, permissions: [], subscriptions: [], turnedOff: [], worksWithout: [], versions, secrets: [], secretHosts: [], keys: [], servers: [], settings: [], opens: [], begins: [], reading: null, revision: 4,
+  card: { id: 'notes', name: 'Notes', summary: '', category: 'knowledge', version: '3.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: null, needs: [], needsUpdate: false, cannotStart: false, needsCloud: null, mustChooseSource: false },
+  installedVersion: '3.0.0', isEnabled: true, withdrawn: null, permissions: [], subscriptions: [], turnedOff: [], worksWithout: [], versions, secrets: [], secretHosts: [], keys: [], servers: [], settings: [], opens: [], begins: [], reading: null, management: { managed: null, stop: null, ended: [] }, revision: 4,
 })
 
 const show = (versions: AdminAppVersionView[]) => act(async () => root.render(<AppVersions app={app(versions)} />))

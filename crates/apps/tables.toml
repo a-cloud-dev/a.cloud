@@ -1,4 +1,8 @@
 apps = [
+    "app_places",
+    "app_pool_management",
+    "app_pool_management_ended",
+    "app_pools",
     "plugin_artwork",
     "plugin_claims",
     "plugin_component_artifacts",
@@ -27,5 +31,7 @@ apps = [
     "plugin_source_management",
     "plugin_source_management_ended",
     "plugin_stops",
+    "plugin_withdrawals",
+    "plugin_withdrawals_met",
     "plugins",
 ]

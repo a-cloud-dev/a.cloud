@@ -1,7 +1,7 @@
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { StatusChip } from '@/ui/kit'
-import { capabilityMessage, type Requirement } from './engine'
+import { capabilityMessage, unknownPermission, type Requirement } from './engine'
 import type { EngineActions } from './useEngineActions'
 
 export function ReviewPermissions({ requirements, names, actions }: { requirements: Requirement[]; names: ReadonlyMap<string, string>; actions: EngineActions }) {
@@ -12,6 +12,7 @@ export function ReviewPermissions({ requirements, names, actions }: { requiremen
     <ul className="divide-y divide-border">
       {requirements.map((item) => {
         const name = names.get(item.plugin) ?? item.plugin
+        const unknown = unknownPermission(item)
         const meaning = t(capabilityMessage(item.capability), { resource: item.resource ?? '' })
         return (
           <li key={`${item.plugin}:${item.capability}:${item.resource ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -19,10 +20,7 @@ export function ReviewPermissions({ requirements, names, actions }: { requiremen
               <p className="text-sm">
                 <span className="font-medium">{name}</span>: {meaning}
               </p>
-              <p className="break-all font-mono text-xs text-muted-foreground">
-                {item.capability}
-                {item.resource === null ? '' : ` ${item.resource}`}
-              </p>
+              {unknown === null ? null : <p className="break-all font-mono text-xs text-muted-foreground">{unknown}</p>}
             </div>
             {!item.supported ? (
               <div className="flex flex-col items-end gap-0.5">
@@ -36,7 +34,7 @@ export function ReviewPermissions({ requirements, names, actions }: { requiremen
                 variant="outlined"
                 compact
                 disabled={actions.busy}
-                aria-label={t('admin.engine.allowNamed', { what: `${name}, ${item.capability} ${item.resource ?? ''}`.trim() })}
+                aria-label={t('admin.engine.allowNamed', { what: `${name}: ${unknown ?? meaning}` })}
                 onClick={() => actions.run('put', '/admin/plugins/components/grants', { plugin: item.plugin, digest: item.digest, capability: item.capability, resource: item.resource, granted: true })}
               >
                 {t('admin.engine.allow')}

@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 use acloud_plugins::{build_acpkg, sign_bytes};
 use axum::Router;
 use axum::extract::State;
-use axum::http::{StatusCode, Uri};
+use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
@@ -14,7 +14,10 @@ use serde_json::{Value, json};
 
 use crate::component_http::fixtures::{self, Fixture};
 use crate::component_http::registry_index::registry_index;
+use crate::component_http::store_door::Door;
 use crate::component_http::world::World;
+
+pub use crate::component_http::store_answers::{confirming, edges, wanted};
 
 pub const REGISTRY: &str = "fixtures";
 pub const ICON: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#345"/></svg>"##;
@@ -23,6 +26,7 @@ type Files = Arc<RwLock<HashMap<String, Vec<u8>>>>;
 
 #[derive(Clone)]
 struct Served {
+    door: Door,
     files: Files,
     held: tokio::sync::watch::Sender<bool>,
     downloads: Arc<AtomicUsize>,
@@ -105,6 +109,7 @@ impl Release {
 pub struct Shelf {
     pub url: String,
     pub files: Files,
+    pub door: Door,
     signer: SigningKey,
     held: tokio::sync::watch::Sender<bool>,
     downloads: Arc<AtomicUsize>,
@@ -119,7 +124,10 @@ impl Drop for Shelf {
 
 const MOVED_TO: &[u8] = b"moved-to:";
 
-async fn serve(State(served): State<Served>, uri: Uri) -> Response {
+async fn serve(State(served): State<Served>, uri: Uri, headers: HeaderMap) -> Response {
+    if !served.door.lets_in(uri.path(), &headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     if uri.path().ends_with(".acpkg") {
         served.downloads.fetch_add(1, Ordering::SeqCst);
         let _ = served.held.subscribe().wait_for(|held| !held).await;
@@ -135,6 +143,10 @@ async fn serve(State(served): State<Served>, uri: Uri) -> Response {
 
 impl Shelf {
     pub async fn open() -> Self {
+        Self::signed_by(42).await
+    }
+
+    pub async fn signed_by(seed: u8) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind registry");
@@ -142,7 +154,9 @@ impl Shelf {
         let files = Files::default();
         let held = tokio::sync::watch::Sender::new(false);
         let downloads = Arc::new(AtomicUsize::new(0));
+        let door = Door::default();
         let served = Served {
+            door: door.clone(),
             files: files.clone(),
             held: held.clone(),
             downloads: downloads.clone(),
@@ -154,7 +168,8 @@ impl Shelf {
         Self {
             url,
             files,
-            signer: SigningKey::from_bytes(&[42; 32]),
+            door,
+            signer: SigningKey::from_bytes(&[seed; 32]),
             held,
             downloads,
             serving,
@@ -202,6 +217,15 @@ impl Shelf {
             .expect("the package is listed");
         for (field, value) in changes {
             entry[*field] = value.clone();
+        }
+        self.sign(index.to_string());
+    }
+
+    pub fn announce(&self, fields: &[(&str, Value)]) {
+        let written = self.files.read().expect("files")["/index.json"].clone();
+        let mut index: Value = serde_json::from_slice(&written).expect("an index");
+        for (field, value) in fields {
+            index[*field] = value.clone();
         }
         self.sign(index.to_string());
     }
@@ -327,55 +351,6 @@ impl World {
         });
         (rows, count_files(&self.database.blob_directory()))
     }
-}
-
-pub fn edges(view: &Value) -> Value {
-    view["connections"]
-        .as_array()
-        .expect("connections")
-        .iter()
-        .map(|connection| connection["edge"].clone())
-        .collect()
-}
-
-pub fn wanted(version: &Value) -> Vec<Value> {
-    version["permissions"]
-        .as_array()
-        .expect("permissions")
-        .iter()
-        .map(|view| view["permission"].clone())
-        .collect()
-}
-
-pub fn confirming(offer: &Value) -> Value {
-    let each = |list: &str, part: &str| -> Vec<Value> {
-        offer[list]
-            .as_array()
-            .expect("a list")
-            .iter()
-            .map(|view| view[part].clone())
-            .collect()
-    };
-    json!({
-        "registryId": offer["registryId"],
-        "sha256": offer["sha256"],
-        "expectedRevision": offer["revision"],
-        "permissions": each("permissions", "permission"),
-        "connections": each("connections", "edge"),
-        "choices": [],
-        "subscriptions": heard(offer),
-        "turnOn": offer["turnsOn"],
-    })
-}
-
-pub fn heard(offer: &Value) -> Vec<Value> {
-    offer["subscriptions"]
-        .as_array()
-        .expect("subscriptions")
-        .iter()
-        .filter(|view| view["isAvailable"] == true)
-        .map(|view| view["subscription"].clone())
-        .collect()
 }
 
 fn count_files(folder: &std::path::Path) -> usize {

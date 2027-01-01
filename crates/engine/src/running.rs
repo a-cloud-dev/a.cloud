@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_apps::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::Cloud;
+use acloud_core::servers::Duty;
 use acloud_platform::{Border, Host, LiveFeeds, WorkRest};
 use acloud_runtime::{
     Budget, Call, Caller, Limits, Naming, PluginId, ReadyApps, Reply, Runtime, Val,
@@ -57,6 +58,7 @@ pub(super) struct Core {
     pub(super) held_rooms: HeldRooms,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
     pub(super) rest: Arc<WorkRest>,
+    pub(super) followed: Mutex<Arc<Duty>>,
     pub(super) around: Arc<dyn Surroundings>,
 }
 
@@ -113,6 +115,7 @@ impl Core {
             held_rooms,
             running: tokio::sync::Mutex::default(),
             rest: Arc::default(),
+            followed: Mutex::default(),
             around,
         })
     }

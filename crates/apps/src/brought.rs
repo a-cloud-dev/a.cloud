@@ -1,16 +1,18 @@
 use std::collections::BTreeSet;
 
 use acloud_base::Tx;
+use acloud_people::managers::Ability;
 use acloud_people::{Administrator, By};
 use acloud_rights::audit::record_by;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use super::door::overrule;
+use super::door::{lock, overrule};
 use super::error::ComponentError;
 use super::model::PluginRegistry;
 use super::registries::add;
+use super::registry_token::{forget, is_same_place};
 use super::trust::{Trust, trust};
 
 const ADDRESS: &str = "SELECT url FROM plugin_registries WHERE id = $1 FOR UPDATE";
@@ -33,7 +35,8 @@ const REMOVE: &str = "DELETE FROM plugin_registries r
           ON (m.scope, m.generation, m.plugin_id) = (s.scope, s.active_generation, p.id)
         WHERE p.source_registry_id = r.id)";
 const MOVE_BACK: &str = "UPDATE plugin_registries
-    SET url = $3, etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = ''
+    SET url = $3, index_etag = '', cached_index_json = '{}', synced_at = NULL, sync_error = '',
+        silence_told_at = NULL, placed_at = extract(epoch FROM now())::bigint
     WHERE id = $1 AND url = $2";
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -70,12 +73,25 @@ impl Brought {
     }
 }
 
+async fn hold_sources(
+    c: &mut PgConnection,
+    sources: &[PluginRegistry],
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    if sources.is_empty() {
+        return Ok(());
+    }
+    by.managing(c, Ability::WriteSources).await?;
+    lock(c).await
+}
+
 pub async fn bring_in(
     tx: &mut Tx,
     (sources, trusted): (&[PluginRegistry], &[String]),
     by: &By<'_>,
 ) -> Result<Brought, ComponentError> {
     let mut brought = Brought::default();
+    hold_sources(tx.conn().await?, sources, by).await?;
     for source in sources {
         let before: Option<String> = sqlx::query_scalar(ADDRESS)
             .bind(&source.id)
@@ -159,6 +175,10 @@ async fn source_back(
     };
     if statement.execute(&mut *c).await?.rows_affected() > 0 {
         record_by(c, by, "registry.take_back", &source.id, json!({})).await?;
+        let before = source.before.as_deref();
+        if before.is_some_and(|before| !is_same_place(before, &source.url)) {
+            forget(c, &source.id, by).await?;
+        }
         return Ok(true);
     }
     let address: Option<String> = sqlx::query_scalar(ADDRESS)

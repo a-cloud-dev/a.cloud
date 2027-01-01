@@ -31,8 +31,11 @@ interface farewells {
     things: func(event: string, after: option<string>, limit: u32) -> result<thing-page, error>;
     hand-over: func(event: string, kind: string, id: string, person: string) -> result<_, error>;
     unregister: func(event: string, kind: string, id: string) -> result<_, error>;
+    /// `invalid` while a change of this very thing waits to be saved.
     leave: func(event: string, kind: string, id: string, left: left) -> result<_, error>;
+    /// `invalid` while a change of this very thing waits to be saved.
     leave-later: func(kind: string, id: string, left: left) -> result<_, error>;
     new-owner: func(event: string) -> result<option<string>, error>;
+    /// `invalid` while a change of this very thing waits to be saved.
     settled: func(event: string) -> result<_, error>;
 }

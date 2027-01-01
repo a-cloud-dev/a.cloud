@@ -62,6 +62,7 @@ impl App {
             needs_update: self.absence == Some(Absence::NeedsUpdate),
             cannot_start: self.absence == Some(Absence::Refused),
             needs_cloud,
+            must_choose_source: self.must_choose_source(),
         }
     }
 
@@ -203,6 +204,11 @@ impl Catalog {
             categories: side.categories,
             updates: side.updates,
             offer,
+            source: app
+                .offered
+                .as_ref()
+                .map(|offered| offered.registry.name.clone()),
+            sources: app.sources(),
             card: app.card(language),
         }
     }

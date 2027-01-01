@@ -6,6 +6,10 @@ use acloud_people::{Administrator, By};
 use acloud_rights::Refusals;
 use sqlx::PgConnection;
 
+mod of_pools;
+
+pub(super) use of_pools::{enter_pool, found_pool};
+
 use super::DEFAULT_COMPONENT_SCOPE;
 use super::error::ComponentError;
 use super::generations::{ScopeState, lock_scope};
@@ -192,9 +196,11 @@ pub(super) async fn look<'a>(
     })
 }
 
-pub(super) async fn read_source(c: &mut PgConnection, by: &By<'_>) -> acloud_base::Result<()> {
-    by.managing(c, Ability::WriteSources).await?;
-    Ok(())
+pub(super) async fn read_source<'a>(
+    c: &mut PgConnection,
+    by: &'a By<'_>,
+) -> acloud_base::Result<Administrator<'a>> {
+    Ok(by.managing(c, Ability::WriteSources).await?.by)
 }
 
 pub async fn destroy<'a>(

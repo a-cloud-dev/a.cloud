@@ -54,7 +54,7 @@ cargo xtask cluster check update
 | --- | --- |
 | `growth` | 2 servers carry at least 1.6 times as much as one, 4 at least 2.5 times, at p95 of 500 ms at most and fewer than 0.1 % faults |
 | `limits` | names what is full first: refused requests, processor, memory, connections or waiting jobs |
-| `quiet` | Mail at most 25 % slower while Chat is stormed. Compares today with a server of its own for Chat. Shares and pools are not built yet, and in the second way every server still does the jobs of Chat |
+| `quiet` | Mail at most 25 % slower while Chat is stormed. Compares today with a server of its own for Chat. Pools have not been tried with containers, shares are not built, and in the second way every server still does the jobs of Chat |
 | `cost` | memory of each server and at most 160 connections with five |
 | `edge` | round trips and time of five pages with 0, 10, 30 and 80 ms to the database; a page within 1 s at 30 ms |
 

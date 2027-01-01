@@ -9,7 +9,8 @@ WITH due AS (
     LEFT JOIN unnest($5::text[], $6::bigint[]) AS busy (plugin_id, running)
         ON busy.plugin_id = w.plugin_id
     WHERE w.scope = $1 AND w.kind IN ('event', 'job', 'source', 'webhook') AND w.failed_at IS NULL
-      AND w.run_at <= $2 AND (w.claimed_until IS NULL OR w.claimed_until < $2)
+      AND w.run_at <= $2 AND (w.plugin_id <> ALL ($9::text[]) OR w.run_at <= $10)
+      AND (w.claimed_until IS NULL OR w.claimed_until < $2)
       AND (w.kind <> 'webhook' OR EXISTS (
           SELECT 1 FROM plugin_component_grants g
           WHERE (g.scope, g.plugin_id, g.capability, g.resource)

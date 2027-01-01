@@ -2,6 +2,7 @@ use acloud_core::installations::{Begun, State, Wanted};
 use acloud_core::servers::Line;
 use serde_json::json;
 use sqlx::PgPool;
+use std::collections::BTreeSet;
 
 use crate::common::world;
 
@@ -55,6 +56,8 @@ async fn an_installation_of_a_server_that_is_gone_can_be_asked_for_again(db: PgP
         zone: None,
         store: "s3:files".to_owned(),
         connections: 32,
+        pool: String::new(),
+        work: BTreeSet::new(),
     };
     w.cloud.servers.join(line).await.unwrap();
     let server = w.cloud.servers.name();

@@ -9,10 +9,11 @@ use super::apps::{Function, constants_writing, functions, leading_to, writers};
 
 const APPS: &str = "crates/apps";
 const PLATFORM: &str = "crates/platform";
-pub(super) const DOORS: [&str; 6] = [
+pub(super) const DOORS: [&str; 7] = [
     "destroy",
     "enter",
     "enter_everything",
+    "enter_pool",
     "enter_source",
     "enter_to_adopt",
     "enter_to_try",
@@ -23,7 +24,7 @@ const OF_AN_APP: [&str; 4] = [
     "plugin_secrets",
     "plugin_servers",
 ];
-const PAST_THE_DOOR: [(&str, &str, &str); 16] = [
+const PAST_THE_DOOR: [(&str, &str, &str); 21] = [
     (
         APPS,
         "begin_run",
@@ -34,6 +35,11 @@ const PAST_THE_DOOR: [(&str, &str, &str); 16] = [
         APPS,
         "give_up_runs",
         "it undoes only what an apply of a server that is gone brought",
+    ),
+    (
+        APPS,
+        "give_up_set",
+        "it undoes only what an apply brought that an administrator ends, and only people may",
     ),
     (
         APPS,
@@ -64,7 +70,27 @@ const PAST_THE_DOOR: [(&str, &str, &str); 16] = [
     (
         APPS,
         "keep_index",
-        "reading a source changes no app and no address",
+        "a source may withdraw its apps and switch them off, also managed ones",
+    ),
+    (
+        APPS,
+        "tell_silence",
+        "it only tells the administrators that a source is silent",
+    ),
+    (
+        APPS,
+        "tell_future_date",
+        "it only tells the administrators that a date lies in the future",
+    ),
+    (
+        APPS,
+        "set_token",
+        "a token is never in the file of a manager, so an administrator enters it, no manager can",
+    ),
+    (
+        APPS,
+        "forget_token",
+        "a token is never in the file of a manager, so an administrator removes it, no manager can",
     ),
     (
         APPS,

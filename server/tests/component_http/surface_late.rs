@@ -18,7 +18,7 @@ const SIX_DAYS: i64 = 6 * 24 * 60 * 60;
 
 struct OpenPage {
     world: World,
-    _shelf: Shelf,
+    shelf: Shelf,
     late: Vec<String>,
 }
 
@@ -29,7 +29,7 @@ impl OpenPage {
         take(&world, &shelf, "0.2.0").await;
         Self {
             world,
-            _shelf: shelf,
+            shelf,
             late: asked_late(&first, &folder),
         }
     }
@@ -116,6 +116,18 @@ async fn a_days_old_edition_ends_when_its_maker_is_no_longer_trusted() {
     let path = format!("/admin/store/registries/{REGISTRY}/component-trust");
     page.ends_everywhere_after("PUT", &path, json!({"trusted": false}))
         .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_days_old_edition_ends_when_its_registry_stops_that_version() {
+    let page = OpenPage::of_the_edition_before().await;
+    let stop = json!({
+        "id": PLUGIN, "versions": ["0.1.0"], "action": "stop",
+        "reason": { "en": "It loses entries." },
+    });
+    page.shelf.announce(&[("withdrawn", json!([stop]))]);
+    let path = format!("/admin/store/registries/{REGISTRY}/sync");
+    page.ends_everywhere_after("POST", &path, json!({})).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

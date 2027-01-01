@@ -8,7 +8,11 @@ use crate::report::Findings;
 use super::tables::writes;
 
 const SOURCES: &str = "crates/apps/src";
-const CASES: &str = "crates/core/tests/component_activation/who_may.rs";
+const CASES: [&str; 3] = [
+    "crates/core/tests/component_activation/who_may.rs",
+    "crates/core/tests/component_activation/who_may_sources.rs",
+    "crates/core/tests/component_activation/who_may/from_a_file.rs",
+];
 const ONLY_LOOKS: &str = "planned";
 const WRITING: [&str; 4] = ["Tx", "Db", "PgPool", "PgExecutor"];
 const HOLD: [&str; 2] = ["blobs", "hold"];
@@ -29,7 +33,10 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         findings.skip(format!("{SOURCES} does not exist"));
         return Ok(findings);
     }
-    let tried = called_in(&repo.read(CASES)?.unwrap_or_default());
+    let mut tried = BTreeSet::new();
+    for cases in CASES {
+        tried.extend(called_in(&repo.read(cases)?.unwrap_or_default()));
+    }
     let mut read = Vec::new();
     for file in repo.files(SOURCES, &["rs"])? {
         findings.scanned += 1;
@@ -279,7 +286,7 @@ mod tests {
                 "crates/apps/sql/a.sql",
                 "WITH gone AS (DELETE FROM plugins WHERE id = $1 RETURNING id) SELECT 1",
             ),
-            (CASES, cases),
+            (CASES[0], cases),
         ];
         found(run, &files)
             .violations

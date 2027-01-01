@@ -1,4 +1,6 @@
-use acloud_api::PluginRegistryView;
+use acloud_api::{PluginRegistryView, RegistryTokenView};
+use acloud_apps::index_age::{ListDate, list_dates, tell_silence};
+use acloud_apps::registry_token::{self, TokenMark, token_marks};
 use acloud_apps::{PluginRegistry, registries};
 use acloud_base::secret::unix_now;
 use acloud_people::By;
@@ -8,19 +10,26 @@ use sqlx::PgConnection;
 
 use super::At;
 use super::sync::{SourceError, sync};
+use super::token::sealed;
 
 const LONGEST_ID: usize = 48;
 const READ_AGAIN_SECONDS: i64 = 3_600;
 
 pub async fn sources(c: &mut PgConnection) -> acloud_base::Result<Vec<PluginRegistryView>> {
     let rows = registries::list(c).await?;
-    Ok(rows.iter().map(view).collect())
+    let marks = token_marks(c).await?;
+    let dates = list_dates(c).await?;
+    Ok(rows
+        .iter()
+        .map(|row| view(row, (marks.get(&row.id), dates.get(&row.id))))
+        .collect())
 }
 
 pub struct NewSource<'a> {
     pub name: &'a str,
     pub url: &'a str,
     pub key: &'a str,
+    pub token: Option<&'a str>,
 }
 
 pub async fn add_source(
@@ -41,14 +50,24 @@ pub async fn add_source(
         synced_at: None,
         sync_error: String::new(),
     };
+    let token = new
+        .token
+        .map(|token| sealed(at, &wanted.url, token))
+        .transpose()?;
     let mut tx = at.db.begin();
     let added = registries::add(&mut tx, &wanted, by).await?;
+    if let Some(token) = token {
+        registry_token::set_token(&mut tx, (&added.id, &added.url), &token, by).await?;
+    }
     tx.commit().await?;
     let failure = sync(at, &added, by).await.err();
     let now = source(at, &added.id).await.unwrap_or(added);
-    let shown = view(&now);
+    let mut connection = at.db.connection().await?;
+    let marks = token_marks(&mut connection).await?;
+    let dates = list_dates(&mut connection).await?;
+    let shown = view(&now, (marks.get(&now.id), dates.get(&now.id)));
     Ok(PluginRegistryView {
-        sync_error: failure.map(|error| error.to_string()).or(shown.sync_error),
+        sync_error: failure.map(|error| error.report()).or(shown.sync_error),
         ..shown
     })
 }
@@ -67,6 +86,9 @@ pub async fn read_due_sources(
     let mut failed = Vec::new();
     for source in all.into_iter().filter(|row| is_due(row, unix_now())) {
         if let Err(error) = read_again(at, &source, by).await {
+            let mut tx = at.db.begin();
+            tell_silence(&mut tx, &source, by).await?;
+            tx.commit().await?;
             failed.push((source.id, error));
         }
     }
@@ -88,13 +110,16 @@ fn is_due(row: &PluginRegistry, now: i64) -> bool {
     row.enabled && !row.needs_key() && is_old
 }
 
-async fn source(at: &At<'_>, id: &str) -> Result<PluginRegistry, SourceError> {
+pub(crate) async fn source(at: &At<'_>, id: &str) -> Result<PluginRegistry, SourceError> {
     let all = registries::list(&mut *at.db.connection().await?).await?;
     let found = all.into_iter().find(|row| row.id == id);
     Ok(found.ok_or(acloud_base::Error::NotFound)?)
 }
 
-fn view(row: &PluginRegistry) -> PluginRegistryView {
+fn view(
+    row: &PluginRegistry,
+    (token, date): (Option<&TokenMark>, Option<&ListDate>),
+) -> PluginRegistryView {
     let plugin_count = u32::try_from(packages(row).len()).unwrap_or(0);
     PluginRegistryView {
         id: row.id.clone(),
@@ -103,9 +128,15 @@ fn view(row: &PluginRegistry) -> PluginRegistryView {
         public_key_ed25519: row.public_key_ed25519.clone(),
         enabled: row.enabled,
         synced_at: row.synced_at,
+        list_made_at: date.map(|date| date.made_at),
+        is_list_old: date.is_some_and(|date| date.is_old),
         plugin_count,
         sync_error: Some(row.sync_error.clone()).filter(|error| !error.is_empty()),
         needs_key: row.needs_key(),
+        token: token.map(|mark| RegistryTokenView {
+            set_at: mark.set_at,
+            set_by: mark.set_by.clone(),
+        }),
     }
 }
 

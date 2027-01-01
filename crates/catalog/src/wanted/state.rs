@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acloud_api::{StorePermission, WantedApp, WantedSource, WantedState};
+use acloud_api::{StorePermission, WantedApp, WantedPool, WantedSource, WantedState};
+use acloud_apps::pools::{Pool, pools};
 use acloud_apps::registries::without_secrets;
 use acloud_apps::{
     ComponentEdge, ComponentGrantRecord, DEFAULT_COMPONENT_SCOPE, InstalledComponent, approved,
@@ -17,12 +18,29 @@ use crate::standing::Standing;
 
 struct Kept {
     standing: Standing,
+    pools: Vec<Pool>,
     granted: Vec<ComponentGrantRecord>,
     approved: Vec<ComponentEdge>,
     entered: BTreeMap<String, BTreeMap<String, Value>>,
 }
 
 impl Kept {
+    fn place_of(&self, app: &str) -> Option<String> {
+        let mut pools = self.pools.iter();
+        let pool = pools.find(|pool| pool.apps.iter().any(|one| one == app));
+        pool.map(|pool| pool.name.clone())
+    }
+
+    fn pools(&self, apps: &BTreeMap<String, WantedApp>, shows_all: bool) -> Vec<&Pool> {
+        let is_used = |pool: &str| {
+            let mut apps = apps.values();
+            apps.any(|app| app.pool.as_deref() == Some(pool))
+        };
+        let pools = self.pools.iter();
+        let pools = pools.filter(|pool| shows_all || is_used(&pool.name));
+        pools.collect()
+    }
+
     fn permissions(&self, app: &str) -> Vec<String> {
         let own = self.granted.iter().filter(|one| one.plugin == app);
         own.map(|one| {
@@ -61,7 +79,7 @@ impl Kept {
             settings: settings.filter(|(name, _)| offered(name)).collect(),
             secrets: BTreeMap::new(),
             servers: Vec::new(),
-            pool: None,
+            pool: self.place_of(app),
             most: None,
         }
     }
@@ -77,7 +95,11 @@ pub async fn present(
     let reach = by.managing(c, Ability::ReadApps).await?.reach;
     let reached = |app: &str| reach.as_ref().is_none_or(|reach| reach.reaches(app));
     let sources = registries::list(c).await?;
+    let shows_all = reach
+        .as_ref()
+        .is_none_or(|reach| reach.may(Ability::WritePools));
     let kept = Kept {
+        pools: pools(c).await?,
         granted: granted(c, DEFAULT_COMPONENT_SCOPE).await?,
         approved: approved(c, DEFAULT_COMPONENT_SCOPE).await?,
         entered: settings::entered(c, DEFAULT_COMPONENT_SCOPE).await?,
@@ -104,7 +126,12 @@ pub async fn present(
         };
         (one.id, source)
     });
+    let pools = kept.pools(&apps, shows_all).into_iter().map(|pool| {
+        let servers = u32::try_from(pool.servers).unwrap_or_default();
+        (pool.name.clone(), WantedPool { servers })
+    });
     let state = WantedState {
+        pools: pools.collect(),
         set: set.to_owned(),
         sources: sources.collect(),
         apps,

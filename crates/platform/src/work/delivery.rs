@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use super::WorkQueue;
+use super::fetches::{Fetches, HELP_AFTER};
 use super::rest::NextWork;
 use super::schedule::next_run;
 use acloud_rights::resources::HeldFor;
@@ -59,7 +60,7 @@ const MAX_ATTEMPTS: i32 = 10;
 const FIRST_PAUSE: i64 = 30;
 const LONGEST_PAUSE: i64 = 3600;
 const LEASE: i64 = 120;
-const MICROS: i64 = 1_000_000;
+pub(super) const MICROS: i64 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Work {
@@ -89,6 +90,7 @@ pub struct Claim<'a> {
     pub running: &'a BTreeMap<String, i64>,
     pub per_plugin: i64,
     pub limit: i64,
+    pub helped: &'a [String],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -255,10 +257,19 @@ impl WorkQueue {
         Ok(())
     }
 
-    pub(super) async fn next(&self, scope: &str, now: i64) -> CapabilityResult<NextWork> {
+    pub(super) async fn next(
+        &self,
+        scope: &str,
+        now: i64,
+        fetches: &Fetches,
+    ) -> CapabilityResult<NextWork> {
         Ok(sqlx::query_as(NEXT.as_str())
             .bind(scope)
             .bind(now)
+            .bind(fetches.all_others)
+            .bind(&fetches.except)
+            .bind(&fetches.helped)
+            .bind(HELP_AFTER)
             .fetch_one(&self.db)
             .await?)
     }
@@ -278,6 +289,8 @@ impl WorkQueue {
             .bind(&running)
             .bind(claim.per_plugin)
             .bind(claim.by)
+            .bind(claim.helped)
+            .bind(claim.now - HELP_AFTER)
             .fetch_all(&self.db)
             .await?;
         Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())

@@ -186,6 +186,7 @@ async fn claim_sources(env: &Env) -> Vec<Delivery> {
         now: now_micros(),
         per_plugin: 100,
         limit: 100,
+        helped: &[],
     };
     let mut found = env.capabilities.work.claim(SCOPE, claim).await.unwrap();
     found.retain(|one| matches!(one.work, Work::Source { .. }));

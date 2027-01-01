@@ -13,6 +13,7 @@ use super::artifacts::set_desired_on;
 use super::door::{Entered, Named, enter_to_adopt, found, overrule};
 use super::error::ComponentError;
 use super::permit::{Change, ComponentGrant, permit_on};
+use super::pools::adopt_pool;
 use super::resolve::ComponentEdge;
 use super::runs::leave_alone;
 use super::stopped::WHOLE_APP;
@@ -33,14 +34,7 @@ const STOP: &str = "INSERT INTO plugin_stops (plugin_id, stopped_at, stopped_by,
     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id) DO UPDATE
     SET stopped_at = $2, stopped_by = $3, what = $4, why = $5
     WHERE plugin_stops.what <> 'app' OR excluded.what = 'app'";
-const ALL_ENDED: &str = "SELECT e.plugin_id AS id, coalesce(o.name, e.plugin_id) AS name,
-        FALSE AS is_source, e.manager_id AS manager, e.ended_at AS at
-    FROM plugin_management_ended e LEFT JOIN plugin_data_owners o ON o.plugin_id = e.plugin_id
-    WHERE e.allowed_at IS NULL
-    UNION ALL SELECT e.source_id, coalesce(r.name, e.source_id), TRUE, e.manager_id, e.ended_at
-    FROM plugin_source_management_ended e LEFT JOIN plugin_registries r ON r.id = e.source_id
-    WHERE e.allowed_at IS NULL
-    ORDER BY at DESC, is_source, id, manager";
+const ALL_ENDED: &str = include_str!("../sql/ended_managements.sql");
 const HAND_BACK: &str = "DELETE FROM plugin_stops WHERE plugin_id = $1";
 const END: &str = "DELETE FROM plugin_management WHERE plugin_id = $1 RETURNING manager_id";
 const REMEMBER_END: &str = "INSERT INTO plugin_management_ended (plugin_id, manager_id, ended_at)
@@ -56,6 +50,14 @@ const ENDED_SOURCE: &str = "SELECT allowed_at IS NOT NULL FROM plugin_source_man
     WHERE source_id = $1 AND manager_id = $2";
 const BEGIN_SOURCE_AGAIN: &str = "DELETE FROM plugin_source_management_ended
     WHERE source_id = $1 AND manager_id = $2";
+const END_POOL: &str = "DELETE FROM app_pool_management WHERE pool = $1 RETURNING manager_id";
+const REMEMBER_END_OF_POOL: &str =
+    "INSERT INTO app_pool_management_ended (pool, manager_id, ended_at)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (pool, manager_id) DO UPDATE SET ended_at = $3, allowed_at = NULL";
+const ALLOW_POOL_AGAIN: &str = "UPDATE app_pool_management_ended SET allowed_at = $3
+    WHERE pool = $1 AND manager_id = $2 AND allowed_at IS NULL";
+const POOLS_OF: &str = "SELECT pool FROM app_pool_management WHERE manager_id = $1 ORDER BY pool";
 const ALLOW_AGAIN: &str = "UPDATE plugin_management_ended SET allowed_at = $3
     WHERE plugin_id = $1 AND manager_id = $2 AND allowed_at IS NULL";
 const MANAGED_FROM: &str =
@@ -114,48 +116,59 @@ pub async fn managed_from_sources(
 pub enum Owned<'a> {
     App(&'a str),
     Source(&'a str),
+    Pool(&'a str),
 }
 
 pub async fn adopt(tx: &mut Tx, what: Owned<'_>, by: &By<'_>) -> Result<(), ComponentError> {
     let c = tx.conn().await?;
     match what {
-        Owned::App(app) => {
-            let (entered, reach) = enter_to_adopt(c, Ability::WriteApps, by).await?;
-            if !reach.reaches(app) {
-                return Err(Error::Forbidden.into());
-            }
-            let apps = found(c, &[app]).await?;
-            let app = apps.get(app).ok_or(Error::NotFound)?;
-            if app.manager_id.is_some() {
-                return entered.require(c, [app.id.as_str()]).await;
-            }
-            entered.require_takeover(c, app).await?;
-            entered.hold(c, &app.id).await?;
-            let details = json!({"set": reach.set});
-            record_by(c, entered.by, "component.manage", &app.id, details).await?;
-        }
-        Owned::Source(source) => {
-            let (entered, reach) = enter_to_adopt(c, Ability::WriteSources, by).await?;
-            let held: Option<(String, Option<String>)> = sqlx::query_as(SOURCE)
-                .bind(source)
-                .fetch_optional(&mut *c)
-                .await?;
-            let (name, manager) = held.ok_or(Error::NotFound)?;
-            match manager {
-                Some(manager) if manager == reach.manager => return Ok(()),
-                Some(manager) => return Err(ComponentError::Managed { name, manager }),
-                None => require_source_takeover(c, (source, name), (&entered, &reach)).await?,
-            }
-            entered.hold_source(c, source).await?;
-            sqlx::query(BEGIN_SOURCE_AGAIN)
-                .bind(source)
-                .bind(&reach.manager)
-                .execute(&mut *c)
-                .await?;
-            let details = json!({"set": reach.set});
-            record_by(c, entered.by, "registry.manage", source, details).await?;
-        }
+        Owned::App(app) => adopt_app(c, app, by).await,
+        Owned::Source(source) => adopt_source(c, source, by).await,
+        Owned::Pool(pool) => adopt_pool(c, pool, by).await,
     }
+}
+
+async fn adopt_app(c: &mut PgConnection, app: &str, by: &By<'_>) -> Result<(), ComponentError> {
+    let (entered, reach) = enter_to_adopt(c, Ability::WriteApps, by).await?;
+    if !reach.reaches(app) {
+        return Err(Error::Forbidden.into());
+    }
+    let apps = found(c, &[app]).await?;
+    let app = apps.get(app).ok_or(Error::NotFound)?;
+    if app.manager_id.is_some() {
+        return entered.require(c, [app.id.as_str()]).await;
+    }
+    entered.require_takeover(c, app).await?;
+    entered.hold(c, &app.id).await?;
+    let details = json!({"set": reach.set});
+    record_by(c, entered.by, "component.manage", &app.id, details).await?;
+    Ok(())
+}
+
+async fn adopt_source(
+    c: &mut PgConnection,
+    source: &str,
+    by: &By<'_>,
+) -> Result<(), ComponentError> {
+    let (entered, reach) = enter_to_adopt(c, Ability::WriteSources, by).await?;
+    let held: Option<(String, Option<String>)> = sqlx::query_as(SOURCE)
+        .bind(source)
+        .fetch_optional(&mut *c)
+        .await?;
+    let (name, manager) = held.ok_or(Error::NotFound)?;
+    match manager {
+        Some(manager) if manager == reach.manager => return Ok(()),
+        Some(manager) => return Err(ComponentError::Managed { name, manager }),
+        None => require_source_takeover(c, (source, name), (&entered, &reach)).await?,
+    }
+    entered.hold_source(c, source).await?;
+    sqlx::query(BEGIN_SOURCE_AGAIN)
+        .bind(source)
+        .bind(&reach.manager)
+        .execute(&mut *c)
+        .await?;
+    let details = json!({"set": reach.set});
+    record_by(c, entered.by, "registry.manage", source, details).await?;
     Ok(())
 }
 
@@ -271,6 +284,7 @@ pub async fn allow_again(
     let (statement, action, id) = match what {
         Owned::App(app) => (ALLOW_AGAIN, "component.allow_management", app),
         Owned::Source(source) => (ALLOW_SOURCE_AGAIN, "registry.allow_management", source),
+        Owned::Pool(pool) => (ALLOW_POOL_AGAIN, "pool.allow_management", pool),
     };
     let done = sqlx::query(statement)
         .bind(id)
@@ -286,11 +300,19 @@ pub async fn allow_again(
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub enum Kind {
+    App,
+    Source,
+    Pool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct Ended {
     pub id: String,
     pub name: String,
-    pub is_source: bool,
+    pub kind: Kind,
     pub manager: String,
     pub at: i64,
 }
@@ -319,11 +341,18 @@ pub async fn end(tx: &mut Tx, what: Ending<'_>, by: &By<'_>) -> Result<(), Compo
                 .bind(manager)
                 .fetch_all(&mut *c)
                 .await?;
+            let pools: Vec<String> = sqlx::query_scalar(POOLS_OF)
+                .bind(manager)
+                .fetch_all(&mut *c)
+                .await?;
             for app in &apps {
                 end_one(c, Owned::App(app), entered.by).await?;
             }
             for source in &sources {
                 end_one(c, Owned::Source(source), entered.by).await?;
+            }
+            for pool in &pools {
+                end_one(c, Owned::Pool(pool), entered.by).await?;
             }
             Ok(())
         }
@@ -343,6 +372,7 @@ async fn end_one(
             "registry.end_management",
             source,
         ),
+        Owned::Pool(pool) => (END_POOL, REMEMBER_END_OF_POOL, "pool.end_management", pool),
     };
     let manager: Option<String> = sqlx::query_scalar(statement)
         .bind(id)

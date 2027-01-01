@@ -56,9 +56,36 @@ pub const WIDENS: [(&str, Widens); 46] = [
     ("workers", Nowhere),
 ];
 
+const SAYS: [(&str, &str); 9] = [
+    ("begins", "Offer actions inside other apps"),
+    ("creates", "Offer new files in the New menu"),
+    ("dav", "Answer calendar and contact programs"),
+    ("opens", "Open kinds of files"),
+    ("peers", "See whether certain other apps are installed"),
+    ("provides", "Offer functions to other apps"),
+    ("serves", "Answer programs at addresses of its own"),
+    ("tools", "Offer tools to assistants"),
+    ("webhooks", "Be called by other services"),
+];
+
+pub(super) fn says(section: &str) -> &'static str {
+    let known = SAYS.iter().find(|(name, _)| *name == section);
+    known.map_or("Do more by itself", |(_, says)| says)
+}
+
 pub(super) fn alone() -> impl Iterator<Item = &'static str> {
     WIDENS
         .iter()
         .filter(|(_, widens)| *widens == Alone)
         .map(|(section, _)| *section)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SAYS, alone};
+
+    #[test]
+    fn everything_an_app_does_by_itself_is_said_in_words() {
+        assert!(alone().eq(SAYS.iter().map(|(section, _)| *section)));
+    }
 }

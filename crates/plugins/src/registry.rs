@@ -1,8 +1,11 @@
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 
+use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::Artwork;
+use crate::ids::is_free_id;
 use crate::listing::Listing;
 use crate::manifest_sections::{ConnectSection, LookupsSection, PortSection};
 
@@ -55,6 +58,49 @@ pub struct RegistryIndex {
     pub packages: Vec<RegistryPackageEntry>,
     #[serde(default)]
     pub highlighted: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub withdrawn: Vec<WithdrawnEntry>,
+}
+
+impl RegistryIndex {
+    #[must_use]
+    pub fn with_sound_names(self) -> (Self, Vec<String>) {
+        let mut known = BTreeSet::new();
+        let mut problems = Vec::new();
+        let mut packages = Vec::new();
+        for entry in self.packages {
+            if !is_free_id(&entry.id) {
+                problems.push(format!("{}: this cannot be the name of an app", entry.id));
+            } else if known.insert((entry.id.clone(), entry.version.clone())) {
+                packages.push(entry);
+            } else {
+                problems.push(format!(
+                    "{}: the registry lists version {} twice",
+                    entry.id, entry.version
+                ));
+            }
+        }
+        packages.sort_by_cached_key(|entry| {
+            let version = Version::parse(&entry.version).ok();
+            (entry.id.clone(), Reverse(version))
+        });
+        let mut withdrawn = Vec::new();
+        for entry in self.withdrawn {
+            if is_free_id(&entry.id) {
+                withdrawn.push(entry);
+            } else {
+                problems.push(format!("{}: this cannot be the name of an app", entry.id));
+            }
+        }
+        let sound = Self {
+            packages,
+            withdrawn,
+            ..self
+        };
+        (sound, problems)
+    }
 }
 
 fn default_cat() -> String {
@@ -70,6 +116,10 @@ fn default_zone() -> String {
 }
 
 mod client;
+mod token;
 mod transport;
+mod withdrawn;
 
 pub use client::{FetchIndexResult, RegistryClient};
+pub use token::{RegistryToken, TokenFault};
+pub use withdrawn::WithdrawnEntry;

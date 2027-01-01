@@ -1,4 +1,4 @@
-use acloud_apps::{PluginRegistry, begin_run, bring_in, give_up_runs};
+use acloud_apps::{Brought, PluginRegistry, begin_run, bring_in, give_up_runs};
 use acloud_core::Cloud;
 use acloud_core::iam::By;
 use serde_json::{Value, json};
@@ -6,8 +6,20 @@ use serde_json::{Value, json};
 use crate::component_http::file_limits::{Bench, MILL, app, grinding};
 use crate::component_http::managed::EVERYTHING;
 use crate::component_http::store_world::REGISTRY;
+use crate::component_http::world::World;
 
 const DEAD: &str = "server-dead";
+
+impl World {
+    pub async fn stuck(&self, manager: &str, set: &str) {
+        let cloud = self.app.resolve::<Cloud>().await;
+        let mut tx = cloud.base.begin();
+        let at = (manager, set, "server-alive");
+        let run = begin_run(&mut tx, at, &Brought::default(), &By::System("test")).await;
+        run.expect("a run");
+        tx.commit().await.expect("committed");
+    }
+}
 
 impl Bench {
     async fn dies_half_way(&self) {
@@ -37,7 +49,9 @@ impl Bench {
         let cloud = self.world.app.resolve::<Cloud>().await;
         let gone = [DEAD.to_owned()];
         let given_up = give_up_runs(&cloud.base, &gone, &By::System("test")).await;
-        given_up.expect("given up")
+        let given_up = given_up.expect("given up");
+        assert!(given_up.failed.is_empty(), "{given_up:?}");
+        given_up.undone
     }
 }
 

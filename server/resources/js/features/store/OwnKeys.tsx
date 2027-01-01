@@ -7,7 +7,7 @@ import { CopyField } from '@/ui/CopyField'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Section } from '@/ui/Section'
 
-function OwnKey({ id, made }: { id: string; made: AdminKeyView }) {
+function OwnKey({ id, made, readOnly }: { id: string; made: AdminKeyView; readOnly: boolean }) {
   const t = useT()
   const format = useFormat()
   const [asking, setAsking] = useState(false)
@@ -16,7 +16,7 @@ function OwnKey({ id, made }: { id: string; made: AdminKeyView }) {
     <Section framed title={made.label}>
       <p className="text-sm text-muted-foreground">{t('store.ownKeys.made', { date: format.dateTime(made.createdAt) })}</p>
       <CopyField label={t('store.ownKeys.public')} value={made.public} />
-      {asking ? (
+      {readOnly ? null : asking ? (
         <InlineConfirm title={t('store.ownKeys.deleteTitle', { name: made.label })} description={t('store.ownKeys.deleteHint')} confirmLabel={t('store.ownKeys.delete')} onConfirm={remove} onCancel={() => setAsking(false)} />
       ) : (
         <div>
@@ -29,13 +29,13 @@ function OwnKey({ id, made }: { id: string; made: AdminKeyView }) {
   )
 }
 
-export function OwnKeys({ id, keys }: { id: string; keys: readonly AdminKeyView[] }) {
+export function OwnKeys({ id, keys, readOnly = false }: { id: string; keys: readonly AdminKeyView[]; readOnly?: boolean }) {
   const t = useT()
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">{t('store.ownKeys.intro')}</p>
       {keys.map((made) => (
-        <OwnKey key={`${made.tenant}/${made.name}`} id={id} made={made} />
+        <OwnKey key={`${made.tenant}/${made.name}`} id={id} made={made} readOnly={readOnly} />
       ))}
     </div>
   )

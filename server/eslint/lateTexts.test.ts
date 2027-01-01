@@ -22,6 +22,8 @@ import { cwd } from './lint.ts'
 const LATE = { account, assistant, details, drawings, engine, finding, health, home, managers, permissions, results, richtext, store, trail }
 const STANDS_ALONE = /^pages\/(auth|public|About|Error)/
 
+const NOT_SAID = /^i18n\/(en\/|de\/|index|messages|serverErrors|test-setup|locale)/
+
 const imports = importsOfApp()
 
 const textIn = new Map([...imports.keys()].map((path) => [path, readFileSync(resolve(cwd, 'resources/js', path), 'utf8')]))
@@ -39,7 +41,7 @@ function reachedFrom(starts: readonly string[], loaded: ReadonlySet<string>): Re
     const visit = `${at.path} ${[...own].sort().join(' ')}`
     if (seen.has(visit)) continue
     seen.set(visit, { path: at.path, loaded: own })
-    const next = (imports.get(at.path) ?? []).filter((path) => !path.startsWith('pages/') && !path.startsWith('i18n/'))
+    const next = (imports.get(at.path) ?? []).filter((path) => !path.startsWith('pages/') && !NOT_SAID.test(path))
     waiting.push(...next.map((path) => ({ path, loaded: own })))
   }
   return [...seen.values()]

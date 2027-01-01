@@ -31,6 +31,7 @@ mod security;
 mod sharing;
 mod start;
 mod store;
+mod store_admin;
 mod teams;
 
 pub use access::{
@@ -115,14 +116,15 @@ pub use live::{
 };
 pub use manage::{
     ManageAdoptRequest, ManageApplyRequest, ManagePlanRequest, ManagePlanView, ManageProblem,
-    OfferedSetting, OfferedSettings, PlannedAction, PlannedApp, WantedApp, WantedPool,
-    WantedSecret, WantedServer, WantedSource, WantedState,
+    OfferedSetting, OfferedSettings, PlannedAction, PlannedApp, PlannedChange, PlannedMark,
+    PlannedPart, PlannedPool, PlannedSource, WantedApp, WantedPool, WantedSecret, WantedServer,
+    WantedSource, WantedState,
 };
 pub use managers::{
-    AllowManagementRequest, CreateManagerKeyRequest, CreatedManagerKey, EmergencyReasonRequest,
-    EmergencyRequest, EndedManagement, ManageKeyView, ManagedThing, ManagementRefusalCode,
-    ManagementStopView, ManagementView, ManagerAbility, ManagerKeyState, ManagerKeyView,
-    ManagerView, StopLeftBehind, WithdrawnThing,
+    AllowManagementRequest, AppManagementView, CreateManagerKeyRequest, CreatedManagerKey,
+    EmergencyReasonRequest, EmergencyRequest, EndedManagement, ManageKeyView, ManagedKind,
+    ManagedThing, ManagementRefusalCode, ManagementStopView, ManagementView, ManagerAbility,
+    ManagerKeyState, ManagerKeyView, ManagerView, RunningSet, StopLeftBehind, WithdrawnThing,
 };
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
@@ -134,7 +136,7 @@ pub use opening::{
 pub use outgoing::*;
 pub use plugins::{
     ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
-    PluginRegistryView, PluginStoreView,
+    PluginRegistryView, PluginStoreView, RegistryTokenRequest, RegistryTokenView,
 };
 pub use preferences::{Preferences, ThemeRequest};
 pub use reading::{
@@ -156,13 +158,16 @@ pub use sharing::{
 };
 pub use start::{AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem};
 pub use store::{
-    AdminAppVersionView, AdminAppView, AdminKeyView, AdminRemovedAppView, AdminSecretView,
-    AdminServerNeedView, AdminServerReach, AdminServerView, AdminSettingChoiceView,
-    AdminSettingKind, AdminSettingView, AppVersionFault, AppVersionRequest, InstallAppRequest,
-    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
-    StoreOfferView, StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView,
-    StorePictureView, StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection,
+    AdminRemovedAppView, AppVersionRequest, InstallAppRequest, StoreAppState, StoreAppView,
+    StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
+    StoreOutdatedRefusal, StorePageView, StorePermission, StorePermissionView, StorePictureView,
+    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSourceView,
     StoreSubscription, StoreSubscriptionView, StoreTurnedOff,
+};
+pub use store_admin::{
+    AdminAppVersionView, AdminAppView, AdminKeyView, AdminSecretView, AdminServerNeedView,
+    AdminServerReach, AdminServerView, AdminSettingChoiceView, AdminSettingKind, AdminSettingView,
+    AppVersionFault, AppWithdrawalView,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

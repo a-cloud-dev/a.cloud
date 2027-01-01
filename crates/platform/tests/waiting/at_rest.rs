@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use acloud_core::servers::{Duty, Seen};
 use acloud_platform::testing::outside::host;
-use acloud_platform::{Claim, Host, WorkRest};
+use acloud_platform::{Claim, Fetches, Host, WorkRest};
 use acloud_rights::Error as CapabilityError;
 use serde_json::json;
 use sqlx::PgPool;
@@ -21,6 +22,7 @@ const PATIENCE: Duration = Duration::from_secs(10);
 struct Server {
     capabilities: Host,
     rest: Arc<WorkRest>,
+    fetches: Fetches,
     following: JoinHandle<()>,
 }
 
@@ -48,6 +50,7 @@ impl Server {
         let server = Self {
             capabilities,
             rest,
+            fetches: Fetches::default(),
             following,
         };
         until(async || server.rest.is_listening()).await;
@@ -62,6 +65,7 @@ impl Server {
             running: &BTreeMap::new(),
             per_plugin: 100,
             limit: 100,
+            helped: self.fetches.helped(),
         };
         let found = self.capabilities.work.claim(SCOPE, claim).await?;
         taken.extend(found.into_iter().map(|one| one.plugin));
@@ -72,7 +76,10 @@ impl Server {
         let mut taken = Vec::new();
         let look = self.look(at, &mut taken);
         let watched = (&self.capabilities.work, &self.capabilities.gifts);
-        let turned = self.rest.turn(watched, (SCOPE, at), look).await;
+        let turned = self
+            .rest
+            .turn(watched, (SCOPE, at, &self.fetches), look)
+            .await;
         assert!(turned.is_ok(), "{turned:?}");
         taken
     }
@@ -206,6 +213,67 @@ async fn new_work_wakes_every_server(db: PgPool) -> TestResult {
     Ok(())
 }
 
+fn fetching_in(pool: &str) -> Fetches {
+    let signs = ["", "talk"].map(|pool| (pool.to_owned(), "apps".to_owned()));
+    let apps = ["one".to_owned()].into();
+    Fetches::of(&Duty {
+        pool: pool.to_owned(),
+        seen: Seen {
+            signs: signs.into(),
+            pools: [("talk".to_owned(), apps)].into(),
+            ..Seen::default()
+        },
+    })
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_general_server_rests_until_the_work_of_a_pool_waits_too_long(db: PgPool) -> TestResult {
+    let world = with_apps(&db, 1).await?;
+    let mut general = Server::started(&world, WorkRest::default()).await;
+    general.fetches = fetching_in("");
+    let start = now();
+    general.settled(start).await;
+    queue(&db, "one", start).await?;
+    general.settled(start).await;
+
+    count_statements();
+    assert_statements_are_counted(&db).await?;
+    let before = statements_so_far();
+    for second in 1..60 {
+        assert!(general.tick(start + second * SECOND).await.is_empty());
+    }
+    assert_eq!(statements_so_far() - before, 0);
+
+    assert_eq!(general.tick(start + 60 * SECOND).await, ["one"]);
+    Ok(())
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_server_of_a_pool_wakes_for_its_apps_and_not_for_others(db: PgPool) -> TestResult {
+    let world = with_apps(&db, 2).await?;
+    let mut own = Server::started(&world, WorkRest::default()).await;
+    own.fetches = fetching_in("talk");
+    let start = now();
+    own.settled(start).await;
+    for (app, seconds) in [("two", 10), ("one", 20)] {
+        queue(&db, app, start + seconds * SECOND).await?;
+    }
+    own.tick(start).await;
+    own.settled(start).await;
+
+    count_statements();
+    assert_statements_are_counted(&db).await?;
+    let before = statements_so_far();
+    assert!(own.tick(start + 15 * SECOND).await.is_empty());
+    assert_eq!(statements_so_far() - before, 0, "it woke for another app");
+    assert!(
+        own.tick(start + 20 * SECOND)
+            .await
+            .contains(&"one".to_owned())
+    );
+    Ok(())
+}
+
 #[sqlx::test(migrations = "../core/migrations")]
 async fn an_app_that_comes_wakes_the_server(db: PgPool) -> TestResult {
     let world = world(db.clone())?;
@@ -265,6 +333,7 @@ async fn a_server_that_cannot_hear_keeps_looking(db: PgPool) -> TestResult {
     let deaf = Server {
         capabilities: host(&world.cloud),
         rest: Arc::default(),
+        fetches: Fetches::default(),
         following: tokio::spawn(async {}),
     };
     deaf.settled(now()).await;

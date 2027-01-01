@@ -31,17 +31,39 @@ fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+const MANAGING: [(&str, &[&str]); 3] = [
+    (
+        "crates/apps/src",
+        &["admin.", "component.", "manager.", "pool.", "registry."],
+    ),
+    ("crates/platform/src/secrets/guesses.rs", &["component."]),
+    (
+        "crates/people/src",
+        &["admin.", "auth.", "iam.rule.", "manager.", "person."],
+    ),
+];
+
+fn is_action(text: &str) -> bool {
+    text.contains('.')
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')
+}
+
+fn literals(text: &str, families: &[&str]) -> Vec<String> {
+    let all = text.split('"').skip(1).step_by(2);
+    let actions = all.filter(|text| is_action(text));
+    let of_a_family = |text: &&str| families.iter().any(|family| text.starts_with(family));
+    actions.filter(of_a_family).map(str::to_owned).collect()
+}
+
 fn literal_after(text: &str, marker: &str) -> Vec<String> {
     text.match_indices(marker)
         .filter_map(|(at, _)| {
             let rest = &text[at + marker.len()..];
             let end = rest.find('"')?;
             let action = &rest[..end];
-            (action.contains('.')
-                && action
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c == '.' || c == '_'))
-            .then(|| action.to_owned())
+            is_action(action).then(|| action.to_owned())
         })
         .collect()
 }
@@ -72,6 +94,27 @@ fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
         ] {
             recorded.extend(literal_after(&text, marker));
         }
+    }
+    for (directory, families) in MANAGING {
+        let mut files = Vec::new();
+        let place = root().join(directory);
+        if place.is_file() {
+            files.push(place);
+        } else {
+            sources(&place, &mut files);
+        }
+        for file in files {
+            let text = std::fs::read_to_string(&file).expect("source");
+            recorded.extend(literals(&text, families));
+        }
+    }
+    for one in [
+        "component.distrust",
+        "component.secret.guessed",
+        "manager.key.revoke",
+        "admin.group.create",
+    ] {
+        assert!(recorded.contains(one), "{one} is recorded but not found");
     }
     let missing: Vec<&String> = recorded
         .iter()
