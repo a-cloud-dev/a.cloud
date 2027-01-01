@@ -210,7 +210,9 @@ impl Wanted {
             return Ok(Outcome::Confirm(Arc::new(current)));
         };
         let person = self.operator.id();
-        let Offered { registry, entry } = &self.offered;
+        let Offered {
+            registry, entry, ..
+        } = &self.offered;
         let is_in_development = plugin_page::is_in_development(&entry.version, &registry.url);
         let order = Install {
             is_in_development,
@@ -248,6 +250,8 @@ fn refused(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Component(
             foreign @ (ComponentError::ForeignPublisher { .. }
             | ComponentError::OtherSource { .. }
+            | ComponentError::OtherAuthor { .. }
+            | ComponentError::LeftByOtherAuthor { .. }
             | ComponentError::LeftData { .. }
             | ComponentError::AdmissionRefused
             | ComponentError::Claimed { .. }),

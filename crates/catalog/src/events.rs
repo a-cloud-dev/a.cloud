@@ -150,6 +150,7 @@ async fn preview(
         migrations: &component.migrations,
         files: &[],
         registry_id: Some(registry),
+        author: component.author.as_ref(),
     };
     acloud_apps::preview(db, DEFAULT_COMPONENT_SCOPE, &staging, by).await
 }

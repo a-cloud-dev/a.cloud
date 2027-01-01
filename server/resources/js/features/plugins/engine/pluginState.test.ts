@@ -8,6 +8,7 @@ const version = (number: string, over: Partial<ComponentVersionView> = {}): Comp
   version: number,
   digest: `d${number}`,
   authority: 'key',
+  authorKey: null,
   source: null,
   trusted: true,
   enabled: true,

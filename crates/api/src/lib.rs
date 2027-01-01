@@ -167,7 +167,7 @@ pub use store::{
 pub use store_admin::{
     AdminAppVersionView, AdminAppView, AdminKeyView, AdminSecretView, AdminServerNeedView,
     AdminServerReach, AdminServerView, AdminSettingChoiceView, AdminSettingKind, AdminSettingView,
-    AppVersionFault, AppWithdrawalView,
+    AppAuthorQuestionView, AppAuthorRequest, AppVersionFault, AppWithdrawalView,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

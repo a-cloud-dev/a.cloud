@@ -13,6 +13,7 @@ const version = (plugin: string, digest: string, number: string): ComponentVersi
   version: number,
   digest,
   authority: 'key',
+  authorKey: null,
   source: 'Our apps',
   trusted: true,
   enabled: true,

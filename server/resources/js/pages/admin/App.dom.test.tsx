@@ -8,7 +8,7 @@ vi.mock('@inertiajs/react', async (load) => ({ ...(await load<object>()), Head: 
 
 const APP: AdminAppView = {
   card: { id: 'tides', name: 'Tides', summary: '', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: true, openUrl: null, needs: ['Harbour'], needsUpdate: false, cannotStart: false, needsCloud: null, mustChooseSource: false },
-  installedVersion: '1.0.0',
+  installedVersion: '1.0.0', publisher: '', source: null, authorQuestion: null,
   isEnabled: false,
   withdrawn: { version: '1.0.0', reason: 'It loses mail.', isStopped: true, isOverruled: false },
   permissions: [],

@@ -76,6 +76,7 @@ pub async fn stage(
                 migrations: &[],
                 files: &files,
                 registry_id: None,
+                author: None,
             },
             &By::System("test"),
         )

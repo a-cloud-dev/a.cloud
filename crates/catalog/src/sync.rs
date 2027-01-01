@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use acloud_apps::registries::ReadIndex;
 use acloud_apps::withdrawals::Withdrawal;
-use acloud_apps::{ComponentError, IndexFault, PluginArtwork, PluginRegistry};
+use acloud_apps::{ComponentError, IndexFault, KeyChange, PluginArtwork, PluginRegistry};
 use acloud_files::blobs::Blobs;
 use acloud_people::By;
 use acloud_plugins::artwork::{self, Artwork, Role};
@@ -134,12 +134,30 @@ async fn refresh(
         content: &content,
         made_at: index.generated_at,
         withdrawn: &withdrawals(index.withdrawn),
+        key_changes: &index.key_changes.iter().map(change).collect::<Vec<_>>(),
     };
     let mut tx = at.db.begin();
     acloud_apps::registries::keep_index(&mut tx, registry, &read, by).await?;
     acloud_apps::artwork::replace(&mut tx, &owner(&registry.id), &files, by).await?;
     tx.commit().await?;
     Ok((!problems.is_empty()).then_some(problems))
+}
+
+fn change(listed: &acloud_plugins::KeyChange) -> KeyChange {
+    KeyChange {
+        app: listed.id.clone(),
+        from: listed.from.clone(),
+        to: listed.to.clone(),
+        is_signed: listed.signature.is_some(),
+    }
+}
+
+pub(crate) fn changes_of(listed: &[acloud_plugins::KeyChange], app: &str) -> Vec<KeyChange> {
+    listed
+        .iter()
+        .filter(|one| one.id == app)
+        .map(change)
+        .collect()
 }
 
 fn withdrawals(entries: Vec<WithdrawnEntry>) -> Vec<Withdrawal> {

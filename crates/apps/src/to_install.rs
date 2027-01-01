@@ -2,6 +2,7 @@ use acloud_store::Migration;
 use bytes::Bytes;
 use serde_json::Value;
 
+use crate::authors::Author;
 use crate::files::PackageFile;
 use crate::model::PluginArtwork;
 use crate::pages::ComponentPage;
@@ -14,6 +15,7 @@ pub struct Install {
     pub is_in_development: bool,
     pub digest: String,
     pub authority: String,
+    pub author: Option<Author>,
     pub manifest: Value,
     pub imports: Vec<ComponentImport>,
     pub exports: Vec<String>,

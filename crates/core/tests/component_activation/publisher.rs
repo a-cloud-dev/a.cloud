@@ -44,6 +44,7 @@ async fn publish_from(
                 migrations: &[],
                 files: &[],
                 registry_id: source,
+                author: None,
             },
             &By::System("test"),
         )

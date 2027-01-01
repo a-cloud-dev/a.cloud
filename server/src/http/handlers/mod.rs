@@ -7,6 +7,7 @@ pub mod account_totp;
 pub mod admin;
 pub mod admin_ai;
 pub mod admin_allow;
+pub mod admin_app_author;
 pub mod admin_app_begins;
 pub mod admin_app_data;
 pub mod admin_app_keys;

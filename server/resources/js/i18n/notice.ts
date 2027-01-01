@@ -23,6 +23,10 @@ export function noticeText(t: Translator, locale: Locale, kind: string, details:
       return t('notices.registrySilent', { name: details.name ?? '' })
     case 'registry_date':
       return t('notices.registryDate', { name: details.name ?? '' })
+    case 'author_changed':
+      return t('notices.authorChanged', { name: details.name ?? '' })
+    case 'author_question':
+      return t('notices.authorQuestion', { name: details.name ?? '', registry: details.registry ?? '' })
     default:
       return null
   }

@@ -204,11 +204,9 @@ impl Catalog {
             categories: side.categories,
             updates: side.updates,
             offer,
-            source: app
-                .offered
-                .as_ref()
-                .map(|offered| offered.registry.name.clone()),
+            source: app.source(),
             sources: app.sources(),
+            author_question: None,
             card: app.card(language),
         }
     }

@@ -104,6 +104,7 @@ impl Earlier {
             is_in_development: false,
             digest: row.digest,
             authority: row.authority,
+            author: None,
             manifest: row.manifest,
             imports: row.imports,
             exports: row.exports,

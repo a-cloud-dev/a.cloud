@@ -1,6 +1,7 @@
 mod artifacts;
 pub mod artwork;
 mod assets;
+pub mod authors;
 mod brought;
 mod claims;
 pub mod door;
@@ -54,6 +55,7 @@ pub mod withdrawals;
 pub use artifacts::{ComponentArtifact, ComponentStaging, Returned, stage};
 pub use artwork::{INSTALLED_ARTWORK, release_day};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
+pub use authors::{Author, KeyChange};
 pub use brought::{Brought, bring_in};
 pub use claims::{PrincipalClaim, ServedPath, principal_claims};
 pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};

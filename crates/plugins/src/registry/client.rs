@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use super::transport::{Transport, failed, read_limited, require_success};
 use super::withdrawn::is_too_much;
-use super::{RegistryIndex, RegistryPackageEntry, RegistryToken};
+use super::{RegistryIndex, RegistryPackageEntry, RegistryToken, authors};
 use crate::artwork::{self, Artwork, Role};
 use crate::error::{PluginError, Result};
 use crate::ids::is_free_id;
@@ -122,6 +122,9 @@ fn parsed(bytes: &[u8]) -> Result<RegistryIndex> {
     Ok(match payload {
         IndexPayload::Envelope(index) if is_too_much(&index.withdrawn) => {
             return Err(failed("the registry index withdraws too much at once"));
+        }
+        IndexPayload::Envelope(index) if authors::is_too_much(&index.key_changes) => {
+            return Err(failed("the registry index changes too many keys at once"));
         }
         IndexPayload::Envelope(index) => index,
         IndexPayload::List(packages) => RegistryIndex {

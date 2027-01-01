@@ -75,6 +75,7 @@ async fn returns(world: &World, is_installed: bool) -> TestResult {
             migrations: &[],
             files: &[],
             registry_id: None,
+            author: None,
         },
         capabilities: &[],
         connections: &[],

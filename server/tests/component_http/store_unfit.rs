@@ -121,6 +121,7 @@ async fn installed_with_a_page(world: &World, digest: &str) {
             migrations: &[],
             files: &[],
             registry_id: stored.registry_id.as_deref(),
+            author: None,
         },
         capabilities: &[],
         connections: &[],

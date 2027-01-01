@@ -131,8 +131,28 @@ pub struct AppWithdrawalView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AppAuthorQuestionView {
+    pub source: String,
+    pub key: String,
+    pub is_declined: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AppAuthorRequest {
+    pub key: String,
+    pub accepts: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
+    pub publisher: String,
+    pub source: Option<String>,
+    pub author_question: Option<AppAuthorQuestionView>,
     pub installed_version: String,
     pub is_enabled: bool,
     pub withdrawn: Option<AppWithdrawalView>,

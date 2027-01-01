@@ -15,7 +15,7 @@ use super::{
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
-const REPLACED_AT_RESTORE: [&str; 10] = [
+const REPLACED_AT_RESTORE: [&str; 11] = [
     "settings",
     "dead_blobs",
     "migrations",
@@ -23,6 +23,7 @@ const REPLACED_AT_RESTORE: [&str; 10] = [
     "exposure_policies",
     "network_zones",
     "plugin_registries",
+    "plugin_author_replacements",
     "plugin_withdrawals",
     "plugin_component_authorities",
     "plugin_component_scopes",

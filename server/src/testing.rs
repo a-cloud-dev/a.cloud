@@ -111,6 +111,7 @@ pub async fn install_component(
         is_in_development: false,
         digest: component.digest,
         authority: component.authority,
+        author: component.author,
         imports,
         exports,
         source: Some(registry.id.clone()),
@@ -166,6 +167,7 @@ pub async fn stage_component(
         migrations: &component.migrations,
         files: &[],
         registry_id: Some(&registry.id),
+        author: component.author.as_ref(),
     };
     committed(&cloud, async |tx| {
         acloud_apps::stage(tx, &staging, &By::System("test"))

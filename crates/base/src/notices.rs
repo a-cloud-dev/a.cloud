@@ -42,6 +42,10 @@ pub enum Which<'a> {
 }
 
 pub async fn notify(tx: &mut Tx, people: &[i64], notice: &Notice<'_>) -> Result<()> {
+    leave(tx.conn().await?, people, notice).await
+}
+
+pub async fn leave(c: &mut PgConnection, people: &[i64], notice: &Notice<'_>) -> Result<()> {
     if notice.href.is_some_and(|href| !is_own_path(href)) {
         return Err(Error::invalid("href", "must be a path of this server"));
     }
@@ -61,7 +65,7 @@ pub async fn notify(tx: &mut Tx, people: &[i64], notice: &Notice<'_>) -> Result<
     .bind(Json(&notice.details))
     .bind(notice.href)
     .bind(unix_now())
-    .execute(tx.conn().await?)
+    .execute(c)
     .await?;
     Ok(())
 }

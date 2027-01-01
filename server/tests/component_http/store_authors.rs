@@ -1,0 +1,231 @@
+use acloud_plugins::{KeyChange, sign_bytes};
+use ed25519_dalek::SigningKey;
+use serde_json::{Value, json};
+
+use crate::component_http::apps_from_file::{file, opened};
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store::stocked;
+use crate::component_http::store_world::{REGISTRY, Shelf, confirming, edges, release, wanted};
+use crate::component_http::world::World;
+
+const APP: &str = "chain-tail";
+const NOT_THE_AUTHOR: &str = "not by the author";
+
+fn signer(seed: u8) -> SigningKey {
+    SigningKey::from_bytes(&[seed; 32])
+}
+
+fn key(seed: u8) -> String {
+    hex::encode(signer(seed).verifying_key().to_bytes())
+}
+
+fn written(shelf: &Shelf, version: &str, (named, by): (u8, u8)) {
+    let path = format!("/{APP}-{version}.acpkg");
+    let package = shelf.files.read().expect("files")[&path].clone();
+    let author = json!({ "key": key(named), "signature": sign_bytes(&package, &signer(by)) });
+    shelf.relist(APP, &[("authorSignature", author)]);
+}
+
+fn put_out(shelf: &Shelf, version: &'static str, author: Option<u8>) {
+    let fixture = match version {
+        "2.0.0" => Fixture::UpgradedTail,
+        _ => Fixture::Tail,
+    };
+    shelf.publish(&[release(APP, version, fixture)]);
+    if let Some(author) = author {
+        written(shelf, version, (author, author));
+    }
+}
+
+fn change(from: u8, to: u8) -> Value {
+    let (from_key, to_key) = (key(from), key(to));
+    let text = KeyChange::signed_text(APP, &from_key, &to_key);
+    let signature = sign_bytes(text.as_bytes(), &signer(from));
+    json!({ "id": APP, "from": from_key, "to": to_key, "signature": signature })
+}
+
+fn replaced(from: u8, to: u8) -> Value {
+    json!({ "id": APP, "from": key(from), "to": key(to), "replaced_by_store": true })
+}
+
+async fn by_author(author: Option<u8>) -> (World, Shelf) {
+    let (world, shelf) = stocked(&[release(APP, "1.0.0", Fixture::Tail)]).await;
+    put_out(&shelf, "1.0.0", author);
+    world.sync().await;
+    world.take_offer(APP).await;
+    (world, shelf)
+}
+
+fn wanting(shelf: &Shelf, version: &str) -> Value {
+    let mut wanted = file(shelf, version);
+    wanted["apps"] = json!({ APP: {
+        "version": version, "permissions": ["config"], "source": REGISTRY,
+    } });
+    wanted
+}
+
+async fn managed(world: &World) -> Value {
+    let path = format!("/admin/apps/{APP}");
+    world.page(&path, "admin/App", "app").await
+}
+
+async fn assert_blocked(world: &World, said: &str) {
+    world.sync().await;
+    let offer = world.offer(APP).await;
+    let blocked = offer["blocked"].as_str().unwrap_or_default();
+    assert!(blocked.contains(said), "{offer}");
+    let (status, body) = world.take(APP, confirming(&offer)).await;
+    assert_ne!(status, 302, "{body}");
+}
+
+async fn answered(world: &World, key: &str, accepts: bool) -> u16 {
+    let path = format!("/admin/apps/{APP}/author");
+    let answer = json!({ "key": key, "accepts": accepts });
+    world.admin_send("POST", &path, answer).await.0
+}
+
+#[tokio::test]
+async fn only_the_author_of_the_installed_app_updates_it() {
+    let (world, shelf) = by_author(Some(1)).await;
+
+    for author in [None, Some(2)] {
+        put_out(&shelf, "2.0.0", author);
+        assert_blocked(&world, NOT_THE_AUTHOR).await;
+        assert_eq!(managed(&world).await["installedVersion"], "1.0.0");
+    }
+    written(&shelf, "2.0.0", (1, 2));
+    assert_blocked(&world, "signature").await;
+    shelf.relist(APP, &[("authorSignature", json!("Ada"))]);
+    assert_blocked(&world, "author").await;
+
+    written(&shelf, "2.0.0", (1, 1));
+    world.sync().await;
+    world.take_offer(APP).await;
+    assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
+}
+
+#[tokio::test]
+async fn an_app_without_an_author_gets_one_with_its_first_signed_update() {
+    let (world, shelf) = by_author(None).await;
+    put_out(&shelf, "2.0.0", Some(1));
+    world.sync().await;
+    world.take_offer(APP).await;
+    let app = managed(&world).await;
+    assert_eq!(app["authorQuestion"], Value::Null);
+
+    put_out(&shelf, "3.0.0", None);
+    assert_blocked(&world, NOT_THE_AUTHOR).await;
+
+    let older = &app["versions"][1];
+    let back = json!({
+        "digest": older["digest"], "expectedRevision": app["revision"],
+        "permissions": wanted(older), "connections": edges(older),
+    });
+    let path = format!("/admin/apps/{APP}/version");
+    let (status, body) = world.admin_send("POST", &path, back).await;
+    assert_eq!(status, 302, "{body}");
+    assert_eq!(managed(&world).await["installedVersion"], "1.0.0");
+    assert_blocked(&world, NOT_THE_AUTHOR).await;
+}
+
+#[tokio::test]
+async fn a_file_of_a_manager_brings_no_other_author_either() {
+    let (world, shelf, secret) = opened().await;
+    put_out(&shelf, "1.0.0", Some(1));
+    world.sync().await;
+    world.applied(&secret, &wanting(&shelf, "1.0.0")).await;
+
+    for author in [None, Some(2)] {
+        put_out(&shelf, "2.0.0", author);
+        world.sync().await;
+        let said = world.wrong(&secret, &wanting(&shelf, "2.0.0")).await;
+        assert!(
+            said.iter().any(|one| one.contains(NOT_THE_AUTHOR)),
+            "{said:?}"
+        );
+    }
+
+    put_out(&shelf, "2.0.0", Some(3));
+    shelf.announce(&[("key_changes", json!([change(1, 2), change(2, 3)]))]);
+    world.applied(&secret, &wanting(&shelf, "2.0.0")).await;
+    assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
+}
+
+#[tokio::test]
+async fn a_removed_app_keeps_its_author_as_long_as_its_data_stays() {
+    let (world, shelf) = by_author(Some(1)).await;
+    let app = format!("/admin/apps/{APP}");
+    let off = json!({ "enabled": false });
+    world
+        .admin_send("PUT", &format!("{app}/enabled"), off)
+        .await;
+    let (status, body) = world.admin_send("DELETE", &app, json!({})).await;
+    assert_eq!(status, 302, "{body}");
+
+    for author in [None, Some(2)] {
+        put_out(&shelf, "2.0.0", author);
+        assert_blocked(&world, "Delete that data").await;
+    }
+
+    let data = format!("{app}/data");
+    let (status, body) = world.admin_send("DELETE", &data, json!({})).await;
+    assert_eq!(status, 302, "{body}");
+    world.take_offer(APP).await;
+    assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
+}
+
+#[tokio::test]
+async fn keys_the_author_changed_are_followed_without_a_question() {
+    let (world, shelf) = by_author(Some(1)).await;
+    put_out(&shelf, "2.0.0", Some(3));
+    let forged = json!({ "id": APP, "from": key(1), "to": key(4), "signature": "00" });
+    let changes = json!([change(2, 3), forged, change(1, 2)]);
+    shelf.announce(&[("key_changes", changes)]);
+
+    world.sync().await;
+
+    assert_eq!(managed(&world).await["authorQuestion"], Value::Null);
+    world.take_offer(APP).await;
+    put_out(&shelf, "3.0.0", Some(1));
+    shelf.announce(&[("key_changes", json!([change(3, 1), change(1, 2)]))]);
+    assert_blocked(&world, NOT_THE_AUTHOR).await;
+}
+
+#[tokio::test]
+async fn a_key_the_source_replaced_counts_only_after_an_administrator_said_yes() {
+    let (world, shelf) = by_author(Some(1)).await;
+    put_out(&shelf, "2.0.0", Some(2));
+    shelf.announce(&[("key_changes", json!([replaced(1, 2)]))]);
+
+    assert_blocked(&world, NOT_THE_AUTHOR).await;
+
+    let asked =
+        |declined: bool| json!({ "source": "Fixtures", "key": key(2), "isDeclined": declined });
+    assert_eq!(managed(&world).await["authorQuestion"], asked(false));
+    let page = world
+        .page(&format!("/store/apps/{APP}"), "store/App", "app")
+        .await;
+    assert_eq!(page["authorQuestion"], asked(false));
+
+    assert_eq!(answered(&world, &key(3), true).await, 404);
+    assert_eq!(answered(&world, &key(2), false).await, 302);
+    assert_blocked(&world, NOT_THE_AUTHOR).await;
+    assert_eq!(managed(&world).await["authorQuestion"], asked(true));
+
+    assert_eq!(answered(&world, &key(2), true).await, 302);
+    assert_eq!(managed(&world).await["authorQuestion"], Value::Null);
+    world.take_offer(APP).await;
+    assert_eq!(managed(&world).await["installedVersion"], "2.0.0");
+}
+
+#[tokio::test]
+async fn the_page_says_who_wrote_an_app_and_where_it_came_from() {
+    let (world, _shelf) = by_author(Some(1)).await;
+
+    let app = managed(&world).await;
+    let engine = world.page("/admin/store", "admin/Store", "engine").await;
+
+    assert_eq!(app["publisher"], "Unknown Maker");
+    assert_eq!(app["source"], "Fixtures");
+    assert_eq!(engine["versions"][0]["authorKey"], key(1));
+}

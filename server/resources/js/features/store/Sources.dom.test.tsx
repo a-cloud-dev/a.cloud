@@ -36,6 +36,7 @@ const app: StoreAppView = {
   updates: 0,
   offer: null,
   source: null,
+  authorQuestion: null,
   sources: [
     { registryId: 'official', name: 'App Store', url: 'https://apps.example/index.json', publisher: 'Ada', version: '1.0.0' },
     { registryId: 'other', name: 'Another shop', url: 'https://other.example/index.json', publisher: 'Ben', version: '9.0.0' },

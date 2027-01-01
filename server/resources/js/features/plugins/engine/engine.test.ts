@@ -8,6 +8,7 @@ const version = (plugin: string, digest: string, over: Partial<ComponentVersionV
   version: '1.0.0',
   digest,
   authority: 'key',
+  authorKey: null,
   source: null,
   trusted: true,
   enabled: true,

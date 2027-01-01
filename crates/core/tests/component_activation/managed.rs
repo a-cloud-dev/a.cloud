@@ -43,7 +43,7 @@ const LEFT_OPEN: [(&str, &str); 19] = [
     ("require_stored", "it only looks, for the manager"),
 ];
 
-const ONLY_FOR_PEOPLE: [&str; 1] = ["overrule"];
+const ONLY_FOR_PEOPLE: [&str; 2] = ["overrule", "answer_author"];
 
 pub fn wanted(manager: &str, abilities: &[Ability], apps: &[&str]) -> NewKey {
     NewKey {

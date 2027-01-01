@@ -24,6 +24,12 @@ pub enum ComponentError {
     LeftData { plugin: String },
     #[error("{plugin} is only updated from the registry it came from")]
     OtherSource { plugin: String },
+    #[error("This version of {plugin} is not by the author of the installed app.")]
+    OtherAuthor { plugin: String },
+    #[error(
+        "This version is not by the author of the app {plugin} whose data is still here. Delete that data in the App Store first."
+    )]
+    LeftByOtherAuthor { plugin: String },
     #[error("The registry withdrew this version of {plugin}.")]
     Withdrawn { plugin: String },
     #[error(transparent)]

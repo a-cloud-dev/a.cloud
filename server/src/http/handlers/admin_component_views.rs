@@ -95,6 +95,8 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
         foreign @ (ComponentError::ForeignPublisher { .. }
         | ComponentError::OtherSource { .. }
+        | ComponentError::OtherAuthor { .. }
+        | ComponentError::LeftByOtherAuthor { .. }
         | ComponentError::Index(_)
         | ComponentError::LeftData { .. }
         | ComponentError::SetIsBusy

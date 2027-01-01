@@ -10,6 +10,7 @@ use acloud_base::secret::unix_now;
 use acloud_files::blobs::hold;
 
 use super::DEFAULT_COMPONENT_SCOPE;
+use super::authors::{Author, claim_author};
 use super::claims::add_claims;
 use super::door::{Entered, enter};
 use super::error::ComponentError;
@@ -40,6 +41,7 @@ pub struct ComponentStaging<'a> {
     pub migrations: &'a [Migration],
     pub files: &'a [PackageFile],
     pub registry_id: Option<&'a str>,
+    pub author: Option<&'a Author>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -105,6 +107,7 @@ pub(super) async fn stage_on(
     let Some(returned) = claim_publisher(tx, artifact).await? else {
         return Ok(None);
     };
+    claim_author(tx, staging, returned.app().is_some(), entered.by).await?;
     if !insert_artifact(tx, staging).await? {
         return Ok(None);
     }

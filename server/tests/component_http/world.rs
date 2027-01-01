@@ -287,6 +287,7 @@ impl World {
                     content: &registry.cached_index_json,
                     made_at: None,
                     withdrawn: &[],
+                    key_changes: &[],
                 };
                 keep_index(tx, &registry, &index, &by).await
             } else {

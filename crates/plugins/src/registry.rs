@@ -50,6 +50,12 @@ pub struct RegistryPackageEntry {
     pub download_url: String,
     pub sha256: String,
     pub signature_ed25519: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "authors::or_unusable"
+    )]
+    pub author_signature: Option<AuthorSignature>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +68,8 @@ pub struct RegistryIndex {
     pub generated_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub withdrawn: Vec<WithdrawnEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key_changes: Vec<KeyChange>,
 }
 
 impl RegistryIndex {
@@ -94,9 +102,17 @@ impl RegistryIndex {
                 problems.push(format!("{}: this cannot be the name of an app", entry.id));
             }
         }
+        let (key_changes, forged): (Vec<_>, Vec<_>) =
+            self.key_changes.into_iter().partition(KeyChange::is_sound);
+        let forged = forged.iter().map(|one| {
+            let id = &one.id;
+            format!("{id}: the change of the author's key is not valid")
+        });
+        problems.extend(forged);
         let sound = Self {
             packages,
             withdrawn,
+            key_changes,
             ..self
         };
         (sound, problems)
@@ -115,11 +131,13 @@ fn default_zone() -> String {
     "vpn".to_owned()
 }
 
+mod authors;
 mod client;
 mod token;
 mod transport;
 mod withdrawn;
 
+pub use authors::{AuthorSignature, KeyChange};
 pub use client::{FetchIndexResult, RegistryClient};
 pub use token::{RegistryToken, TokenFault};
 pub use withdrawn::WithdrawnEntry;

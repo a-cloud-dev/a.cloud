@@ -247,6 +247,7 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         migrations: &[],
         files: &[],
         registry_id: None,
+        author: None,
     };
     let refused = world.admit(&staging).await;
     assert!(

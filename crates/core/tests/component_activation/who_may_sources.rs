@@ -77,6 +77,15 @@ pub async fn trying_withdrawals(world: &World, by: &By<'_>) -> Tried {
         acloud_apps::withdrawals::overrule(tx, ("app", "1.0.0"), by).await
     });
     let overruled = overruled.await;
+    let answer = acloud_apps::authors::AuthorAnswer {
+        app: "app",
+        key: "b",
+        accepts: false,
+    };
+    let answered = committed(&world.cloud, async |tx| {
+        acloud_apps::authors::answer_author(tx, answer, by).await
+    });
+    let answered = answered.await;
     let told = committed(&world.cloud, async |tx| {
         acloud_apps::index_age::tell_silence(tx, &source, by).await
     });
@@ -88,6 +97,7 @@ pub async fn trying_withdrawals(world: &World, by: &By<'_>) -> Tried {
     vec![
         ("keep_index", kept),
         ("overrule", overruled),
+        ("answer_author", answered),
         ("tell_silence", told.map_err(Into::into)),
         ("tell_future_date", forgot.map_err(Into::into)),
     ]

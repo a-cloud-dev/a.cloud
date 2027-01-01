@@ -24,9 +24,10 @@ const GONE_OTHERWISE: [&str; 4] = [
     "plugin_component_generations",
     "plugin_component_members",
 ];
-const NOT_THE_APPS: [&str; 5] = [
+const NOT_THE_APPS: [&str; 6] = [
     "app_installations",
     "plugin_artwork",
+    "plugin_author_replacements",
     "plugin_management_ended",
     "plugin_stops",
     "plugin_withdrawals",

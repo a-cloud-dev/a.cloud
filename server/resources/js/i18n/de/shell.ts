@@ -56,4 +56,6 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'notices.appWithdrawn': 'Die Quelle von {name} hat Version {version} zurückgezogen. {reason}',
   'notices.registrySilent': 'Die App-Quelle {name} wurde seit 7 Tagen nicht gelesen. Zurückgezogene Apps blieben unbemerkt.',
   'notices.registryDate': 'Die letzte Liste der App-Quelle {name} trägt ein Datum in der Zukunft. Bis dahin lassen sich ältere Listen nicht ablehnen. Prüfe die Uhr dieses Servers.',
+  'notices.authorChanged': 'Der Autor von {name} signiert jetzt mit einem neuen Schlüssel und hat das mit dem alten bestätigt. Du musst nichts tun.',
+  'notices.authorQuestion': '{registry} nennt einen neuen Schlüssel des Autors für {name}. Entscheide auf der Seite der App, ob du ihn annimmst.',
 }

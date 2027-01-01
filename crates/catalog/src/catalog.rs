@@ -16,14 +16,14 @@ use sqlx::PgConnection;
 use super::choice::{Listed, Offered, of_the_app};
 use super::newest::best_of;
 use super::permissions::permissions_of;
-use super::sync::owner;
+use super::sync::{changes_of, owner};
 
 pub struct App {
     pub id: String,
     pub(crate) name: String,
     pub(crate) description: String,
     pub(crate) category: String,
-    pub(crate) publisher: String,
+    pub publisher: String,
     pub(crate) version: String,
     pub(crate) listing: Listing,
     pub(crate) pictures: BTreeMap<String, String>,
@@ -130,8 +130,9 @@ fn listings(
             let app = versions.first().and_then(|one| apps.get(&one.id));
             let installed = app.map(|app| app.version.as_str());
             if let Some(entry) = best_of(versions.iter(), installed, is_offered) {
+                let changes = changes_of(&index.key_changes, &entry.id);
                 let found = listed.entry(entry.id.clone()).or_default();
-                found.push(Listed::new(registry, entry.clone(), &stored));
+                found.push(Listed::new(registry, (entry.clone(), changes), &stored));
             }
         }
     }

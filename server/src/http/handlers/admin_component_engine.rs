@@ -42,6 +42,7 @@ pub(super) async fn build(
     let grants = acloud_apps::granted(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
     let approvals = acloud_apps::approved(&mut c, DEFAULT_COMPONENT_SCOPE).await?;
     let trusted = acloud_apps::trusted(&mut c).await?;
+    let authors = acloud_apps::authors::current_authors(&mut c).await?;
     let managed = acloud_apps::management::managed_from_sources(&mut c).await?;
     drop(c);
     let history = history(cloud).await?;
@@ -59,7 +60,7 @@ pub(super) async fn build(
         runtime: status(runtime).await?,
         versions: inventory
             .iter()
-            .map(|component| version(component, &registries, language))
+            .map(|component| version(component, (&registries, &authors), language))
             .collect(),
         sources: sources(&registries, &trusted, &named(managed, &inventory, language)),
         grants: grants
@@ -238,7 +239,7 @@ fn named(
 
 fn version(
     component: &InstalledComponent,
-    registries: &[PluginRegistry],
+    (registries, authors): (&[PluginRegistry], &BTreeMap<String, String>),
     language: &str,
 ) -> ComponentVersionView {
     let manifest = &component.manifest;
@@ -249,6 +250,7 @@ fn version(
         version: component.version.clone(),
         digest: component.digest.clone(),
         authority: component.authority.clone(),
+        author_key: authors.get(&component.plugin).cloned(),
         source: component.registry_id.as_ref().map(|id| {
             registries
                 .iter()

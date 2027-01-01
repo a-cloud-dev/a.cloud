@@ -181,6 +181,7 @@ impl World {
                     migrations: &[],
                     files: &files,
                     registry_id: None,
+                    author: None,
                 },
                 by,
             )

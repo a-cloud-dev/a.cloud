@@ -17,6 +17,7 @@ use crate::choice::Offered;
 use crate::newest::best_of;
 use crate::package::{Package, fetch};
 use crate::standing::Standing;
+use crate::sync::changes_of;
 use crate::token::client_for;
 
 pub(super) struct Shelves<'a> {
@@ -168,10 +169,12 @@ impl<'a> Shelves<'a> {
                 .ok_or_else(|| wrong(format!("There is no source {name} for {id}.")))?,
             None => self.only_source(id).await?,
         };
-        let entry = chosen(self.index(source).await?, &source.id, (id, version))?;
+        let index = self.index(source).await?;
+        let entry = chosen(index, &source.id, (id, version))?;
         Ok(Offered {
             registry: source.clone(),
             entry: entry.clone(),
+            key_changes: changes_of(&index.key_changes, id),
         })
     }
 

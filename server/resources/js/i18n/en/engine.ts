@@ -35,6 +35,7 @@ export const en = {
   'admin.engine.plugins.review': 'Review changes',
   'admin.engine.version.source': 'Source: {name}',
   'admin.engine.version.digest': 'Checksum',
+  'admin.engine.version.author': 'Key of the author',
   'admin.engine.version.required': 'Needs',
   'admin.engine.version.optional': 'Can use',
   'admin.engine.version.offers': 'Offers',

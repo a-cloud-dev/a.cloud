@@ -67,5 +67,6 @@ fn listed(
         download_url: format!("{base}/{filename}"),
         sha256,
         signature_ed25519: signature,
+        author_signature: None,
     }
 }

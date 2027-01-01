@@ -55,4 +55,6 @@ export const enShell = {
   'notices.appWithdrawn': 'The source of {name} withdrew version {version}. {reason}',
   'notices.registrySilent': 'The app source {name} has not been read for 7 days. Withdrawn apps would go unnoticed.',
   'notices.registryDate': 'The last list of the app source {name} is dated in the future. Until that date, older lists cannot be refused. Check the clock of this server.',
+  'notices.authorChanged': 'The author of {name} now signs with a new key and confirmed it with the old one. There is nothing to do.',
+  'notices.authorQuestion': '{registry} names a new author key for {name}. Decide on the page of the app whether you accept it.',
 } as const
