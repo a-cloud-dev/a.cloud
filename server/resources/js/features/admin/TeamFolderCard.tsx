@@ -8,7 +8,9 @@ import { InlineConfirm } from '@/ui/InlineConfirm'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { StatusChip, Tag } from '@/ui/kit'
 import { closes } from '@/ui/closes'
+import { LeavingProgress } from './LeavingProgress'
 import { TeamFolderDialog } from './TeamFolderDialog'
+import { tellErrors } from './users/suspension'
 import { FolderSymlinkIcon, PencilIcon } from 'lucide-react'
 
 const keep = { preserveScroll: true, preserveState: true } as const
@@ -31,12 +33,16 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
           ))}
           {!isDeleted && folder.groups.length === 0 ? <span className="text-sm text-muted-foreground">{t('admin.teams.noGroups')}</span> : null}
         </div>
-        <p className="text-sm text-muted-foreground">{quota}</p>
-        {folder.quotaBytes ? <ProgressBar tone="meter" className="mt-1 max-w-60" value={folder.used / folder.quotaBytes} label={t('admin.users.usageOf', { name: folder.name })} /> : null}
+        {folder.leaving ? (
+          <LeavingProgress leaving={folder.leaving} kind="folder" id={folder.id} name={folder.name} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{quota}</p>
+        )}
+        {folder.quotaBytes && !folder.leaving ? <ProgressBar tone="meter" className="mt-1 max-w-60" value={folder.used / folder.quotaBytes} label={t('admin.users.usageOf', { name: folder.name })} /> : null}
       </div>
-      {isDeleted ? (
+      {folder.leaving ? null : isDeleted ? (
         <>
-          <Button variant="outlined" onClick={() => router.post(`/admin/team-folders/${folder.id}/restore`, {}, keep)}>
+          <Button variant="outlined" onClick={() => router.post(`/admin/team-folders/${folder.id}/restore`, {}, { ...keep, onError: tellErrors(t) })}>
             {t('admin.teams.restore')}
           </Button>
           <Button variant="danger" onClick={() => setDialog('purge')}>
