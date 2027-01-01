@@ -20,7 +20,7 @@ function KeyRow({ label, copy, value }: { label: MessageKey; copy: MessageKey; v
   const t = useT()
   return (
     <Property label={t(label)} after={<CopyButton small value={value} label={t(copy)} />}>
-      <span className="font-mono">{shortKey(value)}</span>
+      <span className="font-mono text-xs whitespace-nowrap">{shortKey(value)}</span>
     </Property>
   )
 }
@@ -42,7 +42,7 @@ export function AuthorQuestion({ id, name, question }: Props) {
         {isDeclined ? null : <p className="m-0">{t('store.author.until')}</p>}
         <Disclosure title={t('store.author.details')}>
           <p className="m-0">{t('store.author.compare')}</p>
-          <Properties>
+          <Properties fits>
             <KeyRow label="store.author.old" copy="store.author.copyOld" value={oldKey} />
             <KeyRow label="store.author.new" copy="store.author.copyNew" value={newKey} />
           </Properties>
